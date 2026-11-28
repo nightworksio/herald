@@ -131,7 +131,7 @@ pub trait DestinationKind: 'static {
     /// --destination` renders against, each question answered by its
     /// default or else its example: its first run's recommended one where
     /// it names any.
-    const PREVIEW: Option<&'static Variant> = Self::FIRST_RUN.first();
+    const PREVIEW: Option<&Variant> = Self::FIRST_RUN.first();
 
     /// Whether a route to it renders a template, converted to its dialect;
     /// false where each event goes as an envelope.
