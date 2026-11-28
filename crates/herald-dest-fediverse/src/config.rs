@@ -218,6 +218,8 @@ impl DestinationKind for ActorKind {
     type Options = ActorOptions;
     type Route = ActorRouteOptions;
 
+    const PREVIEW: Option<&'static herald_kinds::Variant> = Some(&crate::first_run::ACTOR);
+
     const INHERITS: &[Inherited] = &[
         Inherited {
             key: "domain",

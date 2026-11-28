@@ -161,7 +161,18 @@ async fn stopping(
         Reading::Doctor(asked) => Some(asked),
         _ => None,
     };
-    let config = match configured(&cli.config, vars, doctored, out, err) {
+    let destined = match &reading {
+        Reading::Preview(flags) => flags.destination.as_deref(),
+        _ => None,
+    };
+    let config = match destined {
+        Some(kind) => preview::destined(kind, &cli.config, vars).map_err(|message| {
+            say(err, &message);
+            MISTAKEN
+        }),
+        None => configured(&cli.config, vars, doctored, out, err),
+    };
+    let config = match config {
         Ok(config) => config,
         Err(code) => return code,
     };

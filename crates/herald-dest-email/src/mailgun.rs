@@ -13,9 +13,10 @@ pub(crate) const MAILGUN: &str = "Mailgun";
 /// region's value names it
 /// (<https://documentation.mailgun.com/docs/mailgun/api-reference/api-overview>,
 /// "Base URL").
-const REGIONS: [(&str, &str); 2] = [
+const REGIONS: [(&str, &str); 3] = [
     ("us", "https://api.mailgun.net"),
     ("eu", "https://api.eu.mailgun.net"),
+    ("au", "https://api.au.mailgun.net"),
 ];
 
 /// The most bytes of one message Mailgun takes: 25 MB, read as 25,000,000
@@ -41,6 +42,22 @@ const FORM: &str = "=_herald_form";
 /// `o:tracking-clicks` and `o:tracking-opens`).
 const UNTRACKED: [(&str, &str); 2] = [("o:tracking-clicks", "no"), ("o:tracking-opens", "no")];
 
+/// The option sent with every message where TLS is required: Mailgun
+/// delivers it over TLS alone, or not at all (same request,
+/// `o:require-tls`).
+const TLS_REQUIRED: (&str, &str) = ("o:require-tls", "yes");
+
+/// Each region's value, as a key's error lists them: `"us", "eu" or
+/// "au"`.
+pub(crate) fn regions() -> String {
+    let [rest @ .., (last, _)] = &REGIONS;
+    let rest: Vec<String> = rest
+        .iter()
+        .map(|(region, _)| format!("\"{region}\""))
+        .collect();
+    format!("{} or \"{last}\"", rest.join(", "))
+}
+
 /// The base URL of Mailgun in `region`.
 ///
 /// # Errors
@@ -53,8 +70,9 @@ pub fn hosted(region: &str) -> Result<&'static str, String> {
         .map(|(_, url)| *url)
         .ok_or_else(|| {
             format!(
-                "it is not a region {MAILGUN} makes domains in; give \"us\" or \"eu\", where the \
-                 domain was made"
+                "it is not a region {MAILGUN} makes domains in; give {}, where the domain was \
+                 made",
+                regions()
             )
         })
 }
@@ -65,6 +83,7 @@ pub struct Mailgun {
     url: String,
     domain: String,
     key: Secret,
+    tls_required: bool,
 }
 
 impl Mailgun {
@@ -76,6 +95,16 @@ impl Mailgun {
             url: url.to_owned(),
             domain: domain.to_owned(),
             key,
+            tls_required: false,
+        }
+    }
+
+    /// It, sending each message with TLS required where `required`.
+    #[must_use]
+    pub fn requiring_tls(self, required: bool) -> Self {
+        Self {
+            tls_required: required,
+            ..self
         }
     }
 
@@ -102,7 +131,7 @@ impl Mailgun {
 
     /// The `messages.mime` request carrying `written`: the whole message as
     /// a file of a form, each address of its envelope, `bcc` among them, as
-    /// a `to` beside it, and tracking off.
+    /// a `to` beside it, tracking off, and TLS required where it says so.
     #[must_use]
     pub fn request(&self, written: &Written) -> Request {
         let mut form = String::new();
@@ -113,6 +142,7 @@ impl Mailgun {
             .chain(
                 UNTRACKED
                     .iter()
+                    .chain(self.tls_required.then_some(&TLS_REQUIRED))
                     .map(|(name, value)| (*name, (*value).to_owned())),
             );
         for (name, value) in fields {

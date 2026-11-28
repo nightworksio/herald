@@ -220,6 +220,28 @@ fn a_part_is_sent_whole_as_a_form_with_every_recipient_beside_it_and_tracking_of
 }
 
 #[test]
+fn a_part_requires_tls_where_the_table_says_so_and_names_no_such_option_elsewhere() {
+    let named = |mailgun: Mailgun| -> Vec<(String, String)> {
+        let http = ScriptedHttp::new(vec![ok(&json!({}))]);
+        sent(&email_through(mailgun), &http, &Step::Post);
+        fields(&body(&http.requests()[0]))
+            .into_iter()
+            .filter(|(name, _)| name.starts_with("o:"))
+            .collect()
+    };
+    let option = |name: &str, value: &str| (name.to_owned(), value.to_owned());
+    let untracked = [
+        option("o:tracking-clicks", "no"),
+        option("o:tracking-opens", "no"),
+    ];
+    assert_eq!(named(mailgun("eu").requiring_tls(false)), untracked);
+    assert_eq!(named(mailgun("eu")), untracked);
+    let mut required = untracked.to_vec();
+    required.push(option("o:require-tls", "yes"));
+    assert_eq!(named(mailgun("eu").requiring_tls(true)), required);
+}
+
+#[test]
 fn a_later_part_replies_to_the_first() {
     let http = ScriptedHttp::new(vec![ok(&json!({})), ok(&json!({}))]);
     for step in [Step::Post, Step::Chunk(1)] {
@@ -266,7 +288,8 @@ fn a_request_carries_the_key_as_basic_credentials_shown_by_its_name_alone() {
 fn each_region_is_reached_at_its_own_host_alone() {
     assert_eq!(hosted("us"), Ok("https://api.mailgun.net"));
     assert_eq!(hosted("eu"), Ok("https://api.eu.mailgun.net"));
-    for unknown in ["", "US", "au", "eu-west-1"] {
+    assert_eq!(hosted("au"), Ok("https://api.au.mailgun.net"));
+    for unknown in ["", "US", "AU", "eu-west-1"] {
         assert!(hosted(unknown).is_err(), "{unknown}");
     }
     assert_eq!(email().base(), Base::At("https://api.eu.mailgun.net"));

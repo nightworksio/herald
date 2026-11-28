@@ -222,6 +222,7 @@ fn preview_reads_an_event_from_standard_input_for_a_dash() {
         private: false,
         group: None,
         format: crate::cli::PreviewFormat::Text,
+        destination: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let payload = opened("public").to_string();

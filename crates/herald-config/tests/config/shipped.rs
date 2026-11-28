@@ -5,10 +5,10 @@
 
 use std::fmt::Write as _;
 
-use herald_config::{Config, KIND_TEMPLATES, kind_template, load, samples};
+use herald_config::{ANNOUNCING, Config, KIND_TEMPLATES, announcing, kind_template, load, samples};
 use herald_core::{Context, Kind, RouteId, TemplateName, body_template, title_template};
 
-const EXAMPLE: &str = r#"version = 1
+const DESTINATIONS: &str = r#"version = 1
 
 [store]
 kind = "sqlite"
@@ -39,45 +39,9 @@ webhook = { secret = "HERALD_TEAMS_WEBHOOK" }
 kind = "activitypub"
 domain = "herald.example"
 key = { secret = "HERALD_ACTIVITYPUB_KEY" }
-
-[sources.gate]
-kind = "github"
-repository = "nightworksio/php-mutation-gate"
-signals = ["release", "run", "alert", "pull-request", "issue", "milestone"]
-
-[sources.image]
-kind = "ghcr"
-owner = "nightworksio"
-token = { secret = "HERALD_GHCR_TOKEN" }
-
-[sources.blog]
-kind = "feed"
-url = "https://blog.example/feed.xml"
-
-[apps.ci]
-projects = ["herald"]
-
-[views.ship]
-sources = ["gate"]
-release = { milestone = "v2.0" }
-
-[reports.daily]
-
-[rules.nudges]
-stages = ["2d"]
-
-[rules.flaky]
-flaky = { rerun = true, runs = 2 }
-
-[rules.left]
-dequeued = true
-
-[rules.ready]
-view = "ship"
-release = { ready = true, late = 7 }
 "#;
 
-/// Each destination of [`EXAMPLE`] that renders a template, with the keys
+/// Each destination of [`DESTINATIONS`] that renders a template, with the keys
 /// a route to it gives.
 const PLACES: &[(&str, &str)] = &[
     ("discord", "channel = \"1566200000000000100\"\n"),
@@ -88,21 +52,6 @@ const PLACES: &[(&str, &str)] = &[
     ("actor", "actor = \"herald\"\n"),
 ];
 
-/// The source of [`EXAMPLE`] whose events of `kind` a route takes.
-fn source(kind: &Kind) -> &'static str {
-    match kind.as_str() {
-        "package-version" => "image",
-        "feed-entry" => "blog",
-        "message" => "ci",
-        "report" => "daily",
-        "nudge" => "nudges",
-        "rerun" => "flaky",
-        "dequeued" => "left",
-        "readiness" => "ready",
-        _ => "gate",
-    }
-}
-
 fn nothing(_: &str) -> Result<String, String> {
     Err("no file".to_owned())
 }
@@ -111,10 +60,10 @@ fn loaded(text: &str) -> Config {
     load("herald.toml", text, &nothing, &crate::common::kinds()).unwrap()
 }
 
-/// [`EXAMPLE`] with a route of each kind's shipped template to each
+/// [`DESTINATIONS`] and [`ANNOUNCING`] with a route of each kind's shipped template to each
 /// destination, with `tables` after them.
 fn routed(tables: &str) -> String {
-    let mut text = EXAMPLE.to_owned();
+    let mut text = format!("{DESTINATIONS}\n{ANNOUNCING}");
     for template in KIND_TEMPLATES {
         for (destination, place) in PLACES {
             let private = if template.kind == &Kind::ALERT {
@@ -126,7 +75,7 @@ fn routed(tables: &str) -> String {
                 text,
                 "\n[[routes]]\nid = \"{kind}-{destination}\"\nsources = [\"{source}\"]\nkinds = [\"{kind}\"]\ndestination = \"{destination}\"\ntemplate = \"{name}\"\n{private}{place}",
                 kind = template.kind,
-                source = source(template.kind),
+                source = announcing(template.kind),
                 name = template.name().as_str(),
             );
         }

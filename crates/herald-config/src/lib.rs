@@ -7,6 +7,7 @@
 //! with what to write instead.
 
 mod config;
+mod destined;
 mod error;
 mod example;
 mod file;
@@ -28,6 +29,7 @@ pub use config::{
     Announce, App, Cli, Config, Doctor, Federation, GithubApp, Guard, HeldSessions, KeyCache,
     Level, Log, LogFormat, Pages, RouteConfig, Run, Schedule, Server, Uses, Work,
 };
+pub use destined::{ANNOUNCING, announcing, destined};
 pub use error::{ConfigError, Errors};
 pub use files::{Allowed, FILES_ALLOWED, Files, Reach, UNCONTAINED, Unread, Within};
 pub use herald_kinds::{ConfiguredStore, Destination, Placed, Source};

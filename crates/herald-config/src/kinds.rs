@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use herald_kinds::{
     ConfiguredStore, Destination, DestinationKind, Fault, FirstRun, Inherited, Offer, Placed,
-    Placing, Source, SourceKind, StoreKind,
+    Placing, Source, SourceKind, StoreKind, Variant,
 };
 use jiff::SignedDuration;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
@@ -55,6 +55,25 @@ impl Kinds {
         self.destinations
             .iter()
             .filter_map(|kind| kind.first_run())
+            .collect()
+    }
+
+    /// The way a destination of kind `name` is reached that `herald
+    /// preview --destination` renders against, where the kind renders a
+    /// template and names one.
+    #[must_use]
+    pub fn preview(&self, name: &str) -> Option<&'static Variant> {
+        self.destination_named(name).and_then(Kinded::preview)
+    }
+
+    /// Every destination kind `herald preview --destination` renders, in
+    /// the order they are given.
+    #[must_use]
+    pub fn previewed(&self) -> Vec<&'static str> {
+        self.destinations
+            .iter()
+            .filter(|kind| kind.preview().is_some())
+            .map(|kind| kind.name())
             .collect()
     }
 
@@ -189,6 +208,8 @@ pub(crate) trait Kinded: Send + Sync {
 
     fn first_run(&self) -> Option<FirstRun>;
 
+    fn preview(&self) -> Option<&'static Variant>;
+
     fn renders(&self) -> bool;
 
     fn parse(
@@ -260,6 +281,10 @@ where
             described: K::DESCRIPTION,
             variants: K::FIRST_RUN,
         })
+    }
+
+    fn preview(&self) -> Option<&'static Variant> {
+        K::PREVIEW.filter(|_| K::RENDERS)
     }
 
     fn renders(&self) -> bool {

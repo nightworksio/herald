@@ -66,7 +66,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
             ),
             Ask::text(
                 "region",
-                "The Mailgun region the domain was made in, us or eu",
+                "The Mailgun region the domain was made in, us, eu or au",
                 "eu",
                 Lands::Destination,
             ),

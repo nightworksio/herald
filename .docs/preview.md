@@ -30,6 +30,26 @@ shows its view.
 | `--group <key>` | each route that groups, its samples as one group under the key ([one post for a release train](../README.md#one-post-for-a-release-train)) |
 | `--event <file> --from github\|gitlab\|forgejo` | a forge's event file (`-` for standard input), on each route that takes it, in place of a sample ([below](#an-event-file)) |
 | `--format text\|wire\|json` | what is printed of each route's message: `text` (the default) as above, `wire` the requests its first post sends, `json` both |
+| `--destination <kind>` | no config: every kind's samples on a destination of that kind, each with the template herald ships for the kind ([below](#no-config)) |
+
+## No config
+
+`--destination <kind>` reads no file: it renders against a config of one
+destination of that kind, reached the way `herald init` first offers it
+(the ActivityPub actor on `herald.example`), every question answered by
+its default or its example, and one route of each kind herald announces,
+named for the kind and naming `herald:<kind>`, the template herald ships
+for it. `--kind`, `--sample`, `--report` and `--format` narrow it as
+above. `herald` and `herald-push` publish envelopes and render no
+template, so `--destination` takes every other kind: `discord`,
+`mastodon`, `matrix`, `slack`, `teams`, `email` and `activitypub`.
+
+```console
+$ herald preview --destination slack --kind release --sample plain
+release to slack, sample release (plain):
+  title: sample-project v1.2.0
+  …
+```
 
 ## An event file
 

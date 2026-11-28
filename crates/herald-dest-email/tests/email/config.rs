@@ -420,6 +420,10 @@ fn a_mailgun_table_names_its_region_its_domain_and_its_key_and_reads_no_other_se
         Ok("https://api.mailgun.net".to_owned())
     );
     assert_eq!(
+        mailgun_options(&json!({ "region": "au" })).url(),
+        Ok("https://api.au.mailgun.net".to_owned())
+    );
+    assert_eq!(
         options
             .credential()
             .map(|reference| reference.secret.as_str()),
@@ -458,8 +462,18 @@ fn a_mailgun_table_refuses_what_mailgun_cannot_take_by_its_key() {
             .map(|fault| fault.key.unwrap_or_default())
             .collect::<Vec<_>>()
     };
-    for region in ["au", "US", "eu-west-1", ""] {
+    for region in ["AU", "US", "eu-west-1", ""] {
         assert_eq!(at(json!({ "region": region })), ["region"], "{region}");
+    }
+    assert_eq!(
+        mailgun_faults(&json!({ "region": "ap" })),
+        [Fault::at(
+            "region",
+            "it is not a region Mailgun makes domains in; give \"us\", \"eu\" or \"au\", where the domain was made"
+        )]
+    );
+    for required in [true, false] {
+        assert_eq!(at(json!({ "require_tls": required })), Vec::<String>::new());
     }
     let longest = format!("{}org", "a.".repeat(125));
     assert_eq!(longest.len(), 253);
@@ -510,7 +524,7 @@ fn a_mailgun_table_refuses_what_mailgun_cannot_take_by_its_key() {
         [
             Fault::at(
                 "region",
-                "Mailgun sends from the region its domain was made in; give \"us\" or \"eu\""
+                "Mailgun sends from the region its domain was made in; give \"us\", \"eu\" or \"au\""
             ),
             Fault::at(
                 "domain",
@@ -525,6 +539,7 @@ fn a_mailgun_table_refuses_what_mailgun_cannot_take_by_its_key() {
     for (key, value) in [
         ("domain", json!("mg.example.org")),
         ("api_key", json!({ "secret": "MAILGUN_API_KEY" })),
+        ("require_tls", json!(false)),
     ] {
         assert_eq!(
             faults(&json!({ key: value })),

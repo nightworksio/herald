@@ -8,15 +8,16 @@ fn previewed(config: &str, args: &[&str]) -> Run {
 }
 
 #[test]
-fn preview_wire_prints_an_email_sent_through_mailgun_to_the_addresses_the_config_writes() {
+fn preview_wire_prints_an_email_sent_through_mailgun_as_the_config_writes_its_addresses_and_tls() {
     let config = format!(
         "{CONFIG}{}",
         r#"[destinations.mail]
 kind = "email"
 transport = "mailgun"
 from = "Releases <releases@mg.example.org>"
-region = "eu"
+region = "au"
 domain = "mg.example.org"
+require_tls = true
 api_key = { secret = "MAILGUN_API_KEY" }
 [[routes]]
 id = "mailed"
@@ -45,7 +46,7 @@ bcc = ["hidden@example.org"]
         [
             "mailed to mail, sample release (plain):",
             "  post:",
-            "    POST https://api.eu.mailgun.net/v3/mg.example.org/messages.mime",
+            "    POST https://api.au.mailgun.net/v3/mg.example.org/messages.mime",
             "    Authorization: Basic «secret:MAILGUN_API_KEY»",
             "    Content-Type: multipart/form-data; boundary=\"=_herald_form\"",
         ]
@@ -56,6 +57,7 @@ bcc = ["hidden@example.org"]
         "Content-Disposition: form-data; name=\"to\"\n    \n    hidden@example.org\n",
         "\n    To: \"Team\" <team@example.org>\n",
         "\n    From: \"Releases\" <releases@mg.example.org>\n",
+        "Content-Disposition: form-data; name=\"o:require-tls\"\n    \n    yes\n",
     ] {
         assert!(form.contains(field), "{field}\n{form}");
     }

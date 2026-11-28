@@ -35,8 +35,8 @@ pub struct DestinationOptions {
     /// whose message would be longer is cut into more messages, or refused.
     pub max_bytes: Option<usize>,
     /// The region it sends from: on Amazon SES an AWS region, such as
-    /// `eu-west-1` or `us-gov-west-1`; on Mailgun `us` or `eu`, the region
-    /// its domain was made in.
+    /// `eu-west-1` or `us-gov-west-1`; on Mailgun `us`, `eu` or `au`, the
+    /// region its domain was made in.
     pub region: Option<String>,
     /// Whether Amazon SES is reached at its region's FIPS endpoint,
     /// `email-fips.<region>`, where AWS gives the region one; false where
@@ -67,6 +67,10 @@ pub struct DestinationOptions {
     /// The secret holding the Mailgun API key, a domain sending key or the
     /// account's.
     pub api_key: Option<SecretRef>,
+    /// Whether Mailgun sends each message over TLS alone, not delivering
+    /// it where the recipient's server offers none, by `o:require-tls`;
+    /// false where unset, sending no such option.
+    pub require_tls: Option<bool>,
     /// The characters its messages write where its markup has none: a task
     /// done and to do, a rule and a text list's bullet.
     pub symbols: Option<Symbols>,

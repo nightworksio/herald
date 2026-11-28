@@ -193,7 +193,8 @@ other, such as a VPC endpoint's
 ### `email-mailgun`
 
 Mailgun, as one domain it verified, in the region the domain was made in:
-`us` (`api.mailgun.net`) or `eu` (`api.eu.mailgun.net`)
+`us` (`api.mailgun.net`), `eu` (`api.eu.mailgun.net`) or `au`
+(`api.au.mailgun.net`, which Mailgun offers by contract alone)
 (<https://documentation.mailgun.com/docs/mailgun/api-reference/api-overview>).
 Make a domain sending key for that domain: it may only send, by
 `messages` and `messages.mime`, as that domain alone, where the account's
@@ -211,7 +212,9 @@ messages of at most 25 MB
 (<https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/messages/post-v3--domain-name--messages-mime>,
 <https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/send-http>).
 Open and click tracking is off for every message, whatever the domain
-says. `herald doctor --online` reads the domain (`GET /v4/domains/{name}`),
+says. Mailgun falls back to plaintext where a recipient's server offers
+no TLS; `require_tls = true` has it deliver each message over TLS alone,
+or not at all. `herald doctor --online` reads the domain (`GET /v4/domains/{name}`),
 which sends nothing; a domain sending key may not read it, so with one
 doctor says that whether it sends is not asked.
 
