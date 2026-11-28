@@ -15,10 +15,9 @@ use super::route::Read;
 use super::{Loader, Value};
 use crate::file::TemplateFile;
 use crate::samples::{sample_boards, samples_from};
+use crate::shipped::KIND_TEMPLATES;
 use crate::views::{
-    BUILT_IN_VIEW, DEQUEUED_BODY, DEQUEUED_TEMPLATE, DEQUEUED_TITLE, NUDGE_BODY, NUDGE_TEMPLATE,
-    NUDGE_TITLE, QUEUE_BODY, QUEUE_TEMPLATE, QUEUE_TITLE, READINESS_BODY, READINESS_TEMPLATE,
-    READINESS_TITLE, RECALL_TEMPLATE, RECALL_TEXT, RERUN_BODY, RERUN_TEMPLATE, RERUN_TITLE,
+    BUILT_IN_VIEW, QUEUE_BODY, QUEUE_TEMPLATE, QUEUE_TITLE, RECALL_TEMPLATE, RECALL_TEXT,
 };
 
 /// A template's sources, with where each is written.
@@ -92,24 +91,21 @@ impl Loader<'_> {
                 );
             }
         }
-        let shipped = [
-            (QUEUE_TEMPLATE, QUEUE_TITLE, QUEUE_BODY),
-            (NUDGE_TEMPLATE, NUDGE_TITLE, NUDGE_BODY),
-            (RERUN_TEMPLATE, RERUN_TITLE, RERUN_BODY),
-            (DEQUEUED_TEMPLATE, DEQUEUED_TITLE, DEQUEUED_BODY),
-            (READINESS_TEMPLATE, READINESS_TITLE, READINESS_BODY),
-            (RECALL_TEMPLATE, RECALL_TEXT, RECALL_TEXT),
-        ];
+        let shipped = KIND_TEMPLATES
+            .iter()
+            .map(|template| (template.name(), template.title, template.body))
+            .chain([
+                (TemplateName::new(QUEUE_TEMPLATE), QUEUE_TITLE, QUEUE_BODY),
+                (TemplateName::new(RECALL_TEMPLATE), RECALL_TEXT, RECALL_TEXT),
+            ]);
         for (name, title, body) in shipped {
-            templates
-                .entry(TemplateName::new(name))
-                .or_insert_with(|| Written {
-                    title: Spanned::new(0..0, title.to_owned()),
-                    body: Spanned::new(0..0, body.to_owned()),
-                    title_path: format!("templates.{name}.title"),
-                    body_path: name.to_owned(),
-                    file: None,
-                });
+            templates.entry(name.clone()).or_insert_with(|| Written {
+                title: Spanned::new(0..0, title.to_owned()),
+                body: Spanned::new(0..0, body.to_owned()),
+                title_path: format!("templates.{}.title", name.as_str()),
+                body_path: name.as_str().to_owned(),
+                file: None,
+            });
         }
         templates
     }

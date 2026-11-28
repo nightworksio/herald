@@ -68,6 +68,8 @@ mod retention;
 #[cfg(test)]
 mod server;
 #[cfg(test)]
+mod shipped;
+#[cfg(test)]
 mod slack_team;
 #[cfg(test)]
 mod stores;
