@@ -33,11 +33,8 @@ const ANNOUNCED: &str = "herald:announce-releases";
 /// The parameters a first run gives each preset it adopts.
 const GIVEN: [&str; 2] = ["destination", "sources"];
 
-/// Why a webhook or email is not offered on GitLab.
-const UNKEPT: &str = "no store keeps herald's records in a GitLab repository yet, so on GitLab a first run takes only a way in that reads its posts back, which keeps \"sent once\" in the posts themselves";
-
-/// Why `--store-token` was given where no Forgejo branch store is picked.
-const TOKENLESS: &str = "--store-token names the token of a Forgejo repository's records branch, which herald picks for a chat way in that cannot read its posts back on Forgejo alone; leave it out";
+/// Why `--store-token` was given where no branch store is picked.
+const TOKENLESS: &str = "--store-token names the token of a Forgejo or GitLab repository's records branch, which herald picks there for a way into a chat that cannot read its posts back; leave it out";
 
 /// The answers given as flags; each question none answers is asked.
 #[derive(Debug, clap::Args)]
@@ -64,8 +61,8 @@ pub(crate) struct Answers {
     /// A preset it announces with, once per preset; "none" for none.
     #[arg(long)]
     pub(crate) announce: Vec<String>,
-    /// The name of the secret holding a token that may push to the
-    /// Forgejo repository's records branch; never the token.
+    /// The name of the secret holding a token that may write to the
+    /// Forgejo or GitLab repository's records branch; never the token.
     #[arg(long)]
     pub(crate) store_token: Option<String>,
     /// Take the default of each question no flag answers, and write
@@ -259,8 +256,7 @@ async fn chat<'r>(
     .await
 }
 
-/// The way into `run` asked, among those a store is picked for, and that
-/// store: on GitLab, only one that reads its posts back.
+/// The way into `run` asked, and the store picked for it.
 async fn way_in(
     run: &FirstRun,
     forge: Forge,
@@ -270,29 +266,11 @@ async fn way_in(
     let offered = run
         .variants
         .iter()
-        .filter_map(|variant| {
-            Kept::picked(forge, variant.reads_back)
-                .map(|store| (variant.name, variant.described, (variant, store)))
+        .map(|variant| {
+            let store = Kept::picked(forge, variant.reads_back);
+            (variant.name, variant.described, (variant, store))
         })
         .collect::<Vec<_>>();
-    let unkept = offered.len() < run.variants.len();
-    let refused = asked
-        .variant
-        .as_deref()
-        .is_some_and(|name| !offered.iter().any(|(offered, ..)| *offered == name));
-    let named = run
-        .variants
-        .iter()
-        .any(|variant| asked.variant.as_deref() == Some(variant.name));
-    if (refused && named) || offered.is_empty() {
-        return Err(format!(
-            "{UNKEPT}; choose a way into {} that reads its posts back, or another chat",
-            run.kind
-        ));
-    }
-    if unkept {
-        asking.say(&format!("{UNKEPT}."));
-    }
     picked(
         asking,
         Question {
@@ -419,14 +397,14 @@ async fn announced(
     Ok(chosen)
 }
 
-/// `store`, picked for `variant`, said with why on one line, a Forgejo
-/// branch's token named as asked.
+/// `store`, picked for `variant`, said with why on one line, a branch's
+/// token named as asked.
 async fn kept(
     (store, variant): (Kept, &Variant),
     asked: &Answers,
     asking: &mut Asking<'_>,
 ) -> Result<Kept, String> {
-    if asked.store_token.is_some() && !matches!(store, Kept::ForgejoBranch { .. }) {
+    if asked.store_token.is_some() && !matches!(store, Kept::Branch { .. }) {
         return Err(TOKENLESS.to_owned());
     }
     let store = match store {
@@ -444,14 +422,14 @@ async fn kept(
             ));
             Kept::ActionsCache
         }
-        Kept::ForgejoBranch { token } => {
+        Kept::Branch { kind, token } => {
             let secret = Answer::Secret {
                 default: STORE_TOKEN,
             };
             let token = asking
                 .answer(
                     Question {
-                        asked: "The secret that holds a token that may push to the repository's herald-state branch",
+                        asked: "The secret that holds a token that may write to the repository's herald-state branch",
                         flag: "store-token",
                         given: asked.store_token.as_deref(),
                         default: Some(token),
@@ -463,7 +441,7 @@ async fn kept(
                 "A {} cannot read its posts back, so herald keeps its records on the repository's herald-state branch, sealed with a key init makes.",
                 variant.name
             ));
-            Kept::ForgejoBranch { token }
+            Kept::Branch { kind, token }
         }
     };
     Ok(store)
@@ -511,9 +489,9 @@ async fn finish(
             ));
         }
     }
-    if let Kept::ForgejoBranch { token } = first.store {
+    if let Kept::Branch { kind, token } = first.store {
         asking.say(&format!(
-            "Store {token} as {}; {GUIDE}#forgejo-branch says how to make it and the branch.",
+            "Store {token} as {}; {GUIDE}#{kind} says how to make it and the branch.",
             kept_as(first.forge, token)
         ));
     }
@@ -546,7 +524,7 @@ mod tests {
     };
 
     #[test]
-    fn a_chat_with_no_way_in_that_reads_back_is_refused_on_gitlab_alone() {
+    fn a_way_in_that_cannot_read_its_posts_back_keeps_its_records_in_its_forge_s_own_store() {
         let asked = Answers {
             forge: None,
             repository: None,
@@ -566,17 +544,20 @@ mod tests {
             out: &mut out,
             yes: true,
         };
-        let refused = pollster::block_on(way_in(&SENDS, Forge::GitLab, &asked, &mut asking));
-        assert_eq!(
-            refused.map(|(variant, _)| variant.name),
-            Err(format!(
-                "{UNKEPT}; choose a way into mail that reads its posts back, or another chat"
-            ))
-        );
-        let taken = pollster::block_on(way_in(&SENDS, Forge::GitHub, &asked, &mut asking));
-        assert_eq!(
-            taken.map(|(variant, store)| (variant.name, store)),
-            Ok(("send", Kept::ActionsCache))
-        );
+        let branch = |kind| Kept::Branch {
+            kind,
+            token: STORE_TOKEN.to_owned(),
+        };
+        for (forge, store) in [
+            (Forge::GitHub, Kept::ActionsCache),
+            (Forge::Forgejo, branch("forgejo-branch")),
+            (Forge::GitLab, branch("gitlab-branch")),
+        ] {
+            let taken = pollster::block_on(way_in(&SENDS, forge, &asked, &mut asking));
+            assert_eq!(
+                taken.map(|(variant, store)| (variant.name, store)),
+                Ok(("send", store))
+            );
+        }
     }
 }

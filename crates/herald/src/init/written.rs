@@ -13,8 +13,8 @@ const SCHEMA: &str =
 /// The secret a records store is sealed with.
 pub(crate) const STORE_KEY: &str = "HERALD_STORE_KEY";
 
-/// The secret a Forgejo branch store's token is named as where none is
-/// given.
+/// The secret a Forgejo or GitLab branch store's token is named as where
+/// none is given.
 pub(crate) const STORE_TOKEN: &str = "HERALD_STORE_TOKEN";
 
 /// Where the records are kept that say what was sent once.
@@ -24,10 +24,13 @@ pub(crate) enum Kept {
     Markers,
     /// In the GitHub Actions cache, sealed with [`STORE_KEY`].
     ActionsCache,
-    /// On a branch of the Forgejo repository, sealed with [`STORE_KEY`],
-    /// pushed with the token the secret names.
-    ForgejoBranch {
-        /// The secret holding a token that may push.
+    /// On the repository's `herald-state` branch, as the forge's own
+    /// `kind` of store keeps it, sealed with [`STORE_KEY`], written with
+    /// the token the secret names.
+    Branch {
+        /// The store's kind: `forgejo-branch` or `gitlab-branch`.
+        kind: &'static str,
+        /// The secret holding a token that may write to the branch.
         token: String,
     },
 }
@@ -35,16 +38,18 @@ pub(crate) enum Kept {
 impl Kept {
     /// The store a first run picks on `forge` for a way in that reads its
     /// posts back where `reads_back` (ADR-0091 decision 4): the markers
-    /// store; else GitHub's Actions cache and Forgejo's branch; none on
-    /// GitLab, where no store keeps herald's records in a repository.
-    pub(crate) fn picked(forge: Forge, reads_back: bool) -> Option<Self> {
+    /// store; else GitHub's Actions cache, and Forgejo's and GitLab's
+    /// branch.
+    pub(crate) fn picked(forge: Forge, reads_back: bool) -> Self {
+        let branch = |kind| Self::Branch {
+            kind,
+            token: STORE_TOKEN.to_owned(),
+        };
         match (reads_back, forge) {
-            (true, _) => Some(Self::Markers),
-            (false, Forge::GitHub) => Some(Self::ActionsCache),
-            (false, Forge::Forgejo) => Some(Self::ForgejoBranch {
-                token: STORE_TOKEN.to_owned(),
-            }),
-            (false, Forge::GitLab) => None,
+            (true, _) => Self::Markers,
+            (false, Forge::GitHub) => Self::ActionsCache,
+            (false, Forge::Forgejo) => branch("forgejo-branch"),
+            (false, Forge::GitLab) => branch("gitlab-branch"),
         }
     }
 
@@ -53,7 +58,7 @@ impl Kept {
         match self {
             Self::Markers => "markers",
             Self::ActionsCache => "actions-cache",
-            Self::ForgejoBranch { .. } => "forgejo-branch",
+            Self::Branch { kind, .. } => kind,
         }
     }
 
@@ -193,7 +198,7 @@ impl First<'_> {
         if self.store.sealed() {
             store.insert("key", value(secret(STORE_KEY)));
         }
-        if let Kept::ForgejoBranch { token } = self.store {
+        if let Kept::Branch { token, .. } = self.store {
             store.insert("token", value(secret(token)));
         }
         store

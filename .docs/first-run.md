@@ -41,11 +41,12 @@ every record a real announcement reads.
 - A way in that reads its posts back, such as a bot, keeps "sent once" in
   the posts themselves: the `markers` store, which needs nothing.
 - A webhook cannot read its posts back. On GitHub herald keeps its records
-  in the Actions cache (`actions-cache`), and on Forgejo on the
-  repository's `herald-state` branch (`forgejo-branch`), each sealed with
-  `HERALD_STORE_KEY`, a key `herald init` makes and prints once.
-- No store keeps herald's records in a GitLab repository, so on GitLab a
-  first run offers only the ways in that read their posts back.
+  in the Actions cache (`actions-cache`), on Forgejo on the repository's
+  `herald-state` branch (`forgejo-branch`), and on GitLab on the project's
+  `herald-state` branch (`gitlab-branch`), each sealed with
+  `HERALD_STORE_KEY`, a key `herald init` makes and prints once. On Forgejo
+  and GitLab, `--store-token` names the secret holding the branch's token,
+  `HERALD_STORE_TOKEN` where absent.
 
 ## Making each credential
 
@@ -307,3 +308,19 @@ write makes the branch in an empty repository; in one that holds other
 branches it is made once, with no history, such as with
 `git switch --orphan herald-state`, an empty commit and a push
 (ADR-0090).
+
+### `gitlab-branch`
+
+A token that may create commits on the project's `herald-state` branch
+through GitLab's REST API: a fine-grained personal access token whose
+project resources take Commit: Create, Branch: Read and Repository: Read
+(<https://docs.gitlab.com/auth/tokens/fine_grained_access_tokens/>), or a
+project access token with the `api` scope and a role that may push to the
+branch. The `api` scope reaches every API call the role may make in the
+project, so the fine-grained token reaches the least. A CI/CD job token
+cannot create commits through the API. herald's first write makes the
+branch in an empty project; in one that holds other branches it is made
+once, with no history, such as with `git switch --orphan herald-state`, an
+empty commit and a push. On GitLab Self-Managed and GitLab Dedicated, a
+run in the project's CI/CD reaches its own instance; elsewhere the store's
+`api` names it (ADR-0103).

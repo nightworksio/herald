@@ -281,46 +281,46 @@ fn an_email_first_run_writes_its_transport_unasked_and_asks_the_rest() {
 }
 
 #[test]
-fn on_gitlab_only_a_way_in_that_reads_its_posts_back_is_offered() {
+fn on_gitlab_a_webhook_keeps_its_records_on_the_project_s_branch_and_a_bot_in_its_posts() {
     let directory = tempfile::tempdir().unwrap();
     git(directory.path(), "https://gitlab.com/group/sub/app.git");
-    let (refused, _) = init(
+    let (done, out) = init(
         directory.path(),
         &["--chat", "slack", "--variant", "webhook", "--yes"],
         "",
-        None,
-    );
-    let why = refused.unwrap_err();
-    assert!(
-        why.starts_with("no store keeps herald's records in a GitLab repository yet"),
-        "{why}"
-    );
-    assert!(
-        why.ends_with("choose a way into slack that reads its posts back, or another chat"),
-        "{why}"
-    );
-    assert_eq!(written(directory.path()), None);
-    let (done, out) = init(
-        directory.path(),
-        &["--chat", "slack", "--with", "channel=C0123456789", "--yes"],
-        "",
-        None,
+        Some(key()),
     );
     assert_eq!(done, Ok(crate::DONE), "{out}");
     let text = written(directory.path()).unwrap();
-    assert!(text.contains("kind = \"markers\""), "{text}");
-    assert!(
-        text.contains("token = { secret = \"HERALD_SLACK_TOKEN\" }"),
-        "{text}"
-    );
+    assert!(text.contains("[store]\nkind = \"gitlab-branch\"\nkey = { secret = \"HERALD_STORE_KEY\" }\ntoken = { secret = \"HERALD_STORE_TOKEN\" }\n"), "{text}");
     assert!(
         text.contains("kind = \"gitlab\"\nrepository = \"group/sub/app\"\n\n"),
         "{text}"
     );
+    assert!(out.contains("Store HERALD_STORE_TOKEN as a masked CI/CD variable; https://github.com/nightworksio/herald/blob/main/.docs/first-run.md#gitlab-branch says how to make it and the branch."), "{out}");
     assert!(
-        out.contains("on GitLab a first run takes only a way in that reads its posts back"),
+        out.contains("Store HERALD_STORE_KEY as a masked CI/CD variable:"),
         "{out}"
     );
+    let bot = tempfile::tempdir().unwrap();
+    git(bot.path(), "https://gitlab.com/group/sub/app.git");
+    let (done, out) = init(
+        bot.path(),
+        &[
+            "--chat",
+            "slack",
+            "--variant",
+            "bot",
+            "--with",
+            "channel=C0123456789",
+            "--yes",
+        ],
+        "",
+        None,
+    );
+    assert_eq!(done, Ok(crate::DONE), "{out}");
+    let text = written(bot.path()).unwrap();
+    assert!(text.contains("kind = \"markers\""), "{text}");
     assert!(
         out.contains("Store HERALD_SLACK_TOKEN as a masked CI/CD variable;"),
         "{out}"
@@ -533,7 +533,7 @@ fn a_wrong_answer_given_as_a_flag_stops_with_why_and_writes_nothing() {
                 "HERALD_PUSH",
                 "--yes",
             ][..],
-            "--store-token names the token of a Forgejo repository's records branch, which herald picks for a chat way in that cannot read its posts back on Forgejo alone; leave it out",
+            "--store-token names the token of a Forgejo or GitLab repository's records branch, which herald picks there for a way into a chat that cannot read its posts back; leave it out",
         ),
         (
             &["--repository", "app", "--yes"][..],
@@ -630,7 +630,10 @@ fn a_candidate_that_does_not_load_is_not_written() {
 #[test]
 fn every_way_in_a_first_run_offers_has_its_section_in_the_guide() {
     let guide = include_str!("../../../../.docs/first-run.md");
-    let mut anchors = vec!["### `forgejo-branch`".to_owned()];
+    let mut anchors = vec![
+        "### `forgejo-branch`".to_owned(),
+        "### `gitlab-branch`".to_owned(),
+    ];
     for run in herald_compose::kinds().first_runs() {
         for variant in run.variants {
             anchors.push(format!("### `{}-{}`", run.kind, variant.name));

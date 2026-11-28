@@ -10,7 +10,7 @@ use herald_wire::SourceError;
 use crate::wire::{ForgeRelease, Released, read};
 
 pub(crate) const API: Api = Api {
-    url: "https://gitlab.com/api/v4",
+    url: herald_wire::gitlab::API,
     page: "per_page",
     tagged: "/releases/",
     event: "GitLab's release event",
