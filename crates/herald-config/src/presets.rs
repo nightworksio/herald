@@ -6,6 +6,8 @@ use std::fmt::Write as _;
 
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
+use crate::shipped::{alert_body, event_body, release_title, titled};
+
 /// A preset herald ships.
 #[derive(Debug, Clone, Copy)]
 pub struct Preset {
@@ -67,7 +69,7 @@ impl Lands {
     }
 }
 
-/// The prefix of a shipped preset's name.
+/// The prefix of the name of each preset and template herald ships.
 pub const SHIPPED_PREFIX: &str = "herald:";
 
 /// The presets herald ships, by name.
@@ -168,16 +170,22 @@ const ANNOUNCE_RELEASES: Preset = Preset {
         TITLE,
         BODY,
     ],
-    tables: r#"[[routes]]
+    tables: concat!(
+        r#"[[routes]]
 id = "releases"
 kinds = ["release"]
 prereleases = "include"
 template = "release"
 
 [templates.release]
-title = "{{ event.project }} {{ event.attributes.version }}{% if event.attributes.prerelease %} · pre-release{% endif %}"
-body = "{{ event.body }}"
-"#,
+title = ""#,
+        release_title!(),
+        r#""
+body = ""#,
+        event_body!(),
+        r#""
+"#
+    ),
 };
 
 const REVIEW_REMINDERS: Preset = Preset {
@@ -295,16 +303,22 @@ const SECURITY_ALERTS_PRIVATE: Preset = Preset {
     name: "herald:security-alerts-private",
     described: "Each security alert of its sources, announced to its destination, which its route states is private.",
     parameters: &[DESTINATION, SOURCES, TITLE, BODY],
-    tables: r#"[[routes]]
+    tables: concat!(
+        r#"[[routes]]
 id = "alerts"
 kinds = ["alert"]
 private = true
 template = "alert"
 
 [templates.alert]
-title = "{{ event.project }}: {{ event.title }}"
-body = "{% if event.attributes.severity %}Severity: {{ event.attributes.severity }}.{% endif %}"
-"#,
+title = ""#,
+        titled!(),
+        r#""
+body = ""#,
+        alert_body!(),
+        r#""
+"#
+    ),
 };
 
 /// The settings reference's section on the presets herald ships: each

@@ -157,10 +157,13 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
      `cc` and `bcc`, as a `to` field beside it, so a blind copy stands
      beside the message alone, and `o:tracking-clicks` and
      `o:tracking-opens` `no` on every message
-     (<https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/messages/post-v3--domain-name--messages-mime>).
-     `region = "us"` reaches `api.mailgun.net` and `"eu"`
-     `api.eu.mailgun.net`, the hosts Mailgun lists for the region a domain
-     is made in
+     (<https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/messages/post-v3--domain-name--messages-mime>);
+     `require_tls = true` sends `o:require-tls` `yes` too, so Mailgun
+     delivers each message over TLS alone or not at all, where unset or
+     false no such option is sent (Mailgun's default, `no`, falls back
+     to plaintext). `region = "us"` reaches `api.mailgun.net`, `"eu"`
+     `api.eu.mailgun.net` and `"au"` `api.au.mailgun.net`, the hosts
+     Mailgun lists for the region a domain is made in
      (<https://documentation.mailgun.com/docs/mailgun/api-reference/api-overview>);
      `domain` names the domain it sends as, and `api_key` the secret
      holding a key, sent as the password of the user `api` to that host

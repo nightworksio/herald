@@ -27,6 +27,7 @@ mod peers;
 mod poll;
 mod presets;
 mod preview;
+mod preview_destination;
 mod preview_email;
 mod preview_event;
 mod preview_served;

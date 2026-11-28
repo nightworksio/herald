@@ -85,7 +85,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.subscribe` | table | The opt-in role members subscribe to, where the route offers one. |
 | `boards.<name>.subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
 | `boards.<name>.subscribe.role` | string | The opt-in role `subscribe` gives a member and `unsubscribe` takes away, by id. The route mentions it with its announcements. |
-| `boards.<name>.template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
 | `boards.<name>.thread` | table | The thread to open for each announcement. |
@@ -143,7 +143,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
 | `boards.<name>.thread` | table | The thread to open for each announcement. |
@@ -199,7 +199,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `boards.<name>.room` | string | The room's id, such as `!abcdefg:matrix.org`, which the bot has joined. |
-| `boards.<name>.template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
 | `boards.<name>.thread` | table | The thread to open for each announcement. |
@@ -255,7 +255,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `boards.<name>.subscribe` | table | How the route offers subscribing, where it mentions its subscribers. |
 | `boards.<name>.subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
-| `boards.<name>.template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
 | `boards.<name>.thread` | table | The thread to open for each announcement. |
@@ -311,7 +311,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `boards.<name>.subscribe` | table | How the bot's route offers subscribing, where it mentions its subscribers: each member subscribed is mentioned by their Microsoft Entra object id. |
 | `boards.<name>.subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
-| `boards.<name>.template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
 | `boards.<name>.thread` | table | The thread to open for each announcement. |
@@ -367,7 +367,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
 | `boards.<name>.thread` | table | The thread to open for each announcement. |
@@ -424,7 +424,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
 | `boards.<name>.thread` | table | The thread to open for each announcement. |
@@ -478,7 +478,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
 | `boards.<name>.thread` | table | The thread to open for each announcement. |
@@ -531,7 +531,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
 | `boards.<name>.thread` | table | The thread to open for each announcement. |
@@ -755,8 +755,9 @@ Email, one message per announcement, through Amazon SES or Mailgun.
 | `destinations.<name>.from` | [Mailbox](#mailbox) | Who each message is from, written `local@domain` or `Name <local@domain>`; its domain names each message's id. |
 | `destinations.<name>.kind` | string |  |
 | `destinations.<name>.max_bytes` | integer | The most bytes a message holds, 262144 where unset: an announcement whose message would be longer is cut into more messages, or refused. |
-| `destinations.<name>.region` | string | The region it sends from: on Amazon SES an AWS region, such as `eu-west-1` or `us-gov-west-1`; on Mailgun `us` or `eu`, the region its domain was made in. |
+| `destinations.<name>.region` | string | The region it sends from: on Amazon SES an AWS region, such as `eu-west-1` or `us-gov-west-1`; on Mailgun `us`, `eu` or `au`, the region its domain was made in. |
 | `destinations.<name>.reply_to` | [Mailbox](#mailbox) | Where replies go, where not to `from`. |
+| `destinations.<name>.require_tls` | boolean | Whether Mailgun sends each message over TLS alone, not delivering it where the recipient's server offers none, by `o:require-tls`; false where unset, sending no such option. |
 | `destinations.<name>.secret_access_key` | table | The secret holding the secret access key; `AWS_SECRET_ACCESS_KEY` where unset. |
 | `destinations.<name>.secret_access_key.secret` | string | The secret's name. |
 | `destinations.<name>.session_token` | table | The secret holding a session token, for temporary credentials such as a role's, `AWS_SESSION_TOKEN` among them; none is sent where unset. |
@@ -1212,7 +1213,7 @@ Which events go where, rendered how.
 | `routes[].subscribe` | table | The opt-in role members subscribe to, where the route offers one. |
 | `routes[].subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
 | `routes[].subscribe.role` | string | The opt-in role `subscribe` gives a member and `unsubscribe` takes away, by id. The route mentions it with its announcements. |
-| `routes[].template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `routes[].templates.<name>` | string |  |
 | `routes[].thread` | table | The thread to open for each announcement. |
@@ -1267,7 +1268,7 @@ Which events go where, rendered how.
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `routes[].sources` | array of string | The sources it takes events from. |
-| `routes[].template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `routes[].templates.<name>` | string |  |
 | `routes[].thread` | table | The thread to open for each announcement. |
@@ -1320,7 +1321,7 @@ Which events go where, rendered how.
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `routes[].room` | string | The room's id, such as `!abcdefg:matrix.org`, which the bot has joined. |
 | `routes[].sources` | array of string | The sources it takes events from. |
-| `routes[].template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `routes[].templates.<name>` | string |  |
 | `routes[].thread` | table | The thread to open for each announcement. |
@@ -1373,7 +1374,7 @@ Which events go where, rendered how.
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].subscribe` | table | How the route offers subscribing, where it mentions its subscribers. |
 | `routes[].subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
-| `routes[].template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `routes[].templates.<name>` | string |  |
 | `routes[].thread` | table | The thread to open for each announcement. |
@@ -1426,7 +1427,7 @@ Which events go where, rendered how.
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].subscribe` | table | How the bot's route offers subscribing, where it mentions its subscribers: each member subscribed is mentioned by their Microsoft Entra object id. |
 | `routes[].subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
-| `routes[].template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `routes[].templates.<name>` | string |  |
 | `routes[].thread` | table | The thread to open for each announcement. |
@@ -1479,7 +1480,7 @@ Which events go where, rendered how.
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `routes[].sources` | array of string | The sources it takes events from. |
-| `routes[].template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `routes[].templates.<name>` | string |  |
 | `routes[].thread` | table | The thread to open for each announcement. |
@@ -1533,7 +1534,7 @@ Which events go where, rendered how.
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `routes[].sources` | array of string | The sources it takes events from. |
-| `routes[].template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `routes[].templates.<name>` | string |  |
 | `routes[].thread` | table | The thread to open for each announcement. |
@@ -1584,7 +1585,7 @@ Which events go where, rendered how.
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `routes[].sources` | array of string | The sources it takes events from. |
-| `routes[].template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `routes[].templates.<name>` | string |  |
 | `routes[].thread` | table | The thread to open for each announcement. |
@@ -1634,7 +1635,7 @@ Which events go where, rendered how.
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `routes[].sources` | array of string | The sources it takes events from. |
-| `routes[].template` | string | The template it renders with; none on a route to a herald feed or push, which carries each event as an envelope. |
+| `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `routes[].templates.<name>` | string |  |
 | `routes[].thread` | table | The thread to open for each announcement. |
@@ -3230,4 +3231,66 @@ template = "alert"
 [templates.alert]
 title = "{{ event.project }}: {{ event.title }}"
 body = "{% if event.attributes.severity %}Severity: {{ event.attributes.severity }}.{% endif %}"
+```
+
+## Shipped templates
+
+The template herald ships for each kind it announces, named `herald:<kind>`, which a route of any config names as its `template` and a `[templates."herald:<kind>"]` table replaces. A board renders `herald:queue`, the same template as `herald:report`, where it names none.
+
+```toml
+[templates."herald:release"]
+title = "{{ event.project }} {{ event.attributes.version }}{% if event.attributes.prerelease %} · pre-release{% endif %}"
+body = "{{ event.body }}"
+
+[templates."herald:package-version"]
+title = "{{ event.project }}{% if event.attributes.package %} {{ event.attributes.package }}{% endif %} {{ event.attributes.version }}{% if event.attributes.prerelease %} · pre-release{% endif %}"
+body = "{{ event.body }}"
+
+[templates."herald:feed-entry"]
+title = "{{ event.project }}: {{ event.title }}"
+body = "{{ event.body }}"
+
+[templates."herald:message"]
+title = "{{ event.project }}: {{ event.title }}"
+body = "{{ event.body }}"
+
+[templates."herald:run"]
+title = "{{ event.project }}: {{ event.title }}"
+body = "{{ event.body }}"
+
+[templates."herald:alert"]
+title = "{{ event.project }}: {{ event.title }}"
+body = "{% if event.attributes.severity %}Severity: {{ event.attributes.severity }}.{% endif %}"
+
+[templates."herald:pull-request"]
+title = "{{ event.project }}: {{ event.title }}"
+body = "{% if event.attributes.author %}- by {{ event.attributes.author }}\n{% endif %}{% if event.attributes.head and event.attributes.base %}- {{ event.attributes.head }} into {{ event.attributes.base }}\n{% endif %}{% if event.attributes.labels %}- labels: {{ event.attributes.labels }}\n{% endif %}"
+
+[templates."herald:issue"]
+title = "{{ event.project }}: {{ event.title }}"
+body = "{% if event.attributes.author %}- by {{ event.attributes.author }}\n{% endif %}{% if event.attributes.labels %}- labels: {{ event.attributes.labels }}\n{% endif %}"
+
+[templates."herald:milestone"]
+title = "{{ event.project }}: {{ event.title }}"
+body = "{{ event.body }}"
+
+[templates."herald:report"]
+title = "{{ view.name }}: {{ view.total }} open pull requests{% if view.stale %}, {{ view.stale }} stale{% endif %}"
+body = "{% if view.readiness %}**release: {% if view.readiness.ready is none %}not known, some pull requests are private{% elif view.readiness.ready %}ready{% else %}not ready{% endif %}**\n{% if view.overviews.header %}{% for milestone in view.overviews.header.milestones %}- milestone {% if milestone.url %}[{{ milestone.title }}]({{ milestone.url }}){% else %}{{ milestone.title }}{% endif %} of {{ milestone.repository }}{% if milestone.due %}, due {{ milestone.due }}{% if milestone.overdue %}, overdue{% endif %}{% endif %}{% if milestone.open is not none %}, {{ milestone.open }} open, {{ milestone.closed }} closed{% endif %}\n{% endfor %}{% for unread in view.overviews.header.unread %}- milestones of {{ unread.repository }} unread, because {{ unread.reason }}\n{% endfor %}{% endif %}{% for hold in view.readiness.holds %}{% if hold.private %}- (private)\n{% elif hold.branch %}- base branch {{ hold.branch }} of {{ hold.repository }} {% if hold.reason == \"unread\" %}unread, because {{ hold.named | join(\", \") }}{% else %}failed{% if hold.named %}: {{ hold.named | join(\", \") }}{% endif %}{% if hold.more %} and {{ hold.more }} more{% endif %}{% endif %}\n{% else %}- [{{ hold.repository }}#{{ hold.number }}]({{ hold.url }}) {{ hold.reason }}{% if hold.named %}: {{ hold.named | join(\", \") }}{% endif %}{% if hold.more %} and {{ hold.more }} more{% endif %}\n{% endif %}{% endfor %}{% if view.readiness.more %}- and {{ view.readiness.more }} more\n{% endif %}\n{% endif %}{% if view.issues is not none %}**issues**\n{% for issue in view.issues %}- [{{ issue.repository }}#{{ issue.number }}]({{ issue.url }}) {{ issue.title }}, {{ issue.milestone }}\n{% endfor %}{% if not view.issues %}No issue is open.\n{% endif %}{% else %}{% for group in view.groups %}**{{ group.name or \"everyone\" }}**\n{% for row in group.rows %}- [{{ row.repository }}#{{ row.number }}]({{ row.url }}) {{ row.title }}: {{ row.reason }}, {{ row.waited }}{% if row.stale %}, stale{% endif %}{% if row.queue and not row.queue.left %}, {{ row.queue.state }} in the merge queue{% if row.queue.position %} at {{ row.queue.position }}{% endif %}{% endif %}\n{% endfor %}\n{% endfor %}{% if view.batches %}**bumps**\n{% for batch in view.batches %}- {{ batch.package or \"unread\" }}{% if batch.to %} to {{ batch.to }}{% endif %}: {{ batch.rows | length }} open, {{ batch.green }} green, {{ batch.failing }} failing\n{% endfor %}{% endif %}{% if not view.total %}Nothing is open.\n{% endif %}{% endif %}{% if view.overviews.load %}**load**\n{% for team in view.overviews.load.teams %}- team {{ team.name }}: {{ team.requested }} requested{% if team.reviewed is not none %}, {{ team.reviewed }} reviewed{% endif %}\n{% endfor %}{% for area in view.overviews.load.areas %}- {{ area.name }} ({{ area.kind }}): {{ area.requested }} requested{% if area.reviewed is not none %}, {{ area.reviewed }} reviewed{% endif %}\n{% endfor %}{% if view.overviews.load.other %}- other: {{ view.overviews.load.other.requested }} requested{% if view.overviews.load.other.reviewed is not none %}, {{ view.overviews.load.other.reviewed }} reviewed{% endif %}\n{% endif %}{% endif %}{% if view.overviews.advisories %}**advisories**: {{ view.overviews.advisories.count }} open{% if view.overviews.advisories.more %}, more not read{% endif %}\n{% for advisory in view.overviews.advisories.open %}- [{{ advisory.repository }}]({{ advisory.url }}) {{ advisory.tool }}{% if advisory.severity %} {{ advisory.severity }}{% endif %}: {{ advisory.summary or \"unnamed\" }}, {{ advisory.state }}, {{ advisory.age }} old\n{% endfor %}{% for unread in view.overviews.advisories.unread %}- {{ unread.repository }} unread, because {{ unread.reason }}\n{% endfor %}{% endif %}{% if view.overviews.withheld %}{{ view.overviews.withheld }}{% endif %}"
+
+[templates."herald:nudge"]
+title = "{{ event.attributes.repository }}#{{ event.attributes.number }} has waited {{ event.attributes.waited }}"
+body = "{{ event.title }}: {{ event.attributes.turn }} ({{ event.attributes.reason }}){% if event.attributes.waiting_on %}, waiting on {{ event.attributes.waiting_on }}{% endif %}."
+
+[templates."herald:rerun"]
+title = "{{ event.attributes.repository }}#{{ event.attributes.number }}: {{ event.attributes.check }} looks flaky"
+body = "{{ event.attributes.check }} failed then passed on one head {{ event.attributes.flips }} times; it fails on {{ event.attributes.head }}. {% if event.attributes.call %}A re-run of run {{ event.attributes.run_id }} would call {{ event.attributes.call }}.{% else %}No re-run can be planned: {{ event.attributes.reason }}.{% endif %}"
+
+[templates."herald:dequeued"]
+title = "{{ event.attributes.repository }}#{{ event.attributes.number }} left the merge queue"
+body = "{{ event.title }} left the merge queue at {{ event.attributes.left }}: {{ event.attributes.reason }}."
+
+[templates."herald:readiness"]
+title = "{{ event.attributes.view }} is {% if event.attributes.verdict == \"ready\" %}ready{% else %}not ready{% endif %}"
+body = "{% if event.attributes.verdict == \"ready\" %}Nothing holds the release of {{ event.attributes.view }} back.{% else %}{{ event.attributes.holds }} still hold the release of {{ event.attributes.view }} back; {{ event.attributes.milestone_title }} {% if event.attributes.days >= 0 %}is due in {{ event.attributes.days }} days, on{% else %}was due on{% endif %} {{ event.attributes.due }}.{% endif %}"
 ```

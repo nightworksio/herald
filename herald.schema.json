@@ -298,7 +298,7 @@
           }
         },
         "template": {
-          "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+          "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
           "type": "string",
           "examples": [
             "package-release"
@@ -801,7 +801,7 @@
               "$ref": "#/$defs/DiscordSubscribe"
             },
             "template": {
-              "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+              "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
               "examples": [
                 "package-release"
@@ -962,7 +962,7 @@
               "type": "boolean"
             },
             "template": {
-              "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+              "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
               "examples": [
                 "package-release"
@@ -1114,7 +1114,7 @@
               ]
             },
             "template": {
-              "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+              "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
               "examples": [
                 "package-release"
@@ -1257,7 +1257,7 @@
               "$ref": "#/$defs/Subscribe"
             },
             "template": {
-              "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+              "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
               "examples": [
                 "package-release"
@@ -1399,7 +1399,7 @@
               "$ref": "#/$defs/Subscribe"
             },
             "template": {
-              "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+              "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
               "examples": [
                 "package-release"
@@ -1545,7 +1545,7 @@
               "type": "boolean"
             },
             "template": {
-              "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+              "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
               "examples": [
                 "package-release"
@@ -1698,7 +1698,7 @@
               "type": "boolean"
             },
             "template": {
-              "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+              "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
               "examples": [
                 "package-release"
@@ -1838,7 +1838,7 @@
               "type": "boolean"
             },
             "template": {
-              "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+              "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
               "examples": [
                 "package-release"
@@ -1972,7 +1972,7 @@
               "type": "boolean"
             },
             "template": {
-              "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+              "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
               "examples": [
                 "package-release"
@@ -2764,12 +2764,16 @@
               "minimum": 0
             },
             "region": {
-              "description": "The region it sends from: on Amazon SES an AWS region, such as\n`eu-west-1` or `us-gov-west-1`; on Mailgun `us` or `eu`, the region\nits domain was made in.",
+              "description": "The region it sends from: on Amazon SES an AWS region, such as\n`eu-west-1` or `us-gov-west-1`; on Mailgun `us`, `eu` or `au`, the\nregion its domain was made in.",
               "type": "string"
             },
             "reply_to": {
               "description": "Where replies go, where not to `from`.",
               "$ref": "#/$defs/Mailbox"
+            },
+            "require_tls": {
+              "description": "Whether Mailgun sends each message over TLS alone, not delivering\nit where the recipient's server offers none, by `o:require-tls`;\nfalse where unset, sending no such option.",
+              "type": "boolean"
             },
             "secret_access_key": {
               "description": "The secret holding the secret access key; `AWS_SECRET_ACCESS_KEY`\nwhere unset.",
@@ -3138,7 +3142,7 @@
           "$ref": "#/$defs/DiscordSubscribe"
         },
         "template": {
-          "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+          "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
           "type": "string",
           "examples": [
             "package-release"
@@ -3383,7 +3387,7 @@
           }
         },
         "template": {
-          "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+          "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
           "type": "string",
           "examples": [
             "package-release"
@@ -3967,7 +3971,7 @@
           }
         },
         "template": {
-          "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+          "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
           "type": "string",
           "examples": [
             "package-release"
@@ -4098,7 +4102,7 @@
           }
         },
         "template": {
-          "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+          "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
           "type": "string",
           "examples": [
             "package-release"
@@ -4613,7 +4617,7 @@
           }
         },
         "template": {
-          "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+          "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
           "type": "string",
           "examples": [
             "package-release"
@@ -4938,7 +4942,7 @@
           }
         },
         "template": {
-          "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+          "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
           "type": "string",
           "examples": [
             "package-release"
@@ -7224,7 +7228,7 @@
           "$ref": "#/$defs/Subscribe"
         },
         "template": {
-          "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+          "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
           "type": "string",
           "examples": [
             "package-release"
@@ -10198,7 +10202,7 @@
           "$ref": "#/$defs/Subscribe"
         },
         "template": {
-          "description": "The template it renders with; none on a route to a herald feed or\npush, which carries each event as an envelope.",
+          "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
           "type": "string",
           "examples": [
             "package-release"

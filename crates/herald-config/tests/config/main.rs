@@ -16,6 +16,8 @@ mod destination_settings;
 #[cfg(test)]
 mod destinations;
 #[cfg(test)]
+mod destined;
+#[cfg(test)]
 mod dialects;
 #[cfg(test)]
 mod federation;
@@ -67,6 +69,8 @@ mod render;
 mod retention;
 #[cfg(test)]
 mod server;
+#[cfg(test)]
+mod shipped;
 #[cfg(test)]
 mod slack_team;
 #[cfg(test)]

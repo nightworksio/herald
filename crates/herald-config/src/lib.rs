@@ -7,6 +7,7 @@
 //! with what to write instead.
 
 mod config;
+mod destined;
 mod error;
 mod example;
 mod file;
@@ -21,12 +22,14 @@ mod presets;
 mod reference;
 mod samples;
 mod schema;
+mod shipped;
 mod views;
 
 pub use config::{
     Announce, App, Cli, Config, Doctor, Federation, GithubApp, Guard, HeldSessions, KeyCache,
     Level, Log, LogFormat, Pages, RouteConfig, Run, Schedule, Server, Uses, Work,
 };
+pub use destined::{ANNOUNCING, announcing, destined};
 pub use error::{ConfigError, Errors};
 pub use files::{Allowed, FILES_ALLOWED, Files, Reach, UNCONTAINED, Unread, Within};
 pub use herald_kinds::{ConfiguredStore, Destination, Placed, Source};
@@ -40,6 +43,7 @@ pub use presets::{Lands, Parameter, Preset, SHIPPED, SHIPPED_PREFIX, shipped};
 pub use reference::reference;
 pub use samples::{SAMPLED, Sample, sample_boards, sample_origin, sampled, samples, samples_from};
 pub use schema::schema;
+pub use shipped::{KIND_TEMPLATES, KindTemplate, kind_template};
 pub use views::{
     BUILT_IN_VIEW, DEQUEUED_TEMPLATE, NUDGE_TEMPLATE, QUEUE_TEMPLATE, READINESS_TEMPLATE,
     RECALL_TEMPLATE, RERUN_TEMPLATE, Report, Rule, ViewConfig, ViewMode,

@@ -30,6 +30,7 @@ pub fn reference(schema: &str) -> String {
     }
     written.types();
     written.out.push_str(&crate::presets::reference());
+    written.out.push_str(&crate::shipped::reference());
     written.out
 }
 
@@ -291,8 +292,10 @@ mod tests {
         assert!(!written.contains("tree.child"), "{written}");
         assert!(!written.contains("### `held`"), "{written}");
         assert!(!written.contains("\n\n\n"), "{written}");
-        assert!(
-            reference("not json").ends_with(&format!("## Types\n{}", crate::presets::reference()))
-        );
+        assert!(reference("not json").ends_with(&format!(
+            "## Types\n{}{}",
+            crate::presets::reference(),
+            crate::shipped::reference()
+        )));
     }
 }

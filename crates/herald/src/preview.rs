@@ -1,6 +1,7 @@
 //! `herald preview`: each route's templates rendered as its destination
 //! would show them, reading no secret and sending nothing (ADR-0095).
 
+use std::collections::BTreeMap;
 use std::io::{Read, Write};
 
 use herald_config::{Config, Sample};
@@ -60,6 +61,30 @@ pub(crate) struct Flags {
     /// What is printed of each route's message.
     #[arg(long, value_enum, default_value_t = PreviewFormat::Text)]
     pub(crate) format: PreviewFormat,
+    /// Read no config: render each kind's samples, with the template
+    /// herald ships for it, on a destination of this kind reached the way
+    /// it is first set up.
+    #[arg(long, conflicts_with_all = ["event", "route"])]
+    pub(crate) destination: Option<String>,
+}
+
+/// The config `herald preview --destination` renders against: a
+/// destination of the kind `kind` names, read on a host whose environment
+/// is `vars` as if at `path`, or why `kind` names none, naming the kinds
+/// it may (ADR-0095 decision 3).
+pub(super) fn destined(
+    kind: &str,
+    path: &str,
+    vars: &BTreeMap<String, String>,
+) -> Result<Config, String> {
+    let kinds = herald_compose::kinds();
+    let text = herald_config::destined(kind, &kinds).ok_or_else(|| {
+        format!(
+            "--destination names no destination kind that renders a template; the kinds are {}",
+            kinds.previewed().join(", ")
+        )
+    })?;
+    super::loaded(path, &text, vars)
 }
 
 /// What `herald preview` was asked for, as given.

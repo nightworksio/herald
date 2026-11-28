@@ -7,7 +7,7 @@ use url::Url;
 
 use crate::address::host_name;
 use crate::email::{self, Addressing, Carrier, EMAIL, Email, UNCHECKED};
-use crate::mailgun::{MAILGUN, MAILGUN_BYTES, Mailgun, hosted};
+use crate::mailgun::{MAILGUN, MAILGUN_BYTES, Mailgun, hosted, regions};
 use crate::message::{MOST_BYTES, Recipients};
 use crate::options::{DestinationOptions, RouteOptions, Transport};
 use crate::ses::{Credentials, SES, SES_BYTES, SES_RECIPIENTS, Ses, regional};
@@ -80,8 +80,8 @@ impl DestinationOptions {
                 let region = self.region.as_deref().ok_or((
                     "region",
                     format!(
-                        "{MAILGUN} sends from the region its domain was made in; give \"us\" or \
-                         \"eu\""
+                        "{MAILGUN} sends from the region its domain was made in; give {}",
+                        regions()
                     ),
                 ))?;
                 hosted(region)
@@ -160,6 +160,11 @@ impl DestinationOptions {
             ),
             ("domain", self.domain.is_some(), Transport::Mailgun),
             ("api_key", self.api_key.is_some(), Transport::Mailgun),
+            (
+                "require_tls",
+                self.require_tls.is_some(),
+                Transport::Mailgun,
+            ),
         ]
         .into_iter()
         .filter(|(_, given, owner)| *given && *owner != self.transport)
@@ -333,7 +338,8 @@ impl DestinationConfig for DestinationOptions {
 
     fn reach(&self, placed: &Placed, _: &str, secret: Secret) -> Option<Reached> {
         let mailgun = match self.transport {
-            Transport::Mailgun => Mailgun::new(&self.url().ok()?, self.domain.as_deref()?, secret),
+            Transport::Mailgun => Mailgun::new(&self.url().ok()?, self.domain.as_deref()?, secret)
+                .requiring_tls(self.require_tls.unwrap_or_default()),
             Transport::Ses => return None,
         };
         self.reached(placed, mailgun)

@@ -40,7 +40,15 @@ Markdown; it has no website.
    signature left out and the key that makes them named alone;
    `json`, for tools and the gallery.
 3. **No config needed.** `--destination <kind>` previews a sample against
-   that kind's default profile.
+   that kind's default profile: a destination of the kind reached the way
+   its first run recommends (the ActivityPub actor, which has no first
+   run, by its domain and key), each question answered by its default or
+   its example, and a route of each kind herald announces naming that
+   kind's template. A kind whose routes render no template (`herald`,
+   `herald-push`) is not one it takes. herald ships one template for each kind
+   it announces, named `herald:<kind>`, which `--destination` and the
+   gallery render with, any route may name, and a
+   `[templates."herald:<kind>"]` table replaces.
 4. **Preview reads nothing.** It resolves no secret and opens no
    connection on any path; a test runs it with ports that fail the test
    when called. Private repositories' events print as `(private)` unless
