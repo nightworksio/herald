@@ -174,7 +174,7 @@ fn each_destination_kind_names_every_key_its_routes_take_and_those_a_local_prese
             ),
             (
                 "email",
-                taken(&["bcc", "cc", "to"]),
+                taken(&["bcc", "cc", "separately", "to"]),
                 &["to", "cc", "bcc"][..]
             ),
             (

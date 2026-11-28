@@ -119,7 +119,7 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
         &'a self,
         _http: &'a dyn DynHttp,
         _delivery: &'a Delivery,
-        _probing: Probing,
+        _probing: Probing<'a>,
     ) -> Boxed<'a, Vec<Probe>> {
         Box::pin(ready(Vec::new()))
     }
@@ -163,14 +163,16 @@ pub enum Recorded {
     Posts,
 }
 
-/// How a probe asks: where the route's announcements are recorded, and
-/// when it asks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Probing {
+/// How a probe asks: where the route's announcements are recorded, when it
+/// asks, and what signs where its destination signs in by a signature.
+#[derive(Clone, Copy)]
+pub struct Probing<'a> {
     /// Where the route's announcements are recorded.
     pub recorded: Recorded,
     /// When it asks.
     pub now: Timestamp,
+    /// The signer.
+    pub signer: &'a dyn DynSigner,
 }
 
 /// What a platform answers when asked whether it serves a route

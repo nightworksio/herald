@@ -27,7 +27,7 @@ impl Reach for Email {
         _: &'a Delivery,
         _: &'a Entry,
     ) -> Boxed<'a, Result<Sent, HttpError>> {
-        Box::pin(Self::send(self, http, step, announcement, signing.now))
+        Box::pin(Self::send(self, http, step, announcement, signing))
     }
 
     fn housekeep<'a>(
@@ -65,8 +65,8 @@ impl Reach for Email {
         &'a self,
         http: &'a dyn DynHttp,
         _: &'a Delivery,
-        probing: Probing,
+        probing: Probing<'a>,
     ) -> Boxed<'a, Vec<Probe>> {
-        Box::pin(self.carrier().probe(http, probing.now))
+        Box::pin(self.carrier().probe(http, probing.signer, probing.now))
     }
 }

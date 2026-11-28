@@ -318,6 +318,7 @@ dependencies = [
  "herald-aws",
  "herald-core",
  "herald-kinds",
+ "herald-oauth",
  "herald-ports",
  "jiff",
  "schemars",
@@ -384,6 +385,7 @@ version = "0.0.0"
 dependencies = [
  "herald-core",
  "herald-kinds",
+ "herald-oauth",
  "herald-ports",
  "jiff",
  "schemars",
@@ -465,6 +467,18 @@ version = "0.0.0"
 dependencies = [
  "herald-core",
  "herald-ports",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "herald-oauth"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "herald-core",
+ "herald-ports",
+ "jiff",
  "serde",
  "serde_json",
 ]

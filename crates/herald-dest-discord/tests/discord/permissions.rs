@@ -101,6 +101,7 @@ fn probed(
         &http,
         delivery,
         Probing {
+            signer: &herald_testing::FakeSigner,
             recorded,
             now: Timestamp::UNIX_EPOCH,
         },
@@ -525,6 +526,7 @@ fn doctor_does_not_check_a_thread_nor_a_bot_discord_does_not_name() {
         &http,
         plain.0,
         Probing {
+            signer: &herald_testing::FakeSigner,
             recorded: plain.1,
             now: Timestamp::UNIX_EPOCH,
         },
@@ -546,6 +548,7 @@ fn doctor_does_not_check_a_thread_nor_a_bot_discord_does_not_name() {
         &http,
         plain.0,
         Probing {
+            signer: &herald_testing::FakeSigner,
             recorded: plain.1,
             now: Timestamp::UNIX_EPOCH,
         },

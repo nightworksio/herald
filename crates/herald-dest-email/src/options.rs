@@ -17,14 +17,55 @@ pub enum Transport {
     Ses,
     /// Mailgun, by `messages.mime`, each request carrying its API key.
     Mailgun,
+    /// Gmail, by `users.messages.send`, with a token from a refresh token or
+    /// a Workspace service account.
+    Gmail,
+    /// Microsoft 365, by Microsoft Graph's `sendMail`, with an app's token
+    /// from its client secret.
+    Graph,
+}
+
+/// What a transport that reads a message's recipients from its fields
+/// alone does with a route's blind copies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum BlindCopies {
+    /// A route naming `bcc` is refused as the config loads.
+    #[default]
+    Refuse,
+    /// The message goes to `to` and `cc`, and each `bcc` address is sent a
+    /// message of its own, naming it alone in its `Bcc` field.
+    Separate,
+    /// The message names every `bcc` address in its `Bcc` field, and the
+    /// provider is relied on to remove the field before delivering it. A
+    /// provider that does not remove it shows every recipient the blind
+    /// copies.
+    Header,
+}
+
+/// The Microsoft cloud an app sending through Microsoft Graph is
+/// registered in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+#[schemars(rename = "GraphCloud")]
+pub enum GraphCloud {
+    /// Microsoft's public cloud, Office 365 GCC among it.
+    #[default]
+    Public,
+    /// Office 365 GCC High, on Azure Government.
+    GccHigh,
+    /// The Department of Defense's environment, on Azure Government.
+    Dod,
+    /// Microsoft's cloud in China, operated by 21Vianet.
+    China,
 }
 
 /// An email destination, as `[destinations.*]` writes it.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DestinationOptions {
-    /// How each message leaves: `ses`, Amazon SES's API, or `mailgun`,
-    /// Mailgun's.
+    /// How each message leaves: `ses`, Amazon SES's API, `mailgun`,
+    /// Mailgun's, `gmail`, Gmail's, or `graph`, Microsoft Graph's.
     pub transport: Transport,
     /// Who each message is from, written `local@domain` or
     /// `Name <local@domain>`; its domain names each message's id.
@@ -71,6 +112,42 @@ pub struct DestinationOptions {
     /// it where the recipient's server offers none, by `o:require-tls`;
     /// false where unset, sending no such option.
     pub require_tls: Option<bool>,
+    /// The OAuth client's id: on Gmail the client a refresh token was
+    /// granted to, on Microsoft Graph the app registration's.
+    pub client_id: Option<String>,
+    /// The secret holding the OAuth client's secret: on Gmail where the
+    /// client has one, on Microsoft Graph the app registration's.
+    pub client_secret: Option<SecretRef>,
+    /// The secret holding a refresh token the sending Gmail user granted
+    /// the client, with the `gmail.send` scope.
+    pub refresh_token: Option<SecretRef>,
+    /// The address of a Google Workspace service account that acts for
+    /// the sending user by domain-wide delegation, in place of a refresh
+    /// token.
+    pub service_account: Option<String>,
+    /// The secret holding the service account's private key, the PEM its
+    /// key file's `private_key` holds.
+    pub private_key: Option<SecretRef>,
+    /// The mailbox each message is sent from: on Gmail the user a service
+    /// account acts for, on Microsoft Graph the user whose mailbox sends;
+    /// the address of `from` where unset.
+    pub user: Option<String>,
+    /// The Microsoft Entra tenant the app signs in under: its id or a
+    /// domain of it.
+    pub tenant: Option<String>,
+    /// The Microsoft cloud the app is registered in: `public` where unset,
+    /// `gcc-high`, `dod` or `china`.
+    pub cloud: Option<GraphCloud>,
+    /// What Gmail and Microsoft Graph, which read a message's recipients
+    /// from its fields alone, do with a route's `bcc`: `refuse` where
+    /// unset, `separate`, or `header`, which relies on the provider to
+    /// remove the field and shows every recipient the blind copies where
+    /// it does not.
+    pub blind_copies: Option<BlindCopies>,
+    /// Whether an address may hold characters beyond ASCII before its `@`
+    /// (SMTPUTF8, RFC 6531), on a transport whose provider documents that
+    /// it sends to and from such addresses; false where unset.
+    pub utf8_addresses: Option<bool>,
     /// The characters its messages write where its markup has none: a task
     /// done and to do, a rule and a text list's bullet.
     pub symbols: Option<Symbols>,
@@ -92,6 +169,10 @@ pub struct RouteOptions {
     /// The addresses each message goes to unnamed in it.
     #[serde(default, skip_serializing_if = "Addresses::is_empty")]
     pub bcc: Addresses,
+    /// Whether each recipient is sent a message of its own, naming it
+    /// alone; one message goes to them all where unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub separately: Option<bool>,
 }
 
 /// A list of mailboxes, written as a list or, for one, as its text alone.

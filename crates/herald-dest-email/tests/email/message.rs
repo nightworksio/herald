@@ -57,6 +57,7 @@ impl Fixture {
             id: &self.id,
             replying: None,
             date: at(NOON),
+            blind: false,
         }
     }
 }
@@ -87,6 +88,7 @@ fn a_reply_is_written_with_its_alternatives_and_threading_fields_and_no_blind_co
         id: &id,
         replying: Some(&root),
         date: at(NOON),
+        blind: false,
     }
     .written(MOST_BYTES)
     .expect("small");
@@ -183,6 +185,7 @@ fn a_message_is_dated_in_utc_with_a_two_digit_day() {
     let fixture = Fixture::new();
     let december = Letter {
         date: at(1_796_083_200),
+        blind: false,
         ..fixture.letter("Dated", "Body")
     };
     let message = read(&december.written(MOST_BYTES).expect("small").message);

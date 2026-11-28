@@ -272,6 +272,7 @@ fn doctor_names_the_roles_that_withhold_a_channel_its_section() {
         &http,
         &Delivery::default(),
         Probing {
+            signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
         },
@@ -353,6 +354,7 @@ fn doctor_names_a_channel_that_is_no_path_segment_and_says_nothing_of_a_private_
             &http,
             &Delivery::default(),
             Probing {
+                signer: &herald_testing::FakeSigner,
                 recorded: Recorded::Kept,
                 now: Timestamp::UNIX_EPOCH,
             },

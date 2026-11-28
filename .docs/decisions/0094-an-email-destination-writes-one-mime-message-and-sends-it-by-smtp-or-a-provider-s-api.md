@@ -95,12 +95,25 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
      domain of host-name labels, at most 254 bytes in all (RFC 5321
      §4.5.3.1); the quoted local part RFC 5321 §4.1.2 says to avoid is
      refused, and an international domain is written in its `xn--` form.
+     `utf8_addresses = true` lets a local part hold characters beyond
+     ASCII (SMTPUTF8, RFC 6531), written in UTF-8 in the header (RFC
+     6532), none a control, a space, or a format character that hides or
+     reorders text; it is taken only on a transport whose provider
+     documents such addresses, read 2026-11-28: Mailgun's HTTP API
+     (<https://documentation.mailgun.com/docs/mailgun/user-manual/internationalization/internationalization>).
+     SES takes ASCII alone
+     (<https://docs.aws.amazon.com/ses/latest/dg/send-email-raw.html>), and
+     the Gmail and Graph APIs document no such address, so each refuses
+     the setting as the config loads, and an address beyond ASCII is
+     refused where the setting is off (the owner's answer to E-8 of
+     2026-11-28).
      A display name holds at most 256 bytes and no control character,
      line separator, quote, backslash or angle bracket. Every address is
      written between angle brackets.
    - A route names at least one recipient and at most 100, the fewest an
      SMTP server must take (RFC 5321 §4.5.3.1.8), each address once; a
-     `bcc` address stands in the envelope alone, never in a field.
+     `bcc` address stands in the envelope alone, never in a field, except
+     where `blind_copies` below says otherwise.
    - The first part's id is `<marker@domain>`, part N's `<marker.N@domain>`;
      each later part's `In-Reply-To` and `References` name the first.
    - The message is 7-bit text in CRLF lines. A subject or name that is not
@@ -124,8 +137,65 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
      `client_secret = { secret }` and Microsoft's `cloud`.
    - `"graph"` (Microsoft 365, with `cloud` for each Graph cloud),
      `"gmail"`, `"ses"` (`region`, GovCloud among them) and `"mailgun"`
-     (its US or EU host): the message as each takes it, over `Http` to the
-     provider's documented host.
+     (its region's host): the message as each takes it, over `Http` to the
+     provider's documented hosts alone. The sign-ins Gmail, Graph and the
+     Teams bot share, Microsoft's clouds and the token each holds in
+     memory alone, are one crate's, `herald-oauth`.
+   - `"gmail"`: `users.messages.send` as a simple upload
+     (`uploadType=media`, `message/rfc822`) for the user `me`, at most
+     36,700,160 bytes, the `maxSize` of Gmail's discovery document
+     (<https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send>,
+     <https://gmail.googleapis.com/$discovery/rest?version=v1>). Its token
+     comes either way, each a setting (the owner's answer of 2026-11-28):
+     a refresh token (`client_id`, `client_secret` where the client has
+     one, `refresh_token`) exchanged at `https://oauth2.googleapis.com/token`
+     (<https://developers.google.com/identity/protocols/oauth2/web-server>),
+     or a Workspace service account (`service_account`, `private_key`,
+     `user` where not `from`'s address) whose RS256 assertion for the
+     scope `gmail.send`, lasting an hour, is signed through herald's
+     signer and exchanged there
+     (<https://developers.google.com/identity/protocols/oauth2/service-account>).
+     Google documents no other Gmail host. An answer is named by its
+     status alone; 429 is waited on. Doctor asks for a token alone, and
+     says of a service account that domain-wide delegation acts for any
+     user of the domain with each scope delegated to it.
+   - `"graph"`: `POST /v1.0/users/{user}/sendMail` with the message in
+     base64 as `text/plain`, answered 202 with no body
+     (<https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0&tabs=http>),
+     at most 3,000,000 bytes, read from "under 3 MB" for a single request
+     (<https://learn.microsoft.com/en-us/graph/outlook-large-attachments>).
+     The app signs in with the client credentials grant (`tenant`,
+     `client_id`, `client_secret`) for `<graph host>/.default`; `cloud` is
+     `public` (Office 365 GCC among it), `gcc-high`, `dod` or `china`, each
+     its own sign-in and Graph host
+     (<https://learn.microsoft.com/en-us/graph/deployments>). An answer is
+     named by its status and Graph's error code alone. Doctor asks for a
+     token alone, and says an app granted `Mail.Send` as an application
+     may send as any user of its tenant unless RBAC for Applications in
+     Exchange Online scopes it
+     (<https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac>).
+   - Gmail sends to the recipients its `To`, `Cc` and `Bcc` fields name,
+     and Graph takes the message alone, so neither carries a blind copy
+     beside it. `blind_copies` on their table (the owner's answer to E-10
+     of 2026-11-28) is `"refuse"` where unset: a route naming `bcc` is
+     refused as the config loads; `"separate"`: `to` and `cc` get one
+     message, and each `bcc` address a message of its own naming it alone
+     in its `Bcc` field; or `"header"`: one message naming every blind
+     copy in its `Bcc` field, relying on the provider to remove the field.
+     The settings reference and doctor say that a provider which does not
+     remove it shows every recipient the blind copies; it is never the
+     default. SES and Mailgun carry blind copies beside the message and
+     refuse the key.
+   - A route's `separately = true` (the owner's answer to E-6 of
+     2026-11-28) sends each recipient a message of its own naming it
+     alone, a `bcc` one in its `Bcc` field where the transport reads
+     fields alone; one message goes to all where unset.
+   - A step that sends several messages and fails after its first (the
+     owner's answer to E-11 of 2026-11-28) sends nothing more and is
+     refused, naming by place, such as `to[1]` or `bcc[0]`, who received
+     it and who missed it, never an address; nothing is sent again. Every
+     message of the step is written before the first is sent, so one too
+     long sends none.
    - `"ses"`: `SendEmail` of SES's API version 2 with the whole message in
      base64 as `Content.Raw.Data`, its sender as `FromEmailAddress`, `to`,
      `cc` and `bcc` in `Destination`'s lists, so a blind copy stands beside
@@ -221,7 +291,8 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
    operator's statement, not herald's check.
 8. **Doctor `--online`.** SMTP: connect, TLS, EHLO, AUTH, QUIT, before any
    `MAIL FROM`, so nothing is sent. The API transports: the token or
-   credential request alone.
+   credential request alone; a probe is handed herald's signer, which a
+   service account's sign-in signs with.
 9. **This extends** ADR-0001's ports with `Streams`, ADR-0024's host
    offers with `Offer::Streams`, and ADR-0004's dialects with email.
 

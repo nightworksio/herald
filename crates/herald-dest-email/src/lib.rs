@@ -14,13 +14,19 @@
 //! 2, each request signed with AWS Signature Version 4 to the region's
 //! endpoint alone, the recipients beside the message and tracking off.
 //! Mailgun carries it whole too, by `messages.mime` to its region's host
-//! alone, the recipients beside the message and tracking off.
+//! alone, the recipients beside the message and tracking off. Gmail and
+//! Microsoft Graph carry it whole with a token held in memory alone, and
+//! read its recipients from its fields: a route's blind copies go to them
+//! as `blind_copies` says, or are refused.
 
 mod address;
 mod body;
 mod config;
+mod copies;
 mod email;
 mod first_run;
+mod gmail;
+mod graph;
 mod header;
 mod mailgun;
 mod message;
@@ -30,13 +36,18 @@ mod ses;
 
 pub use address::{ADDRESS_MOST, AddrSpec, LABEL_MOST, LOCAL_MOST, Mailbox, NAME_MOST, Unparsed};
 pub use body::QUOTED_LINE;
-pub use config::{EmailKind, FEWEST_BYTES, KIND};
+pub use config::{DELEGATED_NOTE, EmailKind, FEWEST_BYTES, GRAPH_NOTE, HEADER_NOTE, KIND};
+pub use copies::{Copying, Mailing};
 pub use email::{Addressing, Carrier, Email, MARKUP, UNCHECKED, profile};
+pub use gmail::{GMAIL_BYTES, Gmail, Grant, SEND_SCOPE};
+pub use graph::{GRAPH_BYTES, Graph, Registered};
 pub use header::{ENCODED_LINE, ENCODED_WORD, LINE};
 pub use mailgun::{MAILGUN_BYTES, Mailgun, hosted};
 pub use message::{
-    AUTO_SUBMITTED, BOUNDARY, Letter, MOST_BYTES, MOST_RECIPIENTS, MessageId, Oversized,
-    Recipients, Unrecipiented, Written, subject_line,
+    AUTO_SUBMITTED, BOUNDARY, Letter, List, MOST_BYTES, MOST_RECIPIENTS, MessageId, Oversized,
+    Position, Recipients, Unrecipiented, Written, subject_line,
 };
-pub use options::{Addresses, DestinationOptions, RouteOptions, Transport};
+pub use options::{
+    Addresses, BlindCopies, DestinationOptions, GraphCloud, RouteOptions, Transport,
+};
 pub use ses::{Credentials, SES_BYTES, SES_RECIPIENTS, Ses, regional};

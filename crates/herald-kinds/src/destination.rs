@@ -57,6 +57,12 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
         Vec::new()
     }
 
+    /// What doctor says of it whatever it finds: what its settings expose
+    /// that herald cannot check, each a sentence after its name.
+    fn notes(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// How it answers commands, where it takes any.
     fn answering(&self) -> Option<Answering> {
         None

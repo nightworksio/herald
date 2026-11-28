@@ -28,6 +28,7 @@ jiff.workspace = true
 [dev-dependencies]
 base64.workspace = true
 herald-dest-discord.workspace = true
+herald-dest-email.workspace = true
 herald-dest-herald.workspace = true
 herald-dest-matrix.workspace = true
 herald-dest-slack.workspace = true

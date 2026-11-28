@@ -59,7 +59,7 @@ impl Reach for Discord {
         &'a self,
         http: &'a dyn DynHttp,
         delivery: &'a Delivery,
-        probing: Probing,
+        probing: Probing<'a>,
     ) -> Boxed<'a, Vec<Probe>> {
         Box::pin(async move {
             crate::probe::probe(self, &Erased(http), (delivery, probing.recorded)).await

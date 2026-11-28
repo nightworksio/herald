@@ -129,6 +129,7 @@ fn expected(part: usize, (text, html): (&str, &str)) -> String {
         id: &id,
         replying: (part > 0).then_some(&first),
         date: now(),
+        blind: false,
     }
     .written(262_144)
     .unwrap()
@@ -497,6 +498,7 @@ fn probed(answers: Vec<Response>) -> (Vec<Probe>, Vec<Request>) {
         &http,
         &Delivery::default(),
         Probing {
+            signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: now(),
         },

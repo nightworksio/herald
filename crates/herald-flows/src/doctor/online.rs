@@ -104,6 +104,7 @@ pub async fn online<H: Http, G: Signer>(
                 Probing {
                     recorded: connected.recorded,
                     now,
+                    signer,
                 },
             )
             .await

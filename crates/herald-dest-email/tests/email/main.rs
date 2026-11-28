@@ -2,12 +2,21 @@
 //! part read back by a strict reader, the encodings at their limits, and
 //! every attack on a field through the text an announcement carries; the
 //! destination's table and routes as the config reads them, and each message
-//! sent through Amazon SES and Mailgun.
+//! sent through Amazon SES, Mailgun, Gmail and Microsoft Graph, alone or
+//! as several messages.
 
 #[cfg(test)]
 mod address;
 #[cfg(test)]
+mod common;
+#[cfg(test)]
 mod config;
+#[cfg(test)]
+mod copies;
+#[cfg(test)]
+mod gmail;
+#[cfg(test)]
+mod graph;
 #[cfg(test)]
 mod injection;
 #[cfg(test)]
@@ -22,3 +31,5 @@ mod property;
 mod read;
 #[cfg(test)]
 mod ses;
+#[cfg(test)]
+mod signed_in;

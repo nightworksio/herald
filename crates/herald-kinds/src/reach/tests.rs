@@ -223,6 +223,7 @@ fn a_reached_destination_is_its_kind_equal_only_to_the_same_and_keeps_every_defa
             &Silent,
             &delivery,
             Probing {
+                signer: &herald_testing::FakeSigner,
                 recorded: Recorded::Kept,
                 now: Timestamp::UNIX_EPOCH,
             },

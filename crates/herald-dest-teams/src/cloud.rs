@@ -1,3 +1,4 @@
+use herald_oauth::microsoft;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -44,7 +45,7 @@ pub struct Hosts<'a> {
 /// issuer from the first page ("Authenticate requests from the Bot
 /// Connector service to your bot", steps 2 and 4).
 const PUBLIC: Hosts<'static> = Hosts {
-    login: "https://login.microsoftonline.com",
+    login: microsoft::Cloud::Public.login(),
     tenant: "botframework.com",
     scope: "https://api.botframework.com",
     service: "https://smba.trafficmanager.net/teams/",
@@ -59,7 +60,7 @@ const PUBLIC: Hosts<'static> = Hosts {
 /// `ToBotFromChannelTokenIssuer`), the service URL from the proactive
 /// messages page ("GCC High").
 const GCC_HIGH: Hosts<'static> = Hosts {
-    login: "https://login.microsoftonline.us",
+    login: microsoft::Cloud::GccHigh.login(),
     tenant: "MicrosoftServices.onmicrosoft.us",
     scope: "https://api.botframework.us",
     service: "https://smba.infra.gov.teams.microsoft.us/teams",

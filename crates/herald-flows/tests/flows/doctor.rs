@@ -737,3 +737,32 @@ fn a_herald_source_fitted_to_the_store_names_what_was_lowered_with_its_pages() {
 
 mod merging;
 mod oidc;
+
+#[test]
+fn doctor_says_what_each_destination_notes_of_itself() {
+    let noted = |blind_copies: &str| {
+        let text = format!(
+            "version = 1\n[store]\nkind = \"sqlite\"\n[destinations.mail]\nkind = \"email\"\ntransport = \"gmail\"\nfrom = \"releases@example.org\"\nclient_id = \"c\"\nrefresh_token = {{ secret = \"R\" }}\n{blind_copies}[sources.gate]\nkind = \"github\"\nrepository = \"o/r\"\n[[routes]]\nid = \"mailed\"\nsources = [\"gate\"]\ndestination = \"mail\"\ntemplate = \"t\"\nto = \"team@example.org\"\n[templates.t]\ntitle = \"t\"\nbody = \"b\"\n"
+        );
+        let config = load(
+            "herald.toml",
+            &text,
+            &|_| Err(String::new()),
+            &crate::harness::kinds(),
+        )
+        .unwrap();
+        doctored(&config, &layer(&["sqlite"]))
+            .notes
+            .into_iter()
+            .filter(|note| note.starts_with("The destination mail "))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        noted("blind_copies = \"header\"\n"),
+        [format!(
+            "The destination mail {}.",
+            herald_dest_email::HEADER_NOTE
+        )]
+    );
+    assert_eq!(noted(""), Vec::<String>::new());
+}

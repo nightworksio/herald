@@ -270,6 +270,7 @@ fn a_bot_reaches_its_sign_in_and_service_hosts_alone_and_names_its_preview() {
         &replay,
         &Delivery::default(),
         Probing {
+            signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
         },
@@ -282,6 +283,7 @@ fn a_bot_reaches_its_sign_in_and_service_hosts_alone_and_names_its_preview() {
             &unthreaded,
             &Delivery::default(),
             Probing {
+                signer: &herald_testing::FakeSigner,
                 recorded: Recorded::Kept,
                 now: Timestamp::UNIX_EPOCH
             }
@@ -293,6 +295,7 @@ fn a_bot_reaches_its_sign_in_and_service_hosts_alone_and_names_its_preview() {
         &refused,
         &Delivery::default(),
         Probing {
+            signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
         },
@@ -304,6 +307,7 @@ fn a_bot_reaches_its_sign_in_and_service_hosts_alone_and_names_its_preview() {
             &refused,
             &Delivery::default(),
             Probing {
+                signer: &herald_testing::FakeSigner,
                 recorded: Recorded::Kept,
                 now: Timestamp::UNIX_EPOCH,
             },
@@ -326,6 +330,7 @@ fn a_bot_reaches_its_sign_in_and_service_hosts_alone_and_names_its_preview() {
         &Replay::of(Fixture::default()),
         &Delivery::default(),
         Probing {
+            signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
         },
@@ -669,6 +674,7 @@ fn a_bot_whose_tenant_names_nothing_asks_nobody_and_sends_nothing() {
         &replay,
         &Delivery::default(),
         Probing {
+            signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
         },

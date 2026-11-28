@@ -33,8 +33,13 @@ proptest! {
         html in proptest::option::of(text()),
         sender in text(),
         recipient in text(),
-        address in prop_oneof!["[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,20}@[a-z0-9-]{1,10}(\\.[a-z0-9-]{1,10}){0,2}", text()],
+        address in prop_oneof![
+            "[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,20}@[a-z0-9-]{1,10}(\\.[a-z0-9-]{1,10}){0,2}",
+            "[a-zé日ßΩ\u{200b}\u{202e}.]{1,20}@[a-z0-9-]{1,10}\\.org",
+            text()
+        ],
         replying in any::<bool>(),
+        utf8 in any::<bool>(),
     ) {
         judge(&Given {
             subject: &subject,
@@ -44,6 +49,7 @@ proptest! {
             recipient: &recipient,
             address: &address,
             replying,
+            utf8,
         });
     }
 }

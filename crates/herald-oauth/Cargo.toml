@@ -1,0 +1,25 @@
+[package]
+name = "herald-oauth"
+description = "What every herald crate signing in through OAuth 2.0 shares: Microsoft's clouds and client credentials grant, Google's refresh token and service account grants, and the token each holds in memory alone"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+herald-core.workspace = true
+herald-ports.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+herald-testing.workspace = true
+pollster.workspace = true
+
+[lints]
+workspace = true
