@@ -114,8 +114,10 @@ herald's posts back, so the markers store cannot keep "sent once" for them
 - A first run is one command, a few answers, one secret stored, one test
   message seen.
 - `herald token marker` is the marker secret's command.
-- The git-branch store must keep records on GitLab and Forgejo for the
-  wizard to pick it there.
+- Forgejo's and GitLab's branch stores
+  ([ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md),
+  [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md))
+  keep the records the wizard picks there.
 - The GitLab writer runs once a release image exists.
 
 ## Related

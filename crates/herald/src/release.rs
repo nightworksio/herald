@@ -34,8 +34,8 @@ impl Ci {
                 token: GITHUB_TOKEN,
             },
             Forge::GitLab => Self {
-                repository: "CI_PROJECT_PATH",
-                api: "CI_API_V4_URL",
+                repository: herald_wire::gitlab::CI_PROJECT_PATH,
+                api: herald_wire::gitlab::CI_API_V4_URL,
                 token: JOB_TOKEN,
             },
         }

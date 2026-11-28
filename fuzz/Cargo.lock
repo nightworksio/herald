@@ -252,6 +252,7 @@ dependencies = [
  "herald-store-fastly-kv",
  "herald-store-forgejo-branch",
  "herald-store-git-branch",
+ "herald-store-gitlab-branch",
  "herald-store-markers",
  "herald-store-postgres",
  "herald-store-repo-variables",
@@ -681,6 +682,21 @@ dependencies = [
 
 [[package]]
 name = "herald-store-git-branch"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "herald-core",
+ "herald-kinds",
+ "herald-ports",
+ "herald-records",
+ "herald-wire",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "herald-store-gitlab-branch"
 version = "0.0.0"
 dependencies = [
  "base64",

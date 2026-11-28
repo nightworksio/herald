@@ -407,10 +407,11 @@ mod tests {
 
     use super::*;
 
-    const HTTP: [&str; 5] = [
+    const HTTP: [&str; 6] = [
         "dynamodb",
         "git-branch",
         "forgejo-branch",
+        "gitlab-branch",
         "markers",
         "repo-variables",
     ];
@@ -550,6 +551,7 @@ mod tests {
                     "dynamodb",
                     "git-branch",
                     "forgejo-branch",
+                    "gitlab-branch",
                     "markers",
                     "actions-cache",
                     "repo-variables",

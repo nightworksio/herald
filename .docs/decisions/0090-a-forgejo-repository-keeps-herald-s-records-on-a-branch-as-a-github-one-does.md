@@ -1,6 +1,6 @@
 # ADR-0090: A Forgejo repository keeps herald's records on a branch, as a GitHub one does
 
-**Status:** Accepted
+**Status:** Accepted; decision 5 superseded by [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md)
 **Date:** 2026-11-27
 
 ## Context
@@ -67,8 +67,9 @@ would replace a record someone else changed since herald read it.
    the commit is laid on the branch's head as it stands when it is made, so
    a change landed between the check and the commit is replaced. Naming the
    head read as `start_sha` on the branch itself is refused unless the
-   write forces the branch to it. No store keeps herald's records in a
-   GitLab repository.
+   write forces the branch to it. The `gitlab-branch` store (ADR-0103)
+   keeps a GitLab project's records as numbered versions instead, each
+   written by one commit that creates and deletes files.
 
 ## Alternatives considered
 
@@ -85,7 +86,8 @@ would replace a record someone else changed since herald read it.
   records in its repository with no database, as a GitHub project does.
 - Two runs writing the branch at once may see one refused with `500`; the
   refused one writes again on its next run.
-- A GitLab project keeps its records in any other store herald ships.
+- A GitLab project keeps its records with the `gitlab-branch` store
+  (ADR-0103) or any other store herald ships.
 
 ## Related
 

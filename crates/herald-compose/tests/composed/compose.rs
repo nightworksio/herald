@@ -2,6 +2,7 @@
 //! through the host's ports, and requests and rounds served over it.
 
 mod forgejo;
+mod gitlab;
 mod logged;
 mod merging;
 mod pages;
@@ -198,6 +199,7 @@ fn sealed(store: &str) -> String {
     let shared = [
         "git-branch",
         "forgejo-branch",
+        "gitlab-branch",
         "repo-variables",
         "actions-cache",
     ]
@@ -285,6 +287,10 @@ fn each_store_is_reached_through_what_the_host_offers() {
         ("kind = \"fastly-kv\"", "kept"),
         ("kind = \"git-branch\"", "kept"),
         ("kind = \"forgejo-branch\"\nrepository = \"o/r\"", "kept"),
+        (
+            "kind = \"gitlab-branch\"\nrepository = \"o/r\"\ntoken = { secret = \"VARIABLES\" }",
+            "kept",
+        ),
         (
             "kind = \"repo-variables\"\ntoken = { secret = \"VARIABLES\" }",
             "kept",

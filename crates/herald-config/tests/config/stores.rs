@@ -254,6 +254,7 @@ fn a_host_keeps_records_in_every_store_kind_whose_need_it_offers() {
         "dynamodb",
         "git-branch",
         "forgejo-branch",
+        "gitlab-branch",
         "markers",
         "repo-variables",
     ];
@@ -268,6 +269,7 @@ fn a_host_keeps_records_in_every_store_kind_whose_need_it_offers() {
             "dynamodb",
             "git-branch",
             "forgejo-branch",
+            "gitlab-branch",
             "markers",
             "repo-variables"
         ]
