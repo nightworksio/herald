@@ -100,6 +100,17 @@ fn each_way_of_copying_sends_each_recipient_the_messages_it_says() {
             (vec![at(List::Bcc, 1)], true)
         ]
     );
+    for (to, cc) in [
+        (vec![mailbox("t@example.org")], Vec::new()),
+        (Vec::new(), vec![mailbox("c@example.org")]),
+    ] {
+        let list = if to.is_empty() { List::Cc } else { List::To };
+        let one_named = Recipients::new(to, cc, vec![mailbox("b@example.org")]).unwrap();
+        assert_eq!(
+            reaches(&Email::new(addressed(one_named), gmail()).copying(Copying::BlindApart)),
+            [(vec![at(list, 0)], false), (vec![at(List::Bcc, 0)], true)]
+        );
+    }
     assert_eq!(at(List::Cc, 1).to_string(), "cc[1]");
     assert_eq!(
         [List::To, List::Cc, List::Bcc].map(|list| list.to_string()),

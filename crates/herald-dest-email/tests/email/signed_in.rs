@@ -275,8 +275,11 @@ fn a_graph_table_signs_in_as_an_app_of_its_tenant_in_its_cloud() {
         keys(graph(&json!({ "tenant": "not a tenant" }))),
         ["tenant"]
     );
+    let long = format!("{}a", "a.".repeat(126));
+    assert_eq!(long.len(), 253);
+    assert_eq!(faults(graph(&json!({ "tenant": long }))), []);
     assert_eq!(
-        keys(graph(&json!({ "tenant": "a".repeat(254) }))),
+        keys(graph(&json!({ "tenant": format!("a.{long}") }))),
         ["tenant"]
     );
     assert_eq!(keys(graph(&json!({ "client_id": null }))), ["client_id"]);

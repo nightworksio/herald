@@ -572,10 +572,8 @@ impl DestinationConfig for DestinationOptions {
                 .iter()
                 .chain(&self.session_token)
                 .collect(),
-            Transport::Gmail if self.service_account.is_none() => {
-                self.client_secret.iter().collect()
-            }
-            Transport::Mailgun | Transport::Gmail | Transport::Graph => Vec::new(),
+            Transport::Gmail => self.client_secret.iter().collect(),
+            Transport::Mailgun | Transport::Graph => Vec::new(),
         }
     }
 

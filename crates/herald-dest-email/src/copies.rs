@@ -58,9 +58,6 @@ impl Copying {
                     )
                 })
                 .collect(),
-            Self::BlindApart if recipients.bcc().is_empty() => {
-                vec![Mailing::of(recipients.clone(), false, all())]
-            }
             Self::BlindApart => {
                 let named = recipients.named().map(|named| {
                     let places = named.positioned().map(|(place, _)| place).collect();

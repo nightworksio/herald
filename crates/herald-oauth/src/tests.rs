@@ -378,6 +378,22 @@ fn a_token_is_sent_only_as_printable_ascii_with_no_space() {
 }
 
 #[test]
-fn a_refusal_that_is_no_json_is_named_by_nothing_it_says() {
-    assert_eq!(super::refused(&answer(401, "not json p1")), "");
+fn a_refusal_is_named_exactly_by_a_short_lowercase_error_and_its_first_code() {
+    let long = format!(r#"{{"error":"{}"}}"#, "a".repeat(65));
+    let edge = format!(r#"{{"error":"{}"}}"#, "a".repeat(64));
+    for (body, said) in [
+        (
+            r#"{"error":"invalid_client","error_description":"AADSTS7000215: secret p1","error_codes":[7000215,9]}"#,
+            "invalid_client (AADSTS7000215)".to_owned(),
+        ),
+        (r#"{"error":"invalid_client"}"#, "invalid_client".to_owned()),
+        (r#"{"error_codes":[700016]}"#, "AADSTS700016".to_owned()),
+        (r#"{"error":"Not A Code p1"}"#, String::new()),
+        (r#"{"error":"Ab"}"#, String::new()),
+        (long.as_str(), String::new()),
+        (edge.as_str(), "a".repeat(64)),
+        ("not json p1", String::new()),
+    ] {
+        assert_eq!(super::refused(&answer(401, body)), said, "{body}");
+    }
 }
