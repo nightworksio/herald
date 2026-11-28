@@ -674,6 +674,26 @@
         }
       ]
     },
+    "BlindCopies": {
+      "description": "What a transport that reads a message's recipients from its fields\nalone does with a route's blind copies.",
+      "oneOf": [
+        {
+          "description": "A route naming `bcc` is refused as the config loads.",
+          "type": "string",
+          "const": "refuse"
+        },
+        {
+          "description": "The message goes to `to` and `cc`, and each `bcc` address is sent a\nmessage of its own, naming it alone in its `Bcc` field.",
+          "type": "string",
+          "const": "separate"
+        },
+        {
+          "description": "The message names every `bcc` address in its `Bcc` field, and the\nprovider is relied on to remove the field before delivering it. A\nprovider that does not remove it shows every recipient the blind\ncopies.",
+          "type": "string",
+          "const": "header"
+        }
+      ]
+    },
     "Blocker": {
       "description": "What holds a release back.",
       "oneOf": [
@@ -1542,6 +1562,10 @@
             },
             "private": {
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
+              "type": "boolean"
+            },
+            "separately": {
+              "description": "Whether each recipient is sent a message of its own, naming it\nalone; one message goes to them all where unset.",
               "type": "boolean"
             },
             "template": {
@@ -2718,7 +2742,7 @@
           ]
         },
         {
-          "description": "Email, one message per announcement, through Amazon SES or Mailgun.",
+          "description": "Email, one message per announcement, through Amazon SES, Mailgun, Gmail or Microsoft Graph.",
           "type": "object",
           "properties": {
             "access_key_id": {
@@ -2728,6 +2752,22 @@
             "api_key": {
               "description": "The secret holding the Mailgun API key, a domain sending key or the\naccount's.",
               "$ref": "#/$defs/SecretRef"
+            },
+            "blind_copies": {
+              "description": "What Gmail and Microsoft Graph, which read a message's recipients\nfrom its fields alone, do with a route's `bcc`: `refuse` where\nunset, `separate`, or `header`, which relies on the provider to\nremove the field and shows every recipient the blind copies where\nit does not.",
+              "$ref": "#/$defs/BlindCopies"
+            },
+            "client_id": {
+              "description": "The OAuth client's id: on Gmail the client a refresh token was\ngranted to, on Microsoft Graph the app registration's.",
+              "type": "string"
+            },
+            "client_secret": {
+              "description": "The secret holding the OAuth client's secret: on Gmail where the\nclient has one, on Microsoft Graph the app registration's.",
+              "$ref": "#/$defs/SecretRef"
+            },
+            "cloud": {
+              "description": "The Microsoft cloud the app is registered in: `public` where unset,\n`gcc-high`, `dod` or `china`.",
+              "$ref": "#/$defs/GraphCloud"
             },
             "configuration_set": {
               "description": "The Amazon SES configuration set each message is sent with, where it\nnames one.",
@@ -2763,6 +2803,14 @@
               "format": "uint",
               "minimum": 0
             },
+            "private_key": {
+              "description": "The secret holding the service account's private key, the PEM its\nkey file's `private_key` holds.",
+              "$ref": "#/$defs/SecretRef"
+            },
+            "refresh_token": {
+              "description": "The secret holding a refresh token the sending Gmail user granted\nthe client, with the `gmail.send` scope.",
+              "$ref": "#/$defs/SecretRef"
+            },
             "region": {
               "description": "The region it sends from: on Amazon SES an AWS region, such as\n`eu-west-1` or `us-gov-west-1`; on Mailgun `us`, `eu` or `au`, the\nregion its domain was made in.",
               "type": "string"
@@ -2779,6 +2827,10 @@
               "description": "The secret holding the secret access key; `AWS_SECRET_ACCESS_KEY`\nwhere unset.",
               "$ref": "#/$defs/SecretRef"
             },
+            "service_account": {
+              "description": "The address of a Google Workspace service account that acts for\nthe sending user by domain-wide delegation, in place of a refresh\ntoken.",
+              "type": "string"
+            },
             "session_token": {
               "description": "The secret holding a session token, for temporary credentials such\nas a role's, `AWS_SESSION_TOKEN` among them; none is sent where\nunset.",
               "$ref": "#/$defs/SecretRef"
@@ -2787,9 +2839,21 @@
               "description": "The characters its messages write where its markup has none: a task\ndone and to do, a rule and a text list's bullet.",
               "$ref": "#/$defs/Symbols"
             },
+            "tenant": {
+              "description": "The Microsoft Entra tenant the app signs in under: its id or a\ndomain of it.",
+              "type": "string"
+            },
             "transport": {
-              "description": "How each message leaves: `ses`, Amazon SES's API, or `mailgun`,\nMailgun's.",
+              "description": "How each message leaves: `ses`, Amazon SES's API, `mailgun`,\nMailgun's, `gmail`, Gmail's, or `graph`, Microsoft Graph's.",
               "$ref": "#/$defs/EmailTransport"
+            },
+            "user": {
+              "description": "The mailbox each message is sent from: on Gmail the user a service\naccount acts for, on Microsoft Graph the user whose mailbox sends;\nthe address of `from` where unset.",
+              "type": "string"
+            },
+            "utf8_addresses": {
+              "description": "Whether an address may hold characters beyond ASCII before its `@`\n(SMTPUTF8, RFC 6531), on a transport whose provider documents that\nit sends to and from such addresses; false where unset.",
+              "type": "boolean"
             },
             "waits": {
               "description": "How long it waits before sending again where its transport answers\nthat it is unwell or limited and names no wait.",
@@ -3374,6 +3438,10 @@
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
         },
+        "separately": {
+          "description": "Whether each recipient is sent a message of its own, naming it\nalone; one message goes to them all where unset.",
+          "type": "boolean"
+        },
         "sources": {
           "description": "The sources it takes events from.",
           "type": "array",
@@ -3447,6 +3515,16 @@
           "description": "Mailgun, by `messages.mime`, each request carrying its API key.",
           "type": "string",
           "const": "mailgun"
+        },
+        {
+          "description": "Gmail, by `users.messages.send`, with a token from a refresh token or\na Workspace service account.",
+          "type": "string",
+          "const": "gmail"
+        },
+        {
+          "description": "Microsoft 365, by Microsoft Graph's `sendMail`, with an app's token\nfrom its client secret.",
+          "type": "string",
+          "const": "graph"
         }
       ]
     },
@@ -3726,6 +3804,31 @@
       "additionalProperties": false,
       "required": [
         "actions"
+      ]
+    },
+    "GraphCloud": {
+      "description": "The Microsoft cloud an app sending through Microsoft Graph is\nregistered in.",
+      "oneOf": [
+        {
+          "description": "Microsoft's public cloud, Office 365 GCC among it.",
+          "type": "string",
+          "const": "public"
+        },
+        {
+          "description": "Office 365 GCC High, on Azure Government.",
+          "type": "string",
+          "const": "gcc-high"
+        },
+        {
+          "description": "The Department of Defense's environment, on Azure Government.",
+          "type": "string",
+          "const": "dod"
+        },
+        {
+          "description": "Microsoft's cloud in China, operated by 21Vianet.",
+          "type": "string",
+          "const": "china"
+        }
       ]
     },
     "Group": {

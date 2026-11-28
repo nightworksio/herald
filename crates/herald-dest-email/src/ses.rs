@@ -5,7 +5,7 @@ use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, Secret
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
-use crate::email::landed;
+use crate::email::{landed, repeatable};
 use crate::message::{Recipients, Written};
 
 /// Amazon SES, as herald names it.
@@ -40,9 +40,6 @@ const THROTTLED: &str = "ThrottlingException";
 /// The error Amazon SES answers 403 with where the credential is taken but
 /// may not do what it asks (same page).
 const DENIED: &str = "AccessDeniedException";
-
-/// The longest error name herald repeats.
-const NAMED: usize = 64;
 
 /// Each region AWS lists an Amazon SES API endpoint for, and whether it
 /// lists a FIPS endpoint there too
@@ -310,10 +307,7 @@ pub(crate) fn error(answer: &Response) -> Option<String> {
     })?;
     let named = named.split(':').next().unwrap_or_default();
     let named = named.split_once('#').map_or(named, |(_, shape)| shape);
-    (!named.is_empty()
-        && named.len() <= NAMED
-        && named.bytes().all(|byte| byte.is_ascii_alphanumeric()))
-    .then(|| named.to_owned())
+    repeatable(named).then(|| named.to_owned())
 }
 
 /// What a `SendEmail` answer says: landed, its message id kept, where

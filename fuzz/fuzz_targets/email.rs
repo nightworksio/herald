@@ -2,7 +2,7 @@
 //! email message herald writes reads back to exactly the fields, recipients
 //! and parts herald meant: no text adds a field, a recipient or a part, a
 //! blind copy stands in no field, and an address herald takes holds nothing
-//! but what an address may.
+//! but what an address may, beyond ASCII where SMTPUTF8 is on.
 
 #![no_main]
 
@@ -31,5 +31,6 @@ fuzz_target!(|bytes: &[u8]| {
         recipient,
         address,
         replying: flags & 2 == 2,
+        utf8: flags & 4 == 4,
     });
 });

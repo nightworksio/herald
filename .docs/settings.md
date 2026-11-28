@@ -367,6 +367,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.separately` | boolean | Whether each recipient is sent a message of its own, naming it alone; one message goes to them all where unset. |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
@@ -738,15 +739,20 @@ Microsoft Teams, by Workflows webhook or as a bot.
 
 ### `destinations.<name>` of kind `email`
 
-Email, one message per announcement, through Amazon SES or Mailgun.
+Email, one message per announcement, through Amazon SES, Mailgun, Gmail or Microsoft Graph.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `destinations.<name>` | table | Email, one message per announcement, through Amazon SES or Mailgun. |
+| `destinations.<name>` | table | Email, one message per announcement, through Amazon SES, Mailgun, Gmail or Microsoft Graph. |
 | `destinations.<name>.access_key_id` | table | The secret holding the access key's id; `AWS_ACCESS_KEY_ID` where unset. |
 | `destinations.<name>.access_key_id.secret` | string | The secret's name. |
 | `destinations.<name>.api_key` | table | The secret holding the Mailgun API key, a domain sending key or the account's. |
 | `destinations.<name>.api_key.secret` | string | The secret's name. |
+| `destinations.<name>.blind_copies` | [BlindCopies](#blindcopies) | What Gmail and Microsoft Graph, which read a message's recipients from its fields alone, do with a route's `bcc`: `refuse` where unset, `separate`, or `header`, which relies on the provider to remove the field and shows every recipient the blind copies where it does not. |
+| `destinations.<name>.client_id` | string | The OAuth client's id: on Gmail the client a refresh token was granted to, on Microsoft Graph the app registration's. |
+| `destinations.<name>.client_secret` | table | The secret holding the OAuth client's secret: on Gmail where the client has one, on Microsoft Graph the app registration's. |
+| `destinations.<name>.client_secret.secret` | string | The secret's name. |
+| `destinations.<name>.cloud` | [GraphCloud](#graphcloud) | The Microsoft cloud the app is registered in: `public` where unset, `gcc-high`, `dod` or `china`. |
 | `destinations.<name>.configuration_set` | string | The Amazon SES configuration set each message is sent with, where it names one. |
 | `destinations.<name>.domain` | string | The Mailgun domain each message is sent as, such as `mg.example.org`. |
 | `destinations.<name>.dual_stack` | boolean | Whether Amazon SES is reached at its region's endpoint on IPv4 and IPv6, under `api.aws`; false where unset. |
@@ -755,11 +761,16 @@ Email, one message per announcement, through Amazon SES or Mailgun.
 | `destinations.<name>.from` | [Mailbox](#mailbox) | Who each message is from, written `local@domain` or `Name <local@domain>`; its domain names each message's id. |
 | `destinations.<name>.kind` | string |  |
 | `destinations.<name>.max_bytes` | integer | The most bytes a message holds, 262144 where unset: an announcement whose message would be longer is cut into more messages, or refused. |
+| `destinations.<name>.private_key` | table | The secret holding the service account's private key, the PEM its key file's `private_key` holds. |
+| `destinations.<name>.private_key.secret` | string | The secret's name. |
+| `destinations.<name>.refresh_token` | table | The secret holding a refresh token the sending Gmail user granted the client, with the `gmail.send` scope. |
+| `destinations.<name>.refresh_token.secret` | string | The secret's name. |
 | `destinations.<name>.region` | string | The region it sends from: on Amazon SES an AWS region, such as `eu-west-1` or `us-gov-west-1`; on Mailgun `us`, `eu` or `au`, the region its domain was made in. |
 | `destinations.<name>.reply_to` | [Mailbox](#mailbox) | Where replies go, where not to `from`. |
 | `destinations.<name>.require_tls` | boolean | Whether Mailgun sends each message over TLS alone, not delivering it where the recipient's server offers none, by `o:require-tls`; false where unset, sending no such option. |
 | `destinations.<name>.secret_access_key` | table | The secret holding the secret access key; `AWS_SECRET_ACCESS_KEY` where unset. |
 | `destinations.<name>.secret_access_key.secret` | string | The secret's name. |
+| `destinations.<name>.service_account` | string | The address of a Google Workspace service account that acts for the sending user by domain-wide delegation, in place of a refresh token. |
 | `destinations.<name>.session_token` | table | The secret holding a session token, for temporary credentials such as a role's, `AWS_SESSION_TOKEN` among them; none is sent where unset. |
 | `destinations.<name>.session_token.secret` | string | The secret's name. |
 | `destinations.<name>.symbols` | table | The characters its messages write where its markup has none: a task done and to do, a rule and a text list's bullet. |
@@ -767,7 +778,10 @@ Email, one message per announcement, through Amazon SES or Mailgun.
 | `destinations.<name>.symbols.done` | [OneCharacter](#onecharacter) | A task done; `☑` where unset. |
 | `destinations.<name>.symbols.rule` | [OneCharacter](#onecharacter) | A rule's character, drawn three wide; `─` where unset. |
 | `destinations.<name>.symbols.todo` | [OneCharacter](#onecharacter) | A task to do; `☐` where unset. |
-| `destinations.<name>.transport` | [EmailTransport](#emailtransport) | How each message leaves: `ses`, Amazon SES's API, or `mailgun`, Mailgun's. |
+| `destinations.<name>.tenant` | string | The Microsoft Entra tenant the app signs in under: its id or a domain of it. |
+| `destinations.<name>.transport` | [EmailTransport](#emailtransport) | How each message leaves: `ses`, Amazon SES's API, `mailgun`, Mailgun's, `gmail`, Gmail's, or `graph`, Microsoft Graph's. |
+| `destinations.<name>.user` | string | The mailbox each message is sent from: on Gmail the user a service account acts for, on Microsoft Graph the user whose mailbox sends; the address of `from` where unset. |
+| `destinations.<name>.utf8_addresses` | boolean | Whether an address may hold characters beyond ASCII before its `@` (SMTPUTF8, RFC 6531), on a transport whose provider documents that it sends to and from such addresses; false where unset. |
 | `destinations.<name>.waits` | table | How long it waits before sending again where its transport answers that it is unwell or limited and names no wait. |
 | `destinations.<name>.waits.limited` | [Duration](#duration) | After the platform answers that herald sends too often; the platform's own window where unset: "5m" on Mastodon, "5s" elsewhere. |
 | `destinations.<name>.waits.outage` | [Duration](#duration) | After the platform answers that it is unwell; "5s" where unset. |
@@ -1479,6 +1493,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].separately` | boolean | Whether each recipient is sent a message of its own, naming it alone; one message goes to them all where unset. |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -2765,6 +2780,10 @@ What type an attribute holds.
 
 Who sees an actor's Notes on the timelines. Followers see every Note.
 
+### BlindCopies
+
+What a transport that reads a message's recipients from its fields alone does with a route's blind copies.
+
 ### Blocker
 
 What holds a release back.
@@ -2836,6 +2855,10 @@ Which announcements a route edits the post of, when the forge changes what it an
 ### EmailTransport
 
 How each message of an email destination leaves.
+
+### GraphCloud
+
+The Microsoft cloud an app sending through Microsoft Graph is registered in.
 
 ### GroupBy
 

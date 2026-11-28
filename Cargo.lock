@@ -1156,9 +1156,11 @@ dependencies = [
 name = "herald-dest-email"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
  "herald-aws",
  "herald-core",
  "herald-kinds",
+ "herald-oauth",
  "herald-ports",
  "herald-testing",
  "jiff",
@@ -1239,6 +1241,7 @@ version = "0.0.0"
 dependencies = [
  "herald-core",
  "herald-kinds",
+ "herald-oauth",
  "herald-ports",
  "herald-testing",
  "jiff",
@@ -1287,6 +1290,7 @@ dependencies = [
  "herald-config",
  "herald-core",
  "herald-dest-discord",
+ "herald-dest-email",
  "herald-dest-fediverse",
  "herald-dest-herald",
  "herald-dest-matrix",
@@ -1381,6 +1385,20 @@ dependencies = [
  "tokio-tungstenite",
  "url",
  "webpki-roots",
+]
+
+[[package]]
+name = "herald-oauth"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "herald-core",
+ "herald-ports",
+ "herald-testing",
+ "jiff",
+ "pollster",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

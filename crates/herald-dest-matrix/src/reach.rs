@@ -61,7 +61,7 @@ impl Reach for Matrix {
         &'a self,
         http: &'a dyn DynHttp,
         delivery: &'a Delivery,
-        _: Probing,
+        _: Probing<'a>,
     ) -> Boxed<'a, Vec<Probe>> {
         Box::pin(async move { crate::probe::probe(self, &Erased(http), delivery).await })
     }

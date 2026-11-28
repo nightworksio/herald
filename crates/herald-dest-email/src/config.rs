@@ -5,11 +5,16 @@ use herald_kinds::{
 use herald_ports::Secret;
 use url::Url;
 
-use crate::address::host_name;
+use herald_oauth::microsoft::Cloud;
+
+use crate::address::{AddrSpec, Mailbox, host_name};
+use crate::copies::Copying;
 use crate::email::{self, Addressing, Carrier, EMAIL, Email, UNCHECKED};
+use crate::gmail::{GMAIL, GMAIL_BYTES, Gmail, Grant, SEND_SCOPE};
+use crate::graph::{GRAPH, GRAPH_BYTES, Graph, Registered};
 use crate::mailgun::{MAILGUN, MAILGUN_BYTES, Mailgun, hosted, regions};
 use crate::message::{MOST_BYTES, Recipients};
-use crate::options::{DestinationOptions, RouteOptions, Transport};
+use crate::options::{BlindCopies, DestinationOptions, GraphCloud, RouteOptions, Transport};
 use crate::ses::{Credentials, SES, SES_BYTES, SES_RECIPIENTS, Ses, regional};
 
 /// The kind of an email destination, as the config spells it.
@@ -31,6 +36,32 @@ const SECRET_ACCESS_KEY: &str = "AWS_SECRET_ACCESS_KEY";
 /// The longest domain name (RFC 1035 §2.3.4: 255 bytes on the wire).
 const DOMAIN_MOST: usize = 253;
 
+/// The transports each key that is not every transport's belongs to.
+const SES_ONLY: &[Transport] = &[Transport::Ses];
+const MAILGUN_ONLY: &[Transport] = &[Transport::Mailgun];
+const REGIONED: &[Transport] = &[Transport::Ses, Transport::Mailgun];
+const GMAIL_ONLY: &[Transport] = &[Transport::Gmail];
+const GRAPH_ONLY: &[Transport] = &[Transport::Graph];
+const SIGNED_IN: &[Transport] = &[Transport::Gmail, Transport::Graph];
+
+/// Where Mailgun says it sends to and from addresses beyond ASCII: its
+/// "Outgoing Messages (HTTP API)" among them.
+const MAILGUN_UTF8: &str = "https://documentation.mailgun.com/docs/mailgun/user-manual/internationalization/internationalization";
+
+/// Where Amazon SES says an address is ASCII alone: "The email address
+/// string must be 7-bit ASCII."
+const SES_ASCII: &str = "https://docs.aws.amazon.com/ses/latest/dg/send-email-raw.html";
+
+/// What doctor says of a destination writing its blind copies in a `Bcc`
+/// field.
+pub const HEADER_NOTE: &str = "writes each route's blind copies in a Bcc field, as blind_copies = \"header\" says, and relies on its provider to remove the field before delivering the message: a provider that does not remove it shows every recipient the blind copies; set blind_copies = \"separate\" to send each blind copy a message of its own";
+
+/// What doctor says of a Microsoft Graph destination.
+pub const GRAPH_NOTE: &str = "signs in as an app, and an app granted Mail.Send as an application may send as any user of its tenant unless RBAC for Applications in Exchange Online scopes it to the mailboxes it sends from (https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)";
+
+/// What doctor says of a Gmail destination signing in as a service account.
+pub const DELEGATED_NOTE: &str = "signs in as a service account with domain-wide delegation, which may act for any user of its Workspace domain with each scope its administrator delegated (https://developers.google.com/identity/protocols/oauth2/service-account); delegate it";
+
 impl Transport {
     /// The provider it names, as herald names it.
     #[must_use]
@@ -38,6 +69,39 @@ impl Transport {
         match self {
             Self::Ses => SES,
             Self::Mailgun => MAILGUN,
+            Self::Gmail => GMAIL,
+            Self::Graph => GRAPH,
+        }
+    }
+
+    /// Whether its provider reads a message's recipients from its fields
+    /// alone: Gmail sends "to the recipients in the `To`, `Cc`, and `Bcc`
+    /// headers"
+    /// (<https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send>),
+    /// and Microsoft Graph's `sendMail` takes the message alone
+    /// (<https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0&tabs=http>).
+    #[must_use]
+    pub const fn fields_alone(self) -> bool {
+        matches!(self, Self::Gmail | Self::Graph)
+    }
+
+    /// The page where its provider says it sends to and from addresses
+    /// beyond ASCII; why herald writes none through it otherwise.
+    ///
+    /// # Errors
+    ///
+    /// Where its provider documents no such address.
+    pub fn utf8(self) -> Result<&'static str, String> {
+        match self {
+            Self::Mailgun => Ok(MAILGUN_UTF8),
+            Self::Ses => Err(format!(
+                "{SES} takes addresses of ASCII alone ({SES_ASCII})"
+            )),
+            Self::Gmail | Self::Graph => Err(format!(
+                "{}'s documentation of the API herald sends through states no support for \
+                 addresses beyond ASCII",
+                self.provider()
+            )),
         }
     }
 
@@ -47,6 +111,8 @@ impl Transport {
         match self {
             Self::Ses => SES_BYTES,
             Self::Mailgun => MAILGUN_BYTES,
+            Self::Gmail => GMAIL_BYTES,
+            Self::Graph => GRAPH_BYTES,
         }
     }
 
@@ -56,7 +122,7 @@ impl Transport {
     pub const fn most_recipients(self) -> Option<usize> {
         match self {
             Self::Ses => Some(SES_RECIPIENTS),
-            Self::Mailgun => None,
+            Self::Mailgun | Self::Gmail | Self::Graph => None,
         }
     }
 }
@@ -68,7 +134,7 @@ impl DestinationOptions {
         self.max_bytes.unwrap_or(MOST_BYTES)
     }
 
-    /// The base URL its transport reaches.
+    /// The base URL its transport sends each message to.
     ///
     /// # Errors
     ///
@@ -76,6 +142,8 @@ impl DestinationOptions {
     pub fn url(&self) -> Result<String, (&'static str, String)> {
         match self.transport {
             Transport::Ses => self.ses_url(),
+            Transport::Gmail => Ok(crate::gmail::ORIGIN.to_owned()),
+            Transport::Graph => Ok(self.cloud().graph().to_owned()),
             Transport::Mailgun => {
                 let region = self.region.as_deref().ok_or((
                     "region",
@@ -131,44 +199,65 @@ impl DestinationOptions {
         ))
     }
 
-    /// Each key of a transport other than its own that it gives, and the
-    /// transport whose it is.
-    fn foreign(&self) -> impl Iterator<Item = (&'static str, Transport)> {
+    /// The Microsoft cloud a Microsoft Graph app is registered in.
+    #[must_use]
+    pub fn cloud(&self) -> Cloud {
+        match self.cloud.unwrap_or_default() {
+            GraphCloud::Public => Cloud::Public,
+            GraphCloud::GccHigh => Cloud::GccHigh,
+            GraphCloud::Dod => Cloud::Dod,
+            GraphCloud::China => Cloud::China,
+        }
+    }
+
+    /// The mailbox each message is sent from on Gmail and Microsoft Graph:
+    /// `user`, else `from`'s address.
+    fn user(&self) -> String {
+        self.user
+            .clone()
+            .unwrap_or_else(|| self.from.address().to_string())
+    }
+
+    /// Each key of transports other than its own that it gives, and the
+    /// transports whose it is.
+    fn foreign(&self) -> impl Iterator<Item = (&'static str, &'static [Transport])> {
         [
-            ("fips", self.fips.is_some(), Transport::Ses),
-            ("dual_stack", self.dual_stack.is_some(), Transport::Ses),
-            ("endpoint", self.endpoint.is_some(), Transport::Ses),
-            (
-                "access_key_id",
-                self.access_key_id.is_some(),
-                Transport::Ses,
-            ),
+            ("region", self.region.is_some(), REGIONED),
+            ("fips", self.fips.is_some(), SES_ONLY),
+            ("dual_stack", self.dual_stack.is_some(), SES_ONLY),
+            ("endpoint", self.endpoint.is_some(), SES_ONLY),
+            ("access_key_id", self.access_key_id.is_some(), SES_ONLY),
             (
                 "secret_access_key",
                 self.secret_access_key.is_some(),
-                Transport::Ses,
+                SES_ONLY,
             ),
-            (
-                "session_token",
-                self.session_token.is_some(),
-                Transport::Ses,
-            ),
+            ("session_token", self.session_token.is_some(), SES_ONLY),
             (
                 "configuration_set",
                 self.configuration_set.is_some(),
-                Transport::Ses,
+                SES_ONLY,
             ),
-            ("domain", self.domain.is_some(), Transport::Mailgun),
-            ("api_key", self.api_key.is_some(), Transport::Mailgun),
+            ("domain", self.domain.is_some(), MAILGUN_ONLY),
+            ("api_key", self.api_key.is_some(), MAILGUN_ONLY),
+            ("require_tls", self.require_tls.is_some(), MAILGUN_ONLY),
+            ("client_id", self.client_id.is_some(), SIGNED_IN),
+            ("client_secret", self.client_secret.is_some(), SIGNED_IN),
+            ("user", self.user.is_some(), SIGNED_IN),
+            ("blind_copies", self.blind_copies.is_some(), SIGNED_IN),
+            ("refresh_token", self.refresh_token.is_some(), GMAIL_ONLY),
             (
-                "require_tls",
-                self.require_tls.is_some(),
-                Transport::Mailgun,
+                "service_account",
+                self.service_account.is_some(),
+                GMAIL_ONLY,
             ),
+            ("private_key", self.private_key.is_some(), GMAIL_ONLY),
+            ("tenant", self.tenant.is_some(), GRAPH_ONLY),
+            ("cloud", self.cloud.is_some(), GRAPH_ONLY),
         ]
         .into_iter()
-        .filter(|(_, given, owner)| *given && *owner != self.transport)
-        .map(|(key, _, owner)| (key, owner))
+        .filter(|(_, given, owners)| *given && !owners.contains(&self.transport))
+        .map(|(key, _, owners)| (key, owners))
     }
 
     /// Each key that is not written as it must be, and why.
@@ -176,12 +265,13 @@ impl DestinationOptions {
         let provider = self.transport.provider();
         let mut faults: Vec<Fault> = self
             .foreign()
-            .map(|(key, owner)| {
+            .map(|(key, owners)| {
+                let owners: Vec<&str> = owners.iter().map(|owner| owner.provider()).collect();
                 Fault::at(
                     key,
                     format!(
                         "{provider} takes no {key}, a key of {} alone; drop it",
-                        owner.provider()
+                        owners.join(" and ")
                     ),
                 )
             })
@@ -202,8 +292,168 @@ impl DestinationOptions {
         match self.transport {
             Transport::Ses => faults.extend(self.ses_faults()),
             Transport::Mailgun => faults.extend(self.mailgun_faults()),
+            Transport::Gmail => faults.extend(self.gmail_faults()),
+            Transport::Graph => faults.extend(self.graph_faults()),
+        }
+        faults.extend(self.utf8_faults());
+        faults
+    }
+
+    /// The fault of `key`, whose `mailboxes` it gives, where one holds
+    /// characters beyond ASCII it does not allow; none where
+    /// `utf8_addresses` is on, which is checked on its own.
+    fn beyond_ascii<'m>(
+        &self,
+        key: &'static str,
+        mailboxes: impl IntoIterator<Item = &'m Mailbox>,
+    ) -> Option<Fault> {
+        if self.utf8_addresses == Some(true) {
+            return None;
+        }
+        mailboxes
+            .into_iter()
+            .any(|mailbox| !mailbox.address().is_ascii())
+            .then(|| {
+                Fault::at(
+                    key,
+                    format!(
+                        "an address holds characters beyond ASCII before its @, which herald \
+                         writes only where utf8_addresses = true on a transport whose provider \
+                         documents them: {} ({MAILGUN_UTF8})",
+                        Transport::Mailgun.provider()
+                    ),
+                )
+            })
+    }
+
+    /// Each fault of its addresses beyond ASCII and of `utf8_addresses`.
+    fn utf8_faults(&self) -> Vec<Fault> {
+        let mut faults: Vec<Fault> = [
+            ("from", Some(&self.from)),
+            ("reply_to", self.reply_to.as_ref()),
+        ]
+        .into_iter()
+        .filter_map(|(key, mailbox)| self.beyond_ascii(key, mailbox))
+        .collect();
+        if self.utf8_addresses == Some(true)
+            && let Err(why) = self.transport.utf8()
+        {
+            faults.push(Fault::at("utf8_addresses", format!("{why}; drop it")));
         }
         faults
+    }
+
+    /// Each key Gmail needs that it leaves out or does not write as it
+    /// must be, and why: a refresh token with its client, or a service
+    /// account with its key, never both.
+    fn gmail_faults(&self) -> Vec<Fault> {
+        let refreshing = self.refresh_token.is_some();
+        let delegating = self.service_account.is_some() || self.private_key.is_some();
+        let mut faults = Vec::new();
+        match (refreshing, delegating) {
+            (true, true) => faults.push(Fault::at(
+                "refresh_token",
+                format!(
+                    "{GMAIL} signs in with a refresh token or a service account, not both; drop one"
+                ),
+            )),
+            (false, false) => faults.push(Fault::at(
+                "refresh_token",
+                format!(
+                    "{GMAIL} signs in with a refresh token or a Workspace service account; give \
+                     refresh_token with client_id, or service_account with private_key"
+                ),
+            )),
+            (true, false) => {
+                if self.client_id.is_none() {
+                    faults.push(Fault::at(
+                        "client_id",
+                        "a refresh token is exchanged as the OAuth client it was granted to; give \
+                         its id",
+                    ));
+                }
+                if self.user.is_some() {
+                    faults.push(Fault::at(
+                        "user",
+                        "a refresh token sends as the user who granted it; drop user",
+                    ));
+                }
+            }
+            (false, true) => {
+                for (key, given) in [
+                    ("client_id", self.client_id.is_some()),
+                    ("client_secret", self.client_secret.is_some()),
+                ] {
+                    if given {
+                        faults.push(Fault::at(
+                            key,
+                            format!("a service account signs in with its key alone; drop {key}"),
+                        ));
+                    }
+                }
+                match self.service_account.as_deref().map(AddrSpec::parse) {
+                    None => faults.push(Fault::at(
+                        "service_account",
+                        "give the service account's address, such as \
+                         \"herald@project.iam.gserviceaccount.com\"",
+                    )),
+                    Some(Err(why)) => {
+                        faults.push(Fault::at("service_account", format!("the address {why}")));
+                    }
+                    Some(Ok(_)) => {}
+                }
+                if self.private_key.is_none() {
+                    faults.push(Fault::at(
+                        "private_key",
+                        "a service account signs its sign-in with its private key; give the \
+                         secret holding it, such as { secret = \"GMAIL_PRIVATE_KEY\" }",
+                    ));
+                }
+                faults.extend(self.user_fault());
+            }
+        }
+        faults
+    }
+
+    /// Each key Microsoft Graph needs that it leaves out or does not write
+    /// as it must be, and why.
+    fn graph_faults(&self) -> Vec<Fault> {
+        let mut faults = Vec::new();
+        match self.tenant.as_deref() {
+            None => faults.push(Fault::at(
+                "tenant",
+                "an app signs in under its tenant; give its id or a domain of it, such as \
+                 \"contoso.onmicrosoft.com\"",
+            )),
+            Some(tenant) if tenant.len() > DOMAIN_MOST || !host_name(tenant) => {
+                faults.push(Fault::at(
+                    "tenant",
+                    "it is no tenant's id or domain; give one, such as \"contoso.onmicrosoft.com\"",
+                ));
+            }
+            Some(_) => {}
+        }
+        if self.client_id.is_none() {
+            faults.push(Fault::at(
+                "client_id",
+                "an app signs in by its app registration's id; give it",
+            ));
+        }
+        if self.client_secret.is_none() {
+            faults.push(Fault::at(
+                "client_secret",
+                "an app signs in with its client secret; give the secret holding it, such as \
+                 { secret = \"GRAPH_CLIENT_SECRET\" }",
+            ));
+        }
+        faults.extend(self.user_fault());
+        faults
+    }
+
+    /// The fault of `user`, where it is no address.
+    fn user_fault(&self) -> Option<Fault> {
+        let why = AddrSpec::parse(self.user.as_deref()?).err()?;
+        Some(Fault::at("user", format!("the address {why}")))
     }
 
     /// The fault of an Amazon SES configuration set it names, where its
@@ -297,6 +547,9 @@ impl DestinationConfig for DestinationOptions {
         match self.transport {
             Transport::Ses => self.secret_access_key.as_ref(),
             Transport::Mailgun => self.api_key.as_ref(),
+            Transport::Gmail if self.service_account.is_some() => self.private_key.as_ref(),
+            Transport::Gmail => self.refresh_token.as_ref(),
+            Transport::Graph => self.client_secret.as_ref(),
         }
     }
 
@@ -306,14 +559,38 @@ impl DestinationConfig for DestinationOptions {
             .chain(&self.secret_access_key)
             .chain(&self.session_token)
             .chain(&self.api_key)
+            .chain(&self.client_secret)
+            .chain(&self.refresh_token)
+            .chain(&self.private_key)
             .collect()
     }
 
     fn reads(&self) -> Vec<&SecretRef> {
-        self.access_key_id
-            .iter()
-            .chain(&self.session_token)
-            .collect()
+        match self.transport {
+            Transport::Ses => self
+                .access_key_id
+                .iter()
+                .chain(&self.session_token)
+                .collect(),
+            Transport::Gmail if self.service_account.is_none() => {
+                self.client_secret.iter().collect()
+            }
+            Transport::Mailgun | Transport::Gmail | Transport::Graph => Vec::new(),
+        }
+    }
+
+    fn notes(&self) -> Vec<String> {
+        let mut notes = Vec::new();
+        if self.transport.fields_alone() && self.blind_copies == Some(BlindCopies::Header) {
+            notes.push(format!("{HEADER_NOTE}."));
+        }
+        if self.transport == Transport::Graph {
+            notes.push(format!("{GRAPH_NOTE}."));
+        }
+        if self.transport == Transport::Gmail && self.service_account.is_some() {
+            notes.push(format!("{DELEGATED_NOTE} {SEND_SCOPE} alone."));
+        }
+        notes
     }
 
     fn profile(&self, placed: &Placed) -> Option<(Profile, Option<Profile>)> {
@@ -336,41 +613,79 @@ impl DestinationConfig for DestinationOptions {
             .map(Placed::new)
     }
 
-    fn reach(&self, placed: &Placed, _: &str, secret: Secret) -> Option<Reached> {
-        let mailgun = match self.transport {
-            Transport::Mailgun => Mailgun::new(&self.url().ok()?, self.domain.as_deref()?, secret)
-                .requiring_tls(self.require_tls.unwrap_or_default()),
-            Transport::Ses => return None,
-        };
-        self.reached(placed, mailgun)
+    fn reach(&self, placed: &Placed, base: &str, secret: Secret) -> Option<Reached> {
+        self.reach_reading(placed, base, (secret, Vec::new()))
     }
 
     fn reach_reading(
         &self,
         placed: &Placed,
-        base: &str,
+        _: &str,
         (secret, read): (Secret, Vec<Secret>),
     ) -> Option<Reached> {
-        if self.transport != Transport::Ses {
-            return self.reach(placed, base, secret);
-        }
         let mut read = read.into_iter();
-        let credentials = Credentials {
-            access_key_id: read.next()?,
-            secret_access_key: secret,
-            session_token: read.next(),
+        let carrier: Carrier = match self.transport {
+            Transport::Ses => Ses::new(
+                &self.url().ok()?,
+                self.region.as_deref()?,
+                Credentials {
+                    access_key_id: read.next()?,
+                    secret_access_key: secret,
+                    session_token: read.next(),
+                },
+                self.configuration_set.clone(),
+            )
+            .into(),
+            Transport::Mailgun => Mailgun::new(&self.url().ok()?, self.domain.as_deref()?, secret)
+                .requiring_tls(self.require_tls.unwrap_or_default())
+                .into(),
+            Transport::Gmail => Gmail::new(match self.service_account.clone() {
+                Some(service_account) => Grant::Delegated {
+                    service_account,
+                    user: self.user(),
+                    private_key: secret,
+                },
+                None => Grant::Refresh {
+                    client_id: self.client_id.clone()?,
+                    client_secret: read.next(),
+                    refresh_token: secret,
+                },
+            })
+            .into(),
+            Transport::Graph => Graph::new(
+                Registered {
+                    cloud: self.cloud(),
+                    tenant: self.tenant.clone()?,
+                    client_id: self.client_id.clone()?,
+                    client_secret: secret,
+                },
+                &self.user(),
+            )
+            .into(),
         };
-        let ses = Ses::new(
-            &self.url().ok()?,
-            self.region.as_deref()?,
-            credentials,
-            self.configuration_set.clone(),
-        );
-        self.reached(placed, ses)
+        self.reached(placed, carrier)
     }
 }
 
 impl DestinationOptions {
+    /// How each step's messages go to the route `route`: one to each
+    /// recipient where it says so; where its transport reads recipients
+    /// from the fields alone, as `blind_copies` says; one to them all
+    /// otherwise.
+    fn copying(&self, route: &RouteOptions) -> Copying {
+        if route.separately == Some(true) {
+            return Copying::Separately;
+        }
+        if !self.transport.fields_alone() {
+            return Copying::Together;
+        }
+        match self.blind_copies.unwrap_or_default() {
+            BlindCopies::Refuse => Copying::Together,
+            BlindCopies::Separate => Copying::BlindApart,
+            BlindCopies::Header => Copying::BlindNamed,
+        }
+    }
+
     /// It, mailing the route `placed` through `carrier`.
     fn reached(&self, placed: &Placed, carrier: impl Into<Carrier>) -> Option<Reached> {
         let route = placed.of::<RouteOptions>()?;
@@ -381,7 +696,9 @@ impl DestinationOptions {
             most: self.most(),
         };
         Some(Reached::new(
-            Email::new(addressing, carrier).waiting(self.waits()),
+            Email::new(addressing, carrier)
+                .copying(self.copying(route))
+                .waiting(self.waits()),
         ))
     }
 }
@@ -402,10 +719,11 @@ pub enum EmailKind {}
 
 impl DestinationKind for EmailKind {
     const NAME: &str = KIND;
-    const DESCRIPTION: &str = "Email, one message per announcement, through Amazon SES or Mailgun.";
+    const DESCRIPTION: &str = "Email, one message per announcement, through Amazon SES, Mailgun, Gmail or Microsoft Graph.";
     const LABEL: &str = EMAIL;
     const ROUTE: &str = "EmailRoute";
     const ROUTE_DESCRIPTION: &str = "A route to an email destination: whom its messages go to.";
+    const PRESET_WRITES: &[&str] = &["separately"];
     const PRESET_REFUSES: &[&str] = &["to", "cc", "bcc"];
 
     type Options = DestinationOptions;
@@ -423,7 +741,7 @@ impl DestinationKind for EmailKind {
 
     fn placed(options: &DestinationOptions, route: &RouteOptions, _: Placing<'_>) -> Vec<Fault> {
         let transport = options.transport;
-        match (route.recipients(), transport.most_recipients()) {
+        let mut faults = match (route.recipients(), transport.most_recipients()) {
             (Err(why), _) => vec![Fault::here(format!("the route {why}"))],
             (Ok(recipients), Some(most)) if recipients.envelope().count() > most => {
                 vec![Fault::here(format!(
@@ -433,7 +751,28 @@ impl DestinationKind for EmailKind {
                 ))]
             }
             (Ok(_), _) => Vec::new(),
+        };
+        if !route.bcc.is_empty()
+            && options.copying(route) == Copying::Together
+            && transport.fields_alone()
+        {
+            faults.push(Fault::at(
+                "bcc",
+                format!(
+                    "{provider} sends a message to the addresses its fields name alone, so a \
+                     blind copy would stand in a Bcc field; set blind_copies = \"separate\" on \
+                     the destination to send each blind copy a message of its own, or \"header\" \
+                     to rely on {provider} to remove the field, or separately = true on the route",
+                    provider = transport.provider()
+                ),
+            ));
         }
+        faults.extend(
+            [("to", &route.to), ("cc", &route.cc), ("bcc", &route.bcc)]
+                .into_iter()
+                .filter_map(|(key, listed)| options.beyond_ascii(key, &listed.0)),
+        );
+        faults
     }
 }
 

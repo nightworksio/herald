@@ -48,6 +48,43 @@ impl fmt::Display for Unrecipiented {
 
 impl std::error::Error for Unrecipiented {}
 
+/// One of a route's lists of recipients.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum List {
+    /// `to`.
+    To,
+    /// `cc`.
+    Cc,
+    /// `bcc`.
+    Bcc,
+}
+
+impl fmt::Display for List {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::To => "to",
+            Self::Cc => "cc",
+            Self::Bcc => "bcc",
+        })
+    }
+}
+
+/// A recipient by its place in a route's lists, as a key names it, such as
+/// `cc[1]`; never by its address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Position {
+    /// Its list.
+    pub list: List,
+    /// Its place in the list, from 0.
+    pub at: usize,
+}
+
+impl fmt::Display for Position {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}[{}]", self.list, self.at)
+    }
+}
+
 /// Whom a message goes to: `to` and `cc` written in its header, `bcc` in its
 /// envelope alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -105,6 +142,44 @@ impl Recipients {
     #[must_use]
     pub fn bcc(&self) -> &[Mailbox] {
         &self.bcc
+    }
+
+    /// Each recipient, `to`, then `cc`, then `bcc`, by its place.
+    pub fn positioned(&self) -> impl Iterator<Item = (Position, &Mailbox)> {
+        [
+            (List::To, &self.to),
+            (List::Cc, &self.cc),
+            (List::Bcc, &self.bcc),
+        ]
+        .into_iter()
+        .flat_map(|(list, mailboxes)| {
+            mailboxes
+                .iter()
+                .enumerate()
+                .map(move |(at, mailbox)| (Position { list, at }, mailbox))
+        })
+    }
+
+    /// `mailbox` alone, in `list`.
+    #[must_use]
+    pub fn alone(list: List, mailbox: &Mailbox) -> Self {
+        let only = || vec![mailbox.clone()];
+        let (to, cc, bcc) = match list {
+            List::To => (only(), Vec::new(), Vec::new()),
+            List::Cc => (Vec::new(), only(), Vec::new()),
+            List::Bcc => (Vec::new(), Vec::new(), only()),
+        };
+        Self { to, cc, bcc }
+    }
+
+    /// Those written in its `To` and `Cc` fields, where it names any.
+    #[must_use]
+    pub fn named(&self) -> Option<Self> {
+        (!self.to.is_empty() || !self.cc.is_empty()).then(|| Self {
+            to: self.to.clone(),
+            cc: self.cc.clone(),
+            bcc: Vec::new(),
+        })
     }
 
     /// Every address the message goes to: `to`, then `cc`, then `bcc`.
@@ -168,13 +243,17 @@ pub struct Letter<'a> {
     pub replying: Option<&'a MessageId>,
     /// When it is written.
     pub date: Timestamp,
+    /// Whether its `bcc` is written in a `Bcc` field, for a transport that
+    /// reads a message's recipients from its fields alone.
+    pub blind: bool,
 }
 
 /// A message as written and whom it goes to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Written {
     /// The message: CRLF lines of printable ASCII, a space or a tab, none
-    /// longer than 998 characters.
+    /// longer than 998 bytes; an address beyond ASCII, where the config
+    /// allows one, is written in UTF-8 (RFC 6532).
     pub message: String,
     /// The address it is sent from.
     pub sender: AddrSpec,
@@ -207,7 +286,7 @@ impl Letter<'_> {
     /// The message as it is sent, at most `most` bytes. Each header field
     /// herald writes stands once, its value from the config, herald's own
     /// constants, or the subject, which is encoded where it is not plain
-    /// ASCII; `bcc` stands in no field.
+    /// ASCII; `bcc` stands in no field unless it is [`Self::blind`].
     ///
     /// # Errors
     ///
@@ -221,6 +300,9 @@ impl Letter<'_> {
         }
         listed(&mut head, "To", self.recipients.to());
         listed(&mut head, "Cc", self.recipients.cc());
+        if self.blind {
+            listed(&mut head, "Bcc", self.recipients.bcc());
+        }
         head.field("Subject")
             .unstructured(&subject_line(self.subject));
         head.field("Message-ID").token(&self.id.to_string());

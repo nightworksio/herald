@@ -3,13 +3,17 @@ use herald_core::{
     Links, Markup, Measure, MentionStyle, Pins, Profile, Sent, Step, Symbols, Threads, Waits,
     safe_url, web_url,
 };
-use herald_kinds::Probe;
-use herald_ports::{Base, DynHttp, HttpError, Response};
+use herald_kinds::{Probe, Signing};
+use herald_ports::{Base, DynHttp, DynSigner, HttpError, Response};
 use jiff::Timestamp;
 
 use crate::address::Mailbox;
+use crate::copies::{Copying, Mailing};
+use crate::gmail::{self, Gmail};
+use crate::graph::{self, Graph};
 use crate::mailgun::{self, Mailgun};
-use crate::message::{Letter, MessageId, Recipients, Written};
+use crate::message::{Letter, MessageId, Position, Recipients, Written};
+use crate::options::Transport;
 use crate::ses::{self, Ses};
 
 /// Email, as herald names it.
@@ -38,6 +42,9 @@ const TITLE: usize = 256;
 
 /// The longest message id herald keeps of an answer.
 const ID: usize = 256;
+
+/// The longest error name herald repeats.
+const NAMED: usize = 64;
 
 /// How many times a part's text fits in its message: each byte of its
 /// plain text written as up to three in quoted-printable, its HTML as up to
@@ -97,6 +104,22 @@ pub enum Carrier {
     Ses(Box<Ses>),
     /// Mailgun.
     Mailgun(Mailgun),
+    /// Gmail.
+    Gmail(Box<Gmail>),
+    /// Microsoft Graph.
+    Graph(Box<Graph>),
+}
+
+impl From<Gmail> for Carrier {
+    fn from(gmail: Gmail) -> Self {
+        Self::Gmail(Box::new(gmail))
+    }
+}
+
+impl From<Graph> for Carrier {
+    fn from(graph: Graph) -> Self {
+        Self::Graph(Box::new(graph))
+    }
 }
 
 impl From<Ses> for Carrier {
@@ -112,34 +135,63 @@ impl From<Mailgun> for Carrier {
 }
 
 impl Carrier {
-    /// The base URL its requests reach, and no other.
+    /// What its requests reach, and nothing else.
     #[must_use]
-    pub fn url(&self) -> &str {
+    pub fn base(&self) -> Base<'_> {
         match self {
-            Self::Ses(ses) => ses.url(),
-            Self::Mailgun(mailgun) => mailgun.url(),
+            Self::Ses(ses) => Base::At(ses.url()),
+            Self::Mailgun(mailgun) => Base::At(mailgun.url()),
+            Self::Gmail(gmail) => Base::Among(gmail.bases()),
+            Self::Graph(graph) => Base::Among(graph.bases()),
         }
     }
 
-    /// Sends `written` to `recipients` at `now`, and reads the answer.
+    /// The transport it is.
+    #[must_use]
+    pub const fn transport(&self) -> Transport {
+        match self {
+            Self::Ses(_) => Transport::Ses,
+            Self::Mailgun(_) => Transport::Mailgun,
+            Self::Gmail(_) => Transport::Gmail,
+            Self::Graph(_) => Transport::Graph,
+        }
+    }
+
+    /// Sends `written` to `recipients` as `signing` says, and reads the
+    /// answer.
     async fn send(
         &self,
         http: &dyn DynHttp,
         (written, recipients): (&Written, &Recipients),
-        now: Timestamp,
+        signing: Signing<'_>,
         waits: Waits,
     ) -> Result<Sent, HttpError> {
+        let now = signing.now;
         match self {
             Self::Ses(ses) => ses.send(http, (written, recipients), now, waits).await,
             Self::Mailgun(mailgun) => mailgun.send(http, written, waits).await,
+            Self::Gmail(gmail) => {
+                gmail
+                    .send(http, written, (signing.signer, now), waits)
+                    .await
+            }
+            Self::Graph(graph) => graph.send(http, written, now, waits).await,
         }
     }
 
-    /// What its provider says, asked at `now`, sending nothing.
-    pub(crate) async fn probe(&self, http: &dyn DynHttp, now: Timestamp) -> Vec<Probe> {
+    /// What its provider says, asked at `now` and signed through `signer`
+    /// where it signs, sending nothing.
+    pub(crate) async fn probe(
+        &self,
+        http: &dyn DynHttp,
+        signer: &dyn DynSigner,
+        now: Timestamp,
+    ) -> Vec<Probe> {
         match self {
             Self::Ses(ses) => ses.probe(http, now).await,
             Self::Mailgun(mailgun) => mailgun.probe(http).await,
+            Self::Gmail(gmail) => vec![gmail.probe(http, signer, now).await],
+            Self::Graph(graph) => vec![graph.probe(http).await],
         }
     }
 
@@ -148,6 +200,8 @@ impl Carrier {
         match self {
             Self::Ses(_) => ses::declines(answer),
             Self::Mailgun(_) => mailgun::declines(answer),
+            Self::Gmail(_) => gmail::declines(answer),
+            Self::Graph(_) => graph::declines(answer),
         }
     }
 }
@@ -157,6 +211,7 @@ impl Carrier {
 pub struct Email {
     addressing: Addressing,
     carrier: Carrier,
+    mailings: Vec<Mailing>,
     waits: Waits,
 }
 
@@ -164,11 +219,32 @@ impl Email {
     /// The destination mailing as `addressing` says through `carrier`.
     #[must_use]
     pub fn new(addressing: Addressing, carrier: impl Into<Carrier>) -> Self {
+        let carrier = carrier.into();
+        let mailings =
+            Copying::Together.mailings(&addressing.recipients, carrier.transport().fields_alone());
         Self {
             addressing,
-            carrier: carrier.into(),
+            carrier,
+            mailings,
             waits: Waits::DEFAULT,
         }
+    }
+
+    /// The destination, sending each step's recipients its messages as
+    /// `copying` says.
+    #[must_use]
+    pub fn copying(self, copying: Copying) -> Self {
+        let mailings = copying.mailings(
+            &self.addressing.recipients,
+            self.carrier.transport().fields_alone(),
+        );
+        Self { mailings, ..self }
+    }
+
+    /// The messages each step sends.
+    #[must_use]
+    pub fn mailings(&self) -> &[Mailing] {
+        &self.mailings
     }
 
     /// The destination, waiting `waits` where its transport names no wait.
@@ -181,7 +257,7 @@ impl Email {
     /// (ADR-0007).
     #[must_use]
     pub fn base(&self) -> Base<'_> {
-        Base::At(self.carrier.url())
+        self.carrier.base()
     }
 
     /// What it can do.
@@ -196,18 +272,20 @@ impl Email {
         &self.carrier
     }
 
-    /// Sends `step` of `announcement`, written at `now`, and reads the
-    /// answer.
+    /// Sends `step` of `announcement`, written and signed as `signing`
+    /// says, as each of its messages, and reads the answers. Where one
+    /// fails after another was sent, nothing more is sent, and the refusal
+    /// names, by place, those who received it and those who missed it.
     ///
     /// # Errors
     ///
-    /// When the request got no response at all.
+    /// When the request of its first message got no response at all.
     pub async fn send(
         &self,
         http: &dyn DynHttp,
         step: &Step,
         announcement: &Announcement,
-        now: Timestamp,
+        signing: Signing<'_>,
     ) -> Result<Sent, HttpError> {
         let part = match step {
             Step::Post => 0,
@@ -219,31 +297,79 @@ impl Email {
         let from = self.addressing.from.address();
         let first = MessageId::of(marker, 0, from);
         let id = MessageId::of(marker, usize::try_from(part).unwrap_or(usize::MAX), from);
-        let letter = Letter {
-            from: &self.addressing.from,
-            reply_to: self.addressing.reply_to.as_ref(),
-            recipients: &self.addressing.recipients,
-            subject: announcement.title.plain(),
-            text: &text,
-            html: html.as_deref(),
-            id: &id,
-            replying: (part > 0).then_some(&first),
-            date: now,
-        };
-        match letter.written(self.addressing.most) {
-            Ok(written) => {
-                self.carrier
-                    .send(
-                        http,
-                        (&written, &self.addressing.recipients),
-                        now,
-                        self.waits,
-                    )
-                    .await
+        let mut written = Vec::with_capacity(self.mailings.len());
+        for mailing in &self.mailings {
+            if self.carrier.transport().fields_alone()
+                && !mailing.blind
+                && !mailing.recipients.bcc().is_empty()
+            {
+                return Ok(Sent::Refused(UNNAMED_BLIND.to_owned()));
             }
-            Err(oversized) => Ok(Sent::Refused(oversized.to_string())),
+            let letter = Letter {
+                from: &self.addressing.from,
+                reply_to: self.addressing.reply_to.as_ref(),
+                recipients: &mailing.recipients,
+                subject: announcement.title.plain(),
+                text: &text,
+                html: html.as_deref(),
+                id: &id,
+                replying: (part > 0).then_some(&first),
+                date: signing.now,
+                blind: mailing.blind,
+            };
+            match letter.written(self.addressing.most) {
+                Ok(message) => written.push((message, mailing)),
+                Err(oversized) => return Ok(Sent::Refused(oversized.to_string())),
+            }
         }
+        let mut landed = None;
+        for (at, (message, mailing)) in written.iter().enumerate() {
+            let sent = self
+                .carrier
+                .send(http, (message, &mailing.recipients), signing, self.waits)
+                .await;
+            let why = match sent {
+                Ok(Sent::Landed(facts)) => {
+                    landed.get_or_insert(facts);
+                    continue;
+                }
+                failed if at == 0 => return failed,
+                Ok(Sent::RetryAfter(wait)) => {
+                    format!("its provider asked herald to wait {wait:#}")
+                }
+                Ok(Sent::Refused(why)) => why,
+                Err(error) => error.to_string(),
+            };
+            return Ok(Sent::Refused(stopped(&written, at, &why)));
+        }
+        Ok(Sent::Landed(landed.unwrap_or_default()))
     }
+}
+
+/// Why a message naming a blind copy in no field is not sent through a
+/// transport that reads its recipients from its fields alone.
+const UNNAMED_BLIND: &str = "the route names bcc, which this transport sends only where a field names it; set blind_copies on the destination";
+
+/// Why a step stopped at its message `at`, for `why`, naming each
+/// recipient of the messages before it as reached and every later one as
+/// missed, by place alone.
+fn stopped(written: &[(Written, &Mailing)], at: usize, why: &str) -> String {
+    let places = |mailings: &[(Written, &Mailing)]| {
+        let places: Vec<String> = mailings
+            .iter()
+            .flat_map(|(_, mailing)| &mailing.reaches)
+            .map(Position::to_string)
+            .collect();
+        places.join(", ")
+    };
+    let (before, after) = written.split_at(at);
+    format!(
+        "the step stopped after {at} of its {} messages, and sends no more: {} received it, {} \
+         missed it; {why}",
+        written.len(),
+        places(before),
+        places(after)
+    )
 }
 
 /// What email cannot do of `step`.
@@ -303,4 +429,12 @@ pub(crate) fn landed(answer: &Response, field: &str) -> Sent {
         thread: None,
         permalink: None,
     })
+}
+
+/// Whether herald repeats the error name `named` a provider answers with:
+/// ASCII letters and digits alone, at most [`NAMED`].
+pub(crate) fn repeatable(named: &str) -> bool {
+    !named.is_empty()
+        && named.len() <= NAMED
+        && named.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }

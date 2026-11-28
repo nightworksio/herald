@@ -31,16 +31,19 @@ const ATTACKS: &[&str] = &[
 fn no_text_of_an_announcement_adds_a_field_a_recipient_or_a_part_through_the_subject_or_a_body() {
     for attack in ATTACKS {
         for html in [None, Some(*attack)] {
-            for replying in [false, true] {
-                judge(&Given {
-                    subject: attack,
-                    text: attack,
-                    html,
-                    sender: "herald",
-                    recipient: "Watchers",
-                    address: "to@example.org",
-                    replying,
-                });
+            for (replying, utf8) in [(false, false), (true, false), (false, true), (true, true)] {
+                for address in ["to@example.org", "jörg@example.org"] {
+                    judge(&Given {
+                        subject: attack,
+                        text: attack,
+                        html,
+                        sender: "herald",
+                        recipient: "Watchers",
+                        address,
+                        replying,
+                        utf8,
+                    });
+                }
             }
         }
     }
@@ -67,6 +70,7 @@ fn a_subject_carrying_a_line_break_is_one_line_and_names_no_one() {
             id: &id,
             replying: None,
             date: Timestamp::UNIX_EPOCH,
+            blind: false,
         }
         .written(MOST_BYTES)
         .expect("small");
@@ -145,5 +149,6 @@ fn a_name_that_looks_like_an_encoded_line_break_is_shown_as_it_is_written() {
         recipient: "\"Quoted\" <victim@example.org>, Second",
         address: "to@example.org",
         replying: false,
+        utf8: false,
     });
 }

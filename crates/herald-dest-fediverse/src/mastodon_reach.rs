@@ -61,7 +61,7 @@ impl Reach for Mastodon {
         &'a self,
         http: &'a dyn DynHttp,
         _: &'a Delivery,
-        _: Probing,
+        _: Probing<'a>,
     ) -> Boxed<'a, Vec<Probe>> {
         Box::pin(async move { crate::probe::probe(self, &Erased(http)).await })
     }

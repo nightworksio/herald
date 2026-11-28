@@ -42,6 +42,7 @@ fn probed(http: &Replay, pinning: bool) -> Vec<Probe> {
         http,
         &delivery,
         Probing {
+            signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
         },

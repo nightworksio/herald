@@ -73,7 +73,7 @@ impl Reach for Teams {
         &'a self,
         http: &'a dyn DynHttp,
         _: &'a Delivery,
-        _: Probing,
+        _: Probing<'a>,
     ) -> Boxed<'a, Vec<Probe>> {
         Box::pin(async move {
             match &self.way {

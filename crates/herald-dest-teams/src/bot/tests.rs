@@ -1,4 +1,5 @@
 use herald_core::status;
+use jiff::SignedDuration;
 
 use super::*;
 use crate::cloud::Cloud;
@@ -37,7 +38,7 @@ fn a_sign_in_asks_its_tenant_for_its_scope_s_default_with_its_body_sealed() {
         "https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token"
     );
     assert!(request.sealed);
-    assert_eq!(request.most, TOKEN_ANSWER);
+    assert_eq!(request.most, herald_oauth::TOKEN_ANSWER);
     assert_eq!(
         String::from_utf8(request.body).unwrap(),
         [
@@ -56,47 +57,6 @@ fn a_sign_in_asks_its_tenant_for_its_scope_s_default_with_its_body_sealed() {
         unnamed.signing_in().unwrap_err(),
         Declined::Unnamed("bot's tenant")
     );
-}
-
-#[test]
-fn a_refused_sign_in_names_its_error_and_first_code_and_never_its_description() {
-    for (body, said) in [
-        (
-            r#"{"error":"invalid_client","error_description":"AADSTS7000215: secret p1","error_codes":[7000215,9]}"#,
-            "invalid_client (AADSTS7000215)",
-        ),
-        (r#"{"error":"invalid_client"}"#, "invalid_client"),
-        (r#"{"error_codes":[700016]}"#, "AADSTS700016"),
-        (r#"{"error":"Not A Code p1"}"#, ""),
-        (&format!(r#"{{"error":"{}"}}"#, "a".repeat(65)), ""),
-        (
-            &format!(r#"{{"error":"{}"}}"#, "a".repeat(64)),
-            &"a".repeat(64),
-        ),
-        ("not json p1", ""),
-    ] {
-        assert_eq!(refused(&answer(401, body)), said, "{body}");
-    }
-}
-
-#[test]
-fn a_token_is_sent_only_as_printable_ascii_with_no_space() {
-    assert!(sendable("eyJ0.abc-_~+/="));
-    for token in ["", "a b", "a\r\nb", "é", "a\tb"] {
-        assert!(!sendable(token), "{token:?}");
-    }
-}
-
-#[test]
-fn a_held_token_is_sent_until_its_time_and_never_after() {
-    let held = Held::default();
-    let now = Timestamp::UNIX_EPOCH;
-    assert_eq!(held.current(now), None);
-    let until = now.checked_add(SignedDuration::from_secs(10)).unwrap();
-    held.keep(Secret::new(TOKEN, "t1"), until);
-    let before = until.checked_sub(SignedDuration::from_secs(1)).unwrap();
-    assert_eq!(held.current(before).unwrap().expose(), "t1");
-    assert_eq!(held.current(until), None);
 }
 
 #[test]
@@ -185,15 +145,15 @@ fn it_reaches_its_sign_in_service_and_service_url_and_shows_neither_secret_nor_t
 #[test]
 fn a_sign_in_that_gave_no_token_says_why_an_answer_goes_unsent() {
     assert_eq!(
-        unsigned(Sent::RetryAfter(SignedDuration::from_secs(7))),
+        SERVICE.unsigned(Sent::RetryAfter(SignedDuration::from_secs(7))),
         "Microsoft's sign-in service asked herald to wait 7s to sign in"
     );
     assert_eq!(
-        unsigned(Sent::Refused("invalid_client (AADSTS7000215)".to_owned())),
+        SERVICE.unsigned(Sent::Refused("invalid_client (AADSTS7000215)".to_owned())),
         "invalid_client (AADSTS7000215)"
     );
     assert_eq!(
-        unsigned(Sent::Landed(Facts::default())),
+        SERVICE.unsigned(Sent::Landed(Facts::default())),
         "Microsoft's sign-in service answered with no token herald can send"
     );
 }

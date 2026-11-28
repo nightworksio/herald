@@ -217,6 +217,86 @@ no TLS; `require_tls = true` has it deliver each message over TLS alone,
 or not at all. `herald doctor --online` reads the domain (`GET /v4/domains/{name}`),
 which sends nothing; a domain sending key may not read it, so with one
 doctor says that whether it sends is not asked.
+Mailgun sends to and from addresses with characters beyond ASCII before
+their `@` (SMTPUTF8) through its HTTP API
+(<https://documentation.mailgun.com/docs/mailgun/user-manual/internationalization/internationalization>);
+herald writes such an address only where the table says
+`utf8_addresses = true`, and on no other transport: Amazon SES takes ASCII
+alone (<https://docs.aws.amazon.com/ses/latest/dg/send-email-raw.html>),
+and the Gmail and Microsoft Graph APIs document no such address.
+
+### `email-gmail`
+
+Gmail, as the user who granted an OAuth client a refresh token with the
+scope `https://www.googleapis.com/auth/gmail.send`, the least
+`users.messages.send` takes
+(<https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send>).
+herald exchanges the refresh token at `https://oauth2.googleapis.com/token`
+for an access token it holds in memory alone, until shortly before it
+ends, as the client `client_id` with its secret where it has one
+(<https://developers.google.com/identity/protocols/oauth2/web-server>,
+"Refreshing an access token"). Google limits how many refresh tokens a
+client and user hold, and an older one stops working past the limit.
+`herald doctor --online` asks for an access token, which sends nothing.
+
+herald sends each part of an announcement as one message, whole, as an
+upload of at most 36,700,160 bytes, the `maxSize` Gmail's discovery
+document gives
+(<https://gmail.googleapis.com/$discovery/rest?version=v1>). Gmail sends a
+message to the addresses its `To`, `Cc` and `Bcc` fields name, and to no
+other, so a route naming `bcc` is refused as the config loads unless the
+destination says `blind_copies`: `"separate"` sends `to` and `cc` one
+message and each blind copy a message of its own naming it alone in its
+`Bcc` field; `"header"` writes every blind copy in one `Bcc` field and
+relies on Gmail to remove it, and a provider that does not remove it shows
+every recipient the blind copies, which `herald doctor` says of the
+destination. A route saying `separately = true` sends each recipient a
+message of its own instead.
+
+### `email-gmail-service-account`
+
+Gmail in a Google Workspace domain, as a service account the domain's
+administrator delegated the scope
+`https://www.googleapis.com/auth/gmail.send`, acting for the user `user`,
+or for `from`'s address where `user` is unset. herald signs an assertion
+with the service account's private key (RS256, lasting an hour) and
+exchanges it at `https://oauth2.googleapis.com/token`
+(<https://developers.google.com/identity/protocols/oauth2/service-account>);
+the secret holds the PEM of the key file's `private_key`. Domain-wide delegation lets the service account act
+for any user of the domain with each scope delegated to it, so delegate it
+`gmail.send` alone; `herald doctor` says so of the destination. Messages,
+blind copies and `separately` are as `email-gmail`'s.
+
+### `email-graph`
+
+Microsoft 365, through Microsoft Graph's `sendMail` from the mailbox of
+`user`, or of `from`'s address where `user` is unset, as an app
+registration granted the application permission `Mail.Send`
+(<https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0&tabs=http>).
+The app signs in with its client secret under its tenant for a token it
+holds in memory alone
+(<https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow>).
+`cloud` names where it is registered: `public` (Office 365 GCC among it),
+`gcc-high`, `dod`, or `china`, each reaching its own sign-in and Graph
+hosts alone (<https://learn.microsoft.com/en-us/graph/deployments>). An
+app granted `Mail.Send` as an application may send as any user of its
+tenant; scope it to the mailboxes it sends from with RBAC for Applications
+in Exchange Online
+(<https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac>).
+`herald doctor --online` asks for a token, which sends nothing.
+
+herald sends each part of an announcement as one message, whole, in
+base64, of at most 3,000,000 bytes, read from Microsoft's "under 3 MB" for
+a single request
+(<https://learn.microsoft.com/en-us/graph/outlook-large-attachments>).
+Microsoft Graph takes the recipients from the message alone, so blind
+copies and `separately` are as `email-gmail`'s.
+
+On every transport, a step sending several messages, as `separately` and
+`blind_copies = "separate"` do, that fails after its first stops there and
+sends nothing more; its refusal names by place, such as `to[1]` or
+`bcc[0]`, which recipients received it and which missed it, and no
+address.
 
 ### `forgejo-branch`
 

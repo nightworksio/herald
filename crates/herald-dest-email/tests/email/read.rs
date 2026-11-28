@@ -37,9 +37,22 @@ pub type Seen = (Option<String>, String);
 
 /// `message` read, every rule the RFCs give a writer checked.
 pub fn read(message: &str) -> Read {
+    read_as(message, false)
+}
+
+/// `message` read as [`read`] reads one, its header holding UTF-8 where it
+/// writes an address beyond ASCII (RFC 6532), its body 7-bit still.
+pub fn read_utf8(message: &str) -> Read {
+    read_as(message, true)
+}
+
+fn read_as(message: &str, utf8: bool) -> Read {
+    let head_ends = message.find("\r\n\r\n").unwrap_or(message.len());
     for (at, byte) in message.bytes().enumerate() {
         assert!(
-            (b' '..=b'~').contains(&byte) || matches!(byte, b'\r' | b'\n' | b'\t'),
+            (b' '..=b'~').contains(&byte)
+                || matches!(byte, b'\r' | b'\n' | b'\t')
+                || (utf8 && byte >= 0x80 && at < head_ends),
             "byte {byte:#04x} at {at} is not 7-bit text"
         );
         if byte == b'\r' {
@@ -302,10 +315,13 @@ pub fn mailboxes(value: &str) -> Vec<Seen> {
             let (address, after) = angled.split_once('>').expect("an angle address ends");
             assert!(
                 !address.is_empty()
-                    && address
-                        .bytes()
-                        .all(|byte| (b'!'..=b'~').contains(&byte)
-                            && !b"<>,\"()[]\\;:".contains(&byte)),
+                    && address.chars().all(|character| {
+                        if character.is_ascii() {
+                            ('!'..='~').contains(&character) && !"<>,\"()[]\\;:".contains(character)
+                        } else {
+                            !character.is_control() && !character.is_whitespace()
+                        }
+                    }),
                 "an address holds no space, quote or delimiter"
             );
             seen.push((name.take(), address.to_owned()));

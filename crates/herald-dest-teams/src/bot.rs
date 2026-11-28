@@ -3,16 +3,17 @@
 //! deletes through its service URL (ADR-0093).
 
 use std::fmt;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::future::ready;
+use std::sync::Arc;
 
 use herald_core::{
-    Announcement, Declined, Entry, Facts, Phrase, Sent, Step, Waits, Wording, media, status,
-    unreserved,
+    Announcement, Declined, Entry, Facts, Phrase, Sent, Step, Waits, Wording, status,
 };
 use herald_kinds::Probe;
+use herald_oauth::microsoft::{App, LIFETIME, SIGN_IN};
+use herald_oauth::{Held, Service};
 use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
-use jiff::{SignedDuration, Timestamp};
-use serde::Deserialize;
+use jiff::Timestamp;
 use serde_json::Value;
 use url::Url;
 
@@ -29,22 +30,12 @@ use crate::teams::{TEAMS, said};
 /// "Message size limits").
 pub const BOT_MESSAGE: usize = 80_000;
 
-/// The sign-in service, as a refusal names it.
-pub(crate) const LOGIN: &str = "Microsoft's sign-in service";
-
-/// The name the bot's token goes by wherever a request shows it.
-pub(crate) const TOKEN: &str = "the Microsoft Teams bot's token";
-
-/// What a token answer may hold, in bytes.
-const TOKEN_ANSWER: usize = 16_384;
-
-/// The longest a token is held, as Microsoft gives one for 3600 seconds
-/// (<https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-authentication?view=azure-bot-service-4.0>,
-/// "Step 2").
-const LIFETIME: SignedDuration = SignedDuration::from_secs(3600);
-
-/// How long before its end a held token is no longer sent.
-const MARGIN: SignedDuration = SignedDuration::from_secs(300);
+/// The bot's sign-in: Microsoft's, its token named as the bot's.
+pub(crate) const SERVICE: Service = Service {
+    name: SIGN_IN,
+    token: "the Microsoft Teams bot's token",
+    longest: LIFETIME,
+};
 
 /// What doctor says of a route whose parts reply in their post's thread.
 pub(crate) const PREVIEW: &str = "its overflow parts reply in the post's thread through replyChains, which Microsoft marks as a preview (https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/conversations/agent-chat-threads); leave threads unset to post each part on its own";
@@ -53,40 +44,6 @@ const fn cannot(what: &'static str) -> Declined {
     Declined::Cannot {
         platform: TEAMS,
         what,
-    }
-}
-
-/// The token a sign-in answers, as much of it as herald reads.
-#[derive(Deserialize)]
-struct Answered {
-    access_token: Option<String>,
-    expires_in: Option<i64>,
-}
-
-/// What a refused sign-in names: its error and Microsoft Entra's codes.
-#[derive(Deserialize)]
-struct Refusal {
-    error: Option<String>,
-    #[serde(default)]
-    error_codes: Vec<u64>,
-}
-
-/// The token the last sign-in gave, and when it stops being sent.
-#[derive(Default)]
-struct Held(RwLock<Option<(Secret, Timestamp)>>);
-
-impl Held {
-    fn current(&self, now: Timestamp) -> Option<Secret> {
-        self.0
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_ref()
-            .filter(|(_, until)| now < *until)
-            .map(|(token, _)| token.clone())
-    }
-
-    fn keep(&self, token: Secret, until: Timestamp) {
-        *self.0.write().unwrap_or_else(PoisonError::into_inner) = Some((token, until));
     }
 }
 
@@ -138,98 +95,6 @@ fn origin(url: &str) -> Option<String> {
         .ok()
         .map(|url| url.origin().ascii_serialization())
         .filter(|origin| origin != "null")
-}
-
-/// `fields` as an `application/x-www-form-urlencoded` body.
-fn form(fields: &[(&str, &str)]) -> String {
-    fields
-        .iter()
-        .map(|(name, value)| format!("{name}={}", unreserved(value)))
-        .collect::<Vec<_>>()
-        .join("&")
-}
-
-/// What a refused sign-in said: its error and Microsoft Entra's first
-/// code, never its description.
-fn refused(response: &Response) -> String {
-    let refusal = serde_json::from_slice::<Refusal>(&response.body).ok();
-    let error = refusal
-        .as_ref()
-        .and_then(|refusal| refusal.error.as_deref())
-        .filter(|error| {
-            error.len() <= 64
-                && error
-                    .bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
-        });
-    let code = refusal
-        .as_ref()
-        .and_then(|refusal| refusal.error_codes.first())
-        .map(|code| format!("AADSTS{code}"));
-    match (error, code) {
-        (Some(error), Some(code)) => format!("{error} ({code})"),
-        (Some(said), None) => said.to_owned(),
-        (None, Some(said)) => said,
-        (None, None) => String::new(),
-    }
-}
-
-/// Why a sign-in that succeeded gave no token.
-fn tokenless() -> String {
-    format!("{LOGIN} answered with no token herald can send")
-}
-
-/// Why a sign-in that gave no token, as `sent` says, leaves an answer
-/// unsent.
-fn unsigned(sent: Sent) -> String {
-    match sent {
-        Sent::RetryAfter(wait) => format!("{LOGIN} asked herald to wait {wait:#} to sign in"),
-        Sent::Refused(why) => why,
-        Sent::Landed(_) => tokenless(),
-    }
-}
-
-/// The token `answer` holds and how long it lasts, where it holds one
-/// herald can send; its body wiped either way.
-fn minted(answer: &mut Response) -> Option<(Secret, SignedDuration)> {
-    let read = serde_json::from_slice::<Answered>(&answer.body).ok();
-    answer.wipe();
-    let Answered {
-        access_token,
-        expires_in,
-    } = read?;
-    let token = access_token.filter(|token| sendable(token))?;
-    let lasts = expires_in
-        .map_or(SignedDuration::ZERO, SignedDuration::from_secs)
-        .clamp(SignedDuration::ZERO, LIFETIME);
-    Some((Secret::new(TOKEN, token), lasts))
-}
-
-/// What a sign-in's `answer` gives: a token and how long it lasts, a
-/// wait, or why not; its body wiped either way.
-fn signed(mut answer: Response, waits: Waits) -> Result<(Secret, SignedDuration), Sent> {
-    if let Some(failed) = answer.failure(waits, None, LOGIN, || refused(&answer)) {
-        answer.wipe();
-        return Err(failed);
-    }
-    minted(&mut answer).ok_or_else(|| Sent::Refused(tokenless()))
-}
-
-/// What a sign-in's `answer` says of the bot's credential; its body wiped
-/// either way.
-fn probed(mut answer: Response) -> Probe {
-    let taken = match answer.accepted(None, LOGIN, || refused(&answer)) {
-        Ok(()) if minted(&mut answer).is_some() => Probe::Taken,
-        Ok(()) => Probe::Credential(tokenless()),
-        Err(why) => Probe::Credential(why),
-    };
-    answer.wipe();
-    taken
-}
-
-/// Whether `token` may go in a header as it is: printable ASCII, no space.
-fn sendable(token: &str) -> bool {
-    !token.is_empty() && token.bytes().all(|byte| byte.is_ascii_graphic())
 }
 
 impl Bot {
@@ -292,42 +157,16 @@ impl Bot {
     }
 
     /// The sign-in that asks for its token: the client credentials grant
-    /// for its scope's `.default`, its body sealed
-    /// (<https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow>).
+    /// for its scope's `.default`, its body sealed.
     fn signing_in(&self) -> Result<Request, Declined> {
-        let tenant = Declined::segment(&self.tenant, "bot's tenant")?;
-        let scope = format!("{}/.default", self.scope);
-        let body = form(&[
-            ("grant_type", "client_credentials"),
-            ("client_id", &self.app_id),
-            ("client_secret", self.password.expose()),
-            ("scope", &scope),
-        ]);
-        Ok(Request::new(
-            Method::Post,
-            SecretText::plain(format!("{}/{tenant}/oauth2/v2.0/token", self.login)),
-        )
-        .identified()
-        .header(
-            "Content-Type",
-            SecretText::plain("application/x-www-form-urlencoded"),
-        )
-        .accepting(media::JSON)
-        .at_most(TOKEN_ANSWER)
-        .sealed_body(body))
-    }
-
-    /// A token from its sign-in, and how long it lasts; why not otherwise.
-    async fn signed_in(
-        &self,
-        http: &dyn DynHttp,
-        waits: Waits,
-    ) -> Result<Result<(Secret, SignedDuration), Sent>, HttpError> {
-        let request = match self.signing_in() {
-            Ok(request) => request,
-            Err(declined) => return Ok(Err(Sent::Refused(declined.to_string()))),
-        };
-        Ok(signed(http.send_boxed(request).await?, waits))
+        App {
+            login: &self.login,
+            tenant: &self.tenant,
+            client_id: &self.app_id,
+            secret: &self.password,
+            resource: &self.scope,
+        }
+        .signing_in("bot's tenant")
     }
 
     /// The token its answers to commands carry at `now`: the one it holds,
@@ -339,7 +178,7 @@ impl Bot {
         waits: Waits,
     ) -> Result<Secret, String> {
         match self.token(http, now, waits).await {
-            Ok(token) => token.map_err(unsigned),
+            Ok(token) => token.map_err(|sent| SERVICE.unsigned(sent)),
             Err(error) => Err(error.to_string()),
         }
     }
@@ -352,24 +191,11 @@ impl Bot {
         now: Timestamp,
         waits: Waits,
     ) -> Result<Result<Secret, Sent>, HttpError> {
-        if let Some(token) = self.held.current(now) {
-            return Ok(Ok(token));
-        }
-        Ok(self.kept(self.signed_in(http, waits).await?, now))
-    }
-
-    /// The token a sign-in at `now` gave, held until shortly before it
-    /// ends; why it gave none otherwise.
-    fn kept(
-        &self,
-        signed: Result<(Secret, SignedDuration), Sent>,
-        now: Timestamp,
-    ) -> Result<Secret, Sent> {
-        let (token, lasts) = signed?;
-        if let Ok(until) = now.checked_add(lasts - MARGIN) {
-            self.held.keep(token.clone(), until);
-        }
-        Ok(token)
+        SERVICE
+            .token(&self.held, (http, now, waits), || {
+                ready(self.signing_in().map_err(|declined| declined.to_string()))
+            })
+            .await
     }
 
     /// The URL of `path` under its conversation.
@@ -483,8 +309,10 @@ impl Bot {
             Err(declined) => return vec![Probe::Credential(declined.to_string())],
         };
         let taken = match http.send_boxed(request).await {
-            Ok(answer) => probed(answer),
-            Err(error) => Probe::credential(LOGIN, &Err(error)),
+            Ok(answer) => SERVICE
+                .probed(answer)
+                .map_or_else(Probe::Credential, |()| Probe::Taken),
+            Err(error) => Probe::credential(SIGN_IN, &Err(error)),
         };
         let mut probes = vec![taken];
         if self.threads {

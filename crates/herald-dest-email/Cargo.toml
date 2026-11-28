@@ -1,6 +1,6 @@
 [package]
 name = "herald-dest-email"
-description = "herald's email destination: each announcement written as one RFC 5322 message and sent through Amazon SES"
+description = "herald's email destination: each announcement written as one RFC 5322 message and sent through Amazon SES, Mailgun, Gmail or Microsoft Graph"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,7 @@ publish.workspace = true
 herald-aws.workspace = true
 herald-core.workspace = true
 herald-kinds.workspace = true
+herald-oauth.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
 schemars.workspace = true
@@ -21,6 +22,7 @@ serde_json.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
 herald-testing.workspace = true
 pollster.workspace = true
 proptest.workspace = true

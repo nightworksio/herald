@@ -208,3 +208,94 @@ fn an_address_is_the_same_mailbox_in_any_case_of_its_domain_alone() {
     assert!(!address.same(&AddrSpec::parse("herald@example.org").expect("an address")));
     assert!(!address.same(&AddrSpec::parse("Herald@example.net").expect("an address")));
 }
+
+#[test]
+fn an_address_beyond_ascii_is_taken_only_as_smtputf8_writes_one() {
+    for text in [
+        "jörg@example.org",
+        "日本@example.org",
+        "ß.Ω@example.org",
+        "a@example.org",
+    ] {
+        let address = AddrSpec::parse_utf8(text).unwrap();
+        assert_eq!(address.to_string(), text);
+        assert_eq!(address.is_ascii(), text.is_ascii(), "{text}");
+        let refused = AddrSpec::parse(text);
+        assert_eq!(refused.is_ok(), text.is_ascii(), "{text}");
+    }
+    assert_eq!(
+        Mailbox::parse_utf8("Jörg <jörg@example.org>")
+            .unwrap()
+            .address()
+            .local(),
+        "jörg"
+    );
+    assert_eq!(Mailbox::parse("jörg@example.org"), Err(Unparsed::Local));
+    let hiding = [
+        '\u{00ad}',
+        '\u{061c}',
+        '\u{180e}',
+        '\u{200b}',
+        '\u{200d}',
+        '\u{200f}',
+        '\u{202a}',
+        '\u{202e}',
+        '\u{2060}',
+        '\u{2064}',
+        '\u{2066}',
+        '\u{206f}',
+        '\u{feff}',
+        '\u{fff9}',
+        '\u{fffb}',
+        '\u{e0000}',
+        '\u{e0041}',
+        '\u{e007f}',
+        '\u{a0}',
+        '\u{3000}',
+        '\u{85}',
+        '\u{2028}',
+    ];
+    for character in hiding {
+        let text = format!("a{character}b@example.org");
+        assert_eq!(
+            AddrSpec::parse_utf8(&text),
+            Err(Unparsed::Local),
+            "{character:?}"
+        );
+    }
+    for kept in ['\u{1f}', '\u{2010}', '\u{2070}', '\u{fffc}', '\u{e0080}'] {
+        let text = format!("a{kept}b@example.org");
+        assert_eq!(
+            AddrSpec::parse_utf8(&text).is_ok(),
+            !kept.is_control(),
+            "{kept:?}"
+        );
+    }
+    assert_eq!(
+        AddrSpec::parse_utf8(&format!("{}@example.org", "é".repeat(32))).map(|a| a.is_ascii()),
+        Ok(false)
+    );
+    assert_eq!(
+        AddrSpec::parse_utf8(&format!("{}a@example.org", "é".repeat(32))),
+        Err(Unparsed::Local),
+        "a local part is at most 64 bytes, not characters"
+    );
+    assert_eq!(AddrSpec::parse_utf8("a@exämple.org"), Err(Unparsed::Domain));
+    assert_eq!(
+        AddrSpec::parse_utf8("jö..rg@example.org"),
+        Err(Unparsed::Local)
+    );
+}
+
+#[test]
+fn the_config_reads_an_address_beyond_ascii_and_leaves_its_refusal_to_the_load() {
+    let read: Mailbox = serde_json::from_str("\"Jörg <jörg@example.org>\"").unwrap();
+    assert!(!read.address().is_ascii());
+    let refused = serde_json::from_str::<Mailbox>("\"a\u{200b}b@example.org\"").unwrap_err();
+    assert!(
+        refused
+            .to_string()
+            .starts_with("the address has a local part"),
+        "{refused}"
+    );
+}

@@ -261,6 +261,15 @@ fn unkept(config: &Config, index: usize, route: &RouteConfig, gaps: &mut Vec<Gap
     }
 }
 
+/// Each note a destination of `config` gives of itself.
+fn noted(config: &Config, notes: &mut Vec<String>) {
+    for (name, destination) in &config.destinations {
+        for note in destination.notes() {
+            notes.push(format!("The destination {} {note}", name.as_str()));
+        }
+    }
+}
+
 /// A note for each route that withdraws a deleted release's posts to a
 /// destination that deletes none (ADR-0048).
 fn undeleted(config: &Config, notes: &mut Vec<String>) {
@@ -833,6 +842,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     webhooked(config, &mut findings.notes);
     revising(config, &mut findings.notes);
     undeleted(config, &mut findings.notes);
+    noted(config, &mut findings.notes);
     views::reported(config, &mut findings.notes);
     views::kept(config, &mut findings);
     views::stated(config, &mut findings.notes);

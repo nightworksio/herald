@@ -9,7 +9,7 @@ use herald_dest_email::{
 };
 use jiff::Timestamp;
 
-use crate::read::{Seen, as_lines, mailboxes, message_id, read, unstructured};
+use crate::read::{Seen, as_lines, mailboxes, message_id, read, read_utf8, unstructured};
 
 /// The text a message is written from.
 #[derive(Debug, Clone, Copy)]
@@ -28,6 +28,8 @@ pub struct Given<'a> {
     pub address: &'a str,
     /// Whether the message replies to a thread's first.
     pub replying: bool,
+    /// Whether an address may hold characters beyond ASCII (SMTPUTF8).
+    pub utf8: bool,
 }
 
 const HIDDEN: &str = "hidden@example.org";
@@ -39,12 +41,12 @@ pub fn judge(given: &Given<'_>) {
     let named_to = named(given.recipient, "named@example.org");
     let cc = Mailbox::parse("copied@example.org").expect("an address");
     let bcc = Mailbox::parse(HIDDEN).expect("an address");
-    let mut to = address(given.address);
+    let mut to = address(given.address, given.utf8);
     if [&named_to, &cc, &bcc]
         .iter()
         .any(|other| other.address().same(&to))
     {
-        to = AddrSpec::parse("to@example.org").expect("an address");
+        to = fallback();
     }
     let to = Mailbox::new(None, to).expect("no name is always taken");
     let recipients = Recipients::new(
@@ -66,9 +68,14 @@ pub fn judge(given: &Given<'_>) {
         id: if given.replying { &id } else { &root },
         replying: given.replying.then_some(&root),
         date: Timestamp::from_second(1_795_853_051).expect("a time"),
+        blind: false,
     };
     let written = letter.written(usize::MAX).expect("no bound");
-    let message = read(&written.message);
+    let message = if given.utf8 {
+        read_utf8(&written.message)
+    } else {
+        read(&written.message)
+    };
 
     let mut names = vec![
         "Date",
@@ -127,20 +134,36 @@ pub fn judge(given: &Given<'_>) {
     assert_eq!(message.parts, parts);
 }
 
-/// The address `text` writes where herald takes it, checked to hold nothing
-/// but what an address may; another address where it is refused.
-fn address(text: &str) -> AddrSpec {
-    match AddrSpec::parse(text) {
+/// The address `text` writes where herald takes it, beyond ASCII where
+/// `utf8` says so, checked to hold nothing but what an address may; another
+/// address where it is refused.
+fn address(text: &str, utf8: bool) -> AddrSpec {
+    let parsed = if utf8 {
+        AddrSpec::parse_utf8(text)
+    } else {
+        AddrSpec::parse(text)
+    };
+    match parsed {
         Ok(address) => {
             assert_eq!(address.to_string(), text);
-            assert!(text.bytes().all(
-                |byte| byte.is_ascii_alphanumeric() || b"!#$%&'*+-/=?^_`{|}~.@".contains(&byte)
-            ));
+            assert!(text.chars().all(|character| {
+                character.is_ascii_alphanumeric()
+                    || "!#$%&'*+-/=?^_`{|}~.@".contains(character)
+                    || (utf8
+                        && !character.is_ascii()
+                        && !character.is_control()
+                        && !character.is_whitespace())
+            }));
+            assert_eq!(address.is_ascii(), text.is_ascii());
             assert_eq!(text.matches('@').count(), 1);
             address
         }
-        Err(_) => AddrSpec::parse("to@example.org").expect("an address"),
+        Err(_) => fallback(),
     }
+}
+
+fn fallback() -> AddrSpec {
+    AddrSpec::parse("to@example.org").expect("an address")
 }
 
 /// `address` shown as `name` where herald takes the name, else unnamed, the

@@ -17,6 +17,16 @@ pub const NAME_MOST: usize = 256;
 /// (RFC 5322 §3.2.3, `atext`).
 const ATEXT: &str = "!#$%&'*+-/=?^_`{|}~";
 
+/// Which characters a local part may hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Characters {
+    /// `atext` alone.
+    Ascii,
+    /// `atext` and any character beyond ASCII but those that hide or
+    /// reorder text (RFC 6532 §3.2).
+    Utf8,
+}
+
 /// Why a text is not an address herald writes. No reason repeats the text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unparsed {
@@ -89,6 +99,22 @@ impl AddrSpec {
     ///
     /// Why `text` is not such an address.
     pub fn parse(text: &str) -> Result<Self, Unparsed> {
+        Self::parse_as(text, Characters::Ascii)
+    }
+
+    /// The address `text` writes, where it is one herald writes with
+    /// SMTPUTF8 (RFC 6531): its local part may hold characters beyond
+    /// ASCII, none of them a control, a space or one that hides or
+    /// reorders text; its domain is ASCII still.
+    ///
+    /// # Errors
+    ///
+    /// Why `text` is not such an address.
+    pub fn parse_utf8(text: &str) -> Result<Self, Unparsed> {
+        Self::parse_as(text, Characters::Utf8)
+    }
+
+    fn parse_as(text: &str, characters: Characters) -> Result<Self, Unparsed> {
         if text.is_empty() {
             return Err(Unparsed::Empty);
         }
@@ -96,7 +122,7 @@ impl AddrSpec {
             return Err(Unparsed::Long);
         }
         let (local, domain) = text.rsplit_once('@').ok_or(Unparsed::Unaddressed)?;
-        if !dot_atom(local) || local.len() > LOCAL_MOST {
+        if !dot_atom(local, characters) || local.len() > LOCAL_MOST {
             return Err(Unparsed::Local);
         }
         if !host_name(domain) {
@@ -120,6 +146,12 @@ impl AddrSpec {
         &self.domain
     }
 
+    /// Whether it is ASCII alone, as every address is without SMTPUTF8.
+    #[must_use]
+    pub fn is_ascii(&self) -> bool {
+        self.local.is_ascii()
+    }
+
     /// Whether `other` names the same mailbox: the local part as written,
     /// the domain in any case (RFC 5321 §2.4).
     #[must_use]
@@ -134,15 +166,38 @@ impl fmt::Display for AddrSpec {
     }
 }
 
-/// Whether `text` is a dot-atom: runs of `atext` joined by single dots
-/// (RFC 5322 §3.2.3).
-fn dot_atom(text: &str) -> bool {
+/// Whether `text` is a dot-atom: runs of `atext`, and where `characters`
+/// says so of characters beyond ASCII, joined by single dots (RFC 5322
+/// §3.2.3, RFC 6532 §3.2).
+fn dot_atom(text: &str, characters: Characters) -> bool {
     text.split('.').all(|run| {
         !run.is_empty()
-            && run
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || ATEXT.as_bytes().contains(&byte))
+            && run.chars().all(|character| {
+                character.is_ascii_alphanumeric()
+                    || ATEXT.contains(character)
+                    || (characters == Characters::Utf8 && beyond_ascii(character))
+            })
     })
+}
+
+/// Whether `character` is beyond ASCII and written in a local part: no
+/// control, space, or format character that hides or reorders text.
+fn beyond_ascii(character: char) -> bool {
+    !character.is_ascii()
+        && !character.is_control()
+        && !character.is_whitespace()
+        && !matches!(
+            character,
+            '\u{00ad}'
+                | '\u{061c}'
+                | '\u{180e}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{202a}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+                | '\u{fff9}'..='\u{fffb}'
+                | '\u{e0000}'..='\u{e007f}'
+        )
 }
 
 /// Whether `text` is a host name: labels of letters, digits and hyphens, none
@@ -195,6 +250,20 @@ impl Mailbox {
     ///
     /// Why `text` is not a mailbox herald writes.
     pub fn parse(text: &str) -> Result<Self, Unparsed> {
+        Self::parse_as(text, Characters::Ascii)
+    }
+
+    /// The mailbox `text` writes, as [`Self::parse`] reads one, its address
+    /// read as [`AddrSpec::parse_utf8`] reads one.
+    ///
+    /// # Errors
+    ///
+    /// Why `text` is not a mailbox herald writes.
+    pub fn parse_utf8(text: &str) -> Result<Self, Unparsed> {
+        Self::parse_as(text, Characters::Utf8)
+    }
+
+    fn parse_as(text: &str, characters: Characters) -> Result<Self, Unparsed> {
         if text.contains(char::is_control) {
             return Err(Unparsed::Control);
         }
@@ -206,7 +275,7 @@ impl Mailbox {
             if text.contains(['<', '>']) || text.contains(char::is_whitespace) {
                 return Err(Unparsed::Unaddressed);
             }
-            return Self::new(None, AddrSpec::parse(text)?);
+            return Self::new(None, AddrSpec::parse_as(text, characters)?);
         };
         let (name, address) = angled.rsplit_once('<').ok_or(Unparsed::Unaddressed)?;
         let name = name.trim();
@@ -214,7 +283,7 @@ impl Mailbox {
             .strip_prefix('"')
             .and_then(|name| name.strip_suffix('"'))
             .unwrap_or(name);
-        Self::new(Some(name), AddrSpec::parse(address)?)
+        Self::new(Some(name), AddrSpec::parse_as(address, characters)?)
     }
 
     /// The display name, where the config gives one.
@@ -239,10 +308,11 @@ impl Mailbox {
         }
     }
 
-    /// The mailbox `text` writes, for a reader of the config: why it is
-    /// none, without repeating it, otherwise.
+    /// The mailbox `text` writes, for a reader of the config, its address
+    /// beyond ASCII checked as the config loads: why it is none, without
+    /// repeating it, otherwise.
     pub(crate) fn read<E: de::Error>(text: &str) -> Result<Self, E> {
-        Self::parse(text).map_err(|why| E::custom(format!("the address {why}")))
+        Self::parse_utf8(text).map_err(|why| E::custom(format!("the address {why}")))
     }
 }
 
