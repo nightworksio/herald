@@ -1,7 +1,7 @@
 use herald_core::merging::{
     GestureKey, GestureRecord, HandedOff, LeftKey, LeftRecord, Stepped, TakenOut,
 };
-use herald_core::{Reran, RerunRecord, RunKey};
+use herald_core::{Offer, OfferId, Reran, RerunRecord, RunKey};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
 use super::{Failing, Fault, Refusing, broken};
@@ -84,6 +84,25 @@ impl Actions for Failing {
             _ => self.inner.put_left_record(left, expected).await,
         }
     }
+
+    async fn offer(&self, id: &OfferId) -> Result<Option<Versioned<Offer>>, StoreError> {
+        if self.fault == Fault::ReadsActions {
+            return Err(broken());
+        }
+        self.inner.offer(id).await
+    }
+
+    async fn put_offer(
+        &self,
+        offer: &Offer,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self.fault {
+            Fault::WritesActions => Err(broken()),
+            Fault::ActionsConflict => Ok(Written::Conflict),
+            _ => self.inner.put_offer(offer, expected).await,
+        }
+    }
 }
 
 impl Actions for Refusing {
@@ -119,6 +138,14 @@ impl Actions for Refusing {
         _: &LeftRecord,
         _: Option<Version>,
     ) -> Result<Written, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn offer(&self, _: &OfferId) -> Result<Option<Versioned<Offer>>, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn put_offer(&self, _: &Offer, _: Option<Version>) -> Result<Written, StoreError> {
         Err(self.0.clone())
     }
 }

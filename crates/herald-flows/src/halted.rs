@@ -44,6 +44,7 @@ impl Halted {
             Stop::Store(_) => Stop::Store(short("the store could not be read or written")),
             Stop::Template(_) => Stop::Template(short("a template could not render")),
             Stop::Marker(_) => Stop::Marker(short("a marker could not be computed")),
+            Stop::Offer(_) => Stop::Offer(short("an offer could not be kept")),
             Stop::Proof(_) => Stop::Proof(short("an envelope could not be proved")),
             Stop::Source(_) => Stop::Source(short("its forge's answer could not be read")),
             Stop::RateLimited(_) => Stop::RateLimited(short("its forge's rate limit was reached")),
@@ -70,6 +71,7 @@ mod tests {
             Stop::Store(NAMED.to_owned()),
             Stop::Template(NAMED.to_owned()),
             Stop::Marker(NAMED.to_owned()),
+            Stop::Offer(NAMED.to_owned()),
             Stop::Proof(NAMED.to_owned()),
             Stop::Source(NAMED.to_owned()),
             Stop::RateLimited(NAMED.to_owned()),
@@ -92,8 +94,8 @@ mod tests {
             kinds.push(text);
         }
         kinds.dedup();
-        assert_eq!(kinds.len(), 10);
-        assert!(kinds[8].ends_with(&format!(
+        assert_eq!(kinds.len(), 11);
+        assert!(kinds[9].ends_with(&format!(
             "could not be read: its forge's rate limit was reached; {UNSAID_FAILURE}\")"
         )));
         let after = Stop::RetryAfter(SignedDuration::from_secs(5));

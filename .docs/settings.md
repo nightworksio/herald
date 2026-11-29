@@ -45,6 +45,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route to a Discord destination. |
+| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
 | `boards.<name>.channel` | string | The channel's id. A bot needs one; a webhook posts where it was made. |
@@ -79,6 +80,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions` | table | Who it mentions. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -104,6 +106,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route to a Mastodon destination. |
+| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
 | `boards.<name>.content_warning` | string | The content warning each status is shown behind. |
@@ -140,6 +143,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions` | table | Who it mentions. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -163,6 +167,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route to a Matrix destination. |
+| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
 | `boards.<name>.crosspost` | boolean | Whether to crosspost each announcement. |
@@ -195,6 +200,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions` | table | Who it mentions. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -217,6 +223,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route to a Slack destination. |
+| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
 | `boards.<name>.channel` | string | The channel's id, such as `C0123456789`, which the bot has joined. A bot needs one; a webhook posts where it was made. |
@@ -250,6 +257,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions` | table | Who it mentions. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -273,6 +281,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route to a Microsoft Teams destination. |
+| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
 | `boards.<name>.conversation` | string | The id of the channel or chat the bot posts to, such as `19:…@thread.tacv2`, where its app is installed. A bot needs one; a webhook posts where its workflow names. |
@@ -306,6 +315,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions` | table | Who it mentions. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -330,6 +340,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route to an email destination: whom its messages go to. |
+| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
 | `boards.<name>.bcc` | [Addresses](#addresses) | The addresses each message goes to unnamed in it. |
@@ -364,6 +375,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions` | table | Who it mentions. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -387,6 +399,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route announcing as one of herald's own ActivityPub actors. |
+| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `boards.<name>.actor` | string | The actor the route announces as, such as `php-mutation-gate`, which is followed as `@php-mutation-gate@<domain>`; or a template naming each project's own actor from `event.project`, such as `{{ event.project }}`. A project whose name is no actor's name is not announced on the route. |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
@@ -422,6 +435,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions` | table | Who it mentions. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -444,6 +458,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route publishing its events to a feed of herald's own. |
+| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
 | `boards.<name>.crosspost` | boolean | Whether to crosspost each announcement. |
@@ -476,6 +491,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions` | table | Who it mentions. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -497,6 +513,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route pushing its events to a peer's herald source. |
+| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
 | `boards.<name>.crosspost` | boolean | Whether to crosspost each announcement. |
@@ -529,6 +546,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions` | table | Who it mentions. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -767,6 +785,7 @@ Email, one message per announcement, through Amazon SES, Mailgun, Gmail or Micro
 | `destinations.<name>.refresh_token.secret` | string | The secret's name. |
 | `destinations.<name>.region` | string | The region it sends from: on Amazon SES an AWS region, such as `eu-west-1` or `us-gov-west-1`; on Mailgun `us`, `eu` or `au`, the region its domain was made in. |
 | `destinations.<name>.reply_to` | [Mailbox](#mailbox) | Where replies go, where not to `from`. |
+| `destinations.<name>.request_bytes` | integer | The most bytes of a message herald sends through Microsoft Graph in one request: 3000000 where unset, at most 150000000, the largest message size Exchange Online lets an administrator set; `max_bytes` is bounded by it. |
 | `destinations.<name>.require_tls` | boolean | Whether Mailgun sends each message over TLS alone, not delivering it where the recipient's server offers none, by `o:require-tls`; false where unset, sending no such option. |
 | `destinations.<name>.secret_access_key` | table | The secret holding the secret access key; `AWS_SECRET_ACCESS_KEY` where unset. |
 | `destinations.<name>.secret_access_key.secret` | string | The secret's name. |
@@ -1077,6 +1096,17 @@ The other heralds this one trusts, by name.
 | `peers.<name>.rotation` | [Rotation](#rotation) | Whether a new key set the peer signs with a pinned key replaces the pinned keys: `manual` (the operator pins each new key) where absent, or `signed`. |
 | `peers.<name>.url` | string | Where the peer is served, such as `https://herald.example`: `https://`, its domain, and the path its endpoints are under where they are not at the root. Its discovery document is `/.well-known/herald` under it. |
 
+## `people`
+
+The people a press on a post is tied to, by name: each by their id on each destination that takes presses and their login on each forge, at most 1000. Nobody links themselves.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `people.<name>.chat` | table | Their id on each destination, by the destination's name, exactly as the platform names them: a Slack member id such as `U0123456789` in the destination's team, a Discord user id, a Matrix id with its server such as `@ada:example.org`, or a Teams member's Microsoft Entra object id. |
+| `people.<name>.chat.<name>` | string |  |
+| `people.<name>.forge` | table | Their login on each forge, by the forge's host, such as `{ "github.com" = "ada" }`. |
+| `people.<name>.forge.<name>` | string |  |
+
 ## `presets`
 
 The presets the config adopts, by name: each expanded into the tables it writes, each of them named `<name>-<table>` (ADR-0092).
@@ -1187,6 +1217,7 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `routes[].channel` | string | The channel's id. A bot needs one; a webhook posts where it was made. |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
@@ -1220,6 +1251,7 @@ Which events go where, rendered how.
 | `routes[].mentions` | table | Who it mentions. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -1243,6 +1275,7 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `routes[].content_warning` | string | The content warning each status is shown behind. |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
@@ -1278,6 +1311,7 @@ Which events go where, rendered how.
 | `routes[].mentions` | table | Who it mentions. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -1299,6 +1333,7 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
 | `routes[].destination` | string | The destination it announces to. |
@@ -1330,6 +1365,7 @@ Which events go where, rendered how.
 | `routes[].mentions` | table | Who it mentions. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -1350,6 +1386,7 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `routes[].channel` | string | The channel's id, such as `C0123456789`, which the bot has joined. A bot needs one; a webhook posts where it was made. |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
@@ -1382,6 +1419,7 @@ Which events go where, rendered how.
 | `routes[].mentions` | table | Who it mentions. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -1403,6 +1441,7 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `routes[].conversation` | string | The id of the channel or chat the bot posts to, such as `19:…@thread.tacv2`, where its app is installed. A bot needs one; a webhook posts where its workflow names. |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
@@ -1435,6 +1474,7 @@ Which events go where, rendered how.
 | `routes[].mentions` | table | Who it mentions. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -1457,6 +1497,7 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `routes[].bcc` | [Addresses](#addresses) | The addresses each message goes to unnamed in it. |
 | `routes[].cc` | [Addresses](#addresses) | The addresses written in each message's `Cc` field. |
@@ -1490,6 +1531,7 @@ Which events go where, rendered how.
 | `routes[].mentions` | table | Who it mentions. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -1511,6 +1553,7 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `routes[].actor` | string | The actor the route announces as, such as `php-mutation-gate`, which is followed as `@php-mutation-gate@<domain>`; or a template naming each project's own actor from `event.project`, such as `{{ event.project }}`. A project whose name is no actor's name is not announced on the route. |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `routes[].content_warning` | string | The content warning each Note is shown behind. |
@@ -1545,6 +1588,7 @@ Which events go where, rendered how.
 | `routes[].mentions` | table | Who it mentions. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -1565,6 +1609,7 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
 | `routes[].destination` | string | The destination it announces to. |
@@ -1596,6 +1641,7 @@ Which events go where, rendered how.
 | `routes[].mentions` | table | Who it mentions. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -1615,6 +1661,7 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
 | `routes[].destination` | string | The destination it announces to. |
@@ -1646,6 +1693,7 @@ Which events go where, rendered how.
 | `routes[].mentions` | table | Who it mentions. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
@@ -3150,6 +3198,10 @@ A property's values: one, or any of several.
 ### VendorListing
 
 How a Packagist vendor's packages are listed.
+
+### Verb
+
+What a button a route offers does.
 
 ### Verify
 

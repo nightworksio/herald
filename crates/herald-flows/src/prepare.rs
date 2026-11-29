@@ -193,6 +193,9 @@ pub struct PreparedRoute {
     pub(crate) attempts: usize,
     /// How long a request the instance signs stays signed.
     pub(crate) signed_for: jiff::SignedDuration,
+    /// The workspace its destination's presses are made in, where the
+    /// route offers buttons that act (ADR-0098).
+    pub(crate) workspace: Option<String>,
 }
 
 impl PreparedRoute {
@@ -747,6 +750,13 @@ fn prepared_routes(
             base: config.instance_base().to_owned(),
             attempts: config.attempts.get(),
             signed_for: config.federation.signed_for,
+            workspace: route
+                .route
+                .delivery
+                .act
+                .as_ref()
+                .and_then(|_| config.destinations.get(&route.route.destination))
+                .and_then(|destination| destination.workspace().ok()),
         });
     }
     Ok(routes)

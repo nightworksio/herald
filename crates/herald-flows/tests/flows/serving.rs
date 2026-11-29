@@ -945,4 +945,28 @@ fn commands_on_a_destination_herald_has_none_of_and_work_of_no_delivery_are_answ
         panic!("interacted");
     };
     assert_eq!(interacted, Vec::new());
+    let press = Job::Press {
+        pressed: Box::new(herald_core::Pressed {
+            destination: herald_core::DestinationName::new("nobody"),
+            workspace: None,
+            place: herald_core::Place::new("C1"),
+            message: "1".to_owned(),
+            user: "U1".to_owned(),
+            offered: herald_core::Offered {
+                verb: herald_core::Verb::Review,
+                id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),
+            },
+        }),
+        replying: herald_flows::Replying::new(()),
+    };
+    let Did::Pressed(pressing) = world.work(press) else {
+        panic!("pressed");
+    };
+    assert_eq!(
+        (pressing.answer.said.as_str(), pressing.sent),
+        (
+            "This button does nothing now: herald keeps no offer for this button.",
+            Err("nobody takes no commands".to_owned())
+        )
+    );
 }

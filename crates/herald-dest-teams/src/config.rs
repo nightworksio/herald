@@ -8,7 +8,7 @@ use herald_ports::{Boxed, DynSecrets, Secret, SecretError};
 use crate::bot::Bot;
 use crate::interact::Interacting;
 use crate::interactions::Interactions;
-use crate::options::{DestinationOptions, RouteOptions};
+use crate::options::{DestinationOptions, RouteOptions, guid};
 use crate::teams::{self, TEAMS, Teams, UNCHECKED};
 
 /// The kind of a Microsoft Teams destination, as the config spells it.
@@ -63,6 +63,29 @@ impl DestinationConfig for DestinationOptions {
 
     fn answering(&self) -> Option<Answering> {
         self.interactions.as_ref().map(Interactions::answering)
+    }
+
+    fn workspace(&self) -> Result<String, String> {
+        if self.app_id.is_none() || self.app_password.is_none() {
+            return Err(
+                "a button that acts is posted by a bot, and its press names the post; give app_id and app_password"
+                    .to_owned(),
+            );
+        }
+        if self.interactions.is_none() {
+            return Err(
+                "a button that acts is pressed through the destination's interactions; add [destinations.<name>.interactions]"
+                    .to_owned(),
+            );
+        }
+        self.tenant
+            .as_deref()
+            .filter(|tenant| guid(tenant))
+            .map(str::to_ascii_lowercase)
+            .ok_or_else(|| {
+                "a press is taken only from the destination's own tenant; give tenant, its id, such as \"00000000-0000-0000-0000-000000000000\""
+                    .to_owned()
+            })
     }
 
     fn carried(&self) -> Option<Carried> {

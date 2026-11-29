@@ -88,6 +88,11 @@ fn a_local_preset_still_writes_no_destination_trust_act_or_section_beyond_its_ow
         ),
         ("act = true", "act", "it lets the route act on the forge"),
         (
+            "offer_lasts = \"1d\"",
+            "offer_lasts",
+            "it lets the route act on the forge",
+        ),
+        (
             "unheard = 1",
             "unheard",
             "and each destination kind's own route options of a routes table",

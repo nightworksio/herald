@@ -44,7 +44,17 @@ fn spelled(algorithm: Algorithm, key: &[u8], message: &[u8]) -> Vec<u8> {
     [format!("{algorithm:?}").as_bytes(), key, message].join(&b'|')
 }
 
+/// How many draws [`FakeSigner`] made from its generator in this process.
+static DRAWN: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
 impl Signer for FakeSigner {
+    /// `length` bytes, each the count of draws made before this one in the
+    /// process, plus one.
+    async fn random(&self, length: usize) -> Option<Vec<u8>> {
+        let drawn = DRAWN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Some(vec![drawn.wrapping_add(1); length])
+    }
+
     async fn sign(
         &self,
         algorithm: Algorithm,
@@ -133,6 +143,15 @@ impl Verifier for FakeVerifier {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_draw_is_its_count_in_the_process_as_many_bytes_as_asked() {
+        let first = pollster::block_on(FakeSigner.random(3)).unwrap();
+        assert_eq!(first.len(), 3);
+        assert!(first.iter().all(|byte| *byte == first[0]));
+        let next = pollster::block_on(FakeSigner.random(2)).unwrap();
+        assert_eq!(next, vec![first[0].wrapping_add(1); 2]);
+    }
 
     #[test]
     fn the_verifier_accepts_a_fake_ed25519_signature_for_its_key_alone() {

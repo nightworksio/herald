@@ -92,6 +92,13 @@
         "$ref": "#/$defs/Peer"
       }
     },
+    "people": {
+      "description": "The people a press on a post is tied to, by name: each by their id\non each destination that takes presses and their login on each\nforge, at most 1000. Nobody links themselves.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Person"
+      }
+    },
     "presets": {
       "description": "The presets the config adopts, by name: each expanded into the\ntables it writes, each of them named `<name>-<table>` (ADR-0092).",
       "type": "object",
@@ -200,6 +207,13 @@
       "description": "A route announcing as one of herald's own ActivityPub actors.",
       "type": "object",
       "properties": {
+        "act": {
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Verb"
+          }
+        },
         "actor": {
           "description": "The actor the route announces as, such as `php-mutation-gate`, which\nis followed as `@php-mutation-gate@<domain>`; or a template naming\neach project's own actor from `event.project`, such as\n`{{ event.project }}`. A project whose name is no actor's name is\nnot announced on the route.",
           "type": "string",
@@ -272,6 +286,10 @@
         "mentions": {
           "description": "Who it mentions.",
           "$ref": "#/$defs/Mentions"
+        },
+        "offer_lasts": {
+          "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+          "$ref": "#/$defs/Duration"
         },
         "pin": {
           "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -731,6 +749,13 @@
           "description": "A route to a Discord destination.",
           "type": "object",
           "properties": {
+            "act": {
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Verb"
+              }
+            },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
               "$ref": "#/$defs/AreaPaths"
@@ -803,6 +828,10 @@
             "mentions": {
               "description": "Who it mentions.",
               "$ref": "#/$defs/Mentions"
+            },
+            "offer_lasts": {
+              "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+              "$ref": "#/$defs/Duration"
             },
             "pin": {
               "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -885,6 +914,13 @@
           "description": "A route to a Mastodon destination.",
           "type": "object",
           "properties": {
+            "act": {
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Verb"
+              }
+            },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
               "$ref": "#/$defs/AreaPaths"
@@ -969,6 +1005,10 @@
               "description": "Who it mentions.",
               "$ref": "#/$defs/Mentions"
             },
+            "offer_lasts": {
+              "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+              "$ref": "#/$defs/Duration"
+            },
             "pin": {
               "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
               "$ref": "#/$defs/Pin"
@@ -1050,6 +1090,13 @@
           "description": "A route to a Matrix destination.",
           "type": "object",
           "properties": {
+            "act": {
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Verb"
+              }
+            },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
               "$ref": "#/$defs/AreaPaths"
@@ -1113,6 +1160,10 @@
             "mentions": {
               "description": "Who it mentions.",
               "$ref": "#/$defs/Mentions"
+            },
+            "offer_lasts": {
+              "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+              "$ref": "#/$defs/Duration"
             },
             "pin": {
               "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -1192,6 +1243,13 @@
           "description": "A route to a Slack destination.",
           "type": "object",
           "properties": {
+            "act": {
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Verb"
+              }
+            },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
               "$ref": "#/$defs/AreaPaths"
@@ -1259,6 +1317,10 @@
             "mentions": {
               "description": "Who it mentions.",
               "$ref": "#/$defs/Mentions"
+            },
+            "offer_lasts": {
+              "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+              "$ref": "#/$defs/Duration"
             },
             "pin": {
               "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -1334,6 +1396,13 @@
           "description": "A route to a Microsoft Teams destination.",
           "type": "object",
           "properties": {
+            "act": {
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Verb"
+              }
+            },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
               "$ref": "#/$defs/AreaPaths"
@@ -1401,6 +1470,10 @@
             "mentions": {
               "description": "Who it mentions.",
               "$ref": "#/$defs/Mentions"
+            },
+            "offer_lasts": {
+              "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+              "$ref": "#/$defs/Duration"
             },
             "pin": {
               "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -1480,6 +1553,13 @@
           "description": "A route to an email destination: whom its messages go to.",
           "type": "object",
           "properties": {
+            "act": {
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Verb"
+              }
+            },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
               "$ref": "#/$defs/AreaPaths"
@@ -1551,6 +1631,10 @@
             "mentions": {
               "description": "Who it mentions.",
               "$ref": "#/$defs/Mentions"
+            },
+            "offer_lasts": {
+              "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+              "$ref": "#/$defs/Duration"
             },
             "pin": {
               "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -1630,6 +1714,13 @@
           "description": "A route announcing as one of herald's own ActivityPub actors.",
           "type": "object",
           "properties": {
+            "act": {
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Verb"
+              }
+            },
             "actor": {
               "description": "The actor the route announces as, such as `php-mutation-gate`, which\nis followed as `@php-mutation-gate@<domain>`; or a template naming\neach project's own actor from `event.project`, such as\n`{{ event.project }}`. A project whose name is no actor's name is\nnot announced on the route.",
               "type": "string",
@@ -1709,6 +1800,10 @@
               "description": "Who it mentions.",
               "$ref": "#/$defs/Mentions"
             },
+            "offer_lasts": {
+              "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+              "$ref": "#/$defs/Duration"
+            },
             "pin": {
               "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
               "$ref": "#/$defs/Pin"
@@ -1785,6 +1880,13 @@
           "description": "A route publishing its events to a feed of herald's own.",
           "type": "object",
           "properties": {
+            "act": {
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Verb"
+              }
+            },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
               "$ref": "#/$defs/AreaPaths"
@@ -1848,6 +1950,10 @@
             "mentions": {
               "description": "Who it mentions.",
               "$ref": "#/$defs/Mentions"
+            },
+            "offer_lasts": {
+              "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+              "$ref": "#/$defs/Duration"
             },
             "pin": {
               "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -1919,6 +2025,13 @@
           "description": "A route pushing its events to a peer's herald source.",
           "type": "object",
           "properties": {
+            "act": {
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Verb"
+              }
+            },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
               "$ref": "#/$defs/AreaPaths"
@@ -1982,6 +2095,10 @@
             "mentions": {
               "description": "Who it mentions.",
               "$ref": "#/$defs/Mentions"
+            },
+            "offer_lasts": {
+              "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+              "$ref": "#/$defs/Duration"
             },
             "pin": {
               "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -2819,6 +2936,12 @@
               "description": "Where replies go, where not to `from`.",
               "$ref": "#/$defs/Mailbox"
             },
+            "request_bytes": {
+              "description": "The most bytes of a message herald sends through Microsoft Graph in\none request: 3000000 where unset, at most 150000000, the largest\nmessage size Exchange Online lets an administrator set; `max_bytes`\nis bounded by it.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            },
             "require_tls": {
               "description": "Whether Mailgun sends each message over TLS alone, not delivering\nit where the recipient's server offers none, by `o:require-tls`;\nfalse where unset, sending no such option.",
               "type": "boolean"
@@ -3110,6 +3233,13 @@
       "description": "A route to a Discord destination.",
       "type": "object",
       "properties": {
+        "act": {
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Verb"
+          }
+        },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
@@ -3176,6 +3306,10 @@
         "mentions": {
           "description": "Who it mentions.",
           "$ref": "#/$defs/Mentions"
+        },
+        "offer_lasts": {
+          "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+          "$ref": "#/$defs/Duration"
         },
         "pin": {
           "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -3360,6 +3494,13 @@
       "description": "A route to an email destination: whom its messages go to.",
       "type": "object",
       "properties": {
+        "act": {
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Verb"
+          }
+        },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
@@ -3425,6 +3566,10 @@
         "mentions": {
           "description": "Who it mentions.",
           "$ref": "#/$defs/Mentions"
+        },
+        "offer_lasts": {
+          "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+          "$ref": "#/$defs/Duration"
         },
         "pin": {
           "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -3991,6 +4136,13 @@
       "description": "A route pushing its events to a peer's herald source.",
       "type": "object",
       "properties": {
+        "act": {
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Verb"
+          }
+        },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
@@ -4048,6 +4200,10 @@
         "mentions": {
           "description": "Who it mentions.",
           "$ref": "#/$defs/Mentions"
+        },
+        "offer_lasts": {
+          "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+          "$ref": "#/$defs/Duration"
         },
         "pin": {
           "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -4122,6 +4278,13 @@
       "description": "A route publishing its events to a feed of herald's own.",
       "type": "object",
       "properties": {
+        "act": {
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Verb"
+          }
+        },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
@@ -4179,6 +4342,10 @@
         "mentions": {
           "description": "Who it mentions.",
           "$ref": "#/$defs/Mentions"
+        },
+        "offer_lasts": {
+          "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+          "$ref": "#/$defs/Duration"
         },
         "pin": {
           "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -4617,6 +4784,13 @@
       "description": "A route to a Mastodon destination.",
       "type": "object",
       "properties": {
+        "act": {
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Verb"
+          }
+        },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
@@ -4694,6 +4868,10 @@
         "mentions": {
           "description": "Who it mentions.",
           "$ref": "#/$defs/Mentions"
+        },
+        "offer_lasts": {
+          "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+          "$ref": "#/$defs/Duration"
         },
         "pin": {
           "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -4955,6 +5133,13 @@
       "description": "A route to a Matrix destination.",
       "type": "object",
       "properties": {
+        "act": {
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Verb"
+          }
+        },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
@@ -5012,6 +5197,10 @@
         "mentions": {
           "description": "Who it mentions.",
           "$ref": "#/$defs/Mentions"
+        },
+        "offer_lasts": {
+          "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+          "$ref": "#/$defs/Duration"
         },
         "pin": {
           "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -5863,6 +6052,29 @@
           "const": "admin"
         }
       ]
+    },
+    "Person": {
+      "description": "A person, as `[people.<name>]` writes them.",
+      "type": "object",
+      "properties": {
+        "chat": {
+          "description": "Their id on each destination, by the destination's name, exactly\nas the platform names them: a Slack member id such as\n`U0123456789` in the destination's team, a Discord user id, a\nMatrix id with its server such as `@ada:example.org`, or a Teams\nmember's Microsoft Entra object id.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "forge": {
+          "description": "Their login on each forge, by the forge's host, such as\n`{ \"github.com\" = \"ada\" }`.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        }
+      },
+      "additionalProperties": false
     },
     "Pin": {
       "description": "Whether a route pins, and how it finds its earlier pin.",
@@ -7240,6 +7452,13 @@
       "description": "A route to a Slack destination.",
       "type": "object",
       "properties": {
+        "act": {
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Verb"
+          }
+        },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
@@ -7301,6 +7520,10 @@
         "mentions": {
           "description": "Who it mentions.",
           "$ref": "#/$defs/Mentions"
+        },
+        "offer_lasts": {
+          "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+          "$ref": "#/$defs/Duration"
         },
         "pin": {
           "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -10274,6 +10497,13 @@
       "description": "A route to a Microsoft Teams destination.",
       "type": "object",
       "properties": {
+        "act": {
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Verb"
+          }
+        },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
@@ -10335,6 +10565,10 @@
         "mentions": {
           "description": "Who it mentions.",
           "$ref": "#/$defs/Mentions"
+        },
+        "offer_lasts": {
+          "description": "How long each post's offer lasts once posted, \"7d\" where absent,\nat most \"30d\"; a press after it is refused.",
+          "$ref": "#/$defs/Duration"
         },
         "pin": {
           "description": "Whether to pin each announcement in place of the route's earlier pin,\nand how the earlier pin is found: `true` finds it by its marker, as\n\"markers\" does, and `false` pins nothing. A living route pins its\npost where absent and the destination pins.",
@@ -10652,6 +10886,16 @@
           "description": "A Composer repository's `packages.json`, at `api`, as Private\nPackagist and Satis serve it.",
           "type": "string",
           "const": "composer"
+        }
+      ]
+    },
+    "Verb": {
+      "description": "What a button a route offers does.",
+      "oneOf": [
+        {
+          "description": "Opens the pull request's review page for the presser.",
+          "type": "string",
+          "const": "review"
         }
       ]
     },

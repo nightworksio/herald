@@ -11,7 +11,7 @@ use crate::address::{AddrSpec, Mailbox, host_name};
 use crate::copies::Copying;
 use crate::email::{self, Addressing, Carrier, EMAIL, Email, UNCHECKED};
 use crate::gmail::{GMAIL, GMAIL_BYTES, Gmail, Grant, SEND_SCOPE};
-use crate::graph::{GRAPH, GRAPH_BYTES, Graph, Registered};
+use crate::graph::{GRAPH, GRAPH_BYTES, GRAPH_MOST, Graph, Registered};
 use crate::mailgun::{MAILGUN, MAILGUN_BYTES, Mailgun, hosted, regions};
 use crate::message::{MOST_BYTES, Recipients};
 use crate::options::{BlindCopies, DestinationOptions, GraphCloud, RouteOptions, Transport};
@@ -105,7 +105,8 @@ impl Transport {
         }
     }
 
-    /// The most bytes of a message its provider takes.
+    /// The most bytes of a message its provider takes, on Microsoft Graph
+    /// where `request_bytes` is unset.
     #[must_use]
     pub const fn most_bytes(self) -> usize {
         match self {
@@ -131,7 +132,16 @@ impl DestinationOptions {
     /// The most bytes of a message.
     #[must_use]
     pub fn most(&self) -> usize {
-        self.max_bytes.unwrap_or(MOST_BYTES)
+        self.max_bytes.unwrap_or(MOST_BYTES).min(self.largest())
+    }
+
+    /// The most bytes of a message its transport sends in one request.
+    #[must_use]
+    pub fn largest(&self) -> usize {
+        match (self.transport, self.request_bytes) {
+            (Transport::Graph, Some(most)) if (FEWEST_BYTES..=GRAPH_MOST).contains(&most) => most,
+            (transport, _) => transport.most_bytes(),
+        }
     }
 
     /// The base URL its transport sends each message to.
@@ -254,6 +264,7 @@ impl DestinationOptions {
             ("private_key", self.private_key.is_some(), GMAIL_ONLY),
             ("tenant", self.tenant.is_some(), GRAPH_ONLY),
             ("cloud", self.cloud.is_some(), GRAPH_ONLY),
+            ("request_bytes", self.request_bytes.is_some(), GRAPH_ONLY),
         ]
         .into_iter()
         .filter(|(_, given, owners)| *given && !owners.contains(&self.transport))
@@ -277,7 +288,7 @@ impl DestinationOptions {
             })
             .collect();
         faults.extend(self.url().err().map(|(key, why)| Fault::at(key, why)));
-        let largest = self.transport.most_bytes();
+        let largest = self.largest();
         if let Some(most) = self.max_bytes
             && !(FEWEST_BYTES..=largest).contains(&most)
         {
@@ -447,6 +458,17 @@ impl DestinationOptions {
             ));
         }
         faults.extend(self.user_fault());
+        if let Some(most) = self.request_bytes
+            && !(FEWEST_BYTES..=GRAPH_MOST).contains(&most)
+        {
+            faults.push(Fault::at(
+                "request_bytes",
+                format!(
+                    "Exchange Online takes messages of at most {GRAPH_MOST} bytes, and a message \
+                     needs at least {FEWEST_BYTES}; give a bound between them"
+                ),
+            ));
+        }
         faults
     }
 

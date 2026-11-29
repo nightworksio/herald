@@ -447,6 +447,33 @@ fn a_bot_s_table_takes_a_bot_or_a_webhook_whole_and_each_key_as_written() {
     }
 }
 
+#[test]
+fn a_button_that_acts_is_posted_by_the_bot_and_pressed_in_the_tenant_its_id_names() {
+    let acting = json!({ "interactions": {}, "tenant": "72F988BF-86F1-41AF-91AB-2D7CD011DB47" });
+    assert_eq!(
+        options(&acting).workspace(),
+        Ok("72f988bf-86f1-41af-91ab-2d7cd011db47".to_owned())
+    );
+    for key in ["app_id", "app_password"] {
+        let mut table = table(&acting);
+        table.as_object_mut().map(|table| table.remove(key));
+        let options: DestinationOptions = serde_json::from_value(table).unwrap();
+        assert_eq!(
+            options.workspace(),
+            Err("a button that acts is posted by a bot, and its press names the post; give app_id and app_password".to_owned()),
+            "{key}"
+        );
+    }
+    assert_eq!(
+        options(&one("tenant", "72f988bf-86f1-41af-91ab-2d7cd011db47")).workspace(),
+        Err("a button that acts is pressed through the destination's interactions; add [destinations.<name>.interactions]".to_owned())
+    );
+    assert_eq!(
+        options(&json!({ "interactions": {} })).workspace(),
+        Err("a press is taken only from the destination's own tenant; give tenant, its id, such as \"00000000-0000-0000-0000-000000000000\"".to_owned())
+    );
+}
+
 fn checked(extra: &Value) -> Vec<Fault> {
     TeamsKind::checked(options(extra), &|_| Err(String::new()))
         .unwrap()

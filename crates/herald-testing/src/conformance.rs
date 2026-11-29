@@ -100,6 +100,7 @@ pub async fn store_conformance<S: Store>(store: &S) -> Result<(), Failure> {
         actions::actions(kept, &mut checks).await?;
         actions::gestures(kept, &mut checks).await?;
         actions::lefts(kept, &mut checks).await?;
+        actions::offers(kept, &mut checks).await?;
         checks.done()?;
     }
     if let Some(kept) = store.waiting() {

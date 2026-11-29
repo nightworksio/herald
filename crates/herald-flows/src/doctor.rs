@@ -19,6 +19,7 @@ mod layer;
 mod merging;
 mod online;
 mod peers;
+mod pressing;
 mod recalls;
 mod tasks;
 mod teams;
@@ -823,6 +824,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     let mut findings = Findings::default();
     unanswered(config, layer, layers, &mut findings.gaps);
     merging::unstepped(config, layer, layers, &mut findings.gaps);
+    pressing::unpressed(config, layer, &mut findings.gaps);
     if layer.endpoint {
         hosted(config, layer, here, &mut findings);
     } else {

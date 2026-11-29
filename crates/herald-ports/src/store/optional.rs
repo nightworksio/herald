@@ -12,7 +12,7 @@ use herald_core::{
     Cursor, DestinationName, Entry, Hold, Key, Latest, Listing, Membership, Pending, RouteId,
     Schedule, SourceName, State, Subscription,
 };
-use herald_core::{RerunRecord, RunKey};
+use herald_core::{Offer, OfferId, RerunRecord, RunKey};
 use jiff::Timestamp;
 
 use super::{
@@ -591,6 +591,24 @@ impl<T: Actions> Actions for Option<&T> {
         match self {
             Some(kept) => kept.put_left_record(left, expected).await,
             None => Unkept.put_left_record(left, expected).await,
+        }
+    }
+
+    async fn offer(&self, id: &OfferId) -> Result<Option<Versioned<Offer>>, StoreError> {
+        match self {
+            Some(kept) => kept.offer(id).await,
+            None => Unkept.offer(id).await,
+        }
+    }
+
+    async fn put_offer(
+        &self,
+        offer: &Offer,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self {
+            Some(kept) => kept.put_offer(offer, expected).await,
+            None => Unkept.put_offer(offer, expected).await,
         }
     }
 }

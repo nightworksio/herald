@@ -294,6 +294,18 @@ pub(crate) struct RouteFile {
     /// How it gathers the events that share a key into one announcement;
     /// each event is announced alone where absent.
     pub(crate) group: Option<GroupFile>,
+    /// The buttons each post of a pull request carries that act on the
+    /// forge for the person who presses one, none where absent: `review`
+    /// opens the pull request's review page. The destination must take
+    /// presses and name its workspace, the store must keep records, and
+    /// each presser must be named in `[people]` (ADR-0098).
+    #[serde(default)]
+    #[schemars(with = "Vec<herald_core::Verb>")]
+    pub(crate) act: Option<Spanned<Vec<herald_core::Verb>>>,
+    /// How long each post's offer lasts once posted, "7d" where absent,
+    /// at most "30d"; a press after it is refused.
+    #[schemars(with = "Option<Duration>")]
+    pub(crate) offer_lasts: Option<Spanned<Duration>>,
 }
 
 /// What of an event a route narrows its sources' events by. Each list
@@ -411,7 +423,7 @@ impl PinFile {
 }
 
 /// The keys every route may give, whatever its destination.
-pub(crate) const ROUTE_KEYS: [&str; 21] = [
+pub(crate) const ROUTE_KEYS: [&str; 23] = [
     "id",
     "sources",
     "kinds",
@@ -433,6 +445,8 @@ pub(crate) const ROUTE_KEYS: [&str; 21] = [
     "group",
     "living",
     "area_paths",
+    "act",
+    "offer_lasts",
 ];
 
 /// A template: its title, and its body inline or in a file beside the config.

@@ -471,3 +471,87 @@ fn a_route_is_public_where_it_crossposts_and_else_its_channel_decides() {
         None
     );
 }
+
+#[test]
+fn a_button_that_acts_is_posted_by_the_bot_and_pressed_in_the_server_its_interactions_name() {
+    let mut guilded = posted();
+    guilded["guild"] = json!(GUILD);
+    assert_eq!(bot(&guilded).workspace(), Ok(GUILD.to_owned()));
+    for (options, refused) in [
+        (
+            webhook(&guilded),
+            "a button that acts is posted by a bot, and its press names the post; give token",
+        ),
+        (
+            bot(&json!(null)),
+            "a button that acts is pressed through the destination's interactions; add [destinations.<name>.interactions]",
+        ),
+        (
+            bot(&posted()),
+            "a press is taken only from the destination's own server; give interactions.guild, its id",
+        ),
+    ] {
+        assert_eq!(options.workspace(), Err(refused.to_owned()));
+    }
+}
+
+fn press() -> Value {
+    let offered = herald_core::Offered {
+        verb: herald_core::Verb::Review,
+        id: herald_core::OfferId::drawn([5; herald_core::OFFER_BYTES]),
+    };
+    json!({
+        "id": "900",
+        "token": "interaction-token",
+        "type": 3,
+        "application_id": APPLICATION,
+        "channel_id": CHANNEL,
+        "guild_id": GUILD,
+        "member": { "user": { "id": "423456789012345678" }, "roles": [] },
+        "message": { "id": "723456789012345678" },
+        "data": { "custom_id": offered.button() },
+    })
+}
+
+#[test]
+fn a_press_is_deferred_for_the_presser_alone_posted_or_over_the_gateway() {
+    let interacting = interacting(&posted());
+    let body = press().to_string();
+    let read = Interacts::read(
+        &interacting,
+        &DestinationName::new("discord"),
+        Post {
+            method: "POST",
+            path: &[],
+            body: body.as_bytes(),
+            vouched: None,
+        },
+    );
+    let Read::Pressed {
+        pressed, answer, ..
+    } = read
+    else {
+        panic!("a posted press is read as pressed: {read:?}");
+    };
+    assert_eq!(pressed.workspace.as_deref(), Some(GUILD));
+    assert_eq!(answer, Said::ok(interact::deferred(false)));
+    assert_eq!(
+        Interacts::press_deferred(&interacting, &Replying::new(reply())),
+        interacting.defer(&reply(), false)
+    );
+    assert_eq!(
+        Interacts::press_deferred(&interacting, &Replying::new(())),
+        None
+    );
+
+    let joined = self::interacting(&gateway());
+    let mut session = joined.session().unwrap();
+    let frame = json!({ "op": 0, "s": 2, "t": "INTERACTION_CREATE", "d": press() });
+    let heard = session.heard(&DestinationName::new("discord"), &frame.to_string());
+    assert!(
+        heard
+            .iter()
+            .any(|effect| matches!(effect, Effect::Pressed(pressed, _) if pressed.message == "723456789012345678")),
+        "{heard:?}"
+    );
+}

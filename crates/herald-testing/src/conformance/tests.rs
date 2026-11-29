@@ -163,6 +163,9 @@ enum Fault {
     SharesGesturesAcrossKeys,
     OverwritesAnyLeftVersion,
     SharesLeftAcrossPulls,
+    OverwritesAnyOfferVersion,
+    OverwritesAStaleOfferVersion,
+    SharesOffersAcrossIds,
 }
 
 struct Faulty {

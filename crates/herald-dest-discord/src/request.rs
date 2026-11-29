@@ -69,6 +69,8 @@ const COMPONENT_BUTTON: u8 = 2;
 const BUTTON_STYLE_LINK: u8 = 5;
 /// The style of a button that asks something of herald.
 const BUTTON_STYLE_SECONDARY: u8 = 2;
+/// The style of a button that acts on the forge: Discord's primary.
+const BUTTON_STYLE_PRIMARY: u8 = 1;
 /// The longest deduplication key Discord takes, in a message's `nonce`.
 const KEY_LENGTH: usize = 25;
 pub(crate) const USER_AGENT: &str = concat!(
@@ -200,6 +202,7 @@ fn buttons(
         .filter(|button| fits(button))
         .map(|button| json!({ "type": COMPONENT_BUTTON, "style": BUTTON_STYLE_LINK, "label": button.label(wording), "url": button.url }))
         .chain(subscribing)
+        .chain(acting(wording, announcement))
         .collect();
     (!buttons.is_empty()).then(|| {
         buttons
@@ -207,6 +210,19 @@ fn buttons(
             .map(|row| json!({ "type": ACTION_ROW, "components": row }))
             .collect()
     })
+}
+
+/// A button for each offer `announcement` carries, labelled as `wording`
+/// words its verb, each naming its offer (ADR-0098).
+fn acting<'a>(
+    wording: &'a Wording,
+    announcement: &'a Announcement,
+) -> impl Iterator<Item = Value> + 'a {
+    announcement
+        .acts
+        .iter()
+        .flat_map(|acts| &acts.offered)
+        .map(|offered| json!({ "type": COMPONENT_BUTTON, "style": BUTTON_STYLE_PRIMARY, "label": wording.text(offered.verb.label()), "custom_id": offered.button() }))
 }
 
 /// Whether Discord takes a link button to where `button` leads.

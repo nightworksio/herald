@@ -1,9 +1,9 @@
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{Reran, RerunRecord, RunKey};
+use herald_core::{Offer, OfferId, Reran, RerunRecord, RunKey};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
 use super::{Fault, Faulty, refused};
-use crate::conformance::actions::{action, gestured, run};
+use crate::conformance::actions::{action, gestured, offered, run};
 
 impl Actions for Faulty {
     async fn action(&self, key: &RunKey) -> Result<Option<Versioned<RerunRecord>>, StoreError> {
@@ -105,6 +105,34 @@ impl Actions for Faulty {
             _ => self.inner.put_left_record(left, expected).await,
         }
     }
+
+    async fn offer(&self, id: &OfferId) -> Result<Option<Versioned<Offer>>, StoreError> {
+        self.refuses()?;
+        let asked = match self.fault {
+            Fault::SharesOffersAcrossIds => offered(1, "1").id,
+            _ => id.clone(),
+        };
+        self.inner.offer(&asked).await
+    }
+
+    async fn put_offer(
+        &self,
+        offer: &Offer,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.refuses()?;
+        let current = self.inner.offer(&offer.id).await?;
+        let version = current.map(|current| current.version);
+        match self.fault {
+            Fault::OverwritesAnyOfferVersion if expected.is_none() => {
+                self.inner.put_offer(offer, version).await
+            }
+            Fault::OverwritesAStaleOfferVersion if expected.is_some() => {
+                self.inner.put_offer(offer, version).await
+            }
+            _ => self.inner.put_offer(offer, expected).await,
+        }
+    }
 }
 
 #[test]
@@ -161,6 +189,24 @@ fn a_store_that_breaks_its_promises_on_the_record_of_a_leaving_is_refused() {
         (
             Fault::SharesLeftAcrossPulls,
             "the record of one pull request leaving herald's queue was read for another",
+        ),
+    ]);
+}
+
+#[test]
+fn a_store_that_breaks_its_promises_on_an_offer_is_refused() {
+    refused(&[
+        (
+            Fault::OverwritesAnyOfferVersion,
+            "an offer was written as new over one that exists",
+        ),
+        (
+            Fault::OverwritesAStaleOfferVersion,
+            "an offer was written over a stale version",
+        ),
+        (
+            Fault::SharesOffersAcrossIds,
+            "one offer was read for another id",
         ),
     ]);
 }

@@ -186,6 +186,8 @@ fn where_an_answer_goes_is_its_kinds_own_and_equal_only_to_the_same_place() {
         member: None,
     };
     assert_eq!(interacted.deferred(&replying, &asked), None);
+    assert_eq!(interacted.press_deferred(&replying), None);
+    assert_eq!(interacted.press_answer("said"), "said");
 }
 
 #[test]

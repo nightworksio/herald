@@ -1,4 +1,4 @@
-use herald_core::{Asked, DestinationName, Place};
+use herald_core::{Asked, DestinationName, Place, Pressed};
 use herald_ports::{Request, Response, SecretText};
 use jiff::{SignedDuration, Timestamp};
 
@@ -31,6 +31,9 @@ pub enum Effect {
     Ready,
     /// A command, and where its answer goes.
     Asked(Asked, Replying),
+    /// A press of a button that acts, and where its answer goes
+    /// (ADR-0098).
+    Pressed(Box<Pressed>, Replying),
     /// A command not taken up, and why, for the log.
     Skipped(String),
     /// A member typing a project at `place`, to be offered the projects

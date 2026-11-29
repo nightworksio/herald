@@ -71,6 +71,25 @@ impl DestinationConfig for DestinationOptions {
         self.interactions.as_ref().map(Interactions::answering)
     }
 
+    fn workspace(&self) -> Result<String, String> {
+        if self.token.is_none() {
+            return Err(
+                "a button that acts is posted by a bot, and its press names the post; give token"
+                    .to_owned(),
+            );
+        }
+        if self.interactions.is_none() {
+            return Err(
+                "a button that acts is pressed through the destination's interactions; add [destinations.<name>.interactions]"
+                    .to_owned(),
+            );
+        }
+        self.team.clone().ok_or_else(|| {
+            "a press is taken only from the destination's own workspace; give team, its id, such as \"T0123456789\""
+                .to_owned()
+        })
+    }
+
     fn session_domains(&self) -> Vec<&str> {
         self.interactions
             .as_ref()
@@ -271,6 +290,11 @@ impl Interacts for Interacting {
         match self.received(destination, post.body) {
             Ok(Received::Asked { asked, replying }) => Read::Asked {
                 asked: vec![(*asked, Replying::new(replying))],
+                answer: Said::ok(""),
+            },
+            Ok(Received::Pressed { pressed, replying }) => Read::Pressed {
+                pressed,
+                replying: Replying::new(replying),
                 answer: Said::ok(""),
             },
             Ok(Received::Usage) => Read::Said(Said::ok(self.usage())),

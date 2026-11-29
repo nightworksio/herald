@@ -94,6 +94,12 @@ pub trait Signer: Sync {
             name: key.name().to_owned(),
         }))
     }
+
+    /// `length` bytes from the host's secure random generator; none where
+    /// the host has none.
+    fn random(&self, _length: usize) -> impl Future<Output = Option<Vec<u8>>> + Send {
+        std::future::ready(None)
+    }
 }
 
 /// What a value is sealed for: the purpose its key is derived for, and the

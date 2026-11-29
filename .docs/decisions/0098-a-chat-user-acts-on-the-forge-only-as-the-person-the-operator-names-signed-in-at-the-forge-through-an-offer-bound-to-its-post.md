@@ -35,7 +35,7 @@ with only what both the user and the App may do, for 8 hours by default
    and job, and an expiry (`offer_lasts`, "7d" where absent, at most "30d",
    never past the platform's own limit). A press is refused unless its
    channel and message are the offer's, its workspace (Slack `team` and
-   `enterprise`, Discord `guild_id`) is the destination's, and the offer
+   `enterprise`, Discord `guild_id`, the Teams tenant) is the destination's, and the offer
    is unexpired. Only a press that passed the platform's verification
    reaches this (ADR-0016 decision 2).
 3. **The operator names each person.** `[people.<name>]` holds `chat =

@@ -4,13 +4,14 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use herald_core::{Attempts, DestinationName, RecordKind, Retention, SourceName};
+use herald_core::{Attempts, DestinationName, RecordKind, Retention, SourceName, TemplateName};
 use herald_kinds::{Bound, ConfiguredStore, Destination, Remembers, Source, StoreKind};
 use herald_store_git_branch::GitBranchKind;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use super::route::Read;
+use super::templates::Written;
 use super::{Loader, Value, list};
 use crate::file::{Keep, RecordsFile};
 
@@ -72,7 +73,41 @@ impl Loader<'_> {
 
     /// Whether every route that reaches followers or subscribers has a store
     /// that keeps them.
-    pub(super) fn followed(
+    /// Whether the store keeps what each destination and route needs it
+    /// to: subscriptions, what commands answer with, and offers.
+    pub(super) fn kept(
+        &mut self,
+        store: Option<&ConfiguredStore>,
+        destinations: &BTreeMap<DestinationName, (Destination, Range<usize>)>,
+        (routes, templates): (&[Read], &BTreeMap<TemplateName, Written>),
+    ) {
+        self.followed(store, destinations, routes);
+        self.answered(store, destinations, templates);
+        self.offered(store, routes);
+    }
+
+    /// Whether the store keeps the offers each route that acts writes
+    /// (ADR-0098).
+    fn offered(&mut self, store: Option<&ConfiguredStore>, routes: &[Read]) {
+        let Some(store) = store.filter(|store| !store.keeps_actions()) else {
+            return;
+        };
+        for read in routes
+            .iter()
+            .filter(|read| read.config.route.delivery.act.is_some())
+        {
+            self.error(
+                &read.id_span,
+                &format!("{}.act", read.path),
+                format!(
+                    "the {} store keeps no records, so it keeps no offer a press could name; choose a store that keeps records, or drop act",
+                    store.kind()
+                ),
+            );
+        }
+    }
+
+    fn followed(
         &mut self,
         store: Option<&ConfiguredStore>,
         destinations: &BTreeMap<DestinationName, (Destination, Range<usize>)>,

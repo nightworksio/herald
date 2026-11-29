@@ -6,7 +6,7 @@ use herald_core::{
 };
 use herald_flows::{
     Answer, Answered, Connected, Did, Inbound, Job, Ports, Replying, Serving, Webhooks, answer,
-    completed, deferral, interact, prepare, replied, work,
+    completed, deferral, interact, prepare, press_deferral, replied, work,
 };
 use herald_ports::{Announcements, Secret, Subscriptions};
 use herald_records::MemoryKeyring;
@@ -927,5 +927,35 @@ fn a_command_the_gateway_carried_is_deferred_first_and_others_are_not() {
             at(),
         )),
         Err("quiet takes no commands".to_owned())
+    );
+}
+
+#[test]
+fn a_press_the_gateway_carried_is_deferred_for_the_presser_alone() {
+    let world = World::new(
+        "",
+        Script::answering(&[(&format!("/interactions/900/{TOKEN}/callback"), 204, "")]),
+    );
+    assert_eq!(
+        pollster::block_on(press_deferral(
+            &world.connected,
+            &DestinationName::new("discord"),
+            &discord_replying(),
+            at(),
+        )),
+        Ok(())
+    );
+    assert_eq!(
+        world.script.bodies()[0],
+        br#"{"data":{"flags":64},"type":5}"#
+    );
+    assert_eq!(
+        pollster::block_on(press_deferral(
+            &world.connected,
+            &DestinationName::new("quiet"),
+            &discord_replying(),
+            at(),
+        )),
+        Err("quiet takes no presses".to_owned())
     );
 }

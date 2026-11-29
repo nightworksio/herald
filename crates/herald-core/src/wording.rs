@@ -7,6 +7,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 
 use crate::bounds::Sandbox;
+use crate::escaping::safe_url;
 use crate::interact::{Command, Said, Unchosen};
 use crate::kind::{CHANGELOG_LINK, ENTRY_LINK, RELEASE_LINK};
 use crate::markup::escaped;
@@ -76,6 +77,17 @@ pub enum Phrase {
     TestTitle,
     /// The text of the test message `herald doctor --post` sends to `route`.
     TestBody,
+    /// The label of a post's button that opens its pull request's review
+    /// page (ADR-0098).
+    ReviewButton,
+    /// What a press of the review button is answered with: the pull
+    /// request `repository`#`number` and its review `page`.
+    Review,
+    /// Why a presser herald does not know on the forge `forge` is refused.
+    Unpeopled,
+    /// Why a press that does not reach its offer is refused, its `reason`
+    /// said.
+    Unpressed,
 }
 
 impl Phrase {
@@ -125,6 +137,12 @@ impl Phrase {
             Self::TestBody => {
                 "herald doctor --post sent this to check that the route {{ route }} reaches here. It announces nothing."
             }
+            Self::ReviewButton => "Review",
+            Self::Review => "Review [{{ repository }}#{{ number }}]({{ page }}) on its forge.",
+            Self::Unpeopled => {
+                "herald does not know who you are on {{ forge }}; ask the operator to add you."
+            }
+            Self::Unpressed => "This button does nothing now: {{ reason }}.",
         }
     }
 
@@ -161,11 +179,15 @@ impl Phrase {
             Self::AuditUnsubscribed => "audit_unsubscribed",
             Self::TestTitle => "test_title",
             Self::TestBody => "test_body",
+            Self::ReviewButton => "review_button",
+            Self::Review => "review",
+            Self::Unpeopled => "unpeopled",
+            Self::Unpressed => "unpressed",
         }
     }
 
     /// Every phrase.
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 33] = [
         Self::Subscribed,
         Self::AlreadySubscribed,
         Self::Unsubscribed,
@@ -195,6 +217,10 @@ impl Phrase {
         Self::AuditUnsubscribed,
         Self::TestTitle,
         Self::TestBody,
+        Self::ReviewButton,
+        Self::Review,
+        Self::Unpeopled,
+        Self::Unpressed,
     ];
 
     /// The phrase that labels the button of a link named `name`, where
@@ -220,9 +246,11 @@ impl Phrase {
             | Self::DescribeGroup
             | Self::DescribeProject
             | Self::DescribeShare => Some(Self::DESCRIPTION),
-            Self::ReleaseLink | Self::ChangelogLink | Self::EntryLink | Self::SubscribeButton => {
-                Some(Self::LABEL)
-            }
+            Self::ReleaseLink
+            | Self::ChangelogLink
+            | Self::EntryLink
+            | Self::SubscribeButton
+            | Self::ReviewButton => Some(Self::LABEL),
             Self::Mentioned => Some(Self::MENTIONED),
             _ => None,
         }
@@ -312,6 +340,21 @@ impl Wording {
                 self.render(Phrase::Disabled, &context! { command => command.name() })
             }
             Said::Unavailable => self.render(Phrase::Unavailable, &context! {}),
+            Said::Review {
+                repository,
+                number,
+                page,
+            } => self.render(
+                Phrase::Review,
+                &context! { repository => escaped(repository), number, page => safe_url(page) },
+            ),
+            Said::Unpeopled(forge) => {
+                self.render(Phrase::Unpeopled, &context! { forge => escaped(forge) })
+            }
+            Said::Unpressed(unbound) => self.render(
+                Phrase::Unpressed,
+                &context! { reason => escaped(&unbound.to_string()) },
+            ),
         }
     }
 

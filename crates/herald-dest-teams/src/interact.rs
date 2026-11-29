@@ -7,8 +7,8 @@
 //! (ADR-0007, ADR-0016, ADR-0093).
 
 use herald_core::{
-    Answering, Asked, Command, DestinationName, Markup, Place, Room, Text, Waits, Worded, digest,
-    segment, worded,
+    Answering, Asked, Command, DestinationName, Markup, Offered, Place, Pressed, Room, Text, Waits,
+    Worded, digest, segment, worded,
 };
 use herald_kinds::{Interacts, Post, Read, Replying, Said, Vouching};
 use herald_ports::{Base, Boxed, DynHttp, Method, Request, Response, Secret, SecretText};
@@ -163,6 +163,22 @@ struct Activity {
     name: Option<String>,
     reply_to_id: Option<String>,
     value: Option<Value>,
+    channel_data: Option<ChannelData>,
+}
+
+/// As much of an activity's Teams data as herald reads: the Microsoft Entra
+/// tenant, "passed in all contexts"
+/// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/build-conversational-capability>,
+/// "Teams channel data").
+#[derive(Deserialize)]
+struct ChannelData {
+    tenant: Option<Tenant>,
+}
+
+/// The tenant an activity's Teams data names.
+#[derive(Deserialize)]
+struct Tenant {
+    id: Option<String>,
 }
 
 /// As much of an activity's conversation as herald reads.
@@ -287,6 +303,30 @@ impl Interacting {
         };
         let kind = activity.kind.as_deref();
         let service = service.trim_end_matches('/');
+        let delivery = digest(&format!("{conversation}\n{id}"));
+        if kind == Some(INVOKE)
+            && let Some(offered) = offered(&activity)
+        {
+            let then = activity
+                .reply_to_id
+                .as_deref()
+                .and_then(|message| {
+                    pressing(destination, &activity, conversation, message, offered)
+                })
+                .map_or_else(
+                    || Read::Said(Said::ok(unpressed())),
+                    |pressed| Read::PressedAtOnce {
+                        pressed: Box::new(pressed),
+                    },
+                );
+            return Ok(Read::Delivered {
+                delivery,
+                replayed: Said::ok(shown(
+                    &self.answering.wording.say(&herald_core::Said::Unavailable),
+                )),
+                then: Box::new(then),
+            });
+        }
         let (asked, answer) = if kind == Some(INVOKE) {
             let project = pressed(&activity).ok_or(Read::Refused(UNTAKEN.to_owned()))?;
             let asked = activity.reply_to_id.as_deref().and_then(|message| {
@@ -302,18 +342,10 @@ impl Interacting {
                 )
             });
             let answer = match asked {
-                Some(_) => json!({
-                    "statusCode": 200,
-                    "type": SHOWN,
-                    "value": self.answering.wording.pressed(),
-                }),
-                None => json!({
-                    "statusCode": 400,
-                    "type": ERROR,
-                    "value": { "code": "BadRequest", "message": UNPRESSED },
-                }),
+                Some(_) => shown(&self.answering.wording.pressed()),
+                None => unpressed(),
             };
-            (asked, Said::ok(answer.to_string()))
+            (asked, Said::ok(answer))
         } else if kind.is_some_and(|kind| ACKNOWLEDGED.contains(&kind)) {
             let reply = Reply {
                 service: service.to_owned(),
@@ -335,18 +367,32 @@ impl Interacting {
             None => Read::Said(answer.clone()),
         };
         Ok(Read::Delivered {
-            delivery: digest(&format!("{conversation}\n{id}")),
+            delivery,
             replayed: answer,
             then: Box::new(then),
         })
     }
 }
 
-/// The project a press of herald's subscribe button names, where the
-/// invoke `activity` is one: the card action a member pressed, of herald's
-/// verb, naming a project of at most [`PRESSED_PROJECT`] bytes with no
-/// control character.
-fn pressed(activity: &Activity) -> Option<String> {
+/// The answer to an invoke that Teams shows the presser as `said`
+/// ("Response format").
+fn shown(said: &str) -> String {
+    json!({ "statusCode": 200, "type": SHOWN, "value": said }).to_string()
+}
+
+/// The answer to an invoke herald cannot act on.
+fn unpressed() -> String {
+    json!({
+        "statusCode": 400,
+        "type": ERROR,
+        "value": { "code": "BadRequest", "message": UNPRESSED },
+    })
+    .to_string()
+}
+
+/// The card action `activity` names, where it is a member's press of an
+/// `Action.Execute` of herald's whose verb names an offer (ADR-0098).
+fn executed(activity: &Activity) -> Option<&Value> {
     if activity.name.as_deref() != Some(CARD_ACTION) {
         return None;
     }
@@ -355,9 +401,80 @@ fn pressed(activity: &Activity) -> Option<String> {
     if trigger.is_some_and(|trigger| trigger.as_str() != Some(MANUAL)) {
         return None;
     }
-    let action = value.get("action")?;
-    let field = |name: &str| action.get(name).and_then(Value::as_str);
-    if field("type") != Some(EXECUTE) || field("verb") != Some(SUBSCRIBE) {
+    value
+        .get("action")
+        .filter(|action| action.get("type").and_then(Value::as_str) == Some(EXECUTE))
+}
+
+/// The offer a press of a button that acts names, where the invoke
+/// `activity` is one.
+fn offered(activity: &Activity) -> Option<Offered> {
+    Offered::pressed(executed(activity)?.get("verb")?.as_str()?)
+}
+
+/// The press of `offered` on the post `message` in `conversation`, by the
+/// member the invoke `activity` names by Microsoft Entra object id, in the
+/// tenant its Teams data names; none where it names no such member.
+fn pressing(
+    destination: &DestinationName,
+    activity: &Activity,
+    conversation: &str,
+    message: &str,
+    offered: Offered,
+) -> Option<Pressed> {
+    let user = member(activity)?;
+    if message.is_empty() {
+        return None;
+    }
+    Some(Pressed {
+        destination: destination.clone(),
+        workspace: activity
+            .channel_data
+            .as_ref()
+            .and_then(|data| data.tenant.as_ref())
+            .and_then(|tenant| tenant.id.as_deref())
+            .filter(|tenant| guid(tenant))
+            .map(str::to_ascii_lowercase),
+        place: placed(conversation),
+        message: message.to_owned(),
+        user,
+        offered,
+    })
+}
+
+/// The Microsoft Entra object id of the member who sent `activity`, where
+/// it is not the bot it went to.
+fn member(activity: &Activity) -> Option<String> {
+    let bot = activity.recipient.as_ref()?.id.as_deref()?;
+    let from = activity.from.as_ref()?;
+    if from.id.as_deref() == Some(bot) {
+        return None;
+    }
+    from.aad_object_id
+        .as_deref()
+        .filter(|member| guid(member))
+        .map(str::to_ascii_lowercase)
+}
+
+/// Where `conversation` lies: a thread of a channel names the channel as
+/// its parent.
+fn placed(conversation: &str) -> Place {
+    match conversation.split_once(THREAD) {
+        Some((channel, _)) if !channel.is_empty() => Place {
+            id: conversation.to_owned(),
+            parent: Some(channel.to_owned()),
+        },
+        _ => Place::new(conversation.to_owned()),
+    }
+}
+
+/// The project a press of herald's subscribe button names, where the
+/// invoke `activity` is one: the card action a member pressed, of herald's
+/// verb, naming a project of at most [`PRESSED_PROJECT`] bytes with no
+/// control character.
+fn pressed(activity: &Activity) -> Option<String> {
+    let action = executed(activity)?;
+    if action.get("verb").and_then(Value::as_str) != Some(SUBSCRIBE) {
         return None;
     }
     action
@@ -384,15 +501,7 @@ fn asked(
     pressed: Option<String>,
 ) -> Option<(Asked, Replying)> {
     let bot = activity.recipient.as_ref()?.id.as_deref()?;
-    let from = activity.from.as_ref()?;
-    if from.id.as_deref() == Some(bot) {
-        return None;
-    }
-    let member = from
-        .aad_object_id
-        .as_deref()
-        .filter(|member| guid(member))?
-        .to_ascii_lowercase();
+    let member = member(activity)?;
     if reply.activity.is_empty() {
         return None;
     }
@@ -411,13 +520,7 @@ fn asked(
             })
         },
     )?;
-    let place = match reply.conversation.split_once(THREAD) {
-        Some((channel, _)) if !channel.is_empty() => Place {
-            id: reply.conversation.clone(),
-            parent: Some(channel.to_owned()),
-        },
-        _ => Place::new(reply.conversation.clone()),
-    };
+    let place = placed(&reply.conversation);
     Some((
         Asked {
             destination: destination.clone(),
@@ -562,6 +665,10 @@ impl Interacts for Interacting {
             Some(code) => format!("{TEAMS} answered {}: {code}", response.status),
             None => format!("{TEAMS} answered {}", response.status),
         })
+    }
+
+    fn press_answer(&self, said: &str) -> String {
+        shown(said)
     }
 
     fn vouching(&self) -> Option<&Vouching> {

@@ -40,7 +40,7 @@ pub use config::{DELEGATED_NOTE, EmailKind, FEWEST_BYTES, GRAPH_NOTE, HEADER_NOT
 pub use copies::{Copying, Mailing};
 pub use email::{Addressing, Carrier, Email, MARKUP, UNCHECKED, profile};
 pub use gmail::{GMAIL_BYTES, Gmail, Grant, SEND_SCOPE};
-pub use graph::{GRAPH_BYTES, Graph, Registered};
+pub use graph::{GRAPH_BYTES, GRAPH_MOST, Graph, Registered};
 pub use header::{ENCODED_LINE, ENCODED_WORD, LINE};
 pub use mailgun::{MAILGUN_BYTES, Mailgun, hosted};
 pub use message::{

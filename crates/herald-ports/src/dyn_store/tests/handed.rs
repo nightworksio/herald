@@ -1,0 +1,109 @@
+//! What an erased store hands to the one it erases: advised reports, re-runs, gestures and offers.
+
+use super::*;
+
+#[test]
+fn an_erased_store_hands_the_names_of_advised_reports_to_the_one_it_erases() {
+    let store = Refusing { holding: true };
+    let erased = Erased(&store as &dyn DynStore);
+    let named = herald_core::AdvisedReports::default();
+    assert_eq!(
+        [
+            answered(erased.advised()),
+            answered(erased.put_advised(&named, None)),
+        ],
+        [Some(refused("advised")), Some(refused("put_advised"))]
+    );
+}
+
+#[test]
+fn an_erased_store_hands_the_record_of_each_re_run_to_the_one_it_erases() {
+    let store = Refusing { holding: true };
+    let erased = Erased(&store as &dyn DynStore);
+    let key = herald_core::RunKey {
+        api: "https://api.github.com".to_owned(),
+        repository: "o/r".to_owned(),
+        run: "1".to_owned(),
+        job: "10".to_owned(),
+        head: "abc".to_owned(),
+    };
+    let action = herald_core::RerunRecord {
+        key: key.clone(),
+        operator: "octocat".to_owned(),
+        credential: "HERALD_RERUN".to_owned(),
+        at: Timestamp::UNIX_EPOCH,
+        reruns: 0,
+        outcome: herald_core::Reran::Calling,
+    };
+    assert_eq!(
+        [
+            answered(erased.action(&key)),
+            answered(erased.put_action(&action, None)),
+        ],
+        [Some(refused("action")), Some(refused("put_action"))]
+    );
+}
+
+#[test]
+fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
+    let store = Refusing { holding: true };
+    let erased = Erased(&store as &dyn DynStore);
+    let key = herald_core::merging::GestureKey {
+        api: "https://api.github.com".to_owned(),
+        repository: "o/r".to_owned(),
+        number: 7,
+        gesture: 70,
+    };
+    let gesture = herald_core::merging::GestureRecord {
+        key: key.clone(),
+        by: "w".to_owned(),
+        at: Timestamp::UNIX_EPOCH,
+        queue: "main".to_owned(),
+        seen: "abc".to_owned(),
+        seen_at: Timestamp::UNIX_EPOCH,
+        hand_off: None,
+        taken_out: Vec::new(),
+        own: herald_core::merging::Own::default(),
+    };
+    let leaving = herald_core::merging::Leaving {
+        left: herald_core::merging::Left::Unread,
+        at: Timestamp::UNIX_EPOCH,
+    };
+    let left = herald_core::merging::LeftRecord::of(&key, leaving);
+    let offer = herald_core::Offer {
+        id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),
+        verb: herald_core::Verb::Review,
+        destination: herald_core::DestinationName::new("team"),
+        workspace: "T1".to_owned(),
+        channel: "C1".to_owned(),
+        message: "1".to_owned(),
+        target: herald_core::Target {
+            host: "github.com".to_owned(),
+            repository: "o/r".to_owned(),
+            number: 7,
+            head: None,
+            page: "https://github.com/o/r/pull/7/files".to_owned(),
+        },
+        expires: Timestamp::UNIX_EPOCH,
+        pressed: None,
+    };
+    assert_eq!(
+        [
+            answered(erased.gesture(&key)),
+            answered(erased.put_gesture(&gesture, None)),
+            answered(erased.left_record(&left.key)),
+            answered(erased.put_left_record(&left, None)),
+            answered(erased.offer(&offer.id)),
+            answered(erased.put_offer(&offer, None)),
+        ],
+        [
+            "gesture",
+            "put_gesture",
+            "left_record",
+            "put_left_record",
+            "offer",
+            "put_offer"
+        ]
+        .map(|what| Some(refused(what)))
+    );
+}

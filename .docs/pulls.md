@@ -82,3 +82,45 @@ request's author is known from its opening alone and `pulls.authors` takes
 no other GitLab webhook event; a GitLab bot is a project or group access
 token's (`project_<id>_bot_…`) or a name ending in `-bot` or `[bot]`. An
 owner source announcing pull requests polls every member each round.
+
+## Buttons that act
+
+A route's `act` puts a button on each post of a pull request that acts on
+the forge for the person who presses it (ADR-0098). `review` answers the
+presser alone with a link to the pull request's review page: its changed
+files on GitHub and Forgejo, the merge request on GitLab. herald writes
+nothing to the forge for it.
+
+```toml
+[[routes]]
+id = "reviews"
+sources = ["cli"]
+destination = "slack"
+channel = "C0123456789"
+act = ["review"]
+offer_lasts = "7d"
+
+[people.ada]
+chat = { slack = "U0ADA00000" }
+forge = { "github.com" = "ada" }
+```
+
+| Key | What it chooses | Where absent |
+|-----|-----------------|--------------|
+| `act` | the buttons each post of a pull request carries | none |
+| `offer_lasts` | how long a post's buttons answer presses, at most `30d` | `7d` |
+| `people.<name>.chat` | the person's user id on each destination: a Slack member id, a Discord user id, a Microsoft Entra object id in lower case on Teams | none |
+| `people.<name>.forge` | the person's login on each forge host | none |
+
+Each button names an offer herald keeps once the post lands, and a press
+counts only on that post, in the destination's own workspace and before
+the offer ends. The destination names its workspace, and a route with
+`act` does not load until it does: Slack's `team`, Discord's
+`interactions.guild`, Teams' `tenant` as the tenant's id. The store keeps
+records, and a press is taken where herald carries the destination's
+interactions: at its endpoint, by `herald server` and the serverless and
+`wasi:http` hosts, or over a session herald holds open; doctor names
+each route whose presses a layer cannot take. A presser who is not in
+`[people]`, or has no login on the pull request's forge, is told to ask
+the operator to add them. Matrix and the webhook destinations post no
+such button. Teams answers a press in the reply to the press itself.

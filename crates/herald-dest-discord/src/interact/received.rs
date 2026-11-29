@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use herald_core::{Asked, Command, DestinationName, Member, Place};
+use herald_core::{Asked, Command, DestinationName, Member, Offered, Place, Pressed};
 use herald_ports::Secret;
 use serde_json::Value;
 
@@ -31,6 +31,14 @@ pub enum Received {
     Asked {
         /// What was asked.
         asked: Asked,
+        /// Where the answer goes.
+        replying: Replying,
+    },
+    /// A press of a button that acts, to answer once it is worked
+    /// (ADR-0098).
+    Pressed {
+        /// The press.
+        pressed: Box<Pressed>,
         /// Where the answer goes.
         replying: Replying,
     },
@@ -180,7 +188,31 @@ fn pressed(
     place: Place,
     data: &Value,
 ) -> Result<Received, UnreadInteraction> {
-    let Some(project) = text(data, "custom_id").and_then(|id| id.strip_prefix(SUBSCRIBE)) else {
+    let custom = text(data, "custom_id").unwrap_or_default();
+    if let Some(offered) = Offered::pressed(custom) {
+        let replying = replying(value)?;
+        let (Some(user), Some(message)) = (
+            user(value),
+            value
+                .get("message")
+                .and_then(|message| text(message, "id"))
+                .filter(|id| snowflake(id)),
+        ) else {
+            return Err(UnreadInteraction::Unplaced);
+        };
+        return Ok(Received::Pressed {
+            pressed: Box::new(Pressed {
+                destination: destination.clone(),
+                workspace: text(value, "guild_id").map(str::to_owned),
+                place,
+                message: message.to_owned(),
+                user: user.to_owned(),
+                offered,
+            }),
+            replying,
+        });
+    }
+    let Some(project) = custom.strip_prefix(SUBSCRIBE) else {
         return Ok(Received::Ignored);
     };
     asked(
@@ -222,13 +254,7 @@ fn asked(
     toggles: bool,
 ) -> Result<Received, UnreadInteraction> {
     let replying = replying(value)?;
-    let user = value
-        .get("member")
-        .and_then(|member| member.get("user"))
-        .or_else(|| value.get("user"))
-        .and_then(|user| text(user, "id"))
-        .filter(|user| snowflake(user))
-        .ok_or(UnreadInteraction::Unplaced)?;
+    let user = user(value).ok_or(UnreadInteraction::Unplaced)?;
     Ok(Received::Asked {
         asked: Asked {
             destination: destination.clone(),
@@ -242,6 +268,16 @@ fn asked(
         },
         replying,
     })
+}
+
+/// The id of the member or user who gave the interaction `value`.
+fn user(value: &Value) -> Option<&str> {
+    value
+        .get("member")
+        .and_then(|member| member.get("user"))
+        .or_else(|| value.get("user"))
+        .and_then(|user| text(user, "id"))
+        .filter(|user| snowflake(user))
 }
 
 /// Where the answer to the interaction `value` goes, its token through the

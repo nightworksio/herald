@@ -17,7 +17,7 @@ use crate::file::{FilesFile, HttpFile, MarkersFile, ScheduleFile, ServerFile};
 use crate::files::{Allowed, Files};
 
 /// The top-level keys of `herald.toml`.
-const SECTIONS: [&str; 31] = [
+const SECTIONS: [&str; 32] = [
     "version",
     "files",
     "presets",
@@ -38,6 +38,7 @@ const SECTIONS: [&str; 31] = [
     "models",
     "tasks",
     "teams",
+    "people",
     "schedule",
     "server",
     "federation",
@@ -74,6 +75,7 @@ pub(super) struct Sections<'i> {
     pub(super) models: Option<Value<'i>>,
     pub(super) tasks: Option<Value<'i>>,
     pub(super) teams: Option<Value<'i>>,
+    pub(super) people: Option<Value<'i>>,
     pub(super) schedule: Option<Value<'i>>,
     pub(super) server: Option<Value<'i>>,
     pub(super) federation: Option<Value<'i>>,
@@ -132,6 +134,7 @@ impl Loader<'_> {
                 "models" => &mut sections.models,
                 "tasks" => &mut sections.tasks,
                 "teams" => &mut sections.teams,
+                "people" => &mut sections.people,
                 "schedule" => &mut sections.schedule,
                 "server" => &mut sections.server,
                 "federation" => &mut sections.federation,

@@ -5,8 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use herald_core::{
-    AreaPaths, Delivery, DestinationName, Filter, Glob, Kind, Match, Mentions, Pattern, Pinning,
-    Pins, Profile, RoleId, Route, RouteId, SourceName, TemplateName, Thread,
+    Acting, AreaPaths, Delivery, DestinationName, Duration, Filter, Glob, Kind, Match, Mentions,
+    OFFER_LASTS, OFFER_LASTS_MOST, Pattern, Pinning, Pins, Profile, RoleId, Route, RouteId,
+    SourceName, TemplateName, Thread, Verb,
 };
 use toml::Spanned;
 use toml::de::DeValue;
@@ -528,6 +529,54 @@ impl Loader<'_> {
 
     /// The destination `route` names as `destination`, one of
     /// `destinations`.
+    /// The buttons the route at `path` offers on the destination `reached`,
+    /// where it offers any; each key written as it must not be is named.
+    fn acting(
+        &mut self,
+        (act, lasts): (Option<Spanned<Vec<Verb>>>, Option<Spanned<Duration>>),
+        (path, span): (&str, &Range<usize>),
+        reached: &Destination,
+    ) -> Option<Acting> {
+        let Some(act) = act.filter(|act| !act.get_ref().is_empty()) else {
+            if let Some(lasts) = lasts {
+                self.error(
+                    &lasts.span(),
+                    &format!("{path}.offer_lasts"),
+                    "the route offers no button that acts; drop it, or give act",
+                );
+            }
+            return None;
+        };
+        if let Err(why) = reached.workspace() {
+            self.error(&act.span(), &format!("{path}.act"), why);
+            return None;
+        }
+        let lasts = match lasts {
+            None => OFFER_LASTS,
+            Some(lasts) if lasts.get_ref().0 > OFFER_LASTS_MOST => {
+                self.error(
+                    &lasts.span(),
+                    &format!("{path}.offer_lasts"),
+                    format!(
+                        "an offer lasts at most {}",
+                        Duration(OFFER_LASTS_MOST).written()
+                    ),
+                );
+                return None;
+            }
+            Some(lasts) => lasts.into_inner().0,
+        };
+        let mut verbs = act.into_inner();
+        let given = verbs.len();
+        verbs.sort_unstable();
+        verbs.dedup();
+        if verbs.len() < given {
+            self.error(span, &format!("{path}.act"), "each button is named once");
+            return None;
+        }
+        Some(Acting { verbs, lasts })
+    }
+
     fn reached<'d>(
         &mut self,
         destination: &DestinationName,
@@ -735,6 +784,7 @@ impl Loader<'_> {
         let (private, stated) = (route.private.unwrap_or_default(), route.private.is_some());
         sound &= self.lives(&route, &path, others);
         let (group, group_key) = self.grouping(route.group, (&path, &options, feeds)).unzip();
+        let act = self.acting((route.act, route.offer_lasts), (&path, &span), reached);
         let delivery = Delivery {
             crosspost: route.crosspost,
             thread: route.thread.map(opened),
@@ -748,6 +798,7 @@ impl Loader<'_> {
             withdraw: route.withdraw,
             group,
             living: route.living,
+            act,
         };
         let reach = Reach {
             name,

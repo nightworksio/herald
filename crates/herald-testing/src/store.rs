@@ -52,6 +52,7 @@ struct FakeState {
     gestures:
         BTreeMap<herald_core::merging::GestureKey, Versioned<herald_core::merging::GestureRecord>>,
     left: BTreeMap<herald_core::merging::LeftKey, Versioned<herald_core::merging::LeftRecord>>,
+    offers: BTreeMap<herald_core::OfferId, Versioned<herald_core::Offer>>,
 }
 
 /// A store in memory, keeping everything a store can keep.
@@ -693,6 +694,27 @@ impl Actions for FakeStore {
             &mut state.left,
             left.key.clone(),
             left,
+            expected,
+        ))
+    }
+
+    async fn offer(
+        &self,
+        id: &herald_core::OfferId,
+    ) -> Result<Option<Versioned<herald_core::Offer>>, StoreError> {
+        Ok(lock(&self.state).offers.get(id).cloned())
+    }
+
+    async fn put_offer(
+        &self,
+        offer: &herald_core::Offer,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        let mut state = lock(&self.state);
+        Ok(compare_and_set(
+            &mut state.offers,
+            offer.id.clone(),
+            offer,
             expected,
         ))
     }

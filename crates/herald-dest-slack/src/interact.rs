@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use herald_core::{
-    Answering, Asked, Command, DestinationName, Phrase, Place, SecretRef, Worded, worded,
+    Answering, Asked, Command, DestinationName, Offered, Phrase, Place, Pressed, SecretRef, Worded,
+    Wording, worded,
 };
 use herald_ports::{Method, Request, Response, Secret, SecretText};
 use serde_json::{Value, json};
@@ -52,6 +53,14 @@ pub enum Received {
     Asked {
         /// What was asked.
         asked: Box<Asked>,
+        /// Where the answer goes.
+        replying: Replying,
+    },
+    /// A press of a button that acts, to answer once it is worked
+    /// (ADR-0098).
+    Pressed {
+        /// The press.
+        pressed: Box<Pressed>,
         /// Where the answer goes.
         replying: Replying,
     },
@@ -256,6 +265,38 @@ impl Interacting {
         if payload.get("type").and_then(Value::as_str) != Some("block_actions") {
             return Ok(Received::Ignored);
         }
+        let id = |key: &str| {
+            payload
+                .get(key)
+                .and_then(|object| object.get("id"))
+                .and_then(Value::as_str)
+        };
+        let actions = payload
+            .get("actions")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        if let Some(offered) = actions
+            .iter()
+            .find_map(|action| Offered::pressed(action.get("action_id").and_then(Value::as_str)?))
+        {
+            return self.offer_pressed(
+                destination,
+                Placed {
+                    place: id("channel"),
+                    user: id("user"),
+                    url: payload.get("response_url").and_then(Value::as_str),
+                },
+                (
+                    id("team"),
+                    payload
+                        .get("container")
+                        .and_then(|container| container.get("message_ts"))
+                        .and_then(Value::as_str),
+                ),
+                offered,
+            );
+        }
         let Some(project) = payload
             .get("actions")
             .and_then(Value::as_array)
@@ -269,12 +310,6 @@ impl Interacting {
         else {
             return Ok(Received::Ignored);
         };
-        let id = |key: &str| {
-            payload
-                .get(key)
-                .and_then(|object| object.get("id"))
-                .and_then(Value::as_str)
-        };
         self.asked(
             destination,
             Placed {
@@ -287,6 +322,41 @@ impl Interacting {
             false,
             true,
         )
+    }
+
+    /// The press of the button `offered` on the post `message` in the
+    /// workspace `team`, at `placed`.
+    fn offer_pressed(
+        &self,
+        destination: &DestinationName,
+        placed: Placed<'_>,
+        (team, message): (Option<&str>, Option<&str>),
+        offered: Offered,
+    ) -> Result<Received, UnreadCommand> {
+        let (Some(place), Some(user), Some(url), Some(message)) = (
+            given(placed.place),
+            given(placed.user),
+            placed.url,
+            given(message),
+        ) else {
+            return Err(UnreadCommand::Unplaced);
+        };
+        if !url.starts_with(&format!("{}/", self.hooks)) {
+            return Err(UnreadCommand::Unplaced);
+        }
+        Ok(Received::Pressed {
+            pressed: Box::new(Pressed {
+                destination: destination.clone(),
+                workspace: given(team).map(str::to_owned),
+                place: Place::new(place),
+                message: message.to_owned(),
+                user: user.to_owned(),
+                offered,
+            }),
+            replying: Replying {
+                url: Secret::new("the press's response URL", url),
+            },
+        })
     }
 
     fn asked(
@@ -447,6 +517,23 @@ pub fn subscribe_block(project: &str, label: &str) -> Value {
             "text": { "type": "plain_text", "text": label },
         }],
     })
+}
+
+/// The block holding a button for each of `offered`, labelled as
+/// `wording` words its verb, each naming its offer (ADR-0098).
+#[must_use]
+pub fn acts_block(offered: &[Offered], wording: &Wording) -> Value {
+    let elements: Vec<Value> = offered
+        .iter()
+        .map(|offered| {
+            json!({
+                "type": "button",
+                "action_id": offered.button(),
+                "text": { "type": "plain_text", "text": wording.text(offered.verb.label()) },
+            })
+        })
+        .collect();
+    json!({ "type": "actions", "elements": elements })
 }
 
 /// Whether Slack took an answer, or else why not.

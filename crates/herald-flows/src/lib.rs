@@ -43,6 +43,7 @@ mod orphans;
 pub mod peering;
 mod poll;
 mod prepare;
+mod pressing;
 mod preview;
 mod published;
 mod publishing;
@@ -69,7 +70,7 @@ pub use applying::{
 };
 pub use approving::{Decision, decide, followers};
 pub use budget::{Budget, Requests};
-pub use command_answers::{Answer, completed, deferral, interact, replied};
+pub use command_answers::{Answer, completed, deferral, interact, press_deferral, replied};
 pub use doctor::{
     Cadence, EGRESS_GUARDED, Egress, Federation, FeedShown, Findings, Gap, GrantShown, Here, Layer,
     MOST_SKIPPED_NAMED, Memory, OwnKey, PeerShown, Pulls, PushShown, Reached, Rounds, RunShown,
@@ -94,6 +95,7 @@ pub use poll::{Fresh, Remembered, Sweep, Swept, announce_held, held_or_announced
 pub use prepare::{
     Asking, Connected, PrepareError, Prepared, PreparedPages, UnreadSecret, prepare,
 };
+pub use pressing::press;
 pub use preview::{
     Against, DRY_ID, FOLLOWED, Previewed, Proof, Publisher, Recording, Sampling, Served, Sourced,
     UNENVELOPED, UNREACHED, Unmapped, Wire, delivered, enveloped, preview, preview_delivered,
@@ -104,8 +106,8 @@ pub use report::{queue, report};
 pub use room::{Place, Room, Running};
 pub use round::{ROUND_SECRET, Round};
 pub use serving::{
-    Answered, Did, HEALTH, Inbound, Interacted, Job, Member, Reply, Serving, Webhooks, Withheld,
-    Worked, answer, busy, refusal, uncomposed, unplaced, unworked, work,
+    Answered, Did, HEALTH, Inbound, Interacted, Job, Member, Pressing, Reply, Serving, Webhooks,
+    Withheld, Worked, answer, busy, refusal, uncomposed, unplaced, unworked, work,
 };
 pub use sessions::{Sessions, Taker};
 pub use trial::{trial, trial_previewed};

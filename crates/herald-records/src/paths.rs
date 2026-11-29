@@ -274,6 +274,12 @@ pub(crate) fn left(key: &herald_core::merging::LeftKey) -> String {
     format!("left/{}.json", segment(&key.to_string()))
 }
 
+/// Where the offer `id` is kept: every offer in one directory, its id, of
+/// base64url characters alone, as the file's name (ADR-0098).
+pub(crate) fn offer(id: &herald_core::OfferId) -> String {
+    format!("offers/{id}.json")
+}
+
 pub(crate) fn position(destination: &DestinationName) -> String {
     format!("positions/{}.json", segment(destination.as_str()))
 }
