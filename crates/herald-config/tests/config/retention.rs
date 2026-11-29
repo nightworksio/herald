@@ -166,6 +166,15 @@ fn activity_is_kept_unless_turned_off_and_its_bounds_reach_their_limits() {
     };
     assert_eq!(kept("activity = false"), None);
     assert_eq!(kept("activity = true"), Some(ActivityBounds::default()));
+    for kept_with in ["activity = true\n", ""] {
+        assert_eq!(
+            kept(&format!("{kept_with}keep_activity = \"30d\"")),
+            Some(ActivityBounds {
+                kept: days(30),
+                ..ActivityBounds::default()
+            })
+        );
+    }
     assert_eq!(
         kept("activity = { most = 10000 }\nkeep_activity = \"365d\""),
         Some(ActivityBounds {
