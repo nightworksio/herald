@@ -2,7 +2,7 @@
 //! read with their defaults, and every value it cannot keep named by key.
 
 use herald_config::load;
-use herald_core::Retention;
+use herald_core::{ActivityBounds, Retention};
 use jiff::SignedDuration;
 
 const REST: &str = r#"
@@ -51,6 +51,10 @@ fn a_store_keeps_deliveries_a_week_entries_90_days_and_notes_for_ever_by_default
             notes: None,
             decisions: Some(days(30)),
             pulls: Some(days(30)),
+            activity: Some(ActivityBounds {
+                most: 2000,
+                kept: days(14),
+            }),
         }
     );
     assert_eq!(config.retention, Retention::default());
@@ -59,7 +63,7 @@ fn a_store_keeps_deliveries_a_week_entries_90_days_and_notes_for_ever_by_default
 #[test]
 fn every_keep_setting_is_read_beside_the_store_s_own_options() {
     let sqlite = config(
-            "kind = \"sqlite\"\npath = \"state.sqlite\"\nkeep_deliveries = \"3d\"\nkeep_ledger = \"forever\"\nkeep_notes = \"2w\"\nkeep_decisions = \"forever\"\nkeep_pulls = \"60d\"",
+            "kind = \"sqlite\"\npath = \"state.sqlite\"\nkeep_deliveries = \"3d\"\nkeep_ledger = \"forever\"\nkeep_notes = \"2w\"\nkeep_decisions = \"forever\"\nkeep_pulls = \"60d\"\nkeep_activity = \"30d\"\nactivity = { most = 50 }",
         )
         .unwrap();
     assert_eq!(
@@ -70,6 +74,10 @@ fn every_keep_setting_is_read_beside_the_store_s_own_options() {
             notes: Some(days(14)),
             decisions: None,
             pulls: Some(days(60)),
+            activity: Some(ActivityBounds {
+                most: 50,
+                kept: days(30),
+            }),
         }
     );
     let Some(options) = sqlite.store.of::<herald_store_sqlite::StoreOptions>() else {
@@ -94,6 +102,17 @@ fn a_keep_value_herald_cannot_keep_is_named_by_its_key() {
     let soon = config("kind = \"sqlite\"\nkeep_ledger = \"soon\"").unwrap_err();
     assert!(soon.contains("keep_ledger"), "{soon}");
     assert!(soon.contains("\"90d\", or \"forever\""), "{soon}");
+    let long = config("kind = \"sqlite\"\nkeep_activity = \"366d\"").unwrap_err();
+    assert!(long.contains("store.keep_activity"), "{long}");
+    assert!(long.contains("at most \"365d\""), "{long}");
+    for most in [0, 10_001] {
+        let wide = config(&format!(
+            "kind = \"sqlite\"\nactivity = {{ most = {most} }}"
+        ))
+        .unwrap_err();
+        assert!(wide.contains("store.activity.most"), "{wide}");
+        assert!(wide.contains("from 1 to 10000"), "{wide}");
+    }
     let markers = config("kind = \"markers\"\nkeep_notes = \"7d\"").unwrap_err();
     assert!(markers.contains("keep_notes"), "{markers}");
 }
@@ -119,4 +138,27 @@ fn every_store_but_markers_keeps_records_as_long_as_its_table_and_its_schema_say
             );
         }
     }
+}
+
+#[test]
+fn activity_is_kept_unless_turned_off_and_its_bounds_reach_their_limits() {
+    let kept = |store: &str| {
+        config(&format!("kind = \"sqlite\"\n{store}"))
+            .unwrap()
+            .retention
+            .activity
+    };
+    assert_eq!(kept("activity = false"), None);
+    assert_eq!(kept("activity = true"), Some(ActivityBounds::default()));
+    assert_eq!(
+        kept("activity = { most = 10000 }\nkeep_activity = \"365d\""),
+        Some(ActivityBounds {
+            most: 10_000,
+            kept: days(365),
+        })
+    );
+    assert_eq!(
+        kept("activity = { most = 1 }").map(|bounds| bounds.most),
+        Some(1)
+    );
 }

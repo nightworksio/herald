@@ -134,6 +134,7 @@ issuer = "{ISSUER}"
             config: &config,
             connected: &connected,
             ports: &Ports {
+                recorded: None,
                 store: &store,
                 clock: &clock,
                 signer: &FakeSigner,

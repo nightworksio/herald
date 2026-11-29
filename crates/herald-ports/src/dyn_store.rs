@@ -17,7 +17,7 @@ use crate::store::{
 
 /// [`Store`] and [`Keyring`] as one trait object: every store that is both
 /// is one.
-pub trait DynStore: DynPulls + DynRecalls + DynActions + Sync {
+pub trait DynStore: DynPulls + DynRecalls + DynActions + DynActivity + Sync {
     /// Whether it holds records of `held`.
     fn holds(&self, held: Held) -> bool;
 
@@ -416,6 +416,7 @@ impl<S: Store + Keyring> DynStore for S {
             Held::Pulls => self.pulls().is_some(),
             Held::Recalls => self.recalls().is_some(),
             Held::Actions => self.actions().is_some(),
+            Held::Activity => self.activity().is_some(),
         }
     }
 
@@ -871,11 +872,13 @@ impl<S: Store + Keyring> DynStore for S {
 }
 
 mod actions;
+mod activity;
 mod erased;
 mod pulls;
 mod recalls;
 
 pub use actions::DynActions;
+pub use activity::DynActivity;
 pub use pulls::DynPulls;
 pub use recalls::DynRecalls;
 

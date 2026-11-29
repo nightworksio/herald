@@ -8,7 +8,7 @@ use herald_core::{media, status};
 use herald_ports::{Clock, DynVerifier, Http, Ledger, Store, Verifier};
 
 use super::jobs::Job;
-use super::replies::{Answered, refusal, rejection, replied, text_reply};
+use super::replies::{Answered, refusal, refused, replied, text_reply};
 use super::{Inbound, Serving};
 use crate::oidc::taken;
 use crate::verification::{Admission, Rejected, Verified, admitted};
@@ -61,8 +61,13 @@ pub(super) async fn posted<S: Store, C: Clock, G, V: Verifier, H: Http, P, K>(
                 verified,
             }),
         },
-        Err(Rejected::Replayed) => text_reply(status::OK, "herald has this event already"),
-        Err(rejected) => rejection(&rejected),
+        Err(rejected) => {
+            let answered = refused(serving, &format!("apps.{name}"), &rejected).await;
+            match rejected {
+                Rejected::Replayed => text_reply(status::OK, "herald has this event already"),
+                _ => answered,
+            }
+        }
     }
 }
 

@@ -83,6 +83,7 @@ fn round_signed<G: Signer>(
 ) -> Vec<(Option<String>, Sweep)> {
     let clock = FakeClock::at(at);
     let ports = herald_flows::Ports {
+        recorded: None,
         store,
         clock: &clock,
         signer,

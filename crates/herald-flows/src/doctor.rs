@@ -799,6 +799,28 @@ fn crowded(config: &Config, notes: &mut Vec<String>) {
     }
 }
 
+/// The room an activity entry of an event one route took takes in a
+/// sealed day record (ADR-0099).
+const ENTRY_ROOM: usize = 320;
+
+/// The activity record's day bound, where a record of the store holds
+/// fewer entries than it keeps: each past what the record holds is
+/// counted, not kept.
+fn active(config: &Config, notes: &mut Vec<String>) {
+    let (Some(record), Some(bounds)) = (config.store.most_record(), config.retention.activity)
+    else {
+        return;
+    };
+    let room = record / ENTRY_ROOM;
+    if bounds.most > room {
+        notes.push(format!(
+            "[store] activity keeps up to {} entries a day, and the {} store keeps at most {record} bytes in a record, room for about {room} entries; each entry past what a day's record holds is counted, not kept.",
+            bounds.most,
+            config.store.kind()
+        ));
+    }
+}
+
 /// The routes that take a tag that moves with no versions pattern.
 fn moving(config: &Config, notes: &mut Vec<String>) {
     for route in &config.routes {
@@ -839,6 +861,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     moving(config, &mut findings.notes);
     fitted(config, &mut findings.notes);
     crowded(config, &mut findings.notes);
+    active(config, &mut findings.notes);
     exposed(config, &mut findings.notes);
     unstated(config, &mut findings.notes);
     webhooked(config, &mut findings.notes);

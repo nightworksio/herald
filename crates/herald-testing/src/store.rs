@@ -53,6 +53,7 @@ struct FakeState {
         BTreeMap<herald_core::merging::GestureKey, Versioned<herald_core::merging::GestureRecord>>,
     left: BTreeMap<herald_core::merging::LeftKey, Versioned<herald_core::merging::LeftRecord>>,
     offers: BTreeMap<herald_core::OfferId, Versioned<herald_core::Offer>>,
+    activity: BTreeMap<String, Versioned<herald_core::ActivityDay>>,
 }
 
 /// A store in memory, keeping everything a store can keep.
@@ -841,6 +842,44 @@ impl Pulls for FakeStore {
     }
 }
 
+impl herald_ports::Activity for FakeStore {
+    async fn activity_day(
+        &self,
+        day: &str,
+    ) -> Result<Option<Versioned<herald_core::ActivityDay>>, StoreError> {
+        Ok(lock(&self.state).activity.get(day).cloned())
+    }
+
+    async fn put_activity_day(
+        &self,
+        day: &herald_core::ActivityDay,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        let mut state = lock(&self.state);
+        Ok(compare_and_set(
+            &mut state.activity,
+            day.day.clone(),
+            day,
+            expected,
+        ))
+    }
+
+    async fn activity_days(&self) -> Result<Vec<herald_core::ActivityDay>, StoreError> {
+        Ok(lock(&self.state)
+            .activity
+            .values()
+            .map(|day| day.value.clone())
+            .collect())
+    }
+
+    async fn expire_activity(&self, day: &str) -> Result<(), StoreError> {
+        lock(&self.state)
+            .activity
+            .retain(|kept, _| kept.as_str() >= day);
+        Ok(())
+    }
+}
+
 impl Keeper for FakeStore {
     fn holds(&self, _: Held) -> bool {
         true
@@ -876,6 +915,7 @@ mod tests {
         assert!(itself(store.pulls()));
         assert!(itself(store.recalls()));
         assert!(itself(store.actions()));
+        assert!(itself(store.activity()));
         assert!(itself(store.waiting()));
     }
 }

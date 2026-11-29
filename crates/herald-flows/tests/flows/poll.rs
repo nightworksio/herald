@@ -91,6 +91,7 @@ fn swept_within(
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store,
         clock: &clock,
         signer: &FakeSigner,

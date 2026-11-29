@@ -228,6 +228,11 @@ pub(crate) enum Reading {
     Orphans(Orphaning),
     #[command(flatten)]
     Set(Setting),
+    /// Show what herald did with each event, each press of a button that
+    /// acts and each inbound request it refused, newest first, from the
+    /// activity record the store keeps of each day (ADR-0099); never what an
+    /// event said. Exits 1 where a route stopped in the window.
+    Status(crate::status::Flags),
     /// Trust another herald by the keys you confirm, list and check those
     /// trusted, or stop trusting one.
     #[command(subcommand)]

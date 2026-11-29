@@ -49,6 +49,7 @@ mod published;
 mod publishing;
 mod readying;
 mod recall;
+mod recorded;
 mod report;
 mod reruns;
 mod room;
@@ -102,6 +103,7 @@ pub use preview::{
     preview_delivered_group, preview_group, preview_samples, wired,
 };
 pub use publishing::{Publishing, publish};
+pub use recorded::{Missed, Recorded};
 pub use report::{queue, report};
 pub use room::{Place, Room, Running};
 pub use round::{ROUND_SECRET, Round};

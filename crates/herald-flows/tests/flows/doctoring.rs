@@ -569,6 +569,7 @@ fn tried(configured: &Config, script: &Script) -> Vec<herald_flows::Announced> {
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let store = healthy();
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,

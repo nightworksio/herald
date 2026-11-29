@@ -356,6 +356,7 @@ fn shared(config: &herald_config::Config, store: &Failing, event: &herald_core::
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
     let ports = Ports {
+        recorded: None,
         store,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,

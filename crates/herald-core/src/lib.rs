@@ -5,6 +5,7 @@
 //! targets.
 
 mod activity;
+mod activity_record;
 mod address;
 mod announce;
 mod audit;
@@ -72,6 +73,10 @@ mod withdrawal;
 mod wording;
 
 pub use activity::{ACTIVITY_JSON, SIGNED, Signing, public_pem, signature_header, signing};
+pub use activity_record::{
+    ActivityBounds, ActivityDay, Halted, Happened, Happening, OUTCOMES, OnPull, PressAnswer,
+    Routed, Routing, RunKind, UNROUTED, Unadmitted,
+};
 pub use address::{Address, domain, path_of_names, socket_under, under_domain, web_url};
 pub use announce::{
     Announcement, Button, Title, announce, body_template, group_template, thread_template,

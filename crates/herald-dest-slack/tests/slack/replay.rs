@@ -661,6 +661,7 @@ fn a_destination_takes_one_credential_a_channel_is_named_by_its_id_and_slack_doe
         api: None,
         domain: None,
         team: None,
+        enterprise: None,
         interactions: None,
         read_back: None,
         pin_lookups: None,

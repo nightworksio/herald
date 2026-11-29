@@ -4,12 +4,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use herald_config::{Config, Uses};
-use herald_core::{Board, Printed, RouteId, status};
+use herald_core::{Board, Printed, RouteId, RunKind, status};
 use herald_flows::{
-    Admission, Budget, Connected, Handing, Housekept, Inbound, Job, Keys, Orphaned, Place, Ports,
-    Publishing, Requests, Room, Round, Running, Serving, Sessions, Stop, Swept, Taker, Worked,
-    answer, housekeep_announcing, orphans, orphans_cleared, poll, prepare, publish, queue, refusal,
-    report, unplaced, work,
+    Admission, Budget, Connected, Handing, Housekept, Inbound, Job, Keys, Missed, Orphaned, Place,
+    Ports, Publishing, Recorded, Requests, Room, Round, Running, Serving, Sessions, Stop, Swept,
+    Taker, Worked, answer, housekeep_announcing, orphans, orphans_cleared, poll, prepare, publish,
+    queue, refusal, report, unplaced, work,
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
 use herald_ports::{Base, Clock as _, Heard, Kept, Keyring, Scrubber, Sockets, Store, Timer};
@@ -51,6 +51,8 @@ pub struct Composed<'o, H: Host + 'o> {
     polling: AtomicBool,
     housekeeping: AtomicBool,
     run: String,
+    kind: Option<RunKind>,
+    missed: Missed,
 }
 
 /// Where a composed herald keeps its records.
@@ -59,6 +61,21 @@ enum Keeping {
     Stored(Hosting),
     /// In memory, for a run that keeps no record.
     Remembered,
+}
+
+impl Keeping {
+    /// The run that `uses` the config is kept as in the activity record:
+    /// none where it keeps no record (ADR-0099).
+    const fn run(&self, uses: Uses) -> Option<RunKind> {
+        match self {
+            Self::Stored(_) => Some(match uses {
+                Uses::Announces => RunKind::Announce,
+                Uses::Polls => RunKind::Poll,
+                Uses::Serves => RunKind::Server,
+            }),
+            Self::Remembered => None,
+        }
+    }
 }
 
 impl<'o, H: Host + 'o> Composed<'o, H>
@@ -146,6 +163,9 @@ where
             .map_err(|error| error.to_string())?
             .asking(ASKS_MODELS)
             .in_repository(host.var(GITHUB_REPOSITORY));
+        let kind = keeping.run(uses);
+        let missed = host.missed().unwrap_or_default();
+        let log = log.missing(missed.clone());
         let records = match keeping {
             Keeping::Stored(hosting) => {
                 let opener = Opener::new(
@@ -196,6 +216,8 @@ where
             polling: AtomicBool::new(false),
             housekeeping: AtomicBool::new(false),
             run,
+            kind,
+            missed,
         })
     }
 }
@@ -266,6 +288,19 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
         Started {
             from: self.made.load(Ordering::Relaxed),
             until: None,
+            kind: self.kind,
+        }
+    }
+
+    /// Where a scheduled round starting now counts its outbound requests
+    /// from, its activity entries kept as a round's where herald serves.
+    fn round_started(&self) -> Started {
+        Started {
+            kind: self.kind.map(|kind| match kind {
+                RunKind::Server => RunKind::Round,
+                kind => kind,
+            }),
+            ..self.started()
         }
     }
 
@@ -315,6 +350,7 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
                     .checked_add(after)
                     .unwrap_or(Timestamp::MAX)
             }),
+            kind: self.kind,
         };
         let worked = self.through(Admission::Once, started, Working(job)).await;
         drop(place);
@@ -376,7 +412,7 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
         let Some(_running) = Running::start(&self.polling) else {
             return Vec::new();
         };
-        self.through(Admission::Once, self.started(), Reporting)
+        self.through(Admission::Once, self.round_started(), Reporting)
             .await
     }
 
@@ -386,7 +422,8 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
         let Some(_running) = Running::start(&self.polling) else {
             return Vec::new();
         };
-        self.through(Admission::Once, self.started(), Polling).await
+        self.through(Admission::Once, self.round_started(), Polling)
+            .await
     }
 
     /// The static signed log `[federation.pages]` names written where it
@@ -486,6 +523,7 @@ pub type ServingOn<'a, H, S, K> = Serving<
 struct Started {
     from: usize,
     until: Option<Timestamp>,
+    kind: Option<RunKind>,
 }
 
 /// Work done through a composed herald: over its store, with the keys it
@@ -544,6 +582,10 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
                     spare: work.spare_requests,
                 }),
             },
+            recorded: self.started.kind.map(|run| Recorded {
+                run,
+                missed: &composed.missed,
+            }),
         };
         let keys = Keys {
             keyring,

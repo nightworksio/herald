@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use herald_config::{Level, LogFormat};
+use herald_flows::Missed;
 use herald_ports::{Clock, Heard, Scrubber};
 use jiff::Timestamp;
 
@@ -79,8 +80,9 @@ impl PartialEq<String> for Told {
 }
 
 /// How herald's log writes: the least grave line it writes, how it writes
-/// each, what scrubs each, the clock a JSON line takes its time from, and
-/// what hears what a run does for its `debug` lines.
+/// each, what scrubs each, the clock a JSON line takes its time from, what
+/// hears what a run does for its `debug` lines, and what hears an activity
+/// entry the run could not keep.
 #[derive(Clone)]
 pub struct Log {
     level: Level,
@@ -88,6 +90,7 @@ pub struct Log {
     scrubber: Scrubber,
     clock: Arc<dyn Clock + Send>,
     heard: Heard,
+    missed: Missed,
 }
 
 /// The log's clock, as what hears a run times each request by it.
@@ -151,6 +154,7 @@ impl Log {
             scrubber,
             heard: hearing(level, &clock),
             clock,
+            missed: Missed::default(),
         })
     }
 
@@ -175,6 +179,7 @@ impl Log {
             scrubber: config.scrubber(),
             heard: hearing(level, &clock),
             clock,
+            missed: Missed::default(),
         }
     }
 
@@ -195,6 +200,26 @@ impl Log {
     #[must_use]
     pub fn hearing(self, heard: Heard) -> Self {
         Self { heard, ..self }
+    }
+
+    /// The same log, an activity entry the run could not keep heard by
+    /// `missed` (ADR-0099).
+    #[must_use]
+    pub fn missing(self, missed: Missed) -> Self {
+        Self { missed, ..self }
+    }
+
+    /// What hears an activity entry the run could not keep.
+    #[must_use]
+    pub const fn missed(&self) -> &Missed {
+        &self.missed
+    }
+
+    /// The warning that an activity entry could not be kept, once each
+    /// time one could not since it was last asked (ADR-0099).
+    #[must_use]
+    pub fn unkept(&self) -> Option<Told> {
+        self.missed.taken().map(|why| crate::told::unkept(&why))
     }
 
     /// What hears what a run does for its `debug` lines: one that hears
@@ -262,6 +287,7 @@ impl Log {
     pub fn lines(&self, told: impl IntoIterator<Item = Told>) -> Vec<String> {
         self.crowded()
             .into_iter()
+            .chain(self.unkept())
             .chain(self.noted())
             .chain(told)
             .chain(self.stored())

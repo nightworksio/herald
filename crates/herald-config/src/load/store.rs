@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use herald_core::{Attempts, DestinationName, RecordKind, Retention, SourceName, TemplateName};
+use herald_core::{
+    ActivityBounds, Attempts, DestinationName, RecordKind, Retention, SourceName, TemplateName,
+};
 use herald_kinds::{Bound, ConfiguredStore, Destination, Remembers, Source, StoreKind};
 use herald_store_git_branch::GitBranchKind;
 use toml::Spanned;
@@ -13,7 +15,7 @@ use toml::de::{DeTable, DeValue};
 use super::route::Read;
 use super::templates::Written;
 use super::{Loader, Value, list};
-use crate::file::{Keep, RecordsFile};
+use crate::file::{ActivityFile, Keep, RecordsFile};
 
 impl Loader<'_> {
     pub(super) fn store(
@@ -48,6 +50,7 @@ impl Loader<'_> {
     fn records(&mut self, records: Value<'_>) -> Option<(Retention, Attempts)> {
         let file = self.typed::<RecordsFile>(records, "store")?;
         let defaults = Retention::default();
+        let activity = self.activity(&file);
         let deliveries = file.deliveries.map_or(defaults.deliveries, |kept| {
             if kept.get_ref().0 < Retention::LONGEST_RETRY {
                 self.error(
@@ -67,8 +70,52 @@ impl Loader<'_> {
             notes: file.notes.map_or(defaults.notes, Keep::kept),
             decisions: file.decisions.map_or(defaults.decisions, Keep::kept),
             pulls: file.pulls.map_or(defaults.pulls, Keep::kept),
+            activity,
         };
         Some((retention, file.attempts.unwrap_or_default()))
+    }
+
+    /// How much of what herald did `file` keeps, where it keeps any, each
+    /// within its bounds (ADR-0099).
+    fn activity(&mut self, file: &RecordsFile) -> Option<ActivityBounds> {
+        let kept = file
+            .keep_activity
+            .as_ref()
+            .map_or(ActivityBounds::KEPT, |kept| {
+                if kept.get_ref().0 > ActivityBounds::KEPT_ALLOWED {
+                    self.error(
+                        &kept.span(),
+                        "store.keep_activity",
+                        format!(
+                            "keep_activity is at most \"{}d\"; shorten it",
+                            ActivityBounds::KEPT_ALLOWED.as_hours() / 24
+                        ),
+                    );
+                }
+                kept.get_ref().0
+            });
+        let most = match file
+            .activity
+            .as_ref()
+            .map(|activity| (activity.span(), *activity.get_ref()))
+        {
+            Some((_, ActivityFile::Kept(false))) => return None,
+            None | Some((_, ActivityFile::Kept(true))) => ActivityBounds::MOST,
+            Some((span, ActivityFile::Bounded(bounded))) => {
+                if !(1..=ActivityBounds::MOST_ALLOWED).contains(&bounded.most) {
+                    self.error(
+                        &span,
+                        "store.activity.most",
+                        format!(
+                            "a day keeps from 1 to {} entries; give most within them",
+                            ActivityBounds::MOST_ALLOWED
+                        ),
+                    );
+                }
+                bounded.most
+            }
+        };
+        Some(ActivityBounds { most, kept })
     }
 
     /// Whether every route that reaches followers or subscribers has a store

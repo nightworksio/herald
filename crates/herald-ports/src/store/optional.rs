@@ -2,7 +2,7 @@
 //! records where the store keeps the kind, and [`Unkept`]'s refusal where it
 //! does not.
 
-use crate::{Actions, Decisions, Pulls, Recalls};
+use crate::{Actions, Activity, Decisions, Pulls, Recalls};
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{
     AdvisedReports, BaseKey, CodeownersKey, Decided, KeptBase, KeptCodeowners, KeptPull, PullKey,
@@ -609,6 +609,43 @@ impl<T: Actions> Actions for Option<&T> {
         match self {
             Some(kept) => kept.put_offer(offer, expected).await,
             None => Unkept.put_offer(offer, expected).await,
+        }
+    }
+}
+
+impl<T: Activity> Activity for Option<&T> {
+    async fn activity_day(
+        &self,
+        day: &str,
+    ) -> Result<Option<Versioned<herald_core::ActivityDay>>, StoreError> {
+        match self {
+            Some(kept) => kept.activity_day(day).await,
+            None => Unkept.activity_day(day).await,
+        }
+    }
+
+    async fn put_activity_day(
+        &self,
+        day: &herald_core::ActivityDay,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self {
+            Some(kept) => kept.put_activity_day(day, expected).await,
+            None => Unkept.put_activity_day(day, expected).await,
+        }
+    }
+
+    async fn activity_days(&self) -> Result<Vec<herald_core::ActivityDay>, StoreError> {
+        match self {
+            Some(kept) => kept.activity_days().await,
+            None => Unkept.activity_days().await,
+        }
+    }
+
+    async fn expire_activity(&self, day: &str) -> Result<(), StoreError> {
+        match self {
+            Some(kept) => kept.expire_activity(day).await,
+            None => Unkept.expire_activity(day).await,
         }
     }
 }

@@ -138,6 +138,7 @@ fn queued_as(text: &str, paths: &[&str], script: &Script, printed: Printed) -> B
     let store = healthy();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,
@@ -169,6 +170,7 @@ fn told_in(
     let (config, connected) = connected_as(text, paths, &script);
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store,
         clock: &clock,
         signer: &FakeSigner,
@@ -333,6 +335,7 @@ fn a_release_with_no_header_reads_no_milestone() {
     let store = healthy();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,
@@ -377,6 +380,7 @@ fn a_repository_the_view_does_not_hold_or_with_no_pull_request_of_the_release_is
     let store = healthy();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,
@@ -635,6 +639,7 @@ fn a_gitlab_owner_s_group_milestones_are_private_and_its_issues_kept_where_the_v
     let store = owned(&[("api", Visibility::Public), ("vault", Visibility::Private)]);
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,

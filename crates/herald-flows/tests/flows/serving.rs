@@ -99,6 +99,7 @@ pub(crate) struct World {
     now: std::cell::Cell<jiff::Timestamp>,
     sized: bool,
     stepping: bool,
+    pub(crate) missed: Option<herald_flows::Missed>,
 }
 
 type Served<'a> =
@@ -165,7 +166,14 @@ impl World {
             now: std::cell::Cell::new(at()),
             sized: false,
             stepping: false,
+            missed: None,
         }
+    }
+
+    /// It keeping what it did in the store's activity record.
+    pub(crate) fn recording(mut self) -> Self {
+        self.missed = Some(herald_flows::Missed::default());
+        self
     }
 
     /// It stepping the merge queues whose steps the server takes.
@@ -203,6 +211,10 @@ impl World {
         let clock = FakeClock::at(self.now.get());
         let signer = Signing(self.sized);
         let ports = Ports {
+            recorded: self.missed.as_ref().map(|missed| herald_flows::Recorded {
+                run: herald_core::RunKind::Server,
+                missed,
+            }),
             store: &self.store,
             clock: &clock,
             signer: &signer,
@@ -243,7 +255,7 @@ impl World {
         })
     }
 
-    fn work(&self, job: Job) -> Did {
+    pub(crate) fn work(&self, job: Job) -> Did {
         let worked = self.serving(|serving| pollster::block_on(work(serving, job, "server")));
         assert_eq!(worked.unreleased, None);
         worked.did
@@ -385,6 +397,7 @@ fn an_actor_whose_key_cannot_be_read_is_not_served() {
     let world = World::new(Script::default());
     let clock = FakeClock::at(at());
     let ports = Ports {
+        recorded: None,
         store: &world.store,
         clock: &clock,
         signer: &Keyless,
@@ -430,14 +443,18 @@ pub(crate) fn key() -> Key {
     Key::derive(&RouteId::new("followed"), event.identity())
 }
 
-fn signed(secret: &str, body: &[u8]) -> String {
+pub(crate) fn signed(secret: &str, body: &[u8]) -> String {
     format!(
         "sha256={}",
         herald_core::hex(&[format!("HmacSha256|{secret}|").as_bytes(), body].concat())
     )
 }
 
-fn hooked<'a>(source: &'a str, headers: &'a [(&'a str, &'a str)], body: &'a [u8]) -> Inbound<'a> {
+pub(crate) fn hooked<'a>(
+    source: &'a str,
+    headers: &'a [(&'a str, &'a str)],
+    body: &'a [u8],
+) -> Inbound<'a> {
     Inbound {
         method: "POST",
         path: source,

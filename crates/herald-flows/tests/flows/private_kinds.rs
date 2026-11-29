@@ -38,6 +38,7 @@ fn announced(config: &Config, event: &Event) -> Outcome {
     .unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,

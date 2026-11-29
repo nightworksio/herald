@@ -403,6 +403,7 @@ fn announced_from(
 ) -> Vec<herald_flows::Announced> {
     let connected = connected(config, script);
     let ports = Ports {
+        recorded: None,
         store,
         clock: &FakeClock::at(at()),
         signer: &FakeSigner,

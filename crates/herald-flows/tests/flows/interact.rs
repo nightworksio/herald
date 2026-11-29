@@ -201,6 +201,7 @@ impl World {
     fn ports<T>(&self, act: impl FnOnce(&Ports<'_, Failing, FakeClock, FakeSigner>) -> T) -> T {
         let clock = FakeClock::at(at());
         act(&Ports {
+            recorded: None,
             store: &self.store,
             clock: &clock,
             signer: &FakeSigner,

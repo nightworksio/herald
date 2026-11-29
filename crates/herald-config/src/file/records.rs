@@ -34,6 +34,17 @@ pub(crate) struct RecordsFile {
     /// "30d" where absent (ADR-0061).
     #[serde(rename = "keep_pulls")]
     pub(crate) pulls: Option<Keep>,
+    /// How long a day of what herald did is kept (ADR-0099); "14d" where
+    /// absent, at most "365d".
+    #[serde(rename = "keep_activity")]
+    #[schemars(with = "Option<Duration>")]
+    pub(crate) keep_activity: Option<Spanned<Duration>>,
+    /// Whether what herald did with each event, each press and each
+    /// inbound request it refused is kept (ADR-0099): `false` keeps none,
+    /// and `{ most = 2000 }` keeps at most that many entries a day, from 1
+    /// to 10000, counting the rest; kept, 2000 a day, where absent.
+    #[schemars(with = "Option<ActivityFile>")]
+    pub(crate) activity: Option<Spanned<ActivityFile>>,
     /// How many times a write that lost a race to an unrelated write is
     /// tried.
     pub(crate) attempts: Option<Attempts>,
@@ -41,14 +52,35 @@ pub(crate) struct RecordsFile {
 
 impl RecordsFile {
     /// Its keys, as the config spells them.
-    pub(crate) const KEYS: [&str; 6] = [
+    pub(crate) const KEYS: [&str; 8] = [
         "keep_deliveries",
         "keep_ledger",
         "keep_notes",
         "keep_decisions",
         "keep_pulls",
+        "keep_activity",
+        "activity",
         "attempts",
     ];
+}
+
+/// Whether what herald did is kept, and how many entries a day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub(crate) enum ActivityFile {
+    /// `false` keeps none; `true` keeps it as where absent.
+    Kept(bool),
+    /// Kept, at most this many entries a day.
+    Bounded(ActivityMost),
+}
+
+/// How many entries a day of what herald did keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ActivityMost {
+    /// The most entries a day keeps, from 1 to 10000, and no more than one
+    /// record of the store holds; the rest are counted.
+    pub(crate) most: usize,
 }
 
 /// How long a store keeps a kind of record: a length of time, or for ever.

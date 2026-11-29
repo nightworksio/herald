@@ -126,6 +126,7 @@ fn announced(config: &Config, store: &Failing, http: &ByPath) -> Vec<Announced> 
     let connected = prepared.connect(|_| Ok::<_, ()>(http.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store,
         clock: &clock,
         signer: &FakeSigner,
@@ -238,6 +239,7 @@ body = "{{{{ event.body }}}}"
     let connected = prepared.connect(|_| Ok::<_, ()>(http.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store,
         clock: &clock,
         signer: &FakeSigner,

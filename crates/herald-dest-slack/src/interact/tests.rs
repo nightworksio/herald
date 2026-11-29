@@ -199,6 +199,46 @@ fn a_press_of_a_button_that_acts_names_its_offer_post_workspace_and_presser() {
 }
 
 #[test]
+fn a_press_in_an_organization_the_destination_names_is_bound_to_it_and_its_installed_workspace() {
+    let offered = Offered {
+        verb: herald_core::Verb::Review,
+        id: herald_core::OfferId::drawn([3; herald_core::OFFER_BYTES]),
+    };
+    let workspace = |team: Option<&str>, value: &Value| match interacting("")
+        .in_enterprise(Some("E0123456789"), team)
+        .received(&destination(), payload(value).as_bytes())
+    {
+        Ok(Received::Pressed { pressed, .. }) => pressed.workspace,
+        other => panic!("{other:?}"),
+    };
+    let mut org_installed = offer_pressed(&offered.button());
+    org_installed["team"] = Value::Null;
+    org_installed["enterprise"] = json!({ "id": "E0123456789" });
+    org_installed["user"]["team_id"] = json!("E0123456789");
+    assert_eq!(
+        workspace(Some("T0123456789"), &org_installed),
+        Some("E0123456789/T0123456789".to_owned())
+    );
+    assert_eq!(workspace(None, &org_installed), None);
+    let mut workspace_installed = org_installed.clone();
+    workspace_installed["team"] = json!({ "id": "T0987654321" });
+    assert_eq!(
+        workspace(Some("T0123456789"), &workspace_installed),
+        Some("E0123456789/T0987654321".to_owned())
+    );
+    let mut unorganized = org_installed.clone();
+    unorganized["enterprise"] = Value::Null;
+    assert_eq!(workspace(Some("T0123456789"), &unorganized), None);
+    let mut blank = org_installed.clone();
+    blank["enterprise"]["id"] = json!("");
+    assert_eq!(workspace(Some("T0123456789"), &blank), None);
+    assert_eq!(
+        workspace(Some("T0123456789"), &offer_pressed(&offered.button())),
+        None
+    );
+}
+
+#[test]
 fn a_subscribe_button_press_toggles_and_other_presses_are_ignored() {
     let Ok(Received::Asked { asked, .. }) = received(&payload(&pressed(SUBSCRIBE))) else {
         panic!("a press is asked");

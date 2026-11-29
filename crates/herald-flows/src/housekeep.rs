@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use herald_config::Config;
 use herald_core::{DestinationName, Retention, Schedule, Sent, due};
 use herald_ports::{
-    Clock, Decisions, Deliveries, Http, Inboxes, Keyring, Ledger, Notes, Published, Pulls,
-    Schedules, Signer, Store,
+    Activity, Clock, Decisions, Deliveries, Http, Inboxes, Keyring, Ledger, Notes, Published,
+    Pulls, Schedules, Signer, Store,
 };
 use jiff::{SignedDuration, Timestamp};
 
@@ -193,6 +193,14 @@ async fn expire<S: Store>(
     }
     if let (Some(pulls), Some(kept)) = (store.pulls(), retention.pulls) {
         pulls.expire_pulls(before(kept)).await?;
+    }
+    if let Some(activity) = store.activity() {
+        let kept = retention
+            .activity
+            .map_or(herald_core::ActivityBounds::KEPT, |bounds| bounds.kept);
+        activity
+            .expire_activity(&herald_core::utc_day(before(kept)))
+            .await?;
     }
     Ok(())
 }

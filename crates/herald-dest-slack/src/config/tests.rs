@@ -520,4 +520,11 @@ fn a_press_is_taken_only_from_a_bot_with_interactions_in_its_named_team() {
         .workspace()
         .unwrap_err();
     assert!(silent.contains("interactions"), "{silent}");
+    let mut organized = bot_options;
+    organized["team"] = json!("T0123456789");
+    organized["enterprise"] = json!("E0123456789");
+    assert_eq!(
+        options(&organized).workspace(),
+        Ok("E0123456789/T0123456789".to_owned())
+    );
 }

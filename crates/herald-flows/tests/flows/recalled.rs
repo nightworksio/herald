@@ -375,6 +375,7 @@ fn a_recall_through_a_destination_that_no_longer_edits_is_skipped_and_kept() {
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = herald_testing::FakeClock::at(NOON);
     let ports = herald_flows::Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &herald_testing::FakeSigner,

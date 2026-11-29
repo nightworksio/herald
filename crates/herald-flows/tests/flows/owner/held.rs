@@ -143,6 +143,7 @@ fn swept_held(config: &Config, store: &Failing, script: &Script) -> Vec<Swept> {
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = herald_flows::Ports {
+        recorded: None,
         store,
         clock: &clock,
         signer: &FakeSigner,
@@ -235,6 +236,7 @@ fn a_member_s_event_saying_nothing_of_who_may_see_it_reaches_only_the_private_ro
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = herald_flows::Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,

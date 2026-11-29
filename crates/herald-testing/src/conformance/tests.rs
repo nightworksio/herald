@@ -9,6 +9,7 @@ use super::*;
 use crate::FakeStore;
 
 mod actions;
+mod activity;
 mod cursors;
 mod decisions;
 mod forgets;
@@ -166,6 +167,11 @@ enum Fault {
     OverwritesAnyOfferVersion,
     OverwritesAStaleOfferVersion,
     SharesOffersAcrossIds,
+    KeepsAnUnwrittenDay,
+    OverwritesAnyDayVersion,
+    ReadsTheFirstDay,
+    ListsNoEarlierDay,
+    ExpiresEveryDay,
 }
 
 struct Faulty {

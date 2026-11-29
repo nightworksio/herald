@@ -17,7 +17,7 @@ mod records;
 
 pub(crate) use apps::{AppFile, OidcFile};
 pub(crate) use federation::{FederationFile, PagesFile};
-pub(crate) use records::{Keep, RecordsFile};
+pub(crate) use records::{ActivityFile, Keep, RecordsFile};
 
 /// `[markers]`: the installation's marker key (ADR-0011).
 #[derive(Debug, Deserialize, JsonSchema)]

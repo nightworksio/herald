@@ -46,6 +46,7 @@ fn a_private_repository_s_plan_is_withheld_and_counted_unless_the_output_is_said
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,
@@ -270,6 +271,7 @@ fn a_private_repository_s_conflicts_flaky_check_runs_and_unread_line_name_it_now
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,
@@ -320,6 +322,7 @@ fn a_read_or_a_plan_that_fails_is_said_in_full_only_where_the_output_is_said_pri
     let clock = FakeClock::at(NOON);
     let said = |store: &crate::harness::Failing, answers: &[(&str, u16, &str)], printed| {
         let ports = Ports {
+            recorded: None,
             store,
             clock: &clock,
             signer: &FakeSigner,
@@ -370,6 +373,7 @@ fn a_pull_request_shown_in_several_areas_is_counted_and_planned_once() {
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,

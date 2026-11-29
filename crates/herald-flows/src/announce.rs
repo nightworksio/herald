@@ -25,6 +25,7 @@ mod feeding;
 use crate::acting::acting;
 use crate::budget::Budget;
 use crate::grouping::Grouped;
+use crate::recorded::Recorded;
 
 mod heard;
 mod latest;
@@ -54,6 +55,8 @@ pub struct Ports<'a, S, C, G> {
     pub signer: &'a G,
     /// What the run may still spend before its host stops it.
     pub budget: Budget<'a>,
+    /// The run its activity entries are kept as, where it keeps any.
+    pub recorded: Option<Recorded<'a>>,
 }
 
 /// What one route did with an event.
@@ -936,19 +939,17 @@ pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
     let mut announced = Vec::new();
     for (((route, _), _), outcome) in taking.into_iter().zip(outcomes) {
         let id = &route.config.route.id;
-        let outcome = match route.config.route.delivery.group {
-            _ if event.withdrawn() => outcome,
-            Some(_) => outcome,
-            None => {
-                kept_latest(
-                    ports.store,
-                    event,
-                    id,
-                    outcome,
-                    config.announce.latest_attempts,
-                )
-                .await
-            }
+        let outcome = if event.withdrawn() || route.config.route.delivery.group.is_some() {
+            outcome
+        } else {
+            kept_latest(
+                ports.store,
+                event,
+                id,
+                outcome,
+                config.announce.latest_attempts,
+            )
+            .await
         };
         let outcome = if within.advised.contains(id) {
             sealed(outcome)
@@ -960,6 +961,7 @@ pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
             outcome,
         });
     }
+    crate::recorded::announced(config, ports, (source, event, visibility), &announced).await;
     announced
 }
 

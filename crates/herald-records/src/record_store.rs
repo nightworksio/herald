@@ -843,6 +843,7 @@ impl<R: RecordBackend> Keeper for RecordStore<R> {
             | Held::Pulls
             | Held::Recalls
             | Held::Actions
+            | Held::Activity
             | Held::Pending
             | Held::Tokens
             | Held::Published => true,
@@ -897,6 +898,7 @@ impl<R: RecordBackend> Keyring for RecordStore<R> {
 }
 
 mod actions;
+mod activity;
 mod pulls;
 mod recalls;
 

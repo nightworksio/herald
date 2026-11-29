@@ -151,7 +151,7 @@ fn audited(config: &Config) -> impl Iterator<Item = &str> {
 /// # Errors
 ///
 /// It is none of these.
-fn since_when(since: &str, now: Timestamp) -> Result<Timestamp, String> {
+pub(crate) fn since_when(since: &str, now: Timestamp) -> Result<Timestamp, String> {
     since
         .parse::<Date>()
         .ok()

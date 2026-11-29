@@ -64,6 +64,37 @@ pub(super) async fn unkept<S: Store>(store: &S, checks: &mut Checks) {
     if store.actions().is_none() {
         actions(&store.actions(), checks).await;
     }
+    if store.activity().is_none() {
+        activity(&store.activity(), checks).await;
+    }
+}
+
+pub(super) async fn activity(store: &impl herald_ports::Activity, checks: &mut Checks) {
+    let day = herald_core::ActivityDay::default();
+    refused(
+        checks,
+        store.activity_day("2027-01-02").await,
+        Held::Activity,
+        "activity_day",
+    );
+    refused(
+        checks,
+        store.put_activity_day(&day, None).await,
+        Held::Activity,
+        "put_activity_day",
+    );
+    refused(
+        checks,
+        store.activity_days().await,
+        Held::Activity,
+        "activity_days",
+    );
+    refused(
+        checks,
+        store.expire_activity("2027-01-02").await,
+        Held::Activity,
+        "expire_activity",
+    );
 }
 
 pub(super) async fn recalls(store: &impl Recalls, checks: &mut Checks) {

@@ -25,6 +25,15 @@ const fn standing(remembered: &Remembered) -> Level {
     }
 }
 
+/// The warning that an entry of what a run did could not be kept in the
+/// activity record, for `why` (ADR-0099).
+#[must_use]
+pub fn unkept(why: &str) -> Told {
+    Told::warn(format!(
+        "herald could not keep what this run did in its activity record, so herald status does not show it: {why}"
+    ))
+}
+
 /// What a run read of `config`, as counts and the store's kind alone, so
 /// nothing a private repository holds is named.
 #[must_use]

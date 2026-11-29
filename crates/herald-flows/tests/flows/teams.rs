@@ -256,6 +256,7 @@ impl Bot {
     ) -> T {
         let clock = FakeClock::at(self.now.get());
         let ports = Ports {
+            recorded: None,
             store: &self.store,
             clock: &clock,
             signer: &FakeSigner,

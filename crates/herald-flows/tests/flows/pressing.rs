@@ -130,6 +130,7 @@ fn announced_by<G: Signer>(
         pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
+        recorded: None,
         store,
         clock: &FakeClock::at(NOON),
         signer,
@@ -296,6 +297,7 @@ fn pressing(store: &Failing, people: &str, pressed: &Pressed, at: jiff::Timestam
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
     let ports = Ports {
+        recorded: None,
         store,
         clock: &FakeClock::at(at),
         signer: &FakeSigner,
@@ -404,5 +406,92 @@ fn a_press_whose_offer_cannot_be_read_is_answered_as_unavailable_with_why_for_th
             .as_deref()
             .is_some_and(|trouble| trouble.starts_with("its offer could not be read: ")),
         "{answer:?}"
+    );
+}
+
+/// What `pressed`, pressed by a person `people` names, is kept as in the
+/// activity record.
+fn pressed_entry(store: &Failing, people: &str, pressed: &Pressed) -> herald_core::Happening {
+    let config = config(people);
+    let prepared =
+        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Serves)).unwrap();
+    let connected = prepared
+        .connect(|_| Ok::<_, ()>(Script::default()))
+        .unwrap();
+    let missed = herald_flows::Missed::default();
+    let ports = Ports {
+        store,
+        clock: &FakeClock::at(NOON),
+        signer: &FakeSigner,
+        budget: herald_flows::Budget::UNBOUNDED,
+        recorded: Some(herald_flows::Recorded {
+            run: herald_core::RunKind::Server,
+            missed: &missed,
+        }),
+    };
+    pollster::block_on(press(&config, &connected, &ports, pressed));
+    let mut days = pollster::block_on(herald_ports::Activity::activity_days(&store.inner)).unwrap();
+    let day = days.pop().unwrap();
+    assert_eq!(
+        day.entries.last().unwrap().run,
+        herald_core::RunKind::Server
+    );
+    day.entries.last().unwrap().did.clone()
+}
+
+#[test]
+fn each_press_is_kept_with_the_pull_request_and_how_it_was_answered() {
+    use herald_core::{Happening, OnPull, PressAnswer, Verb};
+    let (store, pressed) = offer_held();
+    let pull = OnPull {
+        host: "github.com".to_owned(),
+        repository: "acme/widget".to_owned(),
+        number: 7,
+        head: Some("abc123".to_owned()),
+    };
+    let entry = |login: Option<&str>, pull: Option<OnPull>, answer| Happening::Press {
+        destination: "team".to_owned(),
+        workspace: Some(TEAM.to_owned()),
+        chat: ADA.to_owned(),
+        verb: Verb::Review,
+        login: login.map(str::to_owned),
+        pull,
+        answer,
+    };
+    assert_eq!(
+        pressed_entry(&store, PEOPLE, &pressed),
+        entry(Some("ada"), Some(pull.clone()), PressAnswer::Given)
+    );
+    assert_eq!(
+        pressed_entry(&store, "", &pressed),
+        entry(None, Some(pull.clone()), PressAnswer::Unpeopled)
+    );
+    let moved = Pressed {
+        message: "1793448000.000200".to_owned(),
+        ..pressed.clone()
+    };
+    assert_eq!(
+        pressed_entry(&store, PEOPLE, &moved),
+        entry(None, Some(pull), PressAnswer::Post)
+    );
+    let unknown = Pressed {
+        offered: Offered {
+            id: herald_core::OfferId::drawn([9; herald_core::OFFER_BYTES]),
+            ..pressed.offered.clone()
+        },
+        ..pressed.clone()
+    };
+    assert_eq!(
+        pressed_entry(&store, PEOPLE, &unknown),
+        entry(None, None, PressAnswer::Unknown)
+    );
+    let unreadable = Failing {
+        fault: Fault::ReadsActions,
+        inner: store.inner,
+        ..healthy()
+    };
+    assert_eq!(
+        pressed_entry(&unreadable, PEOPLE, &pressed),
+        entry(None, None, PressAnswer::Unavailable)
     );
 }

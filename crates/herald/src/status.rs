@@ -1,0 +1,400 @@
+//! `herald status`: what herald did with each event, each press and each
+//! inbound request it refused, newest first, read from the activity record
+//! the store keeps of each UTC day; a private repository's rows withheld
+//! and counted unless the output is said private (ADR-0099, ADR-0069).
+
+use std::collections::BTreeMap;
+use std::io::Write;
+
+use herald_compose::{Host, Hosting, ServingOn, Through};
+use herald_config::{Config, Uses};
+use herald_core::{
+    ActivityDay, Happened, Happening, OUTCOMES, Printed, Routed, Routing, UNROUTED, escaped,
+    utc_day,
+};
+use herald_environment::SystemClock;
+use herald_ports::{Activity as _, Clock as _, Keyring, Store};
+use jiff::Timestamp;
+use serde::Serialize;
+
+use super::cli::Shown;
+use super::output::say;
+use super::peers::since_when;
+use super::stores::composed;
+use super::{Connect, DONE, STOPPED, place};
+
+/// The variable naming the file a GitHub Actions job's summary is
+/// appended to.
+const STEP_SUMMARY: &str = "GITHUB_STEP_SUMMARY";
+
+/// The flags `herald status` takes.
+#[derive(Debug, clap::Args)]
+pub(crate) struct Flags {
+    /// Only what happened since this day, as YYYY-MM-DD, this time, in
+    /// RFC 3339, or this long ago, such as "7d".
+    #[arg(long)]
+    pub(crate) since: Option<String>,
+    /// Only what this route did, as `[routes.<id>]` names it.
+    #[arg(long)]
+    pub(crate) route: Option<String>,
+    /// Only the events of this source, as `[sources.<name>]` names it.
+    #[arg(long)]
+    pub(crate) source: Option<String>,
+    /// Only what came to this outcome: sent, already, unedited, skipped,
+    /// gathered, held, sealed, stopped or unrouted for an event; given,
+    /// unknown, destination, workspace, post, expired, unpeopled or
+    /// unavailable for a press; unverified or replay for a request.
+    #[arg(long)]
+    pub(crate) outcome: Option<String>,
+    /// How it is printed.
+    #[arg(long, value_enum, default_value_t = Shown::Text)]
+    pub(crate) format: Shown,
+    /// Say this output is private, so the entries of private and
+    /// internal repositories and every press are printed; without it
+    /// they are withheld and counted, unless `[cli] private` says so. A
+    /// CI job's log may be public.
+    #[arg(long)]
+    pub(crate) private: bool,
+    /// Append the public entries to the job's summary,
+    /// `$GITHUB_STEP_SUMMARY`, as a table, the private ones counted.
+    #[arg(long)]
+    pub(crate) summary: bool,
+}
+
+/// What `herald status` is asked.
+pub(crate) struct Asked<'a> {
+    /// Only what happened since this day, time or length of time ago.
+    pub(crate) since: Option<&'a str>,
+    /// Only what this route did.
+    pub(crate) route: Option<&'a str>,
+    /// Only the events of this source.
+    pub(crate) source: Option<&'a str>,
+    /// Only what came to this outcome.
+    pub(crate) outcome: Option<&'a str>,
+    /// How it is printed.
+    pub(crate) format: Shown,
+    /// How private the output is.
+    pub(crate) printed: Printed,
+    /// Whether the public rows are written to the job's summary as well.
+    pub(crate) summary: bool,
+}
+
+/// The entries the activity record holds in the window asked for, newest
+/// first, narrowed to the routes and outcomes asked for.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Window {
+    /// The entries.
+    pub(crate) entries: Vec<Happened>,
+    /// How many more entries the days it reaches counted but did not keep.
+    pub(crate) uncounted: u64,
+}
+
+/// What a window prints: its entries the output may show, and how many
+/// it withholds as private.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct Listed<'w> {
+    /// The entries shown.
+    pub(crate) entries: Vec<&'w Happened>,
+    /// How many were withheld.
+    pub(crate) withheld: usize,
+    /// How many more its days counted but did not keep.
+    pub(crate) uncounted: u64,
+}
+
+impl Window {
+    /// The entries of `days` that `asked` names since `since`.
+    pub(crate) fn of(days: &[ActivityDay], asked: &Asked<'_>, since: Option<Timestamp>) -> Self {
+        let days: Vec<&ActivityDay> = days
+            .iter()
+            .filter(|day| since.is_none_or(|since| day.day >= utc_day(since)))
+            .collect();
+        let mut entries: Vec<Happened> = days
+            .iter()
+            .flat_map(|day| &day.entries)
+            .filter(|entry| since.is_none_or(|since| entry.at >= since))
+            .filter_map(|entry| narrowed(entry, asked))
+            .collect();
+        entries.sort_by_key(|entry| std::cmp::Reverse(entry.at));
+        Self {
+            entries,
+            uncounted: days.iter().map(|day| day.more).sum(),
+        }
+    }
+
+    /// Whether a route stopped part-way in it.
+    pub(crate) fn stopped(&self) -> bool {
+        self.entries.iter().any(Happened::stopped)
+    }
+
+    /// What it prints where its output is as private as `printed` says.
+    pub(crate) fn listed(&self, printed: Printed) -> Listed<'_> {
+        let shows = |entry: &&Happened| entry.public() || printed != Printed::Withheld;
+        let entries: Vec<&Happened> = self.entries.iter().filter(shows).collect();
+        Listed {
+            withheld: self.entries.len() - entries.len(),
+            entries,
+            uncounted: self.uncounted,
+        }
+    }
+}
+
+/// The entries `flags` name, as [`status`] prints them: a private
+/// repository's printed where `--private` or the config's `[cli] private`
+/// says so.
+///
+/// # Errors
+///
+/// As [`status`].
+pub(crate) async fn flagged(
+    config: &Config,
+    reach: (&BTreeMap<String, String>, Connect<'_>),
+    flags: &Flags,
+    out: &mut dyn Write,
+) -> Result<u8, String> {
+    let asked = Asked {
+        since: flags.since.as_deref(),
+        route: flags.route.as_deref(),
+        source: flags.source.as_deref(),
+        outcome: flags.outcome.as_deref(),
+        format: flags.format,
+        printed: Printed::of(flags.private, config.cli.private),
+        summary: flags.summary,
+    };
+    status(config, reach, &asked, out).await
+}
+
+/// The entries `asked` names, read from the store `vars` names through
+/// `connect`, printed to `out` newest first: exit 1 where a route stopped
+/// in the window.
+///
+/// # Errors
+///
+/// Its `since` is no day, time or length of time, the record is off, the
+/// store keeps none or cannot be read, or the job's summary cannot be
+/// written.
+pub(crate) async fn status(
+    config: &Config,
+    (vars, connect): (&BTreeMap<String, String>, Connect<'_>),
+    asked: &Asked<'_>,
+    out: &mut dyn Write,
+) -> Result<u8, String> {
+    if config.retention.activity.is_none() {
+        return Err(OFF.to_owned());
+    }
+    if asked
+        .outcome
+        .is_some_and(|outcome| !OUTCOMES.contains(&outcome))
+    {
+        return Err(format!(
+            "--outcome names no outcome; give one of {}",
+            OUTCOMES.join(", ")
+        ));
+    }
+    let since = asked
+        .since
+        .map(|since| since_when(since, SystemClock.now()))
+        .transpose()?;
+    let summary = asked
+        .summary
+        .then(|| {
+            vars.get(STEP_SUMMARY)
+                .filter(|path| !path.is_empty())
+                .ok_or_else(|| format!("--summary writes to ${STEP_SUMMARY}, which is not set"))
+        })
+        .transpose()?;
+    let composed = composed(
+        config,
+        vars,
+        connect,
+        Hosting::Actions,
+        Uses::Polls,
+        place(vars),
+    )
+    .await?;
+    let window = Window::of(&composed.run(Days).await?, asked, since);
+    let listed = window.listed(asked.printed);
+    match asked.format {
+        Shown::Json => say(out, &serde_json::to_string(&listed).unwrap_or_default()),
+        Shown::Text => {
+            for line in listed.entries.iter().flat_map(|entry| lines(entry)) {
+                say(out, &line);
+            }
+            for line in counted(&listed) {
+                say(out, &line);
+            }
+        }
+    }
+    if let Some(path) = summary {
+        std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(path)
+            .and_then(|mut file| file.write_all(summarised(&window).as_bytes()))
+            .map_err(|error| format!("the job's summary could not be written: {error}"))?;
+    }
+    Ok(if window.stopped() { STOPPED } else { DONE })
+}
+
+/// Why `herald status` reads nothing where the record is off.
+const OFF: &str = "herald keeps no activity record: [store] activity is false; set it to true, or remove it, to keep one";
+
+/// `entry` as `asked` narrows it: an event of the source asked for, its
+/// routes those asked for that came to the outcome asked for; none where
+/// nothing of it is asked for.
+fn narrowed(entry: &Happened, asked: &Asked<'_>) -> Option<Happened> {
+    let outcome = |name: &str| asked.outcome.is_none_or(|asked| asked == name);
+    let Happening::Event { source, routes, .. } = &entry.did else {
+        let unasked = asked.route.is_none() && asked.source.is_none();
+        return (unasked && entry.outcomes().into_iter().any(outcome)).then(|| entry.clone());
+    };
+    if asked.source.is_some_and(|asked| asked != source) {
+        return None;
+    }
+    let unrouted = routes.is_empty() && asked.route.is_none() && outcome(UNROUTED);
+    let taken: Vec<Routed> = routes
+        .iter()
+        .filter(|routed| asked.route.is_none_or(|asked| asked == routed.route))
+        .filter(|routed| outcome(routed.outcome.name()))
+        .cloned()
+        .collect();
+    if !unrouted && taken.is_empty() {
+        return None;
+    }
+    let mut narrowed = entry.clone();
+    if let Happening::Event { routes, .. } = &mut narrowed.did {
+        *routes = taken;
+    }
+    Some(narrowed)
+}
+
+/// `entry` as lines: one for each route of an event, or one for an event
+/// no route took, a press or a refused request.
+pub(crate) fn lines(entry: &Happened) -> Vec<String> {
+    let head = format!("{} {}", entry.at, entry.run.name());
+    match &entry.did {
+        Happening::Event {
+            source,
+            identity,
+            kind,
+            project,
+            routes,
+            ..
+        } => {
+            let event = format!("{head} {source} {kind} {identity} of {project}");
+            if routes.is_empty() {
+                return vec![format!("{event}: {UNROUTED}")];
+            }
+            routes
+                .iter()
+                .map(|routed| format!("{event}: {} {}", routed.route, routing(routed)))
+                .collect()
+        }
+        Happening::Press {
+            destination,
+            chat,
+            verb,
+            pull,
+            answer,
+            ..
+        } => {
+            let on = pull.as_ref().map_or_else(String::new, |pull| {
+                format!(" of {}/{}#{}", pull.host, pull.repository, pull.number)
+            });
+            vec![format!(
+                "{head} {} pressed on {destination} by {chat}{on}: {}",
+                verb.name(),
+                answer.name()
+            )]
+        }
+        Happening::Refused { to, why } => {
+            vec![format!("{head} a request to {to} refused: {}", why.name())]
+        }
+    }
+}
+
+/// What a route did, in words.
+fn routing(routed: &Routed) -> String {
+    let said = match &routed.outcome {
+        Routing::Skipped { why } => format!("skipped: {why}"),
+        Routing::Gathered { due } => format!("gathered, due {due}"),
+        Routing::Held { until } => format!("held until {until}"),
+        Routing::Sealed { stopped: true } => "sealed, stopped".to_owned(),
+        Routing::Stopped { reason } => format!("stopped: {}", reason.name()),
+        outcome => outcome.name().to_owned(),
+    };
+    match routed.steps {
+        0 => said,
+        steps => format!("{said} ({steps} landed)"),
+    }
+}
+
+/// The lines that count what `listed` does not show.
+fn counted(listed: &Listed<'_>) -> Vec<String> {
+    let withheld = (listed.withheld > 0).then(|| {
+        format!(
+            "{} private entries were withheld; --private, or [cli] private, prints them.",
+            listed.withheld
+        )
+    });
+    let uncounted = (listed.uncounted > 0).then(|| {
+        format!(
+            "{} more entries were counted on busy days but not kept.",
+            listed.uncounted
+        )
+    });
+    withheld.into_iter().chain(uncounted).collect()
+}
+
+/// The public entries of `window` as a job's summary, the private ones
+/// counted: a summary is shown to whoever reads the job.
+pub(crate) fn summarised(window: &Window) -> String {
+    let listed = window.listed(Printed::Withheld);
+    let rows: Vec<String> = listed
+        .entries
+        .iter()
+        .flat_map(|entry| lines(entry))
+        .map(|line| format!("| {} |\n", escaped(&line.replace(['\r', '\n'], " "))))
+        .collect();
+    let mut summary = String::from("## herald status\n\n");
+    if rows.is_empty() {
+        summary.push_str("Nothing public happened in the window.\n");
+    } else {
+        summary.push_str("| What herald did |\n| --- |\n");
+        summary.extend(rows);
+    }
+    let withheld = (listed.withheld > 0).then(|| {
+        format!(
+            "\n{} private entries are not shown here.\n",
+            listed.withheld
+        )
+    });
+    summary.extend(withheld);
+    summary
+}
+
+/// Every day the store's activity record keeps.
+struct Days;
+
+impl<H: Host> Through<H> for Days {
+    type Done = Result<Vec<ActivityDay>, String>;
+
+    async fn through<S: Store, K: Keyring>(
+        self,
+        serving: &ServingOn<'_, H, S, K>,
+        _: &str,
+    ) -> Self::Done {
+        let Some(activity) = serving.ports.store.activity() else {
+            return Err(format!(
+                "the {} store keeps no activity record; choose a store that keeps records",
+                serving.config.store.kind()
+            ));
+        };
+        activity
+            .activity_days()
+            .await
+            .map_err(|error| error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests;

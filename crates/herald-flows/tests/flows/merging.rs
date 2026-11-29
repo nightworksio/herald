@@ -42,6 +42,7 @@ fn read(name: Option<&str>) -> Read {
     let clock = FakeClock::at(NOON);
     let store = healthy();
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,
@@ -109,6 +110,7 @@ fn branches(script: &Script, asked: &[(&str, Printed)]) -> Vec<Said> {
     let clock = FakeClock::at(NOON);
     let store = healthy();
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,
@@ -205,6 +207,7 @@ fn a_queue_whose_source_s_installation_token_is_not_minted_has_its_branch_unread
     let clock = FakeClock::at(NOON);
     let store = healthy();
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,

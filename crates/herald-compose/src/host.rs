@@ -84,6 +84,13 @@ pub trait Host: Sync {
         None
     }
 
+    /// What hears an activity entry its runs could not keep, where it
+    /// keeps one beside herald's composition, so its own output says so;
+    /// herald composed on it keeps its own where it keeps none (ADR-0099).
+    fn missed(&self) -> Option<herald_flows::Missed> {
+        None
+    }
+
     /// The model it runs beside herald through `binding` (ADR-0059).
     ///
     /// # Errors

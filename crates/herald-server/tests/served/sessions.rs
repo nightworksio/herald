@@ -245,6 +245,7 @@ impl World {
     async fn served(&self, jobs: usize, done: impl Fn(&str) -> bool) -> Vec<String> {
         let clock = FakeClock::at("2027-01-15T08:00:00Z".parse().unwrap());
         let ports = Ports {
+            recorded: None,
             store: &self.store,
             clock: &clock,
             signer: &FakeSigner,

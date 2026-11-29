@@ -14,6 +14,7 @@ use herald_ports::{
 use jiff::Timestamp;
 
 mod actions;
+mod activity;
 mod kv;
 mod members;
 mod pending;
@@ -101,6 +102,11 @@ pub async fn store_conformance<S: Store>(store: &S) -> Result<(), Failure> {
         actions::gestures(kept, &mut checks).await?;
         actions::lefts(kept, &mut checks).await?;
         actions::offers(kept, &mut checks).await?;
+        checks.done()?;
+    }
+    if let Some(kept) = store.activity() {
+        let mut checks = Checks::default();
+        activity::days(kept, &mut checks).await?;
         checks.done()?;
     }
     if let Some(kept) = store.waiting() {

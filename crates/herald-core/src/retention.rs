@@ -1,5 +1,7 @@
 use jiff::SignedDuration;
 
+use crate::ActivityBounds;
+
 /// How long a store keeps what herald records before housekeeping forgets
 /// it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +21,9 @@ pub struct Retention {
     /// How long a pull request is kept after it closed; for ever where
     /// `None` (ADR-0061).
     pub pulls: Option<SignedDuration>,
+    /// How much of what herald did is kept, where it is kept at all
+    /// (ADR-0099).
+    pub activity: Option<ActivityBounds>,
 }
 
 impl Retention {
@@ -44,6 +49,7 @@ impl Default for Retention {
             notes: None,
             decisions: Some(Self::DECISIONS),
             pulls: Some(Self::PULLS),
+            activity: Some(ActivityBounds::default()),
         }
     }
 }
@@ -69,6 +75,10 @@ mod tests {
                 notes: None,
                 decisions: Some(Retention::DECISIONS),
                 pulls: Some(Retention::PULLS),
+                activity: Some(ActivityBounds {
+                    most: 2000,
+                    kept: SignedDuration::from_hours(14 * 24),
+                }),
             }
         );
     }

@@ -620,6 +620,42 @@ fn a_group_on_the_markers_store_is_a_gap_and_one_its_records_crowd_is_noted() {
 }
 
 #[test]
+fn an_activity_record_a_store_s_records_hold_less_of_is_noted() {
+    let active = |store: &'static str, most: Option<usize>| -> Vec<String> {
+        let mut config = on(store, "");
+        if let Some(most) = most {
+            config.retention.activity = Some(herald_core::ActivityBounds {
+                most,
+                ..herald_core::ActivityBounds::default()
+            });
+        }
+        doctored(&config, &layer(&[store]))
+            .notes
+            .into_iter()
+            .filter(|note| note.starts_with("[store] activity"))
+            .collect()
+    };
+    assert_eq!(
+        active("deno-kv", None),
+        [
+            "[store] activity keeps up to 2000 entries a day, and the deno-kv store keeps at most 65536 bytes in a record, room for about 204 entries; each entry past what a day's record holds is counted, not kept."
+        ]
+    );
+    assert_eq!(active("deno-kv", Some(204)), Vec::<String>::new());
+    assert_eq!(active("deno-kv", Some(205)).len(), 1);
+    assert_eq!(active("git-branch", None), Vec::<String>::new());
+    assert_eq!(active("sqlite", Some(10_000)), Vec::<String>::new());
+    let mut off = on("deno-kv", "");
+    off.retention.activity = None;
+    assert!(
+        !doctored(&off, &layer(&["deno-kv"]))
+            .notes
+            .iter()
+            .any(|note| note.starts_with("[store] activity"))
+    );
+}
+
+#[test]
 fn a_route_that_withdraws_on_the_markers_store_is_a_gap_and_one_that_cannot_delete_is_noted() {
     let mut marked = crate::withdraw::withdrawing("delete", "");
     marked.store = on("markers", "").store;

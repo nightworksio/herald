@@ -233,6 +233,31 @@ impl crate::Recalls for Refusing {
     }
 }
 
+impl crate::Activity for Refusing {
+    async fn activity_day(
+        &self,
+        _: &str,
+    ) -> Result<Option<Versioned<herald_core::ActivityDay>>, StoreError> {
+        Err(refused("activity_day"))
+    }
+
+    async fn put_activity_day(
+        &self,
+        _: &herald_core::ActivityDay,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        Err(refused("put_activity_day"))
+    }
+
+    async fn activity_days(&self) -> Result<Vec<herald_core::ActivityDay>, StoreError> {
+        Err(refused("activity_days"))
+    }
+
+    async fn expire_activity(&self, _: &str) -> Result<(), StoreError> {
+        Err(refused("expire_activity"))
+    }
+}
+
 impl crate::Actions for Refusing {
     async fn action(
         &self,
@@ -539,7 +564,7 @@ fn an_erased_store_holds_and_skips_what_the_store_it_erases_does() {
         let erased = Erased(&store as &dyn DynStore);
         assert_eq!(
             Held::ALL.map(|held| Keeper::holds(&erased, held)),
-            [holding; 17]
+            [holding; 18]
         );
         assert_eq!(Keeper::skipped(&erased), ["corrupt.json"]);
         assert_eq!(Keeper::writes_one_at_a_time(&erased), holding);
@@ -933,3 +958,23 @@ fn every_answer_of_an_erased_store_on_held_events_is_the_store_s_own() {
 }
 
 mod handed;
+
+#[test]
+fn every_answer_of_an_erased_store_on_activity_is_the_store_s_own() {
+    let store = Refusing { holding: true };
+    let erased = Erased(&store as &dyn DynStore);
+    let day = herald_core::ActivityDay::default();
+    let refusals = [
+        answered(crate::Activity::activity_day(&erased, "2026-11-29")),
+        answered(crate::Activity::put_activity_day(&erased, &day, None)),
+        answered(crate::Activity::activity_days(&erased)),
+        answered(crate::Activity::expire_activity(&erased, "2026-11-29")),
+    ];
+    let by = [
+        "activity_day",
+        "put_activity_day",
+        "activity_days",
+        "expire_activity",
+    ];
+    assert_eq!(refusals, by.map(|by| Some(refused(by))));
+}

@@ -3,8 +3,9 @@
 //! leaves.
 
 use herald_core::{media, status};
-use herald_ports::{Store, StoreError};
+use herald_ports::{Clock, Store, StoreError};
 
+use super::Serving;
 use super::jobs::Job;
 use crate::verification::{Rejected, Verified, released};
 
@@ -128,8 +129,20 @@ pub(crate) fn unmethodical() -> Answered {
     )
 }
 
+/// The reply to a request sent to `to` that `rejected` keeps from its
+/// parser, kept in the activity record where it is refused for its
+/// signature or as a replay (ADR-0099).
+pub(crate) async fn refused<S: Store, C: Clock, G, V, H, P, K>(
+    serving: &Serving<'_, S, C, G, V, H, P, K>,
+    to: &str,
+    rejected: &Rejected,
+) -> Answered {
+    crate::recorded::refused(serving.config, serving.ports, to, rejected).await;
+    rejection(rejected)
+}
+
 /// The reply to a request `rejected` keeps from its parser.
-pub(crate) fn rejection(rejected: &Rejected) -> Answered {
+fn rejection(rejected: &Rejected) -> Answered {
     let status = match rejected {
         Rejected::Replayed => status::CONFLICT,
         Rejected::Unadmitted { .. } | Rejected::Unkept { .. } => status::UNAVAILABLE,

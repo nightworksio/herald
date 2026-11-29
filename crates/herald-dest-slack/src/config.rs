@@ -9,7 +9,7 @@ use herald_kinds::{
 use herald_ports::{Boxed, DynSecrets, Request, Response, Secret, SecretError};
 
 use crate::held::Socketed;
-use crate::interact::{self, Interacting, Received, SECTION, accepted};
+use crate::interact::{self, Interacting, Received, SECTION, accepted, workspace};
 use crate::interactions::{Interactions, Via};
 use crate::options::{DestinationOptions, RouteOptions};
 use crate::setup::Setting;
@@ -84,10 +84,11 @@ impl DestinationConfig for DestinationOptions {
                     .to_owned(),
             );
         }
-        self.team.clone().ok_or_else(|| {
+        let team = self.team.as_deref().ok_or_else(|| {
             "a press is taken only from the destination's own workspace; give team, its id, such as \"T0123456789\""
                 .to_owned()
-        })
+        })?;
+        Ok(workspace(self.enterprise.as_deref(), team))
     }
 
     fn session_domains(&self) -> Vec<&str> {
@@ -172,7 +173,8 @@ impl DestinationConfig for DestinationOptions {
             Ok(Some(Interacted::new(
                 Interacting::new(interactions.clone(), self.api.as_deref())
                     .on(self.domain.unwrap_or_default())
-                    .keyed(signing, app),
+                    .keyed(signing, app)
+                    .in_enterprise(self.enterprise.as_deref(), self.team.as_deref()),
             )))
         })
     }
