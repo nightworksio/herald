@@ -423,12 +423,13 @@ impl<H: Host> Through<H> for Days {
         serving: &ServingOn<'_, H, S, K>,
         _: &str,
     ) -> Self::Done {
-        let Some(activity) = serving.ports.store.activity() else {
-            return Err(format!(
+        let unkept = || {
+            format!(
                 "the {} store keeps no activity record; choose a store that keeps records",
                 serving.config.store.kind()
-            ));
+            )
         };
+        let activity = serving.ports.store.activity().ok_or_else(unkept)?;
         activity
             .activity_days()
             .await

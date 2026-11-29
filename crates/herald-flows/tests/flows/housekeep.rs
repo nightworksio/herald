@@ -637,6 +637,15 @@ fn a_store_keeping_no_audit_is_housekept_all_the_same() {
 }
 
 #[test]
+fn a_store_keeping_no_activity_is_housekept_all_the_same() {
+    let store = Failing {
+        fault: Fault::KeepsNoActivity,
+        ..healthy()
+    };
+    assert!(kept_for(&store, &Script::default(), &Retention::default()).is_ok());
+}
+
+#[test]
 fn housekeeping_forgets_each_day_of_activity_longer_ago_than_keep_activity() {
     use herald_ports::Activity as _;
     let store = healthy();
