@@ -117,6 +117,7 @@ fn a_public_route_is_shown_the_load_of_the_public_rows_alone() {
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,
@@ -182,6 +183,7 @@ fn swept(
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,
@@ -293,6 +295,7 @@ fn routes_shown_the_same_rows_are_parted_so_the_private_one_alone_is_shown_a_for
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,

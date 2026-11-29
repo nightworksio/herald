@@ -11,7 +11,7 @@ use herald_ports::{
 
 use super::discovery::instance;
 use super::jobs::Job;
-use super::replies::{Answered, gone, missing, refusal, rejection, replied, text_reply};
+use super::replies::{Answered, gone, missing, refusal, refused, replied, text_reply};
 use super::{Inbound, Serving};
 use crate::acting::{Found, Standing, Wanted, found};
 use crate::prepare::Connected;
@@ -19,6 +19,9 @@ use crate::verification::{Checking, activity_verified, admitted};
 
 /// What WebFinger answers as.
 const JRD: &str = "application/jrd+json";
+
+/// What a request to an actor's inbox is kept as sent to.
+const INBOX: &str = "inbox";
 
 /// The actor herald serves as `name` on `host`, as the store keeps its
 /// project's members and followers now.
@@ -203,7 +206,7 @@ pub(super) async fn inboxed<S: Store, C: Clock, G, V: Verifier, H, P: Http, K: K
     .await;
     let verified = match checked {
         Ok(verified) => verified,
-        Err(rejected) => return rejection(&rejected),
+        Err(rejected) => return refused(serving, INBOX, &rejected).await,
     };
     if let Err(rejected) = admitted(
         serving.ports.store,
@@ -214,7 +217,7 @@ pub(super) async fn inboxed<S: Store, C: Clock, G, V: Verifier, H, P: Http, K: K
     )
     .await
     {
-        return rejection(&rejected);
+        return refused(serving, INBOX, &rejected).await;
     }
     Answered {
         reply: text_reply(status::ACCEPTED, "herald takes the activity").reply,

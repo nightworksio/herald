@@ -41,6 +41,10 @@ impl Host for Native<'_> {
         Some(self.connect.heard())
     }
 
+    fn missed(&self) -> Option<herald_flows::Missed> {
+        self.connect.missed()
+    }
+
     type Http = Connection;
     type Secrets = EnvSecrets;
     type Clock = SystemClock;

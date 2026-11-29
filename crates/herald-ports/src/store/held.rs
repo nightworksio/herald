@@ -41,11 +41,14 @@ pub enum Held {
     /// queued a pull request and of each pull request's last leaving of
     /// herald's own queue (ADR-0068, ADR-0087).
     Actions,
+    /// What herald did with each event, each press and each inbound
+    /// request it refused, by day (ADR-0099).
+    Activity,
 }
 
 impl Held {
     /// Every kind, in the order a store's accessors list them.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Ledger,
         Self::Cursors,
         Self::Schedules,
@@ -63,6 +66,7 @@ impl Held {
         Self::Pulls,
         Self::Recalls,
         Self::Actions,
+        Self::Activity,
     ];
 
     /// The kind as an error names it.
@@ -85,6 +89,7 @@ impl Held {
             Self::Pulls => "pull requests",
             Self::Recalls => "reports whose living posts were sent advisories",
             Self::Actions => "re-runs",
+            Self::Activity => "activity",
         }
     }
 

@@ -26,6 +26,12 @@ pub struct DestinationOptions {
     /// The workspace's id, such as `T0123456789`, where the token is an
     /// Enterprise Grid org-wide app's: each Web API call names it.
     pub team: Option<String>,
+    /// The Enterprise Grid organization's id, such as `E0123456789`, where
+    /// the app is installed on the organization or on one of its
+    /// workspaces: a press of a button that acts is then taken only from
+    /// that organization, and from the workspace `team` names where the
+    /// press names the workspace the app is installed on.
+    pub enterprise: Option<String>,
     /// How it takes commands, where it takes any.
     pub interactions: Option<Interactions>,
     /// How many pages of its own posts it reads back for their markers,
@@ -63,16 +69,20 @@ pub enum OrgShared {
 }
 
 impl DestinationOptions {
-    /// Whether its workspace id, where it names one, is written as Slack
-    /// writes one.
+    /// Whether its workspace id and its organization's id, where it names
+    /// them, are written as Slack writes them.
     ///
     /// # Errors
     ///
-    /// When `team` is not a T followed by letters and digits.
+    /// When `team` is not a T followed by letters and digits, or
+    /// `enterprise` not an E followed by them.
     pub fn team(&self) -> Result<(), String> {
-        match &self.team {
-            Some(team) if !workspace_id(team) => Err(format!(
+        match (&self.team, &self.enterprise) {
+            (Some(team), _) if !slack_id('T', team) => Err(format!(
                 "\"{team}\" is not a workspace id; give the workspace's id, a T and its letters and digits, such as \"T0123456789\""
+            )),
+            (_, Some(enterprise)) if !slack_id('E', enterprise) => Err(format!(
+                "\"{enterprise}\" is not an organization id; give the Enterprise Grid organization's id, an E and its letters and digits, such as \"E0123456789\""
             )),
             _ => Ok(()),
         }
@@ -124,10 +134,10 @@ fn channel_id(channel: &str) -> bool {
     })
 }
 
-/// Whether `team` is written as a Slack workspace id: a T and at least two
-/// capital letters or digits.
-fn workspace_id(team: &str) -> bool {
-    team.strip_prefix('T').is_some_and(|rest| {
+/// Whether `id` is written as a Slack id of the kind `first` starts: it and
+/// at least two capital letters or digits.
+fn slack_id(first: char, id: &str) -> bool {
+    id.strip_prefix(first).is_some_and(|rest| {
         rest.len() >= 2
             && rest
                 .bytes()
@@ -157,6 +167,29 @@ mod tests {
                 team(written),
                 Err(format!(
                     "\"{written}\" is not a workspace id; give the workspace's id, a T and its letters and digits, such as \"T0123456789\""
+                )),
+                "{written}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_organization_is_named_by_its_id() {
+        let enterprise = |enterprise: &str| {
+            serde_json::from_value::<DestinationOptions>(
+                serde_json::json!({ "team": "T0123456789", "enterprise": enterprise }),
+            )
+            .unwrap()
+            .team()
+        };
+        for written in ["E0123456789", "E01", "EAB"] {
+            assert_eq!(enterprise(written), Ok(()), "{written}");
+        }
+        for written in ["E", "E0", "e0123456789", "E01x", "T0123456789", "E01-2"] {
+            assert_eq!(
+                enterprise(written),
+                Err(format!(
+                    "\"{written}\" is not an organization id; give the Enterprise Grid organization's id, an E and its letters and digits, such as \"E0123456789\""
                 )),
                 "{written}"
             );

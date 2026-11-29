@@ -116,8 +116,13 @@ Each button names an offer herald keeps once the post lands, and a press
 counts only on that post, in the destination's own workspace and before
 the offer ends. The destination names its workspace, and a route with
 `act` does not load until it does: Slack's `team`, Discord's
-`interactions.guild`, Teams' `tenant` as the tenant's id. The store keeps
-records, and a press is taken where herald carries the destination's
+`interactions.guild`, Teams' `tenant` as the tenant's id. A Slack app
+installed on an Enterprise Grid organization, or on one of its
+workspaces, names the organization's id as `enterprise` beside `team`: a
+press then counts only from that organization, and from `team` where
+Slack names the workspace the app is installed on (an org-installed
+app's press names none, and its post's channel holds it to `team`). The
+store keeps records, and a press is taken where herald carries the destination's
 interactions: at its endpoint, by `herald server` and the serverless and
 `wasi:http` hosts, or over a session herald holds open; doctor names
 each route whose presses a layer cannot take. A presser who is not in

@@ -58,6 +58,7 @@ fn announced(config: &Config, store: &Failing, script: &Script) -> Outcome {
         pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
+        recorded: None,
         store,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,

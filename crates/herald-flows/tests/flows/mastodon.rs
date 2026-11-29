@@ -75,6 +75,7 @@ fn a_mastodon_route_posts_its_status_and_replies_its_overflow_under_it() {
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let marked = connected.marked(FakeSigner);
     let ports = Ports {
+        recorded: None,
         store: &marked,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,

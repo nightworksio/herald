@@ -50,6 +50,7 @@ fn announced(store: &Failing, event: &Event) -> Outcome {
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
     let ports = Ports {
+        recorded: None,
         store,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,

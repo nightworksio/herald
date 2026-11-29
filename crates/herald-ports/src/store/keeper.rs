@@ -1,8 +1,8 @@
 //! A store that holds every kind of record it keeps itself, as one value.
 
 use super::{
-    Actions, Announcements, Cursors, Decisions, Deliveries, Held, Inboxes, Ledger, Notes, Pins,
-    Positions, Published, Pulls, Recalls, Schedules, Store, Subscriptions, Tokens, Waiting,
+    Actions, Activity, Announcements, Cursors, Decisions, Deliveries, Held, Inboxes, Ledger, Notes,
+    Pins, Positions, Published, Pulls, Recalls, Schedules, Store, Subscriptions, Tokens, Waiting,
 };
 
 /// A store holding every kind of record it keeps itself, and saying which
@@ -22,6 +22,7 @@ pub trait Keeper:
     + Pulls
     + Recalls
     + Actions
+    + Activity
     + Waiting
     + Tokens
     + Published
@@ -59,6 +60,7 @@ impl<K: Keeper> Store for K {
     type Pulls = Self;
     type Recalls = Self;
     type Actions = Self;
+    type Activity = Self;
 
     fn ledger(&self) -> Option<&Self> {
         self.holds(Held::Ledger).then_some(self)
@@ -114,6 +116,10 @@ impl<K: Keeper> Store for K {
 
     fn actions(&self) -> Option<&Self> {
         self.holds(Held::Actions).then_some(self)
+    }
+
+    fn activity(&self) -> Option<&Self> {
+        self.holds(Held::Activity).then_some(self)
     }
 
     fn waiting(&self) -> Option<&Self> {

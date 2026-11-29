@@ -203,6 +203,19 @@
         }
       ]
     },
+    "ActivityFile": {
+      "description": "Whether what herald did is kept, and how many entries a day.",
+      "anyOf": [
+        {
+          "description": "`false` keeps none; `true` keeps it as where absent.",
+          "type": "boolean"
+        },
+        {
+          "description": "Kept, within these bounds.",
+          "$ref": "#/$defs/ActivityTable"
+        }
+      ]
+    },
     "ActivityPubRoute": {
       "description": "A route announcing as one of herald's own ActivityPub actors.",
       "type": "object",
@@ -365,6 +378,23 @@
         "destination",
         "actor"
       ]
+    },
+    "ActivityTable": {
+      "description": "How many entries a day of what herald did keeps, and how often the\nrequests it refused are written.",
+      "type": "object",
+      "properties": {
+        "most": {
+          "description": "The most entries a day keeps, from 1 to 10000, and no more than one\nrecord of the store holds; the rest are counted. 2000 where absent.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "refusals_every": {
+          "description": "How often, at most, the requests refused at one place for one\nreason are written, those refused between counted and written with\nthe next, from \"1m\" to \"1h\"; \"1m\" where absent (ADR-0104).",
+          "$ref": "#/$defs/Duration"
+        }
+      },
+      "additionalProperties": false
     },
     "Addresses": {
       "description": "An address, or a list of addresses.",
@@ -2745,6 +2775,10 @@
             "domain": {
               "description": "The Slack the workspace lives on: `slack.com`, Slack's own and an\nEnterprise Grid's, where unset, or `slack-gov.com` for Slack's government cloud.",
               "$ref": "#/$defs/Domain"
+            },
+            "enterprise": {
+              "description": "The Enterprise Grid organization's id, such as `E0123456789`, where\nthe app is installed on the organization or on one of its\nworkspaces: a press of a button that acts is then taken only from\nthat organization, and from the workspace `team` names where the\npress names the workspace the app is installed on.",
+              "type": "string"
             },
             "interactions": {
               "description": "How it takes commands, where it takes any.",
@@ -9635,12 +9669,20 @@
           "description": "A SQLite file, on a volume or a persistent disk.",
           "type": "object",
           "properties": {
+            "activity": {
+              "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
+              "$ref": "#/$defs/ActivityFile"
+            },
             "attempts": {
               "description": "How many times a write that lost a race to an unrelated write is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "busy": {
               "description": "How long a transaction waits for another process to let go of the\nfile; 5s where absent.",
+              "$ref": "#/$defs/Duration"
+            },
+            "keep_activity": {
+              "description": "How long a day of what herald did is kept (ADR-0099); \"14d\" where\nabsent, at most \"365d\".",
               "$ref": "#/$defs/Duration"
             },
             "keep_decisions": {
@@ -9685,12 +9727,20 @@
           "description": "A Postgres database.",
           "type": "object",
           "properties": {
+            "activity": {
+              "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
+              "$ref": "#/$defs/ActivityFile"
+            },
             "attempts": {
               "description": "How many times a write that lost a race to an unrelated write is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "connect_timeout": {
               "description": "How long making a connection may take; 10s where absent.",
+              "$ref": "#/$defs/Duration"
+            },
+            "keep_activity": {
+              "description": "How long a day of what herald did is kept (ADR-0099); \"14d\" where\nabsent, at most \"365d\".",
               "$ref": "#/$defs/Duration"
             },
             "keep_decisions": {
@@ -9740,6 +9790,10 @@
           "description": "Cloudflare D1, through the Worker's binding.",
           "type": "object",
           "properties": {
+            "activity": {
+              "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
+              "$ref": "#/$defs/ActivityFile"
+            },
             "attempts": {
               "description": "How many times a write that lost a race to an unrelated write is\ntried.",
               "$ref": "#/$defs/Attempts"
@@ -9747,6 +9801,10 @@
             "binding": {
               "description": "The Worker's binding to the database, as `wrangler.toml` names it;\n`HERALD_DB` where absent.",
               "type": "string"
+            },
+            "keep_activity": {
+              "description": "How long a day of what herald did is kept (ADR-0099); \"14d\" where\nabsent, at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "keep_decisions": {
               "description": "How long what a model answered a task is kept, and reused while\nthe pull request it decided of is unchanged; \"30d\" where absent.",
@@ -9786,6 +9844,10 @@
           "description": "The storage of herald's Cloudflare Durable Object, through the\nWorker's binding.",
           "type": "object",
           "properties": {
+            "activity": {
+              "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
+              "$ref": "#/$defs/ActivityFile"
+            },
             "attempts": {
               "description": "How many times a write that lost a race to an unrelated write is\ntried.",
               "$ref": "#/$defs/Attempts"
@@ -9793,6 +9855,10 @@
             "binding": {
               "description": "The Worker's binding to herald's Durable Object namespace, as\n`wrangler.toml` names it; `HERALD` where absent.",
               "type": "string"
+            },
+            "keep_activity": {
+              "description": "How long a day of what herald did is kept (ADR-0099); \"14d\" where\nabsent, at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "keep_decisions": {
               "description": "How long what a model answered a task is kept, and reused while\nthe pull request it decided of is unchanged; \"30d\" where absent.",
@@ -9836,9 +9902,17 @@
           "description": "Deno KV, on Deno Deploy or wherever a database is opened.",
           "type": "object",
           "properties": {
+            "activity": {
+              "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
+              "$ref": "#/$defs/ActivityFile"
+            },
             "attempts": {
               "description": "How many times a write that lost a race to an unrelated write is\ntried.",
               "$ref": "#/$defs/Attempts"
+            },
+            "keep_activity": {
+              "description": "How long a day of what herald did is kept (ADR-0099); \"14d\" where\nabsent, at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "keep_decisions": {
               "description": "How long what a model answered a task is kept, and reused while\nthe pull request it decided of is unchanged; \"30d\" where absent.",
@@ -9886,9 +9960,17 @@
           "description": "A Fastly KV Store, on Fastly Compute.",
           "type": "object",
           "properties": {
+            "activity": {
+              "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
+              "$ref": "#/$defs/ActivityFile"
+            },
             "attempts": {
               "description": "How many times a write that lost a race to an unrelated write is\ntried.",
               "$ref": "#/$defs/Attempts"
+            },
+            "keep_activity": {
+              "description": "How long a day of what herald did is kept (ADR-0099); \"14d\" where\nabsent, at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "keep_decisions": {
               "description": "How long what a model answered a task is kept, and reused while\nthe pull request it decided of is unchanged; \"30d\" where absent.",
@@ -9944,6 +10026,10 @@
               "description": "The secret holding the access key's id; `AWS_ACCESS_KEY_ID` where\nabsent, as a Lambda's role provides it.",
               "$ref": "#/$defs/SecretRef"
             },
+            "activity": {
+              "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
+              "$ref": "#/$defs/ActivityFile"
+            },
             "attempts": {
               "description": "How many times a write that lost a race to an unrelated write is\ntried.",
               "$ref": "#/$defs/Attempts"
@@ -9951,6 +10037,10 @@
             "endpoint": {
               "description": "The endpoint's base URL, for DynamoDB Local or another endpoint;\nthe region's own where absent.",
               "type": "string"
+            },
+            "keep_activity": {
+              "description": "How long a day of what herald did is kept (ADR-0099); \"14d\" where\nabsent, at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "keep_decisions": {
               "description": "How long what a model answered a task is kept, and reused while\nthe pull request it decided of is unchanged; \"30d\" where absent.",
@@ -10006,6 +10096,10 @@
           "description": "One file per record on a `herald-state` branch.",
           "type": "object",
           "properties": {
+            "activity": {
+              "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
+              "$ref": "#/$defs/ActivityFile"
+            },
             "api": {
               "description": "The API's base URL, for a GitHub Enterprise Server; GitHub's own API\nwhere absent.",
               "type": "string"
@@ -10017,6 +10111,10 @@
             "branch": {
               "description": "The branch the records are kept on; `herald-state` where absent.",
               "type": "string"
+            },
+            "keep_activity": {
+              "description": "How long a day of what herald did is kept (ADR-0099); \"14d\" where\nabsent, at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "keep_decisions": {
               "description": "How long what a model answered a task is kept, and reused while\nthe pull request it decided of is unchanged; \"30d\" where absent.",
@@ -10065,6 +10163,10 @@
           "description": "One file per record on a `herald-state` branch of a Forgejo repository.",
           "type": "object",
           "properties": {
+            "activity": {
+              "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
+              "$ref": "#/$defs/ActivityFile"
+            },
             "api": {
               "description": "The API's base URL, such as a Forgejo's\n`https://forge.example/api/v1`. Where absent, it is the run's own,\nas Forgejo Actions sets `GITHUB_API_URL`, when the store names no\nrepository, and Codeberg's when it names one.",
               "type": "string"
@@ -10076,6 +10178,10 @@
             "branch": {
               "description": "The branch the records are kept on; `herald-state` where absent.\nherald's first write makes it in an empty repository; in one that\nholds other branches it is made once, with no history, such as with\n`git switch --orphan herald-state`.",
               "type": "string"
+            },
+            "keep_activity": {
+              "description": "How long a day of what herald did is kept (ADR-0099); \"14d\" where\nabsent, at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "keep_decisions": {
               "description": "How long what a model answered a task is kept, and reused while\nthe pull request it decided of is unchanged; \"30d\" where absent.",
@@ -10124,6 +10230,10 @@
           "description": "Numbered versions of each record on a `herald-state` branch of a GitLab project.",
           "type": "object",
           "properties": {
+            "activity": {
+              "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
+              "$ref": "#/$defs/ActivityFile"
+            },
             "api": {
               "description": "The REST API's base URL, such as a GitLab Self-Managed or GitLab\nDedicated instance's `https://gitlab.example/api/v4`. Where absent,\nit is the run's own, as GitLab CI/CD sets `CI_API_V4_URL`, when the\nstore names no repository, and GitLab.com's when it names one.",
               "type": "string"
@@ -10135,6 +10245,10 @@
             "branch": {
               "description": "The branch the records are kept on; `herald-state` where absent.\nherald's first write makes it in an empty project; in one that\nholds other branches it is made once, with no history, such as with\n`git switch --orphan herald-state`.",
               "type": "string"
+            },
+            "keep_activity": {
+              "description": "How long a day of what herald did is kept (ADR-0099); \"14d\" where\nabsent, at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "keep_decisions": {
               "description": "How long what a model answered a task is kept, and reused while\nthe pull request it decided of is unchanged; \"30d\" where absent.",
@@ -10198,9 +10312,17 @@
           "description": "Generations of the GitHub Actions cache.",
           "type": "object",
           "properties": {
+            "activity": {
+              "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
+              "$ref": "#/$defs/ActivityFile"
+            },
             "attempts": {
               "description": "How many times a write that lost a race to an unrelated write is\ntried.",
               "$ref": "#/$defs/Attempts"
+            },
+            "keep_activity": {
+              "description": "How long a day of what herald did is kept (ADR-0099); \"14d\" where\nabsent, at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "keep_decisions": {
               "description": "How long what a model answered a task is kept, and reused while\nthe pull request it decided of is unchanged; \"30d\" where absent.",
@@ -10252,6 +10374,10 @@
           "description": "The repository's variables.",
           "type": "object",
           "properties": {
+            "activity": {
+              "description": "Whether what herald did with each event, each press and each\ninbound request it refused is kept (ADR-0099): `false` keeps none,\nand `{ most = 2000, refusals_every = \"1m\" }` keeps at most that many\nentries a day, from 1 to 10000, counting the rest, and writes the\nrequests refused at one place for one reason at most that often,\nfrom \"1m\" to \"1h\" (ADR-0104); kept, 2000 a day, refusals written at\nmost once a minute, where absent.",
+              "$ref": "#/$defs/ActivityFile"
+            },
             "api": {
               "description": "The API's base URL, for a GitHub Enterprise Server; GitHub's own API\nwhere absent.",
               "type": "string"
@@ -10259,6 +10385,10 @@
             "attempts": {
               "description": "How many times a write that lost a race to an unrelated write is\ntried.",
               "$ref": "#/$defs/Attempts"
+            },
+            "keep_activity": {
+              "description": "How long a day of what herald did is kept (ADR-0099); \"14d\" where\nabsent, at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "keep_decisions": {
               "description": "How long what a model answered a task is kept, and reused while\nthe pull request it decided of is unchanged; \"30d\" where absent.",

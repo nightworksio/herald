@@ -264,8 +264,9 @@ fn a_host_that_runs_no_model_refuses_every_binding() {
 }
 
 #[test]
-fn a_host_that_hears_none_of_its_own_requests_hands_herald_nothing_to_hear_them_with() {
+fn a_host_that_keeps_no_log_of_its_own_hands_herald_nothing_to_hear_scrub_or_warn_with() {
     let host = hosted(Fault::Conforming);
     assert!(host.heard().is_none());
     assert!(host.scrubber().is_none());
+    assert!(host.missed().is_none());
 }

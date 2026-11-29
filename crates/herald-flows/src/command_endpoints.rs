@@ -12,7 +12,7 @@ use herald_ports::{Clock, Http, Keyring, Store, Verifier};
 use crate::command_answers::{completed, unlisted};
 use crate::pressing::press;
 use crate::serving::{
-    Answered, Inbound, Job, Serving, missing, refusal, rejection, replied, unmethodical, unread,
+    Answered, Inbound, Job, Serving, missing, refusal, refused, replied, unmethodical, unread,
 };
 use crate::verification::{Checking, Rejected, Verified, admitted, verified};
 use crate::vouching::vouched;
@@ -47,6 +47,7 @@ pub(crate) async fn commanded<S: Store, C: Clock, G, V: Verifier, H: Http, P, K:
     inbound: &Inbound<'_>,
 ) -> Answered {
     let destination = DestinationName::new(name);
+    let to = format!("destinations.{name}");
     let unset = match endpoint {
         Endpoint::Posted => "commands for such a destination",
         Endpoint::Pushed => "application service for such a destination",
@@ -64,7 +65,7 @@ pub(crate) async fn commanded<S: Store, C: Clock, G, V: Verifier, H: Http, P, K:
         .await
         {
             Ok(vouched) => (vouching.name, Verified::default(), Some(vouched)),
-            Err(rejected) => return rejection(&rejected),
+            Err(rejected) => return refused(serving, &to, &rejected).await,
         },
         Some(_) => return missing(unset),
         None => {
@@ -75,7 +76,7 @@ pub(crate) async fn commanded<S: Store, C: Clock, G, V: Verifier, H: Http, P, K:
             };
             match admit(serving, scheme, written, inbound).await {
                 Ok(verified) => (scheme.name, verified, None),
-                Err(rejected) => return rejection(&rejected),
+                Err(rejected) => return refused(serving, &to, &rejected).await,
             }
         }
     };
@@ -241,8 +242,14 @@ async fn redelivered<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     .await
     {
         Ok(()) => {}
-        Err(Rejected::Replayed) => return json_reply(replayed),
-        Err(rejected) => return rejection(&rejected),
+        Err(rejected) => {
+            let to = format!("destinations.{}", destination.as_str());
+            let answered = refused(serving, &to, &rejected).await;
+            return match rejected {
+                Rejected::Replayed => json_reply(replayed),
+                _ => answered,
+            };
+        }
     }
     answered(
         serving,

@@ -100,6 +100,22 @@ pub(crate) fn audit_day(path: &str) -> Option<&str> {
         .map(|(_, day)| day)
 }
 
+/// The directory of what herald did, by day (ADR-0099).
+pub(crate) const ACTIVITY: &str = "activity";
+
+/// Where what herald did on `day` is kept.
+pub(crate) fn activity(day: &str) -> String {
+    format!("{ACTIVITY}/{day}.json")
+}
+
+/// The day the activity kept at `path` is of, where it is one.
+pub(crate) fn activity_day(path: &str) -> Option<&str> {
+    path.strip_prefix(ACTIVITY)?
+        .strip_prefix('/')?
+        .strip_suffix(".json")
+        .filter(|day| !day.contains('/'))
+}
+
 /// Where the window of `peer`'s rate is kept.
 pub(crate) fn window(peer: &str) -> String {
     format!("windows/{}.json", segment(peer))
@@ -293,6 +309,16 @@ mod tests {
         assert_eq!(kind("ledger/k.json"), "ledger");
         assert_eq!(kind("cursors/s/m.json"), "cursors");
         assert_eq!(kind(AUDITS), "audits");
+        assert_eq!(kind(&activity("2026-11-29")), "activity");
+        assert_eq!(activity_day(&activity("2026-11-29")), Some("2026-11-29"));
+        for other in [
+            "activity/a/b.json",
+            "activity/day",
+            "audits/day.json",
+            "activity",
+        ] {
+            assert_eq!(activity_day(other), None, "{other}");
+        }
         assert_eq!(kind(RECALLS), "recalls");
         assert_eq!(kind(PUBLISHED_KEYS), "published");
     }

@@ -154,6 +154,7 @@ fn ran(
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
     let ports = Ports {
+        recorded: None,
         store,
         clock: &clock,
         signer: &FakeSigner,

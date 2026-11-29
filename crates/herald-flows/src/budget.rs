@@ -95,6 +95,7 @@ impl<S, C, G> crate::announce::Ports<'_, S, C, G> {
             clock: self.clock,
             signer: self.signer,
             budget: self.budget.keeping(kept),
+            recorded: self.recorded,
         }
     }
 }

@@ -127,6 +127,7 @@ pub(crate) fn rounded(config: &Config, store: &Failing, peer: &Peer) -> Vec<Swep
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(peer.0.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store,
         clock: &clock,
         signer: &FakeSigner,

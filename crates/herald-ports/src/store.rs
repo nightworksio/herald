@@ -854,6 +854,8 @@ pub trait Store: Sync {
     type Recalls: Recalls;
     /// The re-runs operators applied.
     type Actions: Actions;
+    /// What herald did, by day.
+    type Activity: Activity;
 
     /// The ledger, where it keeps or derives one.
     fn ledger(&self) -> Option<&Self::Ledger>;
@@ -892,6 +894,9 @@ pub trait Store: Sync {
     /// The re-runs operators applied, where it keeps them.
     fn actions(&self) -> Option<&Self::Actions>;
 
+    /// What herald did, by day, where it keeps that (ADR-0099).
+    fn activity(&self) -> Option<&Self::Activity>;
+
     /// The paths of the records a listing skipped as corrupt since this was
     /// last asked, each once, so one bad record stops no listing and is
     /// still reported.
@@ -904,6 +909,7 @@ pub trait Store: Sync {
 }
 
 mod actions;
+mod activity;
 mod decisions;
 mod held;
 mod keeper;
@@ -914,6 +920,7 @@ mod recalls;
 mod tokens;
 
 pub use actions::Actions;
+pub use activity::Activity;
 pub use decisions::Decisions;
 pub use held::Held;
 pub use keeper::Keeper;

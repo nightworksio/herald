@@ -5,6 +5,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use herald_flows::Missed;
 use herald_native::{ConnectError, NativeHttp, PublicHttp};
 use herald_ports::{Base, Heard, Http, HttpError, Outbound, Request, Response, Scrubber};
 
@@ -51,13 +52,16 @@ type Waiting<'a> = &'a (dyn Fn(&str, &Outbound) -> Result<Connection, String> + 
 /// time, and to Lambda's runtime API, which holds a request open until an
 /// invocation arrives; each secret a request carries made known to the
 /// scrubber the run's output shares, where it has one, and each request
-/// heard by what hears the run for its log's `debug` lines (ADR-0089).
+/// heard by what hears the run for its log's `debug` lines (ADR-0089);
+/// with what hears an activity entry the run could not keep, where the
+/// run's output has one (ADR-0099).
 pub struct Connector<'a> {
     reaching: Making<'a>,
     waiting: Waiting<'a>,
     outbound: Outbound,
     scrubber: Option<Scrubber>,
     heard: Heard,
+    missed: Option<Missed>,
 }
 
 /// A connection that makes each secret a request carries known to
@@ -89,6 +93,7 @@ impl<'a> Connector<'a> {
             outbound: Outbound::STANDARD,
             scrubber: None,
             heard: Heard::DEAF,
+            missed: None,
         }
     }
 
@@ -101,6 +106,7 @@ impl<'a> Connector<'a> {
             outbound,
             scrubber: self.scrubber.clone(),
             heard: self.heard.clone(),
+            missed: self.missed.clone(),
         }
     }
 
@@ -118,6 +124,23 @@ impl<'a> Connector<'a> {
     #[must_use]
     pub fn hearing(self, heard: Heard) -> Self {
         Self { heard, ..self }
+    }
+
+    /// The same connections, an activity entry the run could not keep
+    /// heard by `missed`.
+    #[must_use]
+    pub fn missing(self, missed: Missed) -> Self {
+        Self {
+            missed: Some(missed),
+            ..self
+        }
+    }
+
+    /// What hears an activity entry the run could not keep, where the
+    /// run's output has one.
+    #[must_use]
+    pub fn missed(&self) -> Option<Missed> {
+        self.missed.clone()
     }
 
     /// The scrubber the run's output shares, where it has one.

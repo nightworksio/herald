@@ -560,6 +560,7 @@ fn what_cannot_be_expired_stops_housekeeping() {
         Fault::ExpiresAudits,
         Fault::ExpiresDecisions,
         Fault::ExpiresPulls,
+        Fault::ExpiresActivity,
     ] {
         let store = Failing { fault, ..healthy() };
         pollster::block_on(store.put_entry(&claimed("old", 91), None)).unwrap();
@@ -633,4 +634,56 @@ fn a_store_keeping_no_audit_is_housekept_all_the_same() {
         ..healthy()
     };
     assert!(kept_for(&store, &Script::default(), &Retention::default()).is_ok());
+}
+
+#[test]
+fn a_store_keeping_no_activity_is_housekept_all_the_same() {
+    let store = Failing {
+        fault: Fault::KeepsNoActivity,
+        ..healthy()
+    };
+    assert!(kept_for(&store, &Script::default(), &Retention::default()).is_ok());
+}
+
+#[test]
+fn housekeeping_forgets_each_day_of_activity_longer_ago_than_keep_activity() {
+    use herald_ports::Activity as _;
+    let store = healthy();
+    let day = |days_ago: i64| {
+        herald_core::ActivityDay::of(
+            NOON.checked_sub(SignedDuration::from_hours(24 * days_ago))
+                .unwrap(),
+        )
+    };
+    let kept = |retention: &Retention| {
+        for days_ago in [31, 30, 15, 14, 1] {
+            let _ = pollster::block_on(store.put_activity_day(&day(days_ago), None));
+        }
+        kept_for(&store, &Script::default(), retention).unwrap();
+        let mut kept: Vec<String> = pollster::block_on(store.activity_days())
+            .unwrap()
+            .into_iter()
+            .map(|day| day.day)
+            .collect();
+        kept.sort();
+        kept
+    };
+    assert_eq!(kept(&Retention::default()), [day(14).day, day(1).day]);
+    let longer = Retention {
+        activity: Some(herald_core::ActivityBounds {
+            most: 1,
+            kept: SignedDuration::from_hours(24 * 30),
+            ..herald_core::ActivityBounds::default()
+        }),
+        ..Retention::default()
+    };
+    assert_eq!(
+        kept(&longer),
+        [day(30).day, day(15).day, day(14).day, day(1).day]
+    );
+    let off = Retention {
+        activity: None,
+        ..Retention::default()
+    };
+    assert_eq!(kept(&off), [day(14).day, day(1).day]);
 }

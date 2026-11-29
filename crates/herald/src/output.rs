@@ -106,6 +106,9 @@ impl<'a> Logged<'a> {
         if let Some(crowded) = self.log.crowded() {
             self.told(&crowded);
         }
+        if let Some(unkept) = self.log.unkept() {
+            self.write(&unkept);
+        }
         for noted in self.log.noted() {
             self.write(&noted);
         }
@@ -115,7 +118,12 @@ impl<'a> Logged<'a> {
     /// What was heard since the last line, and what the store did, as the
     /// log writes it once a run is done (ADR-0089).
     pub(crate) fn ended(&mut self) {
-        for noted in self.log.noted().iter().chain(&self.log.stored()) {
+        let unkept = self.log.unkept();
+        for noted in unkept
+            .iter()
+            .chain(&self.log.noted())
+            .chain(&self.log.stored())
+        {
             self.write(noted);
         }
     }

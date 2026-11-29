@@ -9,7 +9,7 @@ use herald_kinds::{Hooked, Source};
 use herald_ports::{Clock, Secret, Store, Verifier};
 
 use super::jobs::{Job, Member};
-use super::replies::{Answered, missing, rejection, text_reply, unread};
+use super::replies::{Answered, missing, refused, text_reply, unread};
 use super::{Inbound, Serving};
 use crate::merging::served;
 use crate::verification::{Checking, Verified, admitted, verified};
@@ -48,16 +48,16 @@ fn accepted(job: Job, what: &str) -> Answered {
     }
 }
 
-/// The delivery `inbound`, signed under `scheme` with `secret`, verified
-/// and admitted once, or the answer refusing it.
+/// The delivery `inbound`, sent to `to` and signed under `scheme` with
+/// `secret`, verified and admitted once, or the answer refusing it.
 async fn checked<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    (scheme, secret): (Scheme, &Secret),
+    (to, scheme, secret): (&str, Scheme, &Secret),
     inbound: &Inbound<'_>,
 ) -> Result<Verified, Box<Answered>> {
     let store = serving.ports.store;
     let now = serving.ports.clock.now();
-    let verified = verified(
+    let checked = match verified(
         serving.verifier,
         scheme,
         secret.expose(),
@@ -69,11 +69,16 @@ async fn checked<S: Store, C: Clock, G, V: Verifier, H, P, K>(
         },
     )
     .await
-    .map_err(|rejected| Box::new(rejection(&rejected)))?;
-    admitted(store, serving.admission, scheme.name, &verified, now)
-        .await
-        .map_err(|rejected| Box::new(rejection(&rejected)))?;
-    Ok(verified)
+    {
+        Ok(verified) => admitted(store, serving.admission, scheme.name, &verified, now)
+            .await
+            .map(|()| verified),
+        Err(rejected) => Err(rejected),
+    };
+    match checked {
+        Ok(verified) => Ok(verified),
+        Err(rejected) => Err(Box::new(refused(serving, to, &rejected).await)),
+    }
 }
 
 /// The work `hooked` leaves for the source `source`, of a delivery
@@ -218,7 +223,8 @@ pub(super) async fn hooked<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     else {
         return missing("webhook of such a source");
     };
-    let verified = match checked(serving, (scheme, secret), inbound).await {
+    let to = format!("sources.{name}");
+    let verified = match checked(serving, (&to, scheme, secret), inbound).await {
         Ok(verified) => verified,
         Err(refused) => return *refused,
     };
@@ -266,7 +272,8 @@ pub(super) async fn app_hooked<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     else {
         return missing("webhook of such an App");
     };
-    let verified = match checked(serving, (scheme, secret), inbound).await {
+    let to = format!("github_apps.{name}");
+    let verified = match checked(serving, (&to, scheme, secret), inbound).await {
         Ok(verified) => verified,
         Err(refused) => return *refused,
     };

@@ -63,6 +63,7 @@ impl Infer for Runs {
 fn decided_of(config: &Config, connected: &Connected<Script>) -> Vec<(Slot, String)> {
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &healthy(),
         clock: &clock,
         signer: &FakeSigner,

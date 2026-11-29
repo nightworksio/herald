@@ -22,6 +22,7 @@ fn heard(config: &Config, event: &Event) -> Vec<Noted> {
         .unwrap()
         .hearing(heard.clone());
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,

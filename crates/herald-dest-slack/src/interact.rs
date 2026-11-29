@@ -36,6 +36,8 @@ pub struct Interacting {
     interactions: Interactions,
     signing: Option<Secret>,
     app: Option<Secret>,
+    enterprise: Option<String>,
+    team: Option<String>,
 }
 
 /// Where herald's answer to a command goes: the command's response URL,
@@ -105,6 +107,8 @@ impl Interacting {
             interactions,
             signing: None,
             app: None,
+            enterprise: None,
+            team: None,
         }
         .on(Domain::default())
     }
@@ -117,6 +121,19 @@ impl Interacting {
             api: self.given.clone().unwrap_or_else(|| domain.api()),
             hooks: self.given.clone().unwrap_or_else(|| domain.hooks()),
             domain,
+            ..self
+        }
+    }
+
+    /// How it takes presses in the Enterprise Grid organization
+    /// `enterprise` names, where it names one, for its workspace `team`:
+    /// bound to the organization, and to `team` where a press names the
+    /// workspace the app is installed on.
+    #[must_use]
+    pub fn in_enterprise(self, enterprise: Option<&str>, team: Option<&str>) -> Self {
+        Self {
+            enterprise: enterprise.map(str::to_owned),
+            team: team.map(str::to_owned),
             ..self
         }
     }
@@ -288,7 +305,7 @@ impl Interacting {
                     url: payload.get("response_url").and_then(Value::as_str),
                 },
                 (
-                    id("team"),
+                    self.workspace_of(payload),
                     payload
                         .get("container")
                         .and_then(|container| container.get("message_ts"))
@@ -324,13 +341,34 @@ impl Interacting {
         )
     }
 
+    /// The workspace a press `payload` names: the workspace the app is
+    /// installed on, of its organization where the destination names one.
+    /// An org-installed app's press names no workspace, and its post's
+    /// channel, in the destination's own workspace, holds it there.
+    fn workspace_of(&self, payload: &Value) -> Option<String> {
+        let field = |object: &str, key: &str| {
+            given(
+                payload
+                    .get(object)
+                    .and_then(|object| object.get(key))
+                    .and_then(Value::as_str),
+            )
+        };
+        match &self.enterprise {
+            Some(_) => field("enterprise", "id")
+                .zip(field("team", "id").or(self.team.as_deref()))
+                .map(|(enterprise, team)| workspace(Some(enterprise), team)),
+            None => field("team", "id").map(str::to_owned),
+        }
+    }
+
     /// The press of the button `offered` on the post `message` in the
-    /// workspace `team`, at `placed`.
+    /// workspace `workspace`, at `placed`.
     fn offer_pressed(
         &self,
         destination: &DestinationName,
         placed: Placed<'_>,
-        (team, message): (Option<&str>, Option<&str>),
+        (workspace, message): (Option<String>, Option<&str>),
         offered: Offered,
     ) -> Result<Received, UnreadCommand> {
         let (Some(place), Some(user), Some(url), Some(message)) = (
@@ -347,7 +385,7 @@ impl Interacting {
         Ok(Received::Pressed {
             pressed: Box::new(Pressed {
                 destination: destination.clone(),
-                workspace: given(team).map(str::to_owned),
+                workspace,
                 place: Place::new(place),
                 message: message.to_owned(),
                 user: user.to_owned(),
@@ -490,6 +528,15 @@ impl Interacting {
         })
         .to_string()
     }
+}
+
+/// The workspace an offer is bound to: the workspace `team`, of the
+/// Enterprise Grid organization `enterprise` where there is one.
+pub(crate) fn workspace(enterprise: Option<&str>, team: &str) -> String {
+    enterprise.map_or_else(
+        || team.to_owned(),
+        |enterprise| format!("{enterprise}/{team}"),
+    )
 }
 
 /// `field`, where it was given and is not empty.

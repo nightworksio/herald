@@ -84,6 +84,7 @@ fn reported(config: &Config, store: &Failing, script: &Script) -> Vec<Swept> {
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store,
         clock: &clock,
         signer: &FakeSigner,
@@ -270,6 +271,7 @@ fn a_report_that_makes_no_event_stops_and_one_with_no_view_read_is_refused() {
     let clock = FakeClock::at(NOON);
     let store = healthy();
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,
@@ -347,6 +349,7 @@ fn a_view_read_now_is_the_board_of_every_source_it_reads() {
     let clock = FakeClock::at(NOON);
     let store = healthy();
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,

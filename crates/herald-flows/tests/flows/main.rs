@@ -8,6 +8,8 @@
 )]
 
 #[cfg(test)]
+mod activity;
+#[cfg(test)]
 mod activitypub;
 #[cfg(test)]
 mod actors;

@@ -107,8 +107,13 @@ fn a_run_whose_store_cannot_be_reached_stops_and_says_so() {
     let output = herald(&["announce", "--from", "github"], directory.path());
     assert_eq!(output.status.code(), Some(1));
     let out = String::from_utf8(output.stdout).unwrap();
+    let lines: Vec<&str> = out.lines().collect();
     assert!(
-        out.starts_with("releases: stopped: the store could not be reached"),
+        lines[0].starts_with("herald could not keep what this run did in its activity record, so herald status does not show it: the store could not be reached"),
+        "{out}"
+    );
+    assert!(
+        lines[1].starts_with("releases: stopped: the store could not be reached"),
         "{out}"
     );
 }

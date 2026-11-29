@@ -117,6 +117,7 @@ fn told_beside(withheld: &str, draft: bool, open: bool) -> Vec<String> {
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,
@@ -203,6 +204,7 @@ fn queued(draft: bool, open: bool) -> herald_core::Board {
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,

@@ -114,6 +114,7 @@ fn posted(config: &Config, answers: Vec<(&str, u16, String)>) -> usize {
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = herald_flows::Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,

@@ -16,6 +16,7 @@ use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeStore};
 use jiff::Timestamp;
 
 mod actions;
+mod activity;
 mod pending;
 mod pulls;
 mod recalls;
@@ -26,7 +27,7 @@ pub(crate) use script::{Script, UNCONNECTED};
 
 pub(crate) const NOON: Timestamp = Timestamp::constant(1_793_448_000, 0);
 
-fn written(extra: &str) -> String {
+pub(crate) fn written(extra: &str) -> String {
     format!(
         r#"version = 1
 [store]
@@ -163,6 +164,7 @@ pub(crate) async fn run_within<S: Store, H: Http + Clone>(
         .unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(http.clone())).unwrap();
     let ports = Ports {
+        recorded: None,
         store,
         clock,
         signer: &FakeSigner,
@@ -305,6 +307,10 @@ pub(crate) enum Fault {
     WritesRecalls,
     RecallsConflict,
     KeepsNoActions,
+    KeepsNoActivity,
+    WritesActivity,
+    ActivityConflict,
+    ExpiresActivity,
     ReadsActions,
     WritesActions,
     ActionsConflict,
@@ -778,6 +784,7 @@ impl Keeper for Failing {
             Held::Pulls => self.fault != Fault::KeepsNoPulls,
             Held::Recalls => self.fault != Fault::KeepsNoRecalls,
             Held::Actions => self.fault != Fault::KeepsNoActions,
+            Held::Activity => self.fault != Fault::KeepsNoActivity,
             Held::Pending => self.fault != Fault::KeepsNoPending,
             Held::Published => self.fault != Fault::KeepsNoPublished,
             _ => true,

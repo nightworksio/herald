@@ -188,6 +188,7 @@ impl World {
         stop: impl Future<Output = ()>,
     ) {
         let ports = Ports {
+            recorded: None,
             store: &self.store,
             clock: &self.clock,
             signer: &FakeSigner,

@@ -169,6 +169,7 @@ impl Sender {
     /// What each route did with `event`.
     fn announced_all(&self, event: &Event) -> Vec<herald_flows::Announced> {
         let ports = Ports {
+            recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),
             signer: &FakeSigner,
@@ -192,6 +193,7 @@ impl Sender {
 
     fn signed<G: Signer>(&self, signer: &G, event: &Event) -> Outcome {
         let ports = Ports {
+            recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),
             signer,
@@ -210,6 +212,7 @@ impl Sender {
 
     fn tried(&self) -> Vec<herald_flows::Announced> {
         let ports = Ports {
+            recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),
             signer: &FakeSigner,

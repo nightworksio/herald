@@ -686,6 +686,7 @@ Slack, by bot token or webhook.
 | `destinations.<name>` | table | Slack, by bot token or webhook. |
 | `destinations.<name>.api` | string | Another base URL for Slack's API, such as a recorded-fixture server. |
 | `destinations.<name>.domain` | [Domain](#domain) | The Slack the workspace lives on: `slack.com`, Slack's own and an Enterprise Grid's, where unset, or `slack-gov.com` for Slack's government cloud. |
+| `destinations.<name>.enterprise` | string | The Enterprise Grid organization's id, such as `E0123456789`, where the app is installed on the organization or on one of its workspaces: a press of a button that acts is then taken only from that organization, and from the workspace `team` names where the press names the workspace the app is installed on. |
 | `destinations.<name>.interactions` | table | How it takes commands, where it takes any. |
 | `destinations.<name>.interactions.app` | table | The secret holding an app-level token (`xapp-…`) with `connections:write`, which opens Socket Mode connections. |
 | `destinations.<name>.interactions.app.secret` | string | The secret's name. |
@@ -2421,10 +2422,25 @@ The store herald keeps its records in.
 
 A SQLite file, on a volume or a persistent disk.
 
+### `store.activity` of kind `sqlite`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `store.activity` of kind `sqlite`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
 | `store.busy` | [Duration](#duration) | How long a transaction waits for another process to let go of the file; 5s where absent. |
+| `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
 | `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
@@ -2439,10 +2455,25 @@ A SQLite file, on a volume or a persistent disk.
 
 A Postgres database.
 
+### `store.activity` of kind `postgres`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `store.activity` of kind `postgres`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
 | `store.connect_timeout` | [Duration](#duration) | How long making a connection may take; 10s where absent. |
+| `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
 | `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
@@ -2459,10 +2490,25 @@ A Postgres database.
 
 Cloudflare D1, through the Worker's binding.
 
+### `store.activity` of kind `d1`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `store.activity` of kind `d1`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
 | `store.binding` | string | The Worker's binding to the database, as `wrangler.toml` names it; `HERALD_DB` where absent. |
+| `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
 | `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
@@ -2476,10 +2522,25 @@ Cloudflare D1, through the Worker's binding.
 
 The storage of herald's Cloudflare Durable Object, through the Worker's binding.
 
+### `store.activity` of kind `durable-object`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `store.activity` of kind `durable-object`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
 | `store.binding` | string | The Worker's binding to herald's Durable Object namespace, as `wrangler.toml` names it; `HERALD` where absent. |
+| `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
 | `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
@@ -2494,9 +2555,24 @@ The storage of herald's Cloudflare Durable Object, through the Worker's binding.
 
 Deno KV, on Deno Deploy or wherever a database is opened.
 
+### `store.activity` of kind `deno-kv`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `store.activity` of kind `deno-kv`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
 | `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
@@ -2512,9 +2588,24 @@ Deno KV, on Deno Deploy or wherever a database is opened.
 
 A Fastly KV Store, on Fastly Compute.
 
+### `store.activity` of kind `fastly-kv`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `store.activity` of kind `fastly-kv`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
 | `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
@@ -2535,8 +2626,26 @@ An AWS DynamoDB table.
 |---------|------|--------------|
 | `store.access_key_id` | table | The secret holding the access key's id; `AWS_ACCESS_KEY_ID` where absent, as a Lambda's role provides it. |
 | `store.access_key_id.secret` | string | The secret's name. |
+
+### `store.activity` of kind `dynamodb`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `store.activity` of kind `dynamodb`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
 | `store.endpoint` | string | The endpoint's base URL, for DynamoDB Local or another endpoint; the region's own where absent. |
+| `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
 | `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
@@ -2556,11 +2665,26 @@ An AWS DynamoDB table.
 
 One file per record on a `herald-state` branch.
 
+### `store.activity` of kind `git-branch`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `store.activity` of kind `git-branch`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.api` | string | The API's base URL, for a GitHub Enterprise Server; GitHub's own API where absent. |
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
 | `store.branch` | string | The branch the records are kept on; `herald-state` where absent. |
+| `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
 | `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
@@ -2577,11 +2701,26 @@ One file per record on a `herald-state` branch.
 
 One file per record on a `herald-state` branch of a Forgejo repository.
 
+### `store.activity` of kind `forgejo-branch`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `store.activity` of kind `forgejo-branch`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.api` | string | The API's base URL, such as a Forgejo's `https://forge.example/api/v1`. Where absent, it is the run's own, as Forgejo Actions sets `GITHUB_API_URL`, when the store names no repository, and Codeberg's when it names one. |
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
 | `store.branch` | string | The branch the records are kept on; `herald-state` where absent. herald's first write makes it in an empty repository; in one that holds other branches it is made once, with no history, such as with `git switch --orphan herald-state`. |
+| `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
 | `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
@@ -2598,11 +2737,26 @@ One file per record on a `herald-state` branch of a Forgejo repository.
 
 Numbered versions of each record on a `herald-state` branch of a GitLab project.
 
+### `store.activity` of kind `gitlab-branch`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `store.activity` of kind `gitlab-branch`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.api` | string | The REST API's base URL, such as a GitLab Self-Managed or GitLab Dedicated instance's `https://gitlab.example/api/v4`. Where absent, it is the run's own, as GitLab CI/CD sets `CI_API_V4_URL`, when the store names no repository, and GitLab.com's when it names one. |
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
 | `store.branch` | string | The branch the records are kept on; `herald-state` where absent. herald's first write makes it in an empty project; in one that holds other branches it is made once, with no history, such as with `git switch --orphan herald-state`. |
+| `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
 | `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
@@ -2627,9 +2781,24 @@ The destinations' own posts.
 
 Generations of the GitHub Actions cache.
 
+### `store.activity` of kind `actions-cache`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `store.activity` of kind `actions-cache`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
 | `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
@@ -2645,10 +2814,25 @@ Generations of the GitHub Actions cache.
 
 The repository's variables.
 
+### `store.activity` of kind `repo-variables`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `store.activity` of kind `repo-variables`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.api` | string | The API's base URL, for a GitHub Enterprise Server; GitHub's own API where absent. |
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
 | `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |

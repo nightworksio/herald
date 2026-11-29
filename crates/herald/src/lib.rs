@@ -53,6 +53,7 @@ mod serving;
 mod setup;
 mod signals;
 mod sourcing;
+mod status;
 mod stores;
 mod withdrawing;
 
@@ -193,7 +194,9 @@ async fn stopping(
             return MISTAKEN;
         }
     };
-    let within = within.hearing(log.heard().clone());
+    let within = within
+        .hearing(log.heard().clone())
+        .missing(log.missed().clone());
     let connect = &within;
     let run = match answered(reading, &config, &cli.config, vars, connect, out, err).await {
         ControlFlow::Continue(run) => run,
@@ -444,6 +447,10 @@ async fn answered(
                 err,
             )
         }
+        Reading::Status(flags) => finished(
+            status::flagged(config, (vars, connect), &flags, out).await,
+            err,
+        ),
         Reading::Peer(asked) => {
             let answers = &mut tokio::io::BufReader::new(tokio::io::stdin());
             let done = peers::peering(config, path, &asked, (vars, connect), answers, out).await;

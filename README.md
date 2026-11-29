@@ -311,7 +311,7 @@ Housekeeping also forgets what the store keeps past `[store]`'s
 `keep_ledger` (each ledger entry and its deliveries to followers' inboxes,
 "90d" after a run last claimed it) and `keep_notes` (each Note herald's
 actors published, "forever"). `keep_ledger` and `keep_notes` also take
-`"forever"`.
+`"forever"`; `keep_activity` ("14d") forgets each day of the activity record [`herald status`](.docs/status.md) reads.
 
 Every store that keeps records also sets `attempts` (3, at most 12), how
 many times it tries a write that lost a race to an unrelated write. The

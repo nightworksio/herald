@@ -198,6 +198,7 @@ impl<M: Markers, G: Signer> Store for MarkersStore<M, G> {
     type Pulls = Unkept;
     type Recalls = Unkept;
     type Actions = Unkept;
+    type Activity = Unkept;
     type Waiting = Unkept;
     type Tokens = Unkept;
     type Published = Unkept;
@@ -255,6 +256,10 @@ impl<M: Markers, G: Signer> Store for MarkersStore<M, G> {
     }
 
     fn actions(&self) -> Option<&Unkept> {
+        None
+    }
+
+    fn activity(&self) -> Option<&Unkept> {
         None
     }
 

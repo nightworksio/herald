@@ -39,6 +39,7 @@ mod secrets;
 mod server;
 mod setup;
 mod setup_queue;
+mod status;
 mod stores;
 mod teams;
 mod withdraw;

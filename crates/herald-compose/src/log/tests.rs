@@ -339,3 +339,20 @@ fn a_log_at_debug_writes_what_it_heard_before_its_lines_and_what_the_store_did_a
     assert_eq!(log.noted(), Vec::<Told>::new());
     assert_eq!(log.stored().map(|told| told.level), Some(Level::Debug));
 }
+
+#[test]
+fn an_activity_entry_not_kept_is_said_once_before_what_the_run_did() {
+    let missed = herald_flows::Missed::default();
+    let log = Log::unconfigured(|_| None, clock()).missing(missed.clone());
+    assert_eq!(log.lines([Told::info("ran")]), ["ran"]);
+    missed.missed("the store could not be reached: down".to_owned());
+    assert_eq!(
+        log.lines([Told::info("ran")]),
+        [
+            "herald could not keep what this run did in its activity record, so herald status does not show it: the store could not be reached: down",
+            "ran"
+        ]
+    );
+    assert_eq!(log.lines([Told::info("ran")]), ["ran"]);
+    assert_eq!(log.missed().taken(), None);
+}

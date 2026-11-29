@@ -25,6 +25,8 @@ use super::{Connect, DONE, STOPPED, place, rewrite, text};
 mod log;
 mod written;
 
+pub(crate) use log::since_when;
+
 /// What an operator answers to pin the keys shown.
 pub(crate) const YES: [&str; 2] = ["y", "yes"];
 

@@ -51,6 +51,7 @@ fn an_event_no_route_takes_is_announced_nowhere() {
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,
@@ -362,6 +363,7 @@ fn an_event_a_template_cannot_render_or_a_marker_key_that_fails_stops_before_any
     assert_eq!(prepared.derived(), Vec::<&RouteId>::new());
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
+        recorded: None,
         store: &store,
         clock: &clock,
         signer: &FakeSigner,
@@ -549,6 +551,7 @@ fn hooked(config: &Config, store: &Failing) -> (Vec<Announced>, Script) {
     )]);
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
+        recorded: None,
         store,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,

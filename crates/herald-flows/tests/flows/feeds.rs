@@ -86,6 +86,7 @@ impl World {
 
     fn within(&self, event: &Event, within: Within<'_>) -> Outcome {
         let ports = Ports {
+            recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),
             signer: &FakeSigner,
@@ -105,6 +106,7 @@ impl World {
 
     fn announced(&self, event: &Event) -> Outcome {
         let ports = Ports {
+            recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),
             signer: &FakeSigner,
