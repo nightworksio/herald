@@ -103,7 +103,7 @@ pub use preview::{
     preview_delivered_group, preview_group, preview_samples, wired,
 };
 pub use publishing::{Publishing, publish};
-pub use recorded::{Missed, REFUSALS_EVERY, Recorded, RefusalCounts};
+pub use recorded::{Missed, Recorded, RefusalCounts};
 pub use report::{queue, report};
 pub use room::{Place, Room, Running};
 pub use round::{ROUND_SECRET, Round};

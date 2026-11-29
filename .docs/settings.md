@@ -2428,12 +2428,13 @@ A SQLite file, on a volume or a persistent disk.
 |---------|------|--------------|
 | `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
 
-### `store.activity` of kind `sqlite`: Kept, at most this many entries a day
+### `store.activity` of kind `sqlite`: Kept, within these bounds
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.activity` | table | Kept, at most this many entries a day. |
-| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. |
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
@@ -2460,12 +2461,13 @@ A Postgres database.
 |---------|------|--------------|
 | `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
 
-### `store.activity` of kind `postgres`: Kept, at most this many entries a day
+### `store.activity` of kind `postgres`: Kept, within these bounds
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.activity` | table | Kept, at most this many entries a day. |
-| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. |
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
@@ -2494,12 +2496,13 @@ Cloudflare D1, through the Worker's binding.
 |---------|------|--------------|
 | `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
 
-### `store.activity` of kind `d1`: Kept, at most this many entries a day
+### `store.activity` of kind `d1`: Kept, within these bounds
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.activity` | table | Kept, at most this many entries a day. |
-| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. |
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
@@ -2525,12 +2528,13 @@ The storage of herald's Cloudflare Durable Object, through the Worker's binding.
 |---------|------|--------------|
 | `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
 
-### `store.activity` of kind `durable-object`: Kept, at most this many entries a day
+### `store.activity` of kind `durable-object`: Kept, within these bounds
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.activity` | table | Kept, at most this many entries a day. |
-| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. |
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
@@ -2557,12 +2561,13 @@ Deno KV, on Deno Deploy or wherever a database is opened.
 |---------|------|--------------|
 | `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
 
-### `store.activity` of kind `deno-kv`: Kept, at most this many entries a day
+### `store.activity` of kind `deno-kv`: Kept, within these bounds
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.activity` | table | Kept, at most this many entries a day. |
-| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. |
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
@@ -2589,12 +2594,13 @@ A Fastly KV Store, on Fastly Compute.
 |---------|------|--------------|
 | `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
 
-### `store.activity` of kind `fastly-kv`: Kept, at most this many entries a day
+### `store.activity` of kind `fastly-kv`: Kept, within these bounds
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.activity` | table | Kept, at most this many entries a day. |
-| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. |
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
@@ -2627,12 +2633,13 @@ An AWS DynamoDB table.
 |---------|------|--------------|
 | `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
 
-### `store.activity` of kind `dynamodb`: Kept, at most this many entries a day
+### `store.activity` of kind `dynamodb`: Kept, within these bounds
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.activity` | table | Kept, at most this many entries a day. |
-| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. |
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
@@ -2664,12 +2671,13 @@ One file per record on a `herald-state` branch.
 |---------|------|--------------|
 | `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
 
-### `store.activity` of kind `git-branch`: Kept, at most this many entries a day
+### `store.activity` of kind `git-branch`: Kept, within these bounds
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.activity` | table | Kept, at most this many entries a day. |
-| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. |
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
@@ -2699,12 +2707,13 @@ One file per record on a `herald-state` branch of a Forgejo repository.
 |---------|------|--------------|
 | `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
 
-### `store.activity` of kind `forgejo-branch`: Kept, at most this many entries a day
+### `store.activity` of kind `forgejo-branch`: Kept, within these bounds
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.activity` | table | Kept, at most this many entries a day. |
-| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. |
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
@@ -2734,12 +2743,13 @@ Numbered versions of each record on a `herald-state` branch of a GitLab project.
 |---------|------|--------------|
 | `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
 
-### `store.activity` of kind `gitlab-branch`: Kept, at most this many entries a day
+### `store.activity` of kind `gitlab-branch`: Kept, within these bounds
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.activity` | table | Kept, at most this many entries a day. |
-| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. |
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
@@ -2777,12 +2787,13 @@ Generations of the GitHub Actions cache.
 |---------|------|--------------|
 | `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
 
-### `store.activity` of kind `actions-cache`: Kept, at most this many entries a day
+### `store.activity` of kind `actions-cache`: Kept, within these bounds
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.activity` | table | Kept, at most this many entries a day. |
-| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. |
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
@@ -2809,12 +2820,13 @@ The repository's variables.
 |---------|------|--------------|
 | `store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
 
-### `store.activity` of kind `repo-variables`: Kept, at most this many entries a day
+### `store.activity` of kind `repo-variables`: Kept, within these bounds
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.activity` | table | Kept, at most this many entries a day. |
-| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. |
+| `store.activity` | table | Kept, within these bounds. |
+| `store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|

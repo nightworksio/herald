@@ -41,8 +41,11 @@ pub(crate) struct RecordsFile {
     pub(crate) keep_activity: Option<Spanned<Duration>>,
     /// Whether what herald did with each event, each press and each
     /// inbound request it refused is kept (ADR-0099): `false` keeps none,
-    /// and `{ most = 2000 }` keeps at most that many entries a day, from 1
-    /// to 10000, counting the rest; kept, 2000 a day, where absent.
+    /// and `{ most = 2000, refusals_every = "1m" }` keeps at most that many
+    /// entries a day, from 1 to 10000, counting the rest, and writes the
+    /// requests refused at one place for one reason at most that often,
+    /// from "1m" to "1h" (ADR-0104); kept, 2000 a day, refusals written at
+    /// most once a minute, where absent.
     #[schemars(with = "Option<ActivityFile>")]
     pub(crate) activity: Option<Spanned<ActivityFile>>,
     /// How many times a write that lost a race to an unrelated write is
@@ -70,17 +73,22 @@ impl RecordsFile {
 pub(crate) enum ActivityFile {
     /// `false` keeps none; `true` keeps it as where absent.
     Kept(bool),
-    /// Kept, at most this many entries a day.
-    Bounded(ActivityMost),
+    /// Kept, within these bounds.
+    Bounded(ActivityTable),
 }
 
-/// How many entries a day of what herald did keeps.
+/// How many entries a day of what herald did keeps, and how often the
+/// requests it refused are written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct ActivityMost {
+pub(crate) struct ActivityTable {
     /// The most entries a day keeps, from 1 to 10000, and no more than one
-    /// record of the store holds; the rest are counted.
-    pub(crate) most: usize,
+    /// record of the store holds; the rest are counted. 2000 where absent.
+    pub(crate) most: Option<usize>,
+    /// How often, at most, the requests refused at one place for one
+    /// reason are written, those refused between counted and written with
+    /// the next, from "1m" to "1h"; "1m" where absent (ADR-0104).
+    pub(crate) refusals_every: Option<herald_core::Duration>,
 }
 
 /// How long a store keeps a kind of record: a length of time, or for ever.

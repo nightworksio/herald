@@ -184,9 +184,11 @@ fn a_day_keeps_at_most_its_bound_and_counts_the_rest() {
         ActivityBounds {
             most: 2000,
             kept: SignedDuration::from_hours(14 * 24),
+            refusals_every: SignedDuration::from_mins(1),
         }
     );
     assert_eq!(ActivityBounds::KEPT_ALLOWED.as_hours(), 365 * 24);
+    assert_eq!(ActivityBounds::REFUSALS_EVERY_LONGEST.as_mins(), 60);
 }
 
 #[test]

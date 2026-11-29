@@ -27,9 +27,10 @@ config's name for where the requests were sent, `why` (`unverified` or
 `replay`), `count` and `last`, the time of the last counted. A refused
 request takes no entry's place, and nothing it carried is kept: no body,
 header, token or address. A run counts the requests it refuses and writes
-those of one place and reason at most once a minute, with the next one
-refused after that; a run that ends first leaves its last minute's count
-unwritten.
+those of one place and reason at most once each `[store]
+activity.refusals_every` ("1m" where absent, from "1m" to "1h"), with the
+next one refused after that; a run that ends first leaves the count of
+its last period unwritten.
 
 A route's outcome is `sent`, `already`, `unedited`, `skipped` with `why`,
 `gathered` with `due`, `held` with `until` (another run holds it), `sealed`

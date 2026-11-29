@@ -24,12 +24,15 @@ and presses out of the record.
    config), `why` (`unverified` or `replay`), `count` and `last`, the time
    of the last counted. A refused request takes no entry's place, and
    nothing it carried is kept: no body, header, token or address.
-2. **A place's and reason's count is written at most once a minute.** A
+2. **A place's and reason's count is written at most once a period.** A
    run counts the requests it refuses in memory and writes those of one
    place and reason when one is refused and none of them were written in
-   the last minute; those refused in between are written with the next
-   one refused after that. A run that ends holding counts leaves them
-   unwritten.
+   the last `[store] activity.refusals_every`; those refused in between
+   are written with the next one refused after that. The period is "1m"
+   where absent and from "1m" to "1h": no shorter, so no setting lets a
+   flood write a place's and reason's count more than once a minute; no
+   longer, so a run that ends holding counts, which leaves them
+   unwritten, loses at most an hour of them.
 3. **`herald status` reads the counts** after the entries, one line for
    each place and reason summed over the days its window reaches, and
    under `refused` in its JSON; `--route` and `--source` leave them out,
@@ -37,24 +40,20 @@ and presses out of the record.
 4. **This supersedes** ADR-0099 decision 1 in part: refused inbound
    requests are counted here, not kept as entries.
 
-## Open question
-
-Whether the one-minute period stays fixed, becomes a setting, or gives
-way to refused requests kept as entries under a daily cap of their own,
-apart from `activity.most`, is open.
-
 ## Alternatives
 
 | Option | Why not |
 |--------|---------|
 | **Each refused request an entry** | An outsider forces one store write a request and fills the day's `most`, pushing its real entries out. |
 | **A count written for each refused request** | An outsider still forces one store write a request. |
+| **Refused requests as entries under a daily cap of their own** | An outsider still forces one store write a request until the cap is reached, and then hides every later refusal of the day. |
+| **A period shorter than a minute** | Each place and reason a flood reaches would write the store more often than the one-minute bound this record holds to. |
 
 ## Consequences
 
-- A flood of refused requests writes the store at most once a minute for
-  each place and reason it reaches.
-- Up to a minute's counts of one place and reason are lost when the
+- A flood of refused requests writes the store at most once a period,
+  and so at most once a minute, for each place and reason it reaches.
+- Up to a period's counts of one place and reason are lost when the
   process ends.
 
 ## Related

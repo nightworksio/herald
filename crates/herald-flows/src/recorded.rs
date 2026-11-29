@@ -38,14 +38,10 @@ impl Missed {
     }
 }
 
-/// How often the requests refused for one reason at one place are
-/// written to the day's record, at most: those refused between are
-/// counted and written with the next.
-pub const REFUSALS_EVERY: SignedDuration = SignedDuration::from_mins(1);
-
 /// The requests refused for each reason at each place, counted until they
 /// are written, known to every clone: so a flood of refused requests
-/// writes the store at most once each [`REFUSALS_EVERY`].
+/// writes the store at most once each `[store] activity.refusals_every`
+/// (ADR-0104).
 #[derive(Debug, Clone, Default)]
 pub struct RefusalCounts(Arc<Mutex<BTreeMap<(String, Unadmitted), Unwritten>>>);
 
@@ -58,14 +54,18 @@ struct Unwritten {
 impl RefusalCounts {
     /// One more request to `to` refused for `why` at `now`, and how many
     /// are to be written now: all those counted, where none were written in
-    /// the last [`REFUSALS_EVERY`].
-    fn due(&self, (to, why): (&str, Unadmitted), now: Timestamp) -> Option<u64> {
+    /// the last `every`.
+    fn due(
+        &self,
+        (to, why): (&str, Unadmitted),
+        (now, every): (Timestamp, SignedDuration),
+    ) -> Option<u64> {
         let mut counted = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let unwritten = counted.entry((to.to_owned(), why)).or_default();
         unwritten.count = unwritten.count.saturating_add(1);
         let due = unwritten
             .written
-            .is_none_or(|written| now.duration_since(written) >= REFUSALS_EVERY);
+            .is_none_or(|written| now.duration_since(written) >= every);
         due.then(|| {
             unwritten.written = Some(now);
             std::mem::take(&mut unwritten.count)
@@ -222,7 +222,7 @@ pub(crate) async fn refused<S: Store, C: Clock, G>(
         Rejected::Replayed => Unadmitted::Replay,
         _ => return,
     };
-    let (Some(recorded), Some(_), Some(activity)) = (
+    let (Some(recorded), Some(bounds), Some(activity)) = (
         ports.recorded,
         config.retention.activity,
         ports.store.activity(),
@@ -231,7 +231,10 @@ pub(crate) async fn refused<S: Store, C: Clock, G>(
     };
     let at = ports.clock.now();
     let to = Audited::named(to);
-    let Some(count) = recorded.refusing.due((&to, why), at) else {
+    let Some(count) = recorded
+        .refusing
+        .due((&to, why), (at, bounds.refusals_every))
+    else {
         return;
     };
     let kept = kept(activity, at, config.attempts.get(), |day| {

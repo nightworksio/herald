@@ -22,7 +22,7 @@ pub(crate) const NEW_KEY: &str = "new-federation-key-of-32-bytes!!";
 /// An older federation key.
 pub(crate) const OLD_KEY: &str = "old-federation-key-of-32-bytes!!";
 
-fn config() -> Config {
+pub(crate) fn config() -> Config {
     load(
         "herald.toml",
         &config_text(),

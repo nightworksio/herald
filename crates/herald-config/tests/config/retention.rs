@@ -54,6 +54,7 @@ fn a_store_keeps_deliveries_a_week_entries_90_days_and_notes_for_ever_by_default
             activity: Some(ActivityBounds {
                 most: 2000,
                 kept: days(14),
+                refusals_every: ActivityBounds::REFUSALS_EVERY,
             }),
         }
     );
@@ -63,7 +64,7 @@ fn a_store_keeps_deliveries_a_week_entries_90_days_and_notes_for_ever_by_default
 #[test]
 fn every_keep_setting_is_read_beside_the_store_s_own_options() {
     let sqlite = config(
-            "kind = \"sqlite\"\npath = \"state.sqlite\"\nkeep_deliveries = \"3d\"\nkeep_ledger = \"forever\"\nkeep_notes = \"2w\"\nkeep_decisions = \"forever\"\nkeep_pulls = \"60d\"\nkeep_activity = \"30d\"\nactivity = { most = 50 }",
+            "kind = \"sqlite\"\npath = \"state.sqlite\"\nkeep_deliveries = \"3d\"\nkeep_ledger = \"forever\"\nkeep_notes = \"2w\"\nkeep_decisions = \"forever\"\nkeep_pulls = \"60d\"\nkeep_activity = \"30d\"\nactivity = { most = 50, refusals_every = \"5m\" }",
         )
         .unwrap();
     assert_eq!(
@@ -77,6 +78,7 @@ fn every_keep_setting_is_read_beside_the_store_s_own_options() {
             activity: Some(ActivityBounds {
                 most: 50,
                 kept: days(30),
+                refusals_every: jiff::SignedDuration::from_mins(5),
             }),
         }
     );
@@ -112,6 +114,20 @@ fn a_keep_value_herald_cannot_keep_is_named_by_its_key() {
         .unwrap_err();
         assert!(wide.contains("store.activity.most"), "{wide}");
         assert!(wide.contains("from 1 to 10000"), "{wide}");
+    }
+    for every in ["59s", "61m"] {
+        let unbounded = config(&format!(
+            "kind = \"sqlite\"\nactivity = {{ refusals_every = \"{every}\" }}"
+        ))
+        .unwrap_err();
+        assert!(
+            unbounded.contains("store.activity.refusals_every"),
+            "{unbounded}"
+        );
+        assert!(
+            unbounded.contains("from once every \"1m\" to once every \"1h\""),
+            "{unbounded}"
+        );
     }
     let markers = config("kind = \"markers\"\nkeep_notes = \"7d\"").unwrap_err();
     assert!(markers.contains("keep_notes"), "{markers}");
@@ -155,10 +171,19 @@ fn activity_is_kept_unless_turned_off_and_its_bounds_reach_their_limits() {
         Some(ActivityBounds {
             most: 10_000,
             kept: days(365),
+            refusals_every: ActivityBounds::REFUSALS_EVERY,
         })
     );
     assert_eq!(
         kept("activity = { most = 1 }").map(|bounds| bounds.most),
         Some(1)
+    );
+    assert_eq!(
+        kept("activity = { refusals_every = \"1h\" }\nkeep_activity = \"30d\""),
+        Some(ActivityBounds {
+            kept: days(30),
+            refusals_every: ActivityBounds::REFUSALS_EVERY_LONGEST,
+            ..ActivityBounds::default()
+        })
     );
 }

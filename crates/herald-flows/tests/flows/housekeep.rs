@@ -673,6 +673,7 @@ fn housekeeping_forgets_each_day_of_activity_longer_ago_than_keep_activity() {
         activity: Some(herald_core::ActivityBounds {
             most: 1,
             kept: SignedDuration::from_hours(24 * 30),
+            ..herald_core::ActivityBounds::default()
         }),
         ..Retention::default()
     };

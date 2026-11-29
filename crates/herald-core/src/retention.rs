@@ -78,6 +78,7 @@ mod tests {
                 activity: Some(ActivityBounds {
                     most: 2000,
                     kept: SignedDuration::from_hours(14 * 24),
+                    refusals_every: SignedDuration::from_mins(1),
                 }),
             }
         );

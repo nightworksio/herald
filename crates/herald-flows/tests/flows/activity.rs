@@ -306,7 +306,24 @@ fn a_webhook_refused_for_its_signature_or_as_a_replay_is_counted_without_what_it
 
 #[test]
 fn a_flood_of_refused_requests_writes_once_a_period_and_leaves_every_entry_in_place() {
-    let world = World::new(Script::default()).recording();
+    let five = jiff::SignedDuration::from_mins(5);
+    for (set, every) in [(None, ActivityBounds::REFUSALS_EVERY), (Some(five), five)] {
+        flooded(set, every);
+    }
+}
+
+/// A flood of forged requests to a world whose record writes refusals at
+/// most once each `set`, the default where `None`, written once each
+/// `every`.
+fn flooded(set: Option<jiff::SignedDuration>, every: jiff::SignedDuration) {
+    let mut config = crate::serving::config();
+    if let Some(set) = set {
+        config.retention.activity = Some(ActivityBounds {
+            refusals_every: set,
+            ..ActivityBounds::default()
+        });
+    }
+    let world = World::with(config, Script::default()).recording();
     let signature = signed("hook-secret", EVENT.as_bytes());
     let headers = [
         ("X-Hub-Signature-256", signature.as_str()),
@@ -326,9 +343,7 @@ fn a_flood_of_refused_requests_writes_once_a_period_and_leaves_every_entry_in_pl
     assert_eq!(version(&world), before + 1, "one write for the flood");
     let gate = || "sources.gate".to_owned();
     assert_eq!(refusals(&world), [(gate(), Unadmitted::Unverified, 1)]);
-    let later = crate::inbound::at()
-        .checked_add(herald_flows::REFUSALS_EVERY)
-        .unwrap();
+    let later = crate::inbound::at().checked_add(every).unwrap();
     world.at(later
         .checked_sub(jiff::SignedDuration::from_secs(1))
         .unwrap());

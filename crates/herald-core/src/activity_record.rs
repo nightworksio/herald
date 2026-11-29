@@ -377,13 +377,17 @@ pub const OUTCOMES: [&str; 19] = [
 ];
 
 /// How much activity a store keeps: how many entries a day, the rest
-/// counted, and for how long.
+/// counted, for how long, and how often the requests refused at one place
+/// for one reason are written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActivityBounds {
     /// The most entries one day keeps.
     pub most: usize,
     /// How long a day is kept.
     pub kept: SignedDuration,
+    /// How often, at most, the requests refused at one place for one
+    /// reason are written (ADR-0104).
+    pub refusals_every: SignedDuration,
 }
 
 impl ActivityBounds {
@@ -395,6 +399,12 @@ impl ActivityBounds {
     pub const KEPT: SignedDuration = SignedDuration::from_hours(14 * 24);
     /// The longest a day may be kept: 365 days.
     pub const KEPT_ALLOWED: SignedDuration = SignedDuration::from_hours(365 * 24);
+    /// How often refused requests are written where the config says not,
+    /// and the most often they may be set to be: once a minute.
+    pub const REFUSALS_EVERY: SignedDuration = SignedDuration::from_mins(1);
+    /// The longest refused requests may be held before they are written:
+    /// an hour.
+    pub const REFUSALS_EVERY_LONGEST: SignedDuration = SignedDuration::from_hours(1);
 }
 
 impl Default for ActivityBounds {
@@ -402,6 +412,7 @@ impl Default for ActivityBounds {
         Self {
             most: Self::MOST,
             kept: Self::KEPT,
+            refusals_every: Self::REFUSALS_EVERY,
         }
     }
 }

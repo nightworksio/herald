@@ -94,28 +94,51 @@ impl Loader<'_> {
                 }
                 kept.get_ref().0
             });
-        let most = match file
+        let (span, table) = match file
             .activity
             .as_ref()
             .map(|activity| (activity.span(), *activity.get_ref()))
         {
             Some((_, ActivityFile::Kept(false))) => return None,
-            None | Some((_, ActivityFile::Kept(true))) => ActivityBounds::MOST,
-            Some((span, ActivityFile::Bounded(bounded))) => {
-                if !(1..=ActivityBounds::MOST_ALLOWED).contains(&bounded.most) {
-                    self.error(
-                        &span,
-                        "store.activity.most",
-                        format!(
-                            "a day keeps from 1 to {} entries; give most within them",
-                            ActivityBounds::MOST_ALLOWED
-                        ),
-                    );
-                }
-                bounded.most
+            None | Some((_, ActivityFile::Kept(true))) => {
+                return Some(ActivityBounds {
+                    kept,
+                    ..ActivityBounds::default()
+                });
             }
+            Some((span, ActivityFile::Bounded(table))) => (span, table),
         };
-        Some(ActivityBounds { most, kept })
+        let most = table.most.unwrap_or(ActivityBounds::MOST);
+        if !(1..=ActivityBounds::MOST_ALLOWED).contains(&most) {
+            self.error(
+                &span,
+                "store.activity.most",
+                format!(
+                    "a day keeps from 1 to {} entries; give most within them",
+                    ActivityBounds::MOST_ALLOWED
+                ),
+            );
+        }
+        let refusals_every = table
+            .refusals_every
+            .map_or(ActivityBounds::REFUSALS_EVERY, |every| every.0);
+        let allowed = ActivityBounds::REFUSALS_EVERY..=ActivityBounds::REFUSALS_EVERY_LONGEST;
+        if !allowed.contains(&refusals_every) {
+            self.error(
+                &span,
+                "store.activity.refusals_every",
+                format!(
+                    "refused requests are written from once every \"{}m\" to once every \"{}h\"; give refusals_every within them",
+                    ActivityBounds::REFUSALS_EVERY.as_mins(),
+                    ActivityBounds::REFUSALS_EVERY_LONGEST.as_hours()
+                ),
+            );
+        }
+        Some(ActivityBounds {
+            most,
+            kept,
+            refusals_every,
+        })
     }
 
     /// Whether every route that reaches followers or subscribers has a store
