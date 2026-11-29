@@ -133,3 +133,22 @@ fn a_composed_herald_logs_at_the_level_its_host_names_scrubbing_each_secret_it_r
         Some("HERALD_LOG_LEVEL is \"loud\"; it takes debug, info, warn, error".to_owned())
     );
 }
+
+#[test]
+fn each_request_a_store_s_connection_sends_is_heard_by_what_its_opener_hears_with() {
+    let heard = Heard::hearing(FakeClock::at(jiff::Timestamp::UNIX_EPOCH));
+    let opener = herald_compose::Opener::new(
+        std::sync::Arc::new(Hosting::default()),
+        herald_ports::Outbound::default(),
+        std::sync::Arc::default(),
+        herald_ports::Scrubber::new(herald_config::Log::SCRUB_FROM),
+    )
+    .hearing(heard.clone());
+    let http = herald_kinds::Opening::connect(&opener, "https://store.example").unwrap();
+    let request = Request::new(Method::Get, SecretText::plain("https://store.example/k"));
+    assert_eq!(
+        pollster::block_on(http.send(request)).map(|response| response.status),
+        Ok(200)
+    );
+    assert_eq!(heard.noted().len(), 1);
+}
