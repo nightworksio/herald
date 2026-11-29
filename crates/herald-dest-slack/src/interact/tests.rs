@@ -396,3 +396,19 @@ fn an_answer_to_a_command_of_another_kind_is_no_request() {
         Vec::new()
     );
 }
+
+#[test]
+fn a_button_that_acts_names_its_offer_and_is_labelled_by_its_verb() {
+    let offered = Offered {
+        verb: herald_core::Verb::Review,
+        id: herald_core::OfferId::drawn([3; herald_core::OFFER_BYTES]),
+    };
+    assert_eq!(
+        acts_block(std::slice::from_ref(&offered), &Wording::default()),
+        json!({ "type": "actions", "elements": [{
+            "type": "button",
+            "action_id": offered.button(),
+            "text": { "type": "plain_text", "text": "Review" },
+        }] })
+    );
+}

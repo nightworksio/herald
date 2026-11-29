@@ -34,8 +34,8 @@ pub async fn press<S: Store, C: Clock, G, H>(
         return unavailable("the store keeps no offer a press could name".to_owned());
     };
     let offer = match actions.offer(&pressed.offered.id).await {
-        Ok(Some(kept)) if kept.value.verb == pressed.offered.verb => kept.value,
-        Ok(_) => return told(Said::Unpressed(Unbound::Unknown)),
+        Ok(Some(kept)) => kept.value,
+        Ok(None) => return told(Said::Unpressed(Unbound::Unknown)),
         Err(error) => return unavailable(format!("its offer could not be read: {error}")),
     };
     if let Err(unbound) = offer.reached(pressed, ports.clock.now()) {

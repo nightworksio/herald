@@ -473,6 +473,7 @@ fn a_press_posted_or_heard_over_socket_mode_is_taken_up_and_said_nothing_at_once
     };
     assert_eq!(pressed.message, "1793448000.000100");
     assert_eq!(answer, Said::ok(""));
+    assert_eq!(Interacts::press_answer(&posting, "said"), "said");
     assert_eq!(
         Interacts::press_deferred(&posting, &Replying::new(())),
         None
@@ -495,4 +496,28 @@ fn a_press_posted_or_heard_over_socket_mode_is_taken_up_and_said_nothing_at_once
     };
     assert_eq!(pressed.workspace.as_deref(), Some("T0123456789"));
     assert_eq!(effects.len(), 2);
+}
+
+#[test]
+fn a_press_is_taken_only_from_a_bot_with_interactions_in_its_named_team() {
+    let teamed = |value: Value| {
+        let mut value = value;
+        value["team"] = json!("T0123456789");
+        options(&value)
+    };
+    let bot_options = json!({ "token": { "secret": "T" }, "interactions": posted() });
+    assert_eq!(
+        teamed(bot_options.clone()).workspace(),
+        Ok("T0123456789".to_owned())
+    );
+    let untamed = options(&bot_options).workspace().unwrap_err();
+    assert!(untamed.contains("give team"), "{untamed}");
+    let hooked = teamed(json!({ "webhook": { "secret": "W" } }))
+        .workspace()
+        .unwrap_err();
+    assert!(hooked.ends_with("give token"), "{hooked}");
+    let silent = teamed(json!({ "token": { "secret": "T" } }))
+        .workspace()
+        .unwrap_err();
+    assert!(silent.contains("interactions"), "{silent}");
 }

@@ -725,6 +725,14 @@ mod tests {
             Some(vec![0, 1, 2])
         );
         assert_eq!(
+            pollster::block_on(Erased(drawing).sign(Algorithm::Ed25519, &key, b"x")),
+            Ok(Vec::new())
+        );
+        assert_eq!(
+            pollster::block_on(Erased(drawing).public(Algorithm::Ed25519, &key)),
+            Ok(Vec::new())
+        );
+        assert_eq!(
             pollster::block_on(Erased(signer).seal(&key, SEALING, b"abc")),
             Err(CryptoError::Unsealable {
                 name: "K".to_owned(),

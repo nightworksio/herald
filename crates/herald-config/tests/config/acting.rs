@@ -54,6 +54,11 @@ key = "«key»"
 kind = "discord"
 token = { secret = "HERALD_DISCORD_TOKEN" }
 
+[destinations.matrix]
+kind = "matrix"
+homeserver = "https://matrix.example"
+token = { secret = "HERALD_MATRIX_TOKEN" }
+
 [destinations.discord-hook]
 kind = "discord"
 webhook = { secret = "HERALD_DISCORD_WEBHOOK" }
@@ -121,6 +126,8 @@ fn route(destination: &str, extra: &str) -> String {
     };
     let place = if destination.starts_with("teams") {
         "conversation = \"19:abc@thread.tacv2\"".to_owned()
+    } else if destination == "matrix" {
+        "room = \"!room:matrix.example\"".to_owned()
     } else {
         format!("channel = \"{channel}\"")
     };
@@ -220,6 +227,7 @@ fn a_route_s_buttons_are_refused_where_it_cannot_offer_them() {
             "discord-hook",
             "a button that acts is posted by a bot, and its press names the post; give token",
         ),
+        ("matrix", "a matrix destination posts no button that acts"),
         (
             "teams-domain",
             "a press is taken only from the destination's own tenant; give tenant, its id",

@@ -165,6 +165,10 @@ fn a_destination_is_its_kind_equal_only_to_the_same_options_and_keeps_every_defa
     assert_eq!(destination.secret_refs().len(), 1);
     assert_eq!(destination.answering(), None);
     assert_eq!(destination.carried(), None);
+    assert_eq!(
+        destination.workspace(),
+        Err("a plain destination posts no button that acts".to_owned())
+    );
     assert!(!destination.acts());
     assert_eq!(destination.unread_why(), crate::UNREAD);
     assert_eq!(destination.notes(), Vec::<String>::new());
