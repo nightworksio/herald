@@ -136,3 +136,27 @@ fn every_method_of_the_records_of_re_runs_gestures_and_leavings_a_store_keeps_no
         ]
     );
 }
+
+#[test]
+fn every_method_of_the_activity_record_a_store_keeps_none_of_is_probed() {
+    let mut checks = Checks::default();
+    pollster::block_on(crate::conformance::unkept::activity(
+        &Option::<&FakeStore>::None,
+        &mut checks,
+    ));
+    assert_eq!(checks.done(), Ok(()));
+    let mut checks = Checks::default();
+    pollster::block_on(crate::conformance::unkept::activity(
+        &FakeStore::default(),
+        &mut checks,
+    ));
+    assert_eq!(
+        checks.0,
+        [
+            "activity_day was not refused as unsupported by a store keeping none of its kind",
+            "put_activity_day was not refused as unsupported by a store keeping none of its kind",
+            "activity_days was not refused as unsupported by a store keeping none of its kind",
+            "expire_activity was not refused as unsupported by a store keeping none of its kind",
+        ]
+    );
+}

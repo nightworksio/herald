@@ -6,7 +6,8 @@ each event a run announced and what each route did with it and each press
 of a button that acts ([pulls](pulls.md#buttons-that-act)) as entries, and,
 apart from them, how many requests to a source's or a GitHub App's webhook,
 an app, a destination's interactions or herald's inbox were refused because
-their signature did not hold or they replayed one already taken. A peer's
+their signature did not hold or they replayed one already taken
+([ADR-0104](decisions/0104-refused-inbound-requests-are-counted-for-each-place-and-reason-apart-from-the-day-s-entries.md)). A peer's
 requests are kept in its own audit, which `herald peer log` reads
 ([federation](federation.md)).
 

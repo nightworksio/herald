@@ -348,6 +348,17 @@ fn a_flood_of_refused_requests_writes_once_a_period_and_leaves_every_entry_in_pl
 }
 
 #[test]
+fn a_refusal_count_that_cannot_be_written_is_heard_and_the_request_still_refused() {
+    let mut world = World::new(Script::default()).recording();
+    world.store.fault = Fault::WritesActivity;
+    assert_eq!(forged(&world), 401);
+    assert_eq!(
+        world.missed.as_ref().and_then(Missed::taken).as_deref(),
+        Some("the store could not be reached: broken")
+    );
+}
+
+#[test]
 fn a_request_refused_for_another_reason_is_not_kept() {
     let mut world = World::new(Script::default()).recording();
     world.store.fault = Fault::Admits;

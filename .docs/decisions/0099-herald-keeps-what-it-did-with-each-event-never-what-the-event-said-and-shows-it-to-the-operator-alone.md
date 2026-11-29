@@ -1,6 +1,6 @@
 # ADR-0099: herald keeps what it did with each event, never what the event said, and shows it to the operator alone
 
-**Status:** Accepted
+**Status:** Accepted; decision 1's refused inbound requests superseded in part by [ADR-0104](0104-refused-inbound-requests-are-counted-for-each-place-and-reason-apart-from-the-day-s-entries.md), under which they are counted apart from the entries
 **Date:** 2026-11-27
 
 ## Context

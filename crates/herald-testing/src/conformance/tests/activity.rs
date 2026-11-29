@@ -32,6 +32,17 @@ impl Activity for Faulty {
                 let version = current.map(|current| current.version);
                 self.inner.put_activity_day(day, version).await
             }
+            Fault::OverwritesAStaleDayVersion if expected.is_some() => {
+                let version = current.map(|current| current.version);
+                self.inner.put_activity_day(day, version).await
+            }
+            Fault::KeepsNoEntries => {
+                let kept = ActivityDay {
+                    entries: Vec::new(),
+                    ..day.clone()
+                };
+                self.inner.put_activity_day(&kept, expected).await
+            }
             _ => self.inner.put_activity_day(day, expected).await,
         }
     }
@@ -64,6 +75,14 @@ fn a_store_that_breaks_its_promises_on_activity_is_refused() {
         (
             Fault::OverwritesAnyDayVersion,
             "a day of activity was written over a version it did not expect",
+        ),
+        (
+            Fault::OverwritesAStaleDayVersion,
+            "a day of activity was written over a version it did not expect",
+        ),
+        (
+            Fault::KeepsNoEntries,
+            "a day of activity read back was not the one written last",
         ),
         (
             Fault::ReadsTheFirstDay,

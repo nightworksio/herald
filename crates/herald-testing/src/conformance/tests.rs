@@ -169,6 +169,8 @@ enum Fault {
     SharesOffersAcrossIds,
     KeepsAnUnwrittenDay,
     OverwritesAnyDayVersion,
+    OverwritesAStaleDayVersion,
+    KeepsNoEntries,
     ReadsTheFirstDay,
     ListsNoEarlierDay,
     ExpiresEveryDay,

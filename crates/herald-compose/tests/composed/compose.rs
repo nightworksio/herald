@@ -1,6 +1,8 @@
 //! herald composed on a host made of fakes: every store kind reached
 //! through the host's ports, and requests and rounds served over it.
 
+mod activity;
+mod answering;
 mod forgejo;
 mod gitlab;
 mod logged;
@@ -12,10 +14,9 @@ mod work;
 
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
-use std::pin::Pin;
 use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll};
 
+use answering::Answering;
 use herald_compose::{
     Composed, Host, HostRequest, KvAt, Left, Opener, ServingOn, SqlAt, Through, reached,
 };
@@ -23,9 +24,7 @@ use herald_config::{Config, Uses, load};
 use herald_core::DestinationName;
 use herald_flows::{Admission, Did, Housekept, Inbound, Job, Stop, Sweep, Taker, Worked};
 use herald_kinds::{Opening, StoreKind};
-use herald_ports::{
-    Base, Changed, Frame, Heard, Http, HttpError, Outbound, Request, Response, Scrubber, Value,
-};
+use herald_ports::{Base, Changed, Frame, Heard, Outbound, Scrubber, Value};
 use herald_testing::{
     FakeClock, FakeKv, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier, ScriptedSockets,
     ScriptedSql,
@@ -37,38 +36,6 @@ fn every() -> Vec<&'static str> {
 
 const NODE: herald_compose::Hosting = herald_compose::Hosting::Node;
 
-#[derive(Debug, Clone, Default)]
-struct Answering;
-
-/// A future that is pending once, so that another may run before it
-/// is done.
-struct Yielding(bool);
-
-impl Future for Yielding {
-    type Output = ();
-
-    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
-        if self.0 {
-            Poll::Ready(())
-        } else {
-            self.0 = true;
-            cx.waker().wake_by_ref();
-            Poll::Pending
-        }
-    }
-}
-
-impl Http for Answering {
-    async fn send(&self, _: Request) -> Result<Response, HttpError> {
-        Yielding(false).await;
-        Ok(Response {
-            status: 200,
-            headers: Vec::new(),
-            body: b"{}".to_vec(),
-        })
-    }
-}
-
 struct Hosting {
     vars: BTreeMap<String, String>,
     secrets: FakeSecrets,
@@ -78,6 +45,7 @@ struct Hosting {
     unreached: bool,
     unlaid: bool,
     heard: Option<Heard>,
+    answers: Answering,
 }
 
 impl Default for Hosting {
@@ -91,6 +59,7 @@ impl Default for Hosting {
             unreached: false,
             unlaid: false,
             heard: None,
+            answers: Answering::default(),
         }
     }
 }
@@ -135,7 +104,7 @@ impl Host for Hosting {
         if self.unreached {
             Err(format!("{base} is out of reach"))
         } else {
-            Ok(Answering)
+            Ok(self.answers.clone())
         }
     }
 

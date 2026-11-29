@@ -65,6 +65,36 @@ fn what_an_announcement_did_is_shown_and_withheld_unless_said_private() {
 }
 
 #[test]
+fn the_requests_refused_are_shown_after_the_entries() {
+    use herald_ports::{Activity as _, Store as _};
+    let setup = setup(CONFIG);
+    let world = World::default();
+    announced(&setup, &world, 200);
+    let store = kept(&world);
+    let activity = store.activity().unwrap();
+    let mut day = pollster::block_on(activity.activity_days())
+        .unwrap()
+        .remove(0);
+    let at = day.entries[0].at;
+    day.refusing(("sources.github", herald_core::Unadmitted::Replay), 2, at);
+    let current = pollster::block_on(activity.activity_day(&day.day))
+        .unwrap()
+        .map(|kept| kept.version);
+    pollster::block_on(activity.put_activity_day(&day, current)).unwrap();
+    let shown = herald(&setup, &world, &["status", "--private"]);
+    assert_eq!(
+        (shown.code, untimed(&shown.out)),
+        (
+            DONE,
+            vec![
+                SENT.to_owned(),
+                format!("2 requests to sources.github refused: replay, the last at {at}")
+            ]
+        )
+    );
+}
+
+#[test]
 fn a_route_that_stopped_in_the_window_ends_status_with_1() {
     let setup = setup(CONFIG);
     let world = World::default();
