@@ -1,5 +1,5 @@
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{RerunRecord, RunKey};
+use herald_core::{Offer, OfferId, RerunRecord, RunKey};
 
 use super::*;
 
@@ -692,6 +692,23 @@ impl Actions for OneGesture {
             expected.map_or(1, |at| at.0 + 1),
         ))))
     }
+
+    fn offer(
+        &self,
+        _: &OfferId,
+    ) -> impl Future<Output = Result<Option<Versioned<Offer>>, StoreError>> + Send {
+        ready(Ok(None))
+    }
+
+    fn put_offer(
+        &self,
+        _: &Offer,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Ok(Written::Written(Version(
+            expected.map_or(1, |at| at.0 + 2),
+        ))))
+    }
 }
 
 #[test]
@@ -739,7 +756,34 @@ fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() 
         pollster::block_on(kept.put_left_record(&left, None)),
         Ok(Written::Written(Version(1)))
     );
+    let offer = Offer {
+        id: OfferId::drawn([1; herald_core::OFFER_BYTES]),
+        verb: herald_core::Verb::Review,
+        destination: herald_core::DestinationName::new("team"),
+        workspace: "T1".to_owned(),
+        channel: "C1".to_owned(),
+        message: "1".to_owned(),
+        target: herald_core::Target {
+            host: "github.com".to_owned(),
+            repository: "o/r".to_owned(),
+            number: 7,
+            head: None,
+            page: "https://github.com/o/r/pull/7/files".to_owned(),
+        },
+        expires: Timestamp::UNIX_EPOCH,
+        pressed: None,
+    };
+    assert_eq!(pollster::block_on(kept.offer(&offer.id)), Ok(None));
+    assert_eq!(
+        pollster::block_on(kept.put_offer(&offer, Some(Version(1)))),
+        Ok(Written::Written(Version(3)))
+    );
     for unkept in [None, Some(&Unkept)] {
+        assert_eq!(unsupported(unkept.offer(&offer.id)), naming("re-runs"));
+        assert_eq!(
+            unsupported(unkept.put_offer(&offer, None)),
+            naming("re-runs")
+        );
         assert_eq!(unsupported(unkept.gesture(&key)), naming("re-runs"));
         assert_eq!(
             unsupported(unkept.put_gesture(&record, None)),

@@ -341,3 +341,12 @@ fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_unchanged() {
 /// `token`, bound to `bound`, its nonce 0 to 11.
 const SEALED_ON_THE_WEB: &str =
     "000102030405060708090a0b47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1";
+
+#[test]
+fn random_bytes_are_drawn_anew_each_time_as_many_as_asked() {
+    let signer = RingSigner::default();
+    let first = pollster::block_on(signer.random(16)).unwrap();
+    assert_eq!(first.len(), 16);
+    assert_ne!(pollster::block_on(signer.random(16)).unwrap(), first);
+    assert_eq!(pollster::block_on(signer.random(0)), Some(Vec::new()));
+}

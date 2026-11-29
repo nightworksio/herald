@@ -9,7 +9,7 @@ use herald_config::Level;
 use herald_core::{Chore, Identity, Printed, Schedule, Step};
 use herald_flows::{
     Announced, Chored, Did, FollowError, Followed, Fresh, Housekept, HousekeptSchedule, Interacted,
-    Job, Outcome, Remembered, Stop, Sweep, Swept, Withheld, Worked,
+    Job, Outcome, Pressing, Remembered, Stop, Sweep, Swept, Withheld, Worked,
 };
 use herald_ports::{Noted, Stored};
 
@@ -299,6 +299,7 @@ pub fn why(reason: &Stop) -> String {
         | Stop::Store(reason)
         | Stop::Template(reason)
         | Stop::Marker(reason)
+        | Stop::Offer(reason)
         | Stop::Proof(reason)
         | Stop::Source(reason)
         | Stop::RateLimited(reason)
@@ -402,6 +403,7 @@ fn lines(did: &Did) -> Vec<Told> {
         Did::Announced(announced) => announced.iter().map(report).collect(),
         Did::Followed(followed) => vec![follow(followed)],
         Did::Interacted(interacted) => interacted.iter().map(answered).collect(),
+        Did::Pressed(pressing) => vec![pressed(pressing)],
         Did::Withheld(withheld) => vec![withheld_line(withheld)],
         Did::Polled(swept) => swept.iter().flat_map(polled).collect(),
         Did::Fanned(each) => each.iter().flat_map(lines).collect(),
@@ -443,6 +445,9 @@ pub fn unworked(job: &Job, released: &Result<(), String>) -> Told {
         Job::Poll { source, .. } => format!("the poll of {}", source.as_str()),
         Job::Interact { destination, .. } => {
             format!("the commands given on {}", destination.as_str())
+        }
+        Job::Press { pressed, .. } => {
+            format!("a press on {}", pressed.destination.as_str())
         }
         Job::Fanned { jobs, .. } => format!("the {} jobs of one delivery", jobs.len()),
         Job::Fold { source, .. } => {
@@ -504,6 +509,24 @@ fn answered(interacted: &Interacted) -> Told {
         (None, Ok(())) => Told::info(format!(
             "{destination}: {command} was answered in {}",
             asked.place.id
+        )),
+    }
+}
+
+fn pressed(pressing: &Pressing) -> Told {
+    let pressed = &pressing.pressed;
+    let verb = pressed.offered.verb.name();
+    let destination = pressed.destination.as_str();
+    match (&pressing.answer.trouble, &pressing.sent) {
+        (Some(trouble), _) => Told::error(format!(
+            "{destination}: a press of {verb} could not be answered: {trouble}"
+        )),
+        (None, Err(error)) => Told::error(format!(
+            "{destination}: the answer to a press of {verb} could not be sent: {error}"
+        )),
+        (None, Ok(())) => Told::info(format!(
+            "{destination}: a press of {verb} was answered in {}",
+            pressed.place.id
         )),
     }
 }

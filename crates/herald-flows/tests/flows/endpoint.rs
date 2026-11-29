@@ -448,3 +448,61 @@ fn commands_left_to_answer_are_answered_and_sent() {
         );
     });
 }
+
+fn slack_press() -> (Vec<u8>, herald_core::Offered) {
+    let offered = herald_core::Offered {
+        verb: herald_core::Verb::Review,
+        id: herald_core::OfferId::drawn([4; herald_core::OFFER_BYTES]),
+    };
+    let payload = json!({
+        "type": "block_actions",
+        "team": { "id": "T0123456789" },
+        "user": { "id": "U0123456789" },
+        "channel": { "id": SLACK_CHANNEL },
+        "container": { "type": "message", "message_ts": "1793448000.000100" },
+        "response_url": HOOK,
+        "actions": [{ "action_id": offered.button() }],
+    });
+    let body = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("payload", &payload.to_string())
+        .finish()
+        .into_bytes();
+    (body, offered)
+}
+
+#[test]
+fn a_signed_slack_press_is_taken_up_and_answered_through_its_response_url() {
+    let world = World::new(
+        "",
+        Script::answering(&[("«secret:the press's response URL»", 200, "ok")]),
+    );
+    let (body, offered) = slack_press();
+    let answered = post(&world, "/interactions/slack", &signed_slack(&body), &body);
+    assert_eq!((answered.reply.status, answered.reply.body.len()), (200, 0));
+    let Some(job @ Job::Press { .. }) = answered.job else {
+        panic!("a press leaves its work: {:?}", answered.job);
+    };
+    assert!(job.delivery().is_none());
+    world.serving(|serving| {
+        assert_eq!(pollster::block_on(unworked(serving, &job)), Ok(()));
+    });
+    let did = world.work(job);
+    assert!(!did.stopped());
+    let Did::Pressed(pressing) = did else {
+        panic!("a press is answered: {did:?}");
+    };
+    assert_eq!(pressing.pressed.offered, offered);
+    assert_eq!(
+        pressing.answer.said,
+        "This button does nothing now: herald keeps no offer for this button."
+    );
+    assert_eq!((pressing.answer.public, pressing.sent), (false, Ok(())));
+    assert_eq!(
+        world.script.seen(),
+        ["POST «secret:the press's response URL»"]
+    );
+    assert_eq!(
+        post(&world, "/interactions/slack", &[], &body).reply.status,
+        401
+    );
+}

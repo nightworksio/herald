@@ -5,8 +5,8 @@
 
 use base64::Engine as _;
 use herald_dest_email::{
-    Carrier, DELEGATED_NOTE, DestinationOptions, Email, EmailKind, GMAIL_BYTES, GRAPH_BYTES,
-    GRAPH_NOTE, HEADER_NOTE, RouteOptions, Transport,
+    Carrier, DELEGATED_NOTE, DestinationOptions, Email, EmailKind, FEWEST_BYTES, GMAIL_BYTES,
+    GRAPH_BYTES, GRAPH_MOST, GRAPH_NOTE, HEADER_NOTE, MOST_BYTES, RouteOptions, Transport,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Fault, Placed, Placing};
 use herald_ports::Secret;
@@ -292,6 +292,42 @@ fn a_graph_table_signs_in_as_an_app_of_its_tenant_in_its_cloud() {
         keys(graph(&json!({ "max_bytes": GRAPH_BYTES + 1 }))),
         ["max_bytes"]
     );
+}
+
+#[test]
+fn the_most_bytes_microsoft_graph_takes_in_one_request_is_a_setting_bounding_max_bytes() {
+    assert_eq!(graph(&json!({})).largest(), GRAPH_BYTES);
+    assert_eq!(GRAPH_MOST, 150_000_000);
+    let raised = graph(&json!({ "request_bytes": GRAPH_MOST, "max_bytes": GRAPH_MOST }));
+    assert_eq!(faults(raised.clone()), []);
+    assert_eq!((raised.largest(), raised.most()), (GRAPH_MOST, GRAPH_MOST));
+    assert_eq!(
+        keys(graph(
+            &json!({ "request_bytes": GRAPH_BYTES, "max_bytes": GRAPH_BYTES + 1 })
+        )),
+        ["max_bytes"]
+    );
+    let lowered = graph(&json!({ "request_bytes": FEWEST_BYTES }));
+    assert_eq!(faults(lowered.clone()), []);
+    assert_eq!(lowered.most(), FEWEST_BYTES);
+    assert_eq!(graph(&json!({})).most(), MOST_BYTES);
+    for outside in [FEWEST_BYTES - 1, GRAPH_MOST + 1] {
+        let refused = graph(&json!({ "request_bytes": outside }));
+        assert_eq!(refused.largest(), GRAPH_BYTES);
+        assert_eq!(
+            keyed(refused),
+            [(
+                Some("request_bytes".to_owned()),
+                format!(
+                    "Exchange Online takes messages of at most {GRAPH_MOST} bytes, and a message \
+                     needs at least {FEWEST_BYTES}; give a bound between them"
+                )
+            )]
+        );
+    }
+    let elsewhere = gmail(&json!({ "request_bytes": GRAPH_MOST }));
+    assert_eq!(elsewhere.largest(), GMAIL_BYTES);
+    assert_eq!(keys(elsewhere), ["request_bytes"]);
 }
 
 #[test]

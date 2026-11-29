@@ -228,3 +228,83 @@ fn a_press_naming_no_member_or_card_herald_can_take_is_answered_as_untaken() {
         assert_eq!(asked(read_by(&bot(), &case)), (None, untaken()), "{case}");
     }
 }
+
+const TENANT: &str = "72F988BF-86F1-41AF-91AB-2D7CD011DB47";
+
+fn review(offered: &herald_core::Offered) -> Value {
+    let mut pressed = press(&json!(null));
+    pressed["value"]["action"] = json!({ "type": "Action.Execute", "verb": offered.button() });
+    pressed["channelData"] = json!({ "tenant": { "id": TENANT } });
+    pressed
+}
+
+#[test]
+fn a_press_of_a_button_that_acts_is_answered_in_the_invoke_s_own_reply() {
+    let offered = herald_core::Offered {
+        verb: herald_core::Verb::Review,
+        id: herald_core::OfferId::drawn([8; herald_core::OFFER_BYTES]),
+    };
+    let read = read_by(&bot(), &review(&offered));
+    let Read::Delivered {
+        delivery,
+        replayed,
+        then,
+    } = read
+    else {
+        panic!("{read:?} is not delivered");
+    };
+    assert_eq!(delivery, digest(&format!("{CONVERSATION}\nf:1")));
+    assert_eq!(
+        replayed,
+        shown("herald could not answer just now; try again later.")
+    );
+    assert_eq!(
+        *then,
+        Read::PressedAtOnce {
+            pressed: Box::new(herald_core::Pressed {
+                destination: DestinationName::new("teams"),
+                workspace: Some(TENANT.to_ascii_lowercase()),
+                place: Place {
+                    id: CONVERSATION.to_owned(),
+                    parent: Some("19:abc@thread.tacv2".to_owned()),
+                },
+                message: CARD.to_owned(),
+                user: MEMBER.to_ascii_lowercase(),
+                offered: offered.clone(),
+            }),
+        }
+    );
+    assert_eq!(
+        Said::ok(bot().press_answer("Review it.")),
+        shown("Review it.")
+    );
+
+    let mut untenanted = review(&offered);
+    untenanted.as_object_mut().unwrap().remove("channelData");
+    let Read::Delivered { then, .. } = read_by(&bot(), &untenanted) else {
+        panic!("a press is delivered");
+    };
+    let Read::PressedAtOnce { pressed } = *then else {
+        panic!("a press with no tenant is read");
+    };
+    assert_eq!(pressed.workspace, None);
+
+    for (key, unplaced) in [
+        ("from", json!({ "id": "29:member" })),
+        ("from", json!({ "id": BOT, "aadObjectId": MEMBER })),
+        ("replyToId", json!("")),
+    ] {
+        let mut anonymous = review(&offered);
+        anonymous[key] = unplaced;
+        let Read::Delivered { then, .. } = read_by(&bot(), &anonymous) else {
+            panic!("a press is delivered");
+        };
+        assert_eq!(*then, Read::Said(untaken()), "{key}");
+    }
+    let mut automatic = review(&offered);
+    automatic["value"]["trigger"] = json!("automatic");
+    assert!(
+        matches!(read_by(&bot(), &automatic), Read::Refused(_)),
+        "a refresh presses nothing"
+    );
+}

@@ -103,9 +103,21 @@ impl Loader<'_> {
         whole
     }
 
+    /// Whether every wait a destination sets is long enough, and every
+    /// session it holds open waits less than `[http] total` allows any
+    /// answer.
+    pub(super) fn waits(
+        &mut self,
+        destinations: &BTreeMap<DestinationName, (Destination, Range<usize>)>,
+        http: &herald_ports::Outbound,
+    ) {
+        self.outlasted(destinations, http);
+        self.waited(destinations);
+    }
+
     /// Whether every session a destination holds open waits less than
     /// `[http] total` allows any answer.
-    pub(super) fn outlasted(
+    fn outlasted(
         &mut self,
         destinations: &BTreeMap<DestinationName, (Destination, Range<usize>)>,
         http: &herald_ports::Outbound,
@@ -124,10 +136,7 @@ impl Loader<'_> {
     }
 
     /// Whether every wait a destination sets is long enough.
-    pub(super) fn waited(
-        &mut self,
-        destinations: &BTreeMap<DestinationName, (Destination, Range<usize>)>,
-    ) {
+    fn waited(&mut self, destinations: &BTreeMap<DestinationName, (Destination, Range<usize>)>) {
         for (name, (destination, span)) in destinations {
             if let Some(Err(error)) = destination
                 .waits_written()

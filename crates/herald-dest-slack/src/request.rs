@@ -4,7 +4,7 @@ use herald_core::{
 use herald_ports::{Credential, Method, Request, SecretText};
 use serde_json::{Value, json};
 
-use crate::interact::subscribe_block;
+use crate::interact::{acts_block, subscribe_block};
 use crate::slack::{SLACK, Slack};
 use crate::web_api::{CHAT_DELETE, CHAT_POST_MESSAGE, CHAT_UPDATE, PINS_ADD, PINS_LIST, WebMethod};
 
@@ -138,6 +138,9 @@ fn announcement_body(
             &announcement.project,
             slack.wording.text(Phrase::SubscribeButton),
         ));
+    }
+    if let Some(acts) = &announcement.acts {
+        blocks.push(acts_block(&acts.offered, &slack.wording));
     }
     json!({
         "text": fallback.join("\n\n"),

@@ -278,6 +278,21 @@ impl crate::Actions for Refusing {
     ) -> Result<Written, StoreError> {
         Err(refused("put_left_record"))
     }
+
+    async fn offer(
+        &self,
+        _: &herald_core::OfferId,
+    ) -> Result<Option<Versioned<herald_core::Offer>>, StoreError> {
+        Err(refused("offer"))
+    }
+
+    async fn put_offer(
+        &self,
+        _: &herald_core::Offer,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        Err(refused("put_offer"))
+    }
 }
 
 impl crate::Decisions for Refusing {
@@ -917,82 +932,4 @@ fn every_answer_of_an_erased_store_on_held_events_is_the_store_s_own() {
     assert_eq!(refusals, by.map(|by| Some(refused(by))));
 }
 
-#[test]
-fn an_erased_store_hands_the_names_of_advised_reports_to_the_one_it_erases() {
-    let store = Refusing { holding: true };
-    let erased = Erased(&store as &dyn DynStore);
-    let named = herald_core::AdvisedReports::default();
-    assert_eq!(
-        [
-            answered(erased.advised()),
-            answered(erased.put_advised(&named, None)),
-        ],
-        [Some(refused("advised")), Some(refused("put_advised"))]
-    );
-}
-
-#[test]
-fn an_erased_store_hands_the_record_of_each_re_run_to_the_one_it_erases() {
-    let store = Refusing { holding: true };
-    let erased = Erased(&store as &dyn DynStore);
-    let key = herald_core::RunKey {
-        api: "https://api.github.com".to_owned(),
-        repository: "o/r".to_owned(),
-        run: "1".to_owned(),
-        job: "10".to_owned(),
-        head: "abc".to_owned(),
-    };
-    let action = herald_core::RerunRecord {
-        key: key.clone(),
-        operator: "octocat".to_owned(),
-        credential: "HERALD_RERUN".to_owned(),
-        at: Timestamp::UNIX_EPOCH,
-        reruns: 0,
-        outcome: herald_core::Reran::Calling,
-    };
-    assert_eq!(
-        [
-            answered(erased.action(&key)),
-            answered(erased.put_action(&action, None)),
-        ],
-        [Some(refused("action")), Some(refused("put_action"))]
-    );
-}
-
-#[test]
-fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
-    let store = Refusing { holding: true };
-    let erased = Erased(&store as &dyn DynStore);
-    let key = herald_core::merging::GestureKey {
-        api: "https://api.github.com".to_owned(),
-        repository: "o/r".to_owned(),
-        number: 7,
-        gesture: 70,
-    };
-    let gesture = herald_core::merging::GestureRecord {
-        key: key.clone(),
-        by: "w".to_owned(),
-        at: Timestamp::UNIX_EPOCH,
-        queue: "main".to_owned(),
-        seen: "abc".to_owned(),
-        seen_at: Timestamp::UNIX_EPOCH,
-        hand_off: None,
-        taken_out: Vec::new(),
-        own: herald_core::merging::Own::default(),
-    };
-    let leaving = herald_core::merging::Leaving {
-        left: herald_core::merging::Left::Unread,
-        at: Timestamp::UNIX_EPOCH,
-    };
-    let left = herald_core::merging::LeftRecord::of(&key, leaving);
-    assert_eq!(
-        [
-            answered(erased.gesture(&key)),
-            answered(erased.put_gesture(&gesture, None)),
-            answered(erased.left_record(&left.key)),
-            answered(erased.put_left_record(&left, None)),
-        ],
-        ["gesture", "put_gesture", "left_record", "put_left_record"]
-            .map(|what| Some(refused(what)))
-    );
-}
+mod handed;

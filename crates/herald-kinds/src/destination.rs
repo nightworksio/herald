@@ -68,6 +68,20 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
         None
     }
 
+    /// The workspace the buttons that act on its posts are pressed in, a
+    /// Slack team, a Discord server or a Microsoft Entra tenant, where it
+    /// posts such buttons and takes their presses (ADR-0098).
+    ///
+    /// # Errors
+    ///
+    /// What it lacks to take them.
+    fn workspace(&self) -> Result<String, String> {
+        Err(format!(
+            "a {} destination posts no button that acts",
+            self.kind()
+        ))
+    }
+
     /// How the commands it takes reach herald, where it takes any
     /// (ADR-0016).
     fn carried(&self) -> Option<Carried> {

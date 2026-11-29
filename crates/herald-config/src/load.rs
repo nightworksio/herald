@@ -344,6 +344,7 @@ pub fn load_with(
     let models = loader.models(sections.models);
     let tasks = loader.tasks(sections.tasks, &models);
     let teams = loader.teams(sections.teams);
+    let people = loader.people(sections.people, &destinations);
     let views = loader.views(sections.views, expanded.views, &sources, &tasks);
     let (merge_queues, queue_spans) =
         loader.merge_queues(sections.merge_queues, expanded.merge_queues, &sources);
@@ -365,8 +366,7 @@ pub fn load_with(
         (route::Others::of(&listed, &reports, &rules), boards),
         &templates,
     );
-    loader.followed(store.as_ref(), &destinations, &routes);
-    loader.answered(store.as_ref(), &destinations, &templates);
+    loader.kept(store.as_ref(), &destinations, (&routes, &templates));
     let render = loader.render(sections.render);
     let compiled = loader.compiled(&templates, &routes, render);
     let server = loader.server_section(sections.server, store.as_ref());
@@ -374,8 +374,7 @@ pub fn load_with(
     let apps = loader.app_routes(listed, &routes, (audience.as_deref(), &peers));
     let schedule = loader.schedule(sections.schedule);
     let http = loader.http_section(sections.http, read);
-    loader.outlasted(&destinations, &http);
-    loader.waited(&destinations);
+    loader.waits(&destinations, &http);
     let (announce, run) = (loader.announce(sections.announce), loader.run(sections.run));
     let doctor = loader.doctor(sections.doctor);
     let (cli, log) = (loader.cli(sections.cli), loader.log(sections.log));
@@ -403,6 +402,7 @@ pub fn load_with(
             models,
             tasks,
             teams,
+            people,
             schedule,
             server,
             federation,
@@ -434,6 +434,7 @@ mod models;
 mod oidc;
 mod pages;
 mod peers;
+mod people;
 mod presets;
 
 pub use presets::expansion;

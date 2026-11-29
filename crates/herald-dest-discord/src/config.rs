@@ -56,6 +56,25 @@ impl DestinationConfig for DestinationOptions {
         self.interactions.as_ref().map(Interactions::answering)
     }
 
+    fn workspace(&self) -> Result<String, String> {
+        if self.token.is_none() {
+            return Err(
+                "a button that acts is posted by a bot, and its press names the post; give token"
+                    .to_owned(),
+            );
+        }
+        let Some(interactions) = &self.interactions else {
+            return Err(
+                "a button that acts is pressed through the destination's interactions; add [destinations.<name>.interactions]"
+                    .to_owned(),
+            );
+        };
+        interactions.guild.clone().ok_or_else(|| {
+            "a press is taken only from the destination's own server; give interactions.guild, its id"
+                .to_owned()
+        })
+    }
+
     fn setup(&self) -> Option<Box<dyn Setup + '_>> {
         self.interactions.as_ref().map(|interactions| {
             Box::new(Setting {
@@ -289,6 +308,10 @@ impl Interacts for Interacting {
         accepted(response)
     }
 
+    fn press_deferred(&self, replying: &Replying) -> Option<Request> {
+        self.defer(replying.of::<interact::Replying>()?, false)
+    }
+
     fn deferred(&self, replying: &Replying, asked: &Asked) -> Option<Request> {
         let replying = replying.of::<interact::Replying>()?;
         let public = Self::answering(self)
@@ -318,6 +341,11 @@ impl Interacts for Interacting {
                     answer: Said::ok(interact::deferred(public)),
                 }
             }
+            Ok(Received::Pressed { pressed, replying }) => Read::Pressed {
+                pressed,
+                replying: Replying::new(replying),
+                answer: Said::ok(interact::deferred(false)),
+            },
             Ok(Received::Ignored) => {
                 Read::Refused("the interaction is of a kind herald does not answer".to_owned())
             }

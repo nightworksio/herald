@@ -935,3 +935,48 @@ fn a_press_of_the_subscribe_button_is_answered_at_once_and_toggles_for_its_membe
         (true, json!(400))
     );
 }
+
+#[test]
+fn a_press_is_answered_for_the_presser_in_the_invoke_s_reply_and_leaves_no_work() {
+    let teams = pair(1);
+    let bot = Bot::new(publishing(&teams, &pair(2)));
+    let signed = token(&header("k1"), &claims(at()), &teams);
+    let offered = herald_core::Offered {
+        verb: herald_core::Verb::Review,
+        id: herald_core::OfferId::drawn([7; herald_core::OFFER_BYTES]),
+    };
+    let mut pressed: Value = serde_json::from_slice(&activity("invoke", "5", SERVICE)).unwrap();
+    pressed["name"] = json!("adaptiveCard/action");
+    pressed["replyToId"] = json!(ACTIVITY_ID);
+    pressed["value"] = json!({ "action": { "type": "Action.Execute", "verb": offered.button() }, "trigger": "manual" });
+    let answered = bot.post(&signed, pressed.to_string().as_bytes());
+    let (status, _, body) = said(&answered);
+    assert_eq!(
+        (status, &answered.job, &answered.refused),
+        (200, &None, &None)
+    );
+    let body: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(body["type"], "application/vnd.microsoft.activity.message");
+    assert!(
+        body["value"]
+            .as_str()
+            .unwrap()
+            .contains("herald keeps no offer for this button"),
+        "{body}"
+    );
+    let mut unread = Bot::new(publishing(&teams, &pair(2)));
+    unread.store = crate::harness::Failing {
+        fault: crate::harness::Fault::ReadsActions,
+        ..healthy()
+    };
+    let answered = unread.post(&signed, pressed.to_string().as_bytes());
+    assert!(
+        answered
+            .refused
+            .as_deref()
+            .is_some_and(|why| why
+                .starts_with("a press could not be answered: its offer could not be read: ")),
+        "{:?}",
+        answered.refused
+    );
+}

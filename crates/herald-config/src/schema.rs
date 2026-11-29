@@ -408,6 +408,11 @@ struct FileSchema {
     /// 200.
     #[serde(default)]
     teams: BTreeMap<String, crate::views::TeamFile>,
+    /// The people a press on a post is tied to, by name: each by their id
+    /// on each destination that takes presses and their login on each
+    /// forge, at most 1000. Nobody links themselves.
+    #[serde(default)]
+    people: BTreeMap<String, crate::people::PersonFile>,
     /// The closed-set questions views ask of models where their rules
     /// cannot tell, by name.
     #[serde(default)]

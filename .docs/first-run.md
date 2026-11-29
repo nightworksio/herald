@@ -287,9 +287,13 @@ in Exchange Online
 `herald doctor --online` asks for a token, which sends nothing.
 
 herald sends each part of an announcement as one message, whole, in
-base64, of at most 3,000,000 bytes, read from Microsoft's "under 3 MB" for
-a single request
-(<https://learn.microsoft.com/en-us/graph/outlook-large-attachments>).
+base64, of at most `request_bytes`: 3,000,000 bytes where unset, read from
+Microsoft's "under 3 MB" for a single request
+(<https://learn.microsoft.com/en-us/graph/outlook-large-attachments>), and
+at most 150,000,000, the largest message size limit an Exchange Online
+administrator sets
+(<https://learn.microsoft.com/en-us/office365/servicedescriptions/exchange-online-service-description/exchange-online-limits>).
+`max_bytes` is bounded by it.
 Microsoft Graph takes the recipients from the message alone, so blind
 copies and `separately` are as `email-gmail`'s.
 

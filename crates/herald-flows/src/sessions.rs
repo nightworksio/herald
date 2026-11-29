@@ -13,12 +13,14 @@ use std::time::Duration;
 
 use futures_util::stream::{FuturesUnordered, StreamExt};
 use herald_config::HeldSessions;
-use herald_core::{Asked, DestinationName, Place};
+use herald_core::{Asked, DestinationName, Place, Pressed};
 use herald_kinds::{Connect, Effect, Interacted, Replying, Session};
 use herald_ports::{Clock, Frame, Http, Positions, Response, Socket, Sockets, Store, Timer};
 use jiff::Timestamp;
 
-use crate::command_answers::{completed, deferral, replied, unanswerable, unlisted};
+use crate::command_answers::{
+    completed, deferral, press_deferral, replied, unanswerable, unlisted,
+};
 use crate::room::Room;
 use crate::serving::{Job, Serving};
 
@@ -217,6 +219,50 @@ where
         }));
     }
 
+    /// Takes up `pressed`, made on `destination`, saying first that it is
+    /// being worked, then leaving its work to a place of its own, or
+    /// answering that herald could not take it up where none is left.
+    fn take_press(
+        &self,
+        taking: &mut Taking<'s>,
+        destination: &DestinationName,
+        pressed: Box<Pressed>,
+        replying: Replying,
+    ) {
+        let serving = self.serving;
+        let taker = self.taker;
+        let destination = destination.clone();
+        let place = self.taker.place();
+        taking.push(Box::pin(async move {
+            let now = serving.ports.clock.now();
+            if let Err(trouble) =
+                press_deferral(serving.connected, &destination, &replying, now).await
+            {
+                taker.report(
+                    &destination,
+                    format!("a press was not answered: it could not be deferred: {trouble}"),
+                );
+                return;
+            }
+            let Some(place) = place else {
+                let trouble = "a press was not answered: no more is answered at once".to_owned();
+                let answer = unanswerable(serving.connected, &destination, trouble.clone());
+                let sent = replied(serving.connected, &destination, &replying, &answer, now).await;
+                taker.report(
+                    &destination,
+                    match sent {
+                        Ok(()) => trouble,
+                        Err(unsent) => {
+                            format!("{trouble}, and the presser could not be told: {unsent}")
+                        }
+                    },
+                );
+                return;
+            };
+            taker.fill(place, Job::Press { pressed, replying });
+        }));
+    }
+
     /// Every session the destinations hold, opened through `sockets`, until
     /// each stops.
     pub async fn held<So: Sockets>(&self, sockets: &So) {
@@ -266,7 +312,10 @@ where
                     match polled {
                         Ok(effects) => {
                             let given = effects.iter().any(|effect| {
-                                matches!(effect, Effect::Asked(..) | Effect::Skipped(_))
+                                matches!(
+                                    effect,
+                                    Effect::Asked(..) | Effect::Pressed(..) | Effect::Skipped(_)
+                                )
                             });
                             meanwhile(&mut taking, self.keep(name, &*session, &mut kept, given))
                                 .await;
@@ -402,6 +451,8 @@ where
     ) {
         if let Effect::Asked(asked, replying) = effect {
             self.take(taking, name, asked, replying);
+        } else if let Effect::Pressed(pressed, replying) = effect {
+            self.take_press(taking, name, pressed, replying);
         } else if let Effect::Skipped(reason) = effect {
             self.report(name, reason);
         } else if effect == Effect::Ready {

@@ -3,7 +3,7 @@
 //! (ADR-0013).
 
 use herald_core::{
-    Asked, DestinationName, Event, Folding, Identity, Listing, Origin, Scheme, SourceName,
+    Asked, DestinationName, Event, Folding, Identity, Listing, Origin, Pressed, Scheme, SourceName,
     Visibility,
 };
 use herald_kinds::Replying;
@@ -18,6 +18,7 @@ use crate::follows::{FollowError, Followed, followed};
 use crate::merging::{MergeQueueRead, merge_served};
 use crate::poll::{Remembered, Sweep, Swept, polled, remembered, stored};
 use crate::prepare::expanded;
+use crate::pressing::press;
 use crate::verification::{Checking, Verified, released};
 use crate::withdraw::tombstoned;
 
@@ -128,6 +129,15 @@ pub enum Job {
         /// as being worked where its destination waits for that.
         asked: Vec<(Asked, Replying)>,
     },
+    /// A press of a button that acts, to answer for the presser alone,
+    /// already answered as being worked where its destination waits for
+    /// that (ADR-0098).
+    Press {
+        /// The press.
+        pressed: Box<Pressed>,
+        /// Where its answer goes.
+        replying: Replying,
+    },
 }
 
 /// What a job did, and why the delivery it came by could not be released
@@ -152,6 +162,8 @@ pub enum Did {
     Followed(Result<Followed, FollowError>),
     /// What each command was answered, and whether the answer was sent.
     Interacted(Vec<Interacted>),
+    /// What a press was answered, and whether the answer was sent.
+    Pressed(Box<Pressing>),
     /// Nothing, as the owner's last membership record does not hold the
     /// member the event is of, as this says.
     Withheld(Withheld),
@@ -219,12 +231,23 @@ impl Did {
             Self::Polled(swept) => swept
                 .iter()
                 .any(|swept| matches!(swept.outcome, Sweep::Stopped(_))),
-            Self::Interacted(_) | Self::Stepped(_) => false,
+            Self::Interacted(_) | Self::Pressed(_) | Self::Stepped(_) => false,
             Self::Withheld(withheld) => matches!(withheld, Withheld::Unread(_)),
             Self::Fanned(each) => each.iter().any(Self::stopped),
             Self::Folded(folded) => folded.is_err(),
         }
     }
+}
+
+/// One press, answered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pressing {
+    /// The press.
+    pub pressed: Pressed,
+    /// What herald answered.
+    pub answer: Answer,
+    /// Whether the answer was sent, or else why not.
+    pub sent: Result<(), String>,
 }
 
 /// One command, answered.
@@ -263,7 +286,7 @@ impl Job {
             Self::Follow { verified, .. } => {
                 Some((herald_dest_fediverse::ACTOR_SCHEME.name, verified))
             }
-            Self::Interact { .. } | Self::Pushed { .. } => None,
+            Self::Interact { .. } | Self::Press { .. } | Self::Pushed { .. } => None,
         }
     }
 }
@@ -427,6 +450,7 @@ async fn done<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
             Did::Followed(taken)
         }
         Job::Interact { destination, asked } => interacted(serving, &destination, asked).await,
+        Job::Press { pressed, replying } => pressed_job(serving, *pressed, &replying).await,
         Job::Pushed {
             source,
             event,
@@ -615,6 +639,28 @@ async fn interacted<S: Store, C: Clock, G, V, H: Http, P, K>(
         });
     }
     Did::Interacted(interacted)
+}
+
+/// What `pressed` is answered, sent where `replying` says.
+async fn pressed_job<S: Store, C: Clock, G, V, H: Http, P, K>(
+    serving: &Serving<'_, S, C, G, V, H, P, K>,
+    pressed: Pressed,
+    replying: &Replying,
+) -> Did {
+    let answer = press(serving.config, serving.connected, serving.ports, &pressed).await;
+    let sent = replied(
+        serving.connected,
+        &pressed.destination,
+        replying,
+        &answer,
+        serving.ports.clock.now(),
+    )
+    .await;
+    Did::Pressed(Box::new(Pressing {
+        pressed,
+        answer,
+        sent,
+    }))
 }
 
 #[cfg(test)]

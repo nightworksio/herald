@@ -24,12 +24,14 @@ const VERSION: &str = "1.0";
 const EXECUTING: &str = "1.5";
 
 /// What a bot's cards carry beyond an announcement: the label its mentions
-/// show, where it mentions, and the subscribe button's label, where its
-/// route offers one.
+/// show, where it mentions, the subscribe button's label, where its route
+/// offers one, and the wording of the buttons that act, where it posts
+/// them (ADR-0098).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Offers<'a> {
     pub(crate) mentioned: Option<&'a str>,
     pub(crate) button: Option<&'a str>,
+    pub(crate) acting: Option<&'a Wording>,
 }
 
 impl Offers<'_> {
@@ -37,6 +39,7 @@ impl Offers<'_> {
     pub(crate) const NONE: Offers<'static> = Offers {
         mentioned: None,
         button: None,
+        acting: None,
     };
 }
 
@@ -171,7 +174,29 @@ pub(crate) fn announced(announcement: &Announcement, offers: Offers<'_>) -> Valu
             "data": { "project": announcement.project },
         })
     }));
+    actions.extend(acting(announcement, offers.acting));
     card(&body, actions, entities)
+}
+
+/// A button for each offer `announcement` carries, labelled as `wording`
+/// words its verb, each naming its offer as its verb, where `wording` is
+/// given (ADR-0098).
+fn acting<'a>(
+    announcement: &'a Announcement,
+    wording: Option<&'a Wording>,
+) -> impl Iterator<Item = Value> + 'a {
+    wording
+        .zip(announcement.acts.as_ref())
+        .into_iter()
+        .flat_map(|(wording, acts)| {
+            acts.offered.iter().map(move |offered| {
+                json!({
+                    "type": EXECUTE,
+                    "title": wording.text(offered.verb.label()),
+                    "verb": offered.button(),
+                })
+            })
+        })
 }
 
 /// The card of the overflow message `index`: one of the announcement's
@@ -233,5 +258,44 @@ mod tests {
         assert_eq!(Measured::Bytes(6).fitted(wide.clone()), Ok(wide.clone()));
         assert_eq!(Measured::Utf16(6).fitted(wide.clone()), Ok(wide.clone()));
         assert!(Measured::Utf16(5).fitted(wide).is_err());
+    }
+
+    #[test]
+    fn a_bot_s_card_carries_a_button_that_acts_for_each_offer_and_a_webhook_s_none() {
+        let offered = herald_core::Offered {
+            verb: herald_core::Verb::Review,
+            id: herald_core::OfferId::drawn([2; herald_core::OFFER_BYTES]),
+        };
+        let announcement = Announcement {
+            acts: Some(herald_core::Acts {
+                target: herald_core::Target {
+                    host: "github.com".to_owned(),
+                    repository: "acme/widget".to_owned(),
+                    number: 7,
+                    head: None,
+                    page: "https://github.com/acme/widget/pull/7/files".to_owned(),
+                },
+                offered: vec![offered.clone()],
+                lasts: herald_core::OFFER_LASTS,
+            }),
+            ..herald_testing::sample::announcement()
+        };
+        let wording = Wording::default();
+        let posted = announced(
+            &announcement,
+            Offers {
+                acting: Some(&wording),
+                ..Offers::NONE
+            },
+        );
+        let content = &posted["attachments"][0]["content"];
+        assert_eq!(content["version"], EXECUTING);
+        let actions = content["actions"].as_array().unwrap();
+        assert_eq!(
+            actions.last().unwrap(),
+            &json!({ "type": EXECUTE, "title": "Review", "verb": offered.button() })
+        );
+        let hooked = announced(&announcement, Offers::NONE).to_string();
+        assert!(!hooked.contains(EXECUTE), "{hooked}");
     }
 }

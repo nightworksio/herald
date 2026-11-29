@@ -112,7 +112,7 @@ pub(crate) fn unanswerable<H>(
 }
 
 /// How `destination` of `connected` words what herald says.
-fn wording<H>(connected: &Connected<H>, destination: &DestinationName) -> Wording {
+pub(crate) fn wording<H>(connected: &Connected<H>, destination: &DestinationName) -> Wording {
     connected
         .interacting(destination)
         .map_or_else(Wording::default, |(interacting, _)| {
@@ -235,6 +235,27 @@ pub async fn deferral<H: Http>(
         .interacting(destination)
         .ok_or_else(|| format!("{} takes no commands", destination.as_str()))?;
     match interacting.deferred(replying, asked) {
+        Some(request) => sent(interacting, http, request, now).await,
+        None => Ok(()),
+    }
+}
+
+/// Says a press `replying` names on `destination` of `connected` is being
+/// worked, where the destination waits for that.
+///
+/// # Errors
+///
+/// Why it could not be said.
+pub async fn press_deferral<H: Http>(
+    connected: &Connected<H>,
+    destination: &DestinationName,
+    replying: &Replying,
+    now: Timestamp,
+) -> Result<(), String> {
+    let (interacting, http) = connected
+        .interacting(destination)
+        .ok_or_else(|| format!("{} takes no presses", destination.as_str()))?;
+    match interacting.press_deferred(replying) {
         Some(request) => sent(interacting, http, request, now).await,
         None => Ok(()),
     }

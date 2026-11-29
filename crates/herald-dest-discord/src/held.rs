@@ -34,6 +34,9 @@ fn effect(effect: gateway::Effect) -> Option<Effect> {
         gateway::Effect::Ready => Effect::Ready,
         gateway::Effect::Received(received) => match *received {
             Received::Asked { asked, replying } => Effect::Asked(asked, Replying::new(replying)),
+            Received::Pressed { pressed, replying } => {
+                Effect::Pressed(pressed, Replying::new(replying))
+            }
             Received::Completing {
                 place,
                 typed,

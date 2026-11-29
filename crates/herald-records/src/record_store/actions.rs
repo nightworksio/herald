@@ -2,10 +2,11 @@
 //! head in one directory (ADR-0068), and of each gesture that queued a pull
 //! request, one record per gesture in another, and of the last time each
 //! pull request left herald's own queue, one record per pull request in a
-//! third (ADR-0087).
+//! third (ADR-0087), and of each offer a post's button names, one record
+//! per offer in a fourth (ADR-0098).
 
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{RerunRecord, RunKey};
+use herald_core::{Offer, OfferId, RerunRecord, RunKey};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
 use super::RecordStore;
@@ -55,6 +56,19 @@ impl<R: RecordBackend> Actions for RecordStore<R> {
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
         self.compare_and_set(&paths::left(&left.key), left, expected)
+            .await
+    }
+
+    async fn offer(&self, id: &OfferId) -> Result<Option<Versioned<Offer>>, StoreError> {
+        self.record(&paths::offer(id)).await
+    }
+
+    async fn put_offer(
+        &self,
+        offer: &Offer,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.compare_and_set(&paths::offer(&offer.id), offer, expected)
             .await
     }
 }

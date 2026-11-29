@@ -1,6 +1,8 @@
 use herald_core::merging::{GestureKey, GestureRecord, HandOff, HandedOff, LeftKey, LeftRecord};
 use herald_core::{Dequeued, Left};
-use herald_core::{Reran, RerunRecord, RunKey};
+use herald_core::{
+    DestinationName, OFFER_BYTES, Offer, OfferId, Reran, RerunRecord, RunKey, Target, Verb,
+};
 use herald_ports::{Actions, StoreError, Written};
 
 use super::{Checks, NOON};
@@ -201,6 +203,64 @@ pub(super) async fn lefts<S: Actions>(store: &S, checks: &mut Checks) -> Result<
             .await?
             .is_none(),
         "the record of one pull request leaving herald's queue was read for another",
+    );
+    Ok(())
+}
+
+/// The offer drawn from `byte` repeated, on the post `message`.
+pub(super) fn offered(byte: u8, message: &str) -> Offer {
+    Offer {
+        id: OfferId::drawn([byte; OFFER_BYTES]),
+        verb: Verb::Review,
+        destination: DestinationName::new("team"),
+        workspace: "T0123456789".to_owned(),
+        channel: "C0123456789".to_owned(),
+        message: message.to_owned(),
+        target: Target {
+            host: "github.com".to_owned(),
+            repository: "o/r".to_owned(),
+            number: 7,
+            head: Some("abc".to_owned()),
+            page: "https://github.com/o/r/pull/7/files".to_owned(),
+        },
+        expires: NOON,
+        pressed: None,
+    }
+}
+
+/// Whether each offer is kept by its id and written with compare-and-set,
+/// so of two presses racing only the first moves it to pressed.
+pub(super) async fn offers<S: Actions>(store: &S, checks: &mut Checks) -> Result<(), StoreError> {
+    let offer = offered(1, "1");
+    checks.ensure(
+        store.offer(&offer.id).await?.is_none(),
+        "a new store holds an offer",
+    );
+    let version = checks.written(store.put_offer(&offer, None).await?);
+    checks.ensure(
+        store.put_offer(&offer, None).await? == Written::Conflict,
+        "an offer was written as new over one that exists",
+    );
+    let pressed = Offer {
+        pressed: Some(NOON),
+        ..offer.clone()
+    };
+    let next = checks.written(store.put_offer(&pressed, Some(version)).await?);
+    checks.ensure(
+        store.put_offer(&offer, Some(version)).await? == Written::Conflict,
+        "an offer was written over a stale version",
+    );
+    checks.ensure(
+        store
+            .offer(&offer.id)
+            .await?
+            .map(|read| (read.value, read.version))
+            == Some((pressed, next)),
+        "an offer did not read back as last written",
+    );
+    checks.ensure(
+        store.offer(&offered(2, "1").id).await?.is_none(),
+        "one offer was read for another id",
     );
     Ok(())
 }

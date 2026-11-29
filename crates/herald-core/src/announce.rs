@@ -130,6 +130,9 @@ pub struct Announcement {
     /// The users its room does not hold, each list mentioned in a message of
     /// its own after its parts.
     pub mentioned_after: Vec<Vec<String>>,
+    /// The buttons it carries that act on the forge, and what on, where it
+    /// carries any (ADR-0098).
+    pub acts: Option<crate::Acts>,
 }
 
 impl Announcement {
@@ -153,6 +156,7 @@ impl Announcement {
             replaces: None,
             mentioned: Vec::new(),
             mentioned_after: Vec::new(),
+            acts: None,
         }
     }
 
@@ -248,6 +252,7 @@ pub fn announce(
         replaces: None,
         mentioned: Vec::new(),
         mentioned_after: Vec::new(),
+        acts: None,
     })
 }
 

@@ -47,8 +47,14 @@ impl Session for Socketed<'_> {
         if let Some(acknowledgement) = enveloped.acknowledgement {
             effects.push(Effect::Acknowledge(SecretText::plain(acknowledgement)));
         }
-        if let Some(Received::Asked { asked, replying }) = enveloped.received {
-            effects.push(Effect::Asked(*asked, Replying::new(replying)));
+        match enveloped.received {
+            Some(Received::Asked { asked, replying }) => {
+                effects.push(Effect::Asked(*asked, Replying::new(replying)));
+            }
+            Some(Received::Pressed { pressed, replying }) => {
+                effects.push(Effect::Pressed(pressed, Replying::new(replying)));
+            }
+            _ => {}
         }
         match enveloped.ended {
             Some(Ended::Reconnect) => effects.push(Effect::Reconnect),

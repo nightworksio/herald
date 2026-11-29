@@ -1,6 +1,8 @@
 //! The config's tests, one module for each part of `herald.toml`.
 
 #[cfg(test)]
+mod acting;
+#[cfg(test)]
 mod addressed;
 #[cfg(test)]
 mod announce;

@@ -69,6 +69,7 @@ pub fn announcement() -> Announcement {
         replaces: None,
         mentioned: Vec::new(),
         mentioned_after: Vec::new(),
+        acts: None,
     }
 }
 

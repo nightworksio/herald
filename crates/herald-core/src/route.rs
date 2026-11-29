@@ -351,6 +351,20 @@ pub struct Delivery {
     /// Whether it keeps one post of each report it takes, edited each
     /// window where the destination edits (ADR-0056).
     pub living: bool,
+    /// The buttons its posts carry that act on the forge, where it offers
+    /// any (ADR-0098).
+    pub act: Option<Acting>,
+}
+
+/// The buttons a route's posts carry that act on the forge, and how long
+/// each offer lasts (ADR-0098).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Acting {
+    /// What each button does, each once, in the order [`crate::Verb`]
+    /// declares them.
+    pub verbs: Vec<crate::Verb>,
+    /// How long each offer lasts after its post.
+    pub lasts: SignedDuration,
 }
 
 /// An event filter leading to a destination, a template and how to deliver.

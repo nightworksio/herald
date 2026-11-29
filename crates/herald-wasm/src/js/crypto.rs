@@ -117,13 +117,19 @@ fn gcm(nonce: &Uint8Array, bound: &[u8]) -> JsValue {
     ])
 }
 
+/// `length` bytes from the host's `crypto.getRandomValues`.
+fn drawn(length: u32) -> Option<Uint8Array> {
+    let crypto = Reflect::get(&js_sys::global(), &JsValue::from_str("crypto")).ok()?;
+    let bytes = Uint8Array::new_with_length(length);
+    let random: js_sys::Function = member(&crypto, "getRandomValues").dyn_into().ok()?;
+    random.call1(&crypto, &bytes).ok()?;
+    Some(bytes)
+}
+
 async fn sealed(key: &Secret, (purpose, bound): (&str, &[u8]), plain: &[u8]) -> Option<Vec<u8>> {
     let subtle = subtle().ok()?;
     let made = sealing(&subtle, key, purpose, "encrypt").await.ok()?;
-    let crypto = Reflect::get(&js_sys::global(), &JsValue::from_str("crypto")).ok()?;
-    let nonce = Uint8Array::new_with_length(NONCE);
-    let random: js_sys::Function = member(&crypto, "getRandomValues").dyn_into().ok()?;
-    random.call1(&crypto, &nonce).ok()?;
+    let nonce = drawn(NONCE)?;
     let held = settled(subtle.encrypt(&gcm(&nonce, bound), &made, &Uint8Array::from(plain)))
         .await
         .ok()?;
@@ -207,6 +213,15 @@ impl Signer for WebSigner {
                     name: key.name().to_owned(),
                 })
         })
+    }
+
+    fn random(&self, length: usize) -> impl Future<Output = Option<Vec<u8>>> + Send {
+        std::future::ready(
+            u32::try_from(length)
+                .ok()
+                .and_then(drawn)
+                .map(|bytes| bytes.to_vec()),
+        )
     }
 
     fn open(

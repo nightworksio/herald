@@ -138,6 +138,11 @@ pub struct DestinationOptions {
     /// The Microsoft cloud the app is registered in: `public` where unset,
     /// `gcc-high`, `dod` or `china`.
     pub cloud: Option<GraphCloud>,
+    /// The most bytes of a message herald sends through Microsoft Graph in
+    /// one request: 3000000 where unset, at most 150000000, the largest
+    /// message size Exchange Online lets an administrator set; `max_bytes`
+    /// is bounded by it.
+    pub request_bytes: Option<usize>,
     /// What Gmail and Microsoft Graph, which read a message's recipients
     /// from its fields alone, do with a route's `bcc`: `refuse` where
     /// unset, `separate`, or `header`, which relies on the provider to

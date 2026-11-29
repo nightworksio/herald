@@ -14,11 +14,17 @@ use crate::message::Written;
 /// Microsoft Graph, as herald names it.
 pub(crate) const GRAPH: &str = "Microsoft Graph";
 
-/// The most bytes of one message herald sends through Microsoft Graph: a
-/// file "under 3 MB" goes in a single request, read as 3,000,000 bytes,
-/// the smaller reading
+/// The most bytes of one message herald sends through Microsoft Graph
+/// where `request_bytes` is unset: a file "under 3 MB" goes in a single
+/// request, read as 3,000,000 bytes, the smaller reading
 /// (<https://learn.microsoft.com/en-us/graph/outlook-large-attachments>).
 pub const GRAPH_BYTES: usize = 3_000_000;
+
+/// The most bytes `request_bytes` may give: an Exchange Online
+/// administrator sets a message size limit "between 1 MB and 150 MB",
+/// read as 150,000,000 bytes, the smaller reading
+/// (<https://learn.microsoft.com/en-us/office365/servicedescriptions/exchange-online-service-description/exchange-online-limits>).
+pub const GRAPH_MOST: usize = 150_000_000;
 
 /// Microsoft's sign-in, its token named as the Microsoft Graph sender's.
 const SERVICE: Service = Service {

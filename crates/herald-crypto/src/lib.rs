@@ -155,6 +155,11 @@ impl Signer for RingSigner {
         )
     }
 
+    fn random(&self, length: usize) -> impl Future<Output = Option<Vec<u8>>> + Send {
+        let mut bytes = vec![0; length];
+        ready(SystemRandom::new().fill(&mut bytes).ok().map(|()| bytes))
+    }
+
     fn seal(
         &self,
         key: &Secret,

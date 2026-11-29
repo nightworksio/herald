@@ -214,3 +214,33 @@ fn the_test_message_names_its_route_as_herald_or_the_config_words_it() {
         ("Proefbericht".to_owned(), "Route a\\*b werkt.".to_owned())
     );
 }
+
+#[test]
+fn a_press_is_answered_with_its_review_page_or_why_it_does_nothing() {
+    let wording = Wording::default();
+    assert_eq!(
+        wording.say(&Said::Review {
+            repository: "acme/wid_get".to_owned(),
+            number: 7,
+            page: "https://github.com/acme/wid_get/pull/7/files".to_owned(),
+        }),
+        "Review [acme\\/wid\\_get#7](https://github.com/acme/wid_get/pull/7/files) on its forge."
+    );
+    assert_eq!(
+        wording.say(&Said::Unpeopled("github.com".to_owned())),
+        "herald does not know who you are on github\\.com; ask the operator to add you."
+    );
+    assert_eq!(
+        wording.say(&Said::Unpressed(crate::Unbound::Expired)),
+        "This button does nothing now: the offer has ended."
+    );
+    assert_eq!(wording.text(Phrase::ReviewButton), "Review");
+    let worded = worded(&[(Phrase::ReviewButton, &"x".repeat(Phrase::LABEL + 1))]);
+    assert_eq!(
+        Wording::check(&worded),
+        Err(format!(
+            "wording.review_button takes 1 to {} characters",
+            Phrase::LABEL
+        ))
+    );
+}

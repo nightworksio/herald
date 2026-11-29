@@ -65,6 +65,7 @@ fn mentioning(after: Vec<Vec<String>>) -> Announcement {
             OTHER.to_owned(),
         ],
         mentioned_after: after,
+        acts: None,
         ..sample::announcement()
     }
 }

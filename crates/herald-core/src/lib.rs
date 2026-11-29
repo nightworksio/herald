@@ -43,6 +43,7 @@ pub mod media;
 mod members;
 pub mod merging;
 mod nudge;
+mod offer;
 mod origin;
 mod pattern;
 mod pending;
@@ -143,6 +144,10 @@ pub use nudge::{
     MOST_NUDGES, MOST_STAGES, NUDGE_PREFIX, Nudge, Stages, nudge_event, nudge_identity, nudges,
     pull_identity, stage_name,
 };
+pub use offer::{
+    Acts, OFFER_BYTES, OFFER_ID, OFFER_LASTS, OFFER_LASTS_MOST, Offer, OfferId, Offered, Pressed,
+    Target, Unbound, Verb,
+};
 pub use origin::{Origin, kind_name};
 pub use pattern::Pattern;
 pub use pending::{HeldEvent, Hold, LONGEST_HOLD, Pending};
@@ -195,8 +200,8 @@ pub use revision::{
     regrouped, replaced, resumes, revise, revised,
 };
 pub use route::{
-    AreaPaths, Delivery, DestinationName, Filter, FilterKey, Mentions, Pinning, Prereleases, Reach,
-    RoleId, Route, SecretRef, SourceName, TemplateName, Thread, route,
+    Acting, AreaPaths, Delivery, DestinationName, Filter, FilterKey, Mentions, Pinning,
+    Prereleases, Reach, RoleId, Route, SecretRef, SourceName, TemplateName, Thread, route,
 };
 pub use signal::{EDITED, Prefer, PrereleaseRule, SIGNAL, Signal, Validators, WITHDRAWN};
 pub use size::Size;

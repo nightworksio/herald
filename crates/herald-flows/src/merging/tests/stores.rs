@@ -3,7 +3,7 @@
 //! write to.
 
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{RerunRecord, RunKey};
+use herald_core::{Offer, OfferId, RerunRecord, RunKey};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
 /// How a judged queue's store answers.
@@ -81,5 +81,21 @@ impl Actions for Judging {
         _: Option<Version>,
     ) -> Result<Written, StoreError> {
         unreachable!("judging a queue writes no leaving")
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn offer(&self, _: &OfferId) -> Result<Option<Versioned<Offer>>, StoreError> {
+        unreachable!("judging a queue reads no offer")
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn put_offer(&self, _: &Offer, _: Option<Version>) -> Result<Written, StoreError> {
+        unreachable!("judging a queue writes no offer")
     }
 }

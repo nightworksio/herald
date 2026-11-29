@@ -28,6 +28,7 @@ use crate::grouping::Grouped;
 
 mod heard;
 mod latest;
+mod offers;
 mod pushing;
 mod replacing;
 mod sealing;
@@ -132,6 +133,9 @@ pub enum Stop {
     Template(String),
     /// A marker could not be computed.
     Marker(String),
+    /// An offer a post's button names could not be drawn or kept
+    /// (ADR-0098).
+    Offer(String),
     /// An event's envelope could not be proved by the instance's key.
     Proof(String),
     /// A polled source could not be read.
@@ -326,7 +330,9 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
         match sent {
             Sent::Landed(facts) => {
                 self.noted(step, announcement, progress).await?;
-                self.landed(step, facts, progress).await
+                let message = facts.message.clone();
+                self.landed(step, facts, progress).await?;
+                self.offered(step, announcement, message.as_deref()).await
             }
             Sent::RetryAfter(after) => Err(Stop::RetryAfter(after)),
             Sent::Refused(reason) => {
@@ -436,6 +442,7 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
             announcement.mentioned = messages.next().unwrap_or_default();
             announcement.mentioned_after = messages.collect();
         }
+        announcement.acts = self.acts(event).await?;
         Ok(announcement)
     }
 

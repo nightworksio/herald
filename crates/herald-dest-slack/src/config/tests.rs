@@ -426,3 +426,73 @@ fn a_slack_route_is_never_public_by_its_kind() {
     };
     assert_eq!(bot(&json!(null)).public(&placed, &crossposting), None);
 }
+
+fn press(response_url: &str) -> Value {
+    let offered = herald_core::Offered {
+        verb: herald_core::Verb::Review,
+        id: herald_core::OfferId::drawn([5; herald_core::OFFER_BYTES]),
+    };
+    json!({
+        "type": "block_actions",
+        "team": { "id": "T0123456789" },
+        "user": { "id": "U0123456789" },
+        "channel": { "id": CHANNEL },
+        "container": { "type": "message", "message_ts": "1793448000.000100" },
+        "response_url": response_url,
+        "actions": [{ "action_id": offered.button() }],
+    })
+}
+
+#[test]
+fn a_press_posted_or_heard_over_socket_mode_is_taken_up_and_said_nothing_at_once() {
+    let secrets = FakeSecrets::default()
+        .with("HERALD_SLACK_SIGNING", "signing")
+        .with("HERALD_SLACK_APP", "xapp-1");
+    let posting = interacted(&bot(&posted()), &secrets);
+    let body = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair(
+            "payload",
+            &press("https://hooks.slack.com/actions/T1/2/abc").to_string(),
+        )
+        .finish();
+    let read = Interacts::read(
+        &posting,
+        &DestinationName::new("slack"),
+        Post {
+            method: "POST",
+            path: &[],
+            body: body.as_bytes(),
+            vouched: None,
+        },
+    );
+    let Read::Pressed {
+        pressed, answer, ..
+    } = read
+    else {
+        panic!("a posted press is read as pressed: {read:?}");
+    };
+    assert_eq!(pressed.message, "1793448000.000100");
+    assert_eq!(answer, Said::ok(""));
+    assert_eq!(
+        Interacts::press_deferred(&posting, &Replying::new(())),
+        None
+    );
+
+    let socketed = interacted(&bot(&socket()), &secrets);
+    let mut session = socketed.session().unwrap();
+    let envelope = json!({
+        "envelope_id": "e2",
+        "type": "interactive",
+        "payload": press("https://hooks.slack.com/actions/T1/2/abc"),
+    });
+    let effects = session.heard(&DestinationName::new("slack"), &envelope.to_string());
+    assert_eq!(
+        effects[0],
+        Effect::Acknowledge(herald_ports::SecretText::plain(r#"{"envelope_id":"e2"}"#))
+    );
+    let Effect::Pressed(pressed, _) = &effects[1] else {
+        panic!("a press over Socket Mode is pressed: {effects:?}");
+    };
+    assert_eq!(pressed.workspace.as_deref(), Some("T0123456789"));
+    assert_eq!(effects.len(), 2);
+}

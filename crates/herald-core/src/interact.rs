@@ -379,6 +379,19 @@ pub enum Said {
     Disabled(Command),
     /// herald could not answer, for a reason the operator reads in its log.
     Unavailable,
+    /// The pull request a review button offers, and its review page.
+    Review {
+        /// The repository's full path.
+        repository: String,
+        /// The pull request's number.
+        number: u64,
+        /// Its review page.
+        page: String,
+    },
+    /// herald knows no person pressing on the forge named.
+    Unpeopled(String),
+    /// The press does not reach its offer.
+    Unpressed(crate::Unbound),
 }
 
 impl fmt::Display for Said {

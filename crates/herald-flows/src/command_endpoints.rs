@@ -10,6 +10,7 @@ use herald_kinds::{Endpoint, Interacted, Post, Read, Replying, Said};
 use herald_ports::{Clock, Http, Keyring, Store, Verifier};
 
 use crate::command_answers::{completed, unlisted};
+use crate::pressing::press;
 use crate::serving::{
     Answered, Inbound, Job, Serving, missing, refusal, rejection, replied, unmethodical, unread,
 };
@@ -146,6 +147,23 @@ async fn answered<S: Store, C: Clock, G, V: Verifier, H, P, K>(
             job: Some(job(destination, asked)),
             ..json_reply(answer)
         },
+        Read::Pressed {
+            pressed,
+            replying,
+            answer,
+        } => Answered {
+            job: Some(Job::Press { pressed, replying }),
+            ..json_reply(answer)
+        },
+        Read::PressedAtOnce { pressed } => {
+            let answer = press(serving.config, serving.connected, serving.ports, &pressed).await;
+            Answered {
+                refused: answer
+                    .trouble
+                    .map(|trouble| format!("a press could not be answered: {trouble}")),
+                ..json_reply(Said::ok(interacting.press_answer(&answer.said)))
+            }
+        }
         Read::Completing { place, typed } => {
             completions(serving, destination, interacting, &place, &typed).await
         }

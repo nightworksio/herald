@@ -256,6 +256,7 @@ fn recalling<'c, H>(
             base: borrowed.base.clone(),
             attempts: borrowed.attempts,
             signed_for: borrowed.signed_for,
+            workspace: None,
         },
         http,
     ))

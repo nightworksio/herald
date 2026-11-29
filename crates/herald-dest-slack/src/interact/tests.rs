@@ -140,6 +140,64 @@ fn pressed(action: &str) -> Value {
     })
 }
 
+fn offer_pressed(action: &str) -> Value {
+    json!({
+        "type": "block_actions",
+        "team": { "id": "T0123456789" },
+        "user": { "id": "U0123456789" },
+        "channel": { "id": "C0123456789" },
+        "container": { "type": "message", "message_ts": "1793448000.000100" },
+        "response_url": HOOK,
+        "actions": [{ "action_id": action }],
+    })
+}
+
+#[test]
+fn a_press_of_a_button_that_acts_names_its_offer_post_workspace_and_presser() {
+    let offered = Offered {
+        verb: herald_core::Verb::Review,
+        id: herald_core::OfferId::drawn([3; herald_core::OFFER_BYTES]),
+    };
+    let Ok(Received::Pressed { pressed, replying }) =
+        received(&payload(&offer_pressed(&offered.button())))
+    else {
+        panic!("a press of an offer is pressed");
+    };
+    assert_eq!(
+        *pressed,
+        Pressed {
+            destination: destination(),
+            workspace: Some("T0123456789".to_owned()),
+            place: Place::new("C0123456789"),
+            message: "1793448000.000100".to_owned(),
+            user: "U0123456789".to_owned(),
+            offered: offered.clone(),
+        }
+    );
+    assert_eq!(replying.url.expose(), HOOK);
+    let mut teamless = offer_pressed(&offered.button());
+    teamless["team"] = Value::Null;
+    let Ok(Received::Pressed { pressed, .. }) = received(&payload(&teamless)) else {
+        panic!("an org-installed app's press is read");
+    };
+    assert_eq!(pressed.workspace, None);
+    for key in ["container", "user", "channel", "response_url"] {
+        let mut unplaced = offer_pressed(&offered.button());
+        unplaced.as_object_mut().unwrap().remove(key);
+        assert_eq!(
+            received(&payload(&unplaced)),
+            Err(UnreadCommand::Unplaced),
+            "{key}"
+        );
+    }
+    let mut elsewhere = offer_pressed(&offered.button());
+    elsewhere["response_url"] = json!("https://example.org/commands/T1/2/abc");
+    assert_eq!(received(&payload(&elsewhere)), Err(UnreadCommand::Unplaced));
+    let mut blank = offer_pressed(&offered.button());
+    blank["container"]["message_ts"] = json!("");
+    assert_eq!(received(&payload(&blank)), Err(UnreadCommand::Unplaced));
+}
+
 #[test]
 fn a_subscribe_button_press_toggles_and_other_presses_are_ignored() {
     let Ok(Received::Asked { asked, .. }) = received(&payload(&pressed(SUBSCRIBE))) else {

@@ -162,8 +162,12 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
    - `"graph"`: `POST /v1.0/users/{user}/sendMail` with the message in
      base64 as `text/plain`, answered 202 with no body
      (<https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0&tabs=http>),
-     at most 3,000,000 bytes, read from "under 3 MB" for a single request
-     (<https://learn.microsoft.com/en-us/graph/outlook-large-attachments>).
+     at most `request_bytes`, 3,000,000 bytes where unset, read from
+     "under 3 MB" for a single request
+     (<https://learn.microsoft.com/en-us/graph/outlook-large-attachments>),
+     and never more than 150,000,000, the largest message size limit an
+     Exchange Online administrator sets
+     (<https://learn.microsoft.com/en-us/office365/servicedescriptions/exchange-online-service-description/exchange-online-limits>).
      The app signs in with the client credentials grant (`tenant`,
      `client_id`, `client_secret`) for `<graph host>/.default`; `cloud` is
      `public` (Office 365 GCC among it), `gcc-high`, `dod` or `china`, each

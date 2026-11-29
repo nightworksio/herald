@@ -141,6 +141,7 @@ impl Bot {
             button: self
                 .button
                 .then(|| self.wording.text(Phrase::SubscribeButton)),
+            acting: Some(&self.wording),
         }
     }
 

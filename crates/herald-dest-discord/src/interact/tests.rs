@@ -579,3 +579,48 @@ fn an_answer_to_a_command_of_another_kind_is_no_request() {
         Vec::new()
     );
 }
+
+#[test]
+fn a_press_of_a_button_that_acts_names_its_offer_post_server_and_presser() {
+    let offered = herald_core::Offered {
+        verb: herald_core::Verb::Review,
+        id: herald_core::OfferId::drawn([5; herald_core::OFFER_BYTES]),
+    };
+    let mut value = interaction(3, &json!({ "custom_id": offered.button() }));
+    value["message"] = json!({ "id": "723456789012345678" });
+    let Ok(Received::Pressed { pressed, replying }) = received(&interacting(""), &value) else {
+        panic!("a press of an offer is pressed");
+    };
+    assert_eq!(
+        *pressed,
+        herald_core::Pressed {
+            destination: destination(),
+            workspace: Some(GUILD.to_owned()),
+            place: Place::new(CHANNEL),
+            message: "723456789012345678".to_owned(),
+            user: USER.to_owned(),
+            offered: offered.clone(),
+        }
+    );
+    assert_eq!(replying.id, "900");
+    for unplaced in [json!({ "id": "not a snowflake" }), json!({})] {
+        let mut moved = value.clone();
+        moved["message"] = unplaced;
+        assert_eq!(
+            received(&interacting(""), &moved),
+            Err(UnreadInteraction::Unplaced)
+        );
+    }
+    let mut anonymous = value.clone();
+    anonymous.as_object_mut().unwrap().remove("member");
+    assert_eq!(
+        received(&interacting(""), &anonymous),
+        Err(UnreadInteraction::Unplaced)
+    );
+    let mut serverless = value;
+    serverless.as_object_mut().unwrap().remove("guild_id");
+    let Ok(Received::Pressed { pressed, .. }) = received(&interacting(""), &serverless) else {
+        panic!("a press outside a server is read");
+    };
+    assert_eq!(pressed.workspace, None);
+}

@@ -68,6 +68,9 @@ pub trait DynSigner: Sync {
         plain: &'a [u8],
     ) -> Boxed<'a, Result<Vec<u8>, CryptoError>>;
 
+    /// `length` bytes from the host's secure random generator.
+    fn random_boxed(&self, length: usize) -> Boxed<'_, Option<Vec<u8>>>;
+
     /// `sealed` opened under `key` as `sealing` says.
     fn open_boxed<'a>(
         &'a self,
@@ -102,6 +105,10 @@ impl<G: Signer> DynSigner for G {
         plain: &'a [u8],
     ) -> Boxed<'a, Result<Vec<u8>, CryptoError>> {
         Box::pin(self.seal(key, sealing, plain))
+    }
+
+    fn random_boxed(&self, length: usize) -> Boxed<'_, Option<Vec<u8>>> {
+        Box::pin(self.random(length))
     }
 
     fn open_boxed<'a>(
@@ -343,6 +350,10 @@ impl Signer for Erased<'_, dyn DynSigner + '_> {
         self.0.seal_boxed(key, sealing, plain).await
     }
 
+    async fn random(&self, length: usize) -> Option<Vec<u8>> {
+        self.0.random_boxed(length).await
+    }
+
     async fn open(
         &self,
         key: &Secret,
@@ -423,6 +434,22 @@ mod tests {
 
         async fn public(&self, _: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
             Ok(key.expose().as_bytes().to_vec())
+        }
+    }
+
+    struct Drawing;
+
+    impl Signer for Drawing {
+        async fn sign(&self, _: Algorithm, _: &Secret, _: &[u8]) -> Result<Vec<u8>, CryptoError> {
+            Ok(Vec::new())
+        }
+
+        async fn public(&self, _: Algorithm, _: &Secret) -> Result<Vec<u8>, CryptoError> {
+            Ok(Vec::new())
+        }
+
+        async fn random(&self, length: usize) -> Option<Vec<u8>> {
+            Some((0..length).filter_map(|at| u8::try_from(at).ok()).collect())
         }
     }
 
@@ -690,6 +717,12 @@ mod tests {
             Err(CryptoError::BadKey {
                 name: "E".to_owned()
             })
+        );
+        assert_eq!(pollster::block_on(Erased(signer).random(3)), None);
+        let drawing: &dyn DynSigner = &Drawing;
+        assert_eq!(
+            pollster::block_on(Erased(drawing).random(3)),
+            Some(vec![0, 1, 2])
         );
         assert_eq!(
             pollster::block_on(Erased(signer).seal(&key, SEALING, b"abc")),

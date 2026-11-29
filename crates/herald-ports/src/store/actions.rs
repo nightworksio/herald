@@ -1,12 +1,12 @@
 //! The record of each re-run an operator applies, and of each gesture that
-//! queued a pull request, written with compare-and-set before the call, and
-//! of the last time each pull request left herald's own queue (ADR-0068,
-//! ADR-0087).
+//! queued a pull request, written with compare-and-set before the call, of
+//! the last time each pull request left herald's own queue, and of each
+//! offer a post's button names (ADR-0068, ADR-0087, ADR-0098).
 
 use std::future::{Future, ready};
 
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{RerunRecord, RunKey};
+use herald_core::{Offer, OfferId, RerunRecord, RunKey};
 
 use super::{Held, StoreError, Unkept, Version, Versioned, Written};
 
@@ -57,6 +57,20 @@ pub trait Actions: Sync {
         left: &LeftRecord,
         expected: Option<Version>,
     ) -> impl Future<Output = Result<Written, StoreError>> + Send;
+
+    /// The offer `id`, where one is kept (ADR-0098).
+    fn offer(
+        &self,
+        id: &OfferId,
+    ) -> impl Future<Output = Result<Option<Versioned<Offer>>, StoreError>> + Send;
+
+    /// Writes `offer` if its stored record is at `expected`, or absent when
+    /// `expected` is `None`.
+    fn put_offer(
+        &self,
+        offer: &Offer,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send;
 }
 
 impl Actions for Unkept {
@@ -100,6 +114,21 @@ impl Actions for Unkept {
     fn put_left_record(
         &self,
         _: &LeftRecord,
+        _: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Err(Held::Actions.unsupported()))
+    }
+
+    fn offer(
+        &self,
+        _: &OfferId,
+    ) -> impl Future<Output = Result<Option<Versioned<Offer>>, StoreError>> + Send {
+        ready(Err(Held::Actions.unsupported()))
+    }
+
+    fn put_offer(
+        &self,
+        _: &Offer,
         _: Option<Version>,
     ) -> impl Future<Output = Result<Written, StoreError>> + Send {
         ready(Err(Held::Actions.unsupported()))

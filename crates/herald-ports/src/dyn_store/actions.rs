@@ -3,7 +3,7 @@
 //! store (ADR-0068, ADR-0087).
 
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{RerunRecord, RunKey};
+use herald_core::{Offer, OfferId, RerunRecord, RunKey};
 
 use super::DynStore;
 use crate::erased::{Boxed, Erased};
@@ -47,6 +47,19 @@ pub trait DynActions: Sync {
     fn put_left_record_boxed<'a>(
         &'a self,
         left: &'a LeftRecord,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>>;
+
+    /// [`Actions::offer`].
+    fn offer_boxed<'a>(
+        &'a self,
+        id: &'a OfferId,
+    ) -> Boxed<'a, Result<Option<Versioned<Offer>>, StoreError>>;
+
+    /// [`Actions::put_offer`].
+    fn put_offer_boxed<'a>(
+        &'a self,
+        offer: &'a Offer,
         expected: Option<Version>,
     ) -> Boxed<'a, Result<Written, StoreError>>;
 }
@@ -96,6 +109,21 @@ impl<S: Store> DynActions for S {
     ) -> Boxed<'a, Result<Written, StoreError>> {
         Box::pin(async move { self.actions().put_left_record(left, expected).await })
     }
+
+    fn offer_boxed<'a>(
+        &'a self,
+        id: &'a OfferId,
+    ) -> Boxed<'a, Result<Option<Versioned<Offer>>, StoreError>> {
+        Box::pin(async move { self.actions().offer(id).await })
+    }
+
+    fn put_offer_boxed<'a>(
+        &'a self,
+        offer: &'a Offer,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>> {
+        Box::pin(async move { self.actions().put_offer(offer, expected).await })
+    }
 }
 
 impl Actions for Erased<'_, dyn DynStore + '_> {
@@ -139,5 +167,17 @@ impl Actions for Erased<'_, dyn DynStore + '_> {
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
         self.0.put_left_record_boxed(left, expected).await
+    }
+
+    async fn offer(&self, id: &OfferId) -> Result<Option<Versioned<Offer>>, StoreError> {
+        self.0.offer_boxed(id).await
+    }
+
+    async fn put_offer(
+        &self,
+        offer: &Offer,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.0.put_offer_boxed(offer, expected).await
     }
 }

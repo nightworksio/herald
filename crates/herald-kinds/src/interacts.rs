@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use herald_core::status;
 use herald_core::{
-    Answering, Asked, DestinationName, Markup, Place, Room, Scheme, SecretRef, Text,
+    Answering, Asked, DestinationName, Markup, Place, Pressed, Room, Scheme, SecretRef, Text,
 };
 use herald_ports::{Base, Boxed, DynHttp, DynSecrets, Request, Response, Secret, SecretError};
 use jiff::{SignedDuration, Timestamp};
@@ -69,6 +69,18 @@ pub trait Interacts: fmt::Debug + Send + Sync + Itself {
     /// on a command `replying` names that no endpoint answered.
     fn deferred(&self, _replying: &Replying, _asked: &Asked) -> Option<Request> {
         None
+    }
+
+    /// The request saying a press `replying` names is being worked, for the
+    /// presser alone, where it waits for that and no endpoint answered it.
+    fn press_deferred(&self, _replying: &Replying) -> Option<Request> {
+        None
+    }
+
+    /// The body of the reply that answers a press for the presser alone
+    /// with `said`, where its destination answers presses in that reply.
+    fn press_answer(&self, said: &str) -> String {
+        said.to_owned()
     }
 
     /// The scheme and secret a request to `endpoint` is verified with, where
@@ -232,6 +244,22 @@ pub enum Read {
         place: Place,
         /// What is typed so far.
         typed: String,
+    },
+    /// A press of a button that acts, answered where `replying` says, and
+    /// `answer` said at once (ADR-0098).
+    Pressed {
+        /// The press.
+        pressed: Box<Pressed>,
+        /// Where its answer goes.
+        replying: Replying,
+        /// What is said at once.
+        answer: Said,
+    },
+    /// A press of a button that acts, answered for the presser alone in
+    /// the reply to the request that carried it (ADR-0098).
+    PressedAtOnce {
+        /// The press.
+        pressed: Box<Pressed>,
     },
     /// What is said at once, and nothing more.
     Said(Said),

@@ -103,7 +103,10 @@ const WRITABLE: [Writable; 5] = [
                 &TRUSTED,
                 "it states what herald trusts of the route's place",
             ),
-            (&["act"], "it lets the route act on the forge"),
+            (
+                &["act", "offer_lasts"],
+                "it lets the route act on the forge",
+            ),
         ],
     },
     Writable {
