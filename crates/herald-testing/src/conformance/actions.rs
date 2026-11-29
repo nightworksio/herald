@@ -250,12 +250,17 @@ pub(super) async fn offers<S: Actions>(store: &S, checks: &mut Checks) -> Result
         store.put_offer(&offer, Some(version)).await? == Written::Conflict,
         "an offer was written over a stale version",
     );
+    let read = store
+        .offer(&offer.id)
+        .await?
+        .map(|read| (read.value, read.version));
     checks.ensure(
-        store
-            .offer(&offer.id)
-            .await?
-            .map(|read| (read.value, read.version))
-            == Some((pressed, next)),
+        read.as_ref()
+            .is_some_and(|(value, _)| value.pressed == Some(NOON)),
+        "an offer moved to pressed did not read back as pressed",
+    );
+    checks.ensure(
+        read == Some((pressed, next)),
         "an offer did not read back as last written",
     );
     checks.ensure(

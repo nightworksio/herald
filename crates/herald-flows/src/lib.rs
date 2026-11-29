@@ -70,7 +70,7 @@ pub use applying::{
 };
 pub use approving::{Decision, decide, followers};
 pub use budget::{Budget, Requests};
-pub use command_answers::{Answer, completed, deferral, interact, replied};
+pub use command_answers::{Answer, completed, deferral, interact, press_deferral, replied};
 pub use doctor::{
     Cadence, EGRESS_GUARDED, Egress, Federation, FeedShown, Findings, Gap, GrantShown, Here, Layer,
     MOST_SKIPPED_NAMED, Memory, OwnKey, PeerShown, Pulls, PushShown, Reached, Rounds, RunShown,

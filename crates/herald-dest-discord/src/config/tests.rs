@@ -472,6 +472,29 @@ fn a_route_is_public_where_it_crossposts_and_else_its_channel_decides() {
     );
 }
 
+#[test]
+fn a_button_that_acts_is_posted_by_the_bot_and_pressed_in_the_server_its_interactions_name() {
+    let mut guilded = posted();
+    guilded["guild"] = json!(GUILD);
+    assert_eq!(bot(&guilded).workspace(), Ok(GUILD.to_owned()));
+    for (options, refused) in [
+        (
+            webhook(&guilded),
+            "a button that acts is posted by a bot, and its press names the post; give token",
+        ),
+        (
+            bot(&json!(null)),
+            "a button that acts is pressed through the destination's interactions; add [destinations.<name>.interactions]",
+        ),
+        (
+            bot(&posted()),
+            "a press is taken only from the destination's own server; give interactions.guild, its id",
+        ),
+    ] {
+        assert_eq!(options.workspace(), Err(refused.to_owned()));
+    }
+}
+
 fn press() -> Value {
     let offered = herald_core::Offered {
         verb: herald_core::Verb::Review,

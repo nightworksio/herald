@@ -107,6 +107,23 @@ fn a_discord_interaction_is_verified_then_pinged_completed_or_deferred_with_its_
     );
     let public = post(&world, path, &signed_discord(&shared), &shared);
     assert_eq!(public.reply.body, br#"{"type":5}"#);
+    let offered = herald_core::Offered {
+        verb: herald_core::Verb::Review,
+        id: herald_core::OfferId::drawn([6; herald_core::OFFER_BYTES]),
+    };
+    let mut press: Value =
+        serde_json::from_slice(&interaction(3, &json!({ "custom_id": offered.button() }))).unwrap();
+    press["message"] = json!({ "id": "723456789012345678" });
+    let press = press.to_string().into_bytes();
+    let pressed = post(&world, path, &signed_discord(&press), &press);
+    assert_eq!(pressed.reply.body, br#"{"data":{"flags":64},"type":5}"#);
+    let Some(Job::Press { pressed, .. }) = pressed.job else {
+        panic!("a press leaves its work");
+    };
+    assert_eq!(
+        (pressed.offered, pressed.message.as_str()),
+        (offered, "723456789012345678")
+    );
     let button = interaction(3, &json!({ "custom_id": "someone:else" }));
     assert_eq!(
         post(&world, path, &signed_discord(&button), &button)

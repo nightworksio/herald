@@ -21,19 +21,8 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
         };
         let mut offered = Vec::new();
         for verb in &acting.verbs {
-            let drawn = self
-                .ports
-                .signer
-                .random(OFFER_BYTES)
-                .await
-                .and_then(|bytes| <[u8; OFFER_BYTES]>::try_from(bytes).ok())
-                .ok_or_else(|| {
-                    Stop::Offer("the host drew no random bytes for an offer's id".to_owned())
-                })?;
-            offered.push(Offered {
-                verb: *verb,
-                id: OfferId::drawn(drawn),
-            });
+            let id = drawn(self.ports.signer.random(OFFER_BYTES).await)?;
+            offered.push(Offered { verb: *verb, id });
         }
         Ok(Some(Acts {
             target,
@@ -90,4 +79,12 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
         }
         Ok(())
     }
+}
+
+/// The offer id the host's draw of `bytes` writes, where it drew them.
+fn drawn(bytes: Option<Vec<u8>>) -> Result<OfferId, Stop> {
+    bytes
+        .and_then(|bytes| <[u8; OFFER_BYTES]>::try_from(bytes).ok())
+        .map(OfferId::drawn)
+        .ok_or_else(|| Stop::Offer("the host drew no random bytes for an offer's id".to_owned()))
 }
