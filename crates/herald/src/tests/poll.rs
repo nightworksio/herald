@@ -111,6 +111,27 @@ fn a_poll_at_the_debug_level_first_says_what_it_read_as_counts_alone() {
         "{}",
         debugged.out
     );
+    let lines: Vec<&str> = debugged.out.lines().collect();
+    assert!(
+        lines.contains(&"cli: seen and remembered: 1"),
+        "{}",
+        debugged.out
+    );
+    let requested: Vec<&&str> = lines
+        .iter()
+        .filter(|line| line.starts_with("GET ") || line.starts_with("PUT "))
+        .collect();
+    assert!(!requested.is_empty(), "{}", debugged.out);
+    for line in requested {
+        assert!(line.ends_with(" ms") && !line.contains('/'), "{line}");
+    }
+    assert!(
+        lines
+            .last()
+            .is_some_and(|line| line.starts_with("store git-branch: cursors read ")),
+        "{}",
+        debugged.out
+    );
     let world = World::default();
     forge(&world, (200, &["v1"]));
     let told = herald(&setup, &world, &["poll"]);

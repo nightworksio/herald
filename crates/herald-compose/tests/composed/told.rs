@@ -110,8 +110,9 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
+            remembers: 5,
         }),
-        ["gate: 2 found, 0 new"]
+        ["gate: 2 found, 0 new", "gate: seen and remembered: 5"]
     );
     assert_eq!(
         swept(Sweep::Polled {
@@ -119,9 +120,11 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
             found: 3,
             announced: Vec::new(),
             cursor: Remembered::Failed(refused()),
+            remembers: 0,
         }),
         [
-            "gate: first poll found 3; 0 announced, as backfill asks; the cursor stays where it was: no. The next poll offers them again"
+            "gate: first poll found 3; 0 announced, as backfill asks; the cursor stays where it was: no. The next poll offers them again",
+            "gate: seen and remembered: 0"
         ]
     );
 }
@@ -336,9 +339,11 @@ fn a_tag_held_for_its_release_and_one_let_go_say_so() {
             found: 1,
             announced: vec![fresh(Some(jiff::Timestamp::UNIX_EPOCH))],
             cursor: Remembered::Advanced,
+            remembers: 1,
         }),
         [
             "gate: 1 found, 1 new",
+            "gate: seen and remembered: 1",
             "gate v1.0.0: held for its Release until 1970-01-01T00:00:00Z"
         ]
     );
@@ -699,7 +704,12 @@ fn a_poll_s_line_has_the_level_of_what_it_found() {
         found: 1,
         announced: Vec::new(),
         cursor,
+        remembers: 1,
     };
+    assert_eq!(
+        levels(&swept(polled(Remembered::Advanced))),
+        [Level::Info, Level::Debug]
+    );
     for (outcome, level) in [
         (Sweep::Unchanged, Level::Info),
         (Sweep::Unkept("down".to_owned()), Level::Warn),
@@ -726,7 +736,7 @@ fn a_poll_s_line_has_the_level_of_what_it_found() {
             Level::Warn,
         ),
     ] {
-        assert_eq!(levels(&swept(outcome)), [level]);
+        assert_eq!(levels(&swept(outcome)).first(), Some(&level));
     }
 }
 

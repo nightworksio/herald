@@ -24,7 +24,7 @@ use herald_core::DestinationName;
 use herald_flows::{Admission, Did, Housekept, Inbound, Job, Stop, Sweep, Taker, Worked};
 use herald_kinds::{Opening, StoreKind};
 use herald_ports::{
-    Base, Changed, Frame, Http, HttpError, Outbound, Request, Response, Scrubber, Value,
+    Base, Changed, Frame, Heard, Http, HttpError, Outbound, Request, Response, Scrubber, Value,
 };
 use herald_testing::{
     FakeClock, FakeKv, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier, ScriptedSockets,
@@ -77,6 +77,7 @@ struct Hosting {
     refusing: bool,
     unreached: bool,
     unlaid: bool,
+    heard: Option<Heard>,
 }
 
 impl Default for Hosting {
@@ -89,6 +90,7 @@ impl Default for Hosting {
             refusing: false,
             unreached: false,
             unlaid: false,
+            heard: None,
         }
     }
 }
@@ -135,6 +137,10 @@ impl Host for Hosting {
         } else {
             Ok(Answering)
         }
+    }
+
+    fn heard(&self) -> Option<Heard> {
+        self.heard.clone()
     }
 
     fn var(&self, name: &str) -> Option<&str> {
@@ -237,7 +243,7 @@ fn kept(host: &Arc<Hosting>, store: &str) -> Result<&'static str, String> {
     let records = pollster::block_on(reached(
         opener(host),
         &config.store,
-        config.attempts,
+        (config.attempts, &Heard::DEAF),
         &every(),
     ))?;
     Ok(if records.reads_posts() {
@@ -403,7 +409,7 @@ fn a_kind_the_host_does_not_keep_records_in_is_refused_by_name() {
     let refused = pollster::block_on(reached(
         opener(&host),
         &d1.store,
-        d1.attempts,
+        (d1.attempts, &Heard::DEAF),
         &[herald_store_markers::MarkersKind::NAME],
     ));
     assert_eq!(
@@ -414,7 +420,7 @@ fn a_kind_the_host_does_not_keep_records_in_is_refused_by_name() {
     let unkept = pollster::block_on(reached(
         opener(&host),
         &cached.store,
-        cached.attempts,
+        (cached.attempts, &Heard::DEAF),
         &every(),
     ));
     assert_eq!(

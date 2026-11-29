@@ -871,3 +871,15 @@ pub(crate) struct RenderFile {
     #[schemars(with = "Option<Size>")]
     pub(crate) output: Option<Spanned<Size>>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::ROUTE_KEYS;
+
+    #[test]
+    fn each_key_of_a_route_s_filter_the_log_names_is_a_key_a_route_gives() {
+        for key in herald_core::FilterKey::ALL.map(herald_core::FilterKey::key) {
+            assert!(ROUTE_KEYS.contains(&key), "{key}");
+        }
+    }
+}

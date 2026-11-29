@@ -158,16 +158,73 @@ pub struct Filter {
     pub area_paths: AreaPaths,
 }
 
+/// The part of a route's filter that passes over an event, by the key a
+/// route gives it under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FilterKey {
+    /// Its sources do not name the event's.
+    Sources,
+    /// Its kinds do not name the event's.
+    Kinds,
+    /// It takes no pre-release, or pre-releases alone.
+    Prereleases,
+    /// Its versions do not match the event's.
+    Versions,
+    /// What it narrows its sources' events by does not take the event.
+    Match,
+}
+
+impl FilterKey {
+    /// Every part, in the order a filter reads them.
+    pub const ALL: [Self; 5] = [
+        Self::Sources,
+        Self::Kinds,
+        Self::Prereleases,
+        Self::Versions,
+        Self::Match,
+    ];
+
+    /// The key a route gives it under.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Sources => "sources",
+            Self::Kinds => "kinds",
+            Self::Prereleases => "prereleases",
+            Self::Versions => "versions",
+            Self::Match => "match",
+        }
+    }
+}
+
 impl Filter {
     /// Whether the filter takes `event`, which came from `source`.
     #[must_use]
     pub fn takes(&self, source: &SourceName, event: &Event) -> bool {
-        self.sources.contains(source) && self.takes_event(event)
+        self.refusal(source, event).is_none()
+    }
+
+    /// The first part of the filter that passes over `event`, which came
+    /// from `source`; none where it takes it.
+    #[must_use]
+    pub fn refusal(&self, source: &SourceName, event: &Event) -> Option<FilterKey> {
+        if self.sources.contains(source) {
+            self.event_refusal(event)
+        } else {
+            Some(FilterKey::Sources)
+        }
     }
 
     /// Whether the filter takes `event` by everything but its source.
     #[must_use]
     pub fn takes_event(&self, event: &Event) -> bool {
+        self.event_refusal(event).is_none()
+    }
+
+    /// The first part of the filter but its sources that passes over
+    /// `event`; none where it takes it.
+    #[must_use]
+    pub fn event_refusal(&self, event: &Event) -> Option<FilterKey> {
         let prerelease = match self.prereleases {
             Prereleases::Include => true,
             Prereleases::Exclude => !event.prerelease(),
@@ -178,10 +235,17 @@ impl Filter {
                 .version()
                 .is_some_and(|version| pattern.matches(version))
         });
-        (self.kinds.is_empty() || self.kinds.contains(event.kind()))
-            && prerelease
-            && version
-            && self.matching.takes(event)
+        if !(self.kinds.is_empty() || self.kinds.contains(event.kind())) {
+            Some(FilterKey::Kinds)
+        } else if !prerelease {
+            Some(FilterKey::Prereleases)
+        } else if !version {
+            Some(FilterKey::Versions)
+        } else if !self.matching.takes(event) {
+            Some(FilterKey::Match)
+        } else {
+            None
+        }
     }
 }
 
@@ -202,8 +266,19 @@ impl Reach {
     /// only ones.
     #[must_use]
     pub fn takes(&self, route: &Route, source: &SourceName, event: &Event) -> bool {
-        self.reaches(&route.id, route.filter.sources.contains(source))
-            && route.filter.takes_event(event)
+        self.refusal(route, source, event).is_none()
+    }
+
+    /// The first part of `route`'s filter that passes over `event` of the
+    /// member, which came from `source`, as [`Reach::takes`] reads it; none
+    /// where it takes it.
+    #[must_use]
+    pub fn refusal(&self, route: &Route, source: &SourceName, event: &Event) -> Option<FilterKey> {
+        if self.reaches(&route.id, route.filter.sources.contains(source)) {
+            route.filter.event_refusal(event)
+        } else {
+            Some(FilterKey::Sources)
+        }
     }
 
     /// Whether a member reaching this may reach `route`, which names
@@ -501,5 +576,60 @@ pub(crate) mod tests {
         let mut pre_only = named;
         pre_only.filter.prereleases = Prereleases::Only;
         assert!(!only.takes(&pre_only, &source(), &event()));
+    }
+
+    #[test]
+    fn a_filter_names_the_first_of_its_keys_that_passes_over_an_event() {
+        let mut route = route_for("r", "php-mutation-gate");
+        assert_eq!(route.filter.refusal(&source(), &event()), None);
+        assert_eq!(
+            route.filter.refusal(&SourceName::new("herald"), &event()),
+            Some(FilterKey::Sources)
+        );
+        route.filter.matching.projects = vec![crate::Glob::new("other-*").unwrap()];
+        assert_eq!(route.filter.event_refusal(&event()), Some(FilterKey::Match));
+        route.filter.versions = Some(Pattern::new("v9.*"));
+        assert_eq!(
+            route.filter.event_refusal(&event()),
+            Some(FilterKey::Versions)
+        );
+        route.filter.prereleases = Prereleases::Only;
+        assert_eq!(
+            route.filter.event_refusal(&event()),
+            Some(FilterKey::Prereleases)
+        );
+        route.filter.kinds = vec![Kind::PACKAGE_VERSION];
+        assert_eq!(
+            route.filter.refusal(&source(), &event()),
+            Some(FilterKey::Kinds)
+        );
+        assert_eq!(
+            route.filter.refusal(&SourceName::new("herald"), &event()),
+            Some(FilterKey::Sources)
+        );
+        assert_eq!(
+            FilterKey::ALL.map(FilterKey::key),
+            ["sources", "kinds", "prereleases", "versions", "match"]
+        );
+    }
+
+    #[test]
+    fn a_member_s_reach_names_the_key_that_passes_over_its_event() {
+        let named = route_for("named", "elsewhere");
+        let only = Reach {
+            routes: vec![RouteId::new("named")],
+            only: true,
+        };
+        assert_eq!(only.refusal(&named, &source(), &event()), None);
+        assert_eq!(
+            Reach::default().refusal(&named, &source(), &event()),
+            Some(FilterKey::Sources)
+        );
+        let mut kinds = named;
+        kinds.filter.kinds = vec![Kind::PACKAGE_VERSION];
+        assert_eq!(
+            only.refusal(&kinds, &source(), &event()),
+            Some(FilterKey::Kinds)
+        );
     }
 }

@@ -11,8 +11,8 @@ use std::sync::Mutex;
 
 use herald_core::{DestinationName, Entry, Identity, Key, RouteId, Subscription};
 use herald_ports::{
-    Announcements, Deliveries, Ledger, Pins, RecordOptions, Schedules, Store, StoreError,
-    Subscriptions, Version, Written,
+    Announcements, Deliveries, Heard, Ledger, Pins, RecordOptions, Schedules, Store, StoreError,
+    Subscriptions, Touched, Version, Written,
 };
 use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
 use herald_testing::store_conformance;
@@ -202,6 +202,60 @@ fn a_store_tries_a_write_that_lost_a_race_as_many_times_as_its_options_say() {
         pollster::block_on(five.put_entry(&entry, None)),
         Ok(Written::Written(Version(1)))
     );
+}
+
+#[test]
+fn a_store_s_options_hear_each_read_and_write_by_the_kind_of_record_it_is_of() {
+    let heard = Heard::hearing(herald_testing::FakeClock::at(jiff::Timestamp::UNIX_EPOCH));
+    heard.keeping("memory");
+    let store = RecordStore::new(Memory::default()).with(RecordOptions {
+        heard: heard.clone(),
+        ..RecordOptions::default()
+    });
+    let subscription = Subscription {
+        destination: DestinationName::new("slack"),
+        project: "p".to_owned(),
+        subscriber: "u".to_owned(),
+        inbox: None,
+        pending: None,
+    };
+    pollster::block_on(async {
+        store.subscribe(&subscription).await.unwrap();
+        assert_eq!(
+            store
+                .subscribers(&subscription.destination, "p")
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
+        store.unsubscribe(&subscription).await.unwrap();
+        assert_eq!(store.pinned(&RouteId::new("r")).await, Ok(None));
+    });
+    let stored = heard.stored().unwrap();
+    assert_eq!(stored.store, "memory");
+    assert_eq!(
+        stored.records.into_iter().collect::<Vec<_>>(),
+        [
+            (
+                "pins".to_owned(),
+                Touched {
+                    reads: 1,
+                    writes: 0
+                }
+            ),
+            (
+                "subscriptions".to_owned(),
+                Touched {
+                    reads: 4,
+                    writes: 2
+                }
+            ),
+        ]
+    );
+    let unheard = RecordStore::new(Memory::default());
+    pollster::block_on(unheard.subscribe(&subscription)).unwrap();
+    assert_eq!(heard.stored().map(|stored| stored.records.len()), Some(0));
 }
 
 #[test]

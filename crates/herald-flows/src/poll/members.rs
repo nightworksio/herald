@@ -227,6 +227,8 @@ async fn member<S: Store, C: Clock, G: Signer, H: Http>(
         Ok(None) => Sweep::Unchanged,
         Ok(Some(found)) => {
             let first = held.membership.cursor.is_none();
+            let seen = |cursor: Option<&Cursor>| cursor.map_or(0, |cursor| cursor.seen.len());
+            let remembered_before = seen(held.membership.cursor.as_ref());
             let cursor = match found.advanced {
                 Some(cursor) => {
                     held.membership.cursor = Some(cursor);
@@ -241,11 +243,17 @@ async fn member<S: Store, C: Clock, G: Signer, H: Http>(
                 }
                 None => Remembered::Kept,
             };
+            let remembers = if cursor == Remembered::Advanced {
+                seen(held.membership.cursor.as_ref())
+            } else {
+                remembered_before
+            };
             Sweep::Polled {
                 first,
                 found: found.count,
                 announced: found.announced,
                 cursor,
+                remembers,
             }
         }
     };

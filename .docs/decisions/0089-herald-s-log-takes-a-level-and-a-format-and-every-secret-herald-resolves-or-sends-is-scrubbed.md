@@ -23,9 +23,16 @@ known to no scrubber, and a host other than the CLI scrubbed nothing.
    went, `info` what herald did, `warn` what it left undone, passed over or
    refused, and `error` what stopped or failed. No `debug` line carries
    what a private repository holds, and each passes through the scrubber
-   as every line does; the CLI's runs say first, at `debug`, how many
-   sources, routes and destinations they read and which store they keep
-   their records in.
+   as every line does. The `debug` lines are four kinds beside the first a
+   CLI run writes, how many sources, routes and destinations it read and
+   which store it keeps its records in: each request herald sends, by its
+   method, its host and its port where that is not its scheme's, the
+   status answered or that none came, and how long it took, never its
+   path or query; how many events a source's cursor remembers seeing once
+   polled; each route whose filter passes over an event of a public
+   repository, with the key of the filter that did; and each kind of
+   record the store read and wrote, counted once a run is done and with
+   the lines of each request a host answers.
 2. **`[log] level` is the least grave line the log writes.** `info`, every
    line but `debug` ones, where absent. `HERALD_LOG_LEVEL` takes its place,
    and a command's `--log-level`, and the Action's `log-level` input, take
@@ -72,6 +79,9 @@ known to no scrubber, and a host other than the CLI scrubbed nothing.
 | **Hold the last values sent up to a count** | A busy server could push out a token that is still valid, and stop scrubbing it. |
 | **A fixed count to warn at** | An operator whose runs send that many secrets by design would read the warning on every run, and one wanting to hear sooner could not. |
 | **A fixed least length** | An operator holding a short credential could not have it scrubbed. |
+| **A request's path and query on its `debug` line** | A path names a private repository, and a query may carry what a page token or a search holds. |
+| **A `debug` line for each record read or written** | A run reading many records writes a line each; one line counting each kind says what the store did. |
+| **Each route's decision on an event of a private repository** | The line would say what the repository released, by its version and its routes' filters. |
 
 ## Consequences
 

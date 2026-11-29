@@ -16,6 +16,13 @@ pub(crate) fn segment(name: &str) -> String {
     NAME.escape(name)
 }
 
+/// The kind of record at or under `path`, as herald's log counts it: its
+/// first segment, a file's without its `.json`.
+pub(crate) fn kind(path: &str) -> &str {
+    let first = path.split_once('/').map_or(path, |(first, _)| first);
+    first.strip_suffix(".json").unwrap_or(first)
+}
+
 pub(crate) const LEDGER: &str = "ledger";
 
 pub(crate) fn entry(key: &Key) -> String {
@@ -274,6 +281,15 @@ pub(crate) fn position(destination: &DestinationName) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_record_s_kind_is_its_first_segment_and_a_file_s_without_its_json() {
+        assert_eq!(kind("ledger/k.json"), "ledger");
+        assert_eq!(kind("cursors/s/m.json"), "cursors");
+        assert_eq!(kind(AUDITS), "audits");
+        assert_eq!(kind(RECALLS), "recalls");
+        assert_eq!(kind(PUBLISHED_KEYS), "published");
+    }
 
     #[test]
     fn a_name_becomes_one_safe_segment() {

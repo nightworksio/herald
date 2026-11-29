@@ -11,6 +11,7 @@ use herald_flows::{
     Announced, Chored, Did, FollowError, Followed, Fresh, Housekept, HousekeptSchedule, Interacted,
     Job, Outcome, Remembered, Stop, Sweep, Swept, Withheld, Worked,
 };
+use herald_ports::{Noted, Stored};
 
 use crate::Told;
 
@@ -35,6 +36,55 @@ pub fn configured(config: &herald_config::Config) -> Told {
         config.destinations.len(),
         config.store.kind()
     ))
+}
+
+/// What a run heard as it went, as a `debug` line: a request by its
+/// method, host, answer and time, never its path or query; a route that
+/// passed over an event of a public repository by the key of its filter
+/// that did (ADR-0089).
+#[must_use]
+pub fn noted(noted: &Noted) -> Told {
+    match noted {
+        Noted::Request(requested) => {
+            let method = requested.method.as_str();
+            let host = &requested.authority;
+            let took = requested.took.as_millis();
+            Told::debug(match requested.status {
+                Some(status) => format!("{method} {host}: {status} in {took} ms"),
+                None => format!("{method} {host}: no answer, after {took} ms"),
+            })
+        }
+        Noted::Passing(passed) => Told::debug(format!(
+            "{} {}: the route {} passed it over by its {}",
+            passed.source.as_str(),
+            passed.event,
+            passed.route.as_str(),
+            passed.by.key()
+        )),
+    }
+}
+
+/// How many events a source's cursor remembers seeing once polled, as a
+/// `debug` line.
+fn remembering(source: &str, remembers: usize) -> Told {
+    Told::debug(format!("{source}: seen and remembered: {remembers}"))
+}
+
+/// What a run's store read and wrote, by the kind of record, as a `debug`
+/// line (ADR-0089).
+#[must_use]
+pub fn stored(stored: &Stored) -> Told {
+    let records: Vec<String> = stored
+        .records
+        .iter()
+        .map(|(kind, touched)| format!("{kind} read {}, written {}", touched.reads, touched.writes))
+        .collect();
+    let did = if records.is_empty() {
+        "no record read or written".to_owned()
+    } else {
+        records.join("; ")
+    };
+    Told::debug(format!("store {}: {did}", stored.store))
 }
 
 /// What a report announced of its view's `pulls` open pull requests, its
@@ -123,6 +173,7 @@ pub fn polled_as(swept: &Swept, printed: Printed) -> Vec<Told> {
             found,
             announced,
             cursor,
+            remembers,
         } => {
             let new = announced.len();
             let head = if *first {
@@ -141,6 +192,7 @@ pub fn polled_as(swept: &Swept, printed: Printed) -> Vec<Told> {
                 ),
             };
             let mut lines = vec![Told::at(standing(cursor), format!("{head}{tail}"))];
+            lines.push(remembering(&source, *remembers));
             lines.extend(freshly((&source, printed), announced));
             lines
         }

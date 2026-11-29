@@ -12,7 +12,8 @@ use herald_kinds::{
 };
 use herald_peers::discovery::Instance;
 use herald_ports::{
-    Algorithm, Base, Binding, CryptoError, DynInfer, Http, Secret, SecretError, Secrets, Signer,
+    Algorithm, Base, Binding, CryptoError, DynInfer, Heard, Http, Secret, SecretError, Secrets,
+    Signer,
 };
 use herald_store_markers::{MarkedRoute, MarkersStore};
 
@@ -354,9 +355,18 @@ pub struct Connected<H> {
     pub(crate) pages: Option<(PreparedPages, H)>,
     pub(crate) issuers: Vec<(String, H)>,
     pub(crate) recorded: Recorded,
+    pub(crate) heard: Heard,
 }
 
 impl<H> Connected<H> {
+    /// It with each route that passes over an event of a public
+    /// repository heard by `heard`, for the log's `debug` lines
+    /// (ADR-0089).
+    #[must_use]
+    pub fn hearing(self, heard: Heard) -> Self {
+        Self { heard, ..self }
+    }
+
     /// It with each model its host runs reached through the binding `bind`
     /// gives for the model's name and binding (ADR-0059).
     ///
@@ -537,6 +547,7 @@ impl Prepared {
             webhooks: self.webhooks,
             instance: self.instance,
             recorded: self.recorded,
+            heard: Heard::default(),
         })
     }
 }

@@ -6,11 +6,11 @@ use herald_config::Config;
 use std::sync::Arc;
 
 use herald_core::{
-    AreaPaths, Attribute, BASE, COMMIT, Changed, Event, NUMBER, Origin, PULL_LINK, PullKey,
-    RepositoryKey, SourceName,
+    AreaPaths, Attribute, BASE, COMMIT, Changed, Event, FilterKey, NUMBER, Origin, PULL_LINK,
+    PullKey, RepositoryKey, RouteId, SourceName, Visibility,
 };
 use herald_kinds::Queue;
-use herald_ports::{Clock, DynHttp, Http, Pulls, Store};
+use herald_ports::{Clock, DynHttp, Heard, Http, Passed, Pulls, Store};
 
 use super::{Ports, Within};
 use crate::budget::Budgeted;
@@ -29,24 +29,31 @@ pub(super) struct Zoned {
 impl Zoned {
     /// Each of `reachable` that takes `event` of `source`, through the
     /// owner's member `within` names where it names one, with the event as
-    /// it sees it.
+    /// it sees it; and each that passes over it, with the key of its filter
+    /// that does.
     pub(super) fn taking<'c, 'e, H>(
         &'e self,
         reachable: Vec<&'c (PreparedRoute, H)>,
         within: Within<'_>,
         (source, event): (&SourceName, &'e Event),
-    ) -> Vec<(&'c (PreparedRoute, H), &'e Event)> {
-        reachable
-            .into_iter()
-            .map(|reached| (reached, self.seen_by(&reached.0, event)))
-            .filter(|((route, _), seen)| {
-                let route = &route.config.route;
-                within.reach.map_or_else(
-                    || route.filter.takes(source, seen),
-                    |reach| reach.takes(route, source, seen),
-                )
-            })
-            .collect()
+    ) -> Taking<'c, 'e, H> {
+        let mut taking = Taking {
+            taken: Vec::new(),
+            passed: Vec::new(),
+        };
+        for reached in reachable {
+            let seen = self.seen_by(&reached.0, event);
+            let route = &reached.0.config.route;
+            let refusal = within.reach.map_or_else(
+                || route.filter.refusal(source, seen),
+                |reach| reach.refusal(route, source, seen),
+            );
+            match refusal {
+                None => taking.taken.push((reached, seen)),
+                Some(by) => taking.passed.push((&route.id, by)),
+            }
+        }
+        taking
     }
 
     /// The event as `route` sees it: `event` itself where no areas were
@@ -57,6 +64,36 @@ impl Zoned {
             AreaPaths::Delivery => self.delivered.as_ref(),
         }
         .unwrap_or(event)
+    }
+}
+
+/// The routes that take an event, each with the event as it sees it, and
+/// those that pass over it, each with the key of its filter that does.
+pub(super) struct Taking<'c, 'e, H> {
+    pub(super) taken: Vec<(&'c (PreparedRoute, H), &'e Event)>,
+    pub(super) passed: Vec<(&'c RouteId, FilterKey)>,
+}
+
+impl<'c, 'e, H> Taking<'c, 'e, H> {
+    /// The routes that take the event of `source`, each that passes over
+    /// it heard by `heard` with the key of its filter that did, where the
+    /// event is `seen` as public (ADR-0089).
+    pub(super) fn heard(
+        self,
+        heard: &Heard,
+        (source, event, seen): (&SourceName, &Event, Visibility),
+    ) -> Vec<(&'c (PreparedRoute, H), &'e Event)> {
+        if seen == Visibility::Public {
+            for (route, by) in self.passed {
+                heard.passed(Passed {
+                    source: source.clone(),
+                    event: event.named().to_owned(),
+                    route: route.clone(),
+                    by,
+                });
+            }
+        }
+        self.taken
     }
 }
 

@@ -51,7 +51,7 @@ fn a_catalog_s_repositories_record_their_tags_first_and_announce_each_new_one_af
                     left: Vec::new(),
                 }
             ),
-            (Some("acme/app".to_owned()), first(0)),
+            (Some("acme/app".to_owned()), first_remembering(0, 1)),
         ]
     );
     let mut answers = vec![

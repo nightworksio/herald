@@ -6,7 +6,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use herald_native::{ConnectError, NativeHttp, PublicHttp};
-use herald_ports::{Base, Http, HttpError, Outbound, Request, Response, Scrubber};
+use herald_ports::{Base, Heard, Http, HttpError, Outbound, Request, Response, Scrubber};
 
 use crate::worded;
 
@@ -50,25 +50,31 @@ type Waiting<'a> = &'a (dyn Fn(&str, &Outbound) -> Result<Connection, String> + 
 /// What makes connections: to a base URL's origin, each request bounded in
 /// time, and to Lambda's runtime API, which holds a request open until an
 /// invocation arrives; each secret a request carries made known to the
-/// scrubber the run's output shares, where it has one (ADR-0089).
+/// scrubber the run's output shares, where it has one, and each request
+/// heard by what hears the run for its log's `debug` lines (ADR-0089).
 pub struct Connector<'a> {
     reaching: Making<'a>,
     waiting: Waiting<'a>,
     outbound: Outbound,
     scrubber: Option<Scrubber>,
+    heard: Heard,
 }
 
 /// A connection that makes each secret a request carries known to
-/// `scrubber` before it sends it.
-struct Scrubbed {
+/// `scrubber`, where there is one, before it sends it, and has `heard`
+/// hear it.
+struct Watched {
     connection: Connection,
-    scrubber: Scrubber,
+    scrubber: Option<Scrubber>,
+    heard: Heard,
 }
 
-impl Http for Scrubbed {
-    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        self.scrubber.sent(&request);
-        self.connection.send(request)
+impl Http for Watched {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        if let Some(scrubber) = &self.scrubber {
+            scrubber.sent(&request);
+        }
+        self.heard.sending(&self.connection, request).await
     }
 }
 
@@ -82,6 +88,7 @@ impl<'a> Connector<'a> {
             waiting,
             outbound: Outbound::STANDARD,
             scrubber: None,
+            heard: Heard::DEAF,
         }
     }
 
@@ -93,6 +100,7 @@ impl<'a> Connector<'a> {
             waiting: self.waiting,
             outbound,
             scrubber: self.scrubber.clone(),
+            heard: self.heard.clone(),
         }
     }
 
@@ -106,21 +114,31 @@ impl<'a> Connector<'a> {
         }
     }
 
+    /// The same connections, each request heard by `heard`.
+    #[must_use]
+    pub fn hearing(self, heard: Heard) -> Self {
+        Self { heard, ..self }
+    }
+
     /// The scrubber the run's output shares, where it has one.
     #[must_use]
     pub fn scrubber(&self) -> Option<Scrubber> {
         self.scrubber.clone()
     }
 
-    /// `connection`, scrubbed as the connector says.
+    /// What hears each request its connections send.
+    #[must_use]
+    pub fn heard(&self) -> Heard {
+        self.heard.clone()
+    }
+
+    /// `connection`, scrubbed and heard as the connector says.
     fn scrubbed(&self, connection: Connection) -> Connection {
-        match &self.scrubber {
-            Some(scrubber) => Connection::new(Scrubbed {
-                connection,
-                scrubber: scrubber.clone(),
-            }),
-            None => connection,
-        }
+        Connection::new(Watched {
+            connection,
+            scrubber: self.scrubber.clone(),
+            heard: self.heard.clone(),
+        })
     }
 
     /// The connection to `base`.

@@ -12,7 +12,7 @@ use herald_flows::{
     report, unplaced, work,
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
-use herald_ports::{Base, Clock as _, Kept, Keyring, Sockets, Store, Timer};
+use herald_ports::{Base, Clock as _, Heard, Kept, Keyring, Scrubber, Sockets, Store, Timer};
 use herald_records::{Memory, MemoryKeyring, RecordStore};
 use jiff::{SignedDuration, Timestamp};
 
@@ -43,6 +43,7 @@ pub struct Composed<'o, H: Host + 'o> {
     public: Capped<Counted<H::Http>>,
     made: Arc<AtomicUsize>,
     log: Log,
+    traced: Heard,
     after: Option<SignedDuration>,
     requests: Option<NonZeroUsize>,
     memory: MemoryKeyring,
@@ -138,12 +139,7 @@ where
         let scrubber = host
             .scrubber()
             .unwrap_or_else(|| config.log.scrubber().timed(host.clock().clone()));
-        let log = Log::of(
-            &config.log,
-            |name| host.var(name),
-            scrubber.clone(),
-            host.clock().clone(),
-        )?;
+        let (log, traced) = logged(&*host, &config, scrubber.clone())?;
         let secrets = Kept::new(host.secrets(), &scrubber);
         let prepared = prepare(&config, &secrets, host.signer(), uses)
             .await
@@ -157,11 +153,12 @@ where
                     outbound.clone(),
                     Arc::clone(&made),
                     scrubber.clone(),
-                );
+                )
+                .hearing(traced.clone());
                 reached(
                     Arc::new(opener),
                     &config.store,
-                    config.attempts,
+                    (config.attempts, log.heard()),
                     &hosting.stores(),
                 )
                 .await?
@@ -170,10 +167,13 @@ where
                 OpenedRecords::new(Opened::Kept(Box::new(RecordStore::new(Memory::default()))))
             }
         };
-        let counted = |http| Counted::scrubbed(http, Arc::clone(&made), scrubber.clone());
+        let counted = |http| {
+            Counted::scrubbed(http, Arc::clone(&made), scrubber.clone()).hearing(traced.clone())
+        };
         let connected = prepared
             .connect(|base| host.connect(base, &outbound).map(counted))?
-            .bind(binding(&*host, &made))?;
+            .bind(binding(&*host, &made))?
+            .hearing(log.heard().clone());
         let public = Capped::new(
             counted(host.connect(Base::Public, &outbound.public())?),
             config.server.fetches,
@@ -188,6 +188,7 @@ where
             public,
             made,
             log,
+            traced,
             after,
             requests,
             memory,
@@ -197,6 +198,32 @@ where
             run,
         })
     }
+}
+
+/// The log `config` sets on `host`, each line scrubbed by `scrubber`, and
+/// what hears each request herald's connections send: the log's own where
+/// the host hears none of its own, and else one that hears nothing, as the
+/// host's is the log's (ADR-0089).
+///
+/// # Errors
+///
+/// Where a variable names no level or format.
+fn logged<H: Host>(host: &H, config: &Config, scrubber: Scrubber) -> Result<(Log, Heard), String>
+where
+    H::Clock: Send + 'static,
+{
+    let log = Log::of(
+        &config.log,
+        |name| host.var(name),
+        scrubber,
+        host.clock().clone(),
+    )?;
+    Ok(if let Some(heard) = host.heard() {
+        (log.hearing(heard), Heard::DEAF)
+    } else {
+        let traced = log.heard().clone();
+        (log, traced)
+    })
 }
 
 impl<'o, H: Host + 'o> Composed<'o, H> {
@@ -221,10 +248,12 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
         Kept::new(self.host.secrets(), self.log.scrubber())
     }
 
-    /// `http`, each request it sends counted with the run's others and each
-    /// secret it carries known to the log's scrubber.
+    /// `http`, each request it sends counted with the run's others, each
+    /// secret it carries known to the log's scrubber, and each heard where
+    /// the host does not hear its own.
     pub(crate) fn counted(&self, http: H::Http) -> Counted<H::Http> {
         Counted::scrubbed(http, Arc::clone(&self.made), self.log.scrubber().clone())
+            .hearing(self.traced.clone())
     }
 
     /// Every route, source and destination, connected.

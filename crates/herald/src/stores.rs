@@ -37,6 +37,10 @@ impl Host for Native<'_> {
         self.connect.scrubber()
     }
 
+    fn heard(&self) -> Option<herald_ports::Heard> {
+        Some(self.connect.heard())
+    }
+
     type Http = Connection;
     type Secrets = EnvSecrets;
     type Clock = SystemClock;
