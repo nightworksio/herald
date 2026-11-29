@@ -22,6 +22,11 @@ const POSTED: &str = "1793448000.000100";
 const ADA: &str = "U0ADA00000";
 
 fn config(people: &str) -> Config {
+    acting(r#""review""#, people)
+}
+
+/// A config whose route's `act` lists `act`, with `people`.
+fn acting(act: &str, people: &str) -> Config {
     let text = format!(
         r#"version = 1
 [store]
@@ -41,7 +46,7 @@ sources = ["gate"]
 destination = "team"
 template = "t"
 channel = "{CHANNEL}"
-act = ["review"]
+act = [{act}]
 [templates.t]
 title = "{{{{ event.title }}}}"
 body = "{{{{ event.body }}}}"
@@ -197,6 +202,20 @@ fn an_event_naming_no_pull_request_is_posted_with_no_button_that_acts() {
     announced(&config(""), &store, &script, &pulled(false));
     let content: serde_json::Value = serde_json::from_slice(&script.bodies()[0]).unwrap();
     assert!(!content.to_string().contains("herald:review:"), "{content}");
+}
+
+#[test]
+fn a_route_whose_acts_offer_nothing_on_the_event_posts_no_button() {
+    let (store, script) = (healthy(), posted());
+    let config = acting(r#""rerun", "snooze""#, "");
+    assert_eq!(
+        announced(&config, &store, &script, &pulled(true)),
+        Outcome::Sent {
+            steps: vec![Step::Post]
+        }
+    );
+    let content: serde_json::Value = serde_json::from_slice(&script.bodies()[0]).unwrap();
+    assert!(!content.to_string().contains("herald:"), "{content}");
 }
 
 #[test]

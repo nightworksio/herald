@@ -289,6 +289,55 @@ fn a_re_run_press_signs_in_and_its_done_press_re_runs_the_planned_job_once() {
 }
 
 #[test]
+fn a_done_press_whose_job_the_plan_no_longer_holds_re_runs_nothing() {
+    let config = config("octocat");
+    let gone = Offer {
+        target: Target {
+            job: Some(PlannedJob {
+                run: "42".to_owned(),
+                job: "999".to_owned(),
+            }),
+            ..offer(Confirm::SignIn).target
+        },
+        ..offer(Confirm::SignIn)
+    };
+    let store = held(&gone);
+    answered(
+        (&config, &store),
+        &scripted(&[device()]),
+        (&pressed(Stage::Pressed), NOON),
+        true,
+    );
+    let script = scripted(&[
+        token(),
+        vec![(
+            REPOSITORY,
+            200,
+            json!({ "permissions": { "push": true } }).to_string(),
+        )],
+        planned(),
+    ]);
+    let answer = answered(
+        (&config, &store),
+        &script,
+        (&pressed(Stage::Done), NOON),
+        true,
+    );
+    assert!(
+        answer
+            .said
+            .starts_with("Nothing was done: the plan no longer holds this job on this head"),
+        "{}",
+        answer.said
+    );
+    assert!(
+        !script.seen().iter().any(|line| line.ends_with(CALL)),
+        "{:?}",
+        script.seen()
+    );
+}
+
+#[test]
 fn a_route_confirming_by_an_answer_asks_before_the_sign_in_and_one_confirming_none_names_nothing() {
     let config = config("octocat");
     let store = held(&offer(Confirm::Answer));
@@ -403,6 +452,13 @@ fn a_done_press_with_no_sign_in_kept_or_on_a_host_taking_no_presses_does_nothing
         "{}",
         answer.said
     );
+    let done_here = answered(
+        (&config, &store),
+        &Script::default(),
+        (&pressed(Stage::Done), NOON),
+        false,
+    );
+    assert_eq!(done_here.said, answer.said);
     answered(
         (&config, &store),
         &scripted(&[device()]),
