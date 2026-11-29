@@ -7,9 +7,9 @@ use herald_config::{Config, Uses};
 use herald_core::{Board, Printed, RouteId, RunKind, status};
 use herald_flows::{
     Admission, Budget, Connected, Handing, Housekept, Inbound, Job, Keys, Missed, Orphaned, Place,
-    Ports, Publishing, Recorded, Requests, Room, Round, Running, Serving, Sessions, Stop, Swept,
-    Taker, Worked, answer, housekeep_announcing, orphans, orphans_cleared, poll, prepare, publish,
-    queue, refusal, report, unplaced, work,
+    Ports, Publishing, Recorded, RefusalCounts, Requests, Room, Round, Running, Serving, Sessions,
+    Stop, Swept, Taker, Worked, answer, housekeep_announcing, orphans, orphans_cleared, poll,
+    prepare, publish, queue, refusal, report, unplaced, work,
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
 use herald_ports::{Base, Clock as _, Heard, Kept, Keyring, Scrubber, Sockets, Store, Timer};
@@ -53,6 +53,7 @@ pub struct Composed<'o, H: Host + 'o> {
     run: String,
     kind: Option<RunKind>,
     missed: Missed,
+    refusing: RefusalCounts,
 }
 
 /// Where a composed herald keeps its records.
@@ -218,6 +219,7 @@ where
             run,
             kind,
             missed,
+            refusing: RefusalCounts::default(),
         })
     }
 }
@@ -585,6 +587,7 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
             recorded: self.started.kind.map(|run| Recorded {
                 run,
                 missed: &composed.missed,
+                refusing: &composed.refusing,
             }),
         };
         let keys = Keys {

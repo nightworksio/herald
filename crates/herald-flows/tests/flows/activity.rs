@@ -42,6 +42,7 @@ fn polled(
         recorded: Some(Recorded {
             run: RunKind::Poll,
             missed,
+            refusing: &herald_flows::RefusalCounts::default(),
         }),
     };
     pollster::block_on(announce(
@@ -143,6 +144,7 @@ fn a_private_event_is_kept_as_private() {
         recorded: Some(Recorded {
             run: RunKind::Announce,
             missed: &missed,
+            refusing: &herald_flows::RefusalCounts::default(),
         }),
     };
     let private = event("v1").seen_as(Visibility::Private);
@@ -238,23 +240,35 @@ fn a_day_keeps_as_many_entries_as_the_config_says_and_counts_the_rest() {
     assert_eq!(days[0].more, 2);
 }
 
-fn refusals(world: &World) -> Vec<Happening> {
-    kept(&world.store)
+fn refusals(world: &World) -> Vec<(String, Unadmitted, u64)> {
+    days(&world.store)
         .into_iter()
-        .filter(|did| matches!(did, Happening::Refused { .. }))
+        .flat_map(|day| day.refused)
+        .map(|refusals| (refusals.to, refusals.why, refusals.count))
         .collect()
 }
 
-#[test]
-fn a_webhook_refused_for_its_signature_or_as_a_replay_is_kept_without_its_body() {
-    let world = World::new(Script::default()).recording();
+/// The version of the day's record the world keeps.
+fn version(world: &World) -> u64 {
+    let day = herald_core::utc_day(crate::inbound::at());
+    pollster::block_on(world.store.inner.activity_day(&day))
+        .unwrap()
+        .map_or(0, |kept| kept.version.0)
+}
+
+fn forged(world: &World) -> u16 {
     let forged = signed("guessed", EVENT.as_bytes());
-    let answered = world.answer(&hooked(
-        "/hooks/gate",
-        &[("X-Hub-Signature-256", forged.as_str())],
-        EVENT.as_bytes(),
-    ));
-    assert_eq!(answered.reply.status, 401);
+    let headers = [("X-Hub-Signature-256", forged.as_str())];
+    world
+        .answer(&hooked("/hooks/gate", &headers, EVENT.as_bytes()))
+        .reply
+        .status
+}
+
+#[test]
+fn a_webhook_refused_for_its_signature_or_as_a_replay_is_counted_without_what_it_carried() {
+    let world = World::new(Script::default()).recording();
+    assert_eq!(forged(&world), 401);
     let signature = signed("hook-secret", EVENT.as_bytes());
     let headers = [
         ("X-Hub-Signature-256", signature.as_str()),
@@ -264,16 +278,19 @@ fn a_webhook_refused_for_its_signature_or_as_a_replay_is_kept_without_its_body()
     assert_eq!(taken.reply.status, 202);
     let again = world.answer(&hooked("/hooks/gate", &headers, EVENT.as_bytes()));
     assert_eq!(again.reply.status, 409);
-    let refused = |why| Happening::Refused {
-        to: "sources.gate".to_owned(),
-        why,
-    };
+    let gate = || "sources.gate".to_owned();
     assert_eq!(
         refusals(&world),
-        [refused(Unadmitted::Unverified), refused(Unadmitted::Replay)]
+        [
+            (gate(), Unadmitted::Unverified, 1),
+            (gate(), Unadmitted::Replay, 1)
+        ]
     );
     let written = serde_json::to_string(&days(&world.store)).unwrap();
-    assert!(!written.contains("php-mutation-gate v"), "{written}");
+    for carried in ["guessed", "sha256=", "php-mutation-gate v", "release"] {
+        assert!(!written.contains(carried), "{carried}: {written}");
+    }
+    assert_eq!(days(&world.store)[0].entries, []);
     let Some(job @ Job::Announce { .. }) = taken.job else {
         panic!("the release is left to announce");
     };
@@ -285,6 +302,49 @@ fn a_webhook_refused_for_its_signature_or_as_a_replay_is_kept_without_its_body()
         matches!(&last.did, Happening::Event { source, .. } if source == "gate"),
         "{last:?}"
     );
+}
+
+#[test]
+fn a_flood_of_refused_requests_writes_once_a_period_and_leaves_every_entry_in_place() {
+    let world = World::new(Script::default()).recording();
+    let signature = signed("hook-secret", EVENT.as_bytes());
+    let headers = [
+        ("X-Hub-Signature-256", signature.as_str()),
+        ("X-GitHub-Event", "release"),
+    ];
+    let taken = world.answer(&hooked("/hooks/gate", &headers, EVENT.as_bytes()));
+    let Some(job) = taken.job else {
+        panic!("the release is left to announce");
+    };
+    world.work(job);
+    let entries = days(&world.store).remove(0).entries;
+    assert_eq!(entries.len(), 1);
+    let before = version(&world);
+    for _ in 0..500 {
+        assert_eq!(forged(&world), 401);
+    }
+    assert_eq!(version(&world), before + 1, "one write for the flood");
+    let gate = || "sources.gate".to_owned();
+    assert_eq!(refusals(&world), [(gate(), Unadmitted::Unverified, 1)]);
+    let later = crate::inbound::at()
+        .checked_add(herald_flows::REFUSALS_EVERY)
+        .unwrap();
+    world.at(later
+        .checked_sub(jiff::SignedDuration::from_secs(1))
+        .unwrap());
+    forged(&world);
+    assert_eq!(
+        version(&world),
+        before + 1,
+        "nothing written within the period"
+    );
+    world.at(later);
+    forged(&world);
+    assert_eq!(version(&world), before + 2);
+    let day = days(&world.store).remove(0);
+    assert_eq!(day.refused[0].count, 502);
+    assert_eq!(day.refused[0].last, later);
+    assert_eq!((day.entries, day.more), (entries, 0));
 }
 
 #[test]

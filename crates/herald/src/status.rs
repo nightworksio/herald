@@ -1,5 +1,5 @@
-//! `herald status`: what herald did with each event, each press and each
-//! inbound request it refused, newest first, read from the activity record
+//! `herald status`: what herald did with each event and each press, newest
+//! first, and how many inbound requests it refused, read from the activity record
 //! the store keeps of each UTC day; a private repository's rows withheld
 //! and counted unless the output is said private (ADR-0099, ADR-0069).
 
@@ -9,8 +9,8 @@ use std::io::Write;
 use herald_compose::{Host, Hosting, ServingOn, Through};
 use herald_config::{Config, Uses};
 use herald_core::{
-    ActivityDay, Happened, Happening, OUTCOMES, Printed, Routed, Routing, UNROUTED, escaped,
-    utc_day,
+    ActivityDay, Happened, Happening, OUTCOMES, Printed, RefusedRequests, Routed, Routing,
+    UNROUTED, escaped, utc_day,
 };
 use herald_environment::SystemClock;
 use herald_ports::{Activity as _, Clock as _, Keyring, Store};
@@ -87,6 +87,9 @@ pub(crate) struct Window {
     pub(crate) entries: Vec<Happened>,
     /// How many more entries the days it reaches counted but did not keep.
     pub(crate) uncounted: u64,
+    /// The requests refused on the days it reaches, by where they were
+    /// sent and why.
+    pub(crate) refused: Vec<RefusedRequests>,
 }
 
 /// What a window prints: its entries the output may show, and how many
@@ -99,6 +102,8 @@ pub(crate) struct Listed<'w> {
     pub(crate) withheld: usize,
     /// How many more its days counted but did not keep.
     pub(crate) uncounted: u64,
+    /// The requests refused, which name no repository.
+    pub(crate) refused: &'w [RefusedRequests],
 }
 
 impl Window {
@@ -115,9 +120,20 @@ impl Window {
             .filter_map(|entry| narrowed(entry, asked))
             .collect();
         entries.sort_by_key(|entry| std::cmp::Reverse(entry.at));
+        let mut refused = ActivityDay::default();
+        let asks = asked.route.is_none() && asked.source.is_none();
+        for refusals in days.iter().flat_map(|day| &day.refused).filter(|refusals| {
+            asks && since.is_none_or(|since| refusals.last >= since)
+                && asked
+                    .outcome
+                    .is_none_or(|asked| asked == refusals.why.name())
+        }) {
+            refused.refusing((&refusals.to, refusals.why), refusals.count, refusals.last);
+        }
         Self {
             entries,
             uncounted: days.iter().map(|day| day.more).sum(),
+            refused: refused.refused,
         }
     }
 
@@ -134,6 +150,7 @@ impl Window {
             withheld: self.entries.len() - entries.len(),
             entries,
             uncounted: self.uncounted,
+            refused: &self.refused,
         }
     }
 }
@@ -219,20 +236,34 @@ pub(crate) async fn status(
             for line in listed.entries.iter().flat_map(|entry| lines(entry)) {
                 say(out, &line);
             }
+            for refusals in listed.refused {
+                say(out, &refusal_line(refusals));
+            }
             for line in counted(&listed) {
                 say(out, &line);
             }
         }
     }
     if let Some(path) = summary {
-        std::fs::OpenOptions::new()
-            .append(true)
-            .create(true)
-            .open(path)
-            .and_then(|mut file| file.write_all(summarised(&window).as_bytes()))
+        appended(path, &summarised(&window))
+            .await
             .map_err(|error| format!("the job's summary could not be written: {error}"))?;
     }
     Ok(if window.stopped() { STOPPED } else { DONE })
+}
+
+/// `text` appended to the file at `path`, made where it is missing.
+///
+/// # Errors
+///
+/// The file cannot be opened or written.
+async fn appended(path: &str, text: &str) -> std::io::Result<()> {
+    let mut file = tokio::fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(path)
+        .await?;
+    tokio::io::AsyncWriteExt::write_all(&mut file, text.as_bytes()).await
 }
 
 /// Why `herald status` reads nothing where the record is off.
@@ -268,7 +299,7 @@ fn narrowed(entry: &Happened, asked: &Asked<'_>) -> Option<Happened> {
 }
 
 /// `entry` as lines: one for each route of an event, or one for an event
-/// no route took, a press or a refused request.
+/// no route took, or a press.
 pub(crate) fn lines(entry: &Happened) -> Vec<String> {
     let head = format!("{} {}", entry.at, entry.run.name());
     match &entry.did {
@@ -306,10 +337,18 @@ pub(crate) fn lines(entry: &Happened) -> Vec<String> {
                 answer.name()
             )]
         }
-        Happening::Refused { to, why } => {
-            vec![format!("{head} a request to {to} refused: {}", why.name())]
-        }
     }
+}
+
+/// `refusals` as one line.
+pub(crate) fn refusal_line(refusals: &RefusedRequests) -> String {
+    format!(
+        "{} requests to {} refused: {}, the last at {}",
+        refusals.count,
+        refusals.to,
+        refusals.why.name(),
+        refusals.last
+    )
 }
 
 /// What a route did, in words.
@@ -353,6 +392,7 @@ pub(crate) fn summarised(window: &Window) -> String {
         .entries
         .iter()
         .flat_map(|entry| lines(entry))
+        .chain(listed.refused.iter().map(refusal_line))
         .map(|line| format!("| {} |\n", escaped(&line.replace(['\r', '\n'], " "))))
         .collect();
     let mut summary = String::from("## herald status\n\n");

@@ -52,15 +52,12 @@ fn press() -> Happened {
     }
 }
 
-fn refused() -> Happened {
-    Happened {
-        at: at(),
-        run: RunKind::Server,
-        did: Happening::Refused {
-            to: "forge".to_owned(),
-            why: Unadmitted::Replay,
-        },
-    }
+fn sent() -> Happened {
+    event(vec![routed(Routing::Sent)], Some(Visibility::Public))
+}
+
+fn written_of(day: &ActivityDay) -> Value {
+    serde_json::to_value(day).unwrap()
 }
 
 fn keys(value: &Value, into: &mut BTreeSet<String>) {
@@ -101,10 +98,10 @@ fn an_entry_holds_a_closed_list_of_fields_and_never_what_an_event_said() {
             Some(Visibility::Public),
         ),
         press(),
-        refused(),
     ] {
         day.record(entry, ActivityBounds::MOST, None);
     }
+    day.refusing(("sources.forge", Unadmitted::Replay), 3, at());
     let written = serde_json::to_value(&day).unwrap();
     let mut found = BTreeSet::new();
     keys(&written, &mut found);
@@ -143,7 +140,10 @@ fn an_entry_holds_a_closed_list_of_fields_and_never_what_an_event_said() {
             "number",
             "head",
             "answer",
+            "refused",
             "to",
+            "count",
+            "last",
         ]
         .map(str::to_owned)
         .into_iter()
@@ -151,12 +151,8 @@ fn an_entry_holds_a_closed_list_of_fields_and_never_what_an_event_said() {
     );
     assert_eq!(serde_json::from_value::<ActivityDay>(written).unwrap(), day);
     assert_eq!(
-        serde_json::to_value(refused()).unwrap(),
-        json!({
-            "at": "2026-11-29T10:00:00Z",
-            "run": "server",
-            "did": { "entry": "refused", "to": "forge", "why": "replay" },
-        })
+        written_of(&day)["refused"],
+        json!([{ "to": "sources.forge", "why": "replay", "count": 3, "last": "2026-11-29T10:00:00Z" }])
     );
     let mut extra = serde_json::to_value(press()).unwrap();
     extra["did"]["title"] = json!("what the event said");
@@ -168,20 +164,20 @@ fn a_day_keeps_at_most_its_bound_and_counts_the_rest() {
     let mut day = ActivityDay::of(at());
     assert_eq!(day.day, "2026-11-29");
     for _ in 0..3 {
-        day.record(refused(), 2, None);
+        day.record(sent(), 2, None);
     }
     assert_eq!((day.entries.len(), day.more), (2, 1));
     let mut one = ActivityDay::of(at());
-    one.record(refused(), 2, None);
+    one.record(sent(), 2, None);
     let room = one.bytes();
     assert!(room > ActivityDay::REST + serde_json::to_vec(&one).unwrap().len());
     let mut bounded = ActivityDay::of(at());
     for _ in 0..3 {
-        bounded.record(refused(), 2, Some(room));
+        bounded.record(sent(), 2, Some(room));
     }
     assert_eq!((bounded.entries.len(), bounded.more), (1, 2));
     let mut none = ActivityDay::of(at());
-    none.record(refused(), 2, Some(room - 1));
+    none.record(sent(), 2, Some(room - 1));
     assert_eq!((none.entries.len(), none.more), (0, 1));
     assert_eq!(
         ActivityBounds::default(),
@@ -215,8 +211,6 @@ fn an_entry_is_matched_by_its_outcomes_and_its_privacy() {
     assert_eq!(press().outcomes(), ["given"]);
     assert!(!press().public());
     assert!(!press().stopped());
-    assert_eq!(refused().outcomes(), ["replay"]);
-    assert!(refused().public());
     assert_eq!(
         RunKind::ALL.map(RunKind::name),
         ["announce", "poll", "round", "server"]
@@ -296,4 +290,43 @@ fn every_name_status_matches_is_the_name_the_record_writes() {
     named.extend(answers.map(PressAnswer::name));
     named.extend([Unadmitted::Unverified, Unadmitted::Replay].map(Unadmitted::name));
     assert_eq!(named, OUTCOMES);
+}
+
+#[test]
+fn refusals_are_counted_apart_from_the_entries_by_where_they_were_sent_and_why() {
+    let mut day = ActivityDay::of(at());
+    day.record(sent(), 1, None);
+    let later: Timestamp = "2026-11-29T11:00:00Z".parse().unwrap();
+    day.refusing(("sources.forge", Unadmitted::Unverified), 1000, later);
+    day.refusing(("sources.forge", Unadmitted::Unverified), 1, at());
+    day.refusing(("sources.forge", Unadmitted::Replay), 2, at());
+    day.refusing(("apps.ci", Unadmitted::Unverified), 1, at());
+    assert_eq!((day.entries, day.more), (vec![sent()], 0));
+    assert_eq!(
+        day.refused,
+        [
+            RefusedRequests {
+                to: "sources.forge".to_owned(),
+                why: Unadmitted::Unverified,
+                count: 1001,
+                last: later,
+            },
+            RefusedRequests {
+                to: "sources.forge".to_owned(),
+                why: Unadmitted::Replay,
+                count: 2,
+                last: at(),
+            },
+            RefusedRequests {
+                to: "apps.ci".to_owned(),
+                why: Unadmitted::Unverified,
+                count: 1,
+                last: at(),
+            },
+        ]
+    );
+    let mut full = ActivityDay::of(at());
+    full.refusing(("inbox", Unadmitted::Replay), u64::MAX, at());
+    full.refusing(("inbox", Unadmitted::Replay), 1, at());
+    assert_eq!(full.refused[0].count, u64::MAX);
 }

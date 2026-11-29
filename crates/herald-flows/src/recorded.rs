@@ -1,7 +1,9 @@
 //! What a run did, kept in the activity record of its UTC day: each event
 //! announced and what each route did with it, each press of a button that
-//! acts and each inbound request refused before it was read (ADR-0099).
+//! acts, and how many inbound requests were refused before they were read
+//! (ADR-0099).
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_config::Config;
@@ -10,6 +12,7 @@ use herald_core::{
     Unadmitted, Visibility,
 };
 use herald_ports::{Activity, Clock, Store, Versioned, Written};
+use jiff::{SignedDuration, Timestamp};
 
 use crate::announce::{Announced, Outcome, Ports, Stop};
 use crate::verification::Rejected;
@@ -35,14 +38,51 @@ impl Missed {
     }
 }
 
-/// The run a run's entries are kept as, and what hears an entry that
-/// could not be kept.
+/// How often the requests refused for one reason at one place are
+/// written to the day's record, at most: those refused between are
+/// counted and written with the next.
+pub const REFUSALS_EVERY: SignedDuration = SignedDuration::from_mins(1);
+
+/// The requests refused for each reason at each place, counted until they
+/// are written, known to every clone: so a flood of refused requests
+/// writes the store at most once each [`REFUSALS_EVERY`].
+#[derive(Debug, Clone, Default)]
+pub struct RefusalCounts(Arc<Mutex<BTreeMap<(String, Unadmitted), Unwritten>>>);
+
+#[derive(Debug, Clone, Copy, Default)]
+struct Unwritten {
+    count: u64,
+    written: Option<Timestamp>,
+}
+
+impl RefusalCounts {
+    /// One more request to `to` refused for `why` at `now`, and how many
+    /// are to be written now: all those counted, where none were written in
+    /// the last [`REFUSALS_EVERY`].
+    fn due(&self, (to, why): (&str, Unadmitted), now: Timestamp) -> Option<u64> {
+        let mut counted = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let unwritten = counted.entry((to.to_owned(), why)).or_default();
+        unwritten.count = unwritten.count.saturating_add(1);
+        let due = unwritten
+            .written
+            .is_none_or(|written| now.duration_since(written) >= REFUSALS_EVERY);
+        due.then(|| {
+            unwritten.written = Some(now);
+            std::mem::take(&mut unwritten.count)
+        })
+    }
+}
+
+/// The run a run's entries are kept as, what hears an entry that could not
+/// be kept, and what counts the requests it refused.
 #[derive(Debug, Clone, Copy)]
 pub struct Recorded<'a> {
     /// The run.
     pub run: RunKind,
     /// What hears an entry that could not be kept.
     pub missed: &'a Missed,
+    /// What counts the requests refused until they are written.
+    pub refusing: &'a RefusalCounts,
 }
 
 /// `did` kept in the day's activity record, read and written with
@@ -67,19 +107,24 @@ pub(crate) async fn recorded<S: Store, C: Clock, G>(
         run: recorded.run,
         did,
     };
-    let bound = (bounds.most, config.store.most_record());
-    if let Err(why) = kept(activity, entry, bound, config.attempts.get()).await {
+    let room = config.store.most_record();
+    let kept = kept(activity, at, config.attempts.get(), |day| {
+        day.record(entry.clone(), bounds.most, room);
+    });
+    if let Err(why) = kept.await {
         recorded.missed.missed(why);
     }
 }
 
+/// The record of the day `at` falls on, as `change` changes it, written
+/// with compare-and-set within `attempts`.
 async fn kept<A: Activity>(
     activity: &A,
-    entry: Happened,
-    (most, room): (usize, Option<usize>),
+    at: Timestamp,
     attempts: usize,
+    change: impl Fn(&mut ActivityDay),
 ) -> Result<(), String> {
-    let fresh = ActivityDay::of(entry.at);
+    let fresh = ActivityDay::of(at);
     for _ in 0..attempts {
         let kept: Option<Versioned<ActivityDay>> = activity
             .activity_day(&fresh.day)
@@ -87,7 +132,7 @@ async fn kept<A: Activity>(
             .map_err(|error| error.to_string())?;
         let expected = kept.as_ref().map(|kept| kept.version);
         let mut day = kept.map_or_else(|| fresh.clone(), |kept| kept.value);
-        day.record(entry.clone(), most, room);
+        change(&mut day);
         match activity.put_activity_day(&day, expected).await {
             Ok(Written::Written(_)) => return Ok(()),
             Ok(Written::Conflict) => {}
@@ -162,8 +207,10 @@ const fn halted(stop: &Stop) -> Halted {
     }
 }
 
-/// `rejected`, a request sent to `to`, kept where it is refused for its
-/// signature or as a replay.
+/// `rejected`, a request sent to `to`, counted where it is refused for its
+/// signature or as a replay, and those counted written where they are due:
+/// apart from the day's entries, by the config's name of where it was sent
+/// and why alone, never what it carried.
 pub(crate) async fn refused<S: Store, C: Clock, G>(
     config: &Config,
     ports: &Ports<'_, S, C, G>,
@@ -175,8 +222,24 @@ pub(crate) async fn refused<S: Store, C: Clock, G>(
         Rejected::Replayed => Unadmitted::Replay,
         _ => return,
     };
+    let (Some(recorded), Some(_), Some(activity)) = (
+        ports.recorded,
+        config.retention.activity,
+        ports.store.activity(),
+    ) else {
+        return;
+    };
+    let at = ports.clock.now();
     let to = Audited::named(to);
-    recorded(config, ports, Happening::Refused { to, why }).await;
+    let Some(count) = recorded.refusing.due((&to, why), at) else {
+        return;
+    };
+    let kept = kept(activity, at, config.attempts.get(), |day| {
+        day.refusing((&to, why), count, at);
+    });
+    if let Err(unkept) = kept.await {
+        recorded.missed.missed(unkept);
+    }
 }
 
 #[cfg(test)]

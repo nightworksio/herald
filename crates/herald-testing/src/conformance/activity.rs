@@ -3,20 +3,27 @@ use herald_ports::{Activity, StoreError, Version, Written};
 
 use super::Checks;
 
-/// A day holding one refused request to `to`.
-fn day_of(day: &str, to: &str) -> ActivityDay {
-    ActivityDay {
+/// A day holding one entry of an event from `source`, and a refused
+/// request to it.
+fn day_of(day: &str, source: &str) -> ActivityDay {
+    let mut kept = ActivityDay {
         day: day.to_owned(),
         entries: vec![Happened {
             at: super::NOON,
             run: RunKind::Server,
-            did: Happening::Refused {
-                to: to.to_owned(),
-                why: Unadmitted::Unverified,
+            did: Happening::Event {
+                source: source.to_owned(),
+                identity: "github.com/1/v1".to_owned(),
+                kind: "release".to_owned(),
+                project: "widget".to_owned(),
+                visibility: None,
+                routes: Vec::new(),
             },
         }],
-        more: 0,
-    }
+        ..ActivityDay::default()
+    };
+    kept.refusing((source, Unadmitted::Unverified), 1, super::NOON);
+    kept
 }
 
 /// Whether what herald did is kept one record per day, written with

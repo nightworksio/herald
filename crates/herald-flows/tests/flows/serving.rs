@@ -100,6 +100,7 @@ pub(crate) struct World {
     sized: bool,
     stepping: bool,
     pub(crate) missed: Option<herald_flows::Missed>,
+    refusing: herald_flows::RefusalCounts,
 }
 
 type Served<'a> =
@@ -167,6 +168,7 @@ impl World {
             sized: false,
             stepping: false,
             missed: None,
+            refusing: herald_flows::RefusalCounts::default(),
         }
     }
 
@@ -214,6 +216,7 @@ impl World {
             recorded: self.missed.as_ref().map(|missed| herald_flows::Recorded {
                 run: herald_core::RunKind::Server,
                 missed,
+                refusing: &self.refusing,
             }),
             store: &self.store,
             clock: &clock,

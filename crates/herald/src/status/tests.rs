@@ -62,14 +62,12 @@ fn press(when: &str) -> Happened {
     }
 }
 
-fn refused(when: &str) -> Happened {
-    Happened {
-        at: at(when),
-        run: RunKind::Round,
-        did: Happening::Refused {
-            to: "sources.forge".to_owned(),
-            why: Unadmitted::Unverified,
-        },
+fn refusals(count: u64, last: &str) -> RefusedRequests {
+    RefusedRequests {
+        to: "sources.forge".to_owned(),
+        why: Unadmitted::Unverified,
+        count,
+        last: at(last),
     }
 }
 
@@ -83,6 +81,7 @@ fn days() -> Vec<ActivityDay> {
                 Some(Visibility::Public),
             )],
             more: 2,
+            refused: vec![refusals(2, "2027-01-14T12:00:00Z")],
         },
         ActivityDay {
             day: "2027-01-15".to_owned(),
@@ -102,9 +101,9 @@ fn days() -> Vec<ActivityDay> {
                 ),
                 event("2027-01-15T09:00:00Z", Vec::new(), None),
                 press("2027-01-15T10:00:00Z"),
-                refused("2027-01-15T11:00:00Z"),
             ],
             more: 0,
+            refused: vec![refusals(3, "2027-01-15T11:00:00Z")],
         },
     ]
 }
@@ -122,7 +121,6 @@ fn every_entry_is_shown_newest_first_one_line_for_each_route() {
     assert_eq!(
         shown(&asked(), None),
         [
-            "2027-01-15T11:00:00Z round a request to sources.forge refused: unverified",
             "2027-01-15T10:00:00Z server review pressed on team by U1 of github.com/o/r#7: given",
             "2027-01-15T09:00:00Z server forge release github.com/1/v1 of a|b: unrouted",
             "2027-01-15T08:00:00Z server forge release github.com/1/v1 of a|b: chat already",
@@ -132,9 +130,17 @@ fn every_entry_is_shown_newest_first_one_line_for_each_route() {
     );
     assert_eq!(
         shown(&asked(), Some("2027-01-15T09:30:00Z")).len(),
-        2,
+        1,
         "since a time"
     );
+    let all = Window::of(&days(), &asked(), None);
+    assert_eq!(all.refused, [refusals(5, "2027-01-15T11:00:00Z")]);
+    assert_eq!(
+        refusal_line(&all.refused[0]),
+        "5 requests to sources.forge refused: unverified, the last at 2027-01-15T11:00:00Z"
+    );
+    let today = Window::of(&days(), &asked(), Some(at("2027-01-15T00:00:00Z")));
+    assert_eq!(today.refused, [refusals(3, "2027-01-15T11:00:00Z")]);
     let since = Window::of(&days(), &asked(), Some(at("2027-01-15T00:00:00Z")));
     assert_eq!(since.uncounted, 0, "the busy day before is not reached");
     assert_eq!(Window::of(&days(), &asked(), None).uncounted, 2);
@@ -164,18 +170,24 @@ fn a_route_a_source_or_an_outcome_narrows_what_is_shown() {
         ..asked()
     };
     assert_eq!(shown(&unrouted, None).len(), 1);
-    for outcome in ["given", "unverified"] {
-        let asked = Asked {
-            outcome: Some(outcome),
-            ..asked()
-        };
-        assert_eq!(shown(&asked, None).len(), 1, "{outcome}");
-    }
+    let given = Asked {
+        outcome: Some("given"),
+        ..asked()
+    };
+    assert_eq!(shown(&given, None).len(), 1);
+    assert_eq!(Window::of(&days(), &given, None).refused, []);
+    let unverified = Asked {
+        outcome: Some("unverified"),
+        ..asked()
+    };
+    assert_eq!(shown(&unverified, None), Vec::<String>::new());
+    assert_eq!(Window::of(&days(), &unverified, None).refused.len(), 1);
     let source = Asked {
         source: Some("forge"),
         ..asked()
     };
-    assert_eq!(shown(&source, None).len(), 4, "no press or refusal");
+    assert_eq!(shown(&source, None).len(), 4, "no press");
+    assert_eq!(Window::of(&days(), &source, None).refused, [], "no refusal");
     let other = Asked {
         source: Some("other"),
         ..asked()
@@ -187,7 +199,7 @@ fn a_route_a_source_or_an_outcome_narrows_what_is_shown() {
 fn private_entries_are_withheld_and_counted_unless_said_private() {
     let window = Window::of(&days(), &asked(), None);
     let listed = window.listed(Printed::Withheld);
-    assert_eq!((listed.entries.len(), listed.withheld), (3, 2));
+    assert_eq!((listed.entries.len(), listed.withheld), (2, 2));
     assert_eq!(
         counted(&listed),
         [
@@ -197,13 +209,14 @@ fn private_entries_are_withheld_and_counted_unless_said_private() {
     );
     for printed in [Printed::Configured, Printed::Asked] {
         let listed = window.listed(printed);
-        assert_eq!((listed.entries.len(), listed.withheld), (5, 0));
+        assert_eq!((listed.entries.len(), listed.withheld), (4, 0));
     }
     assert_eq!(
         counted(&Listed {
             entries: Vec::new(),
             withheld: 0,
-            uncounted: 0
+            uncounted: 0,
+            refused: &[],
         }),
         Vec::<String>::new()
     );
@@ -215,6 +228,10 @@ fn a_summary_shows_public_entries_alone_each_shown_literally() {
     let summary = summarised(&window);
     assert!(summary.starts_with("## herald status\n\n| What herald did |\n| --- |\n| 2027"));
     assert!(summary.contains("of a\\|b\\: chat sent |\n"), "{summary}");
+    assert!(
+        summary.contains("| 5 requests to sources\\.forge refused\\: unverified"),
+        "{summary}"
+    );
     assert!(!summary.contains("pressed"), "{summary}");
     assert!(summary.ends_with("\n2 private entries are not shown here.\n"));
     let quiet = summarised(&Window::default());

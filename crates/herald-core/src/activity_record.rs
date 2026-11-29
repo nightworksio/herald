@@ -1,6 +1,6 @@
-//! What herald did with each event, each press of a button that acts and
-//! each inbound request it refused, kept per UTC day: a closed list of
-//! fields, never what an event said (ADR-0099).
+//! What herald did with each event and each press of a button that acts,
+//! and how many inbound requests it refused, kept per UTC day: a closed
+//! list of fields, never what an event or a request said (ADR-0099).
 
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -90,15 +90,24 @@ pub enum Happening {
         /// How it was answered.
         answer: PressAnswer,
     },
-    /// An inbound request refused before it was read.
-    Refused {
-        /// What it was sent to, by the config's name for it: a source's
-        /// or a GitHub App's webhook, an app, a destination's interactions,
-        /// or `inbox` for herald's actors.
-        to: String,
-        /// Why it was refused.
-        why: Unadmitted,
-    },
+}
+
+/// How many inbound requests to one place were refused for one reason
+/// before they were read, kept apart from the day's entries so no
+/// refusal takes an entry's place.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RefusedRequests {
+    /// What they were sent to, by the config's name for it: a source's or
+    /// a GitHub App's webhook, an app, a destination's interactions, or
+    /// `inbox` for herald's actors.
+    pub to: String,
+    /// Why they were refused.
+    pub why: Unadmitted,
+    /// How many.
+    pub count: u64,
+    /// When the last of them counted was.
+    pub last: Timestamp,
 }
 
 /// What one route did with an event.
@@ -288,7 +297,7 @@ impl From<crate::Unbound> for PressAnswer {
 }
 
 /// Why an inbound request was refused before it was read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Unadmitted {
     /// Its signature did not verify.
@@ -310,8 +319,7 @@ impl Unadmitted {
 
 impl Happened {
     /// What `herald status --outcome` matches it by: each route's outcome
-    /// of an event, `unrouted` where none took it, a press's answer, or
-    /// why a request was refused.
+    /// of an event, `unrouted` where none took it, or a press's answer.
     #[must_use]
     pub fn outcomes(&self) -> Vec<&'static str> {
         match &self.did {
@@ -320,20 +328,17 @@ impl Happened {
                 routes.iter().map(|routed| routed.outcome.name()).collect()
             }
             Happening::Press { answer, .. } => vec![answer.name()],
-            Happening::Refused { why, .. } => vec![why.name()],
         }
     }
 
     /// Whether it may be shown where private rows are withheld: an event
-    /// the source says is public. A press names no visibility, and a
-    /// refused request no repository, so a press is private and a refusal
-    /// public.
+    /// the source says is public. A press names no visibility, so it is
+    /// private.
     #[must_use]
     pub const fn public(&self) -> bool {
         match &self.did {
             Happening::Event { visibility, .. } => matches!(visibility, Some(Visibility::Public)),
             Happening::Press { .. } => false,
-            Happening::Refused { .. } => true,
         }
     }
 
@@ -412,6 +417,10 @@ pub struct ActivityDay {
     /// How many more there were, counted but not kept.
     #[serde(default)]
     pub more: u64,
+    /// The requests refused before they were read, by where they were sent
+    /// and why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refused: Vec<RefusedRequests>,
 }
 
 impl ActivityDay {
@@ -422,6 +431,27 @@ impl ActivityDay {
             day: utc_day(at),
             entries: Vec::new(),
             more: 0,
+            refused: Vec::new(),
+        }
+    }
+
+    /// `count` more requests to `to` refused for `why`, the last at `at`.
+    pub fn refusing(&mut self, (to, why): (&str, Unadmitted), count: u64, at: Timestamp) {
+        match self
+            .refused
+            .iter_mut()
+            .find(|refusals| refusals.to == to && refusals.why == why)
+        {
+            Some(refusals) => {
+                refusals.count = refusals.count.saturating_add(count);
+                refusals.last = refusals.last.max(at);
+            }
+            None => self.refused.push(RefusedRequests {
+                to: to.to_owned(),
+                why,
+                count,
+                last: at,
+            }),
         }
     }
 

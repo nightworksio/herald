@@ -427,6 +427,7 @@ fn pressed_entry(store: &Failing, people: &str, pressed: &Pressed) -> herald_cor
         recorded: Some(herald_flows::Recorded {
             run: herald_core::RunKind::Server,
             missed: &missed,
+            refusing: &herald_flows::RefusalCounts::default(),
         }),
     };
     pollster::block_on(press(&config, &connected, &ports, pressed));

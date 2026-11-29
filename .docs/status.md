@@ -2,12 +2,13 @@
 
 Every store that keeps records keeps one record a UTC day of what herald
 did ([ADR-0099](decisions/0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md)):
-each event a run announced and what each route did with it, each press of
-a button that acts ([pulls](pulls.md#buttons-that-act)), and each request
-to a source's or a GitHub App's webhook, an app, a destination's
-interactions or herald's inbox that was refused because its signature did
-not hold or it replayed one already taken. A peer's requests are kept in
-its own audit, which `herald peer log` reads ([federation](federation.md)).
+each event a run announced and what each route did with it and each press
+of a button that acts ([pulls](pulls.md#buttons-that-act)) as entries, and,
+apart from them, how many requests to a source's or a GitHub App's webhook,
+an app, a destination's interactions or herald's inbox were refused because
+their signature did not hold or they replayed one already taken. A peer's
+requests are kept in its own audit, which `herald peer log` reads
+([federation](federation.md)).
 
 ## What an entry holds
 
@@ -19,7 +20,15 @@ holds any other:
 | every entry | `at`, the time; `run`: `announce`, `poll`, `round` (a scheduled round a server or host runs) or `server` |
 | an event | `source`, `identity`, `kind`, `project`, `visibility` where the source says, and for each route its `route`, `outcome` and `steps`, how many steps that run landed |
 | a press | `destination`, `workspace`, `chat` (the presser's id), `verb`, `login` (the presser's login the operator names), `pull` (`host`, `repository`, `number`, `head`) and `answer` |
-| a refused request | `to`, the config's name for what it was sent to, and `why`: `unverified` or `replay` |
+
+The day's `refused` list holds, for each place and reason, `to`, the
+config's name for where the requests were sent, `why` (`unverified` or
+`replay`), `count` and `last`, the time of the last counted. A refused
+request takes no entry's place, and nothing it carried is kept: no body,
+header, token or address. A run counts the requests it refuses and writes
+those of one place and reason at most once a minute, with the next one
+refused after that; a run that ends first leaves its last minute's count
+unwritten.
 
 A route's outcome is `sent`, `already`, `unedited`, `skipped` with `why`,
 `gathered` with `due`, `held` with `until` (another run holds it), `sealed`
@@ -69,7 +78,10 @@ an event:
   or a source shows events alone, and `--outcome` takes any outcome above,
   `unrouted` for an event no route took, a press's answer, or `unverified`
   or `replay`.
-- `--format json` prints `{"entries": [...], "withheld": N, "uncounted": N}`.
+- `--format json` prints `{"entries": [...], "withheld": N, "uncounted": N, "refused": [...]}`.
+- The refused requests are printed after the entries, one line for each
+  place and reason, summed over the days in the window; `--route` and
+  `--source` leave them out.
 - An event of a private or internal repository, one whose visibility is
   not known, and every press are withheld and counted unless `--private`
   or `[cli] private` says the output is private
