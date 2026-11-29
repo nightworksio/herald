@@ -511,6 +511,8 @@ fn a_press_is_taken_only_from_a_bot_with_interactions_in_its_named_team() {
         teamed(bot_options.clone()).workspace(),
         Ok("T0123456789".to_owned())
     );
+    let slack = teamed(bot_options.clone());
+    assert!(slack.confirms() && slack.answers_buttons());
     let untamed = options(&bot_options).workspace().unwrap_err();
     assert!(untamed.contains("give team"), "{untamed}");
     let hooked = teamed(json!({ "webhook": { "secret": "W" } }))

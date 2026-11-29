@@ -115,4 +115,14 @@ fn a_layer_taking_presses_that_re_run_a_job_says_it_reads_a_write_credential_for
         ]
     );
     assert_eq!(writing(&actions()), Vec::<String>::new());
+    let endpoint = Layer {
+        sessions: false,
+        ..server()
+    };
+    let sessions = Layer {
+        endpoint: false,
+        ..server()
+    };
+    assert_eq!(writing(&endpoint), writing(&server()));
+    assert_eq!(writing(&sessions), writing(&server()));
 }

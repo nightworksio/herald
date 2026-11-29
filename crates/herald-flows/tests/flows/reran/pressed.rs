@@ -167,8 +167,14 @@ fn answered_by<G: herald_ports::Signer>(
         pollster::block_on(prepare(config, &self::secrets(), &FakeSigner, Uses::Serves)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
+    let missed = herald_flows::Missed::default();
+    let refusing = herald_flows::RefusalCounts::default();
     let ports = Ports {
-        recorded: None,
+        recorded: Some(herald_flows::Recorded {
+            run: herald_core::RunKind::Server,
+            missed: &missed,
+            refusing: &refusing,
+        }),
         store,
         clock: &clock,
         signer,
@@ -813,3 +819,4 @@ fn the_author_of_a_pull_request_snoozes_its_nudges_without_the_writer_role() {
 }
 
 mod failing;
+mod kept;

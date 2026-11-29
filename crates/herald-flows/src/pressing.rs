@@ -163,7 +163,8 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         (answer, kept)
     }
 
-    /// What herald could not answer, for its log, beside `kept`.
+    /// What herald could not answer, for its log, beside `kept`, kept as
+    /// unavailable since no answer was set on it yet.
     fn unavailable(&self, trouble: String, kept: Kept) -> Answered {
         let answer = Answer {
             said: self.wording.say(&Said::Unavailable),
@@ -171,13 +172,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             trouble: Some(trouble),
             button: None,
         };
-        (
-            answer,
-            Kept {
-                answer: PressAnswer::Unavailable,
-                ..kept
-            },
-        )
+        (answer, kept)
     }
 
     async fn answered(&self) -> Answered {

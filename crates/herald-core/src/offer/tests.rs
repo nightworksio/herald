@@ -503,3 +503,16 @@ fn a_snooze_is_keyed_by_its_rule_and_pull_request_and_reads_back_as_written() {
     let written = serde_json::to_string(&snoozed).unwrap();
     assert_eq!(serde_json::from_str::<Snoozed>(&written).unwrap(), snoozed);
 }
+
+#[test]
+fn a_route_signs_in_where_one_of_its_buttons_does() {
+    let acting = |acts: Vec<Act>| crate::Acting {
+        acts,
+        lasts: OFFER_LASTS,
+        confirm: Confirm::SignIn,
+        snooze: SNOOZE.to_vec(),
+    };
+    assert!(!acting(vec![Act::Review]).signs_in());
+    assert!(acting(vec![Act::Rerun, Act::Review]).signs_in());
+    assert!(!acting(Vec::new()).signs_in());
+}
