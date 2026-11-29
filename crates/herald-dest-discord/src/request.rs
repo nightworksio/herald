@@ -58,19 +58,19 @@ pub(crate) fn endpoint(api: &str, segments: &[&str]) -> Result<SecretText, Decli
 /// The flag of a forum post pinned to the top of its forum.
 pub(crate) const PINNED: u64 = 2;
 /// A row of message components.
-const ACTION_ROW: u8 = 1;
+pub(crate) const ACTION_ROW: u8 = 1;
 /// The most buttons a row holds.
 const ROW_BUTTONS: usize = 5;
 /// The longest address a link button takes.
 const BUTTON_URL: usize = 512;
 /// A button component.
-const COMPONENT_BUTTON: u8 = 2;
+pub(crate) const COMPONENT_BUTTON: u8 = 2;
 /// The style of a button that opens a link.
 const BUTTON_STYLE_LINK: u8 = 5;
 /// The style of a button that asks something of herald.
 const BUTTON_STYLE_SECONDARY: u8 = 2;
 /// The style of a button that acts on the forge: Discord's primary.
-const BUTTON_STYLE_PRIMARY: u8 = 1;
+pub(crate) const BUTTON_STYLE_PRIMARY: u8 = 1;
 /// The longest deduplication key Discord takes, in a message's `nonce`.
 const KEY_LENGTH: usize = 25;
 pub(crate) const USER_AGENT: &str = concat!(
@@ -222,7 +222,7 @@ fn acting<'a>(
         .acts
         .iter()
         .flat_map(|acts| &acts.offered)
-        .map(|offered| json!({ "type": COMPONENT_BUTTON, "style": BUTTON_STYLE_PRIMARY, "label": wording.text(offered.verb.label()), "custom_id": offered.button() }))
+        .map(|offered| json!({ "type": COMPONENT_BUTTON, "style": BUTTON_STYLE_PRIMARY, "label": wording.label(offered), "custom_id": offered.button() }))
 }
 
 /// Whether Discord takes a link button to where `button` leads.

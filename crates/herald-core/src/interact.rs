@@ -392,6 +392,60 @@ pub enum Said {
     Unpeopled(String),
     /// The press does not reach its offer.
     Unpressed(crate::Unbound),
+    /// What a press will do, asked to be confirmed (ADR-0105).
+    Confirming(Doing),
+    /// How the presser signs in at the forge, and what the press will do
+    /// where it is said.
+    SigningIn {
+        /// What the press will do, where the answer says it.
+        doing: Option<Doing>,
+        /// The page the code is entered at.
+        page: String,
+        /// The code.
+        code: String,
+        /// How long the code lasts.
+        lasts: jiff::SignedDuration,
+    },
+    /// The presser has not finished signing in.
+    Unfinished,
+    /// No sign-in of the presser is kept.
+    Unsigned,
+    /// The presser signed in as this login, not as the person named.
+    Differs(String),
+    /// The offer was taken in hand already.
+    InHand,
+    /// The press did nothing, for this reason.
+    Refused(String),
+    /// What the press did, and until when a snooze lasts.
+    Done(Doing, Option<jiff::Timestamp>),
+}
+
+/// A button an answer to a press carries, to the presser alone: the id a
+/// press of it names, and its label.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnswerButton {
+    /// The id its press names.
+    pub id: String,
+    /// Its label.
+    pub label: String,
+}
+
+/// What a press does to a pull request: its verb, the pull request, its
+/// head, and the job or the length the verb takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Doing {
+    /// What it does.
+    pub verb: crate::Verb,
+    /// The repository's full path.
+    pub repository: String,
+    /// The pull request's number.
+    pub number: u64,
+    /// Its head, where the offer names it.
+    pub head: Option<String>,
+    /// The job a re-run re-runs.
+    pub job: Option<String>,
+    /// How long a snooze lasts.
+    pub snoozes: Option<jiff::SignedDuration>,
 }
 
 impl fmt::Display for Said {

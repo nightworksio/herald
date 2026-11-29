@@ -8,6 +8,7 @@ fn offered() -> herald_core::Offered {
     herald_core::Offered {
         verb: herald_core::Verb::Review,
         id: herald_core::OfferId::drawn([6; herald_core::OFFER_BYTES]),
+        snoozes: None,
     }
 }
 

@@ -167,6 +167,9 @@ pub(crate) struct Run<'a, S, C, G, H> {
     /// living post is then deleted and posted anew where its destination
     /// keeps what an edit replaced (ADR-0067).
     pub(crate) advised: bool,
+    /// The source reading a rule's event's repository, and its kind, where
+    /// the event is a rule's (ADR-0098).
+    pub(crate) ruled: Option<&'a (SourceName, &'static str)>,
 }
 
 impl<S, C, G, H> Clone for Run<'_, S, C, G, H> {
@@ -181,6 +184,7 @@ impl<S, C, G, H> Clone for Run<'_, S, C, G, H> {
             seen: self.seen,
             view: self.view,
             advised: self.advised,
+            ruled: self.ruled,
         }
     }
 }
@@ -867,11 +871,7 @@ pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
     run: &str,
 ) -> Vec<Announced> {
     let event = &event.clone().through(source);
-    let visibility = match (event.bounded_by(), within.reach) {
-        (Some(visibility), _) => Some(visibility),
-        (None, Some(_)) => Some(Visibility::Private),
-        (None, None) => None,
-    };
+    let visibility = visible(event, &within);
     let seen = visibility.unwrap_or(Visibility::Public);
     let bound = visibility.and_then(|visibility| crate::poll::bounded(config, visibility));
     let reachable = reachable(connected, (within, bound.as_deref()), source);
@@ -880,6 +880,7 @@ pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
         .taking(reachable, within, (source, event))
         .heard(&connected.heard, (source, event, seen));
     let now = ports.clock.now();
+    let ruled = &offers::ruled((config, connected), source, event);
     let outcomes: Vec<Outcome> =
         stream::iter(taking.iter().map(|&((route, http), event)| async move {
             if !config.places(&route.config, event.kind()) {
@@ -905,6 +906,7 @@ pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
                 seen,
                 view: within.view,
                 advised: within.advised.contains(&route.config.route.id),
+                ruled: ruled.as_ref(),
             };
             if event.withdrawn() {
                 let released = (event.identity(), Some(event.project()));
@@ -963,6 +965,16 @@ pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
     }
     crate::recorded::announced(config, ports, (source, event, visibility), &announced).await;
     announced
+}
+
+/// Who may see `event`, reaching the routes `within` names: as it says, or
+/// private where an owner's member it is of says nothing of it.
+fn visible(event: &Event, within: &Within<'_>) -> Option<Visibility> {
+    match (event.bounded_by(), within.reach) {
+        (Some(visibility), _) => Some(visibility),
+        (None, Some(_)) => Some(Visibility::Private),
+        (None, None) => None,
+    }
 }
 
 /// How many of a run's routes or sources go at once: `width`, or one where

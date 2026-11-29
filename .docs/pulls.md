@@ -89,7 +89,9 @@ A route's `act` puts a button on each post of a pull request that acts on
 the forge for the person who presses it (ADR-0098). `review` answers the
 presser alone with a link to the pull request's review page: its changed
 files on GitHub and Forgejo, the merge request on GitLab. herald writes
-nothing to the forge for it.
+nothing to the forge for it. `rerun` puts Re-run on a rule's re-run plan
+that names a job, and `snooze` puts one Snooze button for each length the
+route's `snooze` lists on a rule's nudge.
 
 ```toml
 [[routes]]
@@ -109,6 +111,8 @@ forge = { "github.com" = "ada" }
 |-----|-----------------|--------------|
 | `act` | the buttons each post of a pull request carries | none |
 | `offer_lasts` | how long a post's buttons answer presses, at most `30d` | `7d` |
+| `confirm` | how a press is confirmed on Discord, which has no confirm dialog: `sign-in`, the sign-in answer naming what will happen and its Done press confirming; `answer`, a Confirm answer before the sign-in; `none`, the sign-in answer giving the code alone. Slack opens its own dialog and refuses it | `sign-in` |
+| `snooze` | the lengths a snooze offers, a button each: one to three, each once, whole hours from `1h` to `30d` | `["1d", "7d"]` |
 | `people.<name>.chat` | the person's user id on each destination: a Slack member id, a Discord user id, a Microsoft Entra object id in lower case on Teams | none |
 | `people.<name>.forge` | the person's login on each forge host | none |
 
@@ -129,3 +133,27 @@ each route whose presses a layer cannot take. A presser who is not in
 `[people]`, or has no login on the pull request's forge, is told to ask
 the operator to add them. Matrix and the webhook destinations post no
 such button. Teams answers a press in the reply to the press itself.
+
+Every press but Review signs in at the forge (ADR-0098, ADR-0105). The
+presser is answered alone with the forge's device-flow page and a code,
+the pull request, its short head and what will happen, and a Done button;
+on Slack the post's button first opens Slack's confirm dialog. herald keeps
+the device code in the offer, sealed under the destination's own
+credential, until the code expires, at most fifteen minutes. Each Done
+press asks the forge once whether the presser finished; once they did,
+herald reads the login they signed in as, refuses it unless it is their
+`[people]` login on that forge, reads their role on the repository, takes
+the offer in hand so a second press is told it is in hand, and takes the
+step, then revokes the token where the forge lets a public client revoke
+one. The source reading the pull request names `sign_in` and, for a
+re-run, `write`, as `herald rerun --apply` asks (ADR-0068).
+
+| Button | Who may press it | What herald does |
+|--------|------------------|------------------|
+| Re-run | a person holding the source's `sign_in.least`, `write` where absent | re-runs the plan's job once, after every check `herald rerun --apply` makes right before its call |
+| Snooze | the pull request's author, a reviewer it asks for, or a person holding that role | keeps the rule from nudging the pull request until the snooze ends; nothing is written to the forge |
+
+A press that signs in is taken by `herald server` and by the serverless and
+`wasi:http` hosts, which read the source's write credential for a re-run
+then alone; Teams, whose answer to a press carries no button, offers
+Review alone.

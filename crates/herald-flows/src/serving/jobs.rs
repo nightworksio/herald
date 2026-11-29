@@ -642,12 +642,13 @@ async fn interacted<S: Store, C: Clock, G, V, H: Http, P, K>(
 }
 
 /// What `pressed` is answered, sent where `replying` says.
-async fn pressed_job<S: Store, C: Clock, G, V, H: Http, P, K>(
+async fn pressed_job<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     pressed: Pressed,
     replying: &Replying,
 ) -> Did {
-    let answer = press(serving.config, serving.connected, serving.ports, &pressed).await;
+    let flow = (serving.config, serving.connected, serving.ports);
+    let answer = Box::pin(press(flow, serving.pressing, &pressed)).await;
     let sent = replied(
         serving.connected,
         &pressed.destination,

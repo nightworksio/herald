@@ -217,6 +217,60 @@ pub(crate) async fn read_credential<H>(
     }
 }
 
+/// The job `job` on `head` that the plans of the rule `rule` hold now,
+/// re-run once with the write credential of its source, `source`, read
+/// through `secrets` and sent through a connection `connect` makes, for a
+/// press by the person signed in at that source's forge with `token` as
+/// `operator`, after every check `herald rerun --apply` makes right before
+/// its call (ADR-0068, ADR-0098).
+///
+/// # Errors
+///
+/// Where the store keeps no record of a re-run, the plans could not be
+/// read or no longer hold the job, or the source's write credential could
+/// not be made ready, saying why.
+pub(crate) async fn rerun_pressed<S: Store, C: Clock, G: Signer, H: Http>(
+    flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
+    (secrets, connect): (&dyn DynSecrets, crate::pressing::Connect<'_, H>),
+    (rule, job, head): (&str, &str, &str),
+    (source, token, operator): (&SourceName, &herald_ports::OperatorToken, &str),
+) -> Result<Applied, String> {
+    let (config, connected, ports) = flow;
+    let store = ports.store.actions().ok_or(UNKEPT)?;
+    let plans = rerun_plans(flow, (Some(rule), herald_core::Printed::Configured))
+        .await
+        .map_err(|stop| stop.reason())?;
+    let (planned, rerun) = plans
+        .planned
+        .iter()
+        .find_map(|planned| match &planned.run {
+            Ok(rerun) if rerun.job == job && planned.head == head && planned.source == *source => {
+                Some((planned, rerun))
+            }
+            _ => None,
+        })
+        .ok_or(UNPLANNED)?;
+    let (configured, api) = config
+        .sources
+        .get(source)
+        .zip(
+            connected
+                .sources
+                .iter()
+                .find(|(prepared, _)| prepared.name == *source)
+                .map(|(_, http)| http),
+        )
+        .ok_or(UNWRITTEN)?;
+    let signed = writing::pressed(
+        flow,
+        (secrets, connect),
+        (source, configured, api),
+        operator,
+    )
+    .await?;
+    Ok(called::called((&signed, token, store), ports, (planned, rerun)).await)
+}
+
 /// Each job of `chosen`, given as `(job, head)`, that the plans of the rule
 /// `rule` hold now as `printed` prints them, re-run once with its source's write credential: the
 /// plans are read again, the operator signs in through `applying` at each

@@ -696,7 +696,7 @@ request limit stops the read before the request past it:
 | Forgejo | none: it has no API to re-run a job | none; the plan says to re-run it by hand |
 
 The `rerun` event carries `rule`, `check`, `head`, `flips`, `repository`
-and `number`, with `run_id` and `call` where a run can be re-run and
+and `number`, with `run_id`, `job_id` and `call` where a run can be re-run and
 `reason` where none can, and links the pull request as `pull` and the run
 as `run`. It is announced once a run and head, to the routes naming the
 rule that say `private = true` alone. herald ships `herald:rerun`. A rule

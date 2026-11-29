@@ -1,11 +1,12 @@
 //! herald's answers to an interaction: the responses an endpoint gives, and
 //! the requests that answer through the interaction's webhook.
 
+use herald_core::AnswerButton;
 use herald_ports::{Method, Request, SecretText};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{Interacting, Replying};
-use crate::request::{json, path};
+use crate::request::{ACTION_ROW, BUTTON_STYLE_PRIMARY, COMPONENT_BUTTON, json, path};
 
 /// The answer to a ping.
 const PONG: u64 = 1;
@@ -59,17 +60,53 @@ impl Interacting {
     /// asker alone unless `public`. No answer mentions anyone.
     #[must_use]
     pub fn answered(&self, replying: &Replying, parts: &[String], public: bool) -> Vec<Request> {
+        self.answer_requests(replying, parts, public, None)
+    }
+
+    /// The requests that answer the press `replying` names with `parts`,
+    /// as [`Interacting::answered`] does for the presser alone, the first
+    /// carrying `button`.
+    #[must_use]
+    pub fn answered_with(
+        &self,
+        replying: &Replying,
+        parts: &[String],
+        button: &AnswerButton,
+    ) -> Vec<Request> {
+        self.answer_requests(replying, parts, false, Some(button))
+    }
+
+    fn answer_requests(
+        &self,
+        replying: &Replying,
+        parts: &[String],
+        public: bool,
+        button: Option<&AnswerButton>,
+    ) -> Vec<Request> {
         let flags = if public { 0 } else { EPHEMERAL };
+        let components = button.map(|button| {
+            json!([{
+                "type": ACTION_ROW,
+                "components": [{
+                    "type": COMPONENT_BUTTON,
+                    "style": BUTTON_STYLE_PRIMARY,
+                    "label": button.label,
+                    "custom_id": button.id,
+                }],
+            }])
+        });
         parts
             .iter()
             .enumerate()
             .filter_map(|(index, part)| {
                 let (method, rest, body) = if index == 0 {
-                    (
-                        Method::Patch,
-                        "/messages/@original",
-                        json!({ "content": part, "allowed_mentions": { "parse": [] } }),
-                    )
+                    let mut body = Map::new();
+                    body.insert("content".to_owned(), json!(part));
+                    body.insert("allowed_mentions".to_owned(), json!({ "parse": [] }));
+                    if let Some(components) = &components {
+                        body.insert("components".to_owned(), components.clone());
+                    }
+                    (Method::Patch, "/messages/@original", Value::Object(body))
                 } else {
                     (
                         Method::Post,

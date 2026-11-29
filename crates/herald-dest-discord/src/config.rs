@@ -56,6 +56,10 @@ impl DestinationConfig for DestinationOptions {
         self.interactions.as_ref().map(Interactions::answering)
     }
 
+    fn answers_buttons(&self) -> bool {
+        true
+    }
+
     fn workspace(&self) -> Result<String, String> {
         if self.token.is_none() {
             return Err(
@@ -302,6 +306,19 @@ impl Interacts for Interacting {
         };
         let bodies: Vec<String> = parts.iter().map(|part| part.body.clone()).collect();
         Self::answered(self, replying, &bodies, public)
+    }
+
+    fn answered_with(
+        &self,
+        replying: &Replying,
+        parts: &[Text],
+        button: &herald_core::AnswerButton,
+    ) -> Vec<Request> {
+        let Some(replying) = replying.of::<interact::Replying>() else {
+            return Vec::new();
+        };
+        let bodies: Vec<String> = parts.iter().map(|part| part.body.clone()).collect();
+        Self::answered_with(self, replying, &bodies, button)
     }
 
     fn accepted(&self, response: &Response) -> Result<(), String> {

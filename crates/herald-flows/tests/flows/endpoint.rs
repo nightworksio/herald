@@ -110,6 +110,7 @@ fn a_discord_interaction_is_verified_then_pinged_completed_or_deferred_with_its_
     let offered = herald_core::Offered {
         verb: herald_core::Verb::Review,
         id: herald_core::OfferId::drawn([6; herald_core::OFFER_BYTES]),
+        snoozes: None,
     };
     let mut press: Value =
         serde_json::from_slice(&interaction(3, &json!({ "custom_id": offered.button() }))).unwrap();
@@ -121,8 +122,11 @@ fn a_discord_interaction_is_verified_then_pinged_completed_or_deferred_with_its_
         panic!("a press leaves its work");
     };
     assert_eq!(
-        (pressed.offered, pressed.message.as_str()),
-        (offered, "723456789012345678")
+        (pressed.button, pressed.message.as_str()),
+        (
+            offered.pressing(herald_core::Stage::Pressed),
+            "723456789012345678"
+        )
     );
     let button = interaction(3, &json!({ "custom_id": "someone:else" }));
     assert_eq!(
@@ -470,6 +474,7 @@ fn slack_press() -> (Vec<u8>, herald_core::Offered) {
     let offered = herald_core::Offered {
         verb: herald_core::Verb::Review,
         id: herald_core::OfferId::drawn([4; herald_core::OFFER_BYTES]),
+        snoozes: None,
     };
     let payload = json!({
         "type": "block_actions",
@@ -508,7 +513,10 @@ fn a_signed_slack_press_is_taken_up_and_answered_through_its_response_url() {
     let Did::Pressed(pressing) = did else {
         panic!("a press is answered: {did:?}");
     };
-    assert_eq!(pressing.pressed.offered, offered);
+    assert_eq!(
+        pressing.pressed.button,
+        offered.pressing(herald_core::Stage::Pressed)
+    );
     assert_eq!(
         pressing.answer.said,
         "This button does nothing now: herald keeps no offer for this button."

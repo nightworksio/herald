@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::offer::Verb;
 
 fn worded(pairs: &[(Phrase, &str)]) -> BTreeMap<Phrase, String> {
     pairs
@@ -243,4 +244,126 @@ fn a_press_is_answered_with_its_review_page_or_why_it_does_nothing() {
             Phrase::LABEL
         ))
     );
+}
+
+fn doing(verb: Verb) -> Doing {
+    Doing {
+        verb,
+        repository: "acme/wid_get".to_owned(),
+        number: 7,
+        head: Some("0123456789abcdef".to_owned()),
+        job: Some("12".to_owned()),
+        snoozes: Some(jiff::SignedDuration::from_hours(24)),
+    }
+}
+
+#[test]
+fn a_press_that_signs_in_names_what_it_will_do_and_what_it_did() {
+    let wording = Wording::default();
+    assert_eq!(
+        wording.say(&Said::Confirming(doing(Verb::Rerun))),
+        "acme\\/wid\\_get#7 at 0123456: herald will re-run its failed job 12 once."
+    );
+    assert_eq!(
+        wording.acting(&doing(Verb::Snooze), str::to_owned),
+        "acme/wid_get#7 at 0123456: herald will snooze its nudges for a day."
+    );
+    let headless = Doing {
+        head: None,
+        ..doing(Verb::Snooze)
+    };
+    assert_eq!(
+        wording.acting(&headless, str::to_owned),
+        "acme/wid_get#7: herald will snooze its nudges for a day."
+    );
+    let signing = |doing| Said::SigningIn {
+        doing,
+        page: "https://github.com/login/device".to_owned(),
+        code: "WDJB-MJHT".to_owned(),
+        lasts: jiff::SignedDuration::from_mins(15),
+    };
+    let sign_in = "Sign in at https://github.com/login/device with the code WDJB\\-MJHT within 15 minutes, then press Done.";
+    assert_eq!(wording.say(&signing(None)), sign_in);
+    assert_eq!(
+        wording.say(&signing(Some(doing(Verb::Rerun)))),
+        format!(
+            "acme\\/wid\\_get#7 at 0123456: herald will re-run its failed job 12 once. {sign_in}"
+        )
+    );
+    for (said, text) in [
+        (
+            Said::Unfinished,
+            "You have not finished signing in yet; finish, then press Done again.",
+        ),
+        (
+            Said::Unsigned,
+            "No sign-in of yours is in hand; press the post's button again.",
+        ),
+        (
+            Said::Differs("octo_cat".to_owned()),
+            "You signed in as octo\\_cat, not as the person herald knows you as; nothing was done.",
+        ),
+        (
+            Said::InHand,
+            "This was pressed already, and its work is in hand.",
+        ),
+        (
+            Said::Refused("no_role".to_owned()),
+            "Nothing was done: no\\_role.",
+        ),
+        (
+            Said::Done(doing(Verb::Rerun), None),
+            "The job 12 of acme\\/wid\\_get#7 is re-run.",
+        ),
+        (
+            Said::Done(
+                doing(Verb::Snooze),
+                Some("2026-11-30T12:00:00Z".parse().unwrap()),
+            ),
+            "The nudges of acme\\/wid\\_get#7 are snoozed until 2026-11-30T12:00:00Z.",
+        ),
+    ] {
+        assert_eq!(wording.say(&said), text);
+    }
+}
+
+#[test]
+fn a_button_is_labelled_by_its_verb_a_snooze_naming_its_length() {
+    let wording = Wording::default();
+    let offered = |verb, snoozes| crate::Offered {
+        verb,
+        id: crate::OfferId::drawn([7; crate::OFFER_BYTES]),
+        snoozes,
+    };
+    assert_eq!(wording.label(&offered(Verb::Rerun, None)), "Re-run");
+    assert_eq!(wording.label(&offered(Verb::Review, None)), "Review");
+    assert_eq!(
+        wording.label(&offered(
+            Verb::Snooze,
+            Some(jiff::SignedDuration::from_hours(168))
+        )),
+        "Snooze a week"
+    );
+    let worded = Wording::of(Some(&worded(&[(Phrase::SnoozeButton, "Nap {{ lasts }}")])));
+    assert_eq!(
+        worded.label(&offered(
+            Verb::Snooze,
+            Some(jiff::SignedDuration::from_hours(2))
+        )),
+        "Nap 2 hours"
+    );
+    for (phrase, text) in [
+        (Phrase::DoneButton, "Done"),
+        (Phrase::ConfirmButton, "Confirm"),
+        (Phrase::CancelButton, "Cancel"),
+        (Phrase::ConfirmTitle, "Act on the forge?"),
+    ] {
+        assert_eq!(wording.text(phrase), text);
+        let long = worded_long(phrase);
+        assert!(Wording::check(&long).is_err(), "{}", phrase.name());
+    }
+}
+
+fn worded_long(phrase: Phrase) -> BTreeMap<Phrase, String> {
+    worded(&[(phrase, &"x".repeat(Phrase::LABEL + 1))])
 }

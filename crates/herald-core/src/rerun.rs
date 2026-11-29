@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 use crate::event::{Draft, Event, Problem};
 use crate::kind::{
-    Attribute, CALL, CHECK, FLIPS, HEAD, Kind, NUMBER, PULL_LINK, REASON, REPOSITORY, RULE, RUN_ID,
-    RUN_LINK,
+    Attribute, CALL, CHECK, FLIPS, HEAD, JOB_ID, Kind, NUMBER, PULL_LINK, REASON, REPOSITORY, RULE,
+    RUN_ID, RUN_LINK,
 };
 use crate::nudge::pull_identity;
 use crate::queue::Pull;
@@ -77,6 +77,7 @@ pub fn rerun_event(rule: &str, plan: RerunPlan<'_>) -> Result<Event, Problem> {
     let run = match plan.run {
         Ok(rerun) => {
             attributes.insert(RUN_ID.to_owned(), text(&rerun.run));
+            attributes.insert(JOB_ID.to_owned(), text(&rerun.job));
             attributes.insert(CALL.to_owned(), text(&rerun.call));
             links.insert(RUN_LINK.to_owned(), rerun.page.clone());
             rerun.run.as_str()

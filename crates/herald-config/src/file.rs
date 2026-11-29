@@ -296,12 +296,26 @@ pub(crate) struct RouteFile {
     pub(crate) group: Option<GroupFile>,
     /// The buttons each post of a pull request carries that act on the
     /// forge for the person who presses one, none where absent: `review`
-    /// opens the pull request's review page. The destination must take
-    /// presses and name its workspace, the store must keep records, and
-    /// each presser must be named in `[people]` (ADR-0098).
+    /// opens the pull request's review page, `rerun` re-runs a re-run
+    /// plan's job, and `snooze` snoozes a nudge's pull request. The
+    /// destination must take presses and name its workspace, the store
+    /// must keep records, and each presser must be named in `[people]`;
+    /// every press but review signs in at the forge (ADR-0098).
     #[serde(default)]
-    #[schemars(with = "Vec<herald_core::Verb>")]
-    pub(crate) act: Option<Spanned<Vec<herald_core::Verb>>>,
+    #[schemars(with = "Vec<herald_core::Act>")]
+    pub(crate) act: Option<Spanned<Vec<herald_core::Act>>>,
+    /// How a press is confirmed on Discord and Microsoft Teams, which have
+    /// no confirm dialog: "sign-in" where absent, the sign-in answer naming
+    /// what will happen and its Done press confirming; "answer", a Confirm
+    /// answer before the sign-in; "none", the sign-in answer giving the
+    /// code alone. Slack opens its own confirm dialog (ADR-0105).
+    #[schemars(with = "Option<herald_core::Confirm>")]
+    pub(crate) confirm: Option<Spanned<herald_core::Confirm>>,
+    /// The lengths a snooze offers, a button each: `["1d", "7d"]` where
+    /// absent, one to three, each once, whole hours from "1h" to "30d"
+    /// (ADR-0105).
+    #[schemars(with = "Option<Vec<Duration>>")]
+    pub(crate) snooze: Option<Spanned<Vec<Duration>>>,
     /// How long each post's offer lasts once posted, "7d" where absent,
     /// at most "30d"; a press after it is refused.
     #[schemars(with = "Option<Duration>")]
@@ -423,7 +437,7 @@ impl PinFile {
 }
 
 /// The keys every route may give, whatever its destination.
-pub(crate) const ROUTE_KEYS: [&str; 23] = [
+pub(crate) const ROUTE_KEYS: [&str; 25] = [
     "id",
     "sources",
     "kinds",
@@ -446,6 +460,8 @@ pub(crate) const ROUTE_KEYS: [&str; 23] = [
     "living",
     "area_paths",
     "act",
+    "confirm",
+    "snooze",
     "offer_lasts",
 ];
 

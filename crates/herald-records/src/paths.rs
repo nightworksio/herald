@@ -296,6 +296,13 @@ pub(crate) fn offer(id: &herald_core::OfferId) -> String {
     format!("offers/{id}.json")
 }
 
+/// Where the snooze `key` of a rule's nudges of a pull request is kept:
+/// every snooze in one directory, its key written as one segment
+/// (ADR-0098).
+pub(crate) fn snoozed(key: &herald_core::SnoozeKey) -> String {
+    format!("snoozes/{}.json", segment(&key.to_string()))
+}
+
 pub(crate) fn position(destination: &DestinationName) -> String {
     format!("positions/{}.json", segment(destination.as_str()))
 }

@@ -51,6 +51,8 @@ fn press(when: &str) -> Happened {
             chat: "U1".to_owned(),
             verb: Verb::Review,
             login: None,
+            signed_in: None,
+            job: None,
             pull: Some(OnPull {
                 host: "github.com".to_owned(),
                 repository: "o/r".to_owned(),

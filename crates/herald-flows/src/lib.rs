@@ -96,7 +96,7 @@ pub use poll::{Fresh, Remembered, Sweep, Swept, announce_held, held_or_announced
 pub use prepare::{
     Asking, Connected, PrepareError, Prepared, PreparedPages, UnreadSecret, prepare,
 };
-pub use pressing::press;
+pub use pressing::{PRESSLESS, Presses, press};
 pub use preview::{
     Against, DRY_ID, FOLLOWED, Previewed, Proof, Publisher, Recording, Sampling, Served, Sourced,
     UNENVELOPED, UNREACHED, Unmapped, Wire, delivered, enveloped, preview, preview_delivered,

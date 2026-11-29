@@ -12,7 +12,7 @@ use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 
-use crate::harness::{Failing, NO_PINS, NOON, PINNED, POSTED, Script, WHO, healthy};
+use crate::harness::{Failing, Fault, NO_PINS, NOON, PINNED, POSTED, Script, WHO, healthy};
 
 const GRAPHQL: &str = "https://api.github.com/graphql";
 const EDITED: (&str, u16, &str) = (
@@ -974,3 +974,5 @@ fn a_release_alert_that_makes_no_event_stops_the_rule_until_the_next_round() {
     };
     assert!(reason.contains("project"), "{reason}");
 }
+
+mod snoozed;

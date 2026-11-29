@@ -524,7 +524,7 @@ fn answered(interacted: &Interacted) -> Told {
 
 fn pressed(pressing: &Pressing) -> Told {
     let pressed = &pressing.pressed;
-    let verb = pressed.offered.verb.name();
+    let verb = pressed.button.verb.name();
     let destination = pressed.destination.as_str();
     match (&pressing.answer.trouble, &pressing.sent) {
         (Some(trouble), _) => Told::error(format!(

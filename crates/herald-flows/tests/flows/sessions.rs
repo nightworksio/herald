@@ -326,6 +326,7 @@ impl World {
             webhooks: &webhooks,
             admission: herald_flows::Admission::Once,
             merging: None,
+            pressing: None,
         };
         let heard = RefCell::new(Vec::new());
         let stop = Notify::new();

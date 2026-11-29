@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use herald_config::{Config, Uses, load};
 use herald_core::{
-    Attribute, DestinationName, Draft, Event, Kind, OFFER_LASTS, Offer, Offered, Origin, Place,
+    Attribute, DestinationName, Draft, Event, Kind, OFFER_LASTS, Offer, OfferButton, Origin, Place,
     Pressed, SourceName, Step, Visibility,
 };
 use herald_flows::{Answer, Outcome, Ports, announce, prepare, press};
@@ -148,15 +148,15 @@ fn announced_by<G: Signer>(
 }
 
 /// The offer the one post `script` saw names, as its Review button gives it.
-fn offered(script: &Script) -> Offered {
+fn offered(script: &Script) -> OfferButton {
     let content: serde_json::Value = serde_json::from_slice(&script.bodies()[0]).unwrap();
     let blocks = content["blocks"].as_array().unwrap();
     let button = &blocks.last().unwrap()["elements"][0];
     assert_eq!(button["text"]["text"], "Review");
-    Offered::pressed(button["action_id"].as_str().unwrap()).unwrap()
+    OfferButton::pressed(button["action_id"].as_str().unwrap()).unwrap()
 }
 
-fn kept(store: &Failing, offered: &Offered) -> Option<Offer> {
+fn kept(store: &Failing, offered: &OfferButton) -> Option<Offer> {
     pollster::block_on(store.inner.offer(&offered.id))
         .unwrap()
         .map(|kept| kept.value)
@@ -303,7 +303,7 @@ fn pressing(store: &Failing, people: &str, pressed: &Pressed, at: jiff::Timestam
         signer: &FakeSigner,
         budget: herald_flows::Budget::UNBOUNDED,
     };
-    pollster::block_on(press(&config, &connected, &ports, pressed))
+    pollster::block_on(press((&config, &connected, &ports), None, pressed))
 }
 
 /// A world holding one post's offer, and a press of it by Ada.
@@ -316,7 +316,7 @@ fn offer_held() -> (Failing, Pressed) {
         place: Place::new(CHANNEL),
         message: POSTED.to_owned(),
         user: ADA.to_owned(),
-        offered: offered(&script),
+        button: offered(&script),
     };
     (store, pressed)
 }
@@ -329,6 +329,7 @@ fn told(said: &str) -> Answer {
         said: said.to_owned(),
         public: false,
         trouble: None,
+        button: None,
     }
 }
 
@@ -375,9 +376,9 @@ fn a_press_outside_its_offer_s_bounds_does_nothing_and_says_why() {
         )
     );
     let unknown = Pressed {
-        offered: Offered {
+        button: OfferButton {
             id: herald_core::OfferId::drawn([9; herald_core::OFFER_BYTES]),
-            ..pressed.offered.clone()
+            ..pressed.button.clone()
         },
         ..pressed
     };
@@ -430,7 +431,7 @@ fn pressed_entry(store: &Failing, people: &str, pressed: &Pressed) -> herald_cor
             refusing: &herald_flows::RefusalCounts::default(),
         }),
     };
-    pollster::block_on(press(&config, &connected, &ports, pressed));
+    pollster::block_on(press((&config, &connected, &ports), None, pressed));
     let mut days = pollster::block_on(herald_ports::Activity::activity_days(&store.inner)).unwrap();
     let day = days.pop().unwrap();
     assert_eq!(
@@ -456,6 +457,8 @@ fn each_press_is_kept_with_the_pull_request_and_how_it_was_answered() {
         chat: ADA.to_owned(),
         verb: Verb::Review,
         login: login.map(str::to_owned),
+        signed_in: None,
+        job: None,
         pull,
         answer,
     };
@@ -476,9 +479,9 @@ fn each_press_is_kept_with_the_pull_request_and_how_it_was_answered() {
         entry(None, Some(pull), PressAnswer::Post)
     );
     let unknown = Pressed {
-        offered: Offered {
+        button: OfferButton {
             id: herald_core::OfferId::drawn([9; herald_core::OFFER_BYTES]),
-            ..pressed.offered.clone()
+            ..pressed.button.clone()
         },
         ..pressed.clone()
     };

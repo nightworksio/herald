@@ -581,6 +581,7 @@ fn a_job_says_what_it_did() {
         said: "1.0.0".to_owned(),
         public: false,
         trouble: None,
+        button: None,
     };
     assert_eq!(
         told::worked(&did(Did::Interacted(vec![Interacted {
@@ -830,6 +831,7 @@ fn a_job_s_lines_have_the_level_of_what_it_did() {
         said: "1.0.0".to_owned(),
         public: false,
         trouble: trouble.map(ToOwned::to_owned),
+        button: None,
     };
     let interacted = [
         (Some("down"), Ok(())),
@@ -855,9 +857,10 @@ fn a_press_says_where_it_was_answered_or_why_it_was_not() {
         place: Place::new("100"),
         message: "1.2".to_owned(),
         user: "ana".to_owned(),
-        offered: herald_core::Offered {
+        button: herald_core::OfferButton {
             verb: herald_core::Verb::Review,
             id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),
+            stage: herald_core::Stage::Pressed,
         },
     };
     let pressing = |trouble: Option<&str>, sent: Result<(), String>| {
@@ -867,6 +870,7 @@ fn a_press_says_where_it_was_answered_or_why_it_was_not() {
                 said: "Review it.".to_owned(),
                 public: false,
                 trouble: trouble.map(str::to_owned),
+                button: None,
             },
             sent,
         }))))

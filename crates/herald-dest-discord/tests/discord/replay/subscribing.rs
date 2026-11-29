@@ -70,6 +70,7 @@ fn an_announcement_carries_a_primary_button_for_each_offer() {
     let offered = herald_core::Offered {
         verb: herald_core::Verb::Review,
         id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),
+        snoozes: None,
     };
     let mut announcement = sample::announcement();
     announcement.acts = Some(herald_core::Acts {
@@ -79,9 +80,13 @@ fn an_announcement_carries_a_primary_button_for_each_offer() {
             number: 1,
             head: None,
             page: "https://github.com/o/r/pull/1/files".to_owned(),
+            source: None,
+            rule: None,
+            job: None,
         },
         offered: vec![offered.clone()],
         lasts: herald_core::OFFER_LASTS,
+        confirm: herald_core::Confirm::SignIn,
     });
     let body = posted(None, &announcement);
     let acting = body["components"][0]["components"]

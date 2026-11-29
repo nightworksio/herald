@@ -1,8 +1,11 @@
 //! What doctor says of the buttons a route posts that act: a press reaches
 //! herald only where the layer carries its destination's interactions, at
-//! herald's endpoint or over a session it holds open (ADR-0098).
+//! herald's endpoint or over a session it holds open, and a layer that
+//! takes a press re-running a job reads a write credential for it
+//! (ADR-0098).
 
 use herald_config::Config;
+use herald_core::Act;
 use herald_kinds::Carried;
 
 use super::{Gap, Layer, gap};
@@ -39,6 +42,29 @@ pub(super) fn unpressed(config: &Config, layer: &Layer, gaps: &mut Vec<Gap>) {
                     "a press on {} reaches herald {how}, which this layer has none of; run herald where it does",
                     destination.as_str()
                 ),
+            ));
+        }
+    }
+}
+
+/// A note for each route of `config` whose Re-run `layer` takes presses of,
+/// naming that the layer reads a write credential for them.
+pub(super) fn writing(config: &Config, layer: &Layer, notes: &mut Vec<String>) {
+    if !layer.endpoint && !layer.sessions {
+        return;
+    }
+    for route in &config.routes {
+        let reruns = route
+            .route
+            .delivery
+            .act
+            .as_ref()
+            .is_some_and(|act| act.acts.contains(&Act::Rerun));
+        if reruns {
+            notes.push(format!(
+                "The route {} re-runs a job on a press, so the {} layer reads the write credential of the source reading the pull request at each Done press that passes its checks.",
+                route.route.id.as_str(),
+                layer.name
             ));
         }
     }

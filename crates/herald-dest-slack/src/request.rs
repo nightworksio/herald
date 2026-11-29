@@ -140,7 +140,7 @@ fn announcement_body(
         ));
     }
     if let Some(acts) = &announcement.acts {
-        blocks.push(acts_block(&acts.offered, &slack.wording));
+        blocks.push(acts_block(acts, &slack.wording));
     }
     json!({
         "text": fallback.join("\n\n"),

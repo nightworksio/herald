@@ -1,6 +1,6 @@
 # ADR-0098: A chat user acts on the forge only as the person the operator names, signed in at the forge, through an offer bound to its post
 
-**Status:** Accepted
+**Status:** Accepted; decision 1 superseded in part by [ADR-0105](0105-a-route-sets-how-a-press-is-confirmed-where-its-platform-has-no-confirm-dialog-and-the-lengths-a-snooze-offers.md), under which a route's `confirm` sets how a press is confirmed where the platform has no confirm dialog and its `snooze` lists the lengths a snooze offers
 **Date:** 2026-11-27
 
 ## Context

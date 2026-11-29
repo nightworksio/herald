@@ -84,6 +84,12 @@ pub enum Happening {
         /// operator names one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         login: Option<String>,
+        /// The login the presser signed in at the forge as, where they did.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        signed_in: Option<String>,
+        /// The job a re-run names, where it names one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        job: Option<String>,
         /// The pull request it acts on, where its offer is kept.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pull: Option<OnPull>,
@@ -265,6 +271,22 @@ pub enum PressAnswer {
     Unpeopled,
     /// The store could not answer it.
     Unavailable,
+    /// The presser was asked to confirm it.
+    Confirming,
+    /// The presser was shown how to sign in at the forge.
+    SigningIn,
+    /// No sign-in of the presser was kept.
+    Unsigned,
+    /// The presser had not finished signing in.
+    Unfinished,
+    /// The presser signed in as another login than the one named.
+    Differs,
+    /// Its offer was taken in hand already.
+    InHand,
+    /// It did nothing, refused by a check made before its step.
+    Refused,
+    /// Its step was taken.
+    Done,
 }
 
 impl PressAnswer {
@@ -280,6 +302,14 @@ impl PressAnswer {
             Self::Expired => "expired",
             Self::Unpeopled => "unpeopled",
             Self::Unavailable => "unavailable",
+            Self::Confirming => "confirming",
+            Self::SigningIn => "signing-in",
+            Self::Unsigned => "unsigned",
+            Self::Unfinished => "unfinished",
+            Self::Differs => "differs",
+            Self::InHand => "in-hand",
+            Self::Refused => "refused",
+            Self::Done => "done",
         }
     }
 }
@@ -354,7 +384,7 @@ pub const UNROUTED: &str = "unrouted";
 
 /// Every outcome `herald status --outcome` matches: a route's, an event's
 /// no route took, a press's answer and a refused request's reason.
-pub const OUTCOMES: [&str; 19] = [
+pub const OUTCOMES: [&str; 27] = [
     "sent",
     "already",
     "unedited",
@@ -372,6 +402,14 @@ pub const OUTCOMES: [&str; 19] = [
     "expired",
     "unpeopled",
     "unavailable",
+    "confirming",
+    "signing-in",
+    "unsigned",
+    "unfinished",
+    "differs",
+    "in-hand",
+    "refused",
+    "done",
     "unverified",
     "replay",
 ];

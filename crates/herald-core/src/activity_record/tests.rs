@@ -41,6 +41,8 @@ fn press() -> Happened {
             chat: "U0123456789".to_owned(),
             verb: Verb::Review,
             login: Some("octocat".to_owned()),
+            signed_in: Some("octocat".to_owned()),
+            job: Some("12".to_owned()),
             pull: Some(OnPull {
                 host: "github.com".to_owned(),
                 repository: "o/r".to_owned(),
@@ -134,6 +136,8 @@ fn an_entry_holds_a_closed_list_of_fields_and_never_what_an_event_said() {
             "chat",
             "verb",
             "login",
+            "signed_in",
+            "job",
             "pull",
             "host",
             "repository",
@@ -238,6 +242,14 @@ fn every_name_status_matches_is_the_name_the_record_writes() {
         PressAnswer::Expired,
         PressAnswer::Unpeopled,
         PressAnswer::Unavailable,
+        PressAnswer::Confirming,
+        PressAnswer::SigningIn,
+        PressAnswer::Unsigned,
+        PressAnswer::Unfinished,
+        PressAnswer::Differs,
+        PressAnswer::InHand,
+        PressAnswer::Refused,
+        PressAnswer::Done,
     ];
     for answer in answers {
         assert_eq!(serde_json::to_value(answer).unwrap(), json!(answer.name()));

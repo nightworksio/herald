@@ -45,10 +45,11 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route to a Discord destination. |
-| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `boards.<name>.act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
 | `boards.<name>.channel` | string | The channel's id. A bot needs one; a webhook posts where it was made. |
+| `boards.<name>.confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `boards.<name>.crosspost` | boolean | Whether to crosspost each announcement. |
 | `boards.<name>.days` | array of [Day](#day) | The days windows begin on, every day where empty. |
 | `boards.<name>.destination` | string | The destination it announces to. |
@@ -84,6 +85,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.subscribe` | table | The opt-in role members subscribe to, where the route offers one. |
 | `boards.<name>.subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
 | `boards.<name>.subscribe.role` | string | The opt-in role `subscribe` gives a member and `unsubscribe` takes away, by id. The route mentions it with its announcements. |
@@ -106,9 +108,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route to a Mastodon destination. |
-| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `boards.<name>.act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
+| `boards.<name>.confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `boards.<name>.content_warning` | string | The content warning each status is shown behind. |
 | `boards.<name>.crosspost` | boolean | Whether to crosspost each announcement. |
 | `boards.<name>.days` | array of [Day](#day) | The days windows begin on, every day where empty. |
@@ -147,6 +150,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
@@ -167,9 +171,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route to a Matrix destination. |
-| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `boards.<name>.act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
+| `boards.<name>.confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `boards.<name>.crosspost` | boolean | Whether to crosspost each announcement. |
 | `boards.<name>.days` | array of [Day](#day) | The days windows begin on, every day where empty. |
 | `boards.<name>.destination` | string | The destination it announces to. |
@@ -205,6 +210,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `boards.<name>.room` | string | The room's id, such as `!abcdefg:matrix.org`, which the bot has joined. |
+| `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
@@ -223,10 +229,11 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route to a Slack destination. |
-| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `boards.<name>.act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
 | `boards.<name>.channel` | string | The channel's id, such as `C0123456789`, which the bot has joined. A bot needs one; a webhook posts where it was made. |
+| `boards.<name>.confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `boards.<name>.crosspost` | boolean | Whether to crosspost each announcement. |
 | `boards.<name>.days` | array of [Day](#day) | The days windows begin on, every day where empty. |
 | `boards.<name>.destination` | string | The destination it announces to. |
@@ -261,6 +268,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.subscribe` | table | How the route offers subscribing, where it mentions its subscribers. |
 | `boards.<name>.subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
@@ -281,9 +289,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route to a Microsoft Teams destination. |
-| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `boards.<name>.act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
+| `boards.<name>.confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `boards.<name>.conversation` | string | The id of the channel or chat the bot posts to, such as `19:…@thread.tacv2`, where its app is installed. A bot needs one; a webhook posts where its workflow names. |
 | `boards.<name>.crosspost` | boolean | Whether to crosspost each announcement. |
 | `boards.<name>.days` | array of [Day](#day) | The days windows begin on, every day where empty. |
@@ -319,6 +328,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.subscribe` | table | How the bot's route offers subscribing, where it mentions its subscribers: each member subscribed is mentioned by their Microsoft Entra object id. |
 | `boards.<name>.subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
@@ -340,11 +350,12 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route to an email destination: whom its messages go to. |
-| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `boards.<name>.act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
 | `boards.<name>.bcc` | [Addresses](#addresses) | The addresses each message goes to unnamed in it. |
 | `boards.<name>.cc` | [Addresses](#addresses) | The addresses written in each message's `Cc` field. |
+| `boards.<name>.confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `boards.<name>.crosspost` | boolean | Whether to crosspost each announcement. |
 | `boards.<name>.days` | array of [Day](#day) | The days windows begin on, every day where empty. |
 | `boards.<name>.destination` | string | The destination it announces to. |
@@ -380,6 +391,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `boards.<name>.separately` | boolean | Whether each recipient is sent a message of its own, naming it alone; one message goes to them all where unset. |
+| `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
@@ -399,10 +411,11 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route announcing as one of herald's own ActivityPub actors. |
-| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `boards.<name>.act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `boards.<name>.actor` | string | The actor the route announces as, such as `php-mutation-gate`, which is followed as `@php-mutation-gate@<domain>`; or a template naming each project's own actor from `event.project`, such as `{{ event.project }}`. A project whose name is no actor's name is not announced on the route. |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
+| `boards.<name>.confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `boards.<name>.content_warning` | string | The content warning each Note is shown behind. |
 | `boards.<name>.crosspost` | boolean | Whether to crosspost each announcement. |
 | `boards.<name>.days` | array of [Day](#day) | The days windows begin on, every day where empty. |
@@ -439,6 +452,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
@@ -458,9 +472,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route publishing its events to a feed of herald's own. |
-| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `boards.<name>.act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
+| `boards.<name>.confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `boards.<name>.crosspost` | boolean | Whether to crosspost each announcement. |
 | `boards.<name>.days` | array of [Day](#day) | The days windows begin on, every day where empty. |
 | `boards.<name>.destination` | string | The destination it announces to. |
@@ -495,6 +510,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
@@ -513,9 +529,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `boards.<name>` | table | A route pushing its events to a peer's herald source. |
-| `boards.<name>.act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `boards.<name>.act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `boards.<name>.area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `boards.<name>.at` | string | The wall-clock time a day's first window begins at, as "HH:MM": "09:00" where absent. |
+| `boards.<name>.confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `boards.<name>.crosspost` | boolean | Whether to crosspost each announcement. |
 | `boards.<name>.days` | array of [Day](#day) | The days windows begin on, every day where empty. |
 | `boards.<name>.destination` | string | The destination it announces to. |
@@ -550,6 +567,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
 | `boards.<name>.templates.<name>` | string |  |
@@ -1218,9 +1236,10 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `routes[].act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `routes[].channel` | string | The channel's id. A bot needs one; a webhook posts where it was made. |
+| `routes[].confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
@@ -1256,6 +1275,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].subscribe` | table | The opt-in role members subscribe to, where the route offers one. |
 | `routes[].subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
@@ -1276,8 +1296,9 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `routes[].act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
+| `routes[].confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `routes[].content_warning` | string | The content warning each status is shown behind. |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
 | `routes[].destination` | string | The destination it announces to. |
@@ -1316,6 +1337,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -1334,8 +1356,9 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `routes[].act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
+| `routes[].confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
@@ -1371,6 +1394,7 @@ Which events go where, rendered how.
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `routes[].room` | string | The room's id, such as `!abcdefg:matrix.org`, which the bot has joined. |
+| `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -1387,9 +1411,10 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `routes[].act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `routes[].channel` | string | The channel's id, such as `C0123456789`, which the bot has joined. A bot needs one; a webhook posts where it was made. |
+| `routes[].confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
@@ -1424,6 +1449,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].subscribe` | table | How the route offers subscribing, where it mentions its subscribers. |
 | `routes[].subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
@@ -1442,8 +1468,9 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `routes[].act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
+| `routes[].confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `routes[].conversation` | string | The id of the channel or chat the bot posts to, such as `19:…@thread.tacv2`, where its app is installed. A bot needs one; a webhook posts where its workflow names. |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
 | `routes[].destination` | string | The destination it announces to. |
@@ -1479,6 +1506,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].subscribe` | table | How the bot's route offers subscribing, where it mentions its subscribers: each member subscribed is mentioned by their Microsoft Entra object id. |
 | `routes[].subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
@@ -1498,10 +1526,11 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `routes[].act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
 | `routes[].bcc` | [Addresses](#addresses) | The addresses each message goes to unnamed in it. |
 | `routes[].cc` | [Addresses](#addresses) | The addresses written in each message's `Cc` field. |
+| `routes[].confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
@@ -1537,6 +1566,7 @@ Which events go where, rendered how.
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
 | `routes[].separately` | boolean | Whether each recipient is sent a message of its own, naming it alone; one message goes to them all where unset. |
+| `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -1554,9 +1584,10 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `routes[].act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `routes[].actor` | string | The actor the route announces as, such as `php-mutation-gate`, which is followed as `@php-mutation-gate@<domain>`; or a template naming each project's own actor from `event.project`, such as `{{ event.project }}`. A project whose name is no actor's name is not announced on the route. |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
+| `routes[].confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `routes[].content_warning` | string | The content warning each Note is shown behind. |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
 | `routes[].destination` | string | The destination it announces to. |
@@ -1593,6 +1624,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -1610,8 +1642,9 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `routes[].act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
+| `routes[].confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
@@ -1646,6 +1679,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -1662,8 +1696,9 @@ Which events go where, rendered how.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `routes[].act` | array of [Verb](#verb) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]` (ADR-0098). |
+| `routes[].act` | array of [Act](#act) | The buttons each post of a pull request carries that act on the forge for the person who presses one, none where absent: `review` opens the pull request's review page, `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's pull request. The destination must take presses and name its workspace, the store must keep records, and each presser must be named in `[people]`; every press but review signs in at the forge (ADR-0098). |
 | `routes[].area_paths` | [AreaPaths](#areapaths) | Where the paths a pull request's head changes are read, which the areas its `match` narrows by are those of: `kept`, from the pull request as herald keeps it where its head is the event's, no request more; or `delivery`, from the forge as the event is delivered, one request more for each pull request event (ADR-0072). |
+| `routes[].confirm` | [Confirm](#confirm) | How a press is confirmed on Discord and Microsoft Teams, which have no confirm dialog: "sign-in" where absent, the sign-in answer naming what will happen and its Done press confirming; "answer", a Confirm answer before the sign-in; "none", the sign-in answer giving the code alone. Slack opens its own confirm dialog (ADR-0105). |
 | `routes[].crosspost` | boolean | Whether to crosspost each announcement. |
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
@@ -1698,6 +1733,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `routes[].templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -2989,6 +3025,10 @@ The views of open pull requests reports and `herald queue` show, by name; `queue
 
 ## Types
 
+### Act
+
+What a route's `act` names: the buttons of one kind its posts carry.
+
 ### Action
 
 What a peer may be granted to do with a resource of this herald.
@@ -3072,6 +3112,10 @@ A command a member gives herald.
 ### Conclusion
 
 How a finished run ended, in GitHub's words, which every forge's run is read as.
+
+### Confirm
+
+How a press is confirmed where the platform has no confirm dialog (ADR-0105).
 
 ### Day
 
@@ -3382,10 +3426,6 @@ A property's values: one, or any of several.
 ### VendorListing
 
 How a Packagist vendor's packages are listed.
-
-### Verb
-
-What a button a route offers does.
 
 ### Verify
 

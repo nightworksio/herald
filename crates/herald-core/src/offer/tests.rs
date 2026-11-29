@@ -1,4 +1,5 @@
 use super::*;
+use crate::Phrase;
 
 fn id() -> OfferId {
     OfferId::drawn([7; OFFER_BYTES])
@@ -18,8 +19,14 @@ fn offer() -> Offer {
             number: 7,
             head: Some("abc123".to_owned()),
             page: "https://github.com/acme/widget/pull/7/files".to_owned(),
+            source: None,
+            rule: None,
+            job: None,
         },
         expires: "2026-12-06T12:00:00Z".parse().unwrap(),
+        confirm: Confirm::SignIn,
+        snoozes: None,
+        signing: BTreeMap::new(),
         pressed: None,
     }
 }
@@ -31,9 +38,10 @@ fn pressed() -> Pressed {
         place: Place::new("C0123456789"),
         message: "1793000000.000100".to_owned(),
         user: "U0123456789".to_owned(),
-        offered: Offered {
+        button: OfferButton {
             verb: Verb::Review,
             id: id(),
+            stage: Stage::Pressed,
         },
     }
 }
@@ -69,29 +77,129 @@ fn an_offer_s_id_is_22_base64url_characters_of_16_bytes() {
 }
 
 #[test]
-fn a_button_s_id_names_its_verb_and_offer_and_nothing_else_reads_as_one() {
+fn a_button_s_id_names_its_verb_offer_and_stage_and_nothing_else_reads_as_one() {
     let offered = Offered {
         verb: Verb::Review,
         id: id(),
+        snoozes: None,
     };
     let button = offered.button();
     assert_eq!(button, format!("herald:review:{}", id()));
-    assert_eq!(Offered::pressed(&button), Some(offered));
+    assert_eq!(
+        OfferButton::pressed(&button),
+        Some(offered.pressing(Stage::Pressed))
+    );
+    for (stage, suffix) in [(Stage::Confirmed, ":confirm"), (Stage::Done, ":done")] {
+        let answered = offered.pressing(stage).id();
+        assert_eq!(answered, format!("herald:review:{}{suffix}", id()));
+        assert_eq!(
+            OfferButton::pressed(&answered),
+            Some(offered.pressing(stage))
+        );
+    }
     for other in [
         format!("herald:subscribe:{}", id()),
         format!("herald:review:{}x", id()),
         format!("herald:review{}", id()),
+        format!("herald:review:{}:again", id()),
+        format!("herald:review:{}:done:done", id()),
         format!("review:{}", id()),
         "herald:subscribe:widget".to_owned(),
     ] {
-        assert_eq!(Offered::pressed(&other), None, "{other}");
+        assert_eq!(OfferButton::pressed(&other), None, "{other}");
     }
-    assert_eq!(Verb::named("review"), Some(Verb::Review));
+    for verb in Verb::ALL {
+        assert_eq!(Verb::named(verb.name()), Some(verb));
+        assert_eq!(
+            serde_json::from_str::<Verb>(&format!("\"{}\"", verb.name())).unwrap(),
+            verb
+        );
+    }
     assert_eq!(Verb::named("Review"), None);
+    assert_eq!(Verb::ALL.map(Verb::name), ["rerun", "snooze", "review"]);
+    assert_eq!(Verb::ALL.map(Verb::signs_in), [true, true, false]);
     assert_eq!(
-        serde_json::from_str::<Verb>("\"review\"").unwrap(),
-        Verb::Review
+        Verb::ALL.map(Verb::label),
+        [
+            Phrase::RerunButton,
+            Phrase::SnoozeButton,
+            Phrase::ReviewButton
+        ]
     );
+    assert_eq!(
+        Verb::ALL.map(Verb::will),
+        [Phrase::RerunWill, Phrase::SnoozeWill, Phrase::Review]
+    );
+    assert_eq!(
+        Verb::ALL.map(Verb::did),
+        [Phrase::Reran, Phrase::Snoozed, Phrase::Review]
+    );
+}
+
+#[test]
+fn an_act_names_the_buttons_of_its_kind() {
+    assert_eq!(Act::ALL.map(Act::name), ["rerun", "snooze", "review"]);
+    assert_eq!(Act::Rerun.verbs(), [Verb::Rerun]);
+    assert_eq!(Act::Snooze.verbs(), [Verb::Snooze]);
+    assert_eq!(Act::Review.verbs(), [Verb::Review]);
+    for act in Act::ALL {
+        assert_eq!(
+            serde_json::from_str::<Act>(&format!("\"{}\"", act.name())).unwrap(),
+            act
+        );
+    }
+    assert_eq!(Confirm::default(), Confirm::SignIn);
+    for (confirm, written) in [
+        (Confirm::SignIn, "sign-in"),
+        (Confirm::Answer, "answer"),
+        (Confirm::None, "none"),
+    ] {
+        assert_eq!(
+            serde_json::to_string(&confirm).unwrap(),
+            format!("\"{written}\"")
+        );
+    }
+}
+
+#[test]
+fn a_snooze_offers_a_day_and_a_week_where_unset_from_an_hour_to_a_month() {
+    assert_eq!(
+        SNOOZE,
+        [
+            SignedDuration::from_hours(24),
+            SignedDuration::from_hours(168)
+        ]
+    );
+    assert_eq!(SNOOZE_MOST, 3);
+    assert_eq!(SNOOZE_SHORTEST, SignedDuration::from_hours(1));
+    assert_eq!(SNOOZE_LONGEST, OFFER_LASTS_MOST);
+    for (hours, words) in [
+        (1, "an hour"),
+        (5, "5 hours"),
+        (24, "a day"),
+        (48, "2 days"),
+        (36, "36 hours"),
+        (168, "a week"),
+        (336, "2 weeks"),
+        (720, "30 days"),
+    ] {
+        assert_eq!(
+            in_words(SignedDuration::from_hours(hours)),
+            words,
+            "{hours}"
+        );
+    }
+    assert_eq!(in_words(SignedDuration::from_mins(15)), "15 minutes");
+    assert_eq!(in_words(SignedDuration::from_mins(1)), "a minute");
+    assert_eq!(in_words(SignedDuration::from_secs(899)), "14 minutes");
+}
+
+#[test]
+fn a_short_head_is_its_first_seven_characters() {
+    assert_eq!(SHORT_HEAD, 7);
+    assert_eq!(short_head("0123456789abcdef"), "0123456");
+    assert_eq!(short_head("0123456"), "0123456");
+    assert_eq!(short_head("abc"), "abc");
 }
 
 #[test]
@@ -110,7 +218,7 @@ fn a_press_reaches_its_offer_only_on_its_post_in_its_workspace_before_it_ends() 
         parent: Some("C0123456789".to_owned()),
     };
     assert_eq!(offer.reached(&threaded, now()), Ok(()));
-    let cases: [(Change, Unbound); 5] = [
+    let cases: [(Change, Unbound); 6] = [
         (
             |pressed| pressed.destination = DestinationName::new("other"),
             Unbound::Destination,
@@ -125,11 +233,20 @@ fn a_press_reaches_its_offer_only_on_its_post_in_its_workspace_before_it_ends() 
             |pressed| pressed.message = "1793000000.000101".to_owned(),
             Unbound::Post,
         ),
+        (|pressed| pressed.button.verb = Verb::Rerun, Unbound::Post),
     ];
     for (change, unbound) in cases {
         let mut moved = pressed();
         change(&mut moved);
         assert_eq!(offer.reached(&moved, now()), Err(unbound));
+    }
+    for stage in [Stage::Confirmed, Stage::Done] {
+        let mut answered = pressed();
+        answered.button.stage = stage;
+        answered.message = "1793000000.000900".to_owned();
+        assert_eq!(offer.reached(&answered, now()), Ok(()));
+        answered.place = Place::new("C9");
+        assert_eq!(offer.reached(&answered, now()), Err(Unbound::Post));
     }
     assert_eq!(
         offer.reached(&pressed(), offer.expires),
@@ -172,9 +289,43 @@ fn each_reason_a_press_misses_its_offer_reads_as_a_sentence() {
 #[test]
 fn an_offer_reads_back_as_written() {
     let mut offer = offer();
+    let bare = serde_json::to_value(&offer).unwrap();
+    for absent in ["snoozes", "signing"] {
+        assert!(bare.get(absent).is_none(), "{absent}");
+    }
     offer.pressed = Some(now());
+    offer.confirm = Confirm::Answer;
+    offer.snoozes = Some(SignedDuration::from_hours(24));
+    offer.target.source = Some(SourceName::new("acme"));
+    offer.target.rule = Some("stale".to_owned());
+    offer.target.job = Some(PlannedJob {
+        run: "11".to_owned(),
+        job: "12".to_owned(),
+    });
+    offer.signing.insert(
+        "U0123456789".to_owned(),
+        PendingSignIn {
+            sealed: "c2VhbGVk".to_owned(),
+            expires: now(),
+            interval: 5,
+        },
+    );
     let written = serde_json::to_string(&offer).unwrap();
     assert_eq!(serde_json::from_str::<Offer>(&written).unwrap(), offer);
+    let sealed = PendingSignIn::new(b"sealed", now(), 5);
+    assert_eq!(sealed.sealed, "c2VhbGVk");
+    assert_eq!(sealed.sealed_bytes(), Some(b"sealed".to_vec()));
+    let unsealed = PendingSignIn {
+        sealed: "not base64!".to_owned(),
+        ..sealed
+    };
+    assert_eq!(unsealed.sealed_bytes(), None);
+    let mut older = bare;
+    older.as_object_mut().unwrap().remove("confirm");
+    assert_eq!(
+        serde_json::from_value::<Offer>(older).unwrap().confirm,
+        Confirm::SignIn
+    );
 }
 
 fn pulled(forge: &str, kind: Kind, attributes: &[(&str, Attribute)]) -> Event {
@@ -215,7 +366,7 @@ fn a_pull_request_on_a_forge_whose_review_page_herald_knows_is_a_target() {
         (NUMBER, Attribute::Number(7.into())),
         (COMMIT, Attribute::Text("abc123".to_owned())),
     ];
-    let target = Target::of(&pulled("github", Kind::PULL_REQUEST, &numbered)).unwrap();
+    let target = Target::of(&pulled_by("github", Kind::PULL_REQUEST, &numbered), None).unwrap();
     assert_eq!(
         target,
         Target {
@@ -224,43 +375,131 @@ fn a_pull_request_on_a_forge_whose_review_page_herald_knows_is_a_target() {
             number: 7,
             head: Some("abc123".to_owned()),
             page: "https://forge.example/acme/widget/pull/7/files".to_owned(),
+            source: Some(SourceName::new("acme")),
+            rule: None,
+            job: None,
         }
     );
     assert_eq!(
-        Target::of(&pulled("forgejo", Kind::PULL_REQUEST, &numbered))
+        Target::of(&pulled_by("forgejo", Kind::PULL_REQUEST, &numbered), None)
             .unwrap()
             .page,
         "https://forge.example/acme/widget/pull/7/files"
     );
     assert_eq!(
-        Target::of(&pulled("gitlab", Kind::PULL_REQUEST, &numbered))
+        Target::of(&pulled_by("gitlab", Kind::PULL_REQUEST, &numbered), None)
             .unwrap()
             .page,
         "https://forge.example/acme/widget/pull/7"
     );
     assert_eq!(
-        Target::of(&pulled("npm", Kind::PULL_REQUEST, &numbered)),
+        Target::of(&pulled_by("npm", Kind::PULL_REQUEST, &numbered), None),
         None
     );
-    let issue = Target::of(&pulled("github", Kind::ISSUE, &numbered)).unwrap();
+    let issue = Target::of(&pulled_by("github", Kind::ISSUE, &numbered), None).unwrap();
     assert_eq!(issue.head, None);
     let unnumbered = [(NUMBER, Attribute::Text("7".to_owned()))];
     assert_eq!(
-        Target::of(&pulled("github", Kind::PULL_REQUEST, &unnumbered)),
+        Target::of(&pulled_by("github", Kind::PULL_REQUEST, &unnumbered), None),
         None
     );
     let negative = [(NUMBER, Attribute::Number((-7).into()))];
     assert_eq!(
-        Target::of(&pulled("github", Kind::PULL_REQUEST, &negative)),
+        Target::of(&pulled_by("github", Kind::PULL_REQUEST, &negative), None),
         None
     );
     let headless = [(NUMBER, Attribute::Number(7.into()))];
     assert_eq!(
-        Target::of(&pulled("github", Kind::PULL_REQUEST, &headless))
+        Target::of(&pulled_by("github", Kind::PULL_REQUEST, &headless), None)
             .unwrap()
             .head,
         None
     );
     let unlinked = Event::normalise(crate::event::tests::draft()).unwrap();
-    assert_eq!(Target::of(&unlinked), None);
+    assert_eq!(Target::of(&unlinked, None), None);
+}
+
+fn pulled_by(forge: &str, kind: Kind, attributes: &[(&str, Attribute)]) -> Event {
+    pulled(forge, kind, attributes).through(&SourceName::new("acme"))
+}
+
+fn ruled(kind: Kind, attributes: &[(&str, Attribute)]) -> Event {
+    Event::normalise(crate::Draft {
+        identity: "rerun/stale/forge.example/acme/widget/pull/7".to_owned(),
+        kind,
+        project: "widget".to_owned(),
+        attributes: attributes
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), value.clone()))
+            .collect(),
+        title: "Widgets".to_owned(),
+        body: String::new(),
+        links: std::collections::BTreeMap::from([(
+            PULL_LINK.to_owned(),
+            "https://forge.example:8443/acme/widget/pull/7".to_owned(),
+        )]),
+        occurred: now(),
+    })
+    .unwrap()
+}
+
+#[test]
+fn a_rule_s_event_is_a_target_through_the_source_reading_its_repository() {
+    let text = |text: &str| Attribute::Text(text.to_owned());
+    let planned = [
+        (NUMBER, Attribute::Number(7.into())),
+        (REPOSITORY, text("acme/widget")),
+        (RULE, text("stale")),
+        (HEAD, text("abc123")),
+        (RUN_ID, text("11")),
+        (JOB_ID, text("12")),
+    ];
+    let source = SourceName::new("acme");
+    let event = ruled(Kind::RERUN, &planned);
+    assert_eq!(Target::of(&event, None), None);
+    assert_eq!(
+        Target::of(&event, Some((&source, "github"))),
+        Some(Target {
+            host: "forge.example:8443".to_owned(),
+            repository: "acme/widget".to_owned(),
+            number: 7,
+            head: Some("abc123".to_owned()),
+            page: "https://forge.example:8443/acme/widget/pull/7/files".to_owned(),
+            source: Some(source.clone()),
+            rule: Some("stale".to_owned()),
+            job: Some(PlannedJob {
+                run: "11".to_owned(),
+                job: "12".to_owned(),
+            }),
+        })
+    );
+    let runless = ruled(Kind::RERUN, &planned[..5]);
+    assert_eq!(
+        Target::of(&runless, Some((&source, "github"))).unwrap().job,
+        None
+    );
+    let nudged = ruled(Kind::NUDGE, &planned[..4]);
+    let target = Target::of(&nudged, Some((&source, "gitlab"))).unwrap();
+    assert_eq!(target.head, None);
+    assert_eq!(target.page, "https://forge.example:8443/acme/widget/pull/7");
+    let unnamed = ruled(Kind::NUDGE, &planned[..1]);
+    assert_eq!(Target::of(&unnamed, Some((&source, "github"))), None);
+}
+
+#[test]
+fn a_snooze_is_keyed_by_its_rule_and_pull_request_and_reads_back_as_written() {
+    let key = SnoozeKey {
+        rule: "stale".to_owned(),
+        host: "github.com".to_owned(),
+        repository: "acme/widget".to_owned(),
+        number: 7,
+    };
+    assert_eq!(key.to_string(), "stale/github.com/acme/widget/pull/7");
+    let snoozed = Snoozed {
+        key,
+        until: now(),
+        by: "octocat".to_owned(),
+    };
+    let written = serde_json::to_string(&snoozed).unwrap();
+    assert_eq!(serde_json::from_str::<Snoozed>(&written).unwrap(), snoozed);
 }

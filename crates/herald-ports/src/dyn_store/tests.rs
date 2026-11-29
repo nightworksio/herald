@@ -318,6 +318,21 @@ impl crate::Actions for Refusing {
     ) -> Result<Written, StoreError> {
         Err(refused("put_offer"))
     }
+
+    async fn snoozed(
+        &self,
+        _: &herald_core::SnoozeKey,
+    ) -> Result<Option<Versioned<herald_core::Snoozed>>, StoreError> {
+        Err(refused("snoozed"))
+    }
+
+    async fn put_snoozed(
+        &self,
+        _: &herald_core::Snoozed,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        Err(refused("put_snoozed"))
+    }
 }
 
 impl crate::Decisions for Refusing {

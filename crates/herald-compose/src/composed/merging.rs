@@ -8,9 +8,9 @@ use herald_flows::{
     Admission, BranchSaid, Handing, MergeQueueRead, Stop, merge_apply, merge_branch, merge_queues,
     served,
 };
-use herald_ports::{Base, Keyring, Store, Timer};
+use herald_ports::{Keyring, Store, Timer};
 
-use super::{Composed, ServingOn, TIMEOUT_MS, Through};
+use super::{Composed, ServingOn, Through};
 use crate::counted::Counted;
 use crate::host::Host;
 
@@ -149,17 +149,6 @@ where
         };
         self.stepping(Admission::Once, self.started(), work, Some(&handing))
             .await
-    }
-
-    /// What makes a connection reaching one base alone, counted with the
-    /// run's other requests.
-    fn connecting(&self) -> impl Fn(Base<'_>) -> Result<Counted<H::Http>, String> + Sync + '_ {
-        let outbound = self.config.http.clone().timed(self.host.var(TIMEOUT_MS));
-        move |base: Base<'_>| {
-            self.host
-                .connect(base, &outbound)
-                .map(|http| self.counted(http))
-        }
     }
 
     /// The base branch of the merge queue `name`, read now, with the

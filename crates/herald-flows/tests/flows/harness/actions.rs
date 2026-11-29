@@ -1,7 +1,7 @@
 use herald_core::merging::{
     GestureKey, GestureRecord, HandedOff, LeftKey, LeftRecord, Stepped, TakenOut,
 };
-use herald_core::{Offer, OfferId, Reran, RerunRecord, RunKey};
+use herald_core::{Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey, Snoozed};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
 use super::{Failing, Fault, Refusing, broken};
@@ -103,6 +103,25 @@ impl Actions for Failing {
             _ => self.inner.put_offer(offer, expected).await,
         }
     }
+
+    async fn snoozed(&self, key: &SnoozeKey) -> Result<Option<Versioned<Snoozed>>, StoreError> {
+        if matches!(self.fault, Fault::ReadsActions | Fault::ReadsSnoozes) {
+            return Err(broken());
+        }
+        self.inner.snoozed(key).await
+    }
+
+    async fn put_snoozed(
+        &self,
+        snoozed: &Snoozed,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self.fault {
+            Fault::WritesActions | Fault::WritesSnoozes => Err(broken()),
+            Fault::ActionsConflict | Fault::SnoozesConflict => Ok(Written::Conflict),
+            _ => self.inner.put_snoozed(snoozed, expected).await,
+        }
+    }
 }
 
 impl Actions for Refusing {
@@ -146,6 +165,14 @@ impl Actions for Refusing {
     }
 
     async fn put_offer(&self, _: &Offer, _: Option<Version>) -> Result<Written, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn snoozed(&self, _: &SnoozeKey) -> Result<Option<Versioned<Snoozed>>, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn put_snoozed(&self, _: &Snoozed, _: Option<Version>) -> Result<Written, StoreError> {
         Err(self.0.clone())
     }
 }

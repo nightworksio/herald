@@ -1,11 +1,11 @@
-//! A route's `act` and `offer_lasts`, and `[people]`: the buttons a post
+//! A route's `act`, `confirm`, `snooze` and `offer_lasts`, and `[people]`: the buttons a post
 //! carries that act, and the people a press is tied to, every mistake named
-//! by key (ADR-0098).
+//! by key (ADR-0098, ADR-0105).
 
 use std::fmt::Write as _;
 
 use herald_config::{Config, MOST_PEOPLE, load};
-use herald_core::{DestinationName, OFFER_LASTS, Verb};
+use herald_core::{Act, Confirm, DestinationName, OFFER_LASTS, SNOOZE};
 use jiff::SignedDuration;
 
 const DESTINATIONS: &str = r#"
@@ -161,7 +161,10 @@ fn errors(store: &str, tables: &str) -> String {
 fn a_route_offers_the_buttons_it_names_for_a_week_or_as_long_as_it_says() {
     let config = loaded(&route("slack", "act = [\"review\"]"));
     let act = config.routes[0].route.delivery.act.clone().unwrap();
-    assert_eq!((act.verbs, act.lasts), (vec![Verb::Review], OFFER_LASTS));
+    assert_eq!(
+        (act.acts, act.lasts, act.confirm, act.snooze),
+        (vec![Act::Review], OFFER_LASTS, Confirm::SignIn, Vec::new())
+    );
     let config = loaded(&route("slack", "act = [\"review\"]\noffer_lasts = \"30d\""));
     let act = config.routes[0].route.delivery.act.clone().unwrap();
     assert_eq!(act.lasts, SignedDuration::from_hours(720));
@@ -250,8 +253,8 @@ fn a_route_s_buttons_are_refused_where_it_cannot_offer_them() {
             .delivery
             .act
             .as_ref()
-            .map(|act| act.verbs.clone()),
-        Some(vec![Verb::Review])
+            .map(|act| act.acts.clone()),
+        Some(vec![Act::Review])
     );
     assert_eq!(
         loaded(&route("discord", "act = [\"review\"]")).routes[0]
@@ -259,8 +262,8 @@ fn a_route_s_buttons_are_refused_where_it_cannot_offer_them() {
             .delivery
             .act
             .as_ref()
-            .map(|act| act.verbs.clone()),
-        Some(vec![Verb::Review])
+            .map(|act| act.acts.clone()),
+        Some(vec![Act::Review])
     );
     let said = errors("markers", &route("slack", "act = [\"review\"]"));
     assert!(
@@ -372,4 +375,123 @@ fn a_person_written_as_they_cannot_be_is_refused_by_key() {
             .contains(&format!("a config names at most {MOST_PEOPLE} people"))
     );
     assert_eq!(loaded(&named(MOST_PEOPLE)).people.0.len(), MOST_PEOPLE);
+}
+
+fn acting(tables: &str) -> herald_core::Acting {
+    loaded(tables).routes[0].route.delivery.act.clone().unwrap()
+}
+
+#[test]
+fn a_route_that_signs_in_confirms_as_it_says_and_snoozes_a_day_or_a_week_where_unset() {
+    let act = acting(&route(
+        "discord",
+        "act = [\"snooze\", \"rerun\", \"review\"]",
+    ));
+    assert_eq!(act.acts, [Act::Rerun, Act::Snooze, Act::Review]);
+    assert_eq!(act.confirm, Confirm::SignIn);
+    assert_eq!(act.snooze, SNOOZE);
+    assert!(act.signs_in());
+    for (written, confirm) in [
+        ("sign-in", Confirm::SignIn),
+        ("answer", Confirm::Answer),
+        ("none", Confirm::None),
+    ] {
+        let extra = format!("act = [\"rerun\"]\nconfirm = \"{written}\"");
+        let act = acting(&route("discord", &extra));
+        assert_eq!((act.confirm, act.snooze), (confirm, Vec::new()));
+    }
+    let act = acting(&route(
+        "slack",
+        "act = [\"snooze\"]\nsnooze = [\"1h\", \"3d\", \"30d\"]",
+    ));
+    assert_eq!(
+        act.snooze,
+        [
+            SignedDuration::from_hours(1),
+            SignedDuration::from_hours(72),
+            SignedDuration::from_hours(720)
+        ]
+    );
+    assert!(!acting(&route("slack", "act = [\"review\"]")).signs_in());
+}
+
+#[test]
+fn a_confirm_or_a_snooze_the_route_cannot_use_is_named() {
+    for (destination, extra, key, why) in [
+        (
+            "slack",
+            "act = [\"rerun\"]\nconfirm = \"answer\"",
+            "routes[0].confirm",
+            "a slack destination opens its own confirm dialog; drop confirm",
+        ),
+        (
+            "discord",
+            "act = [\"review\"]\nconfirm = \"none\"",
+            "routes[0].confirm",
+            "the route offers no button that is confirmed; drop it, or give act a button but review",
+        ),
+        (
+            "discord",
+            "confirm = \"none\"",
+            "routes[0].confirm",
+            "the route offers no button that acts; drop it, or give act",
+        ),
+        (
+            "discord",
+            "snooze = [\"1d\"]",
+            "routes[0].snooze",
+            "the route offers no button that acts; drop it, or give act",
+        ),
+        (
+            "discord",
+            "act = [\"rerun\"]\nsnooze = [\"1d\"]",
+            "routes[0].snooze",
+            "the route offers no snooze; drop it, or give act \"snooze\"",
+        ),
+        (
+            "discord",
+            "act = [\"snooze\"]\nsnooze = []",
+            "routes[0].snooze",
+            "a snooze offers 1 to 3 lengths",
+        ),
+        (
+            "discord",
+            "act = [\"snooze\"]\nsnooze = [\"1d\", \"2d\", \"3d\", \"4d\"]",
+            "routes[0].snooze",
+            "a snooze offers 1 to 3 lengths",
+        ),
+        (
+            "discord",
+            "act = [\"snooze\"]\nsnooze = [\"1d\", \"24h\"]",
+            "routes[0].snooze",
+            "each length is named once",
+        ),
+        (
+            "discord",
+            "act = [\"snooze\"]\nsnooze = [\"90m\"]",
+            "routes[0].snooze",
+            "a snooze lasts whole hours from 1h to 30d",
+        ),
+        (
+            "discord",
+            "act = [\"snooze\"]\nsnooze = [\"30m\"]",
+            "routes[0].snooze",
+            "a snooze lasts whole hours from 1h to 30d",
+        ),
+        (
+            "discord",
+            "act = [\"snooze\"]\nsnooze = [\"31d\"]",
+            "routes[0].snooze",
+            "a snooze lasts whole hours from 1h to 30d",
+        ),
+        (
+            "teams",
+            "act = [\"rerun\"]",
+            "routes[0].act",
+            "a teams destination answers a press with no button, so a press that signs in at the forge cannot be finished; offer review alone",
+        ),
+    ] {
+        let said = errors("sqlite", &route(destination, extra));
+        assert!(said.contains(key) && said.contains(why), "{extra}: {said}");
+    }
 }

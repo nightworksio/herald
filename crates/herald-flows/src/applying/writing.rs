@@ -249,6 +249,38 @@ pub(crate) async fn held_apart<S: Store, C: Clock, G: Signer, H: Http>(
     Ok((writing, read.map(|(read, _)| read)))
 }
 
+/// The source `name`, `source`, read through `api`, made ready to re-run
+/// for a press by `operator`, signed in already: its write credential read
+/// through `secrets` and held apart from the one it reads with, and a
+/// connection `connect` makes to its API for the call. No request carries
+/// the write credential.
+///
+/// # Errors
+///
+/// Where it names no write credential or sign-in, a credential cannot be
+/// read or is the read one, or an installation a source reads through
+/// cannot be found, saying why.
+pub(super) async fn pressed<'a, S: Store, C: Clock, G: Signer, H: Http>(
+    flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
+    (secrets, connect): (&dyn DynSecrets, crate::pressing::Connect<'_, H>),
+    (name, source, api): (&SourceName, &Source, &'a H),
+    operator: &str,
+) -> Result<Signed<'a, H>, String> {
+    let write = source.write().ok_or(UNWRITTEN)?;
+    let (write, read) = held_apart(flow, secrets, (name, source, write)).await?;
+    let rerunner = source.rerunner(read)?;
+    let least = rerunner.signing()?.least;
+    let written = connect(Base::At(rerunner.api()))?;
+    Ok(Signed {
+        rerunner,
+        api,
+        written,
+        write,
+        operator: operator.to_owned(),
+        least,
+    })
+}
+
 /// The source `name`, `source`, read through `api`, made ready to re-run as
 /// `applying` reaches: its operator signed in, beside the guard revoking
 /// their token, given wherever a token arrived, whatever came after. No

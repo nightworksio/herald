@@ -267,6 +267,7 @@ impl World {
             webhooks: &webhooks,
             admission: herald_flows::Admission::Once,
             merging: None,
+            pressing: None,
         };
         let limits = Limits {
             jobs,

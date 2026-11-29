@@ -584,6 +584,7 @@ fn a_rerun_plan_names_its_check_evidence_and_call_and_links_the_pull_request_and
             ("check", AttributeType::Text, true),
             ("flips", AttributeType::Number, true),
             ("head", AttributeType::Text, true),
+            ("job_id", AttributeType::Text, false),
             ("number", AttributeType::Number, true),
             ("reason", AttributeType::Text, false),
             ("repository", AttributeType::Text, true),

@@ -3,10 +3,11 @@
 //! request, one record per gesture in another, and of the last time each
 //! pull request left herald's own queue, one record per pull request in a
 //! third (ADR-0087), and of each offer a post's button names, one record
-//! per offer in a fourth (ADR-0098).
+//! per offer in a fourth, and of each snooze a press made, one record per
+//! rule and pull request in a fifth (ADR-0098).
 
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{Offer, OfferId, RerunRecord, RunKey};
+use herald_core::{Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
 use super::RecordStore;
@@ -69,6 +70,19 @@ impl<R: RecordBackend> Actions for RecordStore<R> {
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
         self.compare_and_set(&paths::offer(&offer.id), offer, expected)
+            .await
+    }
+
+    async fn snoozed(&self, key: &SnoozeKey) -> Result<Option<Versioned<Snoozed>>, StoreError> {
+        self.record(&paths::snoozed(key)).await
+    }
+
+    async fn put_snoozed(
+        &self,
+        snoozed: &Snoozed,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.compare_and_set(&paths::snoozed(&snoozed.key), snoozed, expected)
             .await
     }
 }

@@ -1,8 +1,9 @@
 use herald_core::merging::{GestureKey, GestureRecord, HandOff, HandedOff, LeftKey, LeftRecord};
-use herald_core::{Dequeued, Left};
 use herald_core::{
-    DestinationName, OFFER_BYTES, Offer, OfferId, Reran, RerunRecord, RunKey, Target, Verb,
+    Confirm, DestinationName, OFFER_BYTES, Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey,
+    Snoozed, Target, Verb,
 };
+use herald_core::{Dequeued, Left};
 use herald_ports::{Actions, StoreError, Written};
 
 use super::{Checks, NOON};
@@ -222,8 +223,14 @@ pub(super) fn offered(byte: u8, message: &str) -> Offer {
             number: 7,
             head: Some("abc".to_owned()),
             page: "https://github.com/o/r/pull/7/files".to_owned(),
+            source: None,
+            rule: None,
+            job: None,
         },
         expires: NOON,
+        confirm: Confirm::SignIn,
+        snoozes: None,
+        signing: std::collections::BTreeMap::new(),
         pressed: None,
     }
 }
@@ -266,6 +273,57 @@ pub(super) async fn offers<S: Actions>(store: &S, checks: &mut Checks) -> Result
     checks.ensure(
         store.offer(&offered(2, "1").id).await?.is_none(),
         "one offer was read for another id",
+    );
+    Ok(())
+}
+
+/// The snooze of the rule `stale`'s nudges of `o/r#number`.
+pub(super) fn snoozing(number: u64) -> SnoozeKey {
+    SnoozeKey {
+        rule: "stale".to_owned(),
+        host: "github.com".to_owned(),
+        repository: "o/r".to_owned(),
+        number,
+    }
+}
+
+/// Whether each snooze is kept by its rule and pull request and written
+/// with compare-and-set.
+pub(super) async fn snoozes<S: Actions>(store: &S, checks: &mut Checks) -> Result<(), StoreError> {
+    let snoozed = Snoozed {
+        key: snoozing(7),
+        until: NOON,
+        by: "octocat".to_owned(),
+    };
+    checks.ensure(
+        store.snoozed(&snoozed.key).await?.is_none(),
+        "a new store holds a snooze",
+    );
+    let version = checks.written(store.put_snoozed(&snoozed, None).await?);
+    checks.ensure(
+        store.put_snoozed(&snoozed, None).await? == Written::Conflict,
+        "a snooze was written as new over one that exists",
+    );
+    let later = Snoozed {
+        by: "hubot".to_owned(),
+        ..snoozed.clone()
+    };
+    let next = checks.written(store.put_snoozed(&later, Some(version)).await?);
+    checks.ensure(
+        store.put_snoozed(&snoozed, Some(version)).await? == Written::Conflict,
+        "a snooze was written over a stale version",
+    );
+    checks.ensure(
+        store
+            .snoozed(&later.key)
+            .await?
+            .map(|read| (read.value, read.version))
+            == Some((later, next)),
+        "a snooze did not read back as last written",
+    );
+    checks.ensure(
+        store.snoozed(&snoozing(8)).await?.is_none(),
+        "the snooze of one pull request was read for another",
     );
     Ok(())
 }

@@ -193,6 +193,26 @@
     "store"
   ],
   "$defs": {
+    "Act": {
+      "description": "What a route's `act` names: the buttons of one kind its posts carry.",
+      "oneOf": [
+        {
+          "description": "Re-run, on a re-run plan's post.",
+          "type": "string",
+          "const": "rerun"
+        },
+        {
+          "description": "A Snooze for each length the route lists, on a nudge's post.",
+          "type": "string",
+          "const": "snooze"
+        },
+        {
+          "description": "Review, on a pull request's post.",
+          "type": "string",
+          "const": "review"
+        }
+      ]
+    },
     "Action": {
       "description": "What a peer may be granted to do with a resource of this herald.",
       "oneOf": [
@@ -221,10 +241,10 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Verb"
+            "$ref": "#/$defs/Act"
           }
         },
         "actor": {
@@ -237,6 +257,10 @@
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
+        },
+        "confirm": {
+          "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+          "$ref": "#/$defs/Confirm"
         },
         "content_warning": {
           "description": "The content warning each Note is shown behind.",
@@ -315,6 +339,13 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "snooze": {
+          "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Duration"
+          }
         },
         "sources": {
           "description": "The sources it takes events from.",
@@ -780,10 +811,10 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Verb"
+                "$ref": "#/$defs/Act"
               }
             },
             "area_paths": {
@@ -800,6 +831,10 @@
             "channel": {
               "description": "The channel's id. A bot needs one; a webhook posts where it was made.",
               "type": "string"
+            },
+            "confirm": {
+              "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+              "$ref": "#/$defs/Confirm"
             },
             "crosspost": {
               "description": "Whether to crosspost each announcement.",
@@ -875,6 +910,13 @@
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
             },
+            "snooze": {
+              "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Duration"
+              }
+            },
             "subscribe": {
               "description": "The opt-in role members subscribe to, where the route offers one.",
               "$ref": "#/$defs/DiscordSubscribe"
@@ -945,10 +987,10 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Verb"
+                "$ref": "#/$defs/Act"
               }
             },
             "area_paths": {
@@ -961,6 +1003,10 @@
               "examples": [
                 "09:00"
               ]
+            },
+            "confirm": {
+              "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+              "$ref": "#/$defs/Confirm"
             },
             "content_warning": {
               "description": "The content warning each status is shown behind.",
@@ -1051,6 +1097,13 @@
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
             },
+            "snooze": {
+              "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Duration"
+              }
+            },
             "template": {
               "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
@@ -1121,10 +1174,10 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Verb"
+                "$ref": "#/$defs/Act"
               }
             },
             "area_paths": {
@@ -1137,6 +1190,10 @@
               "examples": [
                 "09:00"
               ]
+            },
+            "confirm": {
+              "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+              "$ref": "#/$defs/Confirm"
             },
             "crosspost": {
               "description": "Whether to crosspost each announcement.",
@@ -1214,6 +1271,13 @@
                 "!abcdefg:matrix.org"
               ]
             },
+            "snooze": {
+              "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Duration"
+              }
+            },
             "template": {
               "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
@@ -1274,10 +1338,10 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Verb"
+                "$ref": "#/$defs/Act"
               }
             },
             "area_paths": {
@@ -1294,6 +1358,10 @@
             "channel": {
               "description": "The channel's id, such as `C0123456789`, which the bot has joined. A\nbot needs one; a webhook posts where it was made.",
               "type": "string"
+            },
+            "confirm": {
+              "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+              "$ref": "#/$defs/Confirm"
             },
             "crosspost": {
               "description": "Whether to crosspost each announcement.",
@@ -1364,6 +1432,13 @@
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
             },
+            "snooze": {
+              "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Duration"
+              }
+            },
             "subscribe": {
               "description": "How the route offers subscribing, where it mentions its subscribers.",
               "$ref": "#/$defs/Subscribe"
@@ -1427,10 +1502,10 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Verb"
+                "$ref": "#/$defs/Act"
               }
             },
             "area_paths": {
@@ -1443,6 +1518,10 @@
               "examples": [
                 "09:00"
               ]
+            },
+            "confirm": {
+              "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+              "$ref": "#/$defs/Confirm"
             },
             "conversation": {
               "description": "The id of the channel or chat the bot posts to, such as\n`19:…@thread.tacv2`, where its app is installed. A bot needs one; a\nwebhook posts where its workflow names.",
@@ -1517,6 +1596,13 @@
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
             },
+            "snooze": {
+              "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Duration"
+              }
+            },
             "subscribe": {
               "description": "How the bot's route offers subscribing, where it mentions its\nsubscribers: each member subscribed is mentioned by their Microsoft\nEntra object id.",
               "$ref": "#/$defs/Subscribe"
@@ -1584,10 +1670,10 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Verb"
+                "$ref": "#/$defs/Act"
               }
             },
             "area_paths": {
@@ -1608,6 +1694,10 @@
             "cc": {
               "description": "The addresses written in each message's `Cc` field.",
               "$ref": "#/$defs/Addresses"
+            },
+            "confirm": {
+              "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+              "$ref": "#/$defs/Confirm"
             },
             "crosspost": {
               "description": "Whether to crosspost each announcement.",
@@ -1682,6 +1772,13 @@
               "description": "Whether each recipient is sent a message of its own, naming it\nalone; one message goes to them all where unset.",
               "type": "boolean"
             },
+            "snooze": {
+              "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Duration"
+              }
+            },
             "template": {
               "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
@@ -1745,10 +1842,10 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Verb"
+                "$ref": "#/$defs/Act"
               }
             },
             "actor": {
@@ -1768,6 +1865,10 @@
               "examples": [
                 "09:00"
               ]
+            },
+            "confirm": {
+              "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+              "$ref": "#/$defs/Confirm"
             },
             "content_warning": {
               "description": "The content warning each Note is shown behind.",
@@ -1846,6 +1947,13 @@
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
             },
+            "snooze": {
+              "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Duration"
+              }
+            },
             "template": {
               "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
               "type": "string",
@@ -1911,10 +2019,10 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Verb"
+                "$ref": "#/$defs/Act"
               }
             },
             "area_paths": {
@@ -1927,6 +2035,10 @@
               "examples": [
                 "09:00"
               ]
+            },
+            "confirm": {
+              "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+              "$ref": "#/$defs/Confirm"
             },
             "crosspost": {
               "description": "Whether to crosspost each announcement.",
@@ -1996,6 +2108,13 @@
             "private": {
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
+            },
+            "snooze": {
+              "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Duration"
+              }
             },
             "template": {
               "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
@@ -2056,10 +2175,10 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Verb"
+                "$ref": "#/$defs/Act"
               }
             },
             "area_paths": {
@@ -2072,6 +2191,10 @@
               "examples": [
                 "09:00"
               ]
+            },
+            "confirm": {
+              "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+              "$ref": "#/$defs/Confirm"
             },
             "crosspost": {
               "description": "Whether to crosspost each announcement.",
@@ -2141,6 +2264,13 @@
             "private": {
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
+            },
+            "snooze": {
+              "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Duration"
+              }
             },
             "template": {
               "description": "The template it renders with: one of `[templates]`, or\n`herald:<kind>`, the template herald ships for each kind, such as\n`herald:release`; none on a route to a herald feed or push, which\ncarries each event as an envelope.",
@@ -2391,6 +2521,26 @@
           "description": "GitHub gave up on it.",
           "type": "string",
           "const": "stale"
+        }
+      ]
+    },
+    "Confirm": {
+      "description": "How a press is confirmed where the platform has no confirm dialog\n(ADR-0105).",
+      "oneOf": [
+        {
+          "description": "The sign-in answer names what will happen, and its Done press\nconfirms.",
+          "type": "string",
+          "const": "sign-in"
+        },
+        {
+          "description": "A Confirm answer, with its own button, comes before the sign-in.",
+          "type": "string",
+          "const": "answer"
+        },
+        {
+          "description": "The sign-in answer gives the code and the forge's page alone.",
+          "type": "string",
+          "const": "none"
         }
       ]
     },
@@ -3268,10 +3418,10 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Verb"
+            "$ref": "#/$defs/Act"
           }
         },
         "area_paths": {
@@ -3281,6 +3431,10 @@
         "channel": {
           "description": "The channel's id. A bot needs one; a webhook posts where it was made.",
           "type": "string"
+        },
+        "confirm": {
+          "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+          "$ref": "#/$defs/Confirm"
         },
         "crosspost": {
           "description": "Whether to crosspost each announcement.",
@@ -3356,6 +3510,13 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "snooze": {
+          "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Duration"
+          }
         },
         "sources": {
           "description": "The sources it takes events from.",
@@ -3529,10 +3690,10 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Verb"
+            "$ref": "#/$defs/Act"
           }
         },
         "area_paths": {
@@ -3546,6 +3707,10 @@
         "cc": {
           "description": "The addresses written in each message's `Cc` field.",
           "$ref": "#/$defs/Addresses"
+        },
+        "confirm": {
+          "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+          "$ref": "#/$defs/Confirm"
         },
         "crosspost": {
           "description": "Whether to crosspost each announcement.",
@@ -3620,6 +3785,13 @@
         "separately": {
           "description": "Whether each recipient is sent a message of its own, naming it\nalone; one message goes to them all where unset.",
           "type": "boolean"
+        },
+        "snooze": {
+          "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Duration"
+          }
         },
         "sources": {
           "description": "The sources it takes events from.",
@@ -4171,15 +4343,19 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Verb"
+            "$ref": "#/$defs/Act"
           }
         },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
+        },
+        "confirm": {
+          "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+          "$ref": "#/$defs/Confirm"
         },
         "crosspost": {
           "description": "Whether to crosspost each announcement.",
@@ -4250,6 +4426,13 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "snooze": {
+          "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Duration"
+          }
         },
         "sources": {
           "description": "The sources it takes events from.",
@@ -4313,15 +4496,19 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Verb"
+            "$ref": "#/$defs/Act"
           }
         },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
+        },
+        "confirm": {
+          "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+          "$ref": "#/$defs/Confirm"
         },
         "crosspost": {
           "description": "Whether to crosspost each announcement.",
@@ -4392,6 +4579,13 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "snooze": {
+          "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Duration"
+          }
         },
         "sources": {
           "description": "The sources it takes events from.",
@@ -4819,15 +5013,19 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Verb"
+            "$ref": "#/$defs/Act"
           }
         },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
+        },
+        "confirm": {
+          "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+          "$ref": "#/$defs/Confirm"
         },
         "content_warning": {
           "description": "The content warning each status is shown behind.",
@@ -4918,6 +5116,13 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "snooze": {
+          "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Duration"
+          }
         },
         "sources": {
           "description": "The sources it takes events from.",
@@ -5168,15 +5373,19 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Verb"
+            "$ref": "#/$defs/Act"
           }
         },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
+        },
+        "confirm": {
+          "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+          "$ref": "#/$defs/Confirm"
         },
         "crosspost": {
           "description": "Whether to crosspost each announcement.",
@@ -5254,6 +5463,13 @@
           "examples": [
             "!abcdefg:matrix.org"
           ]
+        },
+        "snooze": {
+          "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Duration"
+          }
         },
         "sources": {
           "description": "The sources it takes events from.",
@@ -7487,10 +7703,10 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Verb"
+            "$ref": "#/$defs/Act"
           }
         },
         "area_paths": {
@@ -7500,6 +7716,10 @@
         "channel": {
           "description": "The channel's id, such as `C0123456789`, which the bot has joined. A\nbot needs one; a webhook posts where it was made.",
           "type": "string"
+        },
+        "confirm": {
+          "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+          "$ref": "#/$defs/Confirm"
         },
         "crosspost": {
           "description": "Whether to crosspost each announcement.",
@@ -7570,6 +7790,13 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "snooze": {
+          "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Duration"
+          }
         },
         "sources": {
           "description": "The sources it takes events from.",
@@ -10628,15 +10855,19 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page. The destination must take\npresses and name its workspace, the store must keep records, and\neach presser must be named in `[people]` (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, `rerun` re-runs a re-run\nplan's job, and `snooze` snoozes a nudge's pull request. The\ndestination must take presses and name its workspace, the store\nmust keep records, and each presser must be named in `[people]`;\nevery press but review signs in at the forge (ADR-0098).",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Verb"
+            "$ref": "#/$defs/Act"
           }
         },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
+        },
+        "confirm": {
+          "description": "How a press is confirmed on Discord and Microsoft Teams, which have\nno confirm dialog: \"sign-in\" where absent, the sign-in answer naming\nwhat will happen and its Done press confirming; \"answer\", a Confirm\nanswer before the sign-in; \"none\", the sign-in answer giving the\ncode alone. Slack opens its own confirm dialog (ADR-0105).",
+          "$ref": "#/$defs/Confirm"
         },
         "conversation": {
           "description": "The id of the channel or chat the bot posts to, such as\n`19:…@thread.tacv2`, where its app is installed. A bot needs one; a\nwebhook posts where its workflow names.",
@@ -10711,6 +10942,13 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "snooze": {
+          "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Duration"
+          }
         },
         "sources": {
           "description": "The sources it takes events from.",
@@ -11016,16 +11254,6 @@
           "description": "A Composer repository's `packages.json`, at `api`, as Private\nPackagist and Satis serve it.",
           "type": "string",
           "const": "composer"
-        }
-      ]
-    },
-    "Verb": {
-      "description": "What a button a route offers does.",
-      "oneOf": [
-        {
-          "description": "Opens the pull request's review page for the presser.",
-          "type": "string",
-          "const": "review"
         }
       ]
     },

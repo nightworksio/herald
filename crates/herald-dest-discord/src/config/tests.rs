@@ -499,6 +499,7 @@ fn press() -> Value {
     let offered = herald_core::Offered {
         verb: herald_core::Verb::Review,
         id: herald_core::OfferId::drawn([5; herald_core::OFFER_BYTES]),
+        snoozes: None,
     };
     json!({
         "id": "900",
