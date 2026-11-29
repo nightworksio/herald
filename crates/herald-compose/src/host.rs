@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use herald_kinds::{KvAt, SqlAt};
 use herald_ports::{
-    Base, Binding, Changed, Clock, DynInfer, Http, Kv, KvError, Outbound, Pair, Proxy, Scrubber,
-    Secrets, Signer, Sql, SqlError, Stamped, Statement, Verifier, Versionstamp,
+    Base, Binding, Changed, Clock, DynInfer, Heard, Http, Kv, KvError, Outbound, Pair, Proxy,
+    Scrubber, Secrets, Signer, Sql, SqlError, Stamped, Statement, Verifier, Versionstamp,
 };
 
 /// What a platform gives herald: its ports, its variables, and the
@@ -73,6 +73,14 @@ pub trait Host: Sync {
     /// herald's composition; herald composed on it keeps its own where it
     /// keeps none (ADR-0089).
     fn scrubber(&self) -> Option<Scrubber> {
+        None
+    }
+
+    /// What hears what its runs do for the log's `debug` lines, where it
+    /// keeps one beside herald's composition and hears each request its
+    /// own connections send; herald composed on it hears them itself where
+    /// it keeps none (ADR-0089).
+    fn heard(&self) -> Option<Heard> {
         None
     }
 

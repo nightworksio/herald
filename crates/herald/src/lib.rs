@@ -177,7 +177,6 @@ async fn stopping(
         Err(code) => return code,
     };
     let (within, scrubber, hidden) = guarded(&config, vars, connect);
-    let connect = &within;
     let json = doctored.is_some_and(|asked| asked.format == doctoring::Format::Json);
     masked(&hidden, vars, if json { &mut *err } else { &mut *out });
     let out = &mut Scrubbing::new(out, scrubber.clone());
@@ -194,6 +193,8 @@ async fn stopping(
             return MISTAKEN;
         }
     };
+    let within = within.hearing(log.heard().clone());
+    let connect = &within;
     let run = match answered(reading, &config, &cli.config, vars, connect, out, err).await {
         ControlFlow::Continue(run) => run,
         ControlFlow::Break(code) => return code,
@@ -204,7 +205,9 @@ async fn stopping(
         if let Some(layer) = doctoring::warning(&run, vars) {
             warned(&doctoring::gaps(&config, layer, vars).await, vars, out);
         }
-        Box::pin(ran(run, config, vars, connect, out, stop)).await
+        let done = Box::pin(ran(run, config, vars, connect, out, stop)).await;
+        out.ended();
+        done
     };
     let code = ended(done, &mut Logged::new(err, &log));
     let _ = out.flush();

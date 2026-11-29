@@ -100,11 +100,27 @@ impl<'a> Logged<'a> {
         Self { out, log }
     }
 
-    /// `told`, as the log writes it.
+    /// `told`, as the log writes it, after each `debug` line of what was
+    /// heard since the last.
     pub(crate) fn told(&mut self, told: &Told) {
         if let Some(crowded) = self.log.crowded() {
             self.told(&crowded);
         }
+        for noted in self.log.noted() {
+            self.write(&noted);
+        }
+        self.write(told);
+    }
+
+    /// What was heard since the last line, and what the store did, as the
+    /// log writes it once a run is done (ADR-0089).
+    pub(crate) fn ended(&mut self) {
+        for noted in self.log.noted().iter().chain(&self.log.stored()) {
+            self.write(noted);
+        }
+    }
+
+    fn write(&mut self, told: &Told) {
         if let Some(line) = self.log.written(told) {
             match self.log.format() {
                 LogFormat::Text => say(self.out, &line),

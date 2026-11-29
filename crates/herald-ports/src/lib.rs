@@ -10,6 +10,7 @@ mod credential;
 mod crypto;
 mod dyn_store;
 mod erased;
+mod heard;
 mod http;
 mod infer;
 mod keyring;
@@ -34,6 +35,7 @@ pub use erased::{
     Boxed, DynHttp, DynKv, DynMarkers, DynSecrets, DynSigner, DynSql, DynTimer, DynVerifier,
     Erased, Owned,
 };
+pub use heard::{Heard, Noted, Passed, Requested, Stored, Touched};
 pub use herald_core::Algorithm;
 pub use http::{Base, Http, HttpError, Method, Request, Response, USER_AGENT, WithBody};
 pub use infer::{Binding, DynInfer, Infer, InferError, Inference};

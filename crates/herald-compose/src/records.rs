@@ -7,8 +7,8 @@ use herald_core::Attempts;
 use herald_flows::{Connected, unserved};
 use herald_kinds::{KvAt, Local, Opened, Opening, SqlAt};
 use herald_ports::{
-    Base, Clock, DynHttp, DynKv, DynSecrets, DynSql, DynStore, Erased, Http, Keyring, Outbound,
-    Owned, RecordOptions, Scrubber, Secret, SecretError, Secrets, Signer, Store,
+    Base, Clock, DynHttp, DynKv, DynSecrets, DynSql, DynStore, Erased, Heard, Http, Keyring,
+    Outbound, Owned, RecordOptions, Scrubber, Secret, SecretError, Secrets, Signer, Store,
 };
 
 use crate::counted::Counted;
@@ -64,6 +64,7 @@ pub struct Opener<H> {
     outbound: Outbound,
     made: Arc<AtomicUsize>,
     secrets: Read<H>,
+    heard: Heard,
 }
 
 /// A host's secrets, each one read known to `scrubber`.
@@ -103,7 +104,15 @@ impl<H: Host> Opener<H> {
             host,
             outbound,
             made,
+            heard: Heard::DEAF,
         }
+    }
+
+    /// The same, each request its stores' connections send heard by
+    /// `heard` (ADR-0089).
+    #[must_use]
+    pub fn hearing(self, heard: Heard) -> Self {
+        Self { heard, ..self }
     }
 }
 
@@ -117,11 +126,10 @@ where
 {
     fn connect(&self, base: &str) -> Result<Owned<dyn DynHttp + Send>, String> {
         let http = self.host.connect(Base::At(base), &self.outbound)?;
-        Ok(Owned::new(Box::new(Counted::scrubbed(
-            http,
-            Arc::clone(&self.made),
-            self.secrets.scrubber.clone(),
-        ))))
+        Ok(Owned::new(Box::new(
+            Counted::scrubbed(http, Arc::clone(&self.made), self.secrets.scrubber.clone())
+                .hearing(self.heard.clone()),
+        )))
     }
 
     fn var(&self, name: &str) -> Option<&str> {
@@ -156,7 +164,8 @@ where
 }
 
 /// The store `store` names, opened through `opening`, where it is one of
-/// the kinds in `stores`, trying a write that lost a race `attempts` times.
+/// the kinds in `stores`, trying a write that lost a race `attempts` times
+/// and each read and write of its records heard by `heard`.
 ///
 /// # Errors
 ///
@@ -164,7 +173,7 @@ where
 pub async fn reached<'o>(
     opening: Arc<dyn Opening + 'o>,
     store: &ConfiguredStore,
-    attempts: Attempts,
+    (attempts, heard): (Attempts, &Heard),
     stores: &[&str],
 ) -> Result<OpenedRecords<'o>, String> {
     if !stores.contains(&store.kind()) {
@@ -178,8 +187,11 @@ pub async fn reached<'o>(
         ),
         None => None,
     };
-    store
-        .open(opening, RecordOptions { seal, attempts })
-        .await
-        .map(OpenedRecords::new)
+    heard.keeping(store.kind());
+    let options = RecordOptions {
+        seal,
+        attempts,
+        heard: heard.clone(),
+    };
+    store.open(opening, options).await.map(OpenedRecords::new)
 }

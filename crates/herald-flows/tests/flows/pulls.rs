@@ -287,6 +287,7 @@ fn a_first_pull_is_quiet_and_a_later_one_announces_what_is_new() {
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
+            remembers: 2,
         }
     );
     assert_eq!(first.asked(), [FEED]);

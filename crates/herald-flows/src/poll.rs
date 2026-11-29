@@ -44,6 +44,9 @@ pub enum Sweep {
         announced: Vec<Fresh>,
         /// What became of the source's cursor.
         cursor: Remembered,
+        /// How many events the source's cursor remembers seeing, once
+        /// polled.
+        remembers: usize,
     },
     /// An owner source was listed, or its listing was unchanged (ADR-0029).
     Listed {
@@ -322,11 +325,16 @@ async fn sweep<S: Store, C: Clock, G: Signer, H: Http>(
         }
         None => Remembered::Kept,
     };
+    let remembers = match (&cursor, &found.advanced) {
+        (Remembered::Advanced, Some(advanced)) => advanced.seen.len(),
+        _ => record.as_ref().map_or(0, |record| record.value.seen.len()),
+    };
     let polled = Sweep::Polled {
         first: record.is_none(),
         found: found.count,
         announced: found.announced,
         cursor,
+        remembers,
     };
     Ok(once(polled).chain(found.withdrawn).collect())
 }

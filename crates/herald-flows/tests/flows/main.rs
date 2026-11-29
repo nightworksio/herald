@@ -66,6 +66,8 @@ mod orphans;
 #[cfg(test)]
 mod owner;
 #[cfg(test)]
+mod passed;
+#[cfg(test)]
 mod poll;
 #[cfg(test)]
 mod preview;

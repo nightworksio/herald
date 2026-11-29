@@ -23,7 +23,10 @@ fn a_first_listing_s_members_remember_their_tags_unread_and_a_member_that_joins_
     ]);
     assert_eq!(
         polled(&config, &store, &first_round, NOON),
-        [listed(1, &["herald"], &[]), member("herald", first(0))]
+        [
+            listed(1, &["herald"], &[]),
+            member("herald", first_remembering(0, 1))
+        ]
     );
     let tagged_before = json!({"committer": {"date": NOON.to_string()}}).to_string();
     let joined = NOON + SignedDuration::from_hours(1);
@@ -63,6 +66,7 @@ fn a_first_listing_s_members_remember_their_tags_unread_and_a_member_that_joins_
                     found: 0,
                     announced: Vec::new(),
                     cursor: Remembered::Advanced,
+                    remembers: 1,
                 }
             ),
             member("gate", first(1)),

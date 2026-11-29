@@ -171,7 +171,10 @@ fn a_user_s_repository_lists_its_owner_s_packages_and_remembers_what_is_past_its
             &versions,
         ),
     ]);
-    assert_eq!(polled(&config, &store, &script, NOON), [(None, first(1))]);
+    assert_eq!(
+        polled(&config, &store, &script, NOON),
+        [(None, first_remembering(1, 2))]
+    );
 }
 
 #[test]

@@ -5,7 +5,8 @@
 use std::sync::Arc;
 
 use herald_config::{Level, LogFormat};
-use herald_ports::{Clock, Scrubber};
+use herald_ports::{Clock, Heard, Scrubber};
+use jiff::Timestamp;
 
 /// The variable naming the least grave line the log writes, in place of
 /// the config's `[log] level`.
@@ -78,13 +79,34 @@ impl PartialEq<String> for Told {
 }
 
 /// How herald's log writes: the least grave line it writes, how it writes
-/// each, what scrubs each, and the clock a JSON line takes its time from.
+/// each, what scrubs each, the clock a JSON line takes its time from, and
+/// what hears what a run does for its `debug` lines.
 #[derive(Clone)]
 pub struct Log {
     level: Level,
     format: LogFormat,
     scrubber: Scrubber,
     clock: Arc<dyn Clock + Send>,
+    heard: Heard,
+}
+
+/// The log's clock, as what hears a run times each request by it.
+struct Timing(Arc<dyn Clock + Send>);
+
+impl Clock for Timing {
+    fn now(&self) -> Timestamp {
+        self.0.now()
+    }
+}
+
+/// What hears a run for a log writing lines from `level` on, timed by
+/// `clock`: one that hears nothing where the log writes no `debug` line.
+fn hearing(level: Level, clock: &Arc<dyn Clock + Send>) -> Heard {
+    if level == Level::Debug {
+        Heard::hearing(Timing(Arc::clone(clock)))
+    } else {
+        Heard::DEAF
+    }
 }
 
 impl std::fmt::Debug for Log {
@@ -93,6 +115,7 @@ impl std::fmt::Debug for Log {
             .field("level", &self.level)
             .field("format", &self.format)
             .field("scrubber", &self.scrubber)
+            .field("heard", &self.heard)
             .finish_non_exhaustive()
     }
 }
@@ -120,11 +143,14 @@ impl Log {
         let format = var(LOG_FORMAT)
             .map(|name| format(name).map_err(|takes| named(LOG_FORMAT, name, takes)))
             .transpose()?;
+        let level = level.unwrap_or(config.level);
+        let clock: Arc<dyn Clock + Send> = Arc::new(clock);
         Ok(Self {
-            level: level.unwrap_or(config.level),
+            level,
             format: format.unwrap_or(config.format),
             scrubber,
-            clock: Arc::new(clock),
+            heard: hearing(level, &clock),
+            clock,
         })
     }
 
@@ -137,26 +163,62 @@ impl Log {
         clock: impl Clock + Send + 'static,
     ) -> Self {
         let config = herald_config::Log::default();
+        let level = var(LOG_LEVEL)
+            .and_then(Level::named)
+            .unwrap_or(config.level);
+        let clock: Arc<dyn Clock + Send> = Arc::new(clock);
         Self {
-            level: var(LOG_LEVEL)
-                .and_then(Level::named)
-                .unwrap_or(config.level),
+            level,
             format: var(LOG_FORMAT)
                 .and_then(LogFormat::named)
                 .unwrap_or(config.format),
             scrubber: config.scrubber(),
-            clock: Arc::new(clock),
+            heard: hearing(level, &clock),
+            clock,
         }
     }
 
     /// The same log, `level` and `format` taking their places where given.
     #[must_use]
     pub fn flagged(self, level: Option<Level>, format: Option<LogFormat>) -> Self {
+        let level = level.unwrap_or(self.level);
         Self {
-            level: level.unwrap_or(self.level),
+            level,
             format: format.unwrap_or(self.format),
+            heard: hearing(level, &self.clock),
             ..self
         }
+    }
+
+    /// The same log, what a run does heard by `heard`, which the host
+    /// hears its own requests with (ADR-0089).
+    #[must_use]
+    pub fn hearing(self, heard: Heard) -> Self {
+        Self { heard, ..self }
+    }
+
+    /// What hears what a run does for its `debug` lines: one that hears
+    /// nothing where it writes none.
+    #[must_use]
+    pub const fn heard(&self) -> &Heard {
+        &self.heard
+    }
+
+    /// Each `debug` line of what was heard since it was last asked: each
+    /// request sent and each route that passed over an event of a public
+    /// repository, in the order heard.
+    #[must_use]
+    pub fn noted(&self) -> Vec<Told> {
+        self.heard.noted().iter().map(crate::told::noted).collect()
+    }
+
+    /// The `debug` line of what the store read and wrote since it was last
+    /// asked, by the kind of record; none where no store was opened.
+    #[must_use]
+    pub fn stored(&self) -> Option<Told> {
+        self.heard
+            .stored()
+            .map(|stored| crate::told::stored(&stored))
     }
 
     /// What scrubs each line.
@@ -194,12 +256,15 @@ impl Log {
         })
     }
 
-    /// Each of `told` the log writes, as it writes it.
+    /// Each of `told` the log writes, as it writes it: after what was
+    /// heard since it was last asked, and before what the store did.
     #[must_use]
     pub fn lines(&self, told: impl IntoIterator<Item = Told>) -> Vec<String> {
         self.crowded()
             .into_iter()
+            .chain(self.noted())
             .chain(told)
+            .chain(self.stored())
             .filter_map(|told| self.written(&told))
             .collect()
     }

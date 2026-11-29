@@ -135,6 +135,7 @@ fn a_first_poll_remembers_what_it_finds_and_a_later_one_announces_only_what_is_n
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
+            remembers: 2,
         }
     );
     assert_eq!(
@@ -156,11 +157,15 @@ fn a_first_poll_remembers_what_it_finds_and_a_later_one_announces_only_what_is_n
         found,
         announced,
         cursor: remembered,
+        remembers,
     } = swept(&config, &store, &Script::answering(&answers))
     else {
         panic!("the source was not polled");
     };
-    assert_eq!((first, found, remembered), (false, 3, Remembered::Advanced));
+    assert_eq!(
+        (first, found, remembered, remembers),
+        (false, 3, Remembered::Advanced, 3)
+    );
     assert_eq!(announced.len(), 1);
     assert_eq!(announced[0].event.version(), Some("v3"));
     assert_eq!(
@@ -358,6 +363,7 @@ fn a_registry_is_polled_as_a_forge_is_with_one_request() {
         found,
         announced,
         cursor: remembered,
+        ..
     } = swept(&config, &store, &Script::answering(&answers))
     else {
         panic!("the registry was not polled");

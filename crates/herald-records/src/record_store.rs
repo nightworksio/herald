@@ -11,9 +11,9 @@ use herald_core::{
     Schedule, SourceName, State, Subscription, Window,
 };
 use herald_ports::{
-    Admitted, Announcements, Cursors, Deliveries, Held, Inboxes, Keeper, Keyring, KnownKey, Ledger,
-    Notes, Outboxed, Pins, Positions, RecordOptions, Schedules, StoreError, Subscriptions, Tokens,
-    Version, Versioned, Waiting, Written,
+    Admitted, Announcements, Cursors, Deliveries, Heard, Held, Inboxes, Keeper, Keyring, KnownKey,
+    Ledger, Notes, Outboxed, Pins, Positions, RecordOptions, Schedules, StoreError, Subscriptions,
+    Tokens, Version, Versioned, Waiting, Written,
 };
 use jiff::Timestamp;
 use serde::de::DeserializeOwned;
@@ -59,11 +59,50 @@ struct Read {
 /// The `Store` kept in `R`, one record per path.
 #[derive(Debug, Clone)]
 pub struct RecordStore<R> {
-    records: R,
+    records: Tallied<R>,
     skipped: Arc<Mutex<BTreeSet<String>>>,
     keeps: BTreeSet<RecordKind>,
     seal: Option<Seal>,
     attempts: Attempts,
+}
+
+/// A backend whose every read, listing, write and removal is heard by the
+/// kind of record it is of (ADR-0089).
+#[derive(Debug, Clone)]
+struct Tallied<R> {
+    records: R,
+    heard: Heard,
+}
+
+impl<R: RecordBackend> RecordBackend for Tallied<R> {
+    fn one_at_a_time(&self) -> bool {
+        self.records.one_at_a_time()
+    }
+
+    async fn read(&self, path: &str) -> Result<Option<Blob>, StoreError> {
+        self.heard.read(paths::kind(path));
+        self.records.read(path).await
+    }
+
+    async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {
+        self.heard.read(paths::kind(directory));
+        self.records.list(directory).await
+    }
+
+    async fn write(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        replacing: Option<&str>,
+    ) -> Result<Wrote, StoreError> {
+        self.heard.wrote(paths::kind(path));
+        self.records.write(path, bytes, replacing).await
+    }
+
+    async fn remove(&self, path: &str, replacing: &str) -> Result<Wrote, StoreError> {
+        self.heard.wrote(paths::kind(path));
+        self.records.remove(path, replacing).await
+    }
 }
 
 fn opened(seal: Option<&Seal>, path: &str, bytes: Vec<u8>) -> Result<Vec<u8>, StoreError> {
@@ -93,7 +132,10 @@ impl<R: RecordBackend> RecordStore<R> {
     #[must_use]
     pub fn new(records: R) -> Self {
         Self {
-            records,
+            records: Tallied {
+                records,
+                heard: Heard::default(),
+            },
             skipped: Arc::default(),
             keeps: [
                 RecordKind::Subscriptions,
@@ -108,14 +150,14 @@ impl<R: RecordBackend> RecordStore<R> {
     }
 
     /// The store, keeping its records as `options` says: sealed with its
-    /// key where there is one, and trying a write that lost a race as many
-    /// times as it says.
+    /// key where there is one, trying a write that lost a race as many
+    /// times as it says, and each read and write heard by what it names.
     #[must_use]
     pub fn with(self, options: RecordOptions) -> Self {
-        Self {
-            attempts: options.attempts,
-            ..self.sealed(options.seal.map(Seal::new))
-        }
+        let mut store = self.sealed(options.seal.map(Seal::new));
+        store.attempts = options.attempts;
+        store.records.heard = options.heard;
+        store
     }
 
     /// The store, sealing every record it writes with `seal` where there is
@@ -157,7 +199,7 @@ impl<R: RecordBackend> RecordStore<R> {
     /// The backend it keeps its records in.
     #[must_use]
     pub fn records(&self) -> &R {
-        &self.records
+        &self.records.records
     }
 
     async fn read(&self, path: &str) -> Result<Option<Read>, StoreError> {

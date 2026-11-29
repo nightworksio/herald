@@ -866,7 +866,9 @@ pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
     let bound = visibility.and_then(|visibility| crate::poll::bounded(config, visibility));
     let reachable = reachable(connected, (within, bound.as_deref()), source);
     let zoned = zoning::zoned((config, connected, ports), (source, event), &reachable).await;
-    let taking = zoned.taking(reachable, within, (source, event));
+    let taking = zoned
+        .taking(reachable, within, (source, event))
+        .heard(&connected.heard, (source, event, seen));
     let now = ports.clock.now();
     let outcomes: Vec<Outcome> =
         stream::iter(taking.iter().map(|&((route, http), event)| async move {

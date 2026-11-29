@@ -2,7 +2,10 @@ use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 
 use herald_config::{Level, LogFormat};
-use herald_ports::{Scrubber, Secret};
+use herald_core::{FilterKey, RouteId, SourceName};
+use herald_ports::{
+    Http, HttpError, Method, Passed, Request, Response, Scrubber, Secret, SecretText,
+};
 use herald_testing::FakeClock;
 
 use super::*;
@@ -243,6 +246,96 @@ fn a_log_reads_as_its_level_format_and_scrubber_and_never_its_clock() {
         read.starts_with("Log { level: Info, format: Text, scrubber: "),
         "{read}"
     );
-    assert!(read.ends_with(", .. }"), "{read}");
+    assert!(read.ends_with(", heard: Heard(false), .. }"), "{read}");
     assert!(!read.contains("FakeClock"), "{read}");
+}
+
+/// A connection whose every request takes 7 ms of `clock`, answered with
+/// the status it holds, or with none.
+struct Taking(FakeClock, Option<u16>);
+
+impl Http for Taking {
+    fn send(&self, _: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+        self.0.advance(jiff::SignedDuration::from_millis(7));
+        std::future::ready(
+            self.1
+                .map(|status| Response {
+                    status,
+                    headers: Vec::new(),
+                    body: Vec::new(),
+                })
+                .ok_or(HttpError::TimedOut),
+        )
+    }
+}
+
+#[test]
+fn a_log_hears_a_run_only_where_it_writes_debug_lines() {
+    let debug = |name: &str| (name == LOG_LEVEL).then_some("debug");
+    let info = Log::unconfigured(|_| None, clock());
+    assert!(!info.heard().hears());
+    assert!(Log::unconfigured(debug, clock()).heard().hears());
+    assert!(
+        info.clone()
+            .flagged(Some(Level::Debug), None)
+            .heard()
+            .hears()
+    );
+    let flagged = Log::unconfigured(debug, clock()).flagged(Some(Level::Info), None);
+    assert!(!flagged.heard().hears());
+    for (level, hears) in [(Level::Debug, true), (Level::Info, false)] {
+        let configured = configured(level, LogFormat::Text);
+        let Ok(log) = Log::of(&configured, |_| None, scrubber(), clock()) else {
+            panic!("a log of {level:?}");
+        };
+        assert_eq!(log.heard().hears(), hears, "{level:?}");
+    }
+    let hearing = info.hearing(Log::unconfigured(debug, clock()).heard().clone());
+    assert!(hearing.heard().hears());
+    hearing.heard().wrote("ledger");
+    assert_eq!(hearing.lines([]), Vec::<String>::new());
+    assert_eq!(hearing.heard().stored(), None);
+}
+
+#[test]
+fn a_log_at_debug_writes_what_it_heard_before_its_lines_and_what_the_store_did_after() {
+    let clock = clock();
+    let log = Log::unconfigured(|name| (name == LOG_LEVEL).then_some("debug"), clock.clone());
+    let heard = log.heard();
+    heard.keeping("sqlite");
+    heard.wrote("ledger");
+    heard.read("cursors");
+    heard.passed(Passed {
+        source: SourceName::new("gate"),
+        event: "v1".to_owned(),
+        route: RouteId::new("r"),
+        by: FilterKey::Kinds,
+    });
+    let request = || Request::new(Method::Post, SecretText::plain("https://a.example/x?q"));
+    let sent = pollster::block_on(async {
+        (
+            heard
+                .sending(&Taking(clock.clone(), Some(204)), request())
+                .await
+                .is_ok(),
+            heard
+                .sending(&Taking(clock.clone(), None), request())
+                .await
+                .is_err(),
+        )
+    });
+    assert_eq!(sent, (true, true));
+    assert_eq!(
+        log.lines([Told::info("polled")]),
+        [
+            "gate v1: the route r passed it over by its kinds",
+            "POST a.example: 204 in 7 ms",
+            "POST a.example: no answer, after 7 ms",
+            "polled",
+            "store sqlite: cursors read 1, written 0; ledger read 0, written 1",
+        ]
+    );
+    assert_eq!(log.lines([]), ["store sqlite: no record read or written"]);
+    assert_eq!(log.noted(), Vec::<Told>::new());
+    assert_eq!(log.stored().map(|told| told.level), Some(Level::Debug));
 }

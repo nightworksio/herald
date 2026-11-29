@@ -161,11 +161,16 @@ fn member(path: &str, outcome: Sweep) -> (Option<String>, Sweep) {
 }
 
 fn first(found: usize) -> Sweep {
+    first_remembering(found, found)
+}
+
+fn first_remembering(found: usize, remembers: usize) -> Sweep {
     Sweep::Polled {
         first: true,
         found,
         announced: Vec::new(),
         cursor: Remembered::Advanced,
+        remembers,
     }
 }
 
@@ -283,13 +288,17 @@ fn a_member_found_later_announces_only_what_it_publishes_after_and_one_that_leav
             found: count,
             announced,
             cursor,
+            remembers,
         },
     ) = &swept[2]
     else {
         panic!("web was not polled: {swept:?}");
     };
     assert_eq!(path.as_deref(), Some("nightworksio/web"));
-    assert_eq!((*first, *count, cursor), (true, 2, &Remembered::Advanced));
+    assert_eq!(
+        (*first, *count, cursor, *remembers),
+        (true, 2, &Remembered::Advanced, 2)
+    );
     assert_eq!(announced.len(), 1);
     assert_eq!(announced[0].event.version(), Some("v2"));
     assert_eq!(swept.len(), 3);
@@ -469,6 +478,7 @@ fn a_store_that_fails_an_owner_s_records_stops_what_it_cannot_keep() {
                 cursor: Remembered::Failed(Stop::Store(
                     "another run moved the member's cursor first".to_owned()
                 )),
+                remembers: 0,
             }
         )
     );

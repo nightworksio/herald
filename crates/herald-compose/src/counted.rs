@@ -2,7 +2,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use herald_ports::{
-    Binding, DynInfer, Http, HttpError, Infer, InferError, Inference, Request, Response, Scrubber,
+    Binding, DynInfer, Heard, Http, HttpError, Infer, InferError, Inference, Request, Response,
+    Scrubber,
 };
 
 use crate::host::Host;
@@ -11,12 +12,14 @@ use crate::host::Host;
 /// every other connection herald makes, so a host's limit on outbound
 /// requests is kept, and makes each secret a request carries known to the
 /// scrubber herald's log and output share, a token minted at run time
-/// among them (ADR-0089).
+/// among them, each request heard where it is given what hears it
+/// (ADR-0089).
 #[derive(Debug, Clone)]
 pub struct Counted<H> {
     http: H,
     made: Arc<AtomicUsize>,
     scrubber: Option<Scrubber>,
+    heard: Heard,
 }
 
 impl<H> Counted<H> {
@@ -27,6 +30,7 @@ impl<H> Counted<H> {
             http,
             made,
             scrubber: None,
+            heard: Heard::DEAF,
         }
     }
 
@@ -38,7 +42,14 @@ impl<H> Counted<H> {
             http,
             made,
             scrubber: Some(scrubber),
+            heard: Heard::DEAF,
         }
+    }
+
+    /// The same, each request it sends heard by `heard`.
+    #[must_use]
+    pub(crate) fn hearing(self, heard: Heard) -> Self {
+        Self { heard, ..self }
     }
 }
 
@@ -48,7 +59,7 @@ impl<H: Http> Http for Counted<H> {
         if let Some(scrubber) = &self.scrubber {
             scrubber.sent(&request);
         }
-        self.http.send(request).await
+        self.heard.sending(&self.http, request).await
     }
 }
 
@@ -115,6 +126,25 @@ mod tests {
                 .all(|sent| sent.as_ref().is_ok_and(|response| response.status == 204))
         );
         assert_eq!(made.load(Ordering::Relaxed), 3);
+    }
+
+    #[test]
+    fn each_request_a_hearing_count_sends_is_heard_and_a_deaf_one_hears_none() {
+        let heard = Heard::hearing(herald_testing::FakeClock::at(jiff::Timestamp::UNIX_EPOCH));
+        let made = Arc::new(AtomicUsize::new(0));
+        let hearing = Counted::new(Answering, Arc::clone(&made)).hearing(heard.clone());
+        let deaf = Counted::scrubbed(
+            Answering,
+            Arc::clone(&made),
+            Scrubber::new(herald_config::Log::SCRUB_FROM),
+        );
+        let request = || Request::new(Method::Get, SecretText::plain("https://forge.example/x"));
+        pollster::block_on(async {
+            assert!(hearing.send(request()).await.is_ok());
+            assert!(deaf.send(request()).await.is_ok());
+        });
+        assert_eq!(made.load(Ordering::Relaxed), 2);
+        assert_eq!(heard.noted().len(), 1);
     }
 
     #[derive(Debug)]

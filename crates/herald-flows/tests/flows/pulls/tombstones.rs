@@ -111,6 +111,7 @@ fn a_proved_tombstone_withdraws_the_post_the_route_announced_of_it() {
             found: 0,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
+            remembers: 1,
         }
     );
     assert_eq!(identity.as_str(), "herald/upstream/a/2");
@@ -210,6 +211,7 @@ fn tombstones_of_identities_the_source_never_took_never_stop_its_pulls() {
             found: 0,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
+            remembers: 2,
         }]
     );
     let kept = cursor(&store).unwrap();
@@ -440,6 +442,7 @@ fn a_withdrawal_that_stops_keeps_the_cursor_and_the_next_round_finishes_it() {
                     found: 0,
                     announced: Vec::new(),
                     cursor: Remembered::Advanced,
+                    remembers: 1,
                 }
             ),
             (
