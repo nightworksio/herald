@@ -117,6 +117,8 @@ forge = { "github.com" = "ada" }
 | `offer_lasts` | how long a post's buttons answer presses, at most `30d` | `7d` |
 | `confirm` | how a press is confirmed on Discord, Teams and Matrix, which have no confirm dialog: `sign-in`, the sign-in answer naming what will happen and its Done press confirming; `answer`, a Confirm answer before the sign-in; `none`, the sign-in answer giving the code alone. Slack opens its own dialog and refuses it | `sign-in` |
 | `snooze` | the lengths a snooze offers, a button each: one to three, each once, whole hours from `1h` to `30d` | `["1d", "7d"]` |
+| `act_says_login` | whether the line telling a press's step names the presser's forge login on a route not said `private`; a private route's line names it either way | `false` |
+| `act_line` | where that line goes: `thread`, a reply in the post's thread; `channel`, on Slack that reply also shown in the channel and on Teams a message of its own; `reply`, on Discord a reply to the post in its channel; `none`, no line. Each destination takes only what it can post | `thread`, but `channel` on a Teams route without `threads = true` |
 | `people.<name>.chat` | the person's user id on each destination: a Slack member id, a Discord user id, a Microsoft Entra object id in lower case on Teams, a Matrix user id with its server | none |
 | `people.<name>.forge` | the person's login on each forge host | none |
 
@@ -142,6 +144,20 @@ carries Done or Confirm is a card Teams shows the presser's client in
 place of the post's card, its body the answer and its one button the
 answer's, and every other answer a message the presser alone is shown
 (ADR-0107).
+
+Once a press's step is done, herald tells it in one line the rest of the
+channel sees: what was done to the repository's pull request, pressed by
+the presser's forge login or, on a route neither `private` nor saying
+`act_says_login = true`, by "a maintainer" (ADR-0108). Slack replies in
+the post's thread (`chat.postMessage` with `thread_ts`). Discord posts in
+the post's thread, which a route's `thread` or a forum already opened, and
+otherwise starts it from the post, named as its pull request, at the first
+step a press takes there. Teams replies in the post's thread through
+`replyChains`, which Microsoft marks as a preview, on a route that says
+`threads = true`, and otherwise posts a message of its own in the
+channel. Matrix replies in the post's thread, as its answers do. A line
+that cannot be posted is logged, and the step stands. Doctor names each
+route whose line its channel shows and each that posts none.
 
 Matrix has no buttons, so a Matrix post ends by naming the commands that
 press its buttons, each the destination's `interactions.prefix` and the

@@ -1,12 +1,13 @@
 //! What doctor says of the buttons a route posts that act: a press reaches
 //! herald only where the layer carries its destination's interactions, at
 //! herald's endpoint or over a session it holds open, and a layer that
-//! takes a press re-running a job reads a write credential for it; and a
+//! takes a press re-running a job reads a write credential for it; a
 //! source approving as the person signs them in through an App whose token
-//! herald cannot revoke (ADR-0098).
+//! herald cannot revoke (ADR-0098); and a route that tells a press's step
+//! in a line its channel shows, or in none (ADR-0108).
 
 use herald_config::Config;
-use herald_core::Act;
+use herald_core::{Act, ActLine};
 use herald_kinds::Carried;
 
 use super::{Gap, Layer, gap};
@@ -66,6 +67,26 @@ pub(super) fn approving(config: &Config, notes: &mut Vec<String>) {
             signing.client_id,
             signing.least.name()
         ));
+    }
+}
+
+/// A note for each route of `config` that tells a press's step in a line
+/// its channel shows, or in none (ADR-0108).
+pub(super) fn telling(config: &Config, notes: &mut Vec<String>) {
+    for route in &config.routes {
+        let Some(act) = &route.route.delivery.act else {
+            continue;
+        };
+        let id = route.route.id.as_str();
+        match act.line {
+            ActLine::Channel => notes.push(format!(
+                "The route {id} tells each step a press takes in a line its channel shows (act_line = \"channel\"); act_line = \"thread\" keeps the line in the post's thread, and \"none\" posts none."
+            )),
+            ActLine::None => notes.push(format!(
+                "The route {id} posts no line telling a step a press takes (act_line = \"none\"), so only the presser learns what their press did."
+            )),
+            ActLine::Thread | ActLine::Reply => {}
+        }
     }
 }
 

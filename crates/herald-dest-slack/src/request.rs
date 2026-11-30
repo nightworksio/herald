@@ -1,8 +1,9 @@
 use herald_core::{
-    Announcement, Declined, Entry, NO_PART, Phrase, Step, Subscribe, safe_url, unreserved,
+    ActLine, Announcement, Declined, Entry, NO_PART, Phrase, Step, Subscribe, safe_url, unreserved,
 };
+use herald_kinds::Telling;
 use herald_ports::{Credential, Method, Request, SecretText};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::interact::{acts_block, subscribe_block};
 use crate::slack::{SLACK, Slack};
@@ -210,6 +211,26 @@ pub(crate) fn channel(slack: &Slack) -> Result<&str, Declined> {
         .as_deref()
         .filter(|channel| !channel.is_empty())
         .ok_or(Declined::NoChannel { platform: SLACK })
+}
+
+/// The request posting the line `telling` tells as a reply in its post's
+/// thread, also sent to the channel where its line says `channel`, where
+/// the route posts as a bot to a channel (ADR-0108).
+pub(crate) fn told(slack: &Slack, telling: &Telling<'_>) -> Option<Request> {
+    let Credential::Bot(_) = &slack.credential else {
+        return None;
+    };
+    let broadcast = match telling.line {
+        ActLine::Thread => false,
+        ActLine::Channel => true,
+        ActLine::Reply | ActLine::None => return None,
+    };
+    let mut body = Map::new();
+    body.insert("channel".to_owned(), json!(channel(slack).ok()?));
+    body.insert("thread_ts".to_owned(), json!(telling.post));
+    body.insert("text".to_owned(), json!(telling.text.body));
+    body.extend(broadcast.then(|| ("reply_broadcast".to_owned(), json!(true))));
+    Some(call(slack, CHAT_POST_MESSAGE, &Value::Object(body)))
 }
 
 pub(crate) fn step(

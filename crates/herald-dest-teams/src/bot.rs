@@ -7,9 +7,9 @@ use std::future::ready;
 use std::sync::Arc;
 
 use herald_core::{
-    Announcement, Declined, Entry, Facts, Phrase, Sent, Step, Waits, Wording, status,
+    ActLine, Announcement, Declined, Entry, Facts, Phrase, Sent, Step, Waits, Wording, status,
 };
-use herald_kinds::Probe;
+use herald_kinds::{Probe, Telling};
 use herald_oauth::microsoft::{App, LIFETIME, SIGN_IN};
 use herald_oauth::{Held, Service};
 use herald_ports::{DynHttp, HttpError, Method, Request, Response, Secret, SecretText};
@@ -17,7 +17,7 @@ use jiff::Timestamp;
 use serde_json::Value;
 use url::Url;
 
-use crate::card::{Measured, Offers, announced, chunk, of_part};
+use crate::card::{Measured, Offers, announced, answer, chunk, of_part};
 use crate::cloud::Hosts;
 use crate::options::RouteOptions;
 use crate::request::JSON;
@@ -277,6 +277,22 @@ impl Bot {
         Self::sent(method, url, card.as_ref())
     }
 
+    /// The request posting the line `telling` tells: a reply in its post's
+    /// thread through `replyChains`, or a message of its own in the
+    /// channel, as its line says; none where it says neither (ADR-0108).
+    pub(crate) fn told(&self, telling: &Telling<'_>) -> Option<Result<Request, String>> {
+        let url = match telling.line {
+            ActLine::Thread => Declined::segment(telling.post, "post's id")
+                .and_then(|post| self.conversation_url(&format!("/replyChains/{post}"))),
+            ActLine::Channel => self.conversation_url("/activities"),
+            ActLine::Reply | ActLine::None => return None,
+        };
+        Some(
+            url.map_err(|declined| declined.to_string())
+                .and_then(|url| Self::sent(Method::Post, url, Some(&answer(&telling.text.body)))),
+        )
+    }
+
     /// Sends `step` of `announcement` at `now`, signing in first where it
     /// holds no token, and reads Teams' answer.
     ///
@@ -290,7 +306,23 @@ impl Bot {
         now: Timestamp,
         waits: Waits,
     ) -> Result<Sent, HttpError> {
-        let request = match self.request(step, announcement, entry) {
+        self.posted(http, self.request(step, announcement, entry), (now, waits))
+            .await
+    }
+
+    /// Sends `request` at `now`, signing in first where it holds no token,
+    /// and reads Teams' answer; the refusal where there is no request.
+    ///
+    /// # Errors
+    ///
+    /// When a request got no response at all.
+    pub(crate) async fn posted(
+        &self,
+        http: &dyn DynHttp,
+        request: Result<Request, String>,
+        (now, waits): (Timestamp, Waits),
+    ) -> Result<Sent, HttpError> {
+        let request = match request {
             Ok(request) => request,
             Err(refusal) => return Ok(Sent::Refused(refusal)),
         };

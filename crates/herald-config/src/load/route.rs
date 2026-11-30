@@ -736,7 +736,7 @@ impl Loader<'_> {
         let thread_name = route.thread.as_ref().map(|thread| thread.name.clone());
         let (private, stated) = (route.private.unwrap_or_default(), route.private.is_some());
         sound &= self.lives(&route, &path, others);
-        let act = self.acting(&route, (&path, &span), reached);
+        let act = self.acting(&route, (&path, &span), (reached, &options));
         let (group, group_key) = self.grouping(route.group, (&path, &options, feeds)).unzip();
         let delivery = Delivery {
             crosspost: route.crosspost,

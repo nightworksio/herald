@@ -79,8 +79,8 @@ pub use activity_record::{
 };
 pub use address::{Address, domain, path_of_names, socket_under, under_domain, web_url};
 pub use announce::{
-    Announcement, Button, Title, announce, body_template, group_template, thread_template,
-    title_template,
+    Announcement, Button, Title, announce, body_template, group_template, shortened,
+    thread_template, title_template,
 };
 pub use audit::{AuditDay, Audited, Refusals, Refusing, Window, utc_day};
 pub use bounds::{
@@ -150,10 +150,10 @@ pub use nudge::{
     pull_identity, stage_name,
 };
 pub use offer::{
-    Act, Acts, Confirm, OFFER_BYTES, OFFER_ID, OFFER_LASTS, OFFER_LASTS_MOST, Offer, OfferButton,
-    OfferId, Offered, PendingSignIn, PlannedJob, Pressed, SHORT_HEAD, SNOOZE, SNOOZE_LONGEST,
-    SNOOZE_MOST, SNOOZE_SHORTEST, SnoozeKey, Snoozed, Stage, Target, Unbound, Verb, in_words,
-    short_head,
+    Act, ActLine, Acts, Confirm, OFFER_BYTES, OFFER_ID, OFFER_LASTS, OFFER_LASTS_MOST, Offer,
+    OfferButton, OfferId, Offered, PendingSignIn, PlannedJob, Pressed, SHORT_HEAD, SNOOZE,
+    SNOOZE_LONGEST, SNOOZE_MOST, SNOOZE_SHORTEST, SnoozeKey, Snoozed, Stage, Target, Unbound, Verb,
+    in_words, short_head,
 };
 pub use origin::{Origin, kind_name};
 pub use pattern::Pattern;

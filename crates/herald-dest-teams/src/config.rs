@@ -1,4 +1,6 @@
-use herald_core::{Answering, Delivery, Profile, SecretRef, Symbols, WaitOptions, Wording};
+use herald_core::{
+    ActLine, Answering, Delivery, Profile, SecretRef, Symbols, WaitOptions, Wording,
+};
 use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Fault, Interacted, Placed, Placement,
     Placing, Reached,
@@ -86,6 +88,18 @@ impl DestinationConfig for DestinationOptions {
                 "a press is taken only from the destination's own tenant; give tenant, its id, such as \"00000000-0000-0000-0000-000000000000\""
                     .to_owned()
             })
+    }
+
+    fn lines(&self, placed: &Placed) -> &'static [ActLine] {
+        if placed
+            .of::<RouteOptions>()
+            .and_then(|route| route.threads)
+            .unwrap_or_default()
+        {
+            &[ActLine::Thread, ActLine::Channel, ActLine::None]
+        } else {
+            &[ActLine::Channel, ActLine::Thread, ActLine::None]
+        }
     }
 
     fn carried(&self) -> Option<Carried> {

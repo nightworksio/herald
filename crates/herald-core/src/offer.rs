@@ -187,6 +187,34 @@ pub enum Confirm {
     None,
 }
 
+/// Where the line a press's step is told in goes (ADR-0108).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ActLine {
+    /// A reply in the post's thread.
+    Thread,
+    /// A message the channel shows: on Slack the thread reply also sent to
+    /// the channel, on Microsoft Teams a message of its own.
+    Channel,
+    /// On Discord, a reply to the post in its channel.
+    Reply,
+    /// No line.
+    None,
+}
+
+impl ActLine {
+    /// The line as a config writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Thread => "thread",
+            Self::Channel => "channel",
+            Self::Reply => "reply",
+            Self::None => "none",
+        }
+    }
+}
+
 /// The lengths a snooze offers where a route lists none: a day and a week.
 pub const SNOOZE: [SignedDuration; 2] = [
     SignedDuration::from_hours(24),
@@ -550,6 +578,10 @@ pub struct Offer {
     /// When a presser signed in and its work was taken in hand, where one
     /// was.
     pub pressed: Option<Timestamp>,
+    /// The route that made the post, which says how a press's step is told
+    /// (ADR-0108); an offer naming none tells no step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub route: Option<crate::RouteId>,
 }
 
 impl PendingSignIn {

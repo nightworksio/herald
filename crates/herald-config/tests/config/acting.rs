@@ -1,11 +1,12 @@
-//! A route's `act`, `confirm`, `snooze` and `offer_lasts`, and `[people]`: the buttons a post
-//! carries that act, and the people a press is tied to, every mistake named
-//! by key (ADR-0098, ADR-0105).
+//! A route's `act`, `confirm`, `snooze`, `offer_lasts`, `act_says_login`
+//! and `act_line`, and `[people]`: the buttons a post carries that act, the
+//! line a press's step is told in, and the people a press is tied to, every
+//! mistake named by key (ADR-0098, ADR-0105, ADR-0108).
 
 use std::fmt::Write as _;
 
 use herald_config::{Config, MOST_PEOPLE, load};
-use herald_core::{Act, Confirm, DestinationName, OFFER_LASTS, SNOOZE};
+use herald_core::{Act, ActLine, Confirm, DestinationName, OFFER_LASTS, SNOOZE};
 use jiff::SignedDuration;
 
 const DESTINATIONS: &str = r#"
@@ -168,6 +169,16 @@ fn a_route_offers_the_buttons_it_names_for_a_week_or_as_long_as_it_says() {
     let config = loaded(&route("slack", "act = [\"review\"]\noffer_lasts = \"30d\""));
     let act = config.routes[0].route.delivery.act.clone().unwrap();
     assert_eq!(act.lasts, SignedDuration::from_hours(720));
+    assert!(!act.says_login);
+    let says = |written: &str| {
+        acting(&route(
+            "slack",
+            &format!("act = [\"review\"]\nact_says_login = {written}"),
+        ))
+        .says_login
+    };
+    assert!(says("true"));
+    assert!(!says("false"));
     assert_eq!(
         loaded(&route("slack", "")).routes[0].route.delivery.act,
         None
@@ -183,12 +194,18 @@ fn a_route_offers_the_buttons_it_names_for_a_week_or_as_long_as_it_says() {
 
 #[test]
 fn a_route_s_buttons_are_refused_where_it_cannot_offer_them() {
-    let said = errors("sqlite", &route("slack", "offer_lasts = \"1d\""));
-    assert!(
-        said.contains("routes[0].offer_lasts")
-            && said.contains("the route offers no button that acts; drop it, or give act"),
-        "{said}"
-    );
+    for (written, key) in [
+        ("offer_lasts = \"1d\"", "routes[0].offer_lasts"),
+        ("act_says_login = true", "routes[0].act_says_login"),
+        ("act_line = \"none\"", "routes[0].act_line"),
+    ] {
+        let said = errors("sqlite", &route("slack", written));
+        assert!(
+            said.contains(key)
+                && said.contains("the route offers no button that acts; drop it, or give act"),
+            "{said}"
+        );
+    }
     let said = errors(
         "sqlite",
         &route("slack", "act = [\"review\"]\noffer_lasts = \"31d\""),
@@ -504,4 +521,57 @@ fn a_teams_bot_offers_buttons_that_sign_in_each_confirmed_as_its_route_says() {
         (acting.acts.clone(), acting.confirm),
         (vec![Act::Rerun, Act::Snooze], herald_core::Confirm::Answer)
     );
+}
+
+#[test]
+fn a_route_tells_a_press_s_step_where_its_act_line_says_and_its_destination_can() {
+    let line = |destination: &str, extra: &str| {
+        acting(&route(destination, &format!("act = [\"review\"]\n{extra}"))).line
+    };
+    for (destination, extra, told) in [
+        ("slack", "", ActLine::Thread),
+        ("slack", "act_line = \"channel\"", ActLine::Channel),
+        ("slack", "act_line = \"none\"", ActLine::None),
+        ("discord", "", ActLine::Thread),
+        ("discord", "act_line = \"reply\"", ActLine::Reply),
+        ("teams", "", ActLine::Channel),
+        ("teams", "threads = true", ActLine::Thread),
+        ("teams", "act_line = \"thread\"", ActLine::Thread),
+        (
+            "teams",
+            "threads = true\nact_line = \"channel\"",
+            ActLine::Channel,
+        ),
+    ] {
+        assert_eq!(line(destination, extra), told, "{destination}: {extra}");
+    }
+    for (destination, written, takes) in [
+        (
+            "slack",
+            "reply",
+            "a slack route takes \"thread\", \"channel\" or \"none\"",
+        ),
+        (
+            "discord",
+            "channel",
+            "a discord route takes \"thread\", \"reply\" or \"none\"",
+        ),
+        (
+            "teams",
+            "reply",
+            "a teams route takes \"channel\", \"thread\" or \"none\"",
+        ),
+    ] {
+        let said = errors(
+            "sqlite",
+            &route(
+                destination,
+                &format!("act = [\"review\"]\nact_line = \"{written}\""),
+            ),
+        );
+        assert!(
+            said.contains("routes[0].act_line") && said.contains(takes),
+            "{said}"
+        );
+    }
 }

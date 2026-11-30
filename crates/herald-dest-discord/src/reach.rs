@@ -1,5 +1,5 @@
-use herald_core::{Announcement, Chore, Delivery, Entry, Profile, Sent, Step};
-use herald_kinds::{Audience, Probe, Probing, Reach, Signing};
+use herald_core::{ActLine, Announcement, Chore, Delivery, Entry, Profile, Sent, Step};
+use herald_kinds::{Audience, Probe, Probing, Reach, Signing, Telling};
 use herald_ports::{Base, Boxed, DynHttp, DynMarkers, Erased, HttpError, Response};
 use serde_json::Value;
 
@@ -37,6 +37,20 @@ impl Reach for Discord {
         thread: &'a str,
     ) -> Boxed<'a, Result<Sent, HttpError>> {
         Box::pin(async move { Self::housekeep(self, &Erased(http), chore, thread).await })
+    }
+
+    fn tell<'a>(
+        &'a self,
+        http: &'a dyn DynHttp,
+        telling: Telling<'a>,
+    ) -> Option<Boxed<'a, Result<Sent, HttpError>>> {
+        self.credential.bot()?;
+        match telling.line {
+            ActLine::Thread | ActLine::Reply => Some(Box::pin(async move {
+                crate::tell::told(self, &Erased(http), &telling).await
+            })),
+            ActLine::Channel | ActLine::None => None,
+        }
     }
 
     fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {

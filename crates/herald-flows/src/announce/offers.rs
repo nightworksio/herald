@@ -156,6 +156,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                 snoozes: offered.snoozes,
                 signing: BTreeMap::new(),
                 pressed: None,
+                route: Some(self.route.config.route.id.clone()),
             };
             if actions.put_offer(&offer, None).await.map_err(stored)? == Written::Conflict {
                 return Err(Stop::Offer(

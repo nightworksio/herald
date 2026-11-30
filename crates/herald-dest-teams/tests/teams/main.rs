@@ -14,3 +14,5 @@ mod pressed;
 mod replay;
 #[cfg(test)]
 mod subscribe;
+#[cfg(test)]
+mod told;

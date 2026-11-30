@@ -217,6 +217,18 @@ fn a_reached_destination_is_its_kind_equal_only_to_the_same_and_keeps_every_defa
     assert!(reached.admits("https://anyone.example/users/a"));
     assert!(reached.federates().is_none());
     assert!(reached.pushes().is_none());
+    let line = Text {
+        body: "line".to_owned(),
+        html: None,
+    };
+    let telling = Telling {
+        post: "1",
+        text: &line,
+        line: herald_core::ActLine::Thread,
+        name: "a/b#1",
+        now: Timestamp::UNIX_EPOCH,
+    };
+    assert!(reached.tell(&Silent, telling).is_none());
     let delivery = Delivery::default();
     assert_eq!(
         pollster::block_on(reached.probe(

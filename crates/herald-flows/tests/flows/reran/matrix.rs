@@ -108,6 +108,7 @@ fn offer() -> Offer {
         snoozes: None,
         signing: BTreeMap::new(),
         pressed: None,
+        route: None,
     }
 }
 

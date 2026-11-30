@@ -1,15 +1,15 @@
-//! A route's buttons that act: `act`, `offer_lasts`, `confirm` and
-//! `snooze`, each read against what its destination can do (ADR-0098,
-//! ADR-0105).
+//! A route's buttons that act: `act`, `offer_lasts`, `confirm`, `snooze`,
+//! `act_says_login` and `act_line`, each read against what its destination
+//! can do (ADR-0098, ADR-0105, ADR-0108).
 
 use std::collections::BTreeSet;
 use std::ops::Range;
 
 use herald_core::{
-    Act, Acting, Duration, OFFER_LASTS, OFFER_LASTS_MOST, SNOOZE, SNOOZE_LONGEST, SNOOZE_MOST,
-    SNOOZE_SHORTEST,
+    Act, ActLine, Acting, Duration, OFFER_LASTS, OFFER_LASTS_MOST, SNOOZE, SNOOZE_LONGEST,
+    SNOOZE_MOST, SNOOZE_SHORTEST,
 };
-use herald_kinds::Destination;
+use herald_kinds::{Destination, Placed};
 use jiff::SignedDuration;
 use toml::Spanned;
 
@@ -17,21 +17,25 @@ use crate::file::RouteFile;
 use crate::load::Loader;
 
 impl Loader<'_> {
-    /// The buttons the route at `path` offers on the destination `reached`,
-    /// where it offers any; each key written as it must not be is named.
+    /// The buttons the route at `path`, placed as `placed`, offers on the
+    /// destination `reached`, where it offers any; each key written as it
+    /// must not be is named.
     pub(super) fn acting(
         &mut self,
         route: &RouteFile,
         (path, span): (&str, &Range<usize>),
-        reached: &Destination,
+        (reached, placed): (&Destination, &Placed),
     ) -> Option<Acting> {
         let (act, lasts) = (route.act.clone(), route.offer_lasts.clone());
         let (confirm, snooze) = (route.confirm.clone(), route.snooze.clone());
+        let (says_login, line) = (route.act_says_login.clone(), route.act_line.clone());
         let Some(act) = act.filter(|act| !act.get_ref().is_empty()) else {
             for (key, spanned) in [
                 ("offer_lasts", lasts.map(|lasts| lasts.span())),
                 ("confirm", confirm.map(|confirm| confirm.span())),
                 ("snooze", snooze.map(|snooze| snooze.span())),
+                ("act_says_login", says_login.map(|says| says.span())),
+                ("act_line", line.map(|line| line.span())),
             ] {
                 if let Some(at) = spanned {
                     self.error(
@@ -98,12 +102,45 @@ impl Loader<'_> {
             confirm => confirm.map(Spanned::into_inner).unwrap_or_default(),
         };
         let snooze = self.snoozing(snooze, acts.contains(&Act::Snooze), path)?;
+        let line = self.line(line, reached.lines(placed), (path, reached.kind()))?;
         Some(Acting {
             acts,
             lasts,
             confirm,
             snooze,
+            says_login: says_login.is_some_and(Spanned::into_inner),
+            line,
         })
+    }
+
+    /// Where the route at `path`, on a destination of the kind `kind`, tells
+    /// a press's step: `line` where `lines` holds it, the first of `lines`
+    /// where it is absent (ADR-0108).
+    fn line(
+        &mut self,
+        line: Option<Spanned<ActLine>>,
+        lines: &[ActLine],
+        (path, kind): (&str, &str),
+    ) -> Option<ActLine> {
+        let Some(line) = line else {
+            return lines.first().copied();
+        };
+        let at = line.span();
+        let line = line.into_inner();
+        if lines.contains(&line) {
+            return Some(line);
+        }
+        let mut named: Vec<String> = lines
+            .iter()
+            .map(|line| format!("\"{}\"", line.name()))
+            .collect();
+        let last = named.pop().unwrap_or_default();
+        self.error(
+            &at,
+            &format!("{path}.act_line"),
+            format!("a {kind} route takes {} or {last}", named.join(", ")),
+        );
+        None
     }
 
     /// The lengths a snooze of the route at `path` offers, where `offered`

@@ -23,6 +23,7 @@ use crate::recorded::recorded;
 mod queuing;
 mod signing;
 mod steps;
+mod telling;
 
 /// Why a press that signs in is refused on a host that reads no write
 /// credential for presses.

@@ -1,7 +1,9 @@
 //! What a layer names of a route's buttons that act: a press is taken only
 //! where the layer carries its destination's interactions, and a layer
 //! taking a press that re-runs a job reads a write credential for it; a
-//! source approving as the person names its App (ADR-0098).
+//! source approving as the person names its App (ADR-0098); a route that
+//! tells a press's step in a line its channel shows, or in none, is named
+//! (ADR-0108).
 
 use super::*;
 
@@ -40,6 +42,7 @@ destination = "socket"
 channel = "C0123456789"
 template = "herald:pull-request"
 act = ["review"]
+act_line = "none"
 [[routes]]
 id = "reruns"
 sources = ["gate"]
@@ -47,6 +50,7 @@ destination = "posted"
 channel = "C0123456789"
 template = "herald:pull-request"
 act = ["rerun", "review"]
+act_line = "channel"
 [[routes]]
 id = "quiet"
 sources = ["gate"]
@@ -162,5 +166,21 @@ repository = "acme/other"
     assert!(
         enterprise[0].contains("sign in at https://ghes.example through"),
         "{enterprise:?}"
+    );
+}
+
+#[test]
+fn a_route_telling_a_press_s_step_in_a_line_its_channel_shows_or_in_none_is_named() {
+    let notes: Vec<String> = on(&acting(), &server(), &Here::default())
+        .notes
+        .into_iter()
+        .filter(|note| note.contains("act_line"))
+        .collect();
+    assert_eq!(
+        notes,
+        [
+            "The route socket posts no line telling a step a press takes (act_line = \"none\"), so only the presser learns what their press did.",
+            "The route reruns tells each step a press takes in a line its channel shows (act_line = \"channel\"); act_line = \"thread\" keeps the line in the post's thread, and \"none\" posts none.",
+        ]
     );
 }

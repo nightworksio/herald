@@ -80,6 +80,7 @@ fn a_press_confirmed_by_an_answer_is_answered_with_a_card_holding_its_confirm_fo
         snoozes: None,
         signing: BTreeMap::new(),
         pressed: None,
+        route: None,
     };
     pollster::block_on(herald_ports::Actions::put_offer(
         &bot.store.inner,

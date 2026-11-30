@@ -1,7 +1,9 @@
 use herald_core::{
-    Acts, Announcement, Declined, Duration, Entry, Sent, Step, Waits, convert, safe_url,
+    ActLine, Acts, Announcement, Declined, Duration, Entry, Sent, Step, Waits, convert, digest,
+    safe_url,
 };
 use herald_core::{media, status};
+use herald_kinds::Telling;
 use herald_ports::{Method, Request, Response, SecretText};
 use serde_json::{Map, Value, json};
 
@@ -264,6 +266,46 @@ pub(crate) fn sent(
 ) -> Result<Request, Declined> {
     let path = format!("{}/send/{MESSAGE}/{}", room(matrix)?, segment(transaction)?);
     Ok(put(matrix, &path, content))
+}
+
+/// The request posting the line `telling` tells as a reply in its post's
+/// thread, where its line says `thread`; its transaction id drawn from the
+/// post, the time it is told at and the line (ADR-0108).
+pub(crate) fn told(matrix: &Matrix, telling: &Telling<'_>) -> Option<Result<Request, Declined>> {
+    match telling.line {
+        ActLine::Thread => {}
+        ActLine::Channel | ActLine::Reply | ActLine::None => return None,
+    }
+    let post = match event_id(telling.post) {
+        Ok(post) => post,
+        Err(declined) => return Some(Err(declined)),
+    };
+    let mut content = Map::new();
+    content.insert("msgtype".to_owned(), json!("m.notice"));
+    content.insert("body".to_owned(), json!(telling.text.body));
+    content.insert("m.mentions".to_owned(), json!({}));
+    content.insert(
+        "m.relates_to".to_owned(),
+        json!({
+            "rel_type": THREAD,
+            "event_id": post,
+            "is_falling_back": true,
+            "m.in_reply_to": { "event_id": post },
+        }),
+    );
+    if let Some(html) = &telling.text.html {
+        content.insert("format".to_owned(), json!(HTML));
+        content.insert("formatted_body".to_owned(), json!(html));
+    }
+    let drawn: String = digest(&format!("{post}/{}/{}", telling.now, telling.text.body))
+        .chars()
+        .take(32)
+        .collect();
+    Some(sent(
+        matrix,
+        &format!("herald.told.{drawn}"),
+        &Value::Object(content),
+    ))
 }
 
 pub(crate) fn step(
