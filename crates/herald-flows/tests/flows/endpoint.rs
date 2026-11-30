@@ -531,3 +531,53 @@ fn a_signed_slack_press_is_taken_up_and_answered_through_its_response_url() {
         401
     );
 }
+
+#[test]
+fn a_transaction_s_commands_and_presses_are_each_left_to_answer_in_turn() {
+    let world = world();
+    let command = |body: &str, id: &str| {
+        json!({
+            "type": "m.room.message",
+            "room_id": ROOM,
+            "event_id": id,
+            "sender": "@ann:matrix.example",
+            "content": { "msgtype": "m.text", "body": body,
+                "m.relates_to": { "m.in_reply_to": { "event_id": "$post" } } },
+        })
+    };
+    let body = json!({ "events": [command("!herald latest", "$latest"), command("!herald rerun", "$rerun")] })
+        .to_string()
+        .into_bytes();
+    let pushed = matrix(
+        &world,
+        "PUT",
+        "/matrix/matrix/_matrix/app/v1/transactions/t9",
+        "hs-token",
+        &body,
+    );
+    let Some(job @ Job::Each(_)) = pushed.job else {
+        panic!("both are left: {:?}", pushed.job);
+    };
+    assert_eq!(job.delivery(), None);
+    let Did::Fanned(each) = world.work(job) else {
+        panic!("each is done");
+    };
+    let [Did::Interacted(_), Did::Pressed(pressing)] = each.as_slice() else {
+        panic!("a command, then a press: {each:?}");
+    };
+    assert_eq!(
+        pressing.answer.said,
+        "This button does nothing now: herald keeps no offer for this button."
+    );
+    let elsewhere = herald_core::Pressed {
+        destination: DestinationName::new("quiet"),
+        ..pressing.pressed.clone()
+    };
+    let Did::Pressed(unanswered) = world.work(Job::Press {
+        pressed: Box::new(elsewhere),
+        replying: discord_replying(),
+    }) else {
+        panic!("a press is answered");
+    };
+    assert_eq!(unanswered.sent, Err("quiet takes no commands".to_owned()));
+}

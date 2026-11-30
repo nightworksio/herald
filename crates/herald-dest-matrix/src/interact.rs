@@ -6,16 +6,17 @@ use std::fmt;
 
 use herald_core::media;
 use herald_core::{
-    Answering, Asked, DestinationName, Place, Text, Worded, digest, unreserved, worded,
+    AnswerButton, Answering, Asked, DestinationName, Duration, OfferButton, OfferId, Place,
+    Pressed, Stage, Text, Verb, Worded, convert, digest, status, unreserved, worded,
 };
 use herald_ports::{Method, Request, Response, Secret, SecretText};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
 use crate::interactions::{Interactions, Via};
-use crate::matrix::MATRIX;
-use crate::read::{error_text, json, waited};
-use crate::request::{CLIENT, HTML, MESSAGE, THREAD};
+use crate::matrix::{MARKUP, MATRIX};
+use crate::read::{UNNAMED, error_text, json, waited};
+use crate::request::{BUTTON, CLIENT, HTML, MESSAGE, THREAD, segment};
 
 /// How a Matrix destination takes and answers commands.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,19 +36,173 @@ pub struct Replying {
     /// The message that gave the command.
     pub event: String,
     /// The thread the message was given in, by the message it started
-    /// under, where it was given in one.
+    /// under, where it was given in one; a press's post, under which its
+    /// answer goes (ADR-0106).
     pub thread: Option<String>,
+    /// What names the button the message presses.
+    pub named: Named,
 }
 
-/// What a sync returned: the commands given since the last, and where the
-/// next sync starts.
+/// What names the button a message presses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Named {
+    /// The message itself: a command, or a press of its post's button.
+    Carried,
+    /// herald's answer the message replies to, by its event id: a Done or a
+    /// Confirm.
+    Answer(String),
+    /// Nothing: a Done or a Confirm that replies to no message.
+    Unreplied,
+}
+
+/// What a message to herald gives: a command, or a press of a button, a
+/// post's or an answer's, given as a reply (ADR-0106).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Heard {
+    /// A command.
+    Asked(Asked, Replying),
+    /// A press.
+    Pressed(Box<Pressed>, Replying),
+}
+
+/// What a sync returned: the commands and presses given since the last,
+/// and where the next sync starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Synced {
     /// Where the next sync starts.
     pub next: String,
-    /// The commands given, each with where its answer goes and when the
-    /// homeserver received it, where it says.
-    pub asked: Vec<(Asked, Replying, Option<Timestamp>)>,
+    /// Each command and press given, with when the homeserver received it,
+    /// where it says.
+    pub heard: Vec<(Heard, Option<Timestamp>)>,
+}
+
+/// The word after the prefix that presses an answer's button at `stage`,
+/// where an answer's button is pressed at it.
+const fn pressing(stage: Stage) -> Option<&'static str> {
+    match stage {
+        Stage::Done => Some("done"),
+        Stage::Confirmed => Some("confirm"),
+        Stage::Pressed => None,
+    }
+}
+
+/// The stage an answer's button is pressed at by `word`, where it is one.
+fn staged(word: &str) -> Option<Stage> {
+    [Stage::Done, Stage::Confirmed]
+        .into_iter()
+        .find(|stage| pressing(*stage) == Some(word))
+}
+
+/// How a message relates to others: the thread it is in, by its root, and
+/// the message it replies to, where it truly replies to one rather than
+/// falling back to the thread's latest for a client that shows no threads.
+fn related(content: &Value) -> (Option<&str>, Option<&str>) {
+    let Some(relates) = content.get("m.relates_to") else {
+        return (None, None);
+    };
+    let thread = (text(relates, "rel_type") == Some(THREAD))
+        .then(|| text(relates, "event_id"))
+        .flatten();
+    let falling_back = relates
+        .get("is_falling_back")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let replied = relates
+        .pointer("/m.in_reply_to/event_id")
+        .and_then(Value::as_str)
+        .filter(|_| !(thread.is_some() && falling_back));
+    (thread, replied)
+}
+
+/// A message to herald, its prefix read: what it is read into.
+struct Given<'a> {
+    destination: &'a DestinationName,
+    homeserver: &'a str,
+    room: &'a str,
+    id: &'a str,
+    sender: &'a str,
+    thread: Option<&'a str>,
+    replied: Option<&'a str>,
+}
+
+impl Given<'_> {
+    fn replying(&self, thread: Option<&str>, named: Named) -> Replying {
+        Replying {
+            room: self.room.to_owned(),
+            event: self.id.to_owned(),
+            thread: thread.map(ToOwned::to_owned),
+            named,
+        }
+    }
+
+    fn pressed(&self, message: &str, button: OfferButton) -> Box<Pressed> {
+        Box::new(Pressed {
+            destination: self.destination.clone(),
+            workspace: Some(self.homeserver.to_owned()),
+            place: Place::new(self.room),
+            message: message.to_owned(),
+            user: self.sender.to_owned(),
+            button,
+        })
+    }
+
+    /// A press of the button at `stage` of herald's answer it replies to,
+    /// whose verb and offer are read from that answer.
+    fn answer_pressed(&self, stage: Stage) -> Heard {
+        let named = self
+            .replied
+            .map_or(Named::Unreplied, |answer| Named::Answer(answer.to_owned()));
+        let unread = OfferButton {
+            verb: Verb::Review,
+            id: OfferId::of_post((self.destination, self.room, self.id), Verb::Review, None),
+            stage,
+        };
+        Heard::Pressed(
+            self.pressed(self.thread.unwrap_or(self.id), unread),
+            self.replying(self.thread, named),
+        )
+    }
+
+    /// A press of the button of `verb` on the post it is a reply to, or in
+    /// whose thread it is, a snooze's `rest` naming its length.
+    fn post_pressed(&self, verb: Verb, rest: &[&str]) -> Option<Heard> {
+        let snoozes = match (verb, rest) {
+            (Verb::Snooze, [length]) => Some(Duration::parse(length)?.0),
+            (verb, []) if verb != Verb::Snooze => None,
+            _ => return None,
+        };
+        let post = self.thread.or(self.replied)?;
+        let button = OfferButton {
+            verb,
+            id: OfferId::of_post((self.destination, self.room, post), verb, snoozes),
+            stage: Stage::Pressed,
+        };
+        Some(Heard::Pressed(
+            self.pressed(post, button),
+            self.replying(Some(post), Named::Carried),
+        ))
+    }
+
+    fn asked(&self, words: Vec<&str>) -> Option<Heard> {
+        let Worded {
+            command,
+            project,
+            share,
+        } = worded(words.into_iter())?;
+        Some(Heard::Asked(
+            Asked {
+                destination: self.destination.clone(),
+                place: Place::new(self.room),
+                user: self.sender.to_owned(),
+                command,
+                project,
+                share,
+                toggles: false,
+                member: None,
+            },
+            self.replying(self.thread, Named::Carried),
+        ))
+    }
 }
 
 /// Why a transaction or a sync could not be read.
@@ -128,8 +283,8 @@ impl Interacting {
         self.interactions.answering()
     }
 
-    /// The commands in the transaction `body` the homeserver pushed to
-    /// `destination`, each with where its answer goes.
+    /// The commands and presses in the transaction `body` the homeserver
+    /// pushed to `destination`, each with where its answer goes.
     ///
     /// # Errors
     ///
@@ -138,7 +293,7 @@ impl Interacting {
         &self,
         destination: &DestinationName,
         body: &[u8],
-    ) -> Result<Vec<(Asked, Replying)>, UnreadTransaction> {
+    ) -> Result<Vec<Heard>, UnreadTransaction> {
         let value: Value =
             serde_json::from_slice(body).map_err(|_| UnreadTransaction::NotEvents)?;
         let events = value
@@ -151,8 +306,8 @@ impl Interacting {
             .collect())
     }
 
-    /// The commands in the sync answer `body`, read for `destination`, and
-    /// where the next sync starts.
+    /// The commands and presses in the sync answer `body`, read for
+    /// `destination`, and where the next sync starts.
     ///
     /// # Errors
     ///
@@ -167,7 +322,7 @@ impl Interacting {
         let next = text(&value, "next_batch")
             .ok_or(UnreadTransaction::NotEvents)?
             .to_owned();
-        let asked = value
+        let heard = value
             .pointer("/rooms/join")
             .and_then(Value::as_object)
             .into_iter()
@@ -179,20 +334,15 @@ impl Interacting {
                     .into_iter()
                     .flatten()
                     .filter_map(|event| {
-                        let (asked, replying) = self.command(destination, room, event)?;
-                        Some((asked, replying, received(event)))
+                        let heard = self.command(destination, room, event)?;
+                        Some((heard, received(event)))
                     })
             })
             .collect();
-        Ok(Synced { next, asked })
+        Ok(Synced { next, heard })
     }
 
-    fn command(
-        &self,
-        destination: &DestinationName,
-        room: &str,
-        event: &Value,
-    ) -> Option<(Asked, Replying)> {
+    fn command(&self, destination: &DestinationName, room: &str, event: &Value) -> Option<Heard> {
         if text(event, "type") != Some(MESSAGE) {
             return None;
         }
@@ -215,32 +365,105 @@ impl Interacting {
         if words.next() != Some(self.interactions.prefix.as_str()) {
             return None;
         }
-        let Worded {
-            command,
-            project,
-            share,
-        } = worded(words)?;
-        Some((
-            Asked {
-                destination: destination.clone(),
-                place: Place::new(room),
-                user: sender.to_owned(),
-                command,
-                project,
-                share,
-                toggles: false,
-                member: None,
-            },
-            Replying {
-                room: room.to_owned(),
-                event: text(event, "event_id")?.to_owned(),
-                thread: content
-                    .get("m.relates_to")
-                    .filter(|relates| text(relates, "rel_type") == Some(THREAD))
-                    .and_then(|relates| text(relates, "event_id"))
-                    .map(ToOwned::to_owned),
-            },
-        ))
+        let words: Vec<&str> = words.collect();
+        let (thread, replied) = related(content);
+        let given = Given {
+            destination,
+            homeserver: &self.homeserver,
+            room,
+            id: text(event, "event_id")?,
+            sender,
+            thread,
+            replied,
+        };
+        match words.split_first() {
+            Some((first, rest)) if let Some(stage) = staged(first) => {
+                rest.is_empty().then(|| given.answer_pressed(stage))
+            }
+            Some((first, rest)) if let Some(verb) = Verb::named(first) => {
+                given.post_pressed(verb, rest)
+            }
+            _ => given.asked(words),
+        }
+    }
+
+    /// The requests reading what names the button of the press `replying`
+    /// names: herald's own account, and the answer the press replies to,
+    /// where it replies to one.
+    #[must_use]
+    pub fn press_reads(&self, replying: &Replying) -> Vec<Request> {
+        let Named::Answer(answer) = &replying.named else {
+            return Vec::new();
+        };
+        let (Ok(room), Ok(event)) = (segment(&replying.room), segment(answer)) else {
+            return Vec::new();
+        };
+        let get = |path: String| {
+            self.authorised(Request::new(
+                Method::Get,
+                SecretText::plain(format!("{}{CLIENT}{path}", self.homeserver)),
+            ))
+        };
+        vec![
+            get("/account/whoami".to_owned()),
+            get(format!("/rooms/{room}/event/{event}")),
+        ]
+    }
+
+    /// `pressed`, and where its answer goes, with the button of herald's
+    /// answer it replies to, as `answers` read it: herald's account, then
+    /// the answer, which herald's account must have sent, whose button must
+    /// be one of the stage the press names, and whose thread the press's
+    /// answer goes in.
+    ///
+    /// # Errors
+    ///
+    /// Why the press names no button of herald's, to say to the presser.
+    pub fn press_read(
+        &self,
+        mut pressed: Pressed,
+        mut replying: Replying,
+        answers: &[Response],
+    ) -> Result<(Pressed, Replying), String> {
+        let word = pressing(pressed.button.stage).unwrap_or_default();
+        let given = format!("{} {word}", self.interactions.prefix);
+        let answer = match &replying.named {
+            Named::Carried => return Ok((pressed, replying)),
+            Named::Unreplied => {
+                return Err(format!("give {given} as a reply to herald's answer"));
+            }
+            Named::Answer(answer) => answer.clone(),
+        };
+        let [account, event] = answers else {
+            return Err(format!("{given} could not be read through"));
+        };
+        let herald = (account.status == status::OK)
+            .then(|| json(account))
+            .and_then(|account| text(&account, "user_id").map(ToOwned::to_owned))
+            .ok_or_else(|| UNNAMED.to_owned())?;
+        if event.status != status::OK {
+            return Err(format!(
+                "the message {given} replies to cannot be read: {}",
+                error_text(&json(event))
+            ));
+        }
+        let found = json(event);
+        let content = found.get("content").unwrap_or(&Value::Null);
+        let button = (text(&found, "sender") == Some(herald.as_str()))
+            .then(|| text(content, BUTTON).and_then(OfferButton::pressed))
+            .flatten()
+            .ok_or_else(|| format!("{given} replies to a message that is not herald's answer"))?;
+        if button.stage != pressed.button.stage {
+            let expected = pressing(button.stage).unwrap_or_default();
+            return Err(format!(
+                "the answer {given} replies to is pressed with {} {expected}",
+                self.interactions.prefix
+            ));
+        }
+        pressed.button = button;
+        replying.thread = related(content).0.map(ToOwned::to_owned).or(Some(answer));
+        replying.named = Named::Carried;
+        Ok((pressed, replying))
     }
 
     fn authorised(&self, request: Request) -> Request {
@@ -295,6 +518,40 @@ impl Interacting {
     /// id drawn from the command and the part.
     #[must_use]
     pub fn answered(&self, replying: &Replying, parts: &[Text], public: bool) -> Vec<Request> {
+        self.sent(replying, parts, public, None)
+    }
+
+    /// The requests that answer the press `replying` names with `parts`
+    /// and `button`, as [`Self::answered`] answers in the post's thread:
+    /// each carrying the button's id, which a reply to it presses, and the
+    /// last told how to give that reply (ADR-0106).
+    #[must_use]
+    pub fn answered_with(
+        &self,
+        replying: &Replying,
+        parts: &[Text],
+        button: &AnswerButton,
+    ) -> Vec<Request> {
+        let mut parts = parts.to_vec();
+        if let Some(word) = OfferButton::pressed(&button.id).and_then(|named| pressing(named.stage))
+        {
+            let command = format!("{} {word}", self.interactions.prefix);
+            let told = self
+                .interactions
+                .wording()
+                .reply_button(&button.label, &command);
+            parts.push(convert(&told, MARKUP));
+        }
+        self.sent(replying, &parts, false, Some(&button.id))
+    }
+
+    fn sent(
+        &self,
+        replying: &Replying,
+        parts: &[Text],
+        public: bool,
+        button: Option<&str>,
+    ) -> Vec<Request> {
         let relates = match (&replying.thread, public) {
             (Some(thread), _) => json!({
                 "rel_type": THREAD,
@@ -324,9 +581,14 @@ impl Interacting {
                     "m.mentions": {},
                     "m.relates_to": relates,
                 });
-                if let (Some(html), Some(object)) = (&part.html, content.as_object_mut()) {
-                    object.insert("format".to_owned(), json!(HTML));
-                    object.insert("formatted_body".to_owned(), json!(html));
+                if let Some(object) = content.as_object_mut() {
+                    if let Some(html) = &part.html {
+                        object.insert("format".to_owned(), json!(HTML));
+                        object.insert("formatted_body".to_owned(), json!(html));
+                    }
+                    if let Some(button) = button {
+                        object.insert(BUTTON.to_owned(), json!(button));
+                    }
                 }
                 let url = format!(
                     "{}{CLIENT}/rooms/{room}/send/{MESSAGE}/herald.{drawn}.{index}",

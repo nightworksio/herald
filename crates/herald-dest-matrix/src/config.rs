@@ -1,7 +1,7 @@
 use herald_core::status;
 use herald_core::{
-    Answering, DestinationName, KeyForm, Markup, Profile, Room, Scheme, SecretRef, Signed, Symbols,
-    Text, WaitOptions,
+    AnswerButton, Answering, DestinationName, KeyForm, Markup, Pressed, Profile, Room, Scheme,
+    SecretRef, Signed, Symbols, Text, WaitOptions,
 };
 use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Interacted, Interacts,
@@ -11,7 +11,7 @@ use herald_ports::{Boxed, DynSecrets, Request, Response, Secret, SecretError};
 use jiff::SignedDuration;
 
 use crate::held::Syncing;
-use crate::interact::{self, Interacting, accepted};
+use crate::interact::{self, Heard, Interacting, accepted};
 use crate::interactions::{Interactions, Via};
 use crate::matrix::{self, MATRIX, Matrix};
 use crate::options::{DestinationOptions, RouteOptions};
@@ -131,12 +131,14 @@ impl DestinationConfig for DestinationOptions {
 
     fn reach(&self, placed: &Placed, _: &str, secret: Secret) -> Option<Reached> {
         let placed = placed.of::<RouteOptions>()?;
-        Some(Reached::new(
-            Matrix::new(&self.homeserver, secret, placed.clone())
-                .reading_back(self.read_back.unwrap_or_default())
-                .looking_up(self.pin_lookups.unwrap_or_default())
-                .waiting(self.waits()),
-        ))
+        let matrix = Matrix::new(&self.homeserver, secret, placed.clone())
+            .reading_back(self.read_back.unwrap_or_default())
+            .looking_up(self.pin_lookups.unwrap_or_default())
+            .waiting(self.waits());
+        Some(Reached::new(match &self.interactions {
+            Some(interactions) => matrix.commanding(&interactions.prefix, interactions.wording()),
+            None => matrix,
+        }))
     }
 
     fn interacts<'a>(
@@ -258,6 +260,38 @@ impl Interacts for Interacting {
             .unwrap_or_default()
     }
 
+    fn answered_with(
+        &self,
+        replying: &Replying,
+        parts: &[Text],
+        button: &AnswerButton,
+    ) -> Vec<Request> {
+        replying
+            .of::<interact::Replying>()
+            .map(|replying| Self::answered_with(self, replying, parts, button))
+            .unwrap_or_default()
+    }
+
+    fn press_reads(&self, replying: &Replying) -> Vec<Request> {
+        replying
+            .of::<interact::Replying>()
+            .map(|replying| Self::press_reads(self, replying))
+            .unwrap_or_default()
+    }
+
+    fn press_read(
+        &self,
+        pressed: Pressed,
+        replying: Replying,
+        answers: &[Response],
+    ) -> Result<(Pressed, Replying), String> {
+        let Some(matrix) = replying.of::<interact::Replying>() else {
+            return Ok((pressed, replying));
+        };
+        Self::press_read(self, pressed, matrix.clone(), answers)
+            .map(|(pressed, replying)| (pressed, Replying::new(replying)))
+    }
+
     fn accepted(&self, response: &Response) -> Result<(), String> {
         accepted(response)
     }
@@ -276,14 +310,26 @@ impl Interacts for Interacting {
                 delivery: format!("{}/{transaction}", destination.as_str()),
                 replayed: Said::ok(EMPTY),
                 then: Box::new(match self.transaction(destination, post.body) {
-                    Ok(asked) if asked.is_empty() => Read::Said(Said::ok(EMPTY)),
-                    Ok(asked) => Read::Asked {
-                        asked: asked
-                            .into_iter()
-                            .map(|(asked, replying)| (asked, Replying::new(replying)))
-                            .collect(),
-                        answer: Said::ok(EMPTY),
-                    },
+                    Ok(heard) if heard.is_empty() => Read::Said(Said::ok(EMPTY)),
+                    Ok(heard) => {
+                        let mut asked = Vec::new();
+                        let mut pressed = Vec::new();
+                        for each in heard {
+                            match each {
+                                Heard::Asked(given, replying) => {
+                                    asked.push((given, Replying::new(replying)));
+                                }
+                                Heard::Pressed(given, replying) => {
+                                    pressed.push((given, Replying::new(replying)));
+                                }
+                            }
+                        }
+                        Read::Asked {
+                            asked,
+                            pressed,
+                            answer: Said::ok(EMPTY),
+                        }
+                    }
                     Err(reason) => Read::Unread(reason.to_string()),
                 }),
             },

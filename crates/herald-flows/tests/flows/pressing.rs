@@ -518,3 +518,85 @@ fn each_press_is_kept_with_the_pull_request_and_how_it_was_answered() {
         entry(None, None, PressAnswer::Unavailable)
     );
 }
+
+#[test]
+fn a_matrix_post_names_the_commands_that_press_it_and_keeps_each_offer_under_the_post_s_id() {
+    let text = r#"version = 1
+[store]
+kind = "sqlite"
+[destinations.room]
+kind = "matrix"
+homeserver = "https://matrix.example/"
+token = { secret = "HERALD_MATRIX_TOKEN" }
+[destinations.room.interactions]
+via = "sync"
+prefix = "!h"
+[sources.gate]
+kind = "github"
+repository = "acme/widget"
+[[routes]]
+id = "pulls"
+sources = ["gate"]
+destination = "room"
+template = "t"
+room = "!room:matrix.example"
+act = ["review"]
+[templates.t]
+title = "{{ event.title }}"
+body = "{{ event.body }}"
+"#;
+    let config = crate::harness::loaded(text);
+    let secrets = FakeSecrets::default().with("HERALD_MATRIX_TOKEN", "matrix-value");
+    let prepared =
+        pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Polls)).unwrap();
+    let script = Script::answering(&[("", 200, r#"{"event_id":"$post"}"#)]);
+    let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
+    let store = healthy();
+    let ports = Ports {
+        recorded: None,
+        store: &store,
+        clock: &FakeClock::at(NOON),
+        signer: &FakeSigner,
+        budget: herald_flows::Budget::UNBOUNDED,
+    };
+    let announced = pollster::block_on(announce(
+        &config,
+        &connected,
+        &ports,
+        &SourceName::new("gate"),
+        &pulled(true),
+        "r1",
+    ));
+    assert_eq!(
+        outcome(&announced),
+        &Outcome::Sent {
+            steps: vec![Step::Post]
+        }
+    );
+    let content: serde_json::Value = serde_json::from_slice(&script.bodies()[0]).unwrap();
+    assert!(
+        content["body"]
+            .as_str()
+            .unwrap()
+            .ends_with("To act on it, reply to this post with !h review."),
+        "{content}"
+    );
+    let destination = DestinationName::new("room");
+    let id = herald_core::OfferId::of_post(
+        (&destination, "!room:matrix.example", "$post"),
+        herald_core::Verb::Review,
+        None,
+    );
+    let offer = pollster::block_on(store.inner.offer(&id))
+        .unwrap()
+        .unwrap()
+        .value;
+    assert_eq!(
+        (
+            offer.workspace.as_str(),
+            offer.channel.as_str(),
+            offer.message.as_str()
+        ),
+        ("https://matrix.example", "!room:matrix.example", "$post")
+    );
+}

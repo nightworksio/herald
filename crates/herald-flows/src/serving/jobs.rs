@@ -13,7 +13,7 @@ use super::Serving;
 use super::replies::{Answered, busy, unreleased};
 use crate::announce::Stop;
 use crate::announce::{Announced, Outcome, Within, announce_within};
-use crate::command_answers::{Answer, interact, replied};
+use crate::command_answers::{Answer, interact, named, replied};
 use crate::follows::{FollowError, Followed, followed};
 use crate::merging::{MergeQueueRead, merge_served};
 use crate::poll::{Remembered, Sweep, Swept, polled, remembered, stored};
@@ -138,6 +138,9 @@ pub enum Job {
         /// Where its answer goes.
         replying: Replying,
     },
+    /// The jobs one request left beside each other, done in turn: a Matrix
+    /// transaction's commands and presses (ADR-0106).
+    Each(Vec<Job>),
 }
 
 /// What a job did, and why the delivery it came by could not be released
@@ -286,7 +289,9 @@ impl Job {
             Self::Follow { verified, .. } => {
                 Some((herald_dest_fediverse::ACTOR_SCHEME.name, verified))
             }
-            Self::Interact { .. } | Self::Press { .. } | Self::Pushed { .. } => None,
+            Self::Interact { .. } | Self::Press { .. } | Self::Pushed { .. } | Self::Each(_) => {
+                None
+            }
         }
     }
 }
@@ -477,7 +482,7 @@ async fn done<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
             }
             None => Vec::new(),
         }),
-        Job::Fanned { jobs, .. } => {
+        Job::Fanned { jobs, .. } | Job::Each(jobs) => {
             let mut each = Vec::new();
             for job in jobs {
                 each.push(Box::pin(done(serving, job, run)).await);
@@ -648,11 +653,19 @@ async fn pressed_job<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
     replying: &Replying,
 ) -> Did {
     let flow = (serving.config, serving.connected, serving.ports);
-    let answer = Box::pin(press(flow, serving.pressing, &pressed)).await;
+    let now = serving.ports.clock.now();
+    let (pressed, replying, answer) =
+        match named(serving.connected, pressed.clone(), replying.clone(), now).await {
+            Ok((pressed, replying)) => {
+                let answer = Box::pin(press(flow, serving.pressing, &pressed)).await;
+                (pressed, replying, answer)
+            }
+            Err(answer) => (pressed, replying.clone(), answer),
+        };
     let sent = replied(
         serving.connected,
         &pressed.destination,
-        replying,
+        &replying,
         &answer,
         serving.ports.clock.now(),
     )

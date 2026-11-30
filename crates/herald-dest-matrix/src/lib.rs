@@ -26,7 +26,7 @@ mod setup;
 
 pub use audience::ASKS;
 pub use config::{KIND, MatrixKind, SCHEME};
-pub use interact::{Interacting, Replying, Synced, UnreadTransaction, accepted};
+pub use interact::{Heard, Interacting, Named, Replying, Synced, UnreadTransaction, accepted};
 pub use interactions::{Interactions, Via};
 pub use markers::MatrixMarkers;
 pub use matrix::{MARKUP, Matrix, profile};

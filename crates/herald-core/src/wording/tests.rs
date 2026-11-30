@@ -367,3 +367,26 @@ fn a_button_is_labelled_by_its_verb_a_snooze_naming_its_length() {
 fn worded_long(phrase: Phrase) -> BTreeMap<Phrase, String> {
     worded(&[(phrase, &"x".repeat(Phrase::LABEL + 1))])
 }
+
+#[test]
+fn a_platform_with_no_buttons_names_the_replies_that_press_them() {
+    let wording = Wording::default();
+    let commands = ["!herald rerun".to_owned(), "!herald snooze 1d".to_owned()];
+    assert_eq!(
+        wording.act_commands(&commands),
+        "To act on it, reply to this post with \\!herald rerun, \\!herald snooze 1d."
+    );
+    assert_eq!(
+        wording.reply_button("Done", "!herald done"),
+        "To press Done, reply to this message with \\!herald done."
+    );
+    let worded = Wording::of(Some(&worded(&[
+        (Phrase::ActCommands, "Say {{ commands }}"),
+        (Phrase::ReplyButton, "{{ command }} for {{ label }}"),
+    ])));
+    assert_eq!(worded.act_commands(&commands[..1]), "Say \\!herald rerun");
+    assert_eq!(
+        worded.reply_button("Con_firm", "!x confirm"),
+        "\\!x confirm for Con\\_firm"
+    );
+}

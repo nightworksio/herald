@@ -96,7 +96,9 @@ fn asked(read: Read) -> (Option<(Asked, Reply)>, Said) {
     };
     assert_eq!(delivery, digest(&format!("{CONVERSATION}\nf:1")));
     match *then {
-        Read::Asked { mut asked, answer } => {
+        Read::Asked {
+            mut asked, answer, ..
+        } => {
             assert_eq!((asked.len(), &answer), (1, &replayed));
             let (asked, replying) = asked.remove(0);
             (

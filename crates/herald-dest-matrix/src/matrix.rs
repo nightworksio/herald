@@ -2,7 +2,7 @@ use herald_core::status;
 use herald_core::{
     Announcement, Bullet, Declined, Emphases, Entry, Escape, Facts, Features, Fences, Heading,
     Limits, Links, Marker, Markup, Measure, MentionRoom, MentionStyle, PinLookups, Pins, Profile,
-    ReadBack, Sent, Step, Threads, Waits,
+    ReadBack, Sent, Step, Threads, Waits, Wording,
 };
 use herald_ports::{Http, HttpError, Learned, Request, Secret};
 use serde_json::Value;
@@ -68,6 +68,15 @@ pub struct Matrix {
     pub(crate) pin_lookups: PinLookups,
     pub(crate) waits: Waits,
     pub(crate) account: Learned<String>,
+    pub(crate) commanding: Option<Commanding>,
+}
+
+/// How a destination's members give commands: the prefix each starts with,
+/// and the wording herald tells them in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Commanding {
+    pub(crate) prefix: String,
+    pub(crate) wording: Wording,
 }
 
 impl Matrix {
@@ -83,6 +92,21 @@ impl Matrix {
             pin_lookups: PinLookups::DEFAULT,
             waits: Waits::DEFAULT,
             account: Learned::new(),
+            commanding: None,
+        }
+    }
+
+    /// The destination, its posts naming the commands, each starting with
+    /// `prefix` and told as `wording` words it, that press the buttons they
+    /// offer.
+    #[must_use]
+    pub fn commanding(self, prefix: &str, wording: Wording) -> Self {
+        Self {
+            commanding: Some(Commanding {
+                prefix: prefix.to_owned(),
+                wording,
+            }),
+            ..self
         }
     }
 

@@ -459,6 +459,7 @@ pub fn unworked(job: &Job, released: &Result<(), String>) -> Told {
             format!("a press on {}", pressed.destination.as_str())
         }
         Job::Fanned { jobs, .. } => format!("the {} jobs of one delivery", jobs.len()),
+        Job::Each(jobs) => format!("the {} jobs of one request", jobs.len()),
         Job::Fold { source, .. } => {
             format!("the change to {}'s kept pull requests", source.as_str())
         }

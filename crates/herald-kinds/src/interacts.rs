@@ -71,6 +71,29 @@ pub trait Interacts: fmt::Debug + Send + Sync + Itself {
         self.answered(replying, parts, false)
     }
 
+    /// The requests reading what names the button of the press `replying`
+    /// names, where the press carries none of its own: a Matrix `done`
+    /// names herald's answer it replies to (ADR-0106); none where it
+    /// carries its button.
+    fn press_reads(&self, _replying: &Replying) -> Vec<Request> {
+        Vec::new()
+    }
+
+    /// `pressed`, and where its answer goes, with the button `answers`,
+    /// the answers to [`Self::press_reads`]'s requests in turn, name.
+    ///
+    /// # Errors
+    ///
+    /// Why they name no button, to say to the presser.
+    fn press_read(
+        &self,
+        pressed: Pressed,
+        replying: Replying,
+        _answers: &[Response],
+    ) -> Result<(Pressed, Replying), String> {
+        Ok((pressed, replying))
+    }
+
     /// Whether it took a request answering a command, or else why not.
     ///
     /// # Errors
@@ -242,11 +265,15 @@ impl Said {
 /// What a verified request to an endpoint says.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Read {
-    /// Commands, each answered where its replying says, and `answer` said
-    /// at once.
+    /// Commands and presses, each answered where its replying says, and
+    /// `answer` said at once.
     Asked {
         /// Each command and where its answer goes.
         asked: Vec<(Asked, Replying)>,
+        /// Each press of a button that acts and where its answer goes,
+        /// where the request carries presses beside commands: a Matrix
+        /// transaction (ADR-0106).
+        pressed: Vec<(Box<Pressed>, Replying)>,
         /// What is said at once.
         answer: Said,
     },

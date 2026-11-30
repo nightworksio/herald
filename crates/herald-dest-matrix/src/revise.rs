@@ -29,7 +29,7 @@ pub(crate) fn edit(
 ) -> Result<Request, Declined> {
     let target = entry.part(part).ok_or(NO_PART).and_then(event_id)?;
     let mut content = match part {
-        0 => announcement_content(announcement),
+        0 => announcement_content(matrix, announcement),
         chunk => {
             let root = posted(entry, &Step::Post, "the announcement's message")?;
             let before = entry

@@ -355,6 +355,7 @@ impl Interacts for Interacting {
                     .public(asked.command, asked.share);
                 Read::Asked {
                     asked: vec![(asked, Replying::new(replying))],
+                    pressed: Vec::new(),
                     answer: Said::ok(interact::deferred(public)),
                 }
             }

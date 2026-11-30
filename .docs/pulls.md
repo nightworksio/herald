@@ -114,16 +114,17 @@ forge = { "github.com" = "ada" }
 |-----|-----------------|--------------|
 | `act` | the buttons each post of a pull request carries | none |
 | `offer_lasts` | how long a post's buttons answer presses, at most `30d` | `7d` |
-| `confirm` | how a press is confirmed on Discord, which has no confirm dialog: `sign-in`, the sign-in answer naming what will happen and its Done press confirming; `answer`, a Confirm answer before the sign-in; `none`, the sign-in answer giving the code alone. Slack opens its own dialog and refuses it | `sign-in` |
+| `confirm` | how a press is confirmed on Discord and Matrix, which have no confirm dialog: `sign-in`, the sign-in answer naming what will happen and its Done press confirming; `answer`, a Confirm answer before the sign-in; `none`, the sign-in answer giving the code alone. Slack opens its own dialog and refuses it | `sign-in` |
 | `snooze` | the lengths a snooze offers, a button each: one to three, each once, whole hours from `1h` to `30d` | `["1d", "7d"]` |
-| `people.<name>.chat` | the person's user id on each destination: a Slack member id, a Discord user id, a Microsoft Entra object id in lower case on Teams | none |
+| `people.<name>.chat` | the person's user id on each destination: a Slack member id, a Discord user id, a Microsoft Entra object id in lower case on Teams, a Matrix user id with its server | none |
 | `people.<name>.forge` | the person's login on each forge host | none |
 
 Each button names an offer herald keeps once the post lands, and a press
 counts only on that post, in the destination's own workspace and before
 the offer ends. The destination names its workspace, and a route with
 `act` does not load until it does: Slack's `team`, Discord's
-`interactions.guild`, Teams' `tenant` as the tenant's id. A Slack app
+`interactions.guild`, Teams' `tenant` as the tenant's id, a Matrix
+destination's `homeserver` where it names `interactions`. A Slack app
 installed on an Enterprise Grid organization, or on one of its
 workspaces, names the organization's id as `enterprise` beside `team`: a
 press then counts only from that organization, and from `team` where
@@ -134,8 +135,24 @@ interactions: at its endpoint, by `herald server` and the serverless and
 `wasi:http` hosts, or over a session herald holds open; doctor names
 each route whose presses a layer cannot take. A presser who is not in
 `[people]`, or has no login on the pull request's forge, is told to ask
-the operator to add them. Matrix and the webhook destinations post no
-such button. Teams answers a press in the reply to the press itself.
+the operator to add them. The webhook destinations post no such button.
+Teams answers a press in the reply to the press itself.
+
+Matrix has no buttons, so a Matrix post ends by naming the commands that
+press its buttons, each the destination's `interactions.prefix` and the
+button's verb: `!herald rerun`, `!herald queue`, `!herald dequeue`,
+`!herald review`, and `!herald snooze` with each length the route lists,
+such as `!herald snooze 1d`. A command presses the post it is given as a
+reply to, or in whose thread it is given, and herald answers in the
+post's thread, where every member of the room sees the answer and its
+code; a member who signs in with another person's code yields their own
+login, which is refused (ADR-0106). The answer names the command that
+presses its button, `!herald done`, or `!herald confirm` where the
+route's `confirm` is `answer`, given as a reply to that answer: herald
+reads the answer back from the homeserver and takes the button only from
+a message its own account sent, and only for the Matrix id that gave the
+first command. A reply that a client adds only as a fallback for clients
+that show no threads (`is_falling_back`) is not a reply to the answer.
 
 Every press but Review signs in at the forge (ADR-0098, ADR-0105). The
 presser is answered alone with the forge's device-flow page and a code,

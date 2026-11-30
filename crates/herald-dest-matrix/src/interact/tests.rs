@@ -31,13 +31,23 @@ fn message(body: &str, sender: &str) -> Value {
     })
 }
 
-fn pushed(events: &[Value]) -> Vec<(Asked, Replying)> {
+fn heard(events: &[Value]) -> Vec<Heard> {
     interacting("")
         .transaction(
             &destination(),
             json!({ "events": events }).to_string().as_bytes(),
         )
         .unwrap()
+}
+
+fn pushed(events: &[Value]) -> Vec<(Asked, Replying)> {
+    heard(events)
+        .into_iter()
+        .map(|heard| match heard {
+            Heard::Asked(asked, replying) => (asked, replying),
+            Heard::Pressed(pressed, _) => panic!("a command, not {pressed:?}"),
+        })
+        .collect()
 }
 
 #[test]
@@ -63,6 +73,7 @@ fn a_command_in_a_transaction_is_read_with_its_project_and_share() {
                 room: "!room:matrix.example".to_owned(),
                 event: "$command".to_owned(),
                 thread: None,
+                named: Named::Carried,
             }
         )]
     );
@@ -163,9 +174,11 @@ fn a_sync_s_commands_are_read_from_each_joined_room_with_where_the_next_starts()
         .synced(&destination(), body.to_string().as_bytes())
         .unwrap();
     assert_eq!(synced.next, "s2");
-    assert_eq!(synced.asked.len(), 1);
-    assert_eq!(synced.asked[0].0.place, Place::new("!a:x"));
-    assert_eq!(synced.asked[0].1.room, "!a:x");
+    let [(Heard::Asked(asked, replying), None)] = synced.heard.as_slice() else {
+        panic!("one command: {:?}", synced.heard);
+    };
+    assert_eq!(asked.place, Place::new("!a:x"));
+    assert_eq!(replying.room, "!a:x");
     let quiet = interacting("")
         .synced(&destination(), br#"{"next_batch": "s3"}"#)
         .unwrap();
@@ -173,7 +186,7 @@ fn a_sync_s_commands_are_read_from_each_joined_room_with_where_the_next_starts()
         quiet,
         Synced {
             next: "s3".to_owned(),
-            asked: Vec::new()
+            heard: Vec::new()
         }
     );
     assert_eq!(
@@ -227,6 +240,7 @@ fn an_answer_is_threaded_under_the_command_unless_public_once_per_part() {
         room: "!room:matrix.example".to_owned(),
         event: "$command".to_owned(),
         thread: None,
+        named: Named::Carried,
     };
     let parts = [
         Text {
@@ -285,6 +299,7 @@ fn an_answer_to_a_command_given_in_a_thread_replies_to_it_in_that_thread_public_
         room: "!room:matrix.example".to_owned(),
         event: "$command".to_owned(),
         thread: Some("$root".to_owned()),
+        named: Named::Carried,
     };
     let parts = [Text {
         body: "one".to_owned(),
@@ -363,3 +378,5 @@ fn the_destination_says_where_it_reaches_and_how_it_answers() {
     assert_eq!(interacting.sender(), "herald");
     assert_eq!(interacting.answering().replies, Replies::Public);
 }
+
+mod presses;

@@ -4,7 +4,7 @@
 //! names and admitted before it is read, and answered at once with the
 //! command's work left for after (ADR-0007, ADR-0016).
 
-use herald_core::{Asked, DestinationName, Place, Scheme};
+use herald_core::{Asked, DestinationName, Place, Pressed, Scheme};
 use herald_core::{media, status};
 use herald_kinds::{Endpoint, Interacted, Post, Read, Replying, Said};
 use herald_ports::{Clock, Http, Keyring, Signer, Store, Verifier};
@@ -27,6 +27,28 @@ fn job(destination: &DestinationName, asked: Vec<(Asked, Replying)>) -> Job {
     Job::Interact {
         destination: destination.clone(),
         asked,
+    }
+}
+
+/// The work of the commands `asked` and the presses `pressed` one request
+/// to `destination` carried, one job alone where it leaves one.
+fn heard(
+    destination: &DestinationName,
+    asked: Vec<(Asked, Replying)>,
+    pressed: Vec<(Box<Pressed>, Replying)>,
+) -> Job {
+    let jobs: Vec<Job> = (!asked.is_empty())
+        .then(|| job(destination, asked))
+        .into_iter()
+        .chain(
+            pressed
+                .into_iter()
+                .map(|(pressed, replying)| Job::Press { pressed, replying }),
+        )
+        .collect();
+    match <[Job; 1]>::try_from(jobs) {
+        Ok([one]) => one,
+        Err(jobs) => Job::Each(jobs),
     }
 }
 
@@ -152,8 +174,12 @@ async fn answered<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
     read: Read,
 ) -> Answered {
     match read {
-        Read::Asked { asked, answer } => Answered {
-            job: Some(job(destination, asked)),
+        Read::Asked {
+            asked,
+            pressed,
+            answer,
+        } => Answered {
+            job: Some(heard(destination, asked, pressed)),
             ..json_reply(answer)
         },
         Read::Pressed {
