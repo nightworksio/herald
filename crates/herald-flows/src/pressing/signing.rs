@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use herald_core::{Confirm, Offer, PendingSignIn, PressAnswer, Said, SourceName, Stage};
-use herald_kinds::{Device, Polled, Rerunner, Source, WriteCredential};
+use herald_core::{Confirm, Offer, PendingSignIn, PressAnswer, Said, SourceName, Stage, Verb};
+use herald_kinds::{Approver, Device, Polled, SignsIn, Source, WriteCredential};
 use herald_ports::{
     Actions, Base, Clock, Http, OperatorToken, Sealing, Secret, Signer, Store, Version, Written,
 };
@@ -33,19 +33,22 @@ fn bound(offer: &Offer, user: &str, expires: Timestamp) -> String {
     format!("{}|{user}|{expires}", offer.id)
 }
 
-/// The source the offer's pull request is read through, and its forge
-/// connection, as the config names it.
+/// The source the offer's pull request is read through, its forge
+/// connection, what signs the presser in, and what approves as them where
+/// the press approves, as the config names them.
 pub(super) struct Reading<'a, H> {
     pub(super) name: &'a SourceName,
     pub(super) source: &'a Source,
     pub(super) api: &'a H,
-    pub(super) rerunner: Arc<dyn Rerunner>,
+    pub(super) signs: Arc<dyn SignsIn>,
+    pub(super) approver: Option<Arc<dyn Approver>>,
     pub(super) web: H,
 }
 
 impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
-    /// The source `offer` is read through, its rerunner, which signs
-    /// presses in, and a connection to its sign-in's web root.
+    /// The source `offer` is read through, what signs its presser in, its
+    /// approver for a Review press where it approves as the person, else
+    /// its rerunner, and a connection to its sign-in's web root.
     pub(super) fn reading(&self, offer: &Offer) -> Result<Reading<'_, H>, String> {
         let pressing = self.pressing.ok_or(PRESSLESS)?;
         let (name, source) = offer
@@ -61,14 +64,19 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             .find(|(prepared, _)| prepared.name == *name)
             .map(|(_, http)| http)
             .ok_or(SOURCELESS)?;
-        let rerunner = source.rerunner(None).map_err(str::to_owned)?;
-        let signing = rerunner.signing().map_err(str::to_owned)?;
+        let approver = source.approver(None).filter(|_| offer.verb == Verb::Review);
+        let signs: Arc<dyn SignsIn> = match &approver {
+            Some(approver) => approver.clone(),
+            None => source.rerunner(None).map_err(str::to_owned)?,
+        };
+        let signing = signs.signing().map_err(str::to_owned)?;
         let web = (pressing.connect)(Base::At(&signing.web))?;
         Ok(Reading {
             name,
             source,
             api,
-            rerunner,
+            signs,
+            approver,
             web,
         })
     }
@@ -102,7 +110,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             Err(why) => return self.refused(why, kept),
         };
         let web = Budgeted::new(&reading.web, self.ports.budget, self.ports.clock);
-        let device = match reading.rerunner.device(&web).await {
+        let device = match reading.signs.device(&web).await {
             Ok(device) => device,
             Err(unpolled) => return self.refused(unpolled.into_reason(), kept),
         };
@@ -201,7 +209,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             expires: signing.expires.duration_since(now),
         };
         let web = Budgeted::new(&reading.web, self.ports.budget, self.ports.clock);
-        match reading.rerunner.polled(&web, &device).await {
+        match reading.signs.polled(&web, &device).await {
             Ok(Polled::Signed(token)) => {
                 offer.signing.remove(user);
                 Ok(token)
@@ -238,7 +246,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         };
         let budgeted = |http| Budgeted::new(http, self.ports.budget, self.ports.clock);
         reading
-            .rerunner
+            .signs
             .operator(
                 (&budgeted(reading.api), &budgeted(&reading.web)),
                 token,

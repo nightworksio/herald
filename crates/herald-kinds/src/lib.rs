@@ -52,8 +52,8 @@ pub use reach::{
     Audience, Posts, Probe, Probing, Reach, Reached, Recorded, Signing, UNADVISED, UnreadPosts,
 };
 pub use rerunning::{
-    Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn, UNSIGNED, UNWRITTEN,
-    WriteCredential,
+    Approval, Approver, Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn, SignsIn,
+    UNSIGNED, UNWRITTEN, WriteCredential,
 };
 pub use session::{Connect, Effect, Session};
 pub use setup::{Made, Served, Setup, SetupNeeds, SetupStep, SetupTask};

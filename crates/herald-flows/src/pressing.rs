@@ -1,11 +1,12 @@
 //! A press of a button that acts, answered for the presser alone: the
 //! offer it names read and bound to its post, its workspace and its expiry,
 //! the presser found among the people the operator names, and the pull
-//! request's review page given, or, for each other verb, the presser
-//! signed in at the forge through its device flow, their login and role
-//! read right before the step, the offer taken in hand once by
-//! compare-and-set, and the step taken (ADR-0098, ADR-0105). Each press is
-//! kept in the activity record (ADR-0099).
+//! request's review page given where its source approves by the page, or,
+//! for each other verb and for Review where its source approves as the
+//! person, the presser signed in at the forge through its device flow,
+//! their login and role read right before the step, the offer taken in
+//! hand once by compare-and-set, and the step taken (ADR-0098, ADR-0105).
+//! Each press is kept in the activity record (ADR-0099).
 
 use herald_config::Config;
 use herald_core::{
@@ -230,7 +231,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             login: Some(login.clone()),
             ..kept
         };
-        if offer.verb == Verb::Review {
+        if offer.verb == Verb::Review && !self.approves(&offer) {
             let said = Said::Review {
                 repository: offer.target.repository,
                 number: offer.target.number,
@@ -263,6 +264,18 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             }
             Stage::Done => self.done((actions, offer, version), (login, kept)).await,
         }
+    }
+
+    /// Whether the source `offer`'s pull request is read through approves
+    /// it as the person who presses Review (ADR-0098 decision 7).
+    fn approves(&self, offer: &herald_core::Offer) -> bool {
+        offer
+            .target
+            .source
+            .as_ref()
+            .and_then(|name| self.config.sources.get(name))
+            .and_then(|source| source.approver(None))
+            .is_some()
     }
 
     /// `why`, a check made before the step refusing it, beside `kept`.

@@ -116,6 +116,9 @@ pub enum Phrase {
     QueueWill,
     /// What a press of Dequeue will do.
     DequeueWill,
+    /// What a press of Review will do where its source approves as the
+    /// person.
+    ApproveWill,
     /// What a press will do to the pull request `repository`#`number` at the
     /// head `head`: `will`.
     Acting,
@@ -142,6 +145,9 @@ pub enum Phrase {
     Queued,
     /// What a press of Dequeue did to `repository`#`number`.
     Dequeued,
+    /// What a press of Review did to `repository`#`number` where its source
+    /// approves as the person.
+    Approved,
     /// How a post's buttons are pressed where its platform carries none:
     /// by a reply to the post giving one of `commands`.
     ActCommands,
@@ -215,6 +221,7 @@ impl Phrase {
             Self::SnoozeWill => "snooze its nudges for {{ lasts }}",
             Self::QueueWill => "add it to the merge queue",
             Self::DequeueWill => "take it out of the merge queue",
+            Self::ApproveWill => "approve it in your name",
             Self::Acting => {
                 "{{ repository }}#{{ number }}{% if head %} at {{ head }}{% endif %}: herald will {{ will }}."
             }
@@ -240,6 +247,7 @@ impl Phrase {
             Self::Dequeued => {
                 "{{ repository }}#{{ number }} is dequeued: the merge queue takes it out at its next read."
             }
+            Self::Approved => "{{ repository }}#{{ number }} is approved in your name.",
             Self::ActCommands => "To act on it, reply to this post with {{ commands }}.",
             Self::ReplyButton => "To press {{ label }}, reply to this message with {{ command }}.",
         }
@@ -294,6 +302,7 @@ impl Phrase {
             Self::SnoozeWill => "snooze_will",
             Self::QueueWill => "queue_will",
             Self::DequeueWill => "dequeue_will",
+            Self::ApproveWill => "approve_will",
             Self::Acting => "acting",
             Self::SignIn => "sign_in",
             Self::Unfinished => "unfinished",
@@ -305,13 +314,14 @@ impl Phrase {
             Self::Snoozed => "snoozed",
             Self::Queued => "queued",
             Self::Dequeued => "dequeued",
+            Self::Approved => "approved",
             Self::ActCommands => "act_commands",
             Self::ReplyButton => "reply_button",
         }
     }
 
     /// Every phrase.
-    pub const ALL: [Self; 58] = [
+    pub const ALL: [Self; 60] = [
         Self::Subscribed,
         Self::AlreadySubscribed,
         Self::Unsubscribed,
@@ -357,6 +367,7 @@ impl Phrase {
         Self::SnoozeWill,
         Self::QueueWill,
         Self::DequeueWill,
+        Self::ApproveWill,
         Self::Acting,
         Self::SignIn,
         Self::Unfinished,
@@ -368,6 +379,7 @@ impl Phrase {
         Self::Snoozed,
         Self::Queued,
         Self::Dequeued,
+        Self::Approved,
         Self::ActCommands,
         Self::ReplyButton,
     ];

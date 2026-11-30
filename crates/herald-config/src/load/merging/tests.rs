@@ -409,6 +409,12 @@ fn a_queue_s_write_credential_may_be_its_source_s_and_is_else_held_apart_as_a_re
             ),
             "sources.ci.sign_in.client_id: \"Iv23liMerger\" is the client id of a GitHub App a write names",
         ),
+        (
+            format!(
+                "{CI}approve = \"as-person\"\napprove_sign_in = {{ client_id = \"Iv23liMerger\" }}\n{ON_CI}write = {{ app = \"merger\" }}\n{MERGER}"
+            ),
+            "sources.ci.approve_sign_in.client_id: \"Iv23liMerger\" is the client id of a GitHub App a write names, so a person's approving token",
+        ),
     ] {
         refused(&rest, said);
     }

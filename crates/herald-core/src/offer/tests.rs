@@ -141,7 +141,7 @@ fn a_button_s_id_names_its_verb_offer_and_stage_and_nothing_else_reads_as_one() 
             Phrase::QueueWill,
             Phrase::DequeueWill,
             Phrase::SnoozeWill,
-            Phrase::Review
+            Phrase::ApproveWill
         ]
     );
     assert_eq!(
@@ -151,7 +151,7 @@ fn a_button_s_id_names_its_verb_offer_and_stage_and_nothing_else_reads_as_one() 
             Phrase::Queued,
             Phrase::Dequeued,
             Phrase::Snoozed,
-            Phrase::Review
+            Phrase::Approved
         ]
     );
 }

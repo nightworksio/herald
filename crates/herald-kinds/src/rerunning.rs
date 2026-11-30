@@ -129,12 +129,9 @@ pub struct RunNow {
     pub reruns: u64,
 }
 
-/// What re-runs planned jobs of a source's repositories, with its write
-/// credential alone, once an operator signed in through the forge.
-pub trait Rerunner: fmt::Debug + Send + Sync {
-    /// The write credential's name, as herald records it.
-    fn credential(&self) -> &str;
-
+/// What signs a person in at a source's forge by its device flow and reads
+/// what they may do there with the token they signed in with.
+pub trait SignsIn: fmt::Debug + Send + Sync {
     /// How an operator signs in, or why none can.
     ///
     /// # Errors
@@ -142,9 +139,6 @@ pub trait Rerunner: fmt::Debug + Send + Sync {
     /// Where the forge has no device flow, or the source names no
     /// sign-in, saying so.
     fn signing(&self) -> Result<&SignIn, &'static str>;
-
-    /// The base URL the write credential is sent to: the source's API.
-    fn api(&self) -> &str;
 
     /// A device code for the operator, asked through `web`, which reaches
     /// the sign-in's web root alone.
@@ -205,6 +199,16 @@ pub trait Rerunner: fmt::Debug + Send + Sync {
         api: &'a dyn DynHttp,
         pull: (&'a str, u64),
     ) -> Boxed<'a, Result<Option<OpenPull>, Unpolled>>;
+}
+
+/// What re-runs planned jobs of a source's repositories, with its write
+/// credential alone, once an operator signed in through the forge.
+pub trait Rerunner: SignsIn {
+    /// The write credential's name, as herald records it.
+    fn credential(&self) -> &str;
+
+    /// The base URL the write credential is sent to: the source's API.
+    fn api(&self) -> &str;
 
     /// The planned job `rerun` of `repository` and its run, read with the
     /// source's read credential.
@@ -223,6 +227,37 @@ pub trait Rerunner: fmt::Debug + Send + Sync {
         credential: Credential,
         job: (&'a str, &'a Rerun),
     ) -> Boxed<'a, Result<Result<Response, HttpError>, Unpolled>>;
+}
+
+/// The one approval a person signed in through a source's approving App
+/// gives a pull request with their own token (ADR-0098 decision 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Approval<'a> {
+    /// The repository's full path.
+    pub repository: &'a str,
+    /// The pull request's number.
+    pub number: u64,
+    /// The head commit approved, the offer's.
+    pub head: &'a str,
+}
+
+/// What approves a pull request as the person signed in through it: their
+/// token's App holds `pull_requests: write` and `metadata: read` alone, its
+/// answer names an expiry, and the one call is made with that token
+/// (ADR-0098 decision 7).
+pub trait Approver: SignsIn {
+    /// `approval` given through `api`, which reaches the source's API
+    /// alone, with `token`.
+    ///
+    /// # Errors
+    ///
+    /// Where the forge could not be asked, or refused the approval.
+    fn approved<'a>(
+        &'a self,
+        api: &'a dyn DynHttp,
+        token: &'a OperatorToken,
+        approval: Approval<'a>,
+    ) -> Boxed<'a, Result<(), Unpolled>>;
 }
 
 #[cfg(test)]

@@ -2,12 +2,15 @@
 //! sign-in by the forge's device flow, what their token may do and their
 //! role on the repository, the job read right before the call, and the call
 //! re-running that one job, made with the source's write credential alone
-//! (ADR-0068).
+//! (ADR-0068); and the one approval a person signed in through a GitHub
+//! App of its own gives a pull request with their own token (ADR-0098
+//! decision 7).
 
 use herald_core::media::{FORM, JSON};
 use herald_core::{Address, Permission, Rerun, unreserved};
 use herald_kinds::{
-    Credential, Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn, Unpolled,
+    Approval, Approver, Credential, Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn,
+    SignsIn, Unpolled,
 };
 use herald_ports::{
     Boxed, DynHttp, Erased, Http as _, HttpError, Method, OperatorToken, Request, Response, Secret,
@@ -59,6 +62,10 @@ const MOST_INSTALLATION_PAGES: usize = 10;
 /// The one permission level an installation a GitHub App's user token
 /// reaches may hold.
 const READ: &str = "read";
+
+/// The permissions, each with its level, that the App a person approves
+/// through holds, and no other.
+const APPROVING: [(&str, &str); 2] = [("metadata", "read"), ("pull_requests", "write")];
 
 /// What the operator is told where the code expired.
 pub const EXPIRED: &str = "the code expired before the sign-in finished; run the command again";
@@ -120,11 +127,31 @@ pub const UNNAMED_APP: &str = "the operator's GitHub App token reaches no instal
 
 /// What the operator is told where their token reaches an installation of
 /// another App than the one they signed in through.
-pub const FOREIGN_APP: &str = "the operator's token reaches an installation of another App than sign_in.client_id names, so it is not that App's user token and herald signs nobody in with it";
+pub const FOREIGN_APP: &str = "the operator's token reaches an installation of another App than the client id it signed in through names, so it is not that App's user token and herald signs nobody in with it";
 
 /// What the operator is told where their token reaches an installation of
 /// the write App.
 pub const WRITER_REACHED: &str = "the operator's token reaches an installation of the GitHub App the source writes as, so it is that App's user token; give sign_in the client id of an application that only reads";
+
+/// What a person approving as themselves is told where their token is not
+/// a GitHub App's user token.
+pub const UNAPPROVING_TOKEN: &str = "approving as the person takes a user token of approve_sign_in's GitHub App, and this token is not one, so herald approves nothing with it";
+
+/// What a person approving as themselves is told where GitHub's answer
+/// named no expiry for their token.
+pub const UNEXPIRING: &str = "GitHub named no expiry for the token, so the App that approves has user token expiry turned off and its token would last until revoked; turn on user token expiry in the App's settings";
+
+/// What a sign-in's token may do on the forge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Holds {
+    /// Read alone: an operator's, or a presser's whose step herald takes
+    /// with a credential of its own (ADR-0068, ADR-0098 decision 4).
+    Reads,
+    /// Approve a pull request: a GitHub App's user token whose App holds
+    /// `pull_requests: write` and `metadata: read` alone, its answer naming
+    /// an expiry (ADR-0098 decision 7).
+    Approves,
+}
 
 #[derive(Deserialize)]
 struct DeviceAnswer {
@@ -138,6 +165,7 @@ struct DeviceAnswer {
 #[derive(Deserialize)]
 struct TokenAnswer {
     access_token: Option<String>,
+    expires_in: Option<i64>,
     error: Option<String>,
 }
 
@@ -274,6 +302,8 @@ pub struct ForgeRerunner {
     pub credential: String,
     /// How an operator signs in, or why none can.
     pub signing: Result<SignIn, &'static str>,
+    /// What the token signed in with may do.
+    pub holds: Holds,
 }
 
 /// `fields` as a form's body, each value URL-encoded.
@@ -405,9 +435,36 @@ impl ForgeRerunner {
             .map(|(_, kind)| *kind)
     }
 
-    /// The first permission of `permissions` whose level is not read.
-    fn wider(permissions: &BTreeMap<String, String>) -> Option<(&String, &String)> {
-        permissions.iter().find(|(_, level)| level.as_str() != READ)
+    /// Why `permissions`, of an installation the token reaches or of the
+    /// App it names as `what`, are more than the token may hold: any level
+    /// but read where it reads, anything but [`APPROVING`] exactly where it
+    /// approves.
+    fn unheld(&self, permissions: &BTreeMap<String, String>, what: &str) -> Option<String> {
+        match self.holds {
+            Holds::Reads => permissions
+                .iter()
+                .find(|(_, level)| level.as_str() != READ)
+                .map(|(permission, level)| {
+                    format!(
+                        "{what} holds {permission}: {level}, which can do more than read, so herald signs nobody in with it; give sign_in the client id of a GitHub App whose permissions only read, its account permissions among them"
+                    )
+                }),
+            Holds::Approves => {
+                let held = permissions
+                    .iter()
+                    .map(|(permission, level)| (permission.as_str(), level.as_str()));
+                (!held.eq(APPROVING)).then(|| {
+                    let named = permissions
+                        .iter()
+                        .map(|(permission, level)| format!("{permission}: {level}"))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    format!(
+                        "{what} holds {{{named}}}, not pull_requests: write and metadata: read alone, so herald approves nothing with the token; give approve_sign_in the client id of a GitHub App holding those two alone"
+                    )
+                })
+            }
+        }
     }
 
     /// The answer to the operator's `token` asking `url` through `api`,
@@ -459,10 +516,9 @@ impl ForgeRerunner {
             let what = "the installations the operator's token reaches";
             let reached: Reached = self.reached(api, token, (url, what)).await?;
             for installation in &reached.installations {
-                if let Some((permission, level)) = Self::wider(&installation.permissions) {
-                    return Err(Unpolled::Unreadable(format!(
-                        "the operator's token reaches an installation holding {permission}: {level}, which can do more than read, so herald signs nobody in with it; give sign_in the client id of a GitHub App whose permissions only read"
-                    )));
+                let what = "an installation the operator's token reaches";
+                if let Some(why) = self.unheld(&installation.permissions, what) {
+                    return Err(Unpolled::Unreadable(why));
                 }
                 let named = [
                     installation.app_id.map(|id| id.to_string()),
@@ -502,10 +558,9 @@ impl ForgeRerunner {
             let app: ReachedApp = self
                 .reached(api, token, (url, "the App the operator's token is of"))
                 .await?;
-            if let Some((permission, level)) = Self::wider(&app.permissions) {
-                return Err(Unpolled::Unreadable(format!(
-                    "the GitHub App the operator signed in through holds {permission}: {level}, which can do more than read, its account permissions among them, so herald signs nobody in with it; give the sign-in App no permission but read"
-                )));
+            let what = "the GitHub App the operator signed in through";
+            if let Some(why) = self.unheld(&app.permissions, what) {
+                return Err(Unpolled::Unreadable(why));
             }
         }
         Ok(())
@@ -532,6 +587,9 @@ impl ForgeRerunner {
         let named = user.header(GITHUB_SCOPES_HEADER);
         match Self::github_token(token) {
             None => return Err(Unpolled::Unreadable(UNKNOWN_TOKEN.to_owned())),
+            Some(GithubToken::OAuth) if self.holds == Holds::Approves => {
+                return Err(Unpolled::Unreadable(UNAPPROVING_TOKEN.to_owned()));
+            }
             Some(GithubToken::OAuth) if named.is_none() => {
                 return Err(Unpolled::Unreadable(UNSCOPED.to_owned()));
             }
@@ -630,17 +688,9 @@ impl ForgeRerunner {
     }
 }
 
-impl Rerunner for ForgeRerunner {
-    fn credential(&self) -> &str {
-        &self.credential
-    }
-
+impl SignsIn for ForgeRerunner {
     fn signing(&self) -> Result<&SignIn, &'static str> {
         self.signing.as_ref().map_err(|reason| *reason)
-    }
-
-    fn api(&self) -> &str {
-        &self.api
     }
 
     fn device<'a>(&'a self, web: &'a dyn DynHttp) -> Boxed<'a, Result<Device, Unpolled>> {
@@ -686,7 +736,11 @@ impl Rerunner for ForgeRerunner {
             answer.wipe();
             let answer = read.map_err(Unpolled::unreadable)?;
             let token = answer.access_token.map(OperatorToken::new);
+            let expiring = answer.expires_in.is_some_and(|seconds| seconds > 0);
             Ok(match (token, answer.error.as_deref()) {
+                (Some(_), None) if self.holds == Holds::Approves && !expiring => {
+                    Polled::Ended(UNEXPIRING.to_owned())
+                }
                 (Some(token), None) => Polled::Signed(token),
                 (_, Some("authorization_pending")) => Polled::Pending,
                 (_, Some("slow_down")) => Polled::Slower,
@@ -815,6 +869,16 @@ impl Rerunner for ForgeRerunner {
             })
         })
     }
+}
+
+impl Rerunner for ForgeRerunner {
+    fn credential(&self) -> &str {
+        &self.credential
+    }
+
+    fn api(&self) -> &str {
+        &self.api
+    }
 
     fn run<'a>(
         &'a self,
@@ -877,6 +941,34 @@ impl Rerunner for ForgeRerunner {
             Ok(Erased(write)
                 .send(self.request(Method::Post, url, Some(&credential)))
                 .await)
+        })
+    }
+}
+
+impl Approver for ForgeRerunner {
+    fn approved<'a>(
+        &'a self,
+        api: &'a dyn DynHttp,
+        token: &'a OperatorToken,
+        approval: Approval<'a>,
+    ) -> Boxed<'a, Result<(), Unpolled>> {
+        Box::pin(async move {
+            let url = format!(
+                "{}/pulls/{}/reviews",
+                self.base(approval.repository)?,
+                approval.number
+            );
+            let body = serde_json::json!({ "event": "APPROVE", "commit_id": approval.head });
+            let request = authorized(
+                self.forge,
+                crate::graphql::sent(Method::Post, &url, &body, self.parse),
+                Some(&Token::Named(token.sent())),
+            );
+            let answer = Erased(api)
+                .send(request)
+                .await
+                .map_err(Unpolled::unreachable)?;
+            crate::limited::checked(self.forge, "the approval", &answer)
         })
     }
 }

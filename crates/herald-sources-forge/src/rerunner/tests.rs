@@ -75,6 +75,7 @@ fn rerunner(forge: Forge, options: &SourceOptions) -> ForgeRerunner {
         read: Some(Token::Named(Secret::new("HERALD_READ", "read-value"))),
         credential: "HERALD_RERUN".to_owned(),
         signing: options.signing(forge),
+        holds: Holds::Reads,
     }
 }
 
@@ -988,6 +989,7 @@ fn an_app_s_user_token_reaching_an_installation_naming_an_empty_app_is_refused_u
     );
 }
 
+mod approving;
 mod limits;
 
 mod pages;

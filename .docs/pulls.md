@@ -89,7 +89,8 @@ A route's `act` puts a button on each post of a pull request that acts on
 the forge for the person who presses it (ADR-0098). `review` answers the
 presser alone with a link to the pull request's review page: its changed
 files on GitHub and Forgejo, the merge request on GitLab. herald writes
-nothing to the forge for it. `rerun` puts Re-run on a rule's re-run plan
+nothing to the forge for it, unless its GitHub source approves as the
+person (below). `rerun` puts Re-run on a rule's re-run plan
 that names a job, `snooze` puts one Snooze button for each length the
 route's `snooze` lists on a rule's nudge, and `queue` puts Queue and
 Dequeue on the post of a pull request whose repository has a merge queue
@@ -158,7 +159,7 @@ a message its own account sent, and only for the Matrix id that gave the
 first command. A reply that a client adds only as a fallback for clients
 that show no threads (`is_falling_back`) is not a reply to the answer.
 
-Every press but Review signs in at the forge (ADR-0098, ADR-0105). The
+Every press but a Review opening the page signs in at the forge (ADR-0098, ADR-0105). The
 presser is answered alone with the forge's device-flow page and a code,
 the pull request, its short head and what will happen, and a Done button;
 on Slack the post's button first opens Slack's confirm dialog. herald keeps
@@ -178,7 +179,43 @@ re-run, `write`, as `herald rerun --apply` asks (ADR-0068).
 | Snooze | the pull request's author, a reviewer it asks for, or a person holding that role | keeps the rule from nudging the pull request until the snooze ends; nothing is written to the forge |
 | Queue | a person holding the lowest `least` of the repository's merge queues taking a chat gesture | records the press as the gesture that queues the pull request at the post's head, refused where its head moved since the post or a press queues it already; each queue holds the presser to its own `least` at each step |
 | Dequeue | the pull request's author, or a person holding that role | records the press as the gesture that takes the pull request out, refused where no press queues it |
+| Review, approving as the person | a person holding `approve_sign_in.least`, `write` where absent, who did not open the pull request | approves the pull request at the post's head with the presser's own token, refused where its head moved since the post |
 
 A press that signs in is taken by `herald server` and by the serverless and
 `wasi:http` hosts, which read the source's write credential for a re-run
 then alone.
+
+### Approving as the person
+
+On a GitHub source, `approve = "as-person"` makes Review approve the pull
+request in the presser's name (ADR-0098 decision 7). The presser signs in
+through a GitHub App of its own, `approve_sign_in`, whose permissions are
+`pull_requests: write` and `metadata: read` and nothing else, and which
+has the device flow and user token expiry turned on. Before the one call,
+herald refuses, making none, where GitHub's answer names no expiry for the
+token, the token is not that App's user token, the App or an installation
+the token reaches holds any other permission, the signed-in login is not
+the presser's `[people]` login, the pull request is closed or its head is
+not the post's, the presser opened it, or their role is below
+`approve_sign_in.least`. The call is one review approving the post's head,
+`POST /repos/{owner}/{repo}/pulls/{number}/reviews` with
+`event = "APPROVE"`. The token is held for that call and dropped, never
+kept; GitHub revokes a user token only for a client holding the App's
+secret, which herald does not hold, so it lasts until GitHub expires it or
+the person revokes it, and doctor says so. GitLab and Forgejo sources
+refuse `approve = "as-person"`: Review opens their review page.
+
+```toml
+[sources.cli]
+kind = "github"
+repository = "acme/cli"
+approve = "as-person"
+approve_sign_in = { client_id = "Iv23liApproves" }
+```
+
+| Key | What it chooses | Where absent |
+|-----|-----------------|--------------|
+| `approve` | `page`, Review opens the review page; `as-person`, Review approves in the presser's name | `page` |
+| `approve_sign_in.client_id` | the GitHub App the presser signs in through to approve; never the App `sign_in` or a `write` names | none; required with `as-person` |
+| `approve_sign_in.web` | the web root its device flow is asked at, for GitHub Enterprise Server or GHE.com | the API's web root |
+| `approve_sign_in.least` | the least role a presser holds: `write`, `maintain` or `admin` | `write` |

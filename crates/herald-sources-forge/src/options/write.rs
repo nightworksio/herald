@@ -78,7 +78,7 @@ pub struct SignIn {
 }
 
 /// Whether `id` could be a client id: letters, digits, `.`, `_` and `-`.
-fn client_id(id: &str) -> bool {
+pub(super) fn client_id(id: &str) -> bool {
     !id.is_empty()
         && id
             .bytes()

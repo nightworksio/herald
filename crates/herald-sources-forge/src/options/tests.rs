@@ -988,13 +988,13 @@ fn a_gitlab_owner_s_members_take_project_hooks_only_beside_its_webhook() {
 
 mod alerts;
 mod app;
+mod approving;
 mod areas;
 mod codeowners;
 mod issues;
 mod merging;
 mod packages;
 mod pulls;
-
 mod routes;
 mod runs;
 mod write;
