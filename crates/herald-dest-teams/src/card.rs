@@ -112,7 +112,7 @@ fn card(body: &[Value], actions: Vec<Value>, entities: Vec<Value>) -> Value {
 }
 
 /// The card answering a press with `said` and `button`, which Teams shows
-/// the presser alone in place of the post's card (ADR-0108).
+/// the presser alone in place of the post's card (ADR-0107).
 pub(crate) fn pressed(said: &str, button: &AnswerButton) -> Value {
     let action = json!({ "type": EXECUTE, "title": button.label, "verb": button.id });
     content(&[text(said)], vec![action], Vec::new())
