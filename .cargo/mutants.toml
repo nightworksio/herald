@@ -33,6 +33,8 @@ exclude_re = [
     "DestinationConfig::reads -> Vec<&SecretRef> with vec!\\[\\]",
     # A destination says nothing to the doctor unless its kind says so, and `Vec::new()` is `vec![]`.
     "DestinationConfig::notes -> Vec<String> with vec!\\[\\]",
+    # A press carries its own button unless its kind reads what names it, and `Vec::new()` is `vec![]`.
+    "Interacts::press_reads -> Vec<Request> with vec!\\[\\]",
     "impl DestinationKind for (HeraldKind|PushKind)>::placed -> Vec<Fault> with vec!\\[\\]",
     # A source pulling another herald's feed takes every kind the config declares rather than a list of its own, and `Vec::new()` is `vec![]`.
     "impl SourceConfig for HeraldOptions>::kinds -> Vec<Kind> with vec!\\[\\]",

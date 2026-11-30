@@ -343,6 +343,14 @@ fn offer_held() -> (Failing, Pressed) {
 const PEOPLE: &str =
     "[people.ada]\nchat = { team = \"U0ADA00000\" }\nforge = { \"github.com\" = \"ada\" }\n";
 
+/// An offer id no offer of a test's store holds: each drawn by the fake
+/// signer repeats one byte, and this repeats none.
+fn unheld() -> herald_core::OfferId {
+    herald_core::OfferId::drawn(std::array::from_fn(|index| {
+        u8::try_from(index).unwrap_or_default()
+    }))
+}
+
 fn told(said: &str) -> Answer {
     Answer {
         said: said.to_owned(),
@@ -396,7 +404,7 @@ fn a_press_outside_its_offer_s_bounds_does_nothing_and_says_why() {
     );
     let unknown = Pressed {
         button: OfferButton {
-            id: herald_core::OfferId::drawn([9; herald_core::OFFER_BYTES]),
+            id: unheld(),
             ..pressed.button.clone()
         },
         ..pressed
@@ -499,7 +507,7 @@ fn each_press_is_kept_with_the_pull_request_and_how_it_was_answered() {
     );
     let unknown = Pressed {
         button: OfferButton {
-            id: herald_core::OfferId::drawn([9; herald_core::OFFER_BYTES]),
+            id: unheld(),
             ..pressed.button.clone()
         },
         ..pressed.clone()

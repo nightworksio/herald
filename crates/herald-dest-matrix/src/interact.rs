@@ -11,7 +11,7 @@ use herald_core::{
 };
 use herald_ports::{Method, Request, Response, Secret, SecretText};
 use jiff::Timestamp;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::interactions::{Interactions, Via};
 use crate::matrix::{MARKUP, MATRIX};
@@ -135,15 +135,15 @@ impl Given<'_> {
         }
     }
 
-    fn pressed(&self, message: &str, button: OfferButton) -> Box<Pressed> {
-        Box::new(Pressed {
+    fn pressed(&self, message: &str, button: OfferButton) -> Pressed {
+        Pressed {
             destination: self.destination.clone(),
             workspace: Some(self.homeserver.to_owned()),
             place: Place::new(self.room),
             message: message.to_owned(),
             user: self.sender.to_owned(),
             button,
-        })
+        }
     }
 
     /// A press of the button at `stage` of herald's answer it replies to,
@@ -158,7 +158,7 @@ impl Given<'_> {
             stage,
         };
         Heard::Pressed(
-            self.pressed(self.thread.unwrap_or(self.id), unread),
+            Box::new(self.pressed(self.thread.unwrap_or(self.id), unread)),
             self.replying(self.thread, named),
         )
     }
@@ -178,7 +178,7 @@ impl Given<'_> {
             stage: Stage::Pressed,
         };
         Some(Heard::Pressed(
-            self.pressed(post, button),
+            Box::new(self.pressed(post, button)),
             self.replying(Some(post), Named::Carried),
         ))
     }
@@ -575,20 +575,17 @@ impl Interacting {
             .iter()
             .enumerate()
             .map(|(index, part)| {
-                let mut content = json!({
-                    "msgtype": "m.notice",
-                    "body": part.body,
-                    "m.mentions": {},
-                    "m.relates_to": relates,
-                });
-                if let Some(object) = content.as_object_mut() {
-                    if let Some(html) = &part.html {
-                        object.insert("format".to_owned(), json!(HTML));
-                        object.insert("formatted_body".to_owned(), json!(html));
-                    }
-                    if let Some(button) = button {
-                        object.insert(BUTTON.to_owned(), json!(button));
-                    }
+                let mut content = Map::new();
+                content.insert("msgtype".to_owned(), json!("m.notice"));
+                content.insert("body".to_owned(), json!(part.body));
+                content.insert("m.mentions".to_owned(), json!({}));
+                content.insert("m.relates_to".to_owned(), relates.clone());
+                if let Some(html) = &part.html {
+                    content.insert("format".to_owned(), json!(HTML));
+                    content.insert("formatted_body".to_owned(), json!(html));
+                }
+                if let Some(button) = button {
+                    content.insert(BUTTON.to_owned(), json!(button));
                 }
                 let url = format!(
                     "{}{CLIENT}/rooms/{room}/send/{MESSAGE}/herald.{drawn}.{index}",
@@ -596,7 +593,7 @@ impl Interacting {
                 );
                 self.authorised(Request::new(Method::Put, SecretText::plain(url)))
                     .header("Content-Type", SecretText::plain(media::JSON))
-                    .body(content.to_string())
+                    .body(Value::Object(content).to_string())
             })
             .collect()
     }

@@ -12,7 +12,7 @@ use herald_core::{Asked, DestinationName};
 use herald_dest_discord::{
     Effect, Gateway, Interacting as Discord, Interactions as DiscordInteractions, SESSION_DOMAIN,
 };
-use herald_dest_matrix::{Interacting as Matrix, Interactions as MatrixInteractions};
+use herald_dest_matrix::{Heard, Interacting as Matrix, Interactions as MatrixInteractions};
 use herald_dest_slack::{Interacting as Slack, Interactions as SlackInteractions, Received};
 use herald_dest_teams::{CHANNEL, Cloud, Interacting as Teams, Reply, SUBSCRIBE};
 use herald_kinds::{Interacts as _, Post, Read, Vouched};
@@ -21,6 +21,19 @@ use libfuzzer_sys::fuzz_target;
 
 const TEAMS_APP: &str = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9";
 const TEAMS_SERVICE: &str = "https://smba.trafficmanager.net/emea/";
+
+/// A Matrix command placed, or a press naming its room, its post and its
+/// presser, its answer going to that room.
+fn heard(given: &Heard) {
+    match given {
+        Heard::Asked(asked, _) => placed(asked),
+        Heard::Pressed(pressed, replying) => {
+            assert!(!pressed.place.id.is_empty() && !pressed.message.is_empty());
+            assert!(pressed.user.starts_with('@'));
+            assert_eq!(replying.room, pressed.place.id);
+        }
+    }
+}
 
 fn placed(asked: &Asked) {
     assert!(!asked.place.id.is_empty());
@@ -139,12 +152,12 @@ fuzz_target!(|bytes: &[u8]| {
                 interactions,
                 Secret::new("T", "token"),
             );
-            for (asked, _) in matrix.transaction(&destination, body).unwrap_or_default() {
-                placed(&asked);
+            for given in matrix.transaction(&destination, body).unwrap_or_default() {
+                heard(&given);
             }
             if let Ok(synced) = matrix.synced(&destination, body) {
-                for (asked, _, _) in synced.asked {
-                    placed(&asked);
+                for (given, _) in synced.heard {
+                    heard(&given);
                 }
             }
         }
