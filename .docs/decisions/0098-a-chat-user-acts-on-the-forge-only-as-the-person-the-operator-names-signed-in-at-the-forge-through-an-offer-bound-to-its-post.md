@@ -1,6 +1,6 @@
 # ADR-0098: A chat user acts on the forge only as the person the operator names, signed in at the forge, through an offer bound to its post
 
-**Status:** Accepted; decision 1 superseded in part by [ADR-0105](0105-a-route-sets-how-a-press-is-confirmed-where-its-platform-has-no-confirm-dialog-and-the-lengths-a-snooze-offers.md), under which a route's `confirm` sets how a press is confirmed where the platform has no confirm dialog and its `snooze` lists the lengths a snooze offers
+**Status:** Accepted; decision 1 superseded in part by [ADR-0105](0105-a-route-sets-how-a-press-is-confirmed-where-its-platform-has-no-confirm-dialog-and-the-lengths-a-snooze-offers.md), under which a route's `confirm` sets how a press is confirmed where the platform has no confirm dialog and its `snooze` lists the lengths a snooze offers, and by [ADR-0106](0106-a-press-s-sign-in-is-sealed-under-its-destination-s-credential-a-post-offers-queue-and-dequeue-and-a-matrix-command-is-answered-in-its-post-s-thread.md), under which `"queue"` is two buttons, Queue and Dequeue, and a Matrix command is answered in its post's thread; decision 4 extended by ADR-0106, which names the key a press's sign-in is sealed under
 **Date:** 2026-11-27
 
 ## Context
@@ -175,4 +175,5 @@ with only what both the user and the App may do, for 8 hours by default
 - [ADR-0016](0016-commands-are-carried-every-way-a-destination-offers-and-answered-from-what-herald-keeps.md): commands; extended with buttons that act
 - [ADR-0068](0068-an-operator-signed-in-at-the-forge-re-runs-a-planned-job-once.md): the write path; decision 4 superseded in part here
 - [ADR-0087](0087-a-pull-request-a-writer-queues-goes-to-its-forge-s-merge-queue-or-herald-s-own-proves-it-on-its-base-and-merges-it.md): gestures; decision 3 extended here
+- [ADR-0106](0106-a-press-s-sign-in-is-sealed-under-its-destination-s-credential-a-post-offers-queue-and-dequeue-and-a-matrix-command-is-answered-in-its-post-s-thread.md): decision 1 superseded in part, decision 4 extended
 - [ADR-0099](0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md): the activity record

@@ -165,6 +165,22 @@ pub struct MergeQueue {
     pub write: Option<Write>,
 }
 
+impl crate::Config {
+    /// The merge queues of `repository`, read through the source `source`,
+    /// whose gesture is a chat gesture (ADR-0098 decision 6).
+    #[must_use]
+    pub fn chat_queues(&self, source: &SourceName, repository: &str) -> Vec<&MergeQueue> {
+        self.merge_queues
+            .values()
+            .filter(|queue| {
+                queue.enter == Enter::Chat(true)
+                    && queue.source == *source
+                    && queue.forge.repository == repository
+            })
+            .collect()
+    }
+}
+
 impl MergeQueue {
     /// Whether a queue on the forge `forge`, as a source's kind names it,
     /// takes a `signer`: GitHub alone signs the commits it makes.

@@ -296,6 +296,13 @@ pub(crate) fn offer(id: &herald_core::OfferId) -> String {
     format!("offers/{id}.json")
 }
 
+/// Where the chat gestures of the repository `key` are kept: every
+/// repository's in one directory, its key written as one segment
+/// (ADR-0098).
+pub(crate) fn chat_marks(key: &herald_core::merging::ChatKey) -> String {
+    format!("chats/{}.json", segment(&key.to_string()))
+}
+
 /// Where the snooze `key` of a rule's nudges of a pull request is kept:
 /// every snooze in one directory, its key written as one segment
 /// (ADR-0098).

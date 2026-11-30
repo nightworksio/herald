@@ -21,9 +21,35 @@ pub struct GestureKey {
     pub repository: String,
     /// The pull request's number.
     pub number: u64,
-    /// The forge's id of the label event or comment the gesture is: no two
-    /// gestures share it, so a gesture made again is another record.
+    /// The id of the gesture, which its maker chose: the forge's id of
+    /// the label event or comment, or herald's own of a chat gesture. No
+    /// two gestures one maker keeps share it, so a gesture made again is
+    /// another record.
     pub gesture: u64,
+    /// Who keeps the gesture: the forge, or herald for a chat gesture.
+    #[serde(default, skip_serializing_if = "Made::is_forge")]
+    pub made: Made,
+}
+
+/// Who keeps a gesture, and so chose its id.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Made {
+    /// The forge: a label event or a comment.
+    #[default]
+    Forge,
+    /// herald: a chat gesture (ADR-0098).
+    Chat,
+}
+
+impl Made {
+    /// Whether the forge keeps it.
+    #[must_use]
+    pub const fn is_forge(&self) -> bool {
+        matches!(self, Self::Forge)
+    }
 }
 
 impl fmt::Display for GestureKey {
@@ -32,7 +58,11 @@ impl fmt::Display for GestureKey {
             f,
             "{}/{}/{}/{}",
             self.api, self.repository, self.number, self.gesture
-        )
+        )?;
+        match self.made {
+            Made::Forge => Ok(()),
+            Made::Chat => f.write_str("/chat"),
+        }
     }
 }
 
@@ -256,6 +286,7 @@ mod tests {
                 repository: "o/r".to_owned(),
                 number: 7,
                 gesture: 70,
+                made: Made::Forge,
             },
             by: "w".to_owned(),
             at,

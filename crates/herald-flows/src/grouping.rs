@@ -568,6 +568,7 @@ pub(crate) async fn round<S: Store, C: Clock, G: Signer, H: Http>(
         view: None,
         advised: false,
         ruled: None,
+        chatted: false,
     };
     let outcome = Grouped {
         run: &running,

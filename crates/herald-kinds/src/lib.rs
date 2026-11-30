@@ -35,7 +35,8 @@ pub use itself::Itself;
 pub use kind::{DestinationKind, Fault, Inherited, Placing};
 pub use merging::{
     Answered, Branched, Done, EnterAsked, Entered, Gesture, Holds, Marked, Merge, MergeAsked,
-    MergeReader, MergeWriter, Merging, Methods, Proved, Queued, TakenBack, Unmerged, WriteWith,
+    MergeReader, MergeWriter, Merging, Methods, Proved, Queued, TakenBack, UNCHATTED, Unmerged,
+    WriteWith,
 };
 pub use opening::{
     GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN, KvAt, Local, Opened, Opening, SqlAt, unopened,
@@ -51,7 +52,8 @@ pub use reach::{
     Audience, Posts, Probe, Probing, Reach, Reached, Recorded, Signing, UNADVISED, UnreadPosts,
 };
 pub use rerunning::{
-    Device, Granted, Polled, Rerunner, RunNow, SignIn, UNSIGNED, UNWRITTEN, WriteCredential,
+    Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn, UNSIGNED, UNWRITTEN,
+    WriteCredential,
 };
 pub use session::{Connect, Effect, Session};
 pub use setup::{Made, Served, Setup, SetupNeeds, SetupStep, SetupTask};

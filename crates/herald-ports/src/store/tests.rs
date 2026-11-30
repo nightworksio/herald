@@ -727,6 +727,24 @@ impl Actions for OneGesture {
             expected.map_or(1, |at| at.0 + 4),
         ))))
     }
+
+    fn chat_marks(
+        &self,
+        _: &herald_core::merging::ChatKey,
+    ) -> impl Future<Output = Result<Option<Versioned<herald_core::merging::ChatMarks>>, StoreError>>
+    + Send {
+        ready(Ok(None))
+    }
+
+    fn put_chat_marks(
+        &self,
+        _: &herald_core::merging::ChatMarks,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Ok(Written::Written(Version(
+            expected.map_or(1, |at| at.0 + 6),
+        ))))
+    }
 }
 
 #[test]
@@ -746,6 +764,7 @@ fn a_snooze_kept_somewhere_reads_and_writes_as_its_keeper_does() {
         repository: "o/r".to_owned(),
         number: 7,
         gesture: 70,
+        made: herald_core::merging::Made::Forge,
     };
     let record = GestureRecord {
         key: key.clone(),
@@ -781,6 +800,7 @@ fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() 
         repository: "o/r".to_owned(),
         number: 7,
         gesture: 70,
+        made: herald_core::merging::Made::Forge,
     };
     let record = GestureRecord {
         key: key.clone(),
@@ -938,3 +958,5 @@ fn activity_is_answered_by_the_store_that_keeps_it_and_refused_by_one_that_does_
         );
     }
 }
+
+mod chat;

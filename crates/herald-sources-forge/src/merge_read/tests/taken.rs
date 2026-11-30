@@ -11,6 +11,7 @@ fn asked(enter: &Enter) -> EnterAsked<'_> {
         vouches: Vouches::Gesture,
         skew: SKEW,
         updated: herald_core::merging::Updated::Signed,
+        chat: &herald_kinds::UNCHATTED,
     }
 }
 

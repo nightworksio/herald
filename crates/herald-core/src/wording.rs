@@ -94,6 +94,12 @@ pub enum Phrase {
     /// The label of a post's button that snoozes its pull request's nudges
     /// for `lasts`, in words.
     SnoozeButton,
+    /// The label of a post's button that adds its pull request to a merge
+    /// queue.
+    QueueButton,
+    /// The label of a post's button that takes its pull request out of a
+    /// merge queue.
+    DequeueButton,
     /// The label of the button that confirms a press.
     ConfirmButton,
     /// The label of the button of a confirm dialog that does nothing.
@@ -106,6 +112,10 @@ pub enum Phrase {
     RerunWill,
     /// What a press of Snooze will do: snooze its nudges for `lasts`.
     SnoozeWill,
+    /// What a press of Queue will do.
+    QueueWill,
+    /// What a press of Dequeue will do.
+    DequeueWill,
     /// What a press will do to the pull request `repository`#`number` at the
     /// head `head`: `will`.
     Acting,
@@ -128,6 +138,10 @@ pub enum Phrase {
     /// What a press of Snooze did to `repository`#`number`: snoozed until
     /// `until`.
     Snoozed,
+    /// What a press of Queue did to `repository`#`number`.
+    Queued,
+    /// What a press of Dequeue did to `repository`#`number`.
+    Dequeued,
 }
 
 impl Phrase {
@@ -185,12 +199,16 @@ impl Phrase {
             Self::Unpressed => "This button does nothing now: {{ reason }}.",
             Self::RerunButton => "Re-run",
             Self::SnoozeButton => "Snooze {{ lasts }}",
+            Self::QueueButton => "Queue",
+            Self::DequeueButton => "Dequeue",
             Self::ConfirmButton => "Confirm",
             Self::CancelButton => "Cancel",
             Self::DoneButton => "Done",
             Self::ConfirmTitle => "Act on the forge?",
             Self::RerunWill => "re-run its failed job {{ job }} once",
             Self::SnoozeWill => "snooze its nudges for {{ lasts }}",
+            Self::QueueWill => "add it to the merge queue",
+            Self::DequeueWill => "take it out of the merge queue",
             Self::Acting => {
                 "{{ repository }}#{{ number }}{% if head %} at {{ head }}{% endif %}: herald will {{ will }}."
             }
@@ -209,6 +227,12 @@ impl Phrase {
             Self::Reran => "The job {{ job }} of {{ repository }}#{{ number }} is re-run.",
             Self::Snoozed => {
                 "The nudges of {{ repository }}#{{ number }} are snoozed until {{ until }}."
+            }
+            Self::Queued => {
+                "{{ repository }}#{{ number }} is queued: the merge queue takes it in at its next read."
+            }
+            Self::Dequeued => {
+                "{{ repository }}#{{ number }} is dequeued: the merge queue takes it out at its next read."
             }
         }
     }
@@ -252,12 +276,16 @@ impl Phrase {
             Self::Unpressed => "unpressed",
             Self::RerunButton => "rerun_button",
             Self::SnoozeButton => "snooze_button",
+            Self::QueueButton => "queue_button",
+            Self::DequeueButton => "dequeue_button",
             Self::ConfirmButton => "confirm_button",
             Self::CancelButton => "cancel_button",
             Self::DoneButton => "done_button",
             Self::ConfirmTitle => "confirm_title",
             Self::RerunWill => "rerun_will",
             Self::SnoozeWill => "snooze_will",
+            Self::QueueWill => "queue_will",
+            Self::DequeueWill => "dequeue_will",
             Self::Acting => "acting",
             Self::SignIn => "sign_in",
             Self::Unfinished => "unfinished",
@@ -267,11 +295,13 @@ impl Phrase {
             Self::Refused => "refused",
             Self::Reran => "reran",
             Self::Snoozed => "snoozed",
+            Self::Queued => "queued",
+            Self::Dequeued => "dequeued",
         }
     }
 
     /// Every phrase.
-    pub const ALL: [Self; 50] = [
+    pub const ALL: [Self; 56] = [
         Self::Subscribed,
         Self::AlreadySubscribed,
         Self::Unsubscribed,
@@ -307,12 +337,16 @@ impl Phrase {
         Self::Unpressed,
         Self::RerunButton,
         Self::SnoozeButton,
+        Self::QueueButton,
+        Self::DequeueButton,
         Self::ConfirmButton,
         Self::CancelButton,
         Self::DoneButton,
         Self::ConfirmTitle,
         Self::RerunWill,
         Self::SnoozeWill,
+        Self::QueueWill,
+        Self::DequeueWill,
         Self::Acting,
         Self::SignIn,
         Self::Unfinished,
@@ -322,6 +356,8 @@ impl Phrase {
         Self::Refused,
         Self::Reran,
         Self::Snoozed,
+        Self::Queued,
+        Self::Dequeued,
     ];
 
     /// The phrase that labels the button of a link named `name`, where
@@ -354,6 +390,8 @@ impl Phrase {
             | Self::ReviewButton
             | Self::RerunButton
             | Self::SnoozeButton
+            | Self::QueueButton
+            | Self::DequeueButton
             | Self::ConfirmButton
             | Self::CancelButton
             | Self::DoneButton

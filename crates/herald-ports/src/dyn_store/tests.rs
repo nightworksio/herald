@@ -333,6 +333,21 @@ impl crate::Actions for Refusing {
     ) -> Result<Written, StoreError> {
         Err(refused("put_snoozed"))
     }
+
+    async fn chat_marks(
+        &self,
+        _: &herald_core::merging::ChatKey,
+    ) -> Result<Option<Versioned<herald_core::merging::ChatMarks>>, StoreError> {
+        Err(refused("chat_marks"))
+    }
+
+    async fn put_chat_marks(
+        &self,
+        _: &herald_core::merging::ChatMarks,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        Err(refused("put_chat_marks"))
+    }
 }
 
 impl crate::Decisions for Refusing {
@@ -974,22 +989,4 @@ fn every_answer_of_an_erased_store_on_held_events_is_the_store_s_own() {
 
 mod handed;
 
-#[test]
-fn every_answer_of_an_erased_store_on_activity_is_the_store_s_own() {
-    let store = Refusing { holding: true };
-    let erased = Erased(&store as &dyn DynStore);
-    let day = herald_core::ActivityDay::default();
-    let refusals = [
-        answered(crate::Activity::activity_day(&erased, "2026-11-29")),
-        answered(crate::Activity::put_activity_day(&erased, &day, None)),
-        answered(crate::Activity::activity_days(&erased)),
-        answered(crate::Activity::expire_activity(&erased, "2026-11-29")),
-    ];
-    let by = [
-        "activity_day",
-        "put_activity_day",
-        "activity_days",
-        "expire_activity",
-    ];
-    assert_eq!(refusals, by.map(|by| Some(refused(by))));
-}
+mod activity;

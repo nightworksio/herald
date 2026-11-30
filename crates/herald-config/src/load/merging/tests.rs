@@ -1,8 +1,8 @@
-use herald_core::Permission;
 use herald_core::merging::{
     AppliedBy, Enter, Message, Method, RoleLost, Runs, SKEW, UPDATE_PAUSE, UPDATE_WAIT,
     UPDATE_WAIT_MOST, Update, Updated, Vouches, WAIT,
 };
+use herald_core::{Permission, SourceName};
 use jiff::SignedDuration;
 
 use super::{BRANCHLESS, UNENTERED, UNFORGED_ROLE_LOST, UNMESSAGED, UNNAMED_CHECK, UNRETRIED};
@@ -206,6 +206,22 @@ fn one_table_merges_into_a_branch_of_a_repository() {
         .len(),
         3
     );
+    let chatted = loaded(&format!(
+        "{QUEUE}enter = {{ chat = true }}\n[merge_queues.labelled]\nsource = \"app\"\nbranch = \"next\"\n[merge_queues.lab]\nsource = \"lab\"\nbranch = \"main\"\nenter = {{ chat = true }}\n"
+    ))
+    .unwrap();
+    assert_eq!(chatted.merge_queues["main"].enter, Enter::Chat(true));
+    let chats = |source: &str, repository: &str| {
+        chatted
+            .chat_queues(&SourceName::new(source), repository)
+            .into_iter()
+            .map(|queue| queue.branch.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(chats("app", "acme/app"), ["main"]);
+    assert_eq!(chats("lab", "group/app"), ["main"]);
+    assert_eq!(chats("app", "acme/other"), Vec::<String>::new());
+    assert_eq!(chats("forge", "acme/app"), Vec::<String>::new());
 }
 
 #[test]
@@ -223,6 +239,11 @@ fn every_key_that_cannot_hold_is_refused_saying_why() {
         ),
         (
             format!("{QUEUE}enter = {{ comment = \"  \" }}\n"),
+            "enter",
+            UNENTERED,
+        ),
+        (
+            format!("{QUEUE}enter = {{ chat = false }}\n"),
             "enter",
             UNENTERED,
         ),

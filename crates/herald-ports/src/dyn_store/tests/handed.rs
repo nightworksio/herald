@@ -53,6 +53,7 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
         repository: "o/r".to_owned(),
         number: 7,
         gesture: 70,
+        made: herald_core::merging::Made::Forge,
     };
     let gesture = herald_core::merging::GestureRecord {
         key: key.clone(),
@@ -103,6 +104,10 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
         until: Timestamp::UNIX_EPOCH,
         by: "octocat".to_owned(),
     };
+    let chats = herald_core::merging::ChatMarks::new(herald_core::merging::ChatKey {
+        api: "https://api.github.com".to_owned(),
+        repository: "o/r".to_owned(),
+    });
     assert_eq!(
         [
             answered(erased.gesture(&key)),
@@ -113,6 +118,8 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
             answered(erased.put_offer(&offer, None)),
             answered(erased.snoozed(&snoozed.key)),
             answered(erased.put_snoozed(&snoozed, None)),
+            answered(erased.chat_marks(&chats.key)),
+            answered(erased.put_chat_marks(&chats, None)),
         ],
         [
             "gesture",
@@ -122,7 +129,9 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
             "offer",
             "put_offer",
             "snoozed",
-            "put_snoozed"
+            "put_snoozed",
+            "chat_marks",
+            "put_chat_marks"
         ]
         .map(|what| Some(refused(what)))
     );

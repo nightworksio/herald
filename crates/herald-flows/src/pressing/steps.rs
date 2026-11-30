@@ -6,7 +6,7 @@
 //! The token is revoked once the step is taken, where the forge lets a
 //! public client revoke it.
 
-use herald_core::{Offer, PressAnswer, Printed, Said, SnoozeKey, Snoozed, Verb};
+use herald_core::{Offer, Permission, PressAnswer, Printed, Said, SnoozeKey, Snoozed, Verb};
 use herald_kinds::Granted;
 use herald_ports::{Actions, Clock, Http, OperatorToken, Signer, Store, Version, Written};
 use jiff::Timestamp;
@@ -86,10 +86,17 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             };
             return (self.told(&Said::Differs(signed_in), kept), true);
         }
+        let least = match self.least(&offer, reading) {
+            Ok(least) => least,
+            Err(why) => {
+                drop(written(actions, &offer, version).await);
+                return (self.refused(why, kept), true);
+            }
+        };
         let api = Budgeted::new(reading.api, self.ports.budget, self.ports.clock);
         let granted = reading
             .rerunner
-            .granted(&api, token, &offer.target.repository)
+            .granted(&api, token, (&offer.target.repository, least))
             .await;
         let enough = match granted {
             Ok(Granted::Enough) => true,
@@ -99,7 +106,8 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
                 return (self.refused(unpolled.into_reason(), kept), true);
             }
         };
-        if let Err(why) = self.authorised(&offer, &signed_in, enough).await {
+        let allowed = (signed_in.as_str(), least, enough);
+        if let Err(why) = self.authorised(&offer, reading, allowed).await {
             drop(written(actions, &offer, version).await);
             return (self.refused(why, kept), true);
         }
@@ -113,6 +121,10 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         }
         let stepped = match offer.verb {
             Verb::Rerun => self.reran(&offer, reading, (token, &signed_in)).await,
+            Verb::Queue | Verb::Dequeue => self
+                .chat_marked(actions, &offer, &signed_in)
+                .await
+                .map(|()| None),
             Verb::Snooze | Verb::Review => self.snoozed(actions, &offer, &signed_in).await,
         };
         let answered = match stepped {
@@ -128,18 +140,52 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         (answered, true)
     }
 
-    /// Whether the presser signed in as `login`, holding the role the
-    /// source's sign-in asks where `enough`, may take `offer`'s step: a
-    /// re-run is a writer's; a snooze is the author's, a requested
-    /// reviewer's or a writer's, the pull request read now.
-    async fn authorised(&self, offer: &Offer, login: &str, enough: bool) -> Result<(), String> {
-        if enough {
-            return Ok(());
-        }
+    /// Whether the presser signed in as `login`, holding `least` or above
+    /// where `enough`, may take `offer`'s step, the pull request read now
+    /// through `reading` where the step asks: a re-run is a writer's; a
+    /// queue is one holding the least role of the repository's chat
+    /// queues, on the head the post names; taking it out is also its
+    /// author's; a snooze is the author's, a requested reviewer's or a
+    /// writer's.
+    async fn authorised(
+        &self,
+        offer: &Offer,
+        reading: &Reading<'_, H>,
+        (login, least, enough): (&str, Permission, bool),
+    ) -> Result<(), String> {
+        let named = |name: &str| name.eq_ignore_ascii_case(login);
+        let short = |doing: &str| {
+            Err(format!(
+                "{doing} asks for the {} role on {}, which you do not hold",
+                least.name(),
+                offer.target.repository
+            ))
+        };
         match offer.verb {
+            Verb::Queue => {
+                let open = self.open(offer, reading).await?;
+                super::queuing::unmoved(offer, &open)?;
+                if enough {
+                    Ok(())
+                } else {
+                    short("queuing a pull request")
+                }
+            }
+            Verb::Dequeue | Verb::Snooze | Verb::Rerun | Verb::Review if enough => Ok(()),
+            Verb::Dequeue => {
+                let open = self.open(offer, reading).await?;
+                if open.author.as_deref().is_some_and(named) {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "taking a pull request out of a merge queue is its author's, or asks for the {} role on {}, and you are neither",
+                        least.name(),
+                        offer.target.repository
+                    ))
+                }
+            }
             Verb::Snooze => {
                 let pull = self.pull(offer).await?;
-                let named = |name: &str| name.eq_ignore_ascii_case(login);
                 if pull.author.as_deref().is_some_and(named)
                     || pull.reviewers.iter().any(|reviewer| named(reviewer))
                 {
@@ -148,26 +194,22 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
                     Err(UNSNOOZABLE.to_owned())
                 }
             }
-            Verb::Rerun | Verb::Review => Err(format!(
-                "re-running a job asks for the {} role on {}, which you do not hold",
-                self.least(offer),
-                offer.target.repository
-            )),
+            Verb::Rerun | Verb::Review => short("re-running a job"),
         }
     }
 
-    /// The least role the source's sign-in asks.
-    fn least(&self, offer: &Offer) -> String {
-        self.reading(offer)
-            .ok()
-            .and_then(|reading| {
-                reading
-                    .rerunner
-                    .signing()
-                    .ok()
-                    .map(|signing| signing.least.name().to_owned())
-            })
-            .unwrap_or_default()
+    /// The least role a presser of `offer`'s button holds, read through
+    /// `reading`: a queue's for a Queue or Dequeue, else the one the
+    /// source's sign-in asks.
+    fn least(&self, offer: &Offer, reading: &Reading<'_, H>) -> Result<Permission, String> {
+        match offer.verb {
+            Verb::Queue | Verb::Dequeue => self.queue_least(offer),
+            Verb::Rerun | Verb::Snooze | Verb::Review => reading
+                .rerunner
+                .signing()
+                .map(|signing| signing.least)
+                .map_err(str::to_owned),
+        }
     }
 
     /// The pull request `offer` is of, read now through the view of the

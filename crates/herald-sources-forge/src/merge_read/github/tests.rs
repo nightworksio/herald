@@ -4,8 +4,8 @@ use herald_ports::Response;
 use serde_json::{Value, json};
 
 use super::super::tests::{
-    LABEL, approved_by, at, at_second, base, branched, branched_at, entered, entered_least, entry,
-    ok, pages, proved, refused, stamp,
+    LABEL, approved_by, at, at_second, base, branched, branched_at, chat_mark, entered,
+    entered_chat, entered_least, entry, ok, pages, proved, refused, stamp,
 };
 use super::*;
 use crate::Forge;
@@ -588,4 +588,41 @@ fn a_push_github_stamps_within_the_skew_before_a_label_counts_as_after_it() {
     };
     assert_eq!(read(5)[0].gesture.head.as_deref(), Some("h2"));
     assert_eq!(read(6)[0].gesture.head.as_deref(), Some("h3"));
+}
+
+#[test]
+fn a_chat_gesture_herald_keeps_stands_as_a_forge_gesture_on_the_head_its_post_named() {
+    let chat = std::collections::BTreeMap::from([(1, vec![chat_mark(70, "w", (10, true))])]);
+    let (_, read) = entered_chat(
+        Forge::GitHub,
+        vec![
+            ok(&pull("h2")),
+            ok(&writer()),
+            ok(&json!([pushed("h1", 5)])),
+        ],
+        &chat,
+    );
+    let read = read.unwrap();
+    assert_eq!(read.len(), 1);
+    let gesture = &read[0].gesture;
+    assert_eq!(
+        (gesture.id, gesture.by.as_str(), gesture.at),
+        (Some(70), "w", at(10))
+    );
+    assert_eq!(gesture.named.as_deref(), Some("h2"));
+    assert_eq!(gesture.role, Some(Permission::Write));
+    assert!(read[0].whole);
+    let out = std::collections::BTreeMap::from([(
+        1,
+        vec![
+            chat_mark(70, "w", (10, true)),
+            chat_mark(71, "w", (12, false)),
+        ],
+    )]);
+    let (_, read) = entered_chat(Forge::GitHub, vec![ok(&pull("h2")), ok(&writer())], &out);
+    assert_eq!(read.unwrap(), []);
+    let elsewhere = std::collections::BTreeMap::from([(2, vec![chat_mark(70, "w", (10, true))])]);
+    let (http, read) = entered_chat(Forge::GitHub, vec![ok(&pull("h2"))], &elsewhere);
+    assert_eq!(read.unwrap(), []);
+    assert_eq!(http.requests().len(), 1);
 }

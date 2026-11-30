@@ -1,4 +1,7 @@
-use herald_core::merging::{GestureKey, GestureRecord, HandOff, HandedOff, LeftKey, LeftRecord};
+use herald_core::merging::{
+    ChatKey, ChatMark, ChatMarks, GestureKey, GestureRecord, HandOff, HandedOff, LeftKey,
+    LeftRecord, Made,
+};
 use herald_core::{
     Confirm, DestinationName, OFFER_BYTES, Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey,
     Snoozed, Target, Verb,
@@ -87,6 +90,7 @@ pub(super) fn gestured(id: u64) -> GestureKey {
         repository: "o/r".to_owned(),
         number: 7,
         gesture: id,
+        made: Made::Forge,
     }
 }
 
@@ -324,6 +328,60 @@ pub(super) async fn snoozes<S: Actions>(store: &S, checks: &mut Checks) -> Resul
     checks.ensure(
         store.snoozed(&snoozing(8)).await?.is_none(),
         "the snooze of one pull request was read for another",
+    );
+    Ok(())
+}
+
+/// The chat gestures of the repository `repository` on GitHub.
+pub(super) fn chatting(repository: &str) -> ChatKey {
+    ChatKey {
+        api: "https://api.github.com".to_owned(),
+        repository: repository.to_owned(),
+    }
+}
+
+/// Whether each repository's chat gestures are kept apart and written with
+/// compare-and-set.
+pub(super) async fn chats<S: Actions>(store: &S, checks: &mut Checks) -> Result<(), StoreError> {
+    let mut marks = ChatMarks::new(chatting("o/r"));
+    checks.ensure(
+        store.chat_marks(&marks.key).await?.is_none(),
+        "a new store holds chat gestures",
+    );
+    let version = checks.written(store.put_chat_marks(&marks, None).await?);
+    checks.ensure(
+        store.put_chat_marks(&marks, None).await? == Written::Conflict,
+        "chat gestures were written as new over those that exist",
+    );
+    let first = marks.clone();
+    marks.mark(
+        7,
+        ChatMark {
+            id: 70,
+            into: true,
+            by: "octocat".to_owned(),
+            at: NOON,
+            head: Some("abc".to_owned()),
+            destination: "team".to_owned(),
+            user: "U1".to_owned(),
+        },
+    );
+    let next = checks.written(store.put_chat_marks(&marks, Some(version)).await?);
+    checks.ensure(
+        store.put_chat_marks(&first, Some(version)).await? == Written::Conflict,
+        "chat gestures were written over a stale version",
+    );
+    checks.ensure(
+        store
+            .chat_marks(&marks.key)
+            .await?
+            .map(|read| (read.value, read.version))
+            == Some((marks, next)),
+        "chat gestures did not read back as last written",
+    );
+    checks.ensure(
+        store.chat_marks(&chatting("o/s")).await?.is_none(),
+        "the chat gestures of one repository were read for another",
     );
     Ok(())
 }

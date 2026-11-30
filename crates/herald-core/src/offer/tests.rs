@@ -116,31 +116,55 @@ fn a_button_s_id_names_its_verb_offer_and_stage_and_nothing_else_reads_as_one() 
         );
     }
     assert_eq!(Verb::named("Review"), None);
-    assert_eq!(Verb::ALL.map(Verb::name), ["rerun", "snooze", "review"]);
-    assert_eq!(Verb::ALL.map(Verb::signs_in), [true, true, false]);
+    assert_eq!(
+        Verb::ALL.map(Verb::name),
+        ["rerun", "queue", "dequeue", "snooze", "review"]
+    );
+    assert_eq!(
+        Verb::ALL.map(Verb::signs_in),
+        [true, true, true, true, false]
+    );
     assert_eq!(
         Verb::ALL.map(Verb::label),
         [
             Phrase::RerunButton,
+            Phrase::QueueButton,
+            Phrase::DequeueButton,
             Phrase::SnoozeButton,
             Phrase::ReviewButton
         ]
     );
     assert_eq!(
         Verb::ALL.map(Verb::will),
-        [Phrase::RerunWill, Phrase::SnoozeWill, Phrase::Review]
+        [
+            Phrase::RerunWill,
+            Phrase::QueueWill,
+            Phrase::DequeueWill,
+            Phrase::SnoozeWill,
+            Phrase::Review
+        ]
     );
     assert_eq!(
         Verb::ALL.map(Verb::did),
-        [Phrase::Reran, Phrase::Snoozed, Phrase::Review]
+        [
+            Phrase::Reran,
+            Phrase::Queued,
+            Phrase::Dequeued,
+            Phrase::Snoozed,
+            Phrase::Review
+        ]
     );
 }
 
 #[test]
 fn an_act_names_the_buttons_of_its_kind() {
-    assert_eq!(Act::ALL.map(Act::name), ["rerun", "snooze", "review"]);
+    assert_eq!(
+        Act::ALL.map(Act::name),
+        ["rerun", "snooze", "queue", "review"]
+    );
     assert_eq!(Act::Rerun.verbs(), [Verb::Rerun]);
     assert_eq!(Act::Snooze.verbs(), [Verb::Snooze]);
+    assert_eq!(Act::Queue.verbs(), [Verb::Queue, Verb::Dequeue]);
     assert_eq!(Act::Review.verbs(), [Verb::Review]);
     for act in Act::ALL {
         assert_eq!(

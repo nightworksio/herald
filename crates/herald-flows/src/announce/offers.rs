@@ -47,6 +47,22 @@ pub(crate) fn ruled<H>(
         })
 }
 
+/// Whether a merge queue of the repository of the pull request `event`
+/// names, read through its source, takes a chat gesture, the source of a
+/// rule's event being `ruled`'s (ADR-0098 decision 6).
+pub(crate) fn chatted(
+    config: &Config,
+    event: &Event,
+    ruled: Option<&(SourceName, &'static str)>,
+) -> bool {
+    Target::of(event, ruled.map(|(name, kind)| (name, *kind))).is_some_and(|target| {
+        target
+            .source
+            .as_ref()
+            .is_some_and(|source| !config.chat_queues(source, &target.repository).is_empty())
+    })
+}
+
 impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
     /// The buttons the route's post of `event` carries that act, each
     /// naming an offer of its own, where the route offers any and `event`
@@ -65,6 +81,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                 Verb::Rerun if target.job.is_none() => Vec::new(),
                 Verb::Snooze if event.kind() != &Kind::NUDGE => Vec::new(),
                 Verb::Snooze => acting.snooze.iter().copied().map(Some).collect(),
+                Verb::Queue | Verb::Dequeue if !self.chatted => Vec::new(),
                 _ => vec![None],
             };
             for snoozes in lengths {

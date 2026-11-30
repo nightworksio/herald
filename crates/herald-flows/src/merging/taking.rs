@@ -215,6 +215,7 @@ async fn handed<'t, A: Actions>(
             repository: queue.forge.repository.clone(),
             number: taken.number,
             gesture: id,
+            made: super::chatting::made(queue),
         };
         let kept = store.gesture(&key).await.map_err(|error| {
             format!("herald's record of the gesture could not be read, so herald did not take it out of the forge's queue: {error}")

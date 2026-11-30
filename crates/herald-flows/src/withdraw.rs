@@ -230,6 +230,7 @@ fn running<'a, S, C, G, H>(
         view: None,
         advised: false,
         ruled: None,
+        chatted: false,
     }
 }
 

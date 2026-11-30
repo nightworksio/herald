@@ -6,6 +6,7 @@
 
 use std::future::{Future, ready};
 
+use herald_core::merging::{ChatKey, ChatMarks};
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed};
 
@@ -86,6 +87,21 @@ pub trait Actions: Sync {
         snoozed: &Snoozed,
         expected: Option<Version>,
     ) -> impl Future<Output = Result<Written, StoreError>> + Send;
+
+    /// The chat gestures kept for the repository `key`, where any are
+    /// (ADR-0098).
+    fn chat_marks(
+        &self,
+        key: &ChatKey,
+    ) -> impl Future<Output = Result<Option<Versioned<ChatMarks>>, StoreError>> + Send;
+
+    /// Writes `marks` if its stored record is at `expected`, or absent when
+    /// `expected` is `None`.
+    fn put_chat_marks(
+        &self,
+        marks: &ChatMarks,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send;
 }
 
 impl Actions for Unkept {
@@ -159,6 +175,21 @@ impl Actions for Unkept {
     fn put_snoozed(
         &self,
         _: &Snoozed,
+        _: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Err(Held::Actions.unsupported()))
+    }
+
+    fn chat_marks(
+        &self,
+        _: &ChatKey,
+    ) -> impl Future<Output = Result<Option<Versioned<ChatMarks>>, StoreError>> + Send {
+        ready(Err(Held::Actions.unsupported()))
+    }
+
+    fn put_chat_marks(
+        &self,
+        _: &ChatMarks,
         _: Option<Version>,
     ) -> impl Future<Output = Result<Written, StoreError>> + Send {
         ready(Err(Held::Actions.unsupported()))

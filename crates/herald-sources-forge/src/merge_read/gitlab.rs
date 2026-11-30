@@ -10,6 +10,7 @@ use super::{
     Actor, ForgeMergeReader, MOST_MARKS, MOST_OPENED, Mark, Opened, Push, Pushes, Review, Reviews,
     Said, label_actor,
 };
+use crate::forge::whole;
 use crate::owner::named as visibility_named;
 use crate::queue::{PIPELINE, PIPELINE_FAILED, PIPELINE_PASSED};
 use crate::roles::gitlab_role;
@@ -395,6 +396,30 @@ pub(super) async fn role(
     Ok(member
         .and_then(|member| gitlab_role(member.access_level))
         .map_or(Holds::Nothing, Holds::Role))
+}
+
+/// The id of the GitLab account whose username is `login`, which GitLab
+/// matches without regard to case; none where it names no such account.
+pub(super) async fn account(
+    reader: &ForgeMergeReader,
+    http: &Erased<'_, dyn DynHttp + '_>,
+    login: &str,
+) -> Result<Option<u64>, Unpolled> {
+    let username = whole(login, "login")?;
+    let request = reader.rooted(&format!("/users?username={username}"));
+    let accounts: Option<Vec<Account>> = reader.read(http, request, "an account").await?;
+    Ok(accounts
+        .unwrap_or_default()
+        .into_iter()
+        .find(|account| account.username.eq_ignore_ascii_case(login))
+        .map(|account| account.id))
+}
+
+/// An account, as GitLab lists users.
+#[derive(Deserialize)]
+struct Account {
+    id: u64,
+    username: String,
 }
 
 /// The pushes GitLab's diff versions of merge request `number` record,
