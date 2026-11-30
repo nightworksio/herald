@@ -500,5 +500,6 @@ fn a_command_that_acts_is_taken_on_the_homeserver_only_through_interactions() {
         let heard = options(Some(interactions));
         assert_eq!(heard.workspace(), Ok("https://matrix.example".to_owned()));
         assert!(heard.answers_buttons());
+        assert!(heard.offers_by_post());
     }
 }

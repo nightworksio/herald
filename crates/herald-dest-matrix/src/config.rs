@@ -95,6 +95,10 @@ impl DestinationConfig for DestinationOptions {
         self.interactions.is_some()
     }
 
+    fn offers_by_post(&self) -> bool {
+        true
+    }
+
     fn carried(&self) -> Option<Carried> {
         self.interactions.as_ref().map(|interactions| Carried {
             posted: interactions.via == Via::Appservice,
