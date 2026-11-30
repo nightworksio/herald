@@ -727,6 +727,10 @@
         "warn": {
           "description": "How long before a token's end the press and doctor say it ends\nsoon, where `expiry = true`; \"14d\" where absent.",
           "$ref": "#/$defs/Duration"
+        },
+        "whose": {
+          "description": "Whether herald reads whose a token is from GitLab before storing it\nand before each approval, and refuses one that is not the person's\n`[people]` login on the source's host; the token must then also\nhold \"User: Read\". Where false, a token holding Approve alone is\ntaken and checked only by whom GitLab names as having approved\nafter the call. true where absent.",
+          "type": "boolean"
         }
       },
       "additionalProperties": false,

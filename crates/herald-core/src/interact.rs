@@ -429,6 +429,8 @@ pub enum Said {
         until: jiff::Timestamp,
         /// Whether the token must also read its own end.
         expiry: bool,
+        /// Whether the token must also read its own user.
+        whose: bool,
     },
     /// How the operator stores the presser's Approve token for a source
     /// (ADR-0110).
@@ -439,6 +441,8 @@ pub enum Said {
         person: String,
         /// Whether the token must also read its own end.
         expiry: bool,
+        /// Whether the token must also read its own user.
+        whose: bool,
     },
     /// The usernames GitLab named as approving with the presser's stored
     /// token, none of them the presser's; the token was deleted.

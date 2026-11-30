@@ -33,16 +33,26 @@ approval's answer is the merge request's approval state, whose
      for the purpose `herald approve token`), bound to the source's name
      and the person's `[people]` name, so a sealed token moved to another
      source or person does not open. The key is never kept in the store.
-   - `hand_over`: `"page"` where absent, or `"operator"` (decision 3).
+   - `hand_over`: `"page"` where absent, or `"operator"` (decision 3). A
+     direct message to the bot, which ADR-0109 decision 4 names as a
+     choice, is not offered: herald takes no direct message on any chat
+     platform it serves, so there is nothing to receive the token in.
+   - `whose`: `true` where absent, a default pending the owner. The token
+     must then also hold "User: Read"; herald reads its user's id and
+     username from `GET /user` with the token itself when it is stored and
+     right before each approval, refuses to store one that is not of the
+     person's `[people]` login on the source's host, binds the sealing to
+     that user's id, and deletes a stored one GitLab no longer names the
+     person for, approving nothing with it. Where `false`, the token holds
+     Approve alone and is checked only after the call (decision 5).
    - `expiry`: `false` where absent. Where `true`, the token must also hold
-     "Personal Access Token: Read"; herald reads its `expires_at`, `active`
-     and `user_id` from `GET /personal_access_tokens/self`, and that user's
-     username from `GET /users/:id` with the source's read credential, when
-     it is stored, at doctor and right before each approval. It refuses to
-     store a token that is inactive, has ended, names no user or is not of
-     the person's `[people]` login on the source's host, binds the sealing
-     to that user's id, and deletes a stored one that GitLab no longer holds
-     to the person, approving nothing with it.
+     "Personal Access Token: Read"; herald reads its `expires_at` and
+     `active` from `GET /personal_access_tokens/self` when it is stored, at
+     doctor and right before each approval, and refuses or deletes one that
+     is inactive or has ended. Where `whose` is `false`, herald holds the
+     token to the person by that answer's `user_id` and that user's
+     username from `GET /users/:id` with the source's read credential, as
+     `whose` does by `GET /user`; one that names no user is refused.
    - `warn`: how long before a stored token's `expires_at` the press's
      answer and doctor say it ends soon, read where `expiry = true`; "14d"
      where absent, as the owner decided.
@@ -75,7 +85,9 @@ approval's answer is the merge request's approval state, whose
    source's read credential and refuses, making no call, where it is not
    open, its head is not the offer's, or the presser opened it; where
    `expiry = true` it refuses a token past its `expires_at`. It then opens
-   the token and approves with `sha` the offer's head. GitLab decides
+   the token, and where `whose` or `expiry` is `true` asks GitLab again
+   whose it is and whether it still works (decision 1), and approves with
+   `sha` the offer's head. GitLab decides
    whether the person may approve. Where the answer's `approved_by` does not
    name the presser's `[people]` login, herald deletes the record and tells
    the presser the token is not theirs.
@@ -99,15 +111,15 @@ approval's answer is the merge request's approval state, whose
    - What an operator can read: the sealed record, and with the key secret
      and the store together the token itself. herald offers no command
      that prints it.
-   - A token that is not the person's: where `expiry = true` it is refused
-     before it is stored and before each approval, by GitLab's word of
-     whose it is. Where it is `false` the token holds Approve alone, which
-     reads no identity (`GET /user` needs "User: Read" and
-     `GET /personal_access_tokens/self` "Personal Access Token: Read"), so
-     herald cannot tell before the first approval; whoever could paste
+   - A token that is not the person's: where `whose` or `expiry` is
+     `true` it is refused before it is stored and before each approval, by
+     GitLab's word of whose it is. Where both are `false` the token holds
+     Approve alone, which reads no identity (`GET /user` needs "User: Read"
+     and `GET /personal_access_tokens/self` "Personal Access Token: Read"),
+     so herald cannot tell before the first approval; whoever could paste
      another person's token could approve with it at GitLab directly, and
      herald deletes it at that first approval, whose `approved_by` does not
-     name the presser.
+     name the presser. That is why `whose` is on by default.
 
 ## Alternatives
 
@@ -115,7 +127,9 @@ approval's answer is the merge request's approval state, whose
 |--------|---------|
 | **The capability kept in the offer as given** | A store that leaks would hand out working addresses; its SHA-256 alone is kept. |
 | **The page consumes the capability on GET** | A chat platform's link preview would spend it before the person opens it. |
-| **The owner read from `GET /user` before storing** | It needs "User: Read" beside Approve, a token wider than the owner decided. |
+| **The owner read only after the first approval, by default** | One approval in the person's name could be made with another person's token before herald could tell; `whose = false` offers it. |
+| **"Personal Access Token: Read" required to tell whose a token is** | It reads the metadata of the person's other tokens; "User: Read" reads the person's own profile alone. |
+| **A direct message to the bot** | herald takes no direct message on any platform it serves. |
 | **A Review press approving at once** | A stray press would approve in the person's name; a Confirm press approves. |
 | **The person's role read before the call** | Approve alone reads no membership; GitLab refuses an approval from one who may not give it. |
 
@@ -127,7 +141,7 @@ approval's answer is the merge request's approval state, whose
 | A forwarded or copied hand-over address | Works once, for the presser's own record, until the offer expires |
 | Someone else's press | Only the press the operator maps to the person opens their token |
 | A stray press | A Confirm press before the call |
-| A token that is someone else's | With `expiry = true`, refused before it is stored and before each approval; else deleted at its first approval, when `approved_by` does not name the presser |
+| A token that is someone else's | With `whose` (the default) or `expiry`, refused before it is stored and before each approval; with both off, deleted at its first approval, when `approved_by` does not name the presser |
 
 ## Related
 

@@ -47,6 +47,19 @@ pub fn approver(
         .ok_or_else(|| UNTOKENED.to_owned())
 }
 
+/// The credential the source `name` of `connected` reads its forge with,
+/// where the run prepared it and it names one.
+pub(crate) fn read_of<H>(
+    connected: &crate::Connected<H>,
+    name: &SourceName,
+) -> Option<herald_kinds::Credential> {
+    connected
+        .sources
+        .iter()
+        .find(|(prepared, _)| prepared.name == *name)
+        .and_then(|(prepared, _)| prepared.read.clone())
+}
+
 /// The record key of `person`'s token on the source `name` of `config`.
 ///
 /// # Errors
@@ -92,26 +105,24 @@ pub fn shaped(given: &str) -> Result<Secret, String> {
 
 /// What storing a token reaches: the store's actions, the signer, the
 /// host's secrets, and the source's API.
-pub struct Keeping<'a, A, G> {
+pub(crate) struct Keeping<'a, A, G> {
     /// The store's actions.
-    pub actions: &'a A,
+    pub(crate) actions: &'a A,
     /// What seals the token.
-    pub signer: &'a G,
+    pub(crate) signer: &'a G,
     /// The host's secrets, holding the source's approve key.
-    pub secrets: &'a dyn DynSecrets,
+    pub(crate) secrets: &'a dyn DynSecrets,
     /// A connection reaching the source's API alone.
-    pub api: &'a dyn DynHttp,
+    pub(crate) api: &'a dyn DynHttp,
 }
 
-impl<A, G> std::fmt::Debug for Keeping<'_, A, G> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Keeping").finish_non_exhaustive()
-    }
-}
+/// When a token ends and whose it is, where its source reads them.
+pub(crate) type Held = (Option<Timestamp>, Option<u64>);
 
-/// What GitLab says of `token` where `approver` reads it: whether it works,
-/// when it ends and whose it is, held to the person known as `login` at
-/// `now`.
+/// What GitLab says of `token` where `approver`'s source reads it: when it
+/// ends, where the source reads its end, and the id of the user it is of,
+/// where the source reads its user or its end, held to the person known as
+/// `login` at `now`.
 ///
 /// # Errors
 ///
@@ -123,29 +134,49 @@ pub(crate) async fn owned(
     (api, token): (&dyn DynHttp, &Secret),
     login: &str,
     now: Timestamp,
-) -> Result<herald_kinds::Lifetime, Unowned> {
+) -> Result<Held, Unowned> {
+    let approving = approver.approving();
     let unasked = |unpolled: herald_kinds::Unpolled| Unowned {
         why: unpolled.into_reason(),
         spent: false,
     };
     let spent = |why: String| Unowned { why, spent: true };
-    let lifetime = approver.lifetime(api, token).await.map_err(unasked)?;
-    if !lifetime.active {
-        return Err(spent("GitLab says the token no longer works".to_owned()));
+    let lifetime = if approving.expiry {
+        Some(approver.lifetime(api, token).await.map_err(unasked)?)
+    } else {
+        None
+    };
+    if let Some(lifetime) = lifetime {
+        if !lifetime.active {
+            return Err(spent("GitLab says the token no longer works".to_owned()));
+        }
+        if let Some(ends) = lifetime.expires.filter(|ends| *ends <= now) {
+            return Err(spent(format!("GitLab says the token ended at {ends}")));
+        }
     }
-    if let Some(ends) = lifetime.expires.filter(|ends| *ends <= now) {
-        return Err(spent(format!("GitLab says the token ended at {ends}")));
-    }
-    let owner = lifetime.owner.ok_or_else(|| {
-        spent("GitLab names no user the token is of, so herald cannot hold it to you".to_owned())
-    })?;
-    let username = approver.username(api, owner).await.map_err(unasked)?;
-    if !username.eq_ignore_ascii_case(login) {
+    let user = if approving.whose {
+        Some(approver.user(api, token).await.map_err(unasked)?)
+    } else if let Some(lifetime) = lifetime {
+        let owner = lifetime.owner.ok_or_else(|| {
+            spent(
+                "GitLab names no user the token is of, so herald cannot hold it to you".to_owned(),
+            )
+        })?;
+        Some((owner, approver.username(api, owner).await.map_err(unasked)?))
+    } else {
+        None
+    };
+    if let Some((_, username)) = &user
+        && !username.eq_ignore_ascii_case(login)
+    {
         return Err(spent(format!(
             "GitLab says the token is {username}'s, not {login}'s, and herald keeps no one's token for another"
         )));
     }
-    Ok(lifetime)
+    Ok((
+        lifetime.and_then(|lifetime| lifetime.expires),
+        user.map(|(id, _)| id),
+    ))
 }
 
 /// Why a token is not held to its person, and whether that spends it.
@@ -178,31 +209,25 @@ pub(crate) fn login_of(
 }
 
 /// `token` stored sealed as `key`'s, the person known as `login`, at `now`,
-/// over any kept before; where `approver` reads a token's end, first held
-/// to `login` by GitLab's word of whose it is, and its end and owner kept
-/// with it: when it ends, where it does.
+/// over any kept before; where `approver` reads a token's user or end,
+/// first held to `login` by GitLab's word of whose it is, and its end and
+/// owner kept with it: when it ends, where it does.
 ///
 /// # Errors
 ///
 /// Where GitLab says it no longer works, has ended or is another user's,
 /// it could not be asked, the key could not be read, or the record could
 /// not be written.
-pub async fn store<A: Actions, G: Signer>(
+pub(crate) async fn store<A: Actions, G: Signer>(
     keeping: &Keeping<'_, A, G>,
     approver: &dyn TokenApprover,
     (key, token, login): (&ApproveTokenKey, &Secret, &str),
     now: Timestamp,
 ) -> Result<Option<Timestamp>, String> {
-    let approving = approver.approving();
-    let (expires, owner) = if approving.expiry {
-        let lifetime = owned(approver, (keeping.api, token), login, now)
-            .await
-            .map_err(|unowned| unowned.why)?;
-        (lifetime.expires, lifetime.owner)
-    } else {
-        (None, None)
-    };
-    let secret = sealing_key(keeping.secrets, approving).await?;
+    let (expires, owner) = owned(approver, (keeping.api, token), login, now)
+        .await
+        .map_err(|unowned| unowned.why)?;
+    let secret = sealing_key(keeping.secrets, approver.approving()).await?;
     let bound = ApproveToken::bound(key, owner);
     let sealing = Sealing {
         purpose: PURPOSE,
@@ -287,7 +312,7 @@ where
     G: Signer,
     H: herald_ports::Http,
 {
-    let approver = approver(serving.config, name, None)?;
+    let approver = approver(serving.config, name, read_of(serving.connected, name))?;
     let key = key_of(serving.config, name, person)?;
     let login = login_of(serving.config, &key, &approver.host())?;
     let actions = serving
@@ -347,7 +372,7 @@ where
             .config
             .sources
             .get(&prepared.name)
-            .and_then(|source| source.token_approver(None))
+            .and_then(|source| source.token_approver(prepared.read.clone()))
             .filter(|approver| approver.approving().expiry)
         else {
             continue;
@@ -399,4 +424,33 @@ where
         }
     }
     findings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_token_handed_over_is_one_trimmed_word_of_at_most_255_visible_characters() {
+        let longest = "a".repeat(LONGEST);
+        assert_eq!(
+            shaped(&format!(" {longest}\n")).map(|token| token.expose().len()),
+            Ok(LONGEST)
+        );
+        for given in [
+            String::new(),
+            " \n".to_owned(),
+            "a".repeat(LONGEST + 1),
+            "two words".to_owned(),
+            "tab\tbed".to_owned(),
+            "ünicode".to_owned(),
+        ] {
+            assert_eq!(
+                shaped(&given).map(|token| token.expose().to_owned()),
+                Err(UNSHAPED.to_owned()),
+                "{} characters",
+                given.len()
+            );
+        }
+    }
 }

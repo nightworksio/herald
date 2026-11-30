@@ -271,13 +271,16 @@ the operator stores it with instead, `herald approve-token store --source
 `herald approve-token delete` deletes it. A press with a token kept asks
 to confirm; the Confirm press reads the merge request with the source's
 read credential, refuses where it is not open, its head moved or the
-presser opened it, and approves at the post's head. Where GitLab's answer
-does not name the presser among the approvers, herald deletes the token.
+presser opened it, and approves at the post's head. By default
+(`whose = true`) the token must also hold "User: Read": herald reads whose
+it is from GitLab when it is stored and before each approval, and refuses
+one that is not the person's `[people]` login on the source's host. With
+`whose = false` it holds Approve alone, and where GitLab's answer to the
+approval does not name the presser among the approvers, herald deletes it.
 With `expiry = true` the token must also hold "Personal Access Token:
-Read": herald then reads whether it works, when it ends and whose it is
-when it is stored, at doctor and before each approval, refuses one that is
-not the person's `[people]` login, and says when it ends within `warn`,
-"14d" where absent.
+Read": herald then reads whether it works and when it ends when it is
+stored, at doctor and before each approval, and says when it ends within
+`warn`, "14d" where absent.
 
 ```toml
 [sources.lab]
@@ -293,3 +296,8 @@ approve_token = { key = { secret = "HERALD_APPROVE_KEY" }, expiry = true }
 | `approve_sign_in.client_id` | the GitHub App or GitLab application the presser signs in through to approve; never the one `sign_in` or a `write` names | none; required with `as-person` |
 | `approve_sign_in.web` | the web root its device flow is asked at, for GitHub Enterprise Server, GHE.com or a self-managed GitLab | the API's web root |
 | `approve_sign_in.least` | the least role a presser holds: `write` (GitLab's Developer), `maintain` or `admin` | `write` |
+| `approve_token.key` | the secret every stored token of the source is sealed under | none; required with `approve_token` |
+| `approve_token.hand_over` | `page`, a one-time page of herald's server; `operator`, `herald approve-token store` | `page` |
+| `approve_token.whose` | whether herald reads whose a token is before storing it and before each approval; the token also holds "User: Read" | `true` |
+| `approve_token.expiry` | whether herald reads whether a token works and when it ends; the token also holds "Personal Access Token: Read" | `false` |
+| `approve_token.warn` | how long before a token's end herald says it ends soon, with `expiry = true` | `14d` |

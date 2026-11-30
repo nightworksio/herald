@@ -36,6 +36,12 @@ struct ApprovedBy {
 }
 
 #[derive(Deserialize)]
+struct TokenUser {
+    id: u64,
+    username: String,
+}
+
+#[derive(Deserialize)]
 struct TokenSelf {
     active: bool,
     expires_at: Option<Date>,
@@ -105,6 +111,25 @@ impl TokenApprover for StoredApprover {
         })
     }
 
+    fn user<'a>(
+        &'a self,
+        api: &'a dyn DynHttp,
+        token: &'a Secret,
+    ) -> Boxed<'a, Result<(u64, String), Unpolled>> {
+        Box::pin(async move {
+            let reads = &self.reads;
+            let url = format!("{}/user", reads.api);
+            let request = reads.request(Method::Get, url, Some(&Token::Named(token.clone())));
+            let user: TokenUser = succeeded(
+                (reads.forge, api),
+                request,
+                ("the token's user", reads.parse),
+            )
+            .await?;
+            Ok((user.id, user.username))
+        })
+    }
+
     fn username<'a>(
         &'a self,
         api: &'a dyn DynHttp,
@@ -139,6 +164,11 @@ impl TokenApprover for StoredApprover {
                 "through the operator, who runs herald approve-token store and gives it on standard input"
             }
         };
+        let whose = if self.approving.whose {
+            "It must also hold \"User: Read\": herald reads whose it is when it is stored and before each approval, and refuses one that is not the person's."
+        } else {
+            "herald reads no token's user before the call, and deletes one whose approval GitLab names someone else for."
+        };
         let ends = if self.approving.expiry {
             format!(
                 "It must also hold \"Personal Access Token: Read\": herald reads its end when it is stored and here, refuses one that has ended, and says so {} before.",
@@ -148,7 +178,7 @@ impl TokenApprover for StoredApprover {
             "herald reads no token's end; GitLab refuses one that has ended.".to_owned()
         };
         format!(
-            "each person hands herald their own fine-grained personal access token holding \"Merge Request: Approve\" on the projects they choose, {handed}; it is kept sealed under the secret {}, used only for a Review press the operator maps to them and confirmed, and deleted by herald approve-token delete or revoked at GitLab. {ends}",
+            "each person hands herald their own fine-grained personal access token holding \"Merge Request: Approve\" on the projects they choose, {handed}; it is kept sealed under the secret {}, used only for a Review press the operator maps to them and confirmed, and deleted by herald approve-token delete or revoked at GitLab. {whose} {ends}",
             self.approving.key.secret
         )
     }

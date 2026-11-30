@@ -323,7 +323,7 @@ fn a_chat_gesture_that_cannot_be_read_written_or_drawn_is_not_recorded() {
 }
 
 /// A host that signs and seals as the fake one does and draws nothing.
-struct Drawless;
+pub(super) struct Drawless;
 
 impl herald_ports::Signer for Drawless {
     async fn sign(

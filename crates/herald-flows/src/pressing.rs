@@ -259,11 +259,11 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             return self.told(&Said::InHand, kept);
         }
         if offer.verb == Verb::Review
-            && let Some(approver) = self.token_approver(&offer)
+            && let Some((name, approver)) = self.token_approver(&offer)
         {
             let pressing = (actions, offer, version);
             return self
-                .stored(pressing, approver.as_ref(), (person, login, kept))
+                .stored(pressing, (&name, approver.as_ref()), (person, login, kept))
                 .await;
         }
         match pressed.button.stage {
@@ -296,18 +296,22 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             })
     }
 
-    /// What approves `offer`'s pull request with the presser's stored
-    /// token, where its source does (ADR-0110).
+    /// The source of `offer`'s pull request and what approves it with the
+    /// presser's stored token, where the source does (ADR-0110).
     fn token_approver(
         &self,
         offer: &herald_core::Offer,
-    ) -> Option<std::sync::Arc<dyn herald_kinds::TokenApprover>> {
-        offer
-            .target
-            .source
-            .as_ref()
-            .and_then(|name| self.config.sources.get(name))
-            .and_then(|source| source.token_approver(None))
+    ) -> Option<(
+        herald_core::SourceName,
+        std::sync::Arc<dyn herald_kinds::TokenApprover>,
+    )> {
+        let name = offer.target.source.as_ref()?;
+        let approver = self
+            .config
+            .sources
+            .get(name)?
+            .token_approver(crate::approve_tokens::read_of(self.connected, name))?;
+        Some((name.clone(), approver))
     }
 
     /// `why`, a check made before the step refusing it, beside `kept`.

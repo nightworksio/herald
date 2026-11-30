@@ -161,14 +161,17 @@ impl Actions for Failing {
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
         match self.fault {
-            Fault::WritesActions => Err(broken()),
-            Fault::ActionsConflict => Ok(Written::Conflict),
+            Fault::WritesActions | Fault::WritesApproveTokens => Err(broken()),
+            Fault::ActionsConflict | Fault::ApproveTokensConflict => Ok(Written::Conflict),
             _ => self.inner.put_approve_token(token, expected).await,
         }
     }
 
     async fn forget_approve_token(&self, key: &ApproveTokenKey) -> Result<(), StoreError> {
-        if self.fault == Fault::WritesActions {
+        if matches!(
+            self.fault,
+            Fault::WritesActions | Fault::WritesApproveTokens
+        ) {
             return Err(broken());
         }
         self.inner.forget_approve_token(key).await

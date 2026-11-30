@@ -7,6 +7,10 @@ use jiff::Timestamp;
 use super::*;
 
 fn stored(expiry: bool, hand_over: HandOver) -> StoredApprover {
+    bound(expiry, hand_over, true)
+}
+
+fn bound(expiry: bool, hand_over: HandOver, whose: bool) -> StoredApprover {
     StoredApprover {
         reads: gitlab(),
         approving: TokenApproving {
@@ -15,6 +19,7 @@ fn stored(expiry: bool, hand_over: HandOver) -> StoredApprover {
             },
             hand_over,
             expiry,
+            whose,
             warn: jiff::SignedDuration::from_hours(14 * 24),
         },
     }
@@ -94,28 +99,46 @@ fn a_stored_token_s_end_is_the_start_of_its_expiry_day_and_whether_it_works_is_g
 }
 
 #[test]
-fn doctor_names_how_a_stored_token_is_handed_over_sealed_and_whether_its_end_is_read() {
-    let paged = stored(false, HandOver::Page).noted();
-    assert!(paged.contains("one-time page"), "{paged}");
-    assert!(paged.contains("HERALD_APPROVE_KEY"), "{paged}");
-    assert!(paged.contains("herald reads no token's end"), "{paged}");
+fn doctor_names_how_a_stored_token_is_handed_over_sealed_and_whether_its_end_and_user_are_read() {
+    let paged = bound(false, HandOver::Page, false).noted();
+    assert!(paged.contains("one-time page"));
+    assert!(paged.contains("HERALD_APPROVE_KEY"));
+    assert!(paged.contains("herald reads no token's end"));
+    assert!(paged.contains("herald reads no token's user before the call"));
     let operated = stored(true, HandOver::Operator).noted();
-    assert!(
-        operated.contains("herald approve-token store"),
-        "{operated}"
-    );
-    assert!(
-        operated.contains("Personal Access Token: Read"),
-        "{operated}"
-    );
-    assert!(
-        operated.contains("14d") || operated.contains("336h"),
-        "{operated}"
-    );
+    assert!(operated.contains("herald approve-token store"));
+    assert!(operated.contains("Personal Access Token: Read"));
+    assert!(operated.contains("User: Read"));
+    assert!(operated.contains("14d") || operated.contains("336h"));
     assert_eq!(
         stored(true, HandOver::Page).approving().warn.as_hours(),
         14 * 24
     );
+}
+
+#[test]
+fn a_stored_token_names_its_own_user_read_with_the_token_itself() {
+    let http = ScriptedHttp::new(vec![
+        ok(&json!({ "id": 42, "username": "ada", "name": "Ada" })),
+        answer(403, &json!({ "message": "403 Forbidden" })),
+    ]);
+    let approver = stored(false, HandOver::Page);
+    assert_eq!(
+        pollster::block_on(approver.user(&http, &token())).unwrap(),
+        (42, "ada".to_owned())
+    );
+    assert!(pollster::block_on(approver.user(&http, &token())).is_err());
+    let requests = http.requests();
+    assert_eq!(
+        requests[0].url.expose(),
+        "https://gitlab.example/api/v4/user"
+    );
+    let authorization = requests[0]
+        .headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("authorization"))
+        .map(|(_, value)| value.expose().clone());
+    assert_eq!(authorization.as_deref(), Some("Bearer approve-value"));
 }
 
 #[test]
@@ -139,6 +162,7 @@ fn a_gitlab_source_taking_stored_tokens_builds_a_stored_approver_and_no_other_so
             },
             hand_over: None,
             expiry: None,
+            whose: None,
             warn: None,
         }),
         ..options(Some("https://gitlab.example/api/v4"))
@@ -150,6 +174,7 @@ fn a_gitlab_source_taking_stored_tokens_builds_a_stored_approver_and_no_other_so
     };
     let built = source(Forge::GitLab).token_approver(None).unwrap();
     assert_eq!(built.approving().key.secret, "HERALD_APPROVE_KEY");
+    assert!(built.approving().whose);
     assert!(source(Forge::GitLab).approver(None).is_none());
     assert!(source(Forge::GitHub).token_approver(None).is_none());
 }

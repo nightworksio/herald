@@ -138,11 +138,11 @@ pub enum Phrase {
     Refused,
     /// How a presser with no stored Approve token for the source `source`
     /// hands one over at `page` until `until`, the token also reading its
-    /// end where `expiry` (ADR-0110).
+    /// user where `whose` and its end where `expiry` (ADR-0110).
     HandOverPage,
     /// How a presser with no stored Approve token for the source `source`
     /// has the operator store one for the person `person`, the token also
-    /// reading its end where `expiry` (ADR-0110).
+    /// reading its user where `whose` and its end where `expiry` (ADR-0110).
     HandOverOperator,
     /// Why a stored Approve token was deleted: GitLab named `approvers`,
     /// not the presser, as having approved with it (ADR-0110).
@@ -256,10 +256,10 @@ impl Phrase {
             Self::InHand => "This was pressed already, and its work is in hand.",
             Self::Refused => "Nothing was done: {{ reason }}.",
             Self::HandOverPage => {
-                "herald holds no Approve token of yours for {{ source }}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose{% if expiry %} and Personal Access Token: Read{% endif %}, and give it at {{ page }}, which takes one token until {{ until }}; never send it in chat. Then press Review again."
+                "herald holds no Approve token of yours for {{ source }}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose{% if whose %}, User: Read{% endif %}{% if expiry %}, Personal Access Token: Read{% endif %}, and give it at {{ page }}, which takes one token until {{ until }}; never send it in chat. Then press Review again."
             }
             Self::HandOverOperator => {
-                "herald holds no Approve token of yours for {{ source }}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose{% if expiry %} and Personal Access Token: Read{% endif %}, and ask the operator to store it with herald approve-token store --source {{ source }} --person {{ person }}; never send it in chat."
+                "herald holds no Approve token of yours for {{ source }}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose{% if whose %}, User: Read{% endif %}{% if expiry %}, Personal Access Token: Read{% endif %}, and ask the operator to store it with herald approve-token store --source {{ source }} --person {{ person }}; never send it in chat."
             }
             Self::Unowned => {
                 "GitLab named {{ approvers }} as approving with your stored token, not you, so herald deleted it; revoke it at GitLab and hand over one of your own."
@@ -599,17 +599,19 @@ impl Wording {
                 page,
                 until,
                 expiry,
+                whose,
             } => self.render(
                 Phrase::HandOverPage,
-                &context! { source => escaped(source), page => safe_url(page), until => until.to_string(), expiry },
+                &context! { source => escaped(source), page => safe_url(page), until => until.to_string(), expiry, whose },
             ),
             Said::HandOverOperator {
                 source,
                 person,
                 expiry,
+                whose,
             } => self.render(
                 Phrase::HandOverOperator,
-                &context! { source => escaped(source), person => escaped(person), expiry },
+                &context! { source => escaped(source), person => escaped(person), expiry, whose },
             ),
             Said::Unowned(approvers) => self.render(
                 Phrase::Unowned,

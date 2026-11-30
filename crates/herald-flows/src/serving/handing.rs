@@ -26,14 +26,18 @@ const FORM: &str = r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Hand herald your GitLab Approve token</title></head>
 <body><h1>Hand herald your GitLab Approve token</h1>
 <p>This page takes the token of {person} for the source {source}.</p>
-<p>Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose{also}, and give it here. herald keeps it sealed and uses it only when you press Review and confirm. This page takes one token.</p>
+<p>Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose{whose}{also}, and give it here. herald keeps it sealed and uses it only when you press Review and confirm. This page takes one token.</p>
 <form method="post"><label>Token <input type="password" name="token" autocomplete="off" required></label> <button type="submit">Hand it over</button></form>
 </body></html>
 "#;
 
 /// What the page's form says a token holds beside Approve where its source
+/// reads a token's user.
+const WHOSE: &str = ", User: Read";
+
+/// What the page's form says a token holds beside Approve where its source
 /// reads a token's end.
-const ALSO: &str = ", and Personal Access Token: Read";
+const ALSO: &str = ", Personal Access Token: Read";
 
 /// The page once the token is kept.
 const KEPT: &str = r#"<!doctype html>
@@ -92,9 +96,6 @@ async fn waiting<S: Store, C: Clock, G, V, H, P, K>(
 ) -> Option<Waiting> {
     let (id, capability) = rest.split_once('/')?;
     let id = OfferId::parse(id)?;
-    if capability.is_empty() || capability.contains('/') {
-        return None;
-    }
     let kept = serving.ports.store.actions()?.offer(&id).await.ok()??;
     if kept.value.expires <= serving.ports.clock.now() {
         return None;
@@ -135,9 +136,11 @@ where
     match method {
         "GET" => {
             let source = waiting.offer.target.source.as_ref();
-            let expiry = source
+            let approving = source
                 .and_then(|name| approver(serving.config, name, None).ok())
-                .is_some_and(|approver| approver.approving().expiry);
+                .map(|approver| approver.approving().clone());
+            let whose = approving.as_ref().is_some_and(|approving| approving.whose);
+            let expiry = approving.as_ref().is_some_and(|approving| approving.expiry);
             let person = serving
                 .config
                 .people
@@ -149,6 +152,7 @@ where
                     "{source}",
                     &escaped(source.map_or("", |name| name.as_str())),
                 )
+                .replace("{whose}", if whose { WHOSE } else { "" })
                 .replace("{also}", if expiry { ALSO } else { "" });
             page(status::OK, form)
         }
@@ -215,7 +219,8 @@ where
             "the operator no longer names you, or the post's source is gone",
         );
     };
-    let approver = match approver(serving.config, name, None) {
+    let read = crate::approve_tokens::read_of(serving.connected, name);
+    let approver = match approver(serving.config, name, read) {
         Ok(approver) => approver,
         Err(why) => return unkept(status::UNPROCESSABLE, &why),
     };
@@ -252,4 +257,17 @@ where
 /// The page saying no token was kept, for `why`, answered `status`.
 fn unkept(status: u16, why: &str) -> Answered {
     page(status, format!("{UNKEPT}{}{UNKEPT_END}", escaped(why)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reason_shown_on_the_page_reads_as_text_alone() {
+        assert_eq!(
+            escaped("a & <b> \"c\" 'd'"),
+            "a &amp; &lt;b&gt; &quot;c&quot; &#39;d&#39;"
+        );
+    }
 }

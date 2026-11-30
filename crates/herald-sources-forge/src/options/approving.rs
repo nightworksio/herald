@@ -120,6 +120,13 @@ pub struct ApproveToken {
     /// ended; the token must then also hold "Personal Access Token: Read".
     /// false where absent.
     pub expiry: Option<bool>,
+    /// Whether herald reads whose a token is from GitLab before storing it
+    /// and before each approval, and refuses one that is not the person's
+    /// `[people]` login on the source's host; the token must then also
+    /// hold "User: Read". Where false, a token holding Approve alone is
+    /// taken and checked only by whom GitLab names as having approved
+    /// after the call. true where absent.
+    pub whose: Option<bool>,
     /// How long before a token's end the press and doctor say it ends
     /// soon, where `expiry = true`; "14d" where absent.
     pub warn: Option<Duration>,
@@ -215,6 +222,7 @@ impl SourceOptions {
                 HandingOver::Operator => HandOver::Operator,
             },
             expiry: token.expiry.unwrap_or_default(),
+            whose: token.whose.unwrap_or(true),
             warn: token.warn.map_or(WARN, |Duration(warn)| warn),
         })
     }

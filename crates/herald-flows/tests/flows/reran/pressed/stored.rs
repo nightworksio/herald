@@ -13,16 +13,19 @@ use herald_testing::FakeVerifier;
 use super::*;
 use crate::harness::keys_in;
 
+mod failing;
+
 const MERGE_REQUEST: &str = "https://gitlab.com/api/v4/projects/g%2Fopen/merge_requests/1";
 const APPROVE: &str = "https://gitlab.com/api/v4/projects/g%2Fopen/merge_requests/1/approve";
 const SERVER: &str = "https://herald.example";
 const TOKEN_SELF: &str = "https://gitlab.com/api/v4/personal_access_tokens/self";
 const USER_42: &str = "https://gitlab.com/api/v4/users/42";
+const USER: &str = "https://gitlab.com/api/v4/user";
 const KEY: &str = "HERALD_APPROVE_KEY";
 
-/// A GitLab source approving with stored tokens as `approve_token` says,
-/// herald's public address given where `served`.
-fn tokened(approve_token: &str, served: bool) -> Config {
+/// The config text of a GitLab source approving with stored tokens as
+/// `approve_token` says, herald's public address given where `served`.
+fn tokened_text(approve_token: &str, served: bool) -> String {
     let mut text = config_text("ada")
         .replace(
             "kind = \"github\"\nrepository = \"o/open\"",
@@ -40,17 +43,56 @@ fn tokened(approve_token: &str, served: bool) -> Config {
         text.push_str(SERVER);
         text.push_str("\"\n");
     }
+    text
+}
+
+fn loaded(text: &str) -> Config {
     load(
         "herald.toml",
-        &text,
+        text,
         &|_| Err("no file".to_owned()),
         &crate::harness::kinds(),
     )
     .unwrap()
 }
 
+/// A GitLab source approving with stored tokens as `approve_token` says,
+/// herald's public address given where `served`.
+fn tokened(approve_token: &str, served: bool) -> Config {
+    loaded(&tokened_text(approve_token, served))
+}
+
+fn paged_text() -> String {
+    tokened_text(&format!("{{ key = {{ secret = \"{KEY}\" }} }}"), true)
+}
+
 fn paged() -> Config {
-    tokened(&format!("{{ key = {{ secret = \"{KEY}\" }} }}"), true)
+    loaded(&paged_text())
+}
+
+/// A source taking tokens it reads no user of before the call.
+fn unbound() -> Config {
+    tokened(
+        &format!("{{ key = {{ secret = \"{KEY}\" }}, whose = false }}"),
+        true,
+    )
+}
+
+/// GitLab's answer naming `username`, of the id `id`, as the token's user.
+fn user_is(id: u64, username: &str) -> (&'static str, u16, String) {
+    (
+        USER,
+        200,
+        json!({ "id": id, "username": username }).to_string(),
+    )
+}
+
+fn opened_at(sha: &str) -> (&'static str, u16, String) {
+    (
+        MERGE_REQUEST,
+        200,
+        json!({ "state": "opened", "sha": sha, "author": { "username": "author" } }).to_string(),
+    )
 }
 
 fn keyed() -> FakeSecrets {
@@ -85,11 +127,20 @@ fn ada() -> ApproveTokenKey {
 }
 
 /// `token` kept for ada as herald seals it, ending at `expires`.
-fn keep(store: &Failing, token: &str, (expires, owner): (Option<Timestamp>, Option<u64>)) {
+fn keep(store: &Failing, token: &str, held: (Option<Timestamp>, Option<u64>)) {
+    keep_under(store, ("approve-key", token), held);
+}
+
+/// `token` kept for ada sealed under `key`, ending at `expires`.
+fn keep_under(
+    store: &Failing,
+    (key, token): (&str, &str),
+    (expires, owner): (Option<Timestamp>, Option<u64>),
+) {
     let bound = ApproveToken::bound(&ada(), owner);
     let sealed = pollster::block_on(herald_ports::Signer::seal(
         &FakeSigner,
-        &herald_ports::Secret::new(KEY, "approve-key"),
+        &herald_ports::Secret::new(KEY, key),
         Sealing {
             purpose: "herald approve token",
             bound: bound.as_bytes(),
@@ -115,9 +166,22 @@ fn served(
     inbound: &Inbound<'_>,
     (at, takes): (Timestamp, bool),
 ) -> Answered {
-    serving_with((config, store), script, (at, takes), |serving| {
-        pollster::block_on(answer(serving, inbound))
-    })
+    served_over(((config, config), store), script, inbound, (at, takes))
+}
+
+/// [`served`], the server's connections prepared from `prepared`.
+fn served_over(
+    ((prepared, config), store): ((&Config, &Config), &Failing),
+    script: &Script,
+    inbound: &Inbound<'_>,
+    (at, takes): (Timestamp, bool),
+) -> Answered {
+    serving_over(
+        ((prepared, config), store),
+        script,
+        (at, takes),
+        |serving| pollster::block_on(answer(serving, inbound)),
+    )
 }
 
 type Served<'a> =
@@ -131,8 +195,18 @@ fn serving_with<T>(
     (at, takes): (Timestamp, bool),
     act: impl FnOnce(&Served<'_>) -> T,
 ) -> T {
+    serving_over(((config, config), store), script, (at, takes), act)
+}
+
+/// [`serving_with`], the server's connections prepared from `prepared`.
+fn serving_over<T>(
+    ((prepared, config), store): ((&Config, &Config), &Failing),
+    script: &Script,
+    (at, takes): (Timestamp, bool),
+    act: impl FnOnce(&Served<'_>) -> T,
+) -> T {
     let prepared =
-        pollster::block_on(prepare(config, &keyed(), &FakeSigner, Uses::Serves)).unwrap();
+        pollster::block_on(prepare(prepared, &keyed(), &FakeSigner, Uses::Serves)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
     let ports = Ports {
@@ -228,6 +302,14 @@ fn answered_with(config: &Config, store: &Failing, script: &Script, stage: Stage
     )
 }
 
+/// Whether the last press `store`'s activity record keeps was answered
+/// `answer`.
+fn answered_as(store: &Failing, answer: PressAnswer) -> bool {
+    let mut days = pollster::block_on(herald_ports::Activity::activity_days(&store.inner)).unwrap();
+    let last = days.pop().unwrap().entries.pop().unwrap().did;
+    matches!(last, herald_core::Happening::Press { answer: kept, .. } if kept == answer)
+}
+
 #[test]
 fn a_review_press_with_no_token_kept_gives_a_one_time_page_that_stores_one_token_sealed() {
     let config = paged();
@@ -235,12 +317,15 @@ fn a_review_press_with_no_token_kept_gives_a_one_time_page_that_stores_one_token
     let none = scripted(&[]);
     let handing = answered_with(&config, &store, &none, Stage::Pressed);
     assert!(
-        handing.said.contains("Merge Request: Approve")
+        handing
+            .said
+            .contains("Approve on the projects you choose, User: Read, and give")
             && !handing.said.contains("Personal Access Token"),
         "{}",
         handing.said
     );
     assert_eq!(none.seen().len(), 0);
+    assert!(answered_as(&store, PressAnswer::HandingOver));
     let path = page_of(&handing.said);
     assert!(path.starts_with("/hand-over/"), "{path}");
     let capability = path.rsplit('/').next().unwrap().to_owned();
@@ -259,6 +344,11 @@ fn a_review_press_with_no_token_kept_gives_a_one_time_page_that_stores_one_token
         (NOON, true),
     );
     guarded(&get);
+    let html = String::from_utf8(get.reply.body.clone()).unwrap();
+    assert!(
+        html.contains("Approve on the projects you choose, User: Read, and give"),
+        "{html}"
+    );
     let elsewhere = served(
         (&config, &store),
         &none,
@@ -280,9 +370,10 @@ fn a_review_press_with_no_token_kept_gives_a_one_time_page_that_stores_one_token
     assert_eq!(unshaped.reply.status, 400);
     assert!(kept(&store).handing.contains_key(ADA));
 
+    let own = scripted(&[vec![user_is(42, "Ada")]]);
     let stored = served(
         (&config, &store),
-        &none,
+        &own,
         &page_request(
             "POST",
             &path,
@@ -292,10 +383,11 @@ fn a_review_press_with_no_token_kept_gives_a_one_time_page_that_stores_one_token
         (NOON, true),
     );
     assert_eq!(stored.reply.status, 200, "{:?}", stored.refused);
+    assert_eq!(own.seen(), [format!("GET {USER}")]);
     assert_eq!(kept(&store).handing.len(), 0);
     let record = kept_token(&store).unwrap();
     assert_eq!(record.stored, NOON);
-    assert_eq!(record.expires, None);
+    assert_eq!((record.expires, record.owner), (None, Some(42)));
     let opened = String::from_utf8(record.sealed_bytes().unwrap()).unwrap();
     assert!(
         opened.starts_with("sealed|approve-key|herald approve token|open|ada|"),
@@ -367,13 +459,10 @@ fn a_review_press_with_a_token_kept_asks_to_confirm_and_the_confirm_press_approv
     );
     assert!(confirming.button.is_some());
     assert_eq!(none.seen().len(), 0);
+    assert!(answered_as(&store, PressAnswer::Confirming));
     let script = scripted(&[vec![
-        (
-            MERGE_REQUEST,
-            200,
-            json!({ "state": "opened", "sha": "h1", "author": { "username": "author" } })
-                .to_string(),
-        ),
+        opened_at("h1"),
+        user_is(42, "ada"),
         (
             APPROVE,
             201,
@@ -383,11 +472,23 @@ fn a_review_press_with_a_token_kept_asks_to_confirm_and_the_confirm_press_approv
     let done = answered_with(&config, &store, &script, Stage::Confirmed);
     assert_eq!(done.said, "g\\/open#1 is approved in your name.");
     assert_eq!(kept(&store).pressed, Some(NOON));
+    assert!(answered_as(&store, PressAnswer::Done));
     assert_eq!(
         script.seen(),
-        [format!("GET {MERGE_REQUEST}"), format!("POST {APPROVE}")]
+        [
+            format!("GET {MERGE_REQUEST}"),
+            format!("GET {USER}"),
+            format!("POST {APPROVE}")
+        ]
     );
-    let body: serde_json::Value = serde_json::from_slice(&script.bodies()[1]).unwrap();
+    let carried = |at: usize, value: &str| {
+        script.asked()[at]
+            .iter()
+            .any(|(name, sent)| name.eq_ignore_ascii_case("authorization") && sent.ends_with(value))
+    };
+    assert!(carried(0, "read-value"));
+    assert!(carried(1, "glpat-approve") && carried(2, "glpat-approve"));
+    let body: serde_json::Value = serde_json::from_slice(&script.bodies()[2]).unwrap();
     assert_eq!(body, json!({ "sha": "h1" }));
     assert!(kept_token(&store).is_some());
     let again = answered_with(&config, &store, &none, Stage::Confirmed);
@@ -397,7 +498,7 @@ fn a_review_press_with_a_token_kept_asks_to_confirm_and_the_confirm_press_approv
 #[test]
 fn a_token_gitlab_names_someone_else_for_is_deleted_and_its_author_or_a_moved_head_approves_nothing()
  {
-    let config = paged();
+    let config = unbound();
     let opened = |author: &str, sha: &str| {
         (
             MERGE_REQUEST,
@@ -422,6 +523,35 @@ fn a_token_gitlab_names_someone_else_for_is_deleted_and_its_author_or_a_moved_he
         unowned.said
     );
     assert!(kept_token(&store).is_none());
+    assert!(answered_as(&store, PressAnswer::Unowned));
+
+    let mut undeletable = held(&review_offer());
+    keep(&undeletable, "glpat-approve", (None, None));
+    undeletable.fault = Fault::WritesApproveTokens;
+    let script = scripted(&[vec![
+        opened("author", "h1"),
+        (
+            APPROVE,
+            201,
+            json!({ "approved_by": [ { "user": { "username": "mallory" } } ] }).to_string(),
+        ),
+    ]]);
+    let kept_on = answered_with(&config, &undeletable, &script, Stage::Confirmed);
+    assert!(kept_on.said.contains("mallory"), "{}", kept_on.said);
+    assert!(kept_on.trouble.is_some());
+    assert!(kept_token(&undeletable).is_some());
+    let refused = scripted(&[vec![
+        opened("author", "h1"),
+        (
+            APPROVE,
+            401,
+            json!({ "message": "401 Unauthorized" }).to_string(),
+        ),
+    ]]);
+    let store = held(&review_offer());
+    keep(&store, "glpat-approve", (None, None));
+    let unauthorized = answered_with(&config, &store, &refused, Stage::Confirmed);
+    assert!(unauthorized.said.contains("401"), "{}", unauthorized.said);
 
     for (read, said) in [
         (
@@ -488,6 +618,12 @@ fn an_ended_token_is_deleted_and_refused_and_one_ending_soon_is_named_after_the_
     assert!(ended.said.contains("has ended"), "{}", ended.said);
     assert!(kept_token(&store).is_none());
     assert_eq!(none.seen().len(), 0);
+    let mut undeletable = held(&review_offer());
+    keep(&undeletable, "glpat-approve", (Some(NOON), Some(42)));
+    undeletable.fault = Fault::WritesApproveTokens;
+    let unended = answered_with(&config, &undeletable, &none, Stage::Confirmed);
+    assert!(unended.trouble.is_some());
+    assert!(kept_token(&undeletable).is_some());
 
     let soon = NOON.checked_add(SignedDuration::from_hours(48)).unwrap();
     let store = held(&review_offer());
@@ -504,11 +640,7 @@ fn an_ended_token_is_deleted_and_refused_and_one_ending_soon_is_named_after_the_
             200,
             json!({ "active": true, "expires_at": "2026-12-31", "user_id": 42 }).to_string(),
         ),
-        (
-            USER_42,
-            200,
-            json!({ "id": 42, "username": "ada" }).to_string(),
-        ),
+        user_is(42, "ada"),
         (
             APPROVE,
             201,
@@ -549,9 +681,11 @@ fn a_confirm_press_on_a_host_taking_no_presses_or_over_an_unreadable_store_appro
     assert_eq!(PressAnswer::Unowned.name(), "unowned");
 }
 
+/// A source reading a token's end, and its user from the token's own
+/// record alone.
 fn expiring() -> Config {
     tokened(
-        &format!("{{ key = {{ secret = \"{KEY}\" }}, expiry = true }}"),
+        &format!("{{ key = {{ secret = \"{KEY}\" }}, expiry = true, whose = false }}"),
         true,
     )
 }
@@ -595,7 +729,8 @@ fn where_the_source_reads_a_token_s_end_a_token_of_another_user_is_never_stored(
     let html = String::from_utf8(page.reply.body).unwrap();
     assert!(
         html.contains("the token of ada for the source open")
-            && html.contains("Personal Access Token: Read"),
+            && html.contains("Personal Access Token: Read")
+            && !html.contains("User: Read"),
         "{html}"
     );
     let others = scripted(&[token_self(7)]);
@@ -723,6 +858,16 @@ fn doctor_reads_each_stored_token_s_end_and_owner_where_its_source_reads_them() 
     let mut unreadable = held(&review_offer());
     unreadable.fault = Fault::ReadsApproveTokens;
     assert_eq!(doctored(&unreadable, &none, true).mistakes.len(), 1);
+    let unopened = held(&review_offer());
+    keep_under(
+        &unopened,
+        ("another-key", "glpat-approve"),
+        (None, Some(42)),
+    );
+    let found = doctored(&unopened, &none, true);
+    assert_eq!(found.mistakes.len(), 1);
+    assert!(found.mistakes[0].contains("does not open"));
+    assert_eq!(none.seen().len(), 0);
     let paged_store = held(&review_offer());
     keep(&paged_store, "glpat-approve", (None, None));
     let found = serving_with((&paged(), &paged_store), &none, (NOON, true), |serving| {
@@ -750,6 +895,14 @@ fn the_operator_stores_a_person_s_token_held_to_them_and_deletes_it() {
     let refused = by_operator(&others, Some(&token), "ada").unwrap_err();
     assert!(refused.contains("mallory's, not ada's"), "{refused}");
     assert!(kept_token(&store).is_none());
+    let ended = scripted(&[vec![(
+        TOKEN_SELF,
+        200,
+        json!({ "active": true, "expires_at": "2026-01-01", "user_id": 42 }).to_string(),
+    )]]);
+    let refused = by_operator(&ended, Some(&token), "ada").unwrap_err();
+    assert!(refused.contains("ended at 2026-01-01"), "{refused}");
+    assert!(kept_token(&store).is_none());
     let own = scripted(&[token_self(42)]);
     assert_eq!(
         by_operator(&own, Some(&token), "ada"),
@@ -776,4 +929,24 @@ fn the_operator_stores_a_person_s_token_held_to_them_and_deletes_it() {
         ))
     });
     assert!(unpressed.is_err());
+    let unbound = unbound();
+    for (fault, said) in [
+        (
+            Fault::ApproveTokensConflict,
+            "another hand-over stored a token first",
+        ),
+        (Fault::WritesApproveTokens, "the token could not be stored"),
+    ] {
+        let mut failing = held(&review_offer());
+        failing.fault = fault;
+        let refused = serving_with((&unbound, &failing), &none, (NOON, true), |serving| {
+            pollster::block_on(herald_flows::approve_token_by_operator(
+                serving,
+                (&name, "ada"),
+                Some(&token),
+            ))
+        })
+        .unwrap_err();
+        assert!(refused.contains(said), "{refused}");
+    }
 }

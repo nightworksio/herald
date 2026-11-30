@@ -168,6 +168,7 @@ fn approve_token(expiry: Option<bool>, warn: Option<i64>) -> crate::ApproveToken
         },
         hand_over: None,
         expiry,
+        whose: None,
         warn: warn.map(|hours| herald_core::Duration(jiff::SignedDuration::from_hours(hours))),
     }
 }
@@ -224,7 +225,7 @@ fn a_stored_token_s_warning_is_read_only_where_its_end_is_and_is_a_length() {
 }
 
 #[test]
-fn a_stored_token_is_handed_over_on_the_page_with_no_end_read_and_a_fourteen_day_warning_where_absent()
+fn a_stored_token_is_handed_over_on_the_page_held_to_its_user_with_no_end_read_and_a_fourteen_day_warning_where_absent()
  {
     let defaulted = tokened(approve_token(None, None))
         .token_approving(Forge::GitLab)
@@ -232,15 +233,18 @@ fn a_stored_token_is_handed_over_on_the_page_with_no_end_read_and_a_fourteen_day
     assert_eq!(defaulted.key.secret, "HERALD_APPROVE_KEY");
     assert_eq!(defaulted.hand_over, herald_kinds::HandOver::Page);
     assert!(!defaulted.expiry);
+    assert!(defaulted.whose);
     assert_eq!(defaulted.warn, jiff::SignedDuration::from_hours(14 * 24));
     let set = tokened(crate::ApproveToken {
         hand_over: Some(crate::HandingOver::Operator),
+        whose: Some(false),
         ..approve_token(Some(true), Some(3 * 24))
     })
     .token_approving(Forge::GitLab)
     .unwrap();
     assert_eq!(set.hand_over, herald_kinds::HandOver::Operator);
     assert!(set.expiry);
+    assert!(!set.whose);
     assert_eq!(set.warn, jiff::SignedDuration::from_hours(3 * 24));
     let unset = SourceOptions {
         approve_token: None,

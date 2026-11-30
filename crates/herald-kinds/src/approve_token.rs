@@ -34,6 +34,9 @@ pub struct TokenApproving {
     /// Whether herald reads a stored token's end, which asks the token to
     /// read itself.
     pub expiry: bool,
+    /// Whether herald reads whose a token is, by asking it for its own
+    /// user, before storing it and before each approval.
+    pub whose: bool,
     /// How long before that end herald says it ends soon.
     pub warn: SignedDuration,
 }
@@ -89,6 +92,18 @@ pub trait TokenApprover: fmt::Debug + Send + Sync {
         token: &'a Secret,
     ) -> Boxed<'a, Result<Lifetime, Unpolled>>;
 
+    /// The id and username of the user `token` is of, read through `api`
+    /// with it.
+    ///
+    /// # Errors
+    ///
+    /// Where the forge could not be asked, or refused.
+    fn user<'a>(
+        &'a self,
+        api: &'a dyn DynHttp,
+        token: &'a Secret,
+    ) -> Boxed<'a, Result<(u64, String), Unpolled>>;
+
     /// The username of the GitLab user `id`, read through `api` with the
     /// source's read credential.
     ///
@@ -103,4 +118,15 @@ pub trait TokenApprover: fmt::Debug + Send + Sync {
 
     /// What doctor says of how a person approves with a stored token.
     fn noted(&self) -> String;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stored_token_ending_within_fourteen_days_is_said_to_end_soon_where_the_source_does_not_say()
+     {
+        assert_eq!(WARN.as_secs(), 14 * 86_400);
+    }
 }

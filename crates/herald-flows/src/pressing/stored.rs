@@ -35,17 +35,14 @@ const ENDED: &str = "your stored Approve token has ended, so herald deleted it; 
 type Pressing<'a, A> = (&'a A, Offer, Version);
 
 impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
-    /// The Review press of `person`, known on the forge as `login`, on a
-    /// source whose `approver` approves with stored tokens.
+    /// The Review press of `person`, known on the forge as `login`, on the
+    /// source `name`, whose `approver` approves with stored tokens.
     pub(super) async fn stored<A: Actions>(
         &self,
         (actions, offer, version): Pressing<'_, A>,
-        approver: &dyn TokenApprover,
+        (name, approver): (&SourceName, &dyn TokenApprover),
         (person, login, kept): (String, String, Kept),
     ) -> Answered {
-        let Some(name) = offer.target.source.clone() else {
-            return self.refused(SOURCELESS.to_owned(), kept);
-        };
         let key = ApproveTokenKey {
             source: name.as_str().to_owned(),
             person,
@@ -73,7 +70,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             }
             Stage::Confirmed => {
                 let pressing = (actions, offer, version);
-                self.approved_stored(pressing, approver, (&name, &record.value), (login, kept))
+                self.approved_stored(pressing, approver, (name, &record.value), (login, kept))
                     .await
             }
         }
@@ -99,6 +96,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
                 source: key.source.clone(),
                 person: key.person.clone(),
                 expiry: approving.expiry,
+                whose: approving.whose,
             },
             HandOver::Page => {
                 let Some(url) = &self.config.server.url else {
@@ -129,6 +127,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
                     ),
                     until: offer.expires,
                     expiry: approving.expiry,
+                    whose: approving.whose,
                 }
             }
         };
@@ -176,12 +175,10 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             Ok(token) => token,
             Err(trouble) => return self.unavailable(trouble, kept),
         };
-        if approving.expiry {
-            match held_to(actions, approver, (&api, &token), (record, &login, now)).await {
-                Ok(()) => {}
-                Err(Ok(why)) => return self.refused(why, kept),
-                Err(Err(trouble)) => return self.unavailable(trouble, kept),
-            }
+        match held_to(actions, approver, (&api, &token), (record, &login, now)).await {
+            Ok(()) => {}
+            Err(Ok(why)) => return self.refused(why, kept),
+            Err(Err(trouble)) => return self.unavailable(trouble, kept),
         }
         offer.pressed = Some(now);
         if written(actions, &offer, version).await.is_err() {

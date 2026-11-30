@@ -64,7 +64,9 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             .find(|(prepared, _)| prepared.name == *name)
             .map(|(_, http)| http)
             .ok_or(SOURCELESS)?;
-        let approver = source.approver(None).filter(|_| offer.verb == Verb::Review);
+        let approver = source
+            .approver(crate::approve_tokens::read_of(self.connected, name))
+            .filter(|_| offer.verb == Verb::Review);
         let signs: Arc<dyn SignsIn> = match &approver {
             Some(approver) => approver.clone(),
             None => source.rerunner(None).map_err(str::to_owned)?,

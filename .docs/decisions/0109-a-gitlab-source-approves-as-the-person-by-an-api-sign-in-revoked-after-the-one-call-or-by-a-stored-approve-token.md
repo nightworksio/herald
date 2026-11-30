@@ -62,9 +62,10 @@ reads the metadata of the person's other tokens too.
    person hands herald their token on a page of herald's own server,
    opened from a button that only that person's press reveals, bound to
    their offer and expiring with it; the token never passes through chat
-   or the operator. A setting may choose instead a direct message to the
-   bot, sealed on receipt and deleted where the platform lets a bot delete
-   it, or an operator command reading the token from standard input.
+   or the operator. A setting may choose instead an operator command
+   reading the token from standard input. A direct message to the bot,
+   sealed on receipt and deleted where the platform lets a bot delete it,
+   is not offered: herald takes no direct message (ADR-0110).
 
 ## Alternatives
 
@@ -73,7 +74,7 @@ reads the metadata of the person's other tokens too.
 | **GitHub alone approves as the person** | The owner chose a setting offering both GitLab modes. |
 | **The `api` token kept until GitLab expires it** | It reaches everything the person may do through the API; revoking it right after the call ends that reach. |
 | **Both modes on at once** | Two paths to the person's approval for one press, each with its own risk; one setting names one. |
-| **A direct message to the bot by default** | The platform keeps the token until the bot deletes it; a setting offers it. |
+| **A direct message to the bot** | The platform keeps the token until the bot deletes it, and herald takes no direct message (ADR-0110). |
 | **An operator command by default** | The operator would handle every person's token; a setting offers it. |
 | **A stored token's expiry read always** | It needs "Personal Access Token: Read", which reads the metadata of the person's other tokens; the owner made it an operator's choice. |
 
