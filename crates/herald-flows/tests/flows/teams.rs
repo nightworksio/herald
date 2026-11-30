@@ -34,6 +34,7 @@ const ISSUER: &str = "https://api.example";
 const SERVICE: &str = "https://smba.example/emea/";
 const PATH: &str = "/interactions/teams";
 const ACTIVITY_ID: &str = "1481567603816";
+const TENANT: &str = "11111111-2222-3333-4444-555555555555";
 
 /// A key as a key set lists it, its modulus made at run time from `seed`
 /// so each pair of a test is its own; the fake verifier takes a signature
@@ -159,6 +160,20 @@ fn activity(kind: &str, id: &str, service: &str) -> Vec<u8> {
 }
 
 fn config() -> Config {
+    configured(false)
+}
+
+/// The bot's config, naming its tenant and a person who presses its
+/// buttons where `acting`.
+fn configured(acting: bool) -> Config {
+    let (acting, people) = if acting {
+        (
+            format!("tenant = \"{TENANT}\""),
+            "[people.ann]\nchat = { teams = \"00000000-0000-0000-0000-000000000001\" }\nforge = { \"github.com\" = \"octocat\" }",
+        )
+    } else {
+        (String::new(), "")
+    };
     let text = format!(
         r#"version = 1
 [store]
@@ -171,8 +186,10 @@ login = "https://signin.example"
 service = "https://smba.example/teams/"
 openid = "{METADATA}"
 issuer = "{ISSUER}"
+{acting}
 [destinations.teams.interactions]
 via = "http"
+{people}
 "#
     );
     load(
@@ -196,7 +213,10 @@ struct Bot {
 
 impl Bot {
     fn new(script: Script) -> Self {
-        let config = config();
+        Self::with(config(), script)
+    }
+
+    fn with(config: Config, script: Script) -> Self {
         let secrets = FakeSecrets::default().with("HERALD_TEAMS_APP_PASSWORD", "app-secret");
         let prepared =
             pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Serves)).unwrap();
@@ -938,48 +958,4 @@ fn a_press_of_the_subscribe_button_is_answered_at_once_and_toggles_for_its_membe
     );
 }
 
-#[test]
-fn a_press_is_answered_for_the_presser_in_the_invoke_s_reply_and_leaves_no_work() {
-    let teams = pair(1);
-    let bot = Bot::new(publishing(&teams, &pair(2)));
-    let signed = token(&header("k1"), &claims(at()), &teams);
-    let offered = herald_core::Offered {
-        verb: herald_core::Verb::Review,
-        id: herald_core::OfferId::drawn([7; herald_core::OFFER_BYTES]),
-        snoozes: None,
-    };
-    let mut pressed: Value = serde_json::from_slice(&activity("invoke", "5", SERVICE)).unwrap();
-    pressed["name"] = json!("adaptiveCard/action");
-    pressed["replyToId"] = json!(ACTIVITY_ID);
-    pressed["value"] = json!({ "action": { "type": "Action.Execute", "verb": offered.button() }, "trigger": "manual" });
-    let answered = bot.post(&signed, pressed.to_string().as_bytes());
-    let (status, _, body) = said(&answered);
-    assert_eq!(
-        (status, &answered.job, &answered.refused),
-        (200, &None, &None)
-    );
-    let body: Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(body["type"], "application/vnd.microsoft.activity.message");
-    assert!(
-        body["value"]
-            .as_str()
-            .unwrap()
-            .contains("herald keeps no offer for this button"),
-        "{body}"
-    );
-    let mut unread = Bot::new(publishing(&teams, &pair(2)));
-    unread.store = crate::harness::Failing {
-        fault: crate::harness::Fault::ReadsActions,
-        ..healthy()
-    };
-    let answered = unread.post(&signed, pressed.to_string().as_bytes());
-    assert!(
-        answered
-            .refused
-            .as_deref()
-            .is_some_and(|why| why
-                .starts_with("a press could not be answered: its offer could not be read: ")),
-        "{:?}",
-        answered.refused
-    );
-}
+mod acting;

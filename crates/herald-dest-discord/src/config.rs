@@ -56,10 +56,6 @@ impl DestinationConfig for DestinationOptions {
         self.interactions.as_ref().map(Interactions::answering)
     }
 
-    fn answers_buttons(&self) -> bool {
-        true
-    }
-
     fn workspace(&self) -> Result<String, String> {
         if self.token.is_none() {
             return Err(

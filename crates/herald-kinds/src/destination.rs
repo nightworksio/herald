@@ -96,14 +96,6 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
         false
     }
 
-    /// Whether a press's answer can be finished by its presser, as a press
-    /// that signs in at the forge needs: by the answer's Done button, or on
-    /// Matrix by the command `done` given as a reply to it (ADR-0098,
-    /// ADR-0106).
-    fn answers_buttons(&self) -> bool {
-        false
-    }
-
     /// How the commands it takes reach herald, where it takes any
     /// (ADR-0016).
     fn carried(&self) -> Option<Carried> {

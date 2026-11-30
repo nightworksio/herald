@@ -91,10 +91,6 @@ impl DestinationConfig for DestinationOptions {
             })
     }
 
-    fn answers_buttons(&self) -> bool {
-        self.interactions.is_some()
-    }
-
     fn offers_by_post(&self) -> bool {
         true
     }

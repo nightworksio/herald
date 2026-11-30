@@ -75,17 +75,6 @@ impl Loader<'_> {
             .iter()
             .flat_map(|act| act.verbs())
             .any(|verb| verb.signs_in());
-        if signs_in && !reached.answers_buttons() {
-            self.error(
-                &act_span,
-                &format!("{path}.act"),
-                format!(
-                    "a {} destination answers a press with no button, so a press that signs in at the forge cannot be finished; offer review alone",
-                    reached.kind()
-                ),
-            );
-            return None;
-        }
         let confirm = match confirm {
             Some(confirm) if reached.confirms() => {
                 self.error(

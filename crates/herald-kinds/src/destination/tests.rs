@@ -172,7 +172,6 @@ fn a_destination_is_its_kind_equal_only_to_the_same_options_and_keeps_every_defa
     assert!(!destination.acts());
     assert!(!destination.confirms());
     assert!(!destination.offers_by_post());
-    assert!(!destination.answers_buttons());
     assert_eq!(destination.unread_why(), crate::UNREAD);
     assert_eq!(destination.notes(), Vec::<String>::new());
     assert_eq!(destination.session_domains(), Vec::<&str>::new());

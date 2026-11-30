@@ -114,8 +114,9 @@ pub trait Interacts: fmt::Debug + Send + Sync + Itself {
     }
 
     /// The body of the reply that answers a press for the presser alone
-    /// with `said`, where its destination answers presses in that reply.
-    fn press_answer(&self, said: &str) -> String {
+    /// with `said` and the button it carries, where its destination answers
+    /// presses in that reply.
+    fn press_answer(&self, said: &str, _button: Option<&AnswerButton>) -> String {
         said.to_owned()
     }
 

@@ -477,7 +477,7 @@ fn a_button_that_acts_is_posted_by_the_bot_and_pressed_in_the_server_its_interac
     let mut guilded = posted();
     guilded["guild"] = json!(GUILD);
     assert_eq!(bot(&guilded).workspace(), Ok(GUILD.to_owned()));
-    assert!(bot(&guilded).answers_buttons() && !bot(&guilded).confirms());
+    assert!(!bot(&guilded).confirms());
     for (options, refused) in [
         (
             webhook(&guilded),

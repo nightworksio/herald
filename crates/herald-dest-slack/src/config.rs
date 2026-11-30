@@ -95,10 +95,6 @@ impl DestinationConfig for DestinationOptions {
         true
     }
 
-    fn answers_buttons(&self) -> bool {
-        true
-    }
-
     fn session_domains(&self) -> Vec<&str> {
         self.interactions
             .as_ref()
