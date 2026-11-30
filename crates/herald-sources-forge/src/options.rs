@@ -13,8 +13,8 @@ use crate::Forge;
 pub(crate) use alerts::AlertChoice;
 pub use alerts::{ALERT_ACTIONS, AlertAction, Alerts, Severity, Tool};
 pub use approving::{
-    APPROVE_SIGN_IN_READS, APPROVE_SIGN_IN_UNREAD, APPROVE_UNSIGNED, ApproveSignIn, Approving,
-    UNAPPROVING,
+    APPROVE_SIGN_IN_READS, APPROVE_SIGN_IN_UNREAD, APPROVE_UNSIGNED, APPROVE_UNSIGNED_GITLAB,
+    ApproveSignIn, Approving, GITLAB_APPROVE_SCOPE, UNAPPROVING,
 };
 pub use codeowners::{MOST_CODEOWNERS_PATH, MOST_CODEOWNERS_PATHS};
 pub use discovery::Discovery;
@@ -378,12 +378,15 @@ pub struct SourceOptions {
     pub sign_in: Option<SignIn>,
     /// How Approve on the post of a pull request acts (ADR-0098 decision
     /// 7): "page" opens its review page, and herald writes nothing;
-    /// "as-person", on GitHub alone, approves it as the person who presses
-    /// it, signed in through `approve_sign_in`'s App, with their own token
-    /// held for that one call. "page" where absent.
+    /// "as-person", on GitHub and GitLab, approves it as the person who
+    /// presses it, signed in through `approve_sign_in`'s App or application,
+    /// with their own token held for that one call. On GitLab that token
+    /// holds the `api` scope, which reaches everything the person may do
+    /// through GitLab's API, and herald revokes it at GitLab right after the
+    /// call (ADR-0109). "page" where absent.
     pub approve: Option<Approving>,
-    /// The GitHub App a person signs in through where `approve =
-    /// "as-person"`.
+    /// The GitHub App or GitLab application a person signs in through where
+    /// `approve = "as-person"`.
     pub approve_sign_in: Option<ApproveSignIn>,
     /// How a merge queue brings a pull request's branch up to date with
     /// its base through the forge: "merge" merges the base in, keeping the

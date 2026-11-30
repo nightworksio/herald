@@ -132,7 +132,7 @@ fn a_layer_taking_presses_that_re_run_a_job_says_it_reads_a_write_credential_for
 }
 
 #[test]
-fn a_source_approving_as_the_person_names_its_app_and_how_long_its_token_lasts() {
+fn a_source_approving_as_the_person_names_its_app_what_its_token_reaches_and_how_long_it_lasts() {
     let approving = |api: &str| {
         loaded(&format!(
             r#"version = 1
@@ -166,6 +166,24 @@ repository = "acme/other"
     assert!(
         enterprise[0].contains("sign in at https://ghes.example through"),
         "{enterprise:?}"
+    );
+    let gitlab = loaded(
+        r#"version = 1
+[store]
+kind = "sqlite"
+[sources.lab]
+kind = "gitlab"
+repository = "acme/widget"
+api = "https://gitlab.example/api/v4"
+approve = "as-person"
+approve_sign_in = { client_id = "gitlab-approves" }
+"#,
+    );
+    assert_eq!(
+        notes(&gitlab),
+        [
+            "Approve on the post of a pull request the source lab reads approves it in the presser's name: they sign in at https://gitlab.example through the GitLab application gitlab-approves, which must have the device flow turned on and the api scope alone, and must hold write or above on the project, GitLab's Developer role being write. The api scope reaches everything they may do through GitLab's API, not only approving. Their token is held for that one call, never kept, and revoked at GitLab right after it; where the revocation fails it lasts until GitLab expires it or they revoke it."
+        ]
     );
 }
 

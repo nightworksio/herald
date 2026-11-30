@@ -89,8 +89,8 @@ A route's `act` puts a button on each post of a pull request that acts on
 the forge for the person who presses it (ADR-0098). `review` answers the
 presser alone with a link to the pull request's review page: its changed
 files on GitHub and Forgejo, the merge request on GitLab. herald writes
-nothing to the forge for it, unless its GitHub source approves as the
-person (below). `rerun` puts Re-run on a rule's re-run plan
+nothing to the forge for it, unless its GitHub or GitLab source approves
+as the person (below). `rerun` puts Re-run on a rule's re-run plan
 that names a job, `snooze` puts one Snooze button for each length the
 route's `snooze` lists on a rule's nudge, and `queue` puts Queue and
 Dequeue on the post of a pull request whose repository has a merge queue
@@ -218,8 +218,7 @@ not the post's, the presser opened it, or their role is below
 `event = "APPROVE"`. The token is held for that call and dropped, never
 kept; GitHub revokes a user token only for a client holding the App's
 secret, which herald does not hold, so it lasts until GitHub expires it or
-the person revokes it, and doctor says so. GitLab and Forgejo sources
-refuse `approve = "as-person"`: Review opens their review page.
+the person revokes it, and doctor says so.
 
 ```toml
 [sources.cli]
@@ -229,9 +228,39 @@ approve = "as-person"
 approve_sign_in = { client_id = "Iv23liApproves" }
 ```
 
+On a GitLab source, `approve = "as-person"` signs the presser in through
+a GitLab application of its own, `approve_sign_in`, with the device flow
+turned on and the `api` scope alone (ADR-0109). `api` reaches everything
+the person may do through GitLab's API, not only approving; the settings
+reference and doctor say so. Before the one call, herald refuses, making none, where GitLab's answer
+names no expiry for the token, GitLab names any scope for it but `api`,
+the signed-in username is not the presser's `[people]` login, the merge
+request is not open or its head is not the post's, the presser opened it,
+or their role is below `approve_sign_in.least`, `write` being GitLab's
+Developer role. The call is
+`POST /projects/:id/merge_requests/:iid/approve` with `sha` the post's
+head, which GitLab refuses where the head moved, where the person is not
+an eligible approver, where the project asks for their password to
+approve, and where SAML sign-in is enforced. The token is held for that
+call, never kept, and revoked at GitLab's `/oauth/revoke` right after it,
+whether the approval was made or refused; where the revocation fails, the
+press's answer to the log says so and the token lasts until GitLab expires
+it or the person revokes it. A self-managed GitLab is reached through the
+source's `api`, and its sign-in through `approve_sign_in.web` where its web
+root is not the API's. Forgejo sources refuse `approve = "as-person"`:
+Review opens their review page.
+
+```toml
+[sources.lab]
+kind = "gitlab"
+repository = "acme/lab"
+approve = "as-person"
+approve_sign_in = { client_id = "a1b2c3" }
+```
+
 | Key | What it chooses | Where absent |
 |-----|-----------------|--------------|
 | `approve` | `page`, Review opens the review page; `as-person`, Review approves in the presser's name | `page` |
-| `approve_sign_in.client_id` | the GitHub App the presser signs in through to approve; never the App `sign_in` or a `write` names | none; required with `as-person` |
-| `approve_sign_in.web` | the web root its device flow is asked at, for GitHub Enterprise Server or GHE.com | the API's web root |
-| `approve_sign_in.least` | the least role a presser holds: `write`, `maintain` or `admin` | `write` |
+| `approve_sign_in.client_id` | the GitHub App or GitLab application the presser signs in through to approve; never the one `sign_in` or a `write` names | none; required with `as-person` |
+| `approve_sign_in.web` | the web root its device flow is asked at, for GitHub Enterprise Server, GHE.com or a self-managed GitLab | the API's web root |
+| `approve_sign_in.least` | the least role a presser holds: `write` (GitLab's Developer), `maintain` or `admin` | `write` |

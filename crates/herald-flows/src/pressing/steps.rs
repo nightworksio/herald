@@ -4,7 +4,7 @@
 //! the step taken: a planned job re-run once as `herald rerun --apply`
 //! re-runs it (ADR-0068), a rule's nudges of the pull request snoozed, a
 //! chat gesture recorded for its merge queues, or the pull request approved
-//! with the presser's own token (ADR-0098 decision 7). The step is told in
+//! with the presser's own token (ADR-0098 decision 7, ADR-0109). The step is told in
 //! one line where the route's `act_line` says (ADR-0108), and the token is
 //! revoked once the step is taken, where the forge lets a public client
 //! revoke it.
@@ -28,9 +28,10 @@ const UNSNOOZABLE: &str = "a snooze is the author's, a requested reviewer's or a
 const UNSTANDING: &str = "the rule that offered it no longer reads this pull request";
 
 /// Why a Review press approving as the person is refused where the presser
-/// opened the pull request, as GitHub refuses an author's approval.
+/// opened the pull request, as GitHub refuses an author's approval and
+/// GitLab does unless a project allows it.
 const SELF_APPROVED: &str =
-    "GitHub refuses an author's approval of their own pull request, and you opened this one";
+    "herald approves no pull request in its author's name, and you opened this one";
 
 impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
     /// The Done press of a presser signed in as `login`, finished.

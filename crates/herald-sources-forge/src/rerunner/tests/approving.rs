@@ -1,7 +1,10 @@
-//! The one approval a person signed in through a GitHub App of its own
-//! gives with their own token (ADR-0098 decision 7).
+//! The one approval a person signed in through a GitHub App or a GitLab
+//! application of its own gives with their own token (ADR-0098 decision 7,
+//! ADR-0109).
 
 use super::*;
+use crate::options::GITLAB_APPROVE_SCOPE;
+use herald_kinds::{Approval, Approver as _};
 
 fn approver() -> ForgeRerunner {
     let github = github();
@@ -188,10 +191,183 @@ fn a_github_source_approving_as_the_person_builds_an_approver_through_its_app() 
     assert_eq!(signing.client_id, "Iv23liApproves");
     assert_eq!(signing.web, "https://github.com");
     assert!(source(options(None)).approver(None).is_none());
-    let gitlab = ForgeSource {
-        forge: Forge::GitLab,
+    let forgejo = ForgeSource {
+        forge: Forge::Forgejo,
         options: approving,
         names: None,
     };
-    assert!(gitlab.approver(None).is_none());
+    assert!(forgejo.approver(None).is_none());
+}
+
+fn gitlab_approver() -> ForgeRerunner {
+    let approving = SourceOptions {
+        approve: Some(crate::Approving::AsPerson),
+        approve_sign_in: Some(crate::ApproveSignIn {
+            client_id: "gitlab-approves".to_owned(),
+            web: None,
+            least: None,
+        }),
+        ..options(Some("https://gitlab.example/api/v4"))
+    };
+    let source = ForgeSource {
+        forge: Forge::GitLab,
+        options: approving.clone(),
+        names: None,
+    };
+    let built = source.approver(None).unwrap();
+    let signing = built.signing().unwrap();
+    assert_eq!(signing.client_id, "gitlab-approves");
+    assert_eq!(signing.web, "https://gitlab.example");
+    assert_eq!(signing.scopes, vec![GITLAB_APPROVE_SCOPE.to_owned()]);
+    ForgeRerunner {
+        signing: approving.approving(Forge::GitLab).ok_or(""),
+        holds: Holds::Approves,
+        ..gitlab()
+    }
+}
+
+#[test]
+fn a_gitlab_approving_sign_in_asks_for_the_api_scope_and_stands_only_where_gitlab_names_an_expiry()
+{
+    let http = ScriptedHttp::new(vec![ok(&json!({
+        "device_code": "device-value", "user_code": "WDJB-MJHT",
+        "verification_uri": "https://gitlab.example/oauth/device" }))]);
+    pollster::block_on(gitlab_approver().device(&http)).unwrap();
+    let requests = http.requests();
+    assert_eq!(
+        requests[0].url.expose(),
+        "https://gitlab.example/oauth/authorize_device"
+    );
+    assert_eq!(
+        String::from_utf8(requests[0].body.clone()).unwrap(),
+        "client_id=gitlab-approves&scope=api"
+    );
+    let device = Device {
+        user_code: "WDJB-MJHT".to_owned(),
+        verification: "https://gitlab.example/oauth/device".to_owned(),
+        device_code: Secret::new("the device code", "device-value"),
+        interval: INTERVAL,
+        expires: EXPIRES,
+    };
+    for (answer, said) in [
+        (
+            json!({ "access_token": "person-value", "expires_in": 7200 }),
+            "person-value",
+        ),
+        (json!({ "access_token": "person-value" }), UNEXPIRING_GITLAB),
+        (
+            json!({ "access_token": "person-value", "expires_in": 0 }),
+            UNEXPIRING_GITLAB,
+        ),
+    ] {
+        let http = ScriptedHttp::new(vec![ok(&answer)]);
+        let polled = pollster::block_on(gitlab_approver().polled(&http, &device)).unwrap();
+        let shown = match polled {
+            Polled::Signed(token) => token.sent().expose().to_owned(),
+            Polled::Ended(reason) => reason,
+            Polled::Pending | Polled::Slower => String::new(),
+        };
+        assert_eq!(shown, said);
+    }
+}
+
+#[test]
+fn a_gitlab_approving_token_holds_the_api_scope_alone() {
+    let token = OperatorToken::new("person-value");
+    let signed_in = |scope: Value| {
+        let http = ScriptedHttp::new(vec![
+            ok(&json!({ "username": "maintainer" })),
+            ok(&json!({ "scope": scope, "expires_in": 7200 })),
+        ]);
+        let named = pollster::block_on(gitlab_approver().operator((&http, &http), &token, None));
+        let requests = http.requests();
+        assert_eq!(
+            requests[0].url.expose(),
+            "https://gitlab.example/api/v4/user"
+        );
+        assert_eq!(
+            requests[1].url.expose(),
+            "https://gitlab.example/oauth/token/info"
+        );
+        named
+    };
+    assert_eq!(signed_in(json!(["api"])).unwrap(), "maintainer");
+    for (scope, said) in [
+        (
+            json!(["api", "sudo"]),
+            "GitLab names the scopes api, sudo for the token, not api alone",
+        ),
+        (
+            json!(["read_api"]),
+            "GitLab names the scopes read_api for the token, not api alone",
+        ),
+        (
+            json!([]),
+            "GitLab names the scopes none for the token, not api alone",
+        ),
+    ] {
+        let refused = signed_in(scope);
+        assert!(
+            matches!(refused, Err(Unpolled::Unreadable(ref reason)) if reason.contains(said)),
+            "{said}: {refused:?}"
+        );
+    }
+}
+
+#[test]
+fn a_gitlab_approval_is_one_approve_call_at_the_post_s_head_with_the_person_s_token() {
+    let token = OperatorToken::new("person-value");
+    let approval = Approval {
+        repository: "group/project",
+        number: 7,
+        head: "abc1234",
+    };
+    let http = ScriptedHttp::new(vec![ok(&json!({ "id": 1, "approved": true }))]);
+    pollster::block_on(gitlab_approver().approved(&http, &token, approval)).unwrap();
+    let requests = http.requests();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].method, Method::Post);
+    assert_eq!(
+        requests[0].url.expose(),
+        "https://gitlab.example/api/v4/projects/group%2Fproject/merge_requests/7/approve"
+    );
+    let body: Value = serde_json::from_slice(&requests[0].body).unwrap();
+    assert_eq!(body, json!({ "sha": "abc1234" }));
+    assert_eq!(bearer(&requests[0]).as_deref(), Some("Bearer person-value"));
+    let moved = ScriptedHttp::new(vec![answer(
+        409,
+        &json!({ "message": "SHA does not match HEAD of source branch" }),
+    )]);
+    assert!(pollster::block_on(gitlab_approver().approved(&moved, &token, approval)).is_err());
+}
+
+#[test]
+fn an_approver_names_where_the_person_signs_in_what_their_token_reaches_and_how_long_it_lasts() {
+    let github = approver().noted();
+    assert!(
+        github.starts_with("they sign in at https://github.com through the GitHub App Iv23liApproves, which must hold pull_requests: write and metadata: read alone"),
+        "{github}"
+    );
+    assert!(
+        github.contains("must hold write or above on the repository"),
+        "{github}"
+    );
+    let gitlab = gitlab_approver().noted();
+    assert!(
+        gitlab.starts_with("they sign in at https://gitlab.example through the GitLab application gitlab-approves, which must have the device flow turned on and the api scope alone"),
+        "{gitlab}"
+    );
+    assert!(
+        gitlab.contains("The api scope reaches everything they may do through GitLab's API"),
+        "{gitlab}"
+    );
+    assert!(
+        gitlab.contains("revoked at GitLab right after it"),
+        "{gitlab}"
+    );
+    let unsigned = ForgeRerunner {
+        signing: Err(herald_kinds::UNSIGNED),
+        ..gitlab_approver()
+    };
+    assert_eq!(unsigned.noted(), "");
 }
