@@ -150,3 +150,97 @@ fn a_hand_over_post_stores_nothing_where_the_offer_moved_the_person_or_source_is
         assert!(kept_token(&store).is_none());
     }
 }
+
+/// What the operator's command does for ada over `store` under `config`,
+/// its connections prepared from `prepared` and answered by `script`.
+fn by_operator_over(
+    (prepared, config): (&Config, &Config),
+    (store, script): (&Failing, &Script),
+    token: Option<&herald_ports::Secret>,
+) -> Result<herald_flows::Handed, String> {
+    serving_over(
+        ((prepared, config), store),
+        script,
+        (NOON, true),
+        |serving| {
+            pollster::block_on(herald_flows::approve_token_by_operator(
+                serving,
+                (&SourceName::new("open"), "ada"),
+                token,
+            ))
+        },
+    )
+}
+
+#[test]
+fn the_operator_is_told_why_a_token_cannot_be_stored_or_deleted() {
+    let token = herald_ports::Secret::new("the token", "approve-value");
+    let unbound = unbound();
+    let none = scripted(&[]);
+    let mut unreadable = held(&review_offer());
+    unreadable.fault = Fault::ReadsApproveTokens;
+    let mut unwritable = held(&review_offer());
+    unwritable.fault = Fault::WritesApproveTokens;
+    let store = held(&review_offer());
+    let unsealing = tokened("{ key = { secret = \"BAD\" }, whose = false }", true);
+    let expiring = tokened(
+        &format!("{{ key = {{ secret = \"{KEY}\" }}, expiry = true, whose = false }}"),
+        true,
+    );
+    let unnamed = scripted(&[vec![
+        (
+            TOKEN_SELF,
+            200,
+            json!({ "active": true, "user_id": 42 }).to_string(),
+        ),
+        (USER_42, 503, "{}".to_owned()),
+    ]]);
+    for ((prepared, config), (store, script), token, said) in [
+        (
+            (&unbound, &unbound),
+            (&unreadable, &none),
+            Some(&token),
+            "the stored token could not be read",
+        ),
+        (
+            (&unbound, &unbound),
+            (&unwritable, &none),
+            None,
+            "the token could not be deleted",
+        ),
+        (
+            (&renamed(&paged_text()), &unbound),
+            (&store, &none),
+            Some(&token),
+            "this run reaches no such source",
+        ),
+        (
+            (&unsealing, &unsealing),
+            (&store, &none),
+            Some(&token),
+            "the token could not be sealed",
+        ),
+        (
+            (&expiring, &expiring),
+            (&store, &unnamed),
+            Some(&token),
+            "503",
+        ),
+    ] {
+        let refused = by_operator_over((prepared, config), (store, script), token).unwrap_err();
+        assert!(refused.contains(said), "{said}");
+    }
+    assert!(kept_token(&store).is_none());
+}
+
+#[test]
+fn a_confirm_press_whose_merge_request_cannot_be_read_approves_nothing() {
+    let config = paged();
+    let store = held(&review_offer());
+    keep(&store, "glpat-approve", (None, Some(42)));
+    let script = scripted(&[vec![(MERGE_REQUEST, 503, "{}".to_owned())]]);
+    let refused = answered_with(&config, &store, &script, Stage::Confirmed);
+    assert!(refused.said.contains("503"), "{}", refused.said);
+    assert_eq!(script.seen(), [format!("GET {MERGE_REQUEST}")]);
+    assert_eq!(kept(&store).pressed, None);
+}

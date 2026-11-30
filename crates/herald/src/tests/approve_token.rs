@@ -124,6 +124,13 @@ fn the_operator_stores_a_person_s_approve_token_from_standard_input_and_is_told_
             "herald keeps ada's Approve token for lab, sealed.\n".to_owned()
         )
     );
+    let keyless = stored_from(&setup(TOKENED), &world, "glpat-approve\n").0;
+    assert!(
+        keyless
+            .err()
+            .unwrap_or_default()
+            .starts_with("the source's approve key could not be read")
+    );
     assert_eq!(
         stored_from(&paged, &world, "two words\n").0,
         Err(herald_flows::APPROVE_TOKEN_UNSHAPED.to_owned())

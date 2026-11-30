@@ -104,9 +104,11 @@ mod tests {
         assert_eq!(read.expose(), "glpat-approve");
         for given in ["", "\n", "two words\n"] {
             assert_eq!(
-                token_read(&mut given.as_bytes()).map(|token| token.expose().to_owned()),
-                Err(herald_flows::APPROVE_TOKEN_UNSHAPED.to_owned())
+                token_read(&mut given.as_bytes()).err(),
+                Some(herald_flows::APPROVE_TOKEN_UNSHAPED.to_owned())
             );
         }
+        let unread = token_read(&mut &b"\xff\n"[..]).err().unwrap_or_default();
+        assert!(unread.starts_with("standard input could not be read"));
     }
 }

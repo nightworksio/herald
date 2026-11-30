@@ -25,6 +25,10 @@ pub const UNSHAPED: &str = "that is not a token: give the one GitLab showed you 
 pub const UNTOKENED: &str =
     "the source approves with no stored token; give it approve = \"as-person\" and approve_token";
 
+/// Why a token is refused where the run reaches no source it is for.
+const UNREACHED: &str =
+    "this run reaches no such source, so no token for it can be checked or stored";
+
 /// Why a person is refused where `[people]` names nobody by that name.
 pub const UNPEOPLED: &str = "[people] names nobody by that name";
 
@@ -336,7 +340,7 @@ where
         .iter()
         .find(|(prepared, _)| prepared.name == *name)
         .map(|(_, http)| http)
-        .ok_or_else(|| UNTOKENED.to_owned())?;
+        .ok_or(UNREACHED)?;
     let keeping = Keeping {
         actions,
         signer: serving.ports.signer,
@@ -445,10 +449,7 @@ mod tests {
             "tab\tbed".to_owned(),
             "ünicode".to_owned(),
         ] {
-            assert_eq!(
-                shaped(&given).map(|token| token.expose().to_owned()),
-                Err(UNSHAPED.to_owned())
-            );
+            assert_eq!(shaped(&given).err(), Some(UNSHAPED.to_owned()));
         }
     }
 }

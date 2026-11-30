@@ -96,7 +96,7 @@ fn opened_at(sha: &str) -> (&'static str, u16, String) {
 }
 
 fn keyed() -> FakeSecrets {
-    secrets().with(KEY, "approve-key")
+    secrets().with(KEY, "approve-key").with("BAD", "unsealing")
 }
 
 fn review_offer() -> Offer {
