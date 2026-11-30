@@ -93,6 +93,14 @@ fn approving_as_the_person_is_a_github_source_s_through_an_app_of_its_own() {
         refused.contains("\"github.com\" is not a web address"),
         "{refused}"
     );
+    let enterprise = Some(approve_sign_in(
+        "Iv23liApproves",
+        Some("https://ghes.example"),
+    ));
+    assert_eq!(
+        approving(as_person, enterprise).approve_check(Forge::GitHub),
+        Ok(())
+    );
 }
 
 #[test]
