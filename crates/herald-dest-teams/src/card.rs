@@ -1,15 +1,16 @@
 //! The Adaptive Cards herald posts, in the message activity both a
 //! Workflows webhook and the Bot Framework take.
 
-use herald_core::{Announcement, Wording, safe_url};
+use herald_core::{Announcement, AnswerButton, Wording, safe_url};
 use serde_json::{Map, Value, json};
 
 use crate::interact::{EXECUTE, SUBSCRIBE};
 use crate::options::guid;
 use crate::teams::{MARKUP, TEAMS};
 
-/// The content type of an Adaptive Card attachment.
-const CARD: &str = "application/vnd.microsoft.card.adaptive";
+/// The content type of an Adaptive Card attachment, and of an invoke's
+/// answer holding one.
+pub(crate) const CARD: &str = "application/vnd.microsoft.card.adaptive";
 /// The schema an Adaptive Card names.
 const SCHEMA: &str = "http://adaptivecards.io/schemas/adaptive-card.json";
 /// The lowest Adaptive Card version holding every element and property a
@@ -100,6 +101,25 @@ fn mentioning(users: &[String], label: &str) -> Option<(Value, Vec<Value>)> {
 /// The message holding one Adaptive Card of `body`, `actions` and the
 /// mention `entities`.
 fn card(body: &[Value], actions: Vec<Value>, entities: Vec<Value>) -> Value {
+    json!({
+        "type": "message",
+        "attachments": [{
+            "contentType": CARD,
+            "contentUrl": null,
+            "content": content(body, actions, entities),
+        }],
+    })
+}
+
+/// The card answering a press with `said` and `button`, which Teams shows
+/// the presser alone in place of the post's card (ADR-0108).
+pub(crate) fn pressed(said: &str, button: &AnswerButton) -> Value {
+    let action = json!({ "type": EXECUTE, "title": button.label, "verb": button.id });
+    content(&[text(said)], vec![action], Vec::new())
+}
+
+/// An Adaptive Card holding `body`, `actions` and the mentions `entities`.
+fn content(body: &[Value], actions: Vec<Value>, entities: Vec<Value>) -> Value {
     let executes = actions
         .iter()
         .any(|action| action.get("type").and_then(Value::as_str) == Some(EXECUTE));
@@ -120,10 +140,7 @@ fn card(body: &[Value], actions: Vec<Value>, entities: Vec<Value>) -> Value {
             json!({ "entities": Value::Array(entities) }),
         );
     }
-    json!({
-        "type": "message",
-        "attachments": [{ "contentType": CARD, "contentUrl": null, "content": content }],
-    })
+    Value::Object(content)
 }
 
 /// The card of the announcement itself: its title, its first part, a

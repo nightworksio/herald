@@ -114,7 +114,7 @@ forge = { "github.com" = "ada" }
 |-----|-----------------|--------------|
 | `act` | the buttons each post of a pull request carries | none |
 | `offer_lasts` | how long a post's buttons answer presses, at most `30d` | `7d` |
-| `confirm` | how a press is confirmed on Discord and Matrix, which have no confirm dialog: `sign-in`, the sign-in answer naming what will happen and its Done press confirming; `answer`, a Confirm answer before the sign-in; `none`, the sign-in answer giving the code alone. Slack opens its own dialog and refuses it | `sign-in` |
+| `confirm` | how a press is confirmed on Discord, Teams and Matrix, which have no confirm dialog: `sign-in`, the sign-in answer naming what will happen and its Done press confirming; `answer`, a Confirm answer before the sign-in; `none`, the sign-in answer giving the code alone. Slack opens its own dialog and refuses it | `sign-in` |
 | `snooze` | the lengths a snooze offers, a button each: one to three, each once, whole hours from `1h` to `30d` | `["1d", "7d"]` |
 | `people.<name>.chat` | the person's user id on each destination: a Slack member id, a Discord user id, a Microsoft Entra object id in lower case on Teams, a Matrix user id with its server | none |
 | `people.<name>.forge` | the person's login on each forge host | none |
@@ -136,7 +136,11 @@ interactions: at its endpoint, by `herald server` and the serverless and
 each route whose presses a layer cannot take. A presser who is not in
 `[people]`, or has no login on the pull request's forge, is told to ask
 the operator to add them. The webhook destinations post no such button.
-Teams answers a press in the reply to the press itself.
+Teams answers a press in the reply to the press itself: an answer that
+carries Done or Confirm is a card Teams shows the presser's client in
+place of the post's card, its body the answer and its one button the
+answer's, and every other answer a message the presser alone is shown
+(ADR-0107).
 
 Matrix has no buttons, so a Matrix post ends by naming the commands that
 press its buttons, each the destination's `interactions.prefix` and the
@@ -177,5 +181,4 @@ re-run, `write`, as `herald rerun --apply` asks (ADR-0068).
 
 A press that signs in is taken by `herald server` and by the serverless and
 `wasi:http` hosts, which read the source's write credential for a re-run
-then alone; Teams, whose answer to a press carries no button, offers
-Review alone.
+then alone.

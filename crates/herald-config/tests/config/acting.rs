@@ -487,14 +487,21 @@ fn a_confirm_or_a_snooze_the_route_cannot_use_is_named() {
             "routes[0].snooze",
             "a snooze lasts whole hours from 1h to 30d",
         ),
-        (
-            "teams",
-            "act = [\"rerun\"]",
-            "routes[0].act",
-            "a teams destination answers a press with no button, so a press that signs in at the forge cannot be finished; offer review alone",
-        ),
     ] {
         let said = errors("sqlite", &route(destination, extra));
         assert!(said.contains(key) && said.contains(why), "{extra}: {said}");
     }
+}
+
+#[test]
+fn a_teams_bot_offers_buttons_that_sign_in_each_confirmed_as_its_route_says() {
+    let teams = loaded(&route(
+        "teams",
+        "act = [\"rerun\", \"snooze\"]\nconfirm = \"answer\"",
+    ));
+    let acting = teams.routes[0].route.delivery.act.as_ref().unwrap();
+    assert_eq!(
+        (acting.acts.clone(), acting.confirm),
+        (vec![Act::Rerun, Act::Snooze], herald_core::Confirm::Answer)
+    );
 }

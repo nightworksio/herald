@@ -474,7 +474,7 @@ fn a_press_posted_or_heard_over_socket_mode_is_taken_up_and_said_nothing_at_once
     };
     assert_eq!(pressed.message, "1793448000.000100");
     assert_eq!(answer, Said::ok(""));
-    assert_eq!(Interacts::press_answer(&posting, "said"), "said");
+    assert_eq!(Interacts::press_answer(&posting, "said", None), "said");
     assert_eq!(
         Interacts::press_deferred(&posting, &Replying::new(())),
         None
@@ -512,7 +512,7 @@ fn a_press_is_taken_only_from_a_bot_with_interactions_in_its_named_team() {
         Ok("T0123456789".to_owned())
     );
     let slack = teamed(bot_options.clone());
-    assert!(slack.confirms() && slack.answers_buttons());
+    assert!(slack.confirms());
     let untamed = options(&bot_options).workspace().unwrap_err();
     assert!(untamed.contains("give team"), "{untamed}");
     let hooked = teamed(json!({ "webhook": { "secret": "W" } }))

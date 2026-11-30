@@ -187,7 +187,12 @@ fn where_an_answer_goes_is_its_kinds_own_and_equal_only_to_the_same_place() {
     };
     assert_eq!(interacted.deferred(&replying, &asked), None);
     assert_eq!(interacted.press_deferred(&replying), None);
-    assert_eq!(interacted.press_answer("said"), "said");
+    assert_eq!(interacted.press_answer("said", None), "said");
+    let button = AnswerButton {
+        id: "herald:rerun:x:done".to_owned(),
+        label: "Done".to_owned(),
+    };
+    assert_eq!(interacted.press_answer("said", Some(&button)), "said");
     assert_eq!(interacted.press_reads(&replying), []);
     let pressed = herald_core::Pressed {
         destination: DestinationName::new("plain"),

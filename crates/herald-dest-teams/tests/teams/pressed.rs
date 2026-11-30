@@ -278,8 +278,27 @@ fn a_press_of_a_button_that_acts_is_answered_in_the_invoke_s_own_reply() {
         }
     );
     assert_eq!(
-        Said::ok(bot().press_answer("Review it.")),
+        Said::ok(bot().press_answer("Review it.", None)),
         shown("Review it.")
+    );
+    let done = herald_core::AnswerButton {
+        id: offered.pressing(herald_core::Stage::Done).id(),
+        label: "Done".to_owned(),
+    };
+    let carded: Value = serde_json::from_str(&bot().press_answer("Sign in.", Some(&done))).unwrap();
+    assert_eq!(
+        carded,
+        json!({
+            "statusCode": 200,
+            "type": "application/vnd.microsoft.card.adaptive",
+            "value": {
+                "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                "type": "AdaptiveCard",
+                "version": "1.5",
+                "body": [{ "type": "TextBlock", "text": "Sign in.", "wrap": true }],
+                "actions": [{ "type": "Action.Execute", "title": "Done", "verb": done.id }],
+            },
+        })
     );
 
     let mut untenanted = review(&offered);

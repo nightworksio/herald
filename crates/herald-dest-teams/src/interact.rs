@@ -7,8 +7,8 @@
 //! (ADR-0007, ADR-0016, ADR-0093).
 
 use herald_core::{
-    Answering, Asked, Command, DestinationName, Markup, OfferButton, Place, Pressed, Room, Text,
-    Waits, Worded, digest, segment, worded,
+    AnswerButton, Answering, Asked, Command, DestinationName, Markup, OfferButton, Place, Pressed,
+    Room, Text, Waits, Worded, digest, segment, worded,
 };
 use herald_kinds::{Interacts, Post, Read, Replying, Said, Vouching};
 use herald_ports::{Base, Boxed, DynHttp, Method, Request, Response, Secret, SecretText};
@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use url::Url;
 
 use crate::bot::{BOT_MESSAGE, Bot};
-use crate::card::{Measured, answer};
+use crate::card::{self, Measured, answer};
 use crate::cloud::Hosts;
 use crate::interactions::Interactions;
 use crate::options::{RouteOptions, base_url, guid};
@@ -668,8 +668,16 @@ impl Interacts for Interacting {
         })
     }
 
-    fn press_answer(&self, said: &str) -> String {
-        shown(said)
+    fn press_answer(&self, said: &str, button: Option<&AnswerButton>) -> String {
+        match button {
+            Some(button) => json!({
+                "statusCode": 200,
+                "type": card::CARD,
+                "value": card::pressed(said, button),
+            })
+            .to_string(),
+            None => shown(said),
+        }
     }
 
     fn vouching(&self) -> Option<&Vouching> {

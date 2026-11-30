@@ -197,7 +197,9 @@ async fn answered<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
                 refused: answer
                     .trouble
                     .map(|trouble| format!("a press could not be answered: {trouble}")),
-                ..json_reply(Said::ok(interacting.press_answer(&answer.said)))
+                ..json_reply(Said::ok(
+                    interacting.press_answer(&answer.said, answer.button.as_ref()),
+                ))
             }
         }
         Read::Completing { place, typed } => {
