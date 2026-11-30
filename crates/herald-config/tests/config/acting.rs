@@ -575,3 +575,28 @@ fn a_route_tells_a_press_s_step_where_its_act_line_says_and_its_destination_can(
         );
     }
 }
+
+#[test]
+fn a_press_reads_the_host_s_secrets_where_a_button_signs_in_or_a_source_approves_as_the_person() {
+    let review = route("slack", "act = [\"review\"]");
+    let lab = |approve: &str| {
+        format!("[sources.lab]\nkind = \"gitlab\"\nrepository = \"g/open\"\n{approve}\n")
+    };
+    assert!(!loaded(&review).presses());
+    assert!(!loaded(&format!("{review}{}", lab(""))).presses());
+    assert!(loaded(&route("slack", "act = [\"rerun\"]")).presses());
+    assert!(
+        loaded(&format!(
+            "{review}{}",
+            lab("approve = \"as-person\"\napprove_sign_in = { client_id = \"gitlab-approves\" }")
+        ))
+        .presses()
+    );
+    assert!(
+        loaded(&format!(
+            "{review}{}",
+            lab("approve = \"as-person\"\napprove_token = { key = { secret = \"HERALD_APPROVE_KEY\" } }")
+        ))
+        .presses()
+    );
+}

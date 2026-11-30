@@ -30,7 +30,7 @@ const UNSTANDING: &str = "the rule that offered it no longer reads this pull req
 /// Why a Review press approving as the person is refused where the presser
 /// opened the pull request, as GitHub refuses an author's approval and
 /// GitLab does unless a project allows it.
-const SELF_APPROVED: &str =
+pub(super) const SELF_APPROVED: &str =
     "herald approves no pull request in its author's name, and you opened this one";
 
 impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {

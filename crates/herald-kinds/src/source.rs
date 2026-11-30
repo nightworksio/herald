@@ -285,6 +285,13 @@ pub trait SourceConfig: fmt::Debug + Send + Sync + Itself {
         None
     }
 
+    /// What approves its pull requests as the person who presses Approve
+    /// with their own stored token, reading with `read` where it has one;
+    /// none where it approves no such way (ADR-0110).
+    fn token_approver(&self, _read: Option<Credential>) -> Option<Arc<dyn crate::TokenApprover>> {
+        None
+    }
+
     /// What reading at most `most` of its open pull requests costs each
     /// round, where [`SourceConfig::queue`] reads them.
     fn queue_cost(&self, _most: Most) -> Option<QueueCost> {

@@ -1,9 +1,11 @@
 use herald_core::merging::{ChatKey, ChatMarks, GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey, Snoozed};
+use herald_core::{
+    ApproveToken, ApproveTokenKey, Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey, Snoozed,
+};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
 use super::{Fault, Faulty, refused};
-use crate::conformance::actions::{action, chatting, gestured, offered, run, snoozing};
+use crate::conformance::actions::{action, chatting, gestured, offered, run, snoozing, tokened};
 
 impl Actions for Faulty {
     async fn action(&self, key: &RunKey) -> Result<Option<Versioned<RerunRecord>>, StoreError> {
@@ -197,6 +199,49 @@ impl Actions for Faulty {
             _ => self.inner.put_chat_marks(marks, expected).await,
         }
     }
+
+    async fn approve_token(
+        &self,
+        key: &ApproveTokenKey,
+    ) -> Result<Option<Versioned<ApproveToken>>, StoreError> {
+        self.refuses()?;
+        let asked = match self.fault {
+            Fault::SharesApproveTokensAcrossPeople => tokened("ada"),
+            _ => key.clone(),
+        };
+        self.inner.approve_token(&asked).await
+    }
+
+    async fn put_approve_token(
+        &self,
+        token: &ApproveToken,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.refuses()?;
+        let current = self.inner.approve_token(&token.key).await?;
+        let version = current.as_ref().map(|current| current.version);
+        match self.fault {
+            Fault::OverwritesAnyApproveTokenVersion if expected.is_none() => {
+                self.inner.put_approve_token(token, version).await
+            }
+            Fault::OverwritesAStaleApproveTokenVersion if expected.is_some() => {
+                self.inner.put_approve_token(token, version).await
+            }
+            Fault::KeepsTheFirstApproveToken if expected.is_some() => match current {
+                Some(current) => self.inner.put_approve_token(&current.value, expected).await,
+                None => self.inner.put_approve_token(token, expected).await,
+            },
+            _ => self.inner.put_approve_token(token, expected).await,
+        }
+    }
+
+    async fn forget_approve_token(&self, key: &ApproveTokenKey) -> Result<(), StoreError> {
+        self.refuses()?;
+        if self.fault == Fault::KeepsAForgottenApproveToken {
+            return Ok(());
+        }
+        self.inner.forget_approve_token(key).await
+    }
 }
 
 #[test]
@@ -315,6 +360,32 @@ fn a_store_that_breaks_its_promises_on_chat_gestures_is_refused() {
         (
             Fault::SharesChatsAcrossRepositories,
             "the chat gestures of one repository were read for another",
+        ),
+    ]);
+}
+
+#[test]
+fn a_store_that_breaks_its_promises_on_an_approve_token_is_refused() {
+    refused(&[
+        (
+            Fault::OverwritesAnyApproveTokenVersion,
+            "an Approve token was written as new over one that exists",
+        ),
+        (
+            Fault::OverwritesAStaleApproveTokenVersion,
+            "an Approve token was written over a stale version",
+        ),
+        (
+            Fault::KeepsTheFirstApproveToken,
+            "an Approve token did not read back as last written",
+        ),
+        (
+            Fault::SharesApproveTokensAcrossPeople,
+            "one person's Approve token was read for another",
+        ),
+        (
+            Fault::KeepsAForgottenApproveToken,
+            "a forgotten Approve token was still read",
         ),
     ]);
 }

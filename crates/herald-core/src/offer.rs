@@ -575,6 +575,11 @@ pub struct Offer {
     /// Each presser signing in at the forge, by their id on the platform.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub signing: BTreeMap<String, PendingSignIn>,
+    /// The SHA-256 of each presser's hand-over capability, by their id on
+    /// the platform, kept until the offer ends or the capability is spent
+    /// (ADR-0110).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub handing: BTreeMap<String, String>,
     /// When a presser signed in and its work was taken in hand, where one
     /// was.
     pub pressed: Option<Timestamp>,

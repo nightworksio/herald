@@ -418,6 +418,33 @@ pub enum Said {
     Refused(String),
     /// What the press did, and until when a snooze lasts.
     Done(Doing, Option<jiff::Timestamp>),
+    /// Where the presser hands over their Approve token for a source, and
+    /// until when the page takes one (ADR-0110).
+    HandOverPage {
+        /// The source's name.
+        source: String,
+        /// The page's address.
+        page: String,
+        /// When the page stops taking a token.
+        until: jiff::Timestamp,
+        /// Whether the token must also read its own end.
+        expiry: bool,
+    },
+    /// How the operator stores the presser's Approve token for a source
+    /// (ADR-0110).
+    HandOverOperator {
+        /// The source's name.
+        source: String,
+        /// The person's name in `[people]`.
+        person: String,
+        /// Whether the token must also read its own end.
+        expiry: bool,
+    },
+    /// The usernames GitLab named as approving with the presser's stored
+    /// token, none of them the presser's; the token was deleted.
+    Unowned(Vec<String>),
+    /// When the presser's stored Approve token ends.
+    TokenEnds(jiff::Timestamp),
 }
 
 /// A button an answer to a press carries, to the presser alone: the id a

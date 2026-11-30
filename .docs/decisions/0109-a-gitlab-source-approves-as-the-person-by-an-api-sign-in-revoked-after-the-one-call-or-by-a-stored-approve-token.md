@@ -1,6 +1,6 @@
 # ADR-0109: A GitLab source approves as the person by an api sign-in revoked after the one call, or by a stored Approve token
 
-**Status:** Accepted; supersedes in part [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md) decision 7, whose GitLab modes it settles
+**Status:** Accepted; supersedes in part [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md) decision 7, whose GitLab modes it settles; decisions 3 and 4 extended by [ADR-0110](0110-a-person-s-gitlab-approve-token-is-handed-over-on-a-one-time-page-bound-to-their-press-sealed-under-the-source-s-approve-key-and-used-for-their-confirmed-press-alone.md), which builds the stored-token mode
 **Date:** 2026-11-30
 
 ## Context
@@ -56,7 +56,8 @@ reads the metadata of the person's other tokens too.
    expiry check, which requires "Personal Access Token: Read" as well, and
    herald then reads the token's `expires_at` when it is stored and at
    doctor and refuses one that has expired. How far ahead of the end the
-   expiry check warns is not decided.
+   expiry check warns is a setting, 14 days where absent, as the owner
+   decided (ADR-0110).
 4. **A stored token is handed over on a one-time page, by default.** A
    person hands herald their token on a page of herald's own server,
    opened from a button that only that person's press reveals, bound to
@@ -89,4 +90,5 @@ reads the metadata of the person's other tokens too.
 
 - [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md): approving as the person; decision 7 superseded in part here
 - [ADR-0068](0068-an-operator-signed-in-at-the-forge-re-runs-a-planned-job-once.md): the device flow and revocation at GitLab
+- [ADR-0110](0110-a-person-s-gitlab-approve-token-is-handed-over-on-a-one-time-page-bound-to-their-press-sealed-under-the-source-s-approve-key-and-used-for-their-confirmed-press-alone.md): the stored-token mode built; decisions 3 and 4 extended
 - [ADR-0106](0106-a-press-s-sign-in-is-sealed-under-its-destination-s-credential-a-post-offers-queue-and-dequeue-and-a-matrix-command-is-answered-in-its-post-s-thread.md): a press's sign-in sealed while it waits

@@ -79,6 +79,7 @@ fn a_press_confirmed_by_an_answer_is_answered_with_a_card_holding_its_confirm_fo
         confirm: herald_core::Confirm::Answer,
         snoozes: None,
         signing: BTreeMap::new(),
+        handing: BTreeMap::new(),
         pressed: None,
         route: None,
     };

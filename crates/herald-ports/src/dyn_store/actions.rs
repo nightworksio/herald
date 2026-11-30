@@ -4,7 +4,9 @@
 
 use herald_core::merging::{ChatKey, ChatMarks};
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed};
+use herald_core::{
+    ApproveToken, ApproveTokenKey, Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed,
+};
 
 use super::DynStore;
 use crate::erased::{Boxed, Erased};
@@ -89,6 +91,25 @@ pub trait DynActions: Sync {
         marks: &'a ChatMarks,
         expected: Option<Version>,
     ) -> Boxed<'a, Result<Written, StoreError>>;
+
+    /// [`Actions::approve_token`].
+    fn approve_token_boxed<'a>(
+        &'a self,
+        key: &'a ApproveTokenKey,
+    ) -> Boxed<'a, Result<Option<Versioned<ApproveToken>>, StoreError>>;
+
+    /// [`Actions::put_approve_token`].
+    fn put_approve_token_boxed<'a>(
+        &'a self,
+        token: &'a ApproveToken,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>>;
+
+    /// [`Actions::forget_approve_token`].
+    fn forget_approve_token_boxed<'a>(
+        &'a self,
+        key: &'a ApproveTokenKey,
+    ) -> Boxed<'a, Result<(), StoreError>>;
 }
 
 impl<S: Store> DynActions for S {
@@ -181,6 +202,28 @@ impl<S: Store> DynActions for S {
     ) -> Boxed<'a, Result<Written, StoreError>> {
         Box::pin(async move { self.actions().put_chat_marks(marks, expected).await })
     }
+
+    fn approve_token_boxed<'a>(
+        &'a self,
+        key: &'a ApproveTokenKey,
+    ) -> Boxed<'a, Result<Option<Versioned<ApproveToken>>, StoreError>> {
+        Box::pin(async move { self.actions().approve_token(key).await })
+    }
+
+    fn put_approve_token_boxed<'a>(
+        &'a self,
+        token: &'a ApproveToken,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>> {
+        Box::pin(async move { self.actions().put_approve_token(token, expected).await })
+    }
+
+    fn forget_approve_token_boxed<'a>(
+        &'a self,
+        key: &'a ApproveTokenKey,
+    ) -> Boxed<'a, Result<(), StoreError>> {
+        Box::pin(async move { self.actions().forget_approve_token(key).await })
+    }
 }
 
 impl Actions for Erased<'_, dyn DynStore + '_> {
@@ -260,5 +303,24 @@ impl Actions for Erased<'_, dyn DynStore + '_> {
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
         self.0.put_chat_marks_boxed(marks, expected).await
+    }
+
+    async fn approve_token(
+        &self,
+        key: &ApproveTokenKey,
+    ) -> Result<Option<Versioned<ApproveToken>>, StoreError> {
+        self.0.approve_token_boxed(key).await
+    }
+
+    async fn put_approve_token(
+        &self,
+        token: &ApproveToken,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.0.put_approve_token_boxed(token, expected).await
+    }
+
+    async fn forget_approve_token(&self, key: &ApproveTokenKey) -> Result<(), StoreError> {
+        self.0.forget_approve_token_boxed(key).await
     }
 }

@@ -745,6 +745,31 @@ impl Actions for OneGesture {
             expected.map_or(1, |at| at.0 + 6),
         ))))
     }
+
+    fn approve_token(
+        &self,
+        _: &herald_core::ApproveTokenKey,
+    ) -> impl Future<Output = Result<Option<Versioned<herald_core::ApproveToken>>, StoreError>> + Send
+    {
+        ready(Ok(None))
+    }
+
+    fn put_approve_token(
+        &self,
+        _: &herald_core::ApproveToken,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Ok(Written::Written(Version(
+            expected.map_or(1, |at| at.0 + 7),
+        ))))
+    }
+
+    fn forget_approve_token(
+        &self,
+        _: &herald_core::ApproveTokenKey,
+    ) -> impl Future<Output = Result<(), StoreError>> + Send {
+        ready(Ok(()))
+    }
 }
 
 #[test]
@@ -860,6 +885,7 @@ fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() 
         confirm: herald_core::Confirm::SignIn,
         snoozes: None,
         signing: std::collections::BTreeMap::new(),
+        handing: std::collections::BTreeMap::new(),
         pressed: None,
         route: None,
     };

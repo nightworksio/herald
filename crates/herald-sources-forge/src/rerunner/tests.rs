@@ -991,5 +991,6 @@ fn an_app_s_user_token_reaching_an_installation_naming_an_empty_app_is_refused_u
 
 mod approving;
 mod limits;
+mod stored;
 
 mod pages;

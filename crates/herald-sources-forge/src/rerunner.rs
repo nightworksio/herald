@@ -957,6 +957,9 @@ impl Rerunner for ForgeRerunner {
 }
 
 mod approving;
+mod stored;
+
+pub use stored::StoredApprover;
 
 #[cfg(test)]
 mod tests;

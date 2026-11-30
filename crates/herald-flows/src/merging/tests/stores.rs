@@ -144,4 +144,38 @@ impl Actions for Judging {
     ) -> Result<Written, StoreError> {
         unreachable!("judging a queue writes no chat gesture")
     }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn approve_token(
+        &self,
+        _: &herald_core::ApproveTokenKey,
+    ) -> Result<Option<Versioned<herald_core::ApproveToken>>, StoreError> {
+        unreachable!("judging a queue reads no Approve token")
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn put_approve_token(
+        &self,
+        _: &herald_core::ApproveToken,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        unreachable!("judging a queue writes no Approve token")
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn forget_approve_token(
+        &self,
+        _: &herald_core::ApproveTokenKey,
+    ) -> Result<(), StoreError> {
+        unreachable!("judging a queue forgets no Approve token")
+    }
 }

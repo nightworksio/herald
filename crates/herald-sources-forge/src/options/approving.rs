@@ -1,10 +1,11 @@
 //! How Approve on the post of a pull request acts: by the pull request's
 //! review page, or as the person who presses it, signed in through a GitHub
 //! App of its own (ADR-0098 decision 7) or a GitLab application of its own
-//! with the `api` scope (ADR-0109).
+//! with the `api` scope (ADR-0109), or with their own stored GitLab Approve
+//! token (ADR-0110).
 
-use herald_core::{Permission, web_url};
-use herald_kinds::SignIn as Signing;
+use herald_core::{Duration, Permission, SecretRef, web_url};
+use herald_kinds::{HandOver, SignIn as Signing, TokenApproving, WARN};
 
 use super::SourceOptions;
 use super::write::{client_id, web_of};
@@ -25,6 +26,24 @@ pub const APPROVE_UNSIGNED: &str = "approve = \"as-person\" signs the person in 
 /// Why `approve = "as-person"` is refused on GitLab with no application to
 /// sign in through.
 pub const APPROVE_UNSIGNED_GITLAB: &str = "approve = \"as-person\" signs the person in through a GitLab application of its own with the api scope, which reaches everything they may do through GitLab's API until herald revokes the token right after the approval; give approve_sign_in = { client_id = \"...\" }, an application with the device flow turned on and the api scope alone";
+
+/// Why `approve_token` is refused on GitHub and Forgejo.
+pub const APPROVE_TOKEN_GITLAB: &str = "approve_token is a GitLab source's; on GitHub give approve_sign_in, and on Forgejo Approve is the review page";
+
+/// Why `approve_token` is refused where Approve opens the review page.
+pub const APPROVE_TOKEN_UNREAD: &str =
+    "approve_token is read only where approve = \"as-person\"; set that, or drop approve_token";
+
+/// Why a source naming both ways of approving as the person is refused.
+pub const APPROVE_BOTH: &str =
+    "a source approves as the person one way: give approve_sign_in or approve_token, not both";
+
+/// Why `approve_token.warn` is refused where herald reads no token's end.
+pub const WARN_UNREAD: &str =
+    "approve_token.warn is read only where approve_token.expiry = true; set that, or drop warn";
+
+/// Why `approve_token.warn` is refused where it is no length.
+pub const WARN_NONE: &str = "approve_token.warn is no length; give one such as \"14d\"";
 
 /// Why `approve_sign_in` is refused where Approve opens the review page.
 pub const APPROVE_SIGN_IN_UNREAD: &str =
@@ -71,12 +90,55 @@ pub struct ApproveSignIn {
     pub least: Option<Permission>,
 }
 
+/// How a person hands herald their Approve token (ADR-0110).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum HandingOver {
+    /// On a one-time page of herald's server, from a link only their
+    /// Review press reveals, lasting no longer than its offer; needs
+    /// `[server] url`.
+    #[default]
+    Page,
+    /// Through the operator, who runs `herald approve-token store`, which
+    /// reads it from standard input.
+    Operator,
+}
+
+/// How each person's own GitLab Approve token is kept and handed over
+/// (ADR-0110).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ApproveToken {
+    /// The secret every stored token of the source is sealed under, bound
+    /// to the source and the person; never kept in the store.
+    pub key: SecretRef,
+    /// How a person hands their token over: "page" or "operator"; "page"
+    /// where absent.
+    pub hand_over: Option<HandingOver>,
+    /// Whether herald reads a token's end and whether it still works from
+    /// GitLab when it is stored and at doctor, and refuses one that has
+    /// ended; the token must then also hold "Personal Access Token: Read".
+    /// false where absent.
+    pub expiry: Option<bool>,
+    /// How long before a token's end the press and doctor say it ends
+    /// soon, where `expiry = true`; "14d" where absent.
+    pub warn: Option<Duration>,
+}
+
 impl SourceOptions {
     /// Whether how Approve acts is sound on `forge`: as the person only on
     /// GitHub and GitLab and through an App or application of its own,
     /// whose client id and web root can be asked.
     pub(super) fn approve_check(&self, forge: Forge) -> Result<(), String> {
         let as_person = self.approve == Some(Approving::AsPerson);
+        if let Some(token) = &self.approve_token {
+            return Self::approve_token_check(
+                token,
+                forge,
+                as_person,
+                self.approve_sign_in.as_ref(),
+            );
+        }
         let Some(sign_in) = &self.approve_sign_in else {
             return match (as_person, forge) {
                 (false, _) => Ok(()),
@@ -110,6 +172,51 @@ impl SourceOptions {
             )),
             _ => Ok(()),
         }
+    }
+
+    /// Whether `token` is sound on `forge`: on GitLab alone, where Approve
+    /// acts as the person and no `approve_sign_in` is given, its warning
+    /// read only where its end is.
+    fn approve_token_check(
+        token: &ApproveToken,
+        forge: Forge,
+        as_person: bool,
+        sign_in: Option<&ApproveSignIn>,
+    ) -> Result<(), String> {
+        if forge != Forge::GitLab {
+            return Err(APPROVE_TOKEN_GITLAB.to_owned());
+        }
+        if !as_person {
+            return Err(APPROVE_TOKEN_UNREAD.to_owned());
+        }
+        if sign_in.is_some() {
+            return Err(APPROVE_BOTH.to_owned());
+        }
+        match token.warn {
+            Some(_) if token.expiry != Some(true) => Err(WARN_UNREAD.to_owned()),
+            Some(Duration(warn)) if !warn.is_positive() => Err(WARN_NONE.to_owned()),
+            _ => Ok(()),
+        }
+    }
+
+    /// How the source approves as the person with their own stored token
+    /// on `forge`: on GitLab alone, where `approve_token` is given and
+    /// Approve acts as the person.
+    #[must_use]
+    pub fn token_approving(&self, forge: Forge) -> Option<TokenApproving> {
+        if forge != Forge::GitLab || self.approve != Some(Approving::AsPerson) {
+            return None;
+        }
+        let token = self.approve_token.as_ref()?;
+        Some(TokenApproving {
+            key: token.key.clone(),
+            hand_over: match token.hand_over.unwrap_or_default() {
+                HandingOver::Page => HandOver::Page,
+                HandingOver::Operator => HandOver::Operator,
+            },
+            expiry: token.expiry.unwrap_or_default(),
+            warn: token.warn.map_or(WARN, |Duration(warn)| warn),
+        })
     }
 
     /// How a person signs in at the source on `forge` to approve as

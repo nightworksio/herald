@@ -13,6 +13,7 @@ mod actors;
 mod apps;
 pub(crate) mod discovery;
 mod feeds;
+mod handing;
 mod inbox;
 mod jobs;
 mod replies;

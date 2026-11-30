@@ -5,10 +5,14 @@
 //! third (ADR-0087), and of each offer a post's button names, one record
 //! per offer in a fourth, of each snooze a press made, one record per
 //! rule and pull request in a fifth, and of the chat gestures that queue
-//! pull requests, one record per repository in a sixth (ADR-0098).
+//! pull requests, one record per repository in a sixth (ADR-0098), and of
+//! each person's sealed Approve token, one record per source and person in
+//! a seventh (ADR-0110).
 
 use herald_core::merging::{ChatKey, ChatMarks, GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed};
+use herald_core::{
+    ApproveToken, ApproveTokenKey, Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed,
+};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
 use super::RecordStore;
@@ -98,5 +102,25 @@ impl<R: RecordBackend> Actions for RecordStore<R> {
     ) -> Result<Written, StoreError> {
         self.compare_and_set(&paths::chat_marks(&marks.key), marks, expected)
             .await
+    }
+
+    async fn approve_token(
+        &self,
+        key: &ApproveTokenKey,
+    ) -> Result<Option<Versioned<ApproveToken>>, StoreError> {
+        self.record(&paths::approve_token(key)).await
+    }
+
+    async fn put_approve_token(
+        &self,
+        token: &ApproveToken,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.compare_and_set(&paths::approve_token(&token.key), token, expected)
+            .await
+    }
+
+    async fn forget_approve_token(&self, key: &ApproveTokenKey) -> Result<(), StoreError> {
+        self.removed(&paths::approve_token(key)).await
     }
 }

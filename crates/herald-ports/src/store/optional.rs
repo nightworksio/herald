@@ -6,8 +6,8 @@ use crate::{Actions, Activity, Decisions, Pulls, Recalls};
 use herald_core::merging::{ChatKey, ChatMarks};
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{
-    AdvisedReports, BaseKey, CodeownersKey, Decided, KeptBase, KeptCodeowners, KeptPull, PullKey,
-    Reconciled, RepositoryKey,
+    AdvisedReports, ApproveToken, ApproveTokenKey, BaseKey, CodeownersKey, Decided, KeptBase,
+    KeptCodeowners, KeptPull, PullKey, Reconciled, RepositoryKey,
 };
 use herald_core::{
     Cursor, DestinationName, Entry, Hold, Key, Latest, Listing, Membership, Pending, RouteId,
@@ -646,6 +646,34 @@ impl<T: Actions> Actions for Option<&T> {
         match self {
             Some(kept) => kept.put_chat_marks(marks, expected).await,
             None => Unkept.put_chat_marks(marks, expected).await,
+        }
+    }
+
+    async fn approve_token(
+        &self,
+        key: &ApproveTokenKey,
+    ) -> Result<Option<Versioned<ApproveToken>>, StoreError> {
+        match self {
+            Some(kept) => kept.approve_token(key).await,
+            None => Unkept.approve_token(key).await,
+        }
+    }
+
+    async fn put_approve_token(
+        &self,
+        token: &ApproveToken,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self {
+            Some(kept) => kept.put_approve_token(token, expected).await,
+            None => Unkept.put_approve_token(token, expected).await,
+        }
+    }
+
+    async fn forget_approve_token(&self, key: &ApproveTokenKey) -> Result<(), StoreError> {
+        match self {
+            Some(kept) => kept.forget_approve_token(key).await,
+            None => Unkept.forget_approve_token(key).await,
         }
     }
 }

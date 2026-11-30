@@ -13,8 +13,9 @@ use crate::Forge;
 pub(crate) use alerts::AlertChoice;
 pub use alerts::{ALERT_ACTIONS, AlertAction, Alerts, Severity, Tool};
 pub use approving::{
-    APPROVE_SIGN_IN_READS, APPROVE_SIGN_IN_UNREAD, APPROVE_UNSIGNED, APPROVE_UNSIGNED_GITLAB,
-    ApproveSignIn, Approving, GITLAB_APPROVE_SCOPE, UNAPPROVING,
+    APPROVE_BOTH, APPROVE_SIGN_IN_READS, APPROVE_SIGN_IN_UNREAD, APPROVE_TOKEN_GITLAB,
+    APPROVE_TOKEN_UNREAD, APPROVE_UNSIGNED, APPROVE_UNSIGNED_GITLAB, ApproveSignIn, ApproveToken,
+    Approving, GITLAB_APPROVE_SCOPE, HandingOver, UNAPPROVING, WARN_NONE, WARN_UNREAD,
 };
 pub use codeowners::{MOST_CODEOWNERS_PATH, MOST_CODEOWNERS_PATHS};
 pub use discovery::Discovery;
@@ -388,6 +389,10 @@ pub struct SourceOptions {
     /// The GitHub App or GitLab application a person signs in through where
     /// `approve = "as-person"`.
     pub approve_sign_in: Option<ApproveSignIn>,
+    /// On GitLab, in place of `approve_sign_in`: each person approves with
+    /// their own fine-grained personal access token holding "Merge
+    /// Request: Approve", handed over once and kept sealed (ADR-0110).
+    pub approve_token: Option<ApproveToken>,
     /// How a merge queue brings a pull request's branch up to date with
     /// its base through the forge: "merge" merges the base in, keeping the
     /// author's commits and signatures; "rebase" rebases the branch. GitLab

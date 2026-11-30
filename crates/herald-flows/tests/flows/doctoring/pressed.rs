@@ -202,3 +202,29 @@ fn a_route_telling_a_press_s_step_in_a_line_its_channel_shows_or_in_none_is_name
         ]
     );
 }
+
+#[test]
+fn a_source_approving_with_stored_tokens_names_how_they_are_handed_over_and_kept() {
+    let stored = loaded(
+        r#"version = 1
+[store]
+kind = "sqlite"
+[sources.lab]
+kind = "gitlab"
+repository = "g/open"
+approve = "as-person"
+approve_token = { key = { secret = "HERALD_APPROVE_KEY" } }
+"#,
+    );
+    let notes: Vec<String> = on(&stored, &server(), &Here::default())
+        .notes
+        .into_iter()
+        .filter(|note| note.starts_with("Approve on the post"))
+        .collect();
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(
+        notes[0].starts_with("Approve on the post of a pull request the source lab reads approves it in the presser's name: each person hands herald their own fine-grained personal access token")
+            && notes[0].contains("sealed under the secret HERALD_APPROVE_KEY"),
+        "{notes:?}"
+    );
+}

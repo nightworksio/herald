@@ -12,11 +12,13 @@ use super::actors::{actor, counted, documented, domain, fingered, inboxed, noted
 use super::apps::{posted, standing};
 use super::discovery::{discovered, nodeinfo, nodeinfo_links};
 use super::feeds::{api, signed};
+use super::handing::handed;
 use super::replies::{Answered, Reply, gone, missing, refusal, text_reply, unmethodical};
 use super::webhooks::{app_hooked, hooked};
 use super::{Inbound, Serving};
 use crate::acting::{Found, Standing};
 use crate::command_endpoints::{INTERACTIONS, MATRIX, commanded};
+use crate::pressing::HAND_OVER;
 
 /// Where the server answers whether it is up.
 pub const HEALTH: &str = "/healthz";
@@ -130,6 +132,9 @@ async fn prefixed<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http, 
         } else {
             unmethodical()
         };
+    }
+    if let Some(rest) = path.strip_prefix(HAND_OVER) {
+        return handed(serving, method, rest, inbound).await;
     }
     match path.strip_prefix(USERS) {
         Some(rest) => users(serving, method, rest, inbound).await,

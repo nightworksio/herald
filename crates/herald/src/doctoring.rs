@@ -11,8 +11,9 @@ use herald_config::{Config, Rotation, Uses};
 use herald_crypto::RingSigner;
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{
-    Announced, EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier, doctor,
-    egress_guarded, handed_over, kept_tokens, keys, online, recalls, shared, trial,
+    Announced, EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier,
+    approve_tokens_doctored, doctor, egress_guarded, handed_over, kept_tokens, keys, online,
+    recalls, shared, trial,
 };
 use herald_ports::{Clock as _, Keyring, Secrets as _, Store};
 use schemars::JsonSchema;
@@ -107,6 +108,7 @@ impl<H: Host> Through<H> for Rotating {
     ) -> Findings {
         let mut findings = handed_over(serving.config, &serving.ports.store.published()).await;
         findings.extend(shared(serving.config, &serving.ports.store.cursors()).await);
+        findings.extend(approve_tokens_doctored(serving).await);
         findings.extend(
             recalls(
                 serving.config,
@@ -260,7 +262,7 @@ pub(crate) fn warning(run: &Running, vars: &BTreeMap<String, String>) -> Option<
     match run {
         Running::Server { .. } => Some(hosting(vars)),
         Running::Lambda => Some(Hosting::Lambda),
-        Running::Followers(_) | Running::Withdraw { .. } => None,
+        Running::Followers(_) | Running::ApproveToken(_) | Running::Withdraw { .. } => None,
         Running::Announce { .. } | Running::Poll { .. } | Running::Housekeep => {
             Some(Hosting::Actions)
         }

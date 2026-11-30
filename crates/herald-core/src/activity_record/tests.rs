@@ -250,6 +250,8 @@ fn every_name_status_matches_is_the_name_the_record_writes() {
         PressAnswer::InHand,
         PressAnswer::Refused,
         PressAnswer::Done,
+        PressAnswer::HandingOver,
+        PressAnswer::Unowned,
     ];
     for answer in answers {
         assert_eq!(serde_json::to_value(answer).unwrap(), json!(answer.name()));

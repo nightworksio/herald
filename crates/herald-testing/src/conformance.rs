@@ -104,6 +104,7 @@ pub async fn store_conformance<S: Store>(store: &S) -> Result<(), Failure> {
         actions::offers(kept, &mut checks).await?;
         actions::snoozes(kept, &mut checks).await?;
         actions::chats(kept, &mut checks).await?;
+        actions::approve_tokens(kept, &mut checks).await?;
         checks.done()?;
     }
     if let Some(kept) = store.activity() {

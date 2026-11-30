@@ -330,6 +330,8 @@ pub(crate) enum Fault {
     ReadsMembersOnce,
     /// Every read of a cursor after the first fails.
     ReadsCursorOnce,
+    /// Every read of a stored Approve token fails.
+    ReadsApproveTokens,
 }
 
 pub(crate) struct Failing {
