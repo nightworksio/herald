@@ -271,7 +271,7 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Act"
@@ -687,19 +687,19 @@
       ]
     },
     "ApproveSignIn": {
-      "description": "The GitHub App a person signs in through to approve as themselves.",
+      "description": "The GitHub App or GitLab application a person signs in through to\napprove as themselves.",
       "type": "object",
       "properties": {
         "client_id": {
-          "description": "The client id of a GitHub App with the device flow and user token\nexpiry turned on, holding `pull_requests: write` and\n`metadata: read` and no other permission, installed on the\nrepository's account; never the App `sign_in` or a `write` names.",
+          "description": "The client id of a GitHub App with the device flow and user token\nexpiry turned on, holding `pull_requests: write` and\n`metadata: read` and no other permission, installed on the\nrepository's account; or of a GitLab application with the device\nflow turned on and the `api` scope alone. Never the one `sign_in`\nor a `write` names.",
           "type": "string"
         },
         "least": {
-          "description": "The least the person must be allowed on the repository: \"write\",\n\"maintain\" or \"admin\"; \"write\" where absent.",
+          "description": "The least the person must be allowed on the repository: \"write\"\n(GitHub's write role, GitLab's Developer role, or above), \"maintain\"\nor \"admin\"; \"write\" where absent.",
           "$ref": "#/$defs/Permission"
         },
         "web": {
-          "description": "The web root the device flow is asked at; where absent, the API's:\n`https://github.com` for `https://api.github.com`, a GHE.com\ntenant's `https://acme.ghe.com` for `https://api.acme.ghe.com`, and\na GitHub Enterprise Server's host for an API ending in `/api/v3`.",
+          "description": "The web root the device flow is asked at; where absent, the API's:\n`https://github.com` for `https://api.github.com`, a GHE.com\ntenant's `https://acme.ghe.com` for `https://api.acme.ghe.com`, and\na GitHub Enterprise Server's or a self-managed GitLab's host for an\nAPI ending in `/api/v3` or `/api/v4`.",
           "type": "string"
         }
       },
@@ -717,7 +717,7 @@
           "const": "page"
         },
         {
-          "description": "Approve approves the pull request as the person who presses it,\nsigned in at GitHub through `approve_sign_in`'s App, with their own\ntoken, for one call.",
+          "description": "Approve approves the pull request as the person who presses it,\nsigned in at the forge through `approve_sign_in`'s App or\napplication, with their own token, for one call.",
           "type": "string",
           "const": "as-person"
         }
@@ -886,7 +886,7 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
               "type": "array",
               "items": {
                 "$ref": "#/$defs/Act"
@@ -1070,7 +1070,7 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
               "type": "array",
               "items": {
                 "$ref": "#/$defs/Act"
@@ -1265,7 +1265,7 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
               "type": "array",
               "items": {
                 "$ref": "#/$defs/Act"
@@ -1437,7 +1437,7 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
               "type": "array",
               "items": {
                 "$ref": "#/$defs/Act"
@@ -1609,7 +1609,7 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
               "type": "array",
               "items": {
                 "$ref": "#/$defs/Act"
@@ -1785,7 +1785,7 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
               "type": "array",
               "items": {
                 "$ref": "#/$defs/Act"
@@ -1965,7 +1965,7 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
               "type": "array",
               "items": {
                 "$ref": "#/$defs/Act"
@@ -2150,7 +2150,7 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
               "type": "array",
               "items": {
                 "$ref": "#/$defs/Act"
@@ -2314,7 +2314,7 @@
           "type": "object",
           "properties": {
             "act": {
-              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+              "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
               "type": "array",
               "items": {
                 "$ref": "#/$defs/Act"
@@ -3565,7 +3565,7 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Act"
@@ -3845,7 +3845,7 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Act"
@@ -4519,7 +4519,7 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Act"
@@ -4680,7 +4680,7 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Act"
@@ -5205,7 +5205,7 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Act"
@@ -5573,7 +5573,7 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Act"
@@ -7911,7 +7911,7 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Act"
@@ -8110,11 +8110,11 @@
               "type": "string"
             },
             "approve": {
-              "description": "How Approve on the post of a pull request acts (ADR-0098 decision\n7): \"page\" opens its review page, and herald writes nothing;\n\"as-person\", on GitHub alone, approves it as the person who presses\nit, signed in through `approve_sign_in`'s App, with their own token\nheld for that one call. \"page\" where absent.",
+              "description": "How Approve on the post of a pull request acts (ADR-0098 decision\n7): \"page\" opens its review page, and herald writes nothing;\n\"as-person\", on GitHub and GitLab, approves it as the person who\npresses it, signed in through `approve_sign_in`'s App or application,\nwith their own token held for that one call. On GitLab that token\nholds the `api` scope, which reaches everything the person may do\nthrough GitLab's API, and herald revokes it at GitLab right after the\ncall (ADR-0109). \"page\" where absent.",
               "$ref": "#/$defs/Approving"
             },
             "approve_sign_in": {
-              "description": "The GitHub App a person signs in through where `approve =\n\"as-person\"`.",
+              "description": "The GitHub App or GitLab application a person signs in through where\n`approve = \"as-person\"`.",
               "$ref": "#/$defs/ApproveSignIn"
             },
             "archived": {
@@ -8475,11 +8475,11 @@
               "type": "string"
             },
             "approve": {
-              "description": "How Approve on the post of a pull request acts (ADR-0098 decision\n7): \"page\" opens its review page, and herald writes nothing;\n\"as-person\", on GitHub alone, approves it as the person who presses\nit, signed in through `approve_sign_in`'s App, with their own token\nheld for that one call. \"page\" where absent.",
+              "description": "How Approve on the post of a pull request acts (ADR-0098 decision\n7): \"page\" opens its review page, and herald writes nothing;\n\"as-person\", on GitHub and GitLab, approves it as the person who\npresses it, signed in through `approve_sign_in`'s App or application,\nwith their own token held for that one call. On GitLab that token\nholds the `api` scope, which reaches everything the person may do\nthrough GitLab's API, and herald revokes it at GitLab right after the\ncall (ADR-0109). \"page\" where absent.",
               "$ref": "#/$defs/Approving"
             },
             "approve_sign_in": {
-              "description": "The GitHub App a person signs in through where `approve =\n\"as-person\"`.",
+              "description": "The GitHub App or GitLab application a person signs in through where\n`approve = \"as-person\"`.",
               "$ref": "#/$defs/ApproveSignIn"
             },
             "archived": {
@@ -8840,11 +8840,11 @@
               "type": "string"
             },
             "approve": {
-              "description": "How Approve on the post of a pull request acts (ADR-0098 decision\n7): \"page\" opens its review page, and herald writes nothing;\n\"as-person\", on GitHub alone, approves it as the person who presses\nit, signed in through `approve_sign_in`'s App, with their own token\nheld for that one call. \"page\" where absent.",
+              "description": "How Approve on the post of a pull request acts (ADR-0098 decision\n7): \"page\" opens its review page, and herald writes nothing;\n\"as-person\", on GitHub and GitLab, approves it as the person who\npresses it, signed in through `approve_sign_in`'s App or application,\nwith their own token held for that one call. On GitLab that token\nholds the `api` scope, which reaches everything the person may do\nthrough GitLab's API, and herald revokes it at GitLab right after the\ncall (ADR-0109). \"page\" where absent.",
               "$ref": "#/$defs/Approving"
             },
             "approve_sign_in": {
-              "description": "The GitHub App a person signs in through where `approve =\n\"as-person\"`.",
+              "description": "The GitHub App or GitLab application a person signs in through where\n`approve = \"as-person\"`.",
               "$ref": "#/$defs/ApproveSignIn"
             },
             "archived": {
@@ -11095,7 +11095,7 @@
       "type": "object",
       "properties": {
         "act": {
-          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub source says `approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
+          "description": "The buttons each post of a pull request carries that act on the\nforge for the person who presses one, none where absent: `review`\nopens the pull request's review page, or approves it in the\npresser's name where its GitHub or GitLab source says\n`approve = \"as-person\"`,\n`rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's\npull request. The destination must take presses and name its\nworkspace, the store must keep records, and each presser must be\nnamed in `[people]`; every press but a review opening the page signs\nin at the forge (ADR-0098).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Act"

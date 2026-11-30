@@ -3,7 +3,8 @@
 //! expiry and its App holding `pull_requests: write` and `metadata: read`
 //! alone, their role and the pull request read right before the step, and
 //! one review approving the post's head made with their own token
-//! (ADR-0098 decision 7).
+//! (ADR-0098 decision 7); on GitLab their token holds the `api` scope alone
+//! and is revoked at GitLab once the step is taken (ADR-0109).
 
 use super::*;
 
@@ -166,7 +167,7 @@ fn a_review_press_approves_nothing_for_its_author_a_moved_head_a_reader_or_an_un
                 approving_token(Some(28_800)),
                 read_now(true, ("h1", "octocat")),
             ],
-            "approval of their own pull request",
+            "approves no pull request in its author",
         ),
         (
             vec![
@@ -216,4 +217,157 @@ fn a_review_press_approves_nothing_for_its_author_a_moved_head_a_reader_or_an_un
         "{}",
         answer.said
     );
+}
+
+const MERGE_REQUEST: &str = "https://gitlab.com/api/v4/projects/g%2Fopen/merge_requests/1";
+const APPROVE: &str = "https://gitlab.com/api/v4/projects/g%2Fopen/merge_requests/1/approve";
+
+fn gitlab_approving() -> Config {
+    let text = config_text("ada")
+        .replace(
+            "kind = \"github\"\nrepository = \"o/open\"",
+            "kind = \"gitlab\"\nrepository = \"g/open\"",
+        )
+        .replace("\"github.com\" = \"ada\"", "\"gitlab.com\" = \"ada\"")
+        .replace(
+            "sign_in = { client_id = \"Iv23liClient\" }\n",
+            "sign_in = { client_id = \"Iv23liClient\" }\napprove = \"as-person\"\napprove_sign_in = { client_id = \"gitlab-approves\" }\n",
+        );
+    load(
+        "herald.toml",
+        &text,
+        &|_| Err("no file".to_owned()),
+        &crate::harness::kinds(),
+    )
+    .unwrap()
+}
+
+/// A Review press on `g/open!1` at `h1` signed in through GitLab, its Done
+/// press answered by `done`; and the script of that Done press.
+fn gitlab_approved_through(done: &[Answers]) -> (Answer, Script, Failing) {
+    use super::super::revoked::DEVICE;
+    let config = gitlab_approving();
+    let reviewing = reviewing();
+    let lab = Offer {
+        target: Target {
+            host: "gitlab.com".to_owned(),
+            repository: "g/open".to_owned(),
+            ..reviewing.target
+        },
+        ..reviewing
+    };
+    let store = held(&lab);
+    let started = scripted(&[vec![(
+        DEVICE,
+        200,
+        json!({ "device_code": "device-value", "user_code": "WDJB-MJHT",
+            "verification_uri": "https://gitlab.com/oauth/device", "expires_in": 900 })
+        .to_string(),
+    )]]);
+    answered(
+        (&config, &store),
+        &started,
+        (&review(Stage::Pressed), NOON),
+        true,
+    );
+    let asked = String::from_utf8(started.bodies()[0].clone()).unwrap();
+    assert_eq!(asked, "client_id=gitlab-approves&scope=api");
+    let script = scripted(done);
+    let answer = answered(
+        (&config, &store),
+        &script,
+        (&review(Stage::Done), NOON),
+        true,
+    );
+    (answer, script, store)
+}
+
+/// The GitLab sign-in's token, holding `scope`, and what reads its login,
+/// `ada`.
+fn gitlab_token(scope: &serde_json::Value) -> Answers {
+    use super::super::revoked::{INFO, SIGNED, USER};
+    vec![
+        (
+            SIGNED,
+            200,
+            json!({ "access_token": "person-value", "expires_in": 7200 }).to_string(),
+        ),
+        (USER, 200, json!({ "username": "ada" }).to_string()),
+        (INFO, 200, json!({ "scope": scope }).to_string()),
+    ]
+}
+
+/// The presser's Developer role on `g/open` and `g/open!1` open at `h1`,
+/// by `author`.
+fn gitlab_read_now(author: &str) -> Answers {
+    vec![
+        (
+            "https://gitlab.com/api/v4/projects/g%2Fopen",
+            200,
+            json!({ "permissions": { "project_access": { "access_level": 30 } } }).to_string(),
+        ),
+        (
+            MERGE_REQUEST,
+            200,
+            json!({ "state": "opened", "sha": "h1", "author": { "username": author } }).to_string(),
+        ),
+    ]
+}
+
+#[test]
+fn a_gitlab_review_press_approves_with_the_person_s_api_token_and_revokes_it_after() {
+    use super::super::revoked::REVOKE;
+    let (answer, script, store) = gitlab_approved_through(&[
+        gitlab_token(&json!(["api"])),
+        gitlab_read_now("author"),
+        vec![
+            (APPROVE, 201, json!({ "approved": true }).to_string()),
+            (REVOKE, 200, json!({}).to_string()),
+        ],
+    ]);
+    assert_eq!(answer.said, "g\\/open#1 is approved in your name.");
+    assert_eq!(answer.trouble, None);
+    assert_eq!(kept(&store).pressed, Some(NOON));
+    let seen = script.seen();
+    assert_eq!(
+        &seen[seen.len() - 2..],
+        [format!("POST {APPROVE}"), format!("POST {REVOKE}")]
+    );
+    let bodies = script.bodies();
+    let body: serde_json::Value = serde_json::from_slice(&bodies[bodies.len() - 2]).unwrap();
+    assert_eq!(body, json!({ "sha": "h1" }));
+    assert_eq!(
+        String::from_utf8(bodies[bodies.len() - 1].clone()).unwrap(),
+        "client_id=gitlab-approves&token=person-value"
+    );
+}
+
+#[test]
+fn a_gitlab_review_press_approves_nothing_for_a_wider_token_or_its_author_and_revokes_the_token() {
+    use super::super::revoked::REVOKE;
+    let revoked = vec![(REVOKE, 200, json!({}).to_string())];
+    for (done, said) in [
+        (
+            vec![gitlab_token(&json!(["api", "sudo"])), revoked.clone()],
+            "not api alone",
+        ),
+        (
+            vec![
+                gitlab_token(&json!(["api"])),
+                gitlab_read_now("ada"),
+                revoked.clone(),
+            ],
+            "approves no pull request in its author",
+        ),
+    ] {
+        let (answer, script, store) = gitlab_approved_through(&done);
+        assert!(answer.said.contains(said), "{said}: {}", answer.said);
+        let seen = script.seen();
+        assert!(
+            !seen.iter().any(|line| line.ends_with("/approve")),
+            "{seen:?}"
+        );
+        assert_eq!(seen.last(), Some(&format!("POST {REVOKE}")));
+        assert_eq!(kept(&store).pressed, None);
+    }
 }

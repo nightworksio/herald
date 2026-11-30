@@ -47,16 +47,16 @@ pub use herald_kinds::Hooked;
 pub use kind::{ForgeSource, ForgejoKind, GitHubKind, GitLabKind};
 pub use milestones::{ci_milestone, of_a_milestone};
 pub use options::{
-    ALERT_ACTIONS, APPROVE_SIGN_IN_READS, APPROVE_SIGN_IN_UNREAD, APPROVE_UNSIGNED, AlertAction,
-    Alerts, ApproveSignIn, Approving, Conclusion, Discovery, EDITS_DEPTH, FEED_PAGE, FEED_PAGES,
-    FORGEJO_QUEUELESS, FORGEJO_RETRIES, FORGEJO_UNWRITTEN, GITHUB_APPS, GITHUB_FAST_FORWARD,
-    GITHUB_SCOPES, GITLAB_SCOPES, GITLAB_UPDATES, GRAPHQL_BATCH, GRAPHQL_BATCH_ALLOWED,
-    ISSUE_ACTIONS, IssueAction, Issues, KEEP_MEMBERS, KEY, MILESTONE_ACTIONS, MOST_CODEOWNERS_PATH,
-    MOST_CODEOWNERS_PATHS, MOST_LISTED, MOST_MEMBERS, MOST_MEMBERS_ALLOWED, MOST_MILESTONES,
-    MOST_MILESTONES_ALLOWED, MemberHooks, Members, MilestoneAction, Milestones, Override,
-    PULL_ACTIONS, PackageVisibility, PullAction, Pulls, RUN_ACTIONS, RUN_FROM, RunAction, RunFrom,
-    Runs, Severity, SignIn, Signals, SourceOptions, TAG_WINDOW, TeamsFrom, Tool, Transport,
-    UNAPPROVING, Values, Write,
+    ALERT_ACTIONS, APPROVE_SIGN_IN_READS, APPROVE_SIGN_IN_UNREAD, APPROVE_UNSIGNED,
+    APPROVE_UNSIGNED_GITLAB, AlertAction, Alerts, ApproveSignIn, Approving, Conclusion, Discovery,
+    EDITS_DEPTH, FEED_PAGE, FEED_PAGES, FORGEJO_QUEUELESS, FORGEJO_RETRIES, FORGEJO_UNWRITTEN,
+    GITHUB_APPS, GITHUB_FAST_FORWARD, GITHUB_SCOPES, GITLAB_APPROVE_SCOPE, GITLAB_SCOPES,
+    GITLAB_UPDATES, GRAPHQL_BATCH, GRAPHQL_BATCH_ALLOWED, ISSUE_ACTIONS, IssueAction, Issues,
+    KEEP_MEMBERS, KEY, MILESTONE_ACTIONS, MOST_CODEOWNERS_PATH, MOST_CODEOWNERS_PATHS, MOST_LISTED,
+    MOST_MEMBERS, MOST_MEMBERS_ALLOWED, MOST_MILESTONES, MOST_MILESTONES_ALLOWED, MemberHooks,
+    Members, MilestoneAction, Milestones, Override, PULL_ACTIONS, PackageVisibility, PullAction,
+    Pulls, RUN_ACTIONS, RUN_FROM, RunAction, RunFrom, Runs, Severity, SignIn, Signals,
+    SourceOptions, TAG_WINDOW, TeamsFrom, Tool, Transport, UNAPPROVING, Values, Write,
 };
 pub use polled::tag_event_of;
 pub use queue::{MOST_OPEN, MOST_PULLS, Opened, PAGE, PER_PULL, Queued, ReadPath, cost};

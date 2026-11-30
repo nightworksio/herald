@@ -3,14 +3,13 @@
 //! role on the repository, the job read right before the call, and the call
 //! re-running that one job, made with the source's write credential alone
 //! (ADR-0068); and the one approval a person signed in through a GitHub
-//! App of its own gives a pull request with their own token (ADR-0098
-//! decision 7).
+//! App or a GitLab application of its own gives a pull request with their
+//! own token (ADR-0098 decision 7, ADR-0109).
 
 use herald_core::media::{FORM, JSON};
 use herald_core::{Address, Permission, Rerun, unreserved};
 use herald_kinds::{
-    Approval, Approver, Credential, Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn,
-    SignsIn, Unpolled,
+    Credential, Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn, SignsIn, Unpolled,
 };
 use herald_ports::{
     Boxed, DynHttp, Erased, Http as _, HttpError, Method, OperatorToken, Request, Response, Secret,
@@ -141,15 +140,20 @@ pub const UNAPPROVING_TOKEN: &str = "approving as the person takes a user token 
 /// named no expiry for their token.
 pub const UNEXPIRING: &str = "GitHub named no expiry for the token, so the App that approves has user token expiry turned off and its token would last until revoked; turn on user token expiry in the App's settings";
 
+/// What a person approving as themselves is told where GitLab's answer
+/// named no expiry for their token.
+pub const UNEXPIRING_GITLAB: &str = "GitLab named no expiry for the token, so it could last until revoked and herald approves nothing with it";
+
 /// What a sign-in's token may do on the forge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Holds {
     /// Read alone: an operator's, or a presser's whose step herald takes
     /// with a credential of its own (ADR-0068, ADR-0098 decision 4).
     Reads,
-    /// Approve a pull request: a GitHub App's user token whose App holds
-    /// `pull_requests: write` and `metadata: read` alone, its answer naming
-    /// an expiry (ADR-0098 decision 7).
+    /// Approve a pull request, its answer naming an expiry: a GitHub App's
+    /// user token whose App holds `pull_requests: write` and
+    /// `metadata: read` alone (ADR-0098 decision 7), or a GitLab token
+    /// holding the `api` scope alone (ADR-0109).
     Approves,
 }
 
@@ -636,6 +640,9 @@ impl ForgeRerunner {
                 ("the scopes of the operator's token", self.parse),
             )
             .await?;
+            if self.holds == Holds::Approves {
+                return Self::approving_scopes(&info.scope).map(|()| user);
+            }
             info.scope
         } else {
             self.github_scopes(api, (token, &user), writer).await?
@@ -738,9 +745,13 @@ impl SignsIn for ForgeRerunner {
             let token = answer.access_token.map(OperatorToken::new);
             let expiring = answer.expires_in.is_some_and(|seconds| seconds > 0);
             Ok(match (token, answer.error.as_deref()) {
-                (Some(_), None) if self.holds == Holds::Approves && !expiring => {
-                    Polled::Ended(UNEXPIRING.to_owned())
-                }
+                (Some(_), None) if self.holds == Holds::Approves && !expiring => Polled::Ended(
+                    match self.forge {
+                        Forge::GitLab => UNEXPIRING_GITLAB,
+                        Forge::GitHub | Forge::Forgejo => UNEXPIRING,
+                    }
+                    .to_owned(),
+                ),
                 (Some(token), None) => Polled::Signed(token),
                 (_, Some("authorization_pending")) => Polled::Pending,
                 (_, Some("slow_down")) => Polled::Slower,
@@ -945,33 +956,7 @@ impl Rerunner for ForgeRerunner {
     }
 }
 
-impl Approver for ForgeRerunner {
-    fn approved<'a>(
-        &'a self,
-        api: &'a dyn DynHttp,
-        token: &'a OperatorToken,
-        approval: Approval<'a>,
-    ) -> Boxed<'a, Result<(), Unpolled>> {
-        Box::pin(async move {
-            let url = format!(
-                "{}/pulls/{}/reviews",
-                self.base(approval.repository)?,
-                approval.number
-            );
-            let body = serde_json::json!({ "event": "APPROVE", "commit_id": approval.head });
-            let request = authorized(
-                self.forge,
-                crate::graphql::sent(Method::Post, &url, &body, self.parse),
-                Some(&Token::Named(token.sent())),
-            );
-            let answer = Erased(api)
-                .send(request)
-                .await
-                .map_err(Unpolled::unreachable)?;
-            crate::limited::checked(self.forge, "the approval", &answer)
-        })
-    }
-}
+mod approving;
 
 #[cfg(test)]
 mod tests;

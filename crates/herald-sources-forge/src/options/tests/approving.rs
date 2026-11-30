@@ -1,12 +1,12 @@
-//! How Approve acts: by the review page, or as the person through an App of
-//! its own.
+//! How Approve acts: by the review page, or as the person through an App or
+//! application of its own.
 
 use herald_core::Permission;
 
 use super::*;
 use crate::options::{
-    APPROVE_SIGN_IN_READS, APPROVE_SIGN_IN_UNREAD, APPROVE_UNSIGNED, ApproveSignIn, Approving,
-    SignIn, UNAPPROVING,
+    APPROVE_SIGN_IN_READS, APPROVE_SIGN_IN_UNREAD, APPROVE_UNSIGNED, APPROVE_UNSIGNED_GITLAB,
+    ApproveSignIn, Approving, GITLAB_APPROVE_SCOPE, SignIn, UNAPPROVING,
 };
 
 fn approve_sign_in(client_id: &str, web: Option<&str>) -> ApproveSignIn {
@@ -33,7 +33,7 @@ fn approving(approve: Option<Approving>, sign_in: Option<ApproveSignIn>) -> Sour
 }
 
 #[test]
-fn approving_as_the_person_is_a_github_source_s_through_an_app_of_its_own() {
+fn approving_as_the_person_is_a_github_or_gitlab_source_s_through_an_app_of_its_own() {
     let as_person = Some(Approving::AsPerson);
     let app = || Some(approve_sign_in("Iv23liApproves", None));
     for forge in [Forge::GitHub, Forge::GitLab, Forge::Forgejo] {
@@ -51,26 +51,29 @@ fn approving_as_the_person_is_a_github_source_s_through_an_app_of_its_own() {
             Err(APPROVE_SIGN_IN_UNREAD.to_owned())
         );
     }
-    for forge in [Forge::GitLab, Forge::Forgejo] {
-        assert_eq!(
-            approving(as_person, None).approve_check(forge),
-            Err(UNAPPROVING.to_owned())
-        );
-        assert_eq!(
-            approving(as_person, app()).approve_check(forge),
-            Err(UNAPPROVING.to_owned())
-        );
-    }
+    assert_eq!(
+        approving(as_person, None).approve_check(Forge::Forgejo),
+        Err(UNAPPROVING.to_owned())
+    );
+    assert_eq!(
+        approving(as_person, app()).approve_check(Forge::Forgejo),
+        Err(UNAPPROVING.to_owned())
+    );
     assert_eq!(
         approving(as_person, None).approve_check(Forge::GitHub),
         Err(APPROVE_UNSIGNED.to_owned())
     );
-    assert_eq!(approving(as_person, app()).check(Forge::GitHub), Ok(()));
     assert_eq!(
-        approving(as_person, Some(approve_sign_in("Iv23liReads", None)))
-            .approve_check(Forge::GitHub),
-        Err(APPROVE_SIGN_IN_READS.to_owned())
+        approving(as_person, None).approve_check(Forge::GitLab),
+        Err(APPROVE_UNSIGNED_GITLAB.to_owned())
     );
+    for forge in [Forge::GitHub, Forge::GitLab] {
+        assert_eq!(approving(as_person, app()).check(forge), Ok(()));
+        assert_eq!(
+            approving(as_person, Some(approve_sign_in("Iv23liReads", None))).approve_check(forge),
+            Err(APPROVE_SIGN_IN_READS.to_owned())
+        );
+    }
     let unread = SourceOptions {
         sign_in: None,
         ..approving(as_person, app())
@@ -110,9 +113,17 @@ fn a_person_approving_signs_in_at_the_api_s_web_root_or_the_one_given() {
     assert_eq!(approving(None, app.clone()).approving(Forge::GitHub), None);
     assert_eq!(approving(as_person, None).approving(Forge::GitHub), None);
     assert_eq!(
-        approving(as_person, app.clone()).approving(Forge::GitLab),
+        approving(as_person, app.clone()).approving(Forge::Forgejo),
         None
     );
+    let gitlab = SourceOptions {
+        api: Some("https://gitlab.example/api/v4".to_owned()),
+        ..approving(as_person, app.clone())
+    };
+    let signing = gitlab.approving(Forge::GitLab).unwrap();
+    assert_eq!(signing.web, "https://gitlab.example");
+    assert_eq!(signing.scopes, vec![GITLAB_APPROVE_SCOPE.to_owned()]);
+    assert_eq!(signing.least, Permission::Write);
     let signing = approving(as_person, app).approving(Forge::GitHub).unwrap();
     assert_eq!(signing.web, "https://github.com");
     assert_eq!(signing.client_id, "Iv23liApproves");

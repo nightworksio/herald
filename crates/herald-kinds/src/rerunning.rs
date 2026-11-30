@@ -229,8 +229,9 @@ pub trait Rerunner: SignsIn {
     ) -> Boxed<'a, Result<Result<Response, HttpError>, Unpolled>>;
 }
 
-/// The one approval a person signed in through a source's approving App
-/// gives a pull request with their own token (ADR-0098 decision 7).
+/// The one approval a person signed in through a source's approving App or
+/// application gives a pull request with their own token (ADR-0098
+/// decision 7, ADR-0109).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Approval<'a> {
     /// The repository's full path.
@@ -242,9 +243,10 @@ pub struct Approval<'a> {
 }
 
 /// What approves a pull request as the person signed in through it: their
-/// token's App holds `pull_requests: write` and `metadata: read` alone, its
-/// answer names an expiry, and the one call is made with that token
-/// (ADR-0098 decision 7).
+/// token's App holds `pull_requests: write` and `metadata: read` alone on
+/// GitHub, the token holds the `api` scope alone on GitLab, its answer
+/// names an expiry, and the one call is made with that token (ADR-0098
+/// decision 7, ADR-0109).
 pub trait Approver: SignsIn {
     /// `approval` given through `api`, which reaches the source's API
     /// alone, with `token`.
@@ -258,6 +260,10 @@ pub trait Approver: SignsIn {
         token: &'a OperatorToken,
         approval: Approval<'a>,
     ) -> Boxed<'a, Result<(), Unpolled>>;
+
+    /// What doctor says of how a person approves through it: where they
+    /// sign in, what their token reaches and how long it lasts.
+    fn noted(&self) -> String;
 }
 
 #[cfg(test)]
