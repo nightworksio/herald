@@ -1,5 +1,6 @@
 use herald_core::merging::{
-    GestureKey, GestureRecord, HandedOff, LeftKey, LeftRecord, Stepped, TakenOut,
+    ChatKey, ChatMarks, GestureKey, GestureRecord, HandedOff, LeftKey, LeftRecord, Stepped,
+    TakenOut,
 };
 use herald_core::{Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey, Snoozed};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
@@ -122,6 +123,25 @@ impl Actions for Failing {
             _ => self.inner.put_snoozed(snoozed, expected).await,
         }
     }
+
+    async fn chat_marks(&self, key: &ChatKey) -> Result<Option<Versioned<ChatMarks>>, StoreError> {
+        if matches!(self.fault, Fault::ReadsActions | Fault::ReadsChats) {
+            return Err(broken());
+        }
+        self.inner.chat_marks(key).await
+    }
+
+    async fn put_chat_marks(
+        &self,
+        marks: &ChatMarks,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self.fault {
+            Fault::WritesActions | Fault::WritesChats => Err(broken()),
+            Fault::ActionsConflict | Fault::ChatsConflict => Ok(Written::Conflict),
+            _ => self.inner.put_chat_marks(marks, expected).await,
+        }
+    }
 }
 
 impl Actions for Refusing {
@@ -173,6 +193,18 @@ impl Actions for Refusing {
     }
 
     async fn put_snoozed(&self, _: &Snoozed, _: Option<Version>) -> Result<Written, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn chat_marks(&self, _: &ChatKey) -> Result<Option<Versioned<ChatMarks>>, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn put_chat_marks(
+        &self,
+        _: &ChatMarks,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
         Err(self.0.clone())
     }
 }

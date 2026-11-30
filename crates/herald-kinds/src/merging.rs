@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use herald_core::merging::{Check, Enter, Message, Method, Update, Updated, Vouches, Write};
+use herald_core::merging::{
+    ChatMark, Check, Enter, Message, Method, Update, Updated, Vouches, Write,
+};
 use herald_core::{Permission, Rerun, Visibility};
 use herald_ports::{Boxed, DynHttp};
 
@@ -42,7 +44,13 @@ pub struct EnterAsked<'a> {
     /// Whether the gesture vouches for the head herald's own update made:
     /// approvals are read where it asks for one.
     pub updated: Updated,
+    /// The chat gestures herald keeps for the repository, by pull request,
+    /// where `enter` is a chat gesture: the marks the forge's would be.
+    pub chat: &'a BTreeMap<u64, Vec<ChatMark>>,
 }
+
+/// No chat gestures: what a queue whose gesture is the forge's reads.
+pub static UNCHATTED: BTreeMap<u64, Vec<ChatMark>> = BTreeMap::new();
 
 /// Why a source takes no merge queue as asked: the queue's key at fault,
 /// and why.

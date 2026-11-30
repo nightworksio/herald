@@ -90,8 +90,11 @@ the forge for the person who presses it (ADR-0098). `review` answers the
 presser alone with a link to the pull request's review page: its changed
 files on GitHub and Forgejo, the merge request on GitLab. herald writes
 nothing to the forge for it. `rerun` puts Re-run on a rule's re-run plan
-that names a job, and `snooze` puts one Snooze button for each length the
-route's `snooze` lists on a rule's nudge.
+that names a job, `snooze` puts one Snooze button for each length the
+route's `snooze` lists on a rule's nudge, and `queue` puts Queue and
+Dequeue on the post of a pull request whose repository has a merge queue
+taking a chat gesture, `enter = { chat = true }` (see
+[queueing a pull request](merging.md#queueing-a-pull-request)).
 
 ```toml
 [[routes]]
@@ -152,6 +155,8 @@ re-run, `write`, as `herald rerun --apply` asks (ADR-0068).
 |--------|------------------|------------------|
 | Re-run | a person holding the source's `sign_in.least`, `write` where absent | re-runs the plan's job once, after every check `herald rerun --apply` makes right before its call |
 | Snooze | the pull request's author, a reviewer it asks for, or a person holding that role | keeps the rule from nudging the pull request until the snooze ends; nothing is written to the forge |
+| Queue | a person holding the lowest `least` of the repository's merge queues taking a chat gesture | records the press as the gesture that queues the pull request at the post's head, refused where its head moved since the post or a press queues it already; each queue holds the presser to its own `least` at each step |
+| Dequeue | the pull request's author, or a person holding that role | records the press as the gesture that takes the pull request out, refused where no press queues it |
 
 A press that signs in is taken by `herald server` and by the serverless and
 `wasi:http` hosts, which read the source's write credential for a re-run

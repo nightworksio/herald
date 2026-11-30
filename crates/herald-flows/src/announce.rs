@@ -170,6 +170,10 @@ pub(crate) struct Run<'a, S, C, G, H> {
     /// The source reading a rule's event's repository, and its kind, where
     /// the event is a rule's (ADR-0098).
     pub(crate) ruled: Option<&'a (SourceName, &'static str)>,
+    /// Whether the event's pull request's repository has a merge queue
+    /// taking a chat gesture, so its post may offer Queue and Dequeue
+    /// (ADR-0098).
+    pub(crate) chatted: bool,
 }
 
 impl<S, C, G, H> Clone for Run<'_, S, C, G, H> {
@@ -185,6 +189,7 @@ impl<S, C, G, H> Clone for Run<'_, S, C, G, H> {
             view: self.view,
             advised: self.advised,
             ruled: self.ruled,
+            chatted: self.chatted,
         }
     }
 }
@@ -881,6 +886,7 @@ pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
         .heard(&connected.heard, (source, event, seen));
     let now = ports.clock.now();
     let ruled = &offers::ruled((config, connected), source, event);
+    let chatted = offers::chatted(config, event, ruled.as_ref());
     let outcomes: Vec<Outcome> =
         stream::iter(taking.iter().map(|&((route, http), event)| async move {
             if !config.places(&route.config, event.kind()) {
@@ -907,6 +913,7 @@ pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
                 view: within.view,
                 advised: within.advised.contains(&route.config.route.id),
                 ruled: ruled.as_ref(),
+                chatted,
             };
             if event.withdrawn() {
                 let released = (event.identity(), Some(event.project()));

@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 
 use crate::harness::{Failing, Fault, NOON, config, healthy, secrets};
 
+mod chatted;
 mod elsewhere;
 mod owned;
 mod served;
@@ -232,6 +233,7 @@ fn key() -> GestureKey {
         repository: "o/r".to_owned(),
         number: 7,
         gesture: 501,
+        made: herald_core::merging::Made::Forge,
     }
 }
 

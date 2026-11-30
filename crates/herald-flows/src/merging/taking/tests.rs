@@ -15,6 +15,7 @@ fn kept(taken: &TakenBack) -> GestureRecord {
             repository: "o/r".to_owned(),
             number: 1,
             gesture: 10,
+            made: herald_core::merging::Made::Forge,
         },
         by: "w".to_owned(),
         at: taken.gestures[0].at,

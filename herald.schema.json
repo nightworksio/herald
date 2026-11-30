@@ -207,6 +207,11 @@
           "const": "snooze"
         },
         {
+          "description": "Queue and Dequeue, on the post of a pull request whose repository has\na merge queue taking a chat gesture.",
+          "type": "string",
+          "const": "queue"
+        },
+        {
           "description": "Review, on a pull request's post.",
           "type": "string",
           "const": "review"
@@ -3906,6 +3911,19 @@
           "additionalProperties": false,
           "required": [
             "comment"
+          ]
+        },
+        {
+          "description": "Where true, a chat user's press of Queue that herald records, made\nby a person the operator names, signed in at the forge (ADR-0098).",
+          "type": "object",
+          "properties": {
+            "chat": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "chat"
           ]
         }
       ]

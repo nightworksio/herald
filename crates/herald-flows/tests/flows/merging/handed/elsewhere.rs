@@ -264,6 +264,7 @@ fn an_update_herald_made_never_carries_the_gesture_to_its_head() {
                 repository: "o/r".to_owned(),
                 number: 7,
                 gesture: 501,
+                made: herald_core::merging::Made::Forge,
             },
             by: "w".to_owned(),
             at: gestured_at(),

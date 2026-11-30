@@ -107,6 +107,16 @@ pub enum Granted {
     Short(String),
 }
 
+/// An open pull request as the forge describes it now: its head, and who
+/// opened it, where the forge names them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenPull {
+    /// Its head commit.
+    pub head: String,
+    /// Its author's login.
+    pub author: Option<String>,
+}
+
 /// A planned job as the forge describes it right before its re-run is
 /// asked.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -179,23 +189,22 @@ pub trait Rerunner: fmt::Debug + Send + Sync {
         token: &'a OperatorToken,
     ) -> Boxed<'a, Result<bool, Unpolled>>;
 
-    /// What the operator holding `token` may do on `repository`, asked
-    /// through `api` with that token.
+    /// Whether the operator holding `token` holds `least` or above on
+    /// `repository`, asked through `api` with that token.
     fn granted<'a>(
         &'a self,
         api: &'a dyn DynHttp,
         token: &'a OperatorToken,
-        repository: &'a str,
+        asked: (&'a str, Permission),
     ) -> Boxed<'a, Result<Granted, Unpolled>>;
 
-    /// The head of the open pull request `number` of `repository`, read
-    /// with the source's read credential; none where it is no longer
-    /// open.
+    /// The open pull request `number` of `repository`, read with the
+    /// source's read credential; none where it is no longer open.
     fn head<'a>(
         &'a self,
         api: &'a dyn DynHttp,
         pull: (&'a str, u64),
-    ) -> Boxed<'a, Result<Option<String>, Unpolled>>;
+    ) -> Boxed<'a, Result<Option<OpenPull>, Unpolled>>;
 
     /// The planned job `rerun` of `repository` and its run, read with the
     /// source's read credential.

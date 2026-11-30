@@ -23,6 +23,7 @@ use jiff::Timestamp;
 use crate::{Connected, Ports, Stop};
 
 mod branch;
+mod chatting;
 mod handing;
 mod left;
 mod owning;
@@ -369,6 +370,7 @@ fn gesture_key(queue: &MergeQueue, entered: &Entered) -> Option<GestureKey> {
         repository: queue.forge.repository.clone(),
         number: entered.number,
         gesture: entered.gesture.id?,
+        made: chatting::made(queue),
     })
 }
 
@@ -575,7 +577,16 @@ async fn read_queues<S: Store, C: Clock, G: Signer, H: Http>(
                 let why = printed.prints_failures().then(|| unminted(stop));
                 (Found::Unread(why), Vec::new(), Cancels::Read(Vec::new()))
             } else {
-                let reader = (reading.reader.as_ref(), http as &dyn DynHttp);
+                let chatting = chatting::Chatting {
+                    inner: reading.reader.as_ref(),
+                    store: flow.2.store.actions(),
+                    key: chatting::chat_key(queue),
+                };
+                let through: &dyn MergeReader = match queue.enter {
+                    herald_core::merging::Enter::Chat(_) => &chatting,
+                    _ => reading.reader.as_ref(),
+                };
+                let reader = (through, http as &dyn DynHttp);
                 let queued = (reading.name.as_str(), queue);
                 queue_read((flow, (handing, by)), reader, queued, printed).await
             };
@@ -847,6 +858,7 @@ const fn asked(queue: &MergeQueue) -> EnterAsked<'_> {
         vouches: queue.vouches,
         skew: queue.skew,
         updated: queue.updated,
+        chat: &herald_kinds::UNCHATTED,
     }
 }
 

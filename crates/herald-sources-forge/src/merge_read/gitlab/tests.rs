@@ -3,8 +3,8 @@ use herald_core::merging::{Check, CheckState, Enter};
 use serde_json::{Value, json};
 
 use super::super::tests::{
-    LABEL, approved_by, approved_within, at, at_second, base, branched, entered, entered_least,
-    entry, ok, pages, proved, refused, stamp,
+    LABEL, approved_by, approved_within, at, at_second, base, branched, chat_mark, entered,
+    entered_chat, entered_least, entry, ok, pages, proved, refused, stamp,
 };
 use super::*;
 use crate::Forge;
@@ -478,4 +478,36 @@ fn a_merge_request_with_more_versions_than_herald_reads_places_no_head_and_binds
     };
     assert_eq!(approved(listed[1..].to_vec()), (true, true));
     assert_eq!(approved(listed), (false, true));
+}
+
+#[test]
+fn a_chat_gesture_s_maker_is_found_by_their_username_and_their_role_read_by_their_id() {
+    let chat = std::collections::BTreeMap::from([(7, vec![chat_mark(70, "Dev", (10, true))])]);
+    let (http, read) = entered_chat(
+        Forge::GitLab,
+        vec![
+            ok(&merge("h2")),
+            ok(&json!([{"id": 9, "username": "other"}, {"id": 2, "username": "dev"}])),
+            ok(&json!({"access_level": 30})),
+            ok(&json!([version("h2", 5)])),
+        ],
+        &chat,
+    );
+    let read = read.unwrap();
+    assert_eq!(read[0].gesture.role, Some(Permission::Write));
+    let urls: Vec<String> = http
+        .requests()
+        .iter()
+        .map(|request| request.url.expose().clone())
+        .collect();
+    assert!(urls[1].ends_with("/users?username=Dev"), "{urls:?}");
+    assert!(urls[2].ends_with("/members/all/2"), "{urls:?}");
+    let (_, unknown) = entered_chat(
+        Forge::GitLab,
+        vec![ok(&merge("h2")), ok(&json!([])), refused(404)],
+        &chat,
+    );
+    assert_eq!(unknown.unwrap(), []);
+    let (_, gone) = entered_chat(Forge::GitLab, vec![ok(&merge("h2")), refused(404)], &chat);
+    assert_eq!(gone.unwrap(), []);
 }

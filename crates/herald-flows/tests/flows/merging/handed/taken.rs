@@ -29,7 +29,7 @@ fn events(marks: &[Value]) -> Response {
     answer(200, &json!(marks))
 }
 
-fn in_queue(total: usize) -> Response {
+pub(super) fn in_queue(total: usize) -> Response {
     answer(
         200,
         &json!({ "data": { "repository": { "mergeQueue": { "entries": {
@@ -38,7 +38,7 @@ fn in_queue(total: usize) -> Response {
     )
 }
 
-fn dequeued() -> Response {
+pub(super) fn dequeued() -> Response {
     answer(
         200,
         &json!({ "data": { "dequeuePullRequest": { "mergeQueueEntry": { "id": "MQE_1" } } } }),
@@ -73,7 +73,7 @@ fn cancel() -> CancelKey {
     }
 }
 
-fn read_with(
+pub(super) fn read_with(
     store: &Failing,
     forge: &Forge,
     (extra, apply, budget): (&str, bool, Budget<'_>),
@@ -99,7 +99,7 @@ fn taken_out(store: &Failing) -> Vec<TakeOut> {
     record(store).unwrap().taken_out
 }
 
-fn dequeues(forge: &Forge) -> usize {
+pub(super) fn dequeues(forge: &Forge) -> usize {
     forge
         .bodies(GRAPHQL)
         .iter()

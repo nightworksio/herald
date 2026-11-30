@@ -9,9 +9,12 @@ use serde::Deserialize;
 
 use crate::{SecretRef, kind_name};
 
+pub use chat::{ChatKey, ChatMark, ChatMarks, MOST_CHAT_MARKS, MOST_CHAT_PULLS};
 pub use left::{LeftKey, LeftRecord};
 pub use owning::{Leaving, Own, Step, StepKind, Stepped, rerun};
-pub use record::{CancelKey, GestureKey, GestureRecord, HandOff, HandedOff, TakeOut, TakenOut};
+pub use record::{
+    CancelKey, GestureKey, GestureRecord, HandOff, HandedOff, Made, TakeOut, TakenOut,
+};
 pub use verdict::{
     Check, CheckState, Heads, Left, Read, Verdict, failing, unvouched, verdict, vouched,
 };
@@ -120,6 +123,9 @@ pub enum Enter {
     /// A comment on the pull request whose whole body, trimmed, is this
     /// command.
     Comment(String),
+    /// Where true, a chat user's press of Queue that herald records, made
+    /// by a person the operator names, signed in at the forge (ADR-0098).
+    Chat(bool),
 }
 
 impl Default for Enter {
@@ -270,6 +276,7 @@ impl Write {
     }
 }
 
+mod chat;
 mod left;
 mod owning;
 mod record;

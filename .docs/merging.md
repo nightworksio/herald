@@ -46,7 +46,7 @@ token, and starts no queue: `herald merge-queue` reads it next.
 | `repository` | the repository, where the source is an owner | the source's own |
 | `branch` | the base branch the queue merges into; one table per branch | required |
 | `runs` | `"forge"`: hand each pull request to the forge's merge queue or merge train; `"herald"`: herald's own serial queue, also where the forge has one | `"forge"` |
-| `enter` | `{ label = "<name>" }`, or `{ comment = "<command>" }`: a comment whose whole body is the command, or the command and a commit's full id | `{ label = "herald:merge" }` |
+| `enter` | `{ label = "<name>" }`, or `{ comment = "<command>" }`: a comment whose whole body is the command, or the command and a commit's full id; or `{ chat = true }`: a press of Queue on herald's post of the pull request (see [buttons that act](pulls.md#buttons-that-act)) | `{ label = "herald:merge" }` |
 | `least` | the least role the person who queues holds: `"write"` (GitHub write, GitLab Developer, Forgejo write, or above), `"maintain"` or `"admin"` | `"write"` |
 | `vouches` | which head a gesture vouches for: `"gesture"`, `"seen"` or `"approved"` (see [which head a gesture vouches for](#which-head-a-gesture-vouches-for)) | `"gesture"` |
 | `skew` | how far apart the forge's stamps of a gesture and of a push may be: a push stamped up to this before a gesture, or before a GitLab approval's note, counts as after it, so the gesture never vouches for a head that push may have brought | `"5s"` |
@@ -85,6 +85,18 @@ since deleted, deleting the comment, or the comment command followed by
 the word `cancel` from the author, a writer or the person who queued it takes it
 out. Pull requests go first in, first out per branch; nothing jumps the
 queue.
+
+With `enter = { chat = true }` the gesture is a press of Queue on
+herald's post of the pull request, by a person signed in at the forge as
+`[people]` names them. herald keeps it in its store with the presser's
+login, the destination and chat id it was pressed from, when, and the
+post's head, which it names as a comment command naming a commit does,
+and reads it as a gesture the presser made on the forge: their role is
+read again before each step. A press of Dequeue, by the author or a
+person holding `least`, takes the pull request out. herald writes no label
+or comment to the forge for either. The store keeps the 20 newest
+presses of each pull request, for the 100 pull requests of a repository
+pressed most lately, twice the 50 one queue's read takes in.
 
 ### Which head a gesture vouches for
 

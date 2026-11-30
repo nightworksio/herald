@@ -1046,6 +1046,13 @@ The merge queues, by name: each a base branch whose pull requests a writer queue
 | `merge_queues.<name>.enter` | table | A comment on the pull request whose whole body, trimmed, is this command. |
 | `merge_queues.<name>.enter.comment` | string |  |
 
+### `merge_queues.<name>.enter`: Where true, a chat user's press of Queue that herald records, made by a person the operator names, signed in at the forge (ADR-0098)
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `merge_queues.<name>.enter` | table | Where true, a chat user's press of Queue that herald records, made by a person the operator names, signed in at the forge (ADR-0098). |
+| `merge_queues.<name>.enter.chat` | boolean |  |
+
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `merge_queues.<name>.least` | [Permission](#permission) | The least role the person who queues holds on the repository: "write" (GitHub write, GitLab Developer, Forgejo write, or above), "maintain" or "admin"; "write" where absent. |
@@ -1175,6 +1182,13 @@ The presets the config adopts, by name: each expanded into the tables it writes,
 |---------|------|--------------|
 | `presets.<name>.enter` | table | A comment on the pull request whose whole body, trimmed, is this command. |
 | `presets.<name>.enter.comment` | string |  |
+
+### `presets.<name>.enter`: Where true, a chat user's press of Queue that herald records, made by a person the operator names, signed in at the forge (ADR-0098)
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `presets.<name>.enter` | table | Where true, a chat user's press of Queue that herald records, made by a person the operator names, signed in at the forge (ADR-0098). |
+| `presets.<name>.enter.chat` | boolean |  |
 
 | Setting | Type | What it sets |
 |---------|------|--------------|

@@ -3,10 +3,11 @@
 //! request, one record per gesture in another, and of the last time each
 //! pull request left herald's own queue, one record per pull request in a
 //! third (ADR-0087), and of each offer a post's button names, one record
-//! per offer in a fourth, and of each snooze a press made, one record per
-//! rule and pull request in a fifth (ADR-0098).
+//! per offer in a fourth, of each snooze a press made, one record per
+//! rule and pull request in a fifth, and of the chat gestures that queue
+//! pull requests, one record per repository in a sixth (ADR-0098).
 
-use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
+use herald_core::merging::{ChatKey, ChatMarks, GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
@@ -83,6 +84,19 @@ impl<R: RecordBackend> Actions for RecordStore<R> {
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
         self.compare_and_set(&paths::snoozed(&snoozed.key), snoozed, expected)
+            .await
+    }
+
+    async fn chat_marks(&self, key: &ChatKey) -> Result<Option<Versioned<ChatMarks>>, StoreError> {
+        self.record(&paths::chat_marks(key)).await
+    }
+
+    async fn put_chat_marks(
+        &self,
+        marks: &ChatMarks,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.compare_and_set(&paths::chat_marks(&marks.key), marks, expected)
             .await
     }
 }

@@ -40,13 +40,13 @@ impl GestureKey {
 }
 
 /// When and why a pull request last left herald's own queue, and the
-/// forge's id of the gesture it left for; never a title, a body or a
+/// id of the gesture it left for; never a title, a body or a
 /// credential.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeftRecord {
     /// The pull request.
     pub key: LeftKey,
-    /// The forge's id of the gesture it left for.
+    /// The id of the gesture it left for.
     pub gesture: u64,
     /// When herald recorded that it left, and why.
     pub left: Left,

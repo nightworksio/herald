@@ -17,7 +17,7 @@ use crate::merging::{MergeQueue, MergeQueueFile};
 const BRANCHLESS: &str = "give the base branch the queue merges into, such as branch = \"main\"";
 
 /// Why a blank gesture is refused.
-const UNENTERED: &str = "a pull request is queued by a label, or a comment whose whole body is a command, that is not blank; such as enter = { label = \"herald:merge\" }";
+const UNENTERED: &str = "a pull request is queued by a label, or a comment whose whole body is a command, that is not blank, or by a chat gesture; such as enter = { label = \"herald:merge\" } or enter = { chat = true }";
 
 /// Why a check named blank is refused.
 const UNNAMED_CHECK: &str = "a check is named as the forge shows it, not blank";
@@ -57,10 +57,12 @@ fn forges(sources: &BTreeMap<SourceName, Source>) -> Vec<&str> {
         .collect()
 }
 
-/// Whether `enter` names a label or a command that is blank.
+/// Whether `enter` names a label or a command that is blank, or turns
+/// the chat gesture off.
 fn blank(enter: &Enter) -> bool {
     match enter {
         Enter::Label(text) | Enter::Comment(text) => text.trim().is_empty(),
+        Enter::Chat(on) => !on,
     }
 }
 

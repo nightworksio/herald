@@ -41,6 +41,11 @@ pub const OFFER_LASTS_MOST: SignedDuration = SignedDuration::from_hours(30 * 24)
 pub enum Verb {
     /// Re-runs the failed job a re-run plan names, once (ADR-0068).
     Rerun,
+    /// Adds the pull request to a merge queue whose gesture is a chat
+    /// gesture (ADR-0087).
+    Queue,
+    /// Takes the pull request out of such a queue.
+    Dequeue,
     /// Snoozes the nudges of the pull request for the offer's length.
     Snooze,
     /// Opens the pull request's review page for the presser.
@@ -49,13 +54,21 @@ pub enum Verb {
 
 impl Verb {
     /// Every verb.
-    pub const ALL: [Self; 3] = [Self::Rerun, Self::Snooze, Self::Review];
+    pub const ALL: [Self; 5] = [
+        Self::Rerun,
+        Self::Queue,
+        Self::Dequeue,
+        Self::Snooze,
+        Self::Review,
+    ];
 
     /// The verb as a button's id writes it.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Rerun => "rerun",
+            Self::Queue => "queue",
+            Self::Dequeue => "dequeue",
             Self::Snooze => "snooze",
             Self::Review => "review",
         }
@@ -66,6 +79,8 @@ impl Verb {
     pub const fn label(self) -> crate::Phrase {
         match self {
             Self::Rerun => crate::Phrase::RerunButton,
+            Self::Queue => crate::Phrase::QueueButton,
+            Self::Dequeue => crate::Phrase::DequeueButton,
             Self::Snooze => crate::Phrase::SnoozeButton,
             Self::Review => crate::Phrase::ReviewButton,
         }
@@ -76,6 +91,8 @@ impl Verb {
     pub const fn will(self) -> crate::Phrase {
         match self {
             Self::Rerun => crate::Phrase::RerunWill,
+            Self::Queue => crate::Phrase::QueueWill,
+            Self::Dequeue => crate::Phrase::DequeueWill,
             Self::Snooze => crate::Phrase::SnoozeWill,
             Self::Review => crate::Phrase::Review,
         }
@@ -86,6 +103,8 @@ impl Verb {
     pub const fn did(self) -> crate::Phrase {
         match self {
             Self::Rerun => crate::Phrase::Reran,
+            Self::Queue => crate::Phrase::Queued,
+            Self::Dequeue => crate::Phrase::Dequeued,
             Self::Snooze => crate::Phrase::Snoozed,
             Self::Review => crate::Phrase::Review,
         }
@@ -115,13 +134,16 @@ pub enum Act {
     Rerun,
     /// A Snooze for each length the route lists, on a nudge's post.
     Snooze,
+    /// Queue and Dequeue, on the post of a pull request whose repository has
+    /// a merge queue taking a chat gesture.
+    Queue,
     /// Review, on a pull request's post.
     Review,
 }
 
 impl Act {
     /// Every act.
-    pub const ALL: [Self; 3] = [Self::Rerun, Self::Snooze, Self::Review];
+    pub const ALL: [Self; 4] = [Self::Rerun, Self::Snooze, Self::Queue, Self::Review];
 
     /// The verbs of the buttons it offers.
     #[must_use]
@@ -129,6 +151,7 @@ impl Act {
         match self {
             Self::Rerun => &[Verb::Rerun],
             Self::Snooze => &[Verb::Snooze],
+            Self::Queue => &[Verb::Queue, Verb::Dequeue],
             Self::Review => &[Verb::Review],
         }
     }
@@ -139,6 +162,7 @@ impl Act {
         match self {
             Self::Rerun => "rerun",
             Self::Snooze => "snooze",
+            Self::Queue => "queue",
             Self::Review => "review",
         }
     }

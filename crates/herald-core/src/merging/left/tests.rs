@@ -14,6 +14,7 @@ fn gestured() -> GestureKey {
         repository: "o/r".to_owned(),
         number: 7,
         gesture: 70,
+        made: crate::merging::Made::Forge,
     }
 }
 

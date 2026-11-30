@@ -19,6 +19,7 @@ use crate::command_answers::{Answer, wording};
 use crate::prepare::Connected;
 use crate::recorded::recorded;
 
+mod queuing;
 mod signing;
 mod steps;
 

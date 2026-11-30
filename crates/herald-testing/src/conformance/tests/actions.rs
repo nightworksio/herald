@@ -1,9 +1,9 @@
-use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
+use herald_core::merging::{ChatKey, ChatMarks, GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey, Snoozed};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
 use super::{Fault, Faulty, refused};
-use crate::conformance::actions::{action, gestured, offered, run, snoozing};
+use crate::conformance::actions::{action, chatting, gestured, offered, run, snoozing};
 
 impl Actions for Faulty {
     async fn action(&self, key: &RunKey) -> Result<Option<Versioned<RerunRecord>>, StoreError> {
@@ -165,6 +165,38 @@ impl Actions for Faulty {
             _ => self.inner.put_snoozed(snoozed, expected).await,
         }
     }
+
+    async fn chat_marks(&self, key: &ChatKey) -> Result<Option<Versioned<ChatMarks>>, StoreError> {
+        self.refuses()?;
+        let asked = match self.fault {
+            Fault::SharesChatsAcrossRepositories => chatting("o/r"),
+            _ => key.clone(),
+        };
+        self.inner.chat_marks(&asked).await
+    }
+
+    async fn put_chat_marks(
+        &self,
+        marks: &ChatMarks,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.refuses()?;
+        let current = self.inner.chat_marks(&marks.key).await?;
+        let version = current.as_ref().map(|current| current.version);
+        match self.fault {
+            Fault::OverwritesAnyChatVersion if expected.is_none() => {
+                self.inner.put_chat_marks(marks, version).await
+            }
+            Fault::OverwritesAStaleChatVersion if expected.is_some() => {
+                self.inner.put_chat_marks(marks, version).await
+            }
+            Fault::KeepsTheFirstChats if expected.is_some() => match current {
+                Some(current) => self.inner.put_chat_marks(&current.value, expected).await,
+                None => self.inner.put_chat_marks(marks, expected).await,
+            },
+            _ => self.inner.put_chat_marks(marks, expected).await,
+        }
+    }
 }
 
 #[test]
@@ -261,6 +293,28 @@ fn a_store_that_breaks_its_promises_on_a_snooze_is_refused() {
         (
             Fault::SharesSnoozesAcrossPulls,
             "the snooze of one pull request was read for another",
+        ),
+    ]);
+}
+
+#[test]
+fn a_store_that_breaks_its_promises_on_chat_gestures_is_refused() {
+    refused(&[
+        (
+            Fault::OverwritesAnyChatVersion,
+            "chat gestures were written as new over those that exist",
+        ),
+        (
+            Fault::OverwritesAStaleChatVersion,
+            "chat gestures were written over a stale version",
+        ),
+        (
+            Fault::KeepsTheFirstChats,
+            "chat gestures did not read back as last written",
+        ),
+        (
+            Fault::SharesChatsAcrossRepositories,
+            "the chat gestures of one repository were read for another",
         ),
     ]);
 }

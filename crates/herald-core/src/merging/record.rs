@@ -21,16 +21,46 @@ pub struct GestureKey {
     pub repository: String,
     /// The pull request's number.
     pub number: u64,
-    /// The forge's id of the label event or comment the gesture is: no two
-    /// gestures share it, so a gesture made again is another record.
+    /// The id of the gesture, which its maker chose: the forge's id of
+    /// the label event or comment, or herald's own of a chat gesture. No
+    /// two gestures one maker keeps share it, so a gesture made again is
+    /// another record.
     pub gesture: u64,
+    /// Who keeps the gesture: the forge, or herald for a chat gesture.
+    #[serde(default, skip_serializing_if = "Made::is_forge")]
+    pub made: Made,
+}
+
+/// Who keeps a gesture, and so chose its id.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Made {
+    /// The forge: a label event or a comment.
+    #[default]
+    Forge,
+    /// herald: a chat gesture (ADR-0098).
+    Chat,
+}
+
+impl Made {
+    /// Whether the forge keeps it.
+    #[must_use]
+    pub const fn is_forge(&self) -> bool {
+        matches!(self, Self::Forge)
+    }
 }
 
 impl fmt::Display for GestureKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let made = match self.made {
+            Made::Forge => "",
+            Made::Chat => "/chat",
+        };
         write!(
             f,
-            "{}/{}/{}/{}",
+            "{}/{}/{}/{}{made}",
             self.api, self.repository, self.number, self.gesture
         )
     }
@@ -256,6 +286,7 @@ mod tests {
                 repository: "o/r".to_owned(),
                 number: 7,
                 gesture: 70,
+                made: Made::Forge,
             },
             by: "w".to_owned(),
             at,
@@ -369,5 +400,28 @@ mod tests {
         distinct.sort_unstable();
         distinct.dedup();
         assert_eq!(distinct.len(), said.len());
+    }
+
+    #[test]
+    fn a_chat_gesture_s_key_names_its_maker_and_a_forge_s_key_does_not() {
+        let forge = record(None);
+        let chat = GestureRecord {
+            key: GestureKey {
+                made: Made::Chat,
+                ..forge.key.clone()
+            },
+            ..forge.clone()
+        };
+        assert_eq!(chat.key.to_string(), "https://api.github.com/o/r/7/70/chat");
+        let forge_written = serde_json::to_string(&forge).unwrap();
+        assert!(!forge_written.contains(r#""made""#), "{forge_written}");
+        let chat_written = serde_json::to_string(&chat).unwrap();
+        assert!(chat_written.contains(r#""made":"chat""#), "{chat_written}");
+        for (written, kept) in [(forge_written, forge), (chat_written, chat)] {
+            assert_eq!(
+                serde_json::from_str::<GestureRecord>(&written).unwrap(),
+                kept
+            );
+        }
     }
 }

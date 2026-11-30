@@ -13,6 +13,7 @@ use herald_flows::{
 use herald_ports::{Actions as _, Response};
 use serde_json::{Value, json};
 
+use super::chatted::{CHAT, chat_mark, chatted, kept_with};
 use super::{
     EVENTS, Forge, GITHUB_API, PERMISSION, PULL, answer, gestured_at, key, label, labeled, paused,
     record, run_config, run_on, the_secrets, writer,
@@ -195,6 +196,38 @@ fn after(forge: Forge, line: &str, (now, before): (Response, usize), then: Respo
 /// How often a run that merges reads `line`, as `forge` was sent it.
 fn reads(forge: &Forge, line: &str) -> usize {
     forge.lines().iter().filter(|sent| *sent == line).count()
+}
+
+#[test]
+fn a_chat_gesture_is_merged_by_herald_s_own_queue_under_herald_s_own_key_with_no_label_read() {
+    let store = healthy();
+    kept_with(&store, &[chat_mark(900, true)]);
+    let forge = github("h7", &[], 0);
+    assert_eq!(
+        applied(CHAT, (&store, &forge), true),
+        [Next::Acted(Acted::Stepped(StepKind::Merge, Stepped::Took))]
+    );
+    assert_eq!(forge.carrying("write-value"), [MERGE]);
+    assert_eq!(forge.bodies(MERGE)[0]["sha"], "h7");
+    assert!(
+        !forge.lines().contains(&EVENTS.to_owned()),
+        "{:?}",
+        forge.lines()
+    );
+    assert_eq!(record(&store), None);
+    let kept = pollster::block_on(store.inner.gesture(&chatted()))
+        .unwrap()
+        .unwrap()
+        .value;
+    assert_eq!(kept.by, "w");
+    assert_eq!(
+        kept.own
+            .steps
+            .iter()
+            .map(|step| (step.kind, step.outcome))
+            .collect::<Vec<_>>(),
+        [(StepKind::Merge, Stepped::Took)]
+    );
 }
 
 #[test]

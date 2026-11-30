@@ -121,4 +121,27 @@ impl Actions for Judging {
     ) -> Result<Written, StoreError> {
         unreachable!("judging a queue writes no snooze")
     }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn chat_marks(
+        &self,
+        _: &herald_core::merging::ChatKey,
+    ) -> Result<Option<Versioned<herald_core::merging::ChatMarks>>, StoreError> {
+        unreachable!("judging a queue whose gesture is the forge's reads no chat gesture")
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn put_chat_marks(
+        &self,
+        _: &herald_core::merging::ChatMarks,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        unreachable!("judging a queue writes no chat gesture")
+    }
 }

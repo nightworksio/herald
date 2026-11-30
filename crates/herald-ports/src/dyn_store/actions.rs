@@ -2,6 +2,7 @@
 //! last leaving of herald's own queue, read and written through an erased
 //! store (ADR-0068, ADR-0087).
 
+use herald_core::merging::{ChatKey, ChatMarks};
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed};
 
@@ -73,6 +74,19 @@ pub trait DynActions: Sync {
     fn put_snoozed_boxed<'a>(
         &'a self,
         snoozed: &'a Snoozed,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>>;
+
+    /// [`Actions::chat_marks`].
+    fn chat_marks_boxed<'a>(
+        &'a self,
+        key: &'a ChatKey,
+    ) -> Boxed<'a, Result<Option<Versioned<ChatMarks>>, StoreError>>;
+
+    /// [`Actions::put_chat_marks`].
+    fn put_chat_marks_boxed<'a>(
+        &'a self,
+        marks: &'a ChatMarks,
         expected: Option<Version>,
     ) -> Boxed<'a, Result<Written, StoreError>>;
 }
@@ -152,6 +166,21 @@ impl<S: Store> DynActions for S {
     ) -> Boxed<'a, Result<Written, StoreError>> {
         Box::pin(async move { self.actions().put_snoozed(snoozed, expected).await })
     }
+
+    fn chat_marks_boxed<'a>(
+        &'a self,
+        key: &'a ChatKey,
+    ) -> Boxed<'a, Result<Option<Versioned<ChatMarks>>, StoreError>> {
+        Box::pin(async move { self.actions().chat_marks(key).await })
+    }
+
+    fn put_chat_marks_boxed<'a>(
+        &'a self,
+        marks: &'a ChatMarks,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>> {
+        Box::pin(async move { self.actions().put_chat_marks(marks, expected).await })
+    }
 }
 
 impl Actions for Erased<'_, dyn DynStore + '_> {
@@ -219,5 +248,17 @@ impl Actions for Erased<'_, dyn DynStore + '_> {
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
         self.0.put_snoozed_boxed(snoozed, expected).await
+    }
+
+    async fn chat_marks(&self, key: &ChatKey) -> Result<Option<Versioned<ChatMarks>>, StoreError> {
+        self.0.chat_marks_boxed(key).await
+    }
+
+    async fn put_chat_marks(
+        &self,
+        marks: &ChatMarks,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.0.put_chat_marks_boxed(marks, expected).await
     }
 }

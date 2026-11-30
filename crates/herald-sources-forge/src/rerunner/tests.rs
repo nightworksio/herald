@@ -330,7 +330,9 @@ fn the_operator_is_named_and_their_role_read_with_their_own_token() {
     let rerunner = github();
     let login = pollster::block_on(rerunner.operator((&http, &http), &token, None)).unwrap();
     assert_eq!(login, "octocat");
-    let granted = |http: &ScriptedHttp| pollster::block_on(rerunner.granted(http, &token, "o/r"));
+    let granted = |http: &ScriptedHttp| {
+        pollster::block_on(rerunner.granted(http, &token, ("o/r", Permission::Write)))
+    };
     assert_eq!(granted(&http).unwrap(), Granted::Enough);
     assert_eq!(
         granted(&http).unwrap(),
@@ -359,7 +361,7 @@ fn the_operator_is_named_and_their_role_read_with_their_own_token() {
     let strict = self::rerunner(Forge::GitHub, &maintain);
     let http = ScriptedHttp::new(vec![ok(&json!({ "permissions": { "push": true } }))]);
     assert_eq!(
-        pollster::block_on(strict.granted(&http, &token, "o/r")).unwrap(),
+        pollster::block_on(strict.granted(&http, &token, ("o/r", Permission::Maintain))).unwrap(),
         Granted::Short("write".to_owned())
     );
 }
@@ -383,7 +385,8 @@ fn a_gitlab_operator_holds_the_higher_of_their_project_and_group_access() {
         pollster::block_on(rerunner.operator((&http, &http), &token, None)).unwrap(),
         "maintainer"
     );
-    let granted = || pollster::block_on(rerunner.granted(&http, &token, "g/p")).unwrap();
+    let granted =
+        || pollster::block_on(rerunner.granted(&http, &token, ("g/p", Permission::Write))).unwrap();
     assert_eq!(granted(), Granted::Enough);
     assert_eq!(granted(), Granted::Short("access level 20".to_owned()));
     assert_eq!(granted(), Granted::Short("access level 0".to_owned()));
@@ -401,7 +404,7 @@ fn a_pull_request_s_head_and_a_job_are_read_with_the_read_credential() {
     let running =
         json!({ "run_id": 7, "head_sha": "abc", "status": "in_progress", "conclusion": null });
     let http = ScriptedHttp::new(vec![
-        ok(&json!({ "state": "open", "head": { "sha": "abc" } })),
+        ok(&json!({ "state": "open", "head": { "sha": "abc" }, "user": { "login": "ada" } })),
         ok(&json!({ "state": "closed", "head": { "sha": "abc" } })),
         ok(&failed),
         ok(&json!({ "run_attempt": 1 })),
@@ -412,7 +415,13 @@ fn a_pull_request_s_head_and_a_job_are_read_with_the_read_credential() {
         ),
     ]);
     let head = || pollster::block_on(rerunner.head(&http, ("o/r", 5))).unwrap();
-    assert_eq!(head().as_deref(), Some("abc"));
+    assert_eq!(
+        head(),
+        Some(herald_kinds::OpenPull {
+            head: "abc".to_owned(),
+            author: Some("ada".to_owned())
+        })
+    );
     assert_eq!(head(), None);
     let planned = job("7", "70");
     let run = || pollster::block_on(rerunner.run(&http, ("o/r", &planned)));
@@ -462,7 +471,7 @@ fn a_gitlab_job_counts_the_retried_jobs_of_its_name_on_every_page_of_its_pipelin
     let found =
         json!({ "name": "test", "status": "failed", "pipeline": { "id": 7, "sha": "abc" } });
     let http = ScriptedHttp::new(vec![
-        ok(&json!({ "state": "opened", "sha": "abc" })),
+        ok(&json!({ "state": "opened", "sha": "abc", "author": { "username": "bo" } })),
         ok(&json!({ "state": "merged", "sha": "abc" })),
         ok(&found),
         listed(1, 99),
@@ -470,7 +479,13 @@ fn a_gitlab_job_counts_the_retried_jobs_of_its_name_on_every_page_of_its_pipelin
         ok(&json!({ "name": "test", "status": "failed", "pipeline": { "id": 6, "sha": "abc" } })),
     ]);
     let head = || pollster::block_on(rerunner.head(&http, ("g/p", 5))).unwrap();
-    assert_eq!(head().as_deref(), Some("abc"));
+    assert_eq!(
+        head(),
+        Some(herald_kinds::OpenPull {
+            head: "abc".to_owned(),
+            author: Some("bo".to_owned())
+        })
+    );
     assert_eq!(head(), None);
     let planned = job("7", "70");
     let run = pollster::block_on(rerunner.run(&http, ("g/p", &planned))).unwrap();
@@ -614,7 +629,6 @@ fn a_rerunner_with_no_sign_in_asks_nothing_and_a_forge_naming_no_login_is_refuse
     };
     assert!(pollster::block_on(unsigned.polled(&http, &device)).is_err());
     let token = OperatorToken::new("operator-value");
-    assert!(pollster::block_on(unsigned.granted(&http, &token, "o/r")).is_err());
     assert!(pollster::block_on(unsigned.revoked(&http, &token)).is_ok());
     assert_eq!(http.requests().len(), 0);
     assert_eq!(unsigned.signing().unwrap_err(), herald_kinds::UNSIGNED);
@@ -643,7 +657,7 @@ fn a_github_role_is_read_from_its_highest_flag_and_a_job_is_failed_only_once_com
         ok(&attempt),
     ]);
     assert_eq!(
-        pollster::block_on(strict.granted(&http, &token, "o/r")).unwrap(),
+        pollster::block_on(strict.granted(&http, &token, ("o/r", Permission::Maintain))).unwrap(),
         Granted::Enough
     );
     let planned = job("7", "70");
@@ -954,23 +968,6 @@ fn an_app_s_user_token_is_refused_where_its_app_holds_more_than_read_or_is_named
 }
 
 #[test]
-fn a_page_is_on_the_web_root_only_over_https_at_its_own_origin() {
-    assert!(on_web(
-        "https://github.com/login/device",
-        "https://github.com"
-    ));
-    assert!(!on_web(
-        "http://ghes.example/login/device",
-        "http://ghes.example"
-    ));
-    assert!(!on_web("not a page", "not a root"));
-    assert!(!on_web(
-        "https://evil.example/login/device",
-        "https://github.com"
-    ));
-}
-
-#[test]
 fn a_gitlab_job_counts_only_the_retried_jobs_of_its_own_name() {
     let found =
         json!({ "name": "test", "status": "failed", "pipeline": { "id": 7, "sha": "abc" } });
@@ -992,3 +989,5 @@ fn an_app_s_user_token_reaching_an_installation_naming_an_empty_app_is_refused_u
 }
 
 mod limits;
+
+mod pages;

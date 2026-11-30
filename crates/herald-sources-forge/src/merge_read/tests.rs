@@ -64,6 +64,44 @@ pub(super) fn entered(
     entered_least(forge, answers, (enter, Permission::Write, Vouches::Gesture))
 }
 
+/// The entries `answers` give a queue whose gesture is a chat gesture,
+/// herald keeping `chat`, and the requests it made.
+pub(super) fn entered_chat(
+    forge: Forge,
+    answers: Vec<Response>,
+    chat: &std::collections::BTreeMap<u64, Vec<herald_core::merging::ChatMark>>,
+) -> (ScriptedHttp, Result<Vec<Entered>, Unpolled>) {
+    let http = ScriptedHttp::new(answers);
+    let asked = EnterAsked {
+        enter: &Enter::Chat(true),
+        least: Permission::Write,
+        vouches: Vouches::Gesture,
+        skew: SKEW,
+        updated: herald_core::merging::Updated::Signed,
+        chat,
+    };
+    let read = pollster::block_on(reader(forge).entered(&http, "main", asked));
+    (http, read)
+}
+
+/// A chat gesture by `by` at `minute`, queuing where `into`, vouching for
+/// `h2`.
+pub(super) fn chat_mark(
+    id: u64,
+    by: &str,
+    (minute, into): (u32, bool),
+) -> herald_core::merging::ChatMark {
+    herald_core::merging::ChatMark {
+        id,
+        into,
+        by: by.to_owned(),
+        at: at(minute),
+        head: Some("h2".to_owned()),
+        destination: "team".to_owned(),
+        user: "U1".to_owned(),
+    }
+}
+
 pub(super) fn entered_least(
     forge: Forge,
     answers: Vec<Response>,
@@ -77,6 +115,7 @@ pub(super) fn entered_least(
         vouches,
         skew: SKEW,
         updated: herald_core::merging::Updated::Signed,
+        chat: &herald_kinds::UNCHATTED,
     };
     pollster::block_on(reader.entered(&http, "main", asked))
 }
@@ -462,6 +501,7 @@ fn one(
         vouches: Vouches::Gesture,
         skew: SKEW,
         updated: herald_core::merging::Updated::Signed,
+        chat: &herald_kinds::UNCHATTED,
     };
     let entry = pollster::block_on(reader(forge).entry(&http, ("main", 7), asked));
     (http, entry)

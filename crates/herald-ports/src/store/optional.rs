@@ -3,6 +3,7 @@
 //! does not.
 
 use crate::{Actions, Activity, Decisions, Pulls, Recalls};
+use herald_core::merging::{ChatKey, ChatMarks};
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{
     AdvisedReports, BaseKey, CodeownersKey, Decided, KeptBase, KeptCodeowners, KeptPull, PullKey,
@@ -627,6 +628,24 @@ impl<T: Actions> Actions for Option<&T> {
         match self {
             Some(kept) => kept.put_snoozed(snoozed, expected).await,
             None => Unkept.put_snoozed(snoozed, expected).await,
+        }
+    }
+
+    async fn chat_marks(&self, key: &ChatKey) -> Result<Option<Versioned<ChatMarks>>, StoreError> {
+        match self {
+            Some(kept) => kept.chat_marks(key).await,
+            None => Unkept.chat_marks(key).await,
+        }
+    }
+
+    async fn put_chat_marks(
+        &self,
+        marks: &ChatMarks,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self {
+            Some(kept) => kept.put_chat_marks(marks, expected).await,
+            None => Unkept.put_chat_marks(marks, expected).await,
         }
     }
 }

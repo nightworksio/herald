@@ -618,12 +618,12 @@ fn a_snooze_press_by_one_who_neither_wrote_nor_reviews_nor_writes_is_refused() {
     assert_eq!(kept(&store).pressed, None);
 }
 
-/// `config` with a Slack route taking the rule `flaky`'s events, offering
-/// every button.
-fn routed(login: &str) -> Config {
+/// `config` and `extra` with a Slack route taking the rule `flaky`'s
+/// events, offering the buttons `act` names.
+fn routed(act: &str, extra: &str) -> Config {
     let text = format!(
-        "{}\n[[routes]]\nid = \"plans\"\nsources = [\"flaky\"]\ndestination = \"team\"\ntemplate = \"t\"\nchannel = \"{CHANNEL}\"\nprivate = true\nact = [\"rerun\", \"snooze\", \"review\"]\n[templates.t]\ntitle = \"{{{{ event.title }}}}\"\nbody = \"{{{{ event.body }}}}\"\n",
-        config_text(login)
+        "{}{extra}\n[[routes]]\nid = \"plans\"\nsources = [\"flaky\"]\ndestination = \"team\"\ntemplate = \"t\"\nchannel = \"{CHANNEL}\"\nprivate = true\nact = {act}\n[templates.t]\ntitle = \"{{{{ event.title }}}}\"\nbody = \"{{{{ event.body }}}}\"\n",
+        config_text("octocat")
     );
     load(
         "herald.toml",
@@ -664,10 +664,9 @@ fn ruled(kind: herald_core::Kind, extra: &[(&str, herald_core::Attribute)]) -> h
     .seen_as(herald_core::Visibility::Private)
 }
 
-/// The labels of the buttons that act on the one post `event` made, and
-/// the offer of the first.
-fn buttons(event: &herald_core::Event) -> (Vec<String>, Offer) {
-    let config = routed("octocat");
+/// The labels of the buttons that act on the one post `event` made under
+/// `config`, and the offer of the first.
+fn buttons(config: &Config, event: &herald_core::Event) -> (Vec<String>, Offer) {
     let store = healthy();
     let script = Script::answering(&[
         (
@@ -682,7 +681,7 @@ fn buttons(event: &herald_core::Event) -> (Vec<String>, Offer) {
         ),
     ]);
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
         recorded: None,
@@ -692,7 +691,7 @@ fn buttons(event: &herald_core::Event) -> (Vec<String>, Offer) {
         budget: Budget::UNBOUNDED,
     };
     pollster::block_on(herald_flows::announce(
-        &config,
+        config,
         &connected,
         &ports,
         &SourceName::new("flaky"),
@@ -735,7 +734,8 @@ fn a_rule_s_plan_offers_re_run_and_its_nudge_a_snooze_for_each_length_through_th
             ),
         ],
     );
-    let (labels, offer) = buttons(&plan);
+    let every = routed(r#"["rerun", "snooze", "review"]"#, "");
+    let (labels, offer) = buttons(&every, &plan);
     assert_eq!(labels, ["Re-run", "Review"]);
     assert_eq!(
         (
@@ -763,7 +763,7 @@ fn a_rule_s_plan_offers_re_run_and_its_nudge_a_snooze_for_each_length_through_th
             ("reason", text("no run")),
         ],
     );
-    assert_eq!(buttons(&runless).0, ["Review"]);
+    assert_eq!(buttons(&every, &runless).0, ["Review"]);
     let nudge = ruled(
         Kind::NUDGE,
         &[
@@ -775,7 +775,7 @@ fn a_rule_s_plan_offers_re_run_and_its_nudge_a_snooze_for_each_length_through_th
             ("bot", Attribute::Flag(false)),
         ],
     );
-    let (labels, offer) = buttons(&nudge);
+    let (labels, offer) = buttons(&every, &nudge);
     assert_eq!(labels, ["Snooze a day", "Snooze a week", "Review"]);
     assert_eq!(
         (offer.verb, offer.snoozes),
@@ -868,3 +868,4 @@ fn a_reviewer_the_pull_request_asks_snoozes_its_nudges_without_the_writer_role()
 
 mod failing;
 mod kept;
+mod queued;

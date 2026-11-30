@@ -4,7 +4,7 @@
 //! App's token is minted only after all of them (ADR-0068).
 
 use herald_core::{Reran, Rerun, RerunRecord, RunKey};
-use herald_kinds::{Granted, RunNow};
+use herald_kinds::{Granted, OpenPull, RunNow};
 use herald_ports::{
     Actions, Clock, DynHttp, Http, HttpError, OperatorToken, Response, Signer, Store, Version,
     Written,
@@ -136,7 +136,11 @@ async fn checked<H: Http>(
     (planned, rerun): (&Planned, &Rerun),
 ) -> Result<RunNow, String> {
     let repository = planned.repository.as_str();
-    match signed.rerunner.granted(api, token, repository).await {
+    match signed
+        .rerunner
+        .granted(api, token, (repository, signed.least))
+        .await
+    {
         Ok(Granted::Enough) => {}
         Ok(Granted::Short(held)) => {
             return Err(format!(
@@ -157,8 +161,8 @@ async fn checked<H: Http>(
         .head(api, (repository, planned.number))
         .await
     {
-        Ok(Some(head)) if head == planned.head => {}
-        Ok(Some(head)) => {
+        Ok(Some(open)) if open.head == planned.head => {}
+        Ok(Some(OpenPull { head, .. })) => {
             return Err(format!(
                 "the pull request's head moved to {head} since the plan; list the plan again"
             ));

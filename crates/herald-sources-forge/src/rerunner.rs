@@ -5,8 +5,10 @@
 //! (ADR-0068).
 
 use herald_core::media::{FORM, JSON};
-use herald_core::{Address, Rerun, unreserved};
-use herald_kinds::{Credential, Device, Granted, Polled, Rerunner, RunNow, SignIn, Unpolled};
+use herald_core::{Address, Permission, Rerun, unreserved};
+use herald_kinds::{
+    Credential, Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn, Unpolled,
+};
 use herald_ports::{
     Boxed, DynHttp, Erased, Http as _, HttpError, Method, OperatorToken, Request, Response, Secret,
     SecretText,
@@ -196,6 +198,13 @@ struct GitlabProject {
 struct GithubPull {
     state: String,
     head: GithubHead,
+    #[serde(default)]
+    user: Option<GithubUser>,
+}
+
+#[derive(Deserialize)]
+struct GithubUser {
+    login: String,
 }
 
 #[derive(Deserialize)]
@@ -207,6 +216,13 @@ struct GithubHead {
 struct GitlabMerge {
     state: String,
     sha: Option<String>,
+    #[serde(default)]
+    author: Option<GitlabAuthor>,
+}
+
+#[derive(Deserialize)]
+struct GitlabAuthor {
+    username: String,
 }
 
 #[derive(Deserialize)]
@@ -726,10 +742,9 @@ impl Rerunner for ForgeRerunner {
         &'a self,
         api: &'a dyn DynHttp,
         token: &'a OperatorToken,
-        repository: &'a str,
+        (repository, least): (&'a str, Permission),
     ) -> Boxed<'a, Result<Granted, Unpolled>> {
         Box::pin(async move {
-            let least = self.sign_in()?.least;
             let request = self.operators(self.base(repository)?, token);
             let what = ("the operator's role on the repository", self.parse);
             if self.forge == Forge::GitLab {
@@ -766,7 +781,7 @@ impl Rerunner for ForgeRerunner {
         &'a self,
         api: &'a dyn DynHttp,
         (repository, number): (&'a str, u64),
-    ) -> Boxed<'a, Result<Option<String>, Unpolled>> {
+    ) -> Boxed<'a, Result<Option<OpenPull>, Unpolled>> {
         Box::pin(async move {
             let base = self.base(repository)?;
             let what = ("a pull request's head", self.parse);
@@ -778,7 +793,13 @@ impl Rerunner for ForgeRerunner {
                     what,
                 )
                 .await?;
-                merge.sha.filter(|_| merge.state == "opened")
+                merge
+                    .sha
+                    .filter(|_| merge.state == "opened")
+                    .map(|head| OpenPull {
+                        head,
+                        author: merge.author.map(|author| author.username),
+                    })
             } else {
                 let url = format!("{base}/pulls/{number}");
                 let pull: GithubPull = succeeded(
@@ -787,7 +808,10 @@ impl Rerunner for ForgeRerunner {
                     what,
                 )
                 .await?;
-                (pull.state == "open").then_some(pull.head.sha)
+                (pull.state == "open").then(|| OpenPull {
+                    head: pull.head.sha,
+                    author: pull.user.map(|user| user.login),
+                })
             })
         })
     }
