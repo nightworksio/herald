@@ -540,3 +540,35 @@ fn a_route_signs_in_where_one_of_its_buttons_does() {
     assert!(acting(vec![Act::Rerun, Act::Review]).signs_in());
     assert!(!acting(Vec::new()).signs_in());
 }
+
+#[test]
+fn an_offer_named_by_its_post_is_the_same_for_the_same_post_verb_and_length_alone() {
+    let team = DestinationName::new("team");
+    let day = Some(SignedDuration::from_hours(24));
+    let id = OfferId::of_post((&team, "!r:x", "$p"), Verb::Snooze, day);
+    assert_eq!(
+        id,
+        OfferId::of_post((&team, "!r:x", "$p"), Verb::Snooze, day)
+    );
+    assert_eq!(OfferId::parse(id.as_str()), Some(id.clone()));
+    let others = [
+        OfferId::of_post(
+            (&DestinationName::new("ops"), "!r:x", "$p"),
+            Verb::Snooze,
+            day,
+        ),
+        OfferId::of_post((&team, "!s:x", "$p"), Verb::Snooze, day),
+        OfferId::of_post((&team, "!r:x", "$q"), Verb::Snooze, day),
+        OfferId::of_post(
+            (&team, "!r:x", "$p"),
+            Verb::Snooze,
+            Some(SignedDuration::from_hours(168)),
+        ),
+        OfferId::of_post((&team, "!r:x", "$p"), Verb::Queue, None),
+        OfferId::of_post((&team, "!r:x", "$p"), Verb::Dequeue, None),
+        OfferId::of_post((&team, "!r:x$", "p"), Verb::Snooze, day),
+    ];
+    for other in &others {
+        assert_ne!(other, &id);
+    }
+}
