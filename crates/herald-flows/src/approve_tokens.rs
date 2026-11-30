@@ -447,9 +447,7 @@ mod tests {
         ] {
             assert_eq!(
                 shaped(&given).map(|token| token.expose().to_owned()),
-                Err(UNSHAPED.to_owned()),
-                "{} characters",
-                given.len()
+                Err(UNSHAPED.to_owned())
             );
         }
     }
