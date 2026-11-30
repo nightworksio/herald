@@ -54,15 +54,15 @@ impl Made {
 
 impl fmt::Display for GestureKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let made = match self.made {
+            Made::Forge => "",
+            Made::Chat => "/chat",
+        };
         write!(
             f,
-            "{}/{}/{}/{}",
+            "{}/{}/{}/{}{made}",
             self.api, self.repository, self.number, self.gesture
-        )?;
-        match self.made {
-            Made::Forge => Ok(()),
-            Made::Chat => f.write_str("/chat"),
-        }
+        )
     }
 }
 
@@ -400,5 +400,28 @@ mod tests {
         distinct.sort_unstable();
         distinct.dedup();
         assert_eq!(distinct.len(), said.len());
+    }
+
+    #[test]
+    fn a_chat_gesture_s_key_names_its_maker_and_a_forge_s_key_does_not() {
+        let forge = record(None);
+        let chat = GestureRecord {
+            key: GestureKey {
+                made: Made::Chat,
+                ..forge.key.clone()
+            },
+            ..forge.clone()
+        };
+        assert_eq!(chat.key.to_string(), "https://api.github.com/o/r/7/70/chat");
+        let forge_written = serde_json::to_string(&forge).unwrap();
+        assert!(!forge_written.contains(r#""made""#), "{forge_written}");
+        let chat_written = serde_json::to_string(&chat).unwrap();
+        assert!(chat_written.contains(r#""made":"chat""#), "{chat_written}");
+        for (written, kept) in [(forge_written, forge), (chat_written, chat)] {
+            assert_eq!(
+                serde_json::from_str::<GestureRecord>(&written).unwrap(),
+                kept
+            );
+        }
     }
 }

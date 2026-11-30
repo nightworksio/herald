@@ -209,6 +209,20 @@ fn a_queue_press_below_the_queue_s_role_on_a_moved_head_or_with_no_chat_queue_re
 }
 
 #[test]
+fn a_queue_press_on_a_pull_request_no_longer_open_records_nothing() {
+    let config = queued_config("octocat", true);
+    let store = held(&queuing(Verb::Queue));
+    let mut closed = read_as(&maintainer(), ("h1", "author"));
+    closed[1].2 = json!({ "state": "closed", "head": { "sha": "h1" } }).to_string();
+    let answer = pressed_through(&config, &store, Verb::Queue, closed);
+    assert_eq!(
+        answer.said,
+        "Nothing was done: the pull request is no longer open."
+    );
+    assert_eq!(marks(&store), None);
+}
+
+#[test]
 fn a_dequeue_press_is_the_author_s_or_a_role_holder_s_and_needs_a_chat_gesture_standing() {
     let config = queued_config("octocat", true);
     let store = held(&queuing(Verb::Dequeue));

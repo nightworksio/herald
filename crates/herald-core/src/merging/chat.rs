@@ -86,20 +86,17 @@ impl ChatMarks {
         marks.push(mark);
         let over = marks.len().saturating_sub(MOST_CHAT_MARKS);
         marks.drain(..over);
-        while self.pulls.len() > MOST_CHAT_PULLS
-            && let Some(oldest) = self.oldest_but(number)
-        {
-            self.pulls.remove(&oldest);
-        }
-    }
-
-    /// The pull request other than `number` marked longest ago.
-    fn oldest_but(&self, number: u64) -> Option<u64> {
-        self.pulls
+        let mut others: Vec<(Option<Timestamp>, u64)> = self
+            .pulls
             .iter()
             .filter(|(kept, _)| **kept != number)
-            .min_by_key(|(kept, marks)| (marks.last().map(|mark| mark.at), **kept))
-            .map(|(kept, _)| *kept)
+            .map(|(kept, marks)| (marks.last().map(|mark| mark.at), *kept))
+            .collect();
+        others.sort_unstable();
+        let over = self.pulls.len().saturating_sub(MOST_CHAT_PULLS);
+        for (_, oldest) in others.into_iter().take(over) {
+            self.pulls.remove(&oldest);
+        }
     }
 
     /// Whether the newest mark on the pull request `number` queues it.
@@ -165,8 +162,14 @@ mod tests {
         assert_eq!(kept.pulls.len(), MOST_CHAT_PULLS);
         assert!(!kept.pulls.contains_key(&7));
         kept.mark(1, mark(1, true, 0));
-        assert_eq!(kept.pulls.len(), MOST_CHAT_PULLS);
+        assert_eq!(kept.pulls.len(), 2 * MOST_ENTERED);
         assert!(kept.pulls.contains_key(&1));
         assert!(!kept.pulls.contains_key(&100));
+        kept.mark(1, mark(2, false, 5000));
+        kept.mark(50, mark(3, true, 6000));
+        assert_eq!(kept.pulls.len(), 2 * MOST_ENTERED);
+        assert!(kept.pulls.contains_key(&1));
+        assert!(kept.pulls.contains_key(&50));
+        assert!(!kept.pulls.contains_key(&101));
     }
 }

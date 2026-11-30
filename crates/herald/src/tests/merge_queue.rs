@@ -125,6 +125,46 @@ fn a_dry_run_reads_each_entry_from_the_forge_and_says_what_comes_next() {
 }
 
 #[test]
+fn a_queue_taking_chat_gestures_reads_its_entries_from_the_chat_gestures_herald_keeps() {
+    use herald_core::merging::{ChatKey, ChatMark, ChatMarks};
+    use herald_ports::{Actions as _, Store as _};
+    let chat = QUEUE.replace("runs = ", "enter = { chat = true }\nruns = ");
+    let setup = setup(&format!("{CONFIG}{chat}"));
+    let world = World::default();
+    answered(&world, false);
+    let mut marks = ChatMarks::new(ChatKey {
+        api: "https://api.github.com".to_owned(),
+        repository: "cli/cli".to_owned(),
+    });
+    marks.mark(
+        1,
+        ChatMark {
+            id: 9,
+            into: true,
+            by: "writer".to_owned(),
+            at: "2026-01-01T00:30:00Z".parse().unwrap(),
+            head: Some("h1".to_owned()),
+            destination: "discord".to_owned(),
+            user: "U1".to_owned(),
+        },
+    );
+    let store = kept(&world);
+    pollster::block_on(store.actions().unwrap().put_chat_marks(&marks, None)).unwrap();
+    let read = herald(&setup, &world, &["merge-queue", "app"]);
+    assert_eq!(
+        (read.code, read.out.lines().last(), read.err.as_str()),
+        (
+            DONE,
+            Some(
+                "  #1 https://github.com/cli/cli/pull/1 queued by writer (write) at 2026-01-01T00:30:00Z, head h1: next, it is merged with its head as the expected head"
+            ),
+            ""
+        )
+    );
+    assert!(!read.out.contains("#2"), "{}", read.out);
+}
+
+#[test]
 fn a_private_repository_s_queue_is_counted_and_a_failed_read_says_why_only_when_private() {
     let setup = setup(&format!("{CONFIG}{QUEUE}"));
     let world = World::default();
