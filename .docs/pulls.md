@@ -90,7 +90,7 @@ the forge for the person who presses it (ADR-0098). `review` answers the
 presser alone with a link to the pull request's review page: its changed
 files on GitHub and Forgejo, the merge request on GitLab. herald writes
 nothing to the forge for it, unless its GitHub or GitLab source approves
-as the person (below). `rerun` puts Re-run on a rule's re-run plan
+as the person, or its GitLab source as herald (below). `rerun` puts Re-run on a rule's re-run plan
 that names a job, `snooze` puts one Snooze button for each length the
 route's `snooze` lists on a rule's nudge, and `queue` puts Queue and
 Dequeue on the post of a pull request whose repository has a merge queue
@@ -196,6 +196,7 @@ re-run, `write`, as `herald rerun --apply` asks (ADR-0068).
 | Queue | a person holding the lowest `least` of the repository's merge queues taking a chat gesture | records the press as the gesture that queues the pull request at the post's head, refused where its head moved since the post or a press queues it already; each queue holds the presser to its own `least` at each step |
 | Dequeue | the pull request's author, or a person holding that role | records the press as the gesture that takes the pull request out, refused where no press queues it |
 | Review, approving as the person | a person holding `approve_sign_in.least`, `write` where absent, who did not open the pull request | approves the pull request at the post's head with the presser's own token, refused where its head moved since the post |
+| Review, approving as herald | a person holding `approve_bot.least`, `maintain` where absent, who did not open the merge request, add a commit to it under their GitLab name, or approve it | approves the merge request at the post's head as herald's bot, after a Confirm press, refused where its head moved since the post |
 
 A press that signs in is taken by `herald server` and by the serverless and
 `wasi:http` hosts, which read the source's write credential for a re-run
@@ -290,9 +291,49 @@ approve = "as-person"
 approve_token = { key = { secret = "HERALD_APPROVE_KEY" }, expiry = true }
 ```
 
+A GitLab source that sets no `approve` approves as herald (ADR-0111):
+Review approves the merge request as the bot account whose token
+`approve_bot.token` names, a project or group access token or a bot user's
+token with the `api` scope, of an account holding the Developer role or
+above on the project. The press is answered with what will happen and a
+Confirm button; the Confirm press reads, with the source's read
+credential, the merge request, the presser's role and the bot's role, and
+refuses, making no call, where the merge request is not open, its head is
+not the post's, the presser opened it, the presser holds less than
+`approve_bot.least` (`maintain` where absent), a commit of the merge
+request names the presser's GitLab name as its author or committer (where
+`approve_bot.committers`, true where absent; a merge request of 100
+commits or more is refused too), the bot holds less than the
+Developer role, the presser approved it already in their own name, or the
+bot approved it already. It then approves at the post's head with the
+bot's token and refuses where GitLab's answer does not name the bot among
+the approvers; the activity record names the person each approval was made
+for. With no `approve_bot`,
+Review is refused naming the fix, and doctor reports a mistake for each
+such source a route offers Review on; `approve = "page"` opens the merge
+request's page instead. Whether GitLab counts a bot's approval towards a
+project's approval rules is not known until tried: check it on one merge
+request and decide whether the bot should count. Where it counts, each
+press adds one approval for its person; a person who approves in their own
+name after the bot approved for them adds a second, which herald cannot
+stop. Commits name people by name and email, not by account, so a commit
+under another name is not caught, and herald does not read whether the
+presser is an eligible approver under the project's approval rules. The source's `write` credential is not used
+for approving: it re-runs alone (ADR-0068).
+
+```toml
+[sources.lab]
+kind = "gitlab"
+repository = "acme/lab"
+approve_bot = { token = { secret = "HERALD_GITLAB_BOT" } }
+```
+
 | Key | What it chooses | Where absent |
 |-----|-----------------|--------------|
-| `approve` | `page`, Review opens the review page; `as-person`, Review approves in the presser's name | `page` |
+| `approve` | `page`, Review opens the review page; `as-person`, Review approves in the presser's name; `as-herald`, on GitLab, Review approves as herald's bot | `as-herald` on GitLab, `page` elsewhere |
+| `approve_bot.token` | the secret holding the bot's token herald approves with on GitLab; never `token` or `write` | none; Review is refused without it where Approve acts as herald |
+| `approve_bot.committers` | whether a press is refused where a commit names the presser's GitLab name as its author or committer | `true` |
+| `approve_bot.least` | the least role a presser holds: `write` (GitLab's Developer), `maintain` or `admin` | `maintain` |
 | `approve_sign_in.client_id` | the GitHub App or GitLab application the presser signs in through to approve; never the one `sign_in` or a `write` names | none; required with `as-person` |
 | `approve_sign_in.web` | the web root its device flow is asked at, for GitHub Enterprise Server, GHE.com or a self-managed GitLab | the API's web root |
 | `approve_sign_in.least` | the least role a presser holds: `write` (GitLab's Developer), `maintain` or `admin` | `write` |

@@ -46,7 +46,7 @@ fn tokened_text(approve_token: &str, served: bool) -> String {
     text
 }
 
-fn loaded(text: &str) -> Config {
+pub(super) fn loaded(text: &str) -> Config {
     load(
         "herald.toml",
         text,
@@ -87,7 +87,7 @@ fn user_is(id: u64, username: &str) -> (&'static str, u16, String) {
     )
 }
 
-fn opened_at(sha: &str) -> (&'static str, u16, String) {
+pub(super) fn opened_at(sha: &str) -> (&'static str, u16, String) {
     (
         MERGE_REQUEST,
         200,
@@ -96,10 +96,13 @@ fn opened_at(sha: &str) -> (&'static str, u16, String) {
 }
 
 fn keyed() -> FakeSecrets {
-    secrets().with(KEY, "approve-key").with("BAD", "unsealing")
+    secrets()
+        .with(KEY, "approve-key")
+        .with("BAD", "unsealing")
+        .with("HERALD_BOT", "bot-value")
 }
 
-fn review_offer() -> Offer {
+pub(super) fn review_offer() -> Offer {
     let offered = offer(Confirm::SignIn);
     Offer {
         verb: Verb::Review,
@@ -113,7 +116,7 @@ fn review_offer() -> Offer {
     }
 }
 
-fn review(stage: Stage) -> Pressed {
+pub(super) fn review(stage: Stage) -> Pressed {
     let mut pressed = pressed(stage);
     pressed.button.verb = Verb::Review;
     pressed
@@ -189,7 +192,7 @@ type Served<'a> =
 
 /// What `act` makes of herald's server under `config` over `store`,
 /// reaching `script`, at `at`, taking presses where `takes`.
-fn serving_with<T>(
+pub(super) fn serving_with<T>(
     (config, store): (&Config, &Failing),
     script: &Script,
     (at, takes): (Timestamp, bool),
@@ -304,7 +307,7 @@ fn answered_with(config: &Config, store: &Failing, script: &Script, stage: Stage
 
 /// Whether the last press `store`'s activity record keeps was answered
 /// `answer`.
-fn answered_as(store: &Failing, answer: PressAnswer) -> bool {
+pub(super) fn answered_as(store: &Failing, answer: PressAnswer) -> bool {
     let mut days = pollster::block_on(herald_ports::Activity::activity_days(&store.inner)).unwrap();
     let last = days.pop().unwrap().entries.pop().unwrap().did;
     matches!(last, herald_core::Happening::Press { answer: kept, .. } if kept == answer)

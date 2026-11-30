@@ -2,10 +2,11 @@
 //! review page, or as the person who presses it, signed in through a GitHub
 //! App of its own (ADR-0098 decision 7) or a GitLab application of its own
 //! with the `api` scope (ADR-0109), or with their own stored GitLab Approve
-//! token (ADR-0110).
+//! token (ADR-0110), or as herald with the source's bot token for a press
+//! by a person whose identity and role allow it (ADR-0111).
 
 use herald_core::{Duration, Permission, SecretRef, web_url};
-use herald_kinds::{HandOver, SignIn as Signing, TokenApproving, WARN};
+use herald_kinds::{BotApproving, HandOver, SignIn as Signing, TokenApproving, WARN};
 
 use super::SourceOptions;
 use super::write::{client_id, web_of};
@@ -45,6 +46,16 @@ pub const WARN_UNREAD: &str =
 /// Why `approve_token.warn` is refused where it is no length.
 pub const WARN_NONE: &str = "approve_token.warn is no length; give one such as \"14d\"";
 
+/// Why `approve = "as-herald"` is refused on GitHub and Forgejo.
+pub const AS_HERALD_GITLAB: &str = "approve = \"as-herald\" is a GitLab source's; on GitHub give \"as-person\" or \"page\", and on Forgejo Approve is the review page";
+
+/// Why `approve_bot` is refused on GitHub and Forgejo.
+pub const APPROVE_BOT_GITLAB: &str =
+    "approve_bot is a GitLab source's; on GitHub and Forgejo drop it";
+
+/// Why `approve_bot` is refused where Approve does not act as herald.
+pub const APPROVE_BOT_UNREAD: &str = "approve_bot is read only where Approve acts as herald, approve = \"as-herald\", a GitLab source's default; drop approve, or drop approve_bot";
+
 /// Why `approve_sign_in` is refused where Approve opens the review page.
 pub const APPROVE_SIGN_IN_UNREAD: &str =
     "approve_sign_in is read only where approve = \"as-person\"; set that, or drop approve_sign_in";
@@ -54,16 +65,40 @@ pub const APPROVE_SIGN_IN_UNREAD: &str =
 pub const APPROVE_SIGN_IN_READS: &str = "approve_sign_in.client_id is sign_in's, an application that only reads; give the App or application that approves a client id of its own";
 
 /// How Approve on the post of a pull request acts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum Approving {
     /// Approve opens the pull request's review page; herald writes nothing.
-    #[default]
     Page,
     /// Approve approves the pull request as the person who presses it,
     /// signed in at the forge through `approve_sign_in`'s App or
     /// application, with their own token, for one call.
     AsPerson,
+    /// On GitLab, Approve approves the merge request as herald, with
+    /// `approve_bot`'s token, for a press by a person whose verified chat
+    /// identity and role on the project allow it.
+    AsHerald,
+}
+
+/// The bot GitLab account herald approves as (ADR-0111).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ApproveBot {
+    /// The bot's token: a project or group access token, or a bot user's
+    /// personal access token, with the `api` scope, of an account holding
+    /// the Developer role or above on the project. Never the source's
+    /// `token` or `write`.
+    pub token: SecretRef,
+    /// The least the presser must be allowed on the project: "write"
+    /// (GitLab's Developer role), "maintain" (Maintainer) or "admin";
+    /// "maintain" where absent, a default pending the owner.
+    pub least: Option<Permission>,
+    /// Whether a press is refused where a commit of the merge request names
+    /// the presser's GitLab name as its author or committer; true where
+    /// absent, a default pending the owner. Commits name people by
+    /// name and email alone, not by account, so a commit under another
+    /// name is not caught.
+    pub committers: Option<bool>,
 }
 
 /// The GitHub App or GitLab application a person signs in through to
@@ -137,6 +172,17 @@ impl SourceOptions {
     /// GitHub and GitLab and through an App or application of its own,
     /// whose client id and web root can be asked.
     pub(super) fn approve_check(&self, forge: Forge) -> Result<(), String> {
+        if forge != Forge::GitLab {
+            if self.approve == Some(Approving::AsHerald) {
+                return Err(AS_HERALD_GITLAB.to_owned());
+            }
+            if self.approve_bot.is_some() {
+                return Err(APPROVE_BOT_GITLAB.to_owned());
+            }
+        }
+        if self.approve_bot.is_some() && self.approves(forge) != Approving::AsHerald {
+            return Err(APPROVE_BOT_UNREAD.to_owned());
+        }
         let as_person = self.approve == Some(Approving::AsPerson);
         if let Some(token) = &self.approve_token {
             return Self::approve_token_check(
@@ -224,6 +270,33 @@ impl SourceOptions {
             expiry: token.expiry.unwrap_or_default(),
             whose: token.whose.unwrap_or(true),
             warn: token.warn.map_or(WARN, |Duration(warn)| warn),
+        })
+    }
+
+    /// How Approve acts on `forge`: as `approve` says, and where it says
+    /// nothing as herald on GitLab and by the review page elsewhere.
+    #[must_use]
+    pub fn approves(&self, forge: Forge) -> Approving {
+        self.approve.unwrap_or(match forge {
+            Forge::GitLab => Approving::AsHerald,
+            Forge::GitHub | Forge::Forgejo => Approving::Page,
+        })
+    }
+
+    /// How the source approves as herald on `forge`: on GitLab alone, where
+    /// Approve acts as herald, with `approve_bot`'s token where it is given.
+    #[must_use]
+    pub fn bot_approving(&self, forge: Forge) -> Option<BotApproving> {
+        if forge != Forge::GitLab || self.approves(forge) != Approving::AsHerald {
+            return None;
+        }
+        let bot = self.approve_bot.as_ref();
+        Some(BotApproving {
+            token: bot.map(|bot| bot.token.clone()),
+            least: bot
+                .and_then(|bot| bot.least)
+                .unwrap_or(Permission::Maintain),
+            committers: bot.and_then(|bot| bot.committers).unwrap_or(true),
         })
     }
 

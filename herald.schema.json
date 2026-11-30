@@ -686,6 +686,28 @@
         }
       ]
     },
+    "ApproveBot": {
+      "description": "The bot GitLab account herald approves as (ADR-0111).",
+      "type": "object",
+      "properties": {
+        "committers": {
+          "description": "Whether a press is refused where a commit of the merge request names\nthe presser's GitLab name as its author or committer; true where\nabsent, a default pending the owner. Commits name people by\nname and email alone, not by account, so a commit under another\nname is not caught.",
+          "type": "boolean"
+        },
+        "least": {
+          "description": "The least the presser must be allowed on the project: \"write\"\n(GitLab's Developer role), \"maintain\" (Maintainer) or \"admin\";\n\"maintain\" where absent, a default pending the owner.",
+          "$ref": "#/$defs/Permission"
+        },
+        "token": {
+          "description": "The bot's token: a project or group access token, or a bot user's\npersonal access token, with the `api` scope, of an account holding\nthe Developer role or above on the project. Never the source's\n`token` or `write`.",
+          "$ref": "#/$defs/SecretRef"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "token"
+      ]
+    },
     "ApproveSignIn": {
       "description": "The GitHub App or GitLab application a person signs in through to\napprove as themselves.",
       "type": "object",
@@ -750,6 +772,11 @@
           "description": "Approve approves the pull request as the person who presses it,\nsigned in at the forge through `approve_sign_in`'s App or\napplication, with their own token, for one call.",
           "type": "string",
           "const": "as-person"
+        },
+        {
+          "description": "On GitLab, Approve approves the merge request as herald, with\n`approve_bot`'s token, for a press by a person whose verified chat\nidentity and role on the project allow it.",
+          "type": "string",
+          "const": "as-herald"
         }
       ]
     },
@@ -8155,8 +8182,12 @@
               "type": "string"
             },
             "approve": {
-              "description": "How Approve on the post of a pull request acts (ADR-0098 decision\n7): \"page\" opens its review page, and herald writes nothing;\n\"as-person\", on GitHub and GitLab, approves it as the person who\npresses it, signed in through `approve_sign_in`'s App or application,\nwith their own token held for that one call. On GitLab that token\nholds the `api` scope, which reaches everything the person may do\nthrough GitLab's API, and herald revokes it at GitLab right after the\ncall (ADR-0109). \"page\" where absent.",
+              "description": "How Approve on the post of a pull request acts (ADR-0098 decision\n7): \"page\" opens its review page, and herald writes nothing;\n\"as-person\", on GitHub and GitLab, approves it as the person who\npresses it, signed in through `approve_sign_in`'s App or application,\nwith their own token held for that one call. On GitLab that token\nholds the `api` scope, which reaches everything the person may do\nthrough GitLab's API, and herald revokes it at GitLab right after the\ncall (ADR-0109). \"as-herald\", on GitLab, approves it as herald with\n`approve_bot`'s token, for a press by a person whose verified chat\nidentity and role on the project allow it; with no `approve_bot`,\nReview is refused, naming the fix (ADR-0111). \"as-herald\" on GitLab\nand \"page\" elsewhere where absent.",
               "$ref": "#/$defs/Approving"
+            },
+            "approve_bot": {
+              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111).",
+              "$ref": "#/$defs/ApproveBot"
             },
             "approve_sign_in": {
               "description": "The GitHub App or GitLab application a person signs in through where\n`approve = \"as-person\"`.",
@@ -8524,8 +8555,12 @@
               "type": "string"
             },
             "approve": {
-              "description": "How Approve on the post of a pull request acts (ADR-0098 decision\n7): \"page\" opens its review page, and herald writes nothing;\n\"as-person\", on GitHub and GitLab, approves it as the person who\npresses it, signed in through `approve_sign_in`'s App or application,\nwith their own token held for that one call. On GitLab that token\nholds the `api` scope, which reaches everything the person may do\nthrough GitLab's API, and herald revokes it at GitLab right after the\ncall (ADR-0109). \"page\" where absent.",
+              "description": "How Approve on the post of a pull request acts (ADR-0098 decision\n7): \"page\" opens its review page, and herald writes nothing;\n\"as-person\", on GitHub and GitLab, approves it as the person who\npresses it, signed in through `approve_sign_in`'s App or application,\nwith their own token held for that one call. On GitLab that token\nholds the `api` scope, which reaches everything the person may do\nthrough GitLab's API, and herald revokes it at GitLab right after the\ncall (ADR-0109). \"as-herald\", on GitLab, approves it as herald with\n`approve_bot`'s token, for a press by a person whose verified chat\nidentity and role on the project allow it; with no `approve_bot`,\nReview is refused, naming the fix (ADR-0111). \"as-herald\" on GitLab\nand \"page\" elsewhere where absent.",
               "$ref": "#/$defs/Approving"
+            },
+            "approve_bot": {
+              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111).",
+              "$ref": "#/$defs/ApproveBot"
             },
             "approve_sign_in": {
               "description": "The GitHub App or GitLab application a person signs in through where\n`approve = \"as-person\"`.",
@@ -8893,8 +8928,12 @@
               "type": "string"
             },
             "approve": {
-              "description": "How Approve on the post of a pull request acts (ADR-0098 decision\n7): \"page\" opens its review page, and herald writes nothing;\n\"as-person\", on GitHub and GitLab, approves it as the person who\npresses it, signed in through `approve_sign_in`'s App or application,\nwith their own token held for that one call. On GitLab that token\nholds the `api` scope, which reaches everything the person may do\nthrough GitLab's API, and herald revokes it at GitLab right after the\ncall (ADR-0109). \"page\" where absent.",
+              "description": "How Approve on the post of a pull request acts (ADR-0098 decision\n7): \"page\" opens its review page, and herald writes nothing;\n\"as-person\", on GitHub and GitLab, approves it as the person who\npresses it, signed in through `approve_sign_in`'s App or application,\nwith their own token held for that one call. On GitLab that token\nholds the `api` scope, which reaches everything the person may do\nthrough GitLab's API, and herald revokes it at GitLab right after the\ncall (ADR-0109). \"as-herald\", on GitLab, approves it as herald with\n`approve_bot`'s token, for a press by a person whose verified chat\nidentity and role on the project allow it; with no `approve_bot`,\nReview is refused, naming the fix (ADR-0111). \"as-herald\" on GitLab\nand \"page\" elsewhere where absent.",
               "$ref": "#/$defs/Approving"
+            },
+            "approve_bot": {
+              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111).",
+              "$ref": "#/$defs/ApproveBot"
             },
             "approve_sign_in": {
               "description": "The GitHub App or GitLab application a person signs in through where\n`approve = \"as-person\"`.",

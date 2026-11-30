@@ -1,6 +1,6 @@
 # ADR-0109: A GitLab source approves as the person by an api sign-in revoked after the one call, or by a stored Approve token
 
-**Status:** Accepted; supersedes in part [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md) decision 7, whose GitLab modes it settles; decisions 3 and 4 extended by [ADR-0110](0110-a-person-s-gitlab-approve-token-is-handed-over-on-a-one-time-page-bound-to-their-press-sealed-under-the-source-s-approve-key-and-used-for-their-confirmed-press-alone.md), which builds the stored-token mode
+**Status:** Accepted; supersedes in part [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md) decision 7, whose GitLab modes it settles; decisions 3 and 4 extended by [ADR-0110](0110-a-person-s-gitlab-approve-token-is-handed-over-on-a-one-time-page-bound-to-their-press-sealed-under-the-source-s-approve-key-and-used-for-their-confirmed-press-alone.md), which builds the stored-token mode; decision 1 superseded in part by [ADR-0111](0111-a-gitlab-source-approves-as-herald-s-bot-by-default-for-a-confirmed-press-by-a-person-holding-the-role.md), under which a GitLab source that sets no `approve` approves as herald's bot
 **Date:** 2026-11-30
 
 ## Context

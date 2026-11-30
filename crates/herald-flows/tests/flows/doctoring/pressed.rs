@@ -228,3 +228,74 @@ approve_token = { key = { secret = "HERALD_APPROVE_KEY" } }
         "{notes:?}"
     );
 }
+
+/// `acting`'s source `gate` read from GitLab, its Approve as `approve`
+/// says.
+fn on_gitlab(approve: &str) -> Config {
+    let text = r#"version = 1
+[store]
+kind = "sqlite"
+[sources.gate]
+kind = "gitlab"
+repository = "acme/widget"
+APPROVE
+[sources.quiet]
+kind = "gitlab"
+repository = "acme/quiet"
+[destinations.posted]
+kind = "slack"
+token = { secret = "HERALD_SLACK_TOKEN" }
+team = "T0123456789"
+[destinations.posted.interactions]
+signing = { secret = "HERALD_SLACK_SIGNING" }
+[[routes]]
+id = "posted"
+sources = ["gate"]
+destination = "posted"
+channel = "C0123456789"
+template = "herald:pull-request"
+act = ["review"]
+[[routes]]
+id = "plain"
+sources = ["quiet"]
+destination = "posted"
+channel = "C0123456789"
+template = "herald:pull-request"
+"#;
+    loaded(&text.replace("APPROVE", approve))
+}
+
+#[test]
+fn a_gitlab_source_approving_as_herald_names_its_bot_or_is_a_mistake_where_review_is_offered_with_none()
+ {
+    let found = |approve: &str| {
+        let findings = on(&on_gitlab(approve), &server(), &Here::default());
+        let notes: Vec<String> = findings
+            .notes
+            .into_iter()
+            .filter(|note| note.starts_with("Approve on the post"))
+            .collect();
+        let mistakes: Vec<String> = findings
+            .mistakes
+            .into_iter()
+            .filter(|mistake| mistake.contains("approve_bot"))
+            .collect();
+        (notes, mistakes)
+    };
+    let (notes, mistakes) = found("");
+    assert_eq!(notes.len(), 0);
+    assert_eq!(mistakes.len(), 1, "{mistakes:?}");
+    assert!(
+        mistakes[0].starts_with("The source gate: Approve acts as herald")
+            && mistakes[0].contains("approve = \"page\""),
+        "{mistakes:?}"
+    );
+    let (notes, mistakes) = found("approve_bot = { token = { secret = \"HERALD_BOT\" } }");
+    assert!(mistakes.is_empty(), "{mistakes:?}");
+    assert_eq!(notes.len(), 1);
+    assert!(
+        notes[0].starts_with("Approve on the post of a pull request the source gate reads approves it as herald: herald approves as the bot whose token is the secret HERALD_BOT")
+            && notes[0].contains("not known until tried")
+    );
+    assert_eq!(found("approve = \"page\""), (Vec::new(), Vec::new()));
+}

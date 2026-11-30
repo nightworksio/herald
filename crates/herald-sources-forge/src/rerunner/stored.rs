@@ -24,10 +24,21 @@ pub struct StoredApprover {
     pub approving: TokenApproving,
 }
 
+/// GitLab's approval state of a merge request.
 #[derive(Deserialize)]
-struct Approved {
+pub(super) struct Approved {
     #[serde(default)]
     approved_by: Vec<ApprovedBy>,
+}
+
+impl Approved {
+    /// The usernames of everyone it names as having approved.
+    pub(super) fn usernames(self) -> Vec<String> {
+        self.approved_by
+            .into_iter()
+            .map(|by| by.user.username)
+            .collect()
+    }
 }
 
 #[derive(Deserialize)]
@@ -68,24 +79,7 @@ impl TokenApprover for StoredApprover {
         token: &'a Secret,
         approval: Approval<'a>,
     ) -> Boxed<'a, Result<Vec<String>, Unpolled>> {
-        Box::pin(async move {
-            let reads = &self.reads;
-            let base = reads.base(approval.repository)?;
-            let url = format!("{base}/merge_requests/{}/approve", approval.number);
-            let body = serde_json::json!({ "sha": approval.head });
-            let request = crate::forge::authorized(
-                reads.forge,
-                crate::graphql::sent(Method::Post, &url, &body, reads.parse),
-                Some(&Token::Named(token.clone())),
-            );
-            let approved: Approved =
-                succeeded((reads.forge, api), request, ("the approval", reads.parse)).await?;
-            Ok(approved
-                .approved_by
-                .into_iter()
-                .map(|by| by.user.username)
-                .collect())
-        })
+        Box::pin(self.reads.approved_with(api, token, approval))
     }
 
     fn lifetime<'a>(
@@ -116,18 +110,7 @@ impl TokenApprover for StoredApprover {
         api: &'a dyn DynHttp,
         token: &'a Secret,
     ) -> Boxed<'a, Result<(u64, String), Unpolled>> {
-        Box::pin(async move {
-            let reads = &self.reads;
-            let url = format!("{}/user", reads.api);
-            let request = reads.request(Method::Get, url, Some(&Token::Named(token.clone())));
-            let user: TokenUser = succeeded(
-                (reads.forge, api),
-                request,
-                ("the token's user", reads.parse),
-            )
-            .await?;
-            Ok((user.id, user.username))
-        })
+        Box::pin(self.reads.user_of(api, token))
     }
 
     fn username<'a>(
@@ -150,9 +133,7 @@ impl TokenApprover for StoredApprover {
     }
 
     fn host(&self) -> String {
-        herald_core::Address::parse(&self.reads.api)
-            .map(|address| address.host().to_owned())
-            .unwrap_or_default()
+        self.reads.host()
     }
 
     fn noted(&self) -> String {
@@ -181,6 +162,58 @@ impl TokenApprover for StoredApprover {
             "each person hands herald their own fine-grained personal access token holding \"Merge Request: Approve\" on the projects they choose, {handed}; it is kept sealed under the secret {}, used only for a Review press the operator maps to them and confirmed, and deleted by herald approve-token delete or revoked at GitLab. {whose} {ends}",
             self.approving.key.secret
         )
+    }
+}
+
+impl ForgeRerunner {
+    /// `approval` given through `api` with `token`, on GitLab: the
+    /// usernames the answer names as having approved.
+    ///
+    /// # Errors
+    ///
+    /// Where GitLab could not be asked, or refused the approval.
+    pub(super) async fn approved_with(
+        &self,
+        api: &dyn DynHttp,
+        token: &Secret,
+        approval: Approval<'_>,
+    ) -> Result<Vec<String>, Unpolled> {
+        let base = self.base(approval.repository)?;
+        let url = format!("{base}/merge_requests/{}/approve", approval.number);
+        let body = serde_json::json!({ "sha": approval.head });
+        let request = crate::forge::authorized(
+            self.forge,
+            crate::graphql::sent(Method::Post, &url, &body, self.parse),
+            Some(&Token::Named(token.clone())),
+        );
+        let approved: Approved =
+            succeeded((self.forge, api), request, ("the approval", self.parse)).await?;
+        Ok(approved.usernames())
+    }
+
+    /// The id and username of the GitLab user `token` is of, read through
+    /// `api` with it.
+    ///
+    /// # Errors
+    ///
+    /// Where GitLab could not be asked, or refused.
+    pub(super) async fn user_of(
+        &self,
+        api: &dyn DynHttp,
+        token: &Secret,
+    ) -> Result<(u64, String), Unpolled> {
+        let url = format!("{}/user", self.api);
+        let request = self.request(Method::Get, url, Some(&Token::Named(token.clone())));
+        let user: TokenUser =
+            succeeded((self.forge, api), request, ("the token's user", self.parse)).await?;
+        Ok((user.id, user.username))
+    }
+
+    /// The host its API is on, as `[people]` names a forge.
+    pub(super) fn host(&self) -> String {
+        herald_core::Address::parse(&self.api)
+            .map(|address| address.host().to_owned())
+            .unwrap_or_default()
     }
 }
 
