@@ -132,11 +132,21 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
             .now()
             .checked_add(acts.lasts)
             .unwrap_or(Timestamp::MAX);
+        let destination = &self.route.config.route.destination;
         for offered in &acts.offered {
+            let id = if self.route.by_post {
+                OfferId::of_post(
+                    (destination, channel, message),
+                    offered.verb,
+                    offered.snoozes,
+                )
+            } else {
+                offered.id.clone()
+            };
             let offer = Offer {
-                id: offered.id.clone(),
+                id,
                 verb: offered.verb,
-                destination: self.route.config.route.destination.clone(),
+                destination: destination.clone(),
                 workspace: workspace.clone(),
                 channel: channel.to_owned(),
                 message: message.to_owned(),

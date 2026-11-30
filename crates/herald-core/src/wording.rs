@@ -142,6 +142,12 @@ pub enum Phrase {
     Queued,
     /// What a press of Dequeue did to `repository`#`number`.
     Dequeued,
+    /// How a post's buttons are pressed where its platform carries none:
+    /// by a reply to the post giving one of `commands`.
+    ActCommands,
+    /// How an answer's button `label` is pressed where its platform
+    /// carries none: by a reply to the answer giving `command`.
+    ReplyButton,
 }
 
 impl Phrase {
@@ -234,6 +240,8 @@ impl Phrase {
             Self::Dequeued => {
                 "{{ repository }}#{{ number }} is dequeued: the merge queue takes it out at its next read."
             }
+            Self::ActCommands => "To act on it, reply to this post with {{ commands }}.",
+            Self::ReplyButton => "To press {{ label }}, reply to this message with {{ command }}.",
         }
     }
 
@@ -297,11 +305,13 @@ impl Phrase {
             Self::Snoozed => "snoozed",
             Self::Queued => "queued",
             Self::Dequeued => "dequeued",
+            Self::ActCommands => "act_commands",
+            Self::ReplyButton => "reply_button",
         }
     }
 
     /// Every phrase.
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 58] = [
         Self::Subscribed,
         Self::AlreadySubscribed,
         Self::Unsubscribed,
@@ -358,6 +368,8 @@ impl Phrase {
         Self::Snoozed,
         Self::Queued,
         Self::Dequeued,
+        Self::ActCommands,
+        Self::ReplyButton,
     ];
 
     /// The phrase that labels the button of a link named `name`, where
@@ -535,6 +547,28 @@ impl Wording {
     pub fn label(&self, offered: &Offered) -> String {
         let lasts = offered.snoozes.map(in_words).unwrap_or_default();
         self.render(offered.verb.label(), &context! { lasts })
+    }
+
+    /// How a post's buttons are pressed by a reply giving one of
+    /// `commands`, each escaped for Markdown.
+    #[must_use]
+    pub fn act_commands(&self, commands: &[String]) -> String {
+        let commands = commands
+            .iter()
+            .map(|command| escaped(command))
+            .collect::<Vec<_>>()
+            .join(", ");
+        self.render(Phrase::ActCommands, &context! { commands })
+    }
+
+    /// How the button `label` of an answer is pressed by a reply giving
+    /// `command`, each escaped for Markdown.
+    #[must_use]
+    pub fn reply_button(&self, label: &str, command: &str) -> String {
+        self.render(
+            Phrase::ReplyButton,
+            &context! { label => escaped(label), command => escaped(command) },
+        )
     }
 
     /// What `doing` will do, its values written as `written` writes text:

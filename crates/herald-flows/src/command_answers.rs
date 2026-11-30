@@ -5,15 +5,15 @@
 use herald_config::{Config, RouteConfig};
 use herald_core::{
     Answering, Asked, CHANGELOG_LINK, Command, Context, DestinationName, Draft, Event, Latest,
-    Phrase, Place, RELEASE_LINK, RouteId, Said, Subscription, Wording, announced, body_template,
-    chosen, chunk, completions, escaped, safe_url, title_template,
+    Phrase, Place, Pressed, RELEASE_LINK, RouteId, Said, Subscription, Wording, announced,
+    body_template, chosen, chunk, completions, escaped, safe_url, title_template,
 };
 use herald_kinds::{Interacted, Replying};
 use herald_ports::{Announcements, Clock, Http, Store, StoreError, Subscriptions};
 use jiff::Timestamp;
 
 use crate::announce::Ports;
-use crate::command_requests::sent;
+use crate::command_requests::{answered, sent};
 use crate::prepare::Connected;
 
 /// What herald answers a command: Markdown, who sees it, and what kept herald
@@ -114,6 +114,23 @@ pub(crate) fn unanswerable<H>(
     trouble: String,
 ) -> Answer {
     Reply::unavailable(trouble).worded(&wording(connected, destination))
+}
+
+/// What a press on `destination` of `connected` that names no button is
+/// answered, to the presser alone, `reason` said, and `trouble` kept for
+/// the log where something kept herald from reading what it names.
+fn unnamed<H>(
+    connected: &Connected<H>,
+    destination: &DestinationName,
+    reason: String,
+    trouble: Option<String>,
+) -> Answer {
+    Answer {
+        said: wording(connected, destination).say(&Said::Refused(reason)),
+        public: false,
+        trouble,
+        button: None,
+    }
 }
 
 /// How `destination` of `connected` words what herald says.
@@ -224,6 +241,44 @@ pub async fn replied<H: Http>(
         sent(interacting, http, request, now).await?;
     }
     Ok(())
+}
+
+/// `pressed`, and where its answer goes, with the button its destination
+/// reads it names, where it names its button by something read first, sent
+/// at `now`: a Matrix `done` names herald's answer it replies to
+/// (ADR-0106).
+///
+/// # Errors
+///
+/// The answer refusing a press that names no button.
+pub(crate) async fn named<H: Http>(
+    connected: &Connected<H>,
+    pressed: Pressed,
+    replying: Replying,
+    now: Timestamp,
+) -> Result<(Pressed, Replying), Answer> {
+    let Some((interacting, http)) = connected.interacting(&pressed.destination) else {
+        return Ok((pressed, replying));
+    };
+    let mut answers = Vec::new();
+    for request in interacting.press_reads(&replying) {
+        match answered(interacting, http, request, now).await {
+            Ok(answer) => answers.push(answer),
+            Err(error) => {
+                let trouble = format!("what a press names could not be read: {error}");
+                return Err(unnamed(
+                    connected,
+                    &pressed.destination,
+                    UNREAD.to_owned(),
+                    Some(trouble),
+                ));
+            }
+        }
+    }
+    let destination = pressed.destination.clone();
+    interacting
+        .press_read(pressed, replying, &answers)
+        .map_err(|reason| unnamed(connected, &destination, reason, None))
 }
 
 /// Says that the command `asked`, carried where no endpoint answered it,
@@ -395,6 +450,9 @@ async fn by_store<S: Store>(
 
 /// Why a route that names no template answers no command.
 const UNTEMPLATED: &str = "the route names no template to answer with";
+
+/// Why a press is refused where what names its button could not be read.
+const UNREAD: &str = "herald could not read what your press names; try again later";
 
 /// What `latest` or `changelog` shows of `latest`, rendered with the
 /// template `answering` names, or else `route`'s.

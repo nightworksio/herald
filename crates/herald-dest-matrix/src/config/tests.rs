@@ -69,6 +69,13 @@ fn message(body: &str) -> Value {
     })
 }
 
+fn pressing(body: &str) -> Value {
+    let mut replied = message(body);
+    replied["event_id"] = json!("$press");
+    replied["content"]["m.relates_to"] = json!({ "m.in_reply_to": { "event_id": "$post" } });
+    replied
+}
+
 fn read(interacting: &Interacting, method: &str, path: &[&str], body: &Value) -> Read {
     let body = body.to_string();
     interacting.read(
@@ -249,6 +256,7 @@ fn commands_are_answered_in_the_room_they_were_given_in() {
         room: ROOM.to_owned(),
         event: "$command".to_owned(),
         thread: None,
+        named: interact::Named::Answer("$answer".to_owned()),
     };
     let parts = [Text {
         body: "one".to_owned(),
@@ -263,6 +271,59 @@ fn commands_are_answered_in_the_room_they_were_given_in() {
     assert_eq!(
         Interacts::answered(&pushed, &Replying::new(()), &parts, true),
         []
+    );
+    let button = herald_core::AnswerButton {
+        id: "herald:rerun:AAAAAAAAAAAAAAAAAAAAAA:done".to_owned(),
+        label: "Done".to_owned(),
+    };
+    assert_eq!(
+        Interacts::answered_with(&pushed, &Replying::new(replying.clone()), &parts, &button),
+        Interacting::answered_with(&pushed, &replying, &parts, &button)
+    );
+    assert_eq!(
+        Interacts::answered_with(&pushed, &Replying::new(()), &parts, &button),
+        []
+    );
+    assert_eq!(
+        Interacts::press_reads(&pushed, &Replying::new(replying.clone())),
+        Interacting::press_reads(&pushed, &replying)
+    );
+    assert_eq!(Interacts::press_reads(&pushed, &Replying::new(())), []);
+    let pressed = herald_core::Pressed {
+        destination: herald_core::DestinationName::new("matrix"),
+        workspace: None,
+        place: herald_core::Place::new(ROOM),
+        message: "$post".to_owned(),
+        user: "@ann:matrix.example".to_owned(),
+        button: herald_core::OfferButton::pressed(&button.id).unwrap(),
+    };
+    let elsewhere = Replying::new(());
+    assert_eq!(
+        Interacts::press_read(&pushed, pressed.clone(), elsewhere.clone(), &[]),
+        Ok((pressed.clone(), elsewhere))
+    );
+    assert_eq!(
+        Interacts::press_read(
+            &pushed,
+            pressed.clone(),
+            Replying::new(replying.clone()),
+            &[]
+        ),
+        Interacting::press_read(&pushed, pressed.clone(), replying.clone(), &[])
+            .map(|(pressed, replying)| (pressed, Replying::new(replying)))
+    );
+    let carried = interact::Replying {
+        named: interact::Named::Carried,
+        ..replying.clone()
+    };
+    assert_eq!(
+        Interacts::press_read(
+            &pushed,
+            pressed.clone(),
+            Replying::new(carried.clone()),
+            &[]
+        ),
+        Ok((pressed, Replying::new(carried)))
     );
     assert!(
         Interacts::accepted(
@@ -289,16 +350,28 @@ fn a_pushed_transaction_is_delivered_once_and_its_commands_asked() {
         &pushed,
         "PUT",
         &path,
-        &json!({ "events": [message("!herald latest")] }),
+        &json!({ "events": [message("!herald latest"), pressing("!herald rerun")] }),
     )
     else {
         panic!("not delivered");
     };
     assert_eq!(delivery, "matrix/t1");
     assert_eq!(replayed, Said::ok(EMPTY));
-    let Read::Asked { asked, answer } = *then else {
+    let Read::Asked {
+        asked,
+        pressed,
+        answer,
+    } = *then
+    else {
         panic!("nothing asked");
     };
+    assert_eq!(
+        pressed
+            .iter()
+            .map(|(pressed, _)| (pressed.message.as_str(), pressed.button.verb))
+            .collect::<Vec<_>>(),
+        [("$post", herald_core::Verb::Rerun)]
+    );
     assert_eq!(answer, Said::ok(EMPTY));
     assert_eq!(
         asked
@@ -438,7 +511,15 @@ fn a_sync_taken_up_again_starts_where_the_last_left_off_and_skips_what_was_given
         }
         given
     };
-    let events = [given(Some(1_999)), given(Some(2_000)), given(None)];
+    let mut press = pressing("!herald rerun");
+    press["origin_server_ts"] = json!(1_500);
+    let events = [
+        given(Some(1_999)),
+        given(Some(2_000)),
+        given(None),
+        press,
+        pressing("!herald rerun"),
+    ];
     let body = response(
         200,
         &json!({
@@ -447,7 +528,7 @@ fn a_sync_taken_up_again_starts_where_the_last_left_off_and_skips_what_was_given
         }),
     );
     let effects = session.polled(&destination(), &body).unwrap();
-    assert_eq!(effects.len(), 4, "{effects:?}");
+    assert_eq!(effects.len(), 6, "{effects:?}");
     assert_eq!(effects[0], Effect::Ready);
     assert_eq!(
         effects[1],
@@ -458,6 +539,14 @@ fn a_sync_taken_up_again_starts_where_the_last_left_off_and_skips_what_was_given
     );
     assert!(matches!(effects[2], Effect::Asked(..)), "{effects:?}");
     assert!(matches!(effects[3], Effect::Asked(..)), "{effects:?}");
+    assert_eq!(
+        effects[4],
+        Effect::Skipped(
+            "a press given at 1970-01-01T00:00:01.5Z was skipped: it was given before 1970-01-01T00:00:02Z, while no session was held"
+                .to_owned()
+        )
+    );
+    assert!(matches!(effects[5], Effect::Pressed(..)), "{effects:?}");
     assert_eq!(session.position(), Some("s2"));
 }
 
@@ -486,4 +575,20 @@ fn a_room_is_never_public_by_its_kind_and_its_audience_is_asked_in_at_most_seven
             requests: 7
         }
     );
+}
+
+#[test]
+fn a_command_that_acts_is_taken_on_the_homeserver_only_through_interactions() {
+    let silent = options(None);
+    assert_eq!(
+        silent.workspace(),
+        Err("a command that acts is given through the destination's interactions".to_owned())
+    );
+    assert!(!silent.answers_buttons());
+    for interactions in [appservice(), syncing()] {
+        let heard = options(Some(interactions));
+        assert_eq!(heard.workspace(), Ok("https://matrix.example".to_owned()));
+        assert!(heard.answers_buttons());
+        assert!(heard.offers_by_post());
+    }
 }

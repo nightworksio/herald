@@ -10,6 +10,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::{SignedDuration, Timestamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest as _, Sha256};
 
 use crate::event::Event;
 use crate::interact::Place;
@@ -231,6 +232,9 @@ pub fn in_words(lasts: SignedDuration) -> String {
     }
 }
 
+/// The domain [`OfferId::of_post`] digests under.
+const POSTED: &[u8] = b"herald offer of a post\n";
+
 /// An offer's id: [`OFFER_ID`] base64url characters drawn from
 /// [`OFFER_BYTES`] random bytes.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -242,6 +246,31 @@ impl OfferId {
     #[must_use]
     pub fn drawn(bytes: [u8; OFFER_BYTES]) -> Self {
         Self(URL_SAFE_NO_PAD.encode(bytes))
+    }
+
+    /// The id of the offer of `verb`, snoozing for `snoozes` where it is a
+    /// snooze, on the post `message` in `place` on `destination`, where no
+    /// button carries an id: the same post and verb always name the same
+    /// offer, so a command given as a reply to the post names it
+    /// (ADR-0106 decision 3).
+    #[must_use]
+    pub fn of_post(
+        (destination, place, message): (&DestinationName, &str, &str),
+        verb: Verb,
+        snoozes: Option<SignedDuration>,
+    ) -> Self {
+        let mut hasher = Sha256::new();
+        hasher.update(POSTED);
+        let seconds = snoozes.map_or_else(String::new, |length| length.as_secs().to_string());
+        for part in [destination.as_str(), place, message, verb.name(), &seconds] {
+            hasher.update((part.len() as u64).to_be_bytes());
+            hasher.update(part.as_bytes());
+        }
+        let mut bytes = [0; OFFER_BYTES];
+        for (byte, digested) in bytes.iter_mut().zip(hasher.finalize()) {
+            *byte = digested;
+        }
+        Self::drawn(bytes)
     }
 
     /// The id `text` writes, where it is one.

@@ -3,7 +3,7 @@ use herald_kinds::{Connect, Effect, Replying, Session};
 use herald_ports::Response;
 use jiff::Timestamp;
 
-use crate::interact::{Interacting, accepted};
+use crate::interact::{Heard, Interacting, accepted};
 use crate::interactions::Via;
 
 /// A sync of the destination's homeserver, polled as long as it is held.
@@ -46,13 +46,23 @@ impl Session for Syncing<'_> {
             .map_err(|unread| unread.to_string())?;
         let mut effects = vec![Effect::Ready];
         if self.since.is_some() {
-            effects.extend(synced.asked.into_iter().map(|(asked, replying, received)| {
-                match (received, self.given_after) {
-                    (Some(received), Some(after)) if received < after => Effect::Skipped(format!(
-                        "{} given at {received} was skipped: it was given before {after}, while no session was held",
-                        asked.command.name()
-                    )),
-                    _ => Effect::Asked(asked, Replying::new(replying)),
+            effects.extend(synced.heard.into_iter().map(|(heard, received)| {
+                match (received, self.given_after, heard) {
+                    (Some(received), Some(after), heard) if received < after => {
+                        let given = match heard {
+                            Heard::Asked(asked, _) => asked.command.name(),
+                            Heard::Pressed(..) => "a press",
+                        };
+                        Effect::Skipped(format!(
+                            "{given} given at {received} was skipped: it was given before {after}, while no session was held"
+                        ))
+                    }
+                    (_, _, Heard::Asked(asked, replying)) => {
+                        Effect::Asked(asked, Replying::new(replying))
+                    }
+                    (_, _, Heard::Pressed(pressed, replying)) => {
+                        Effect::Pressed(pressed, Replying::new(replying))
+                    }
                 }
             }));
         }

@@ -230,7 +230,10 @@ fn a_route_s_buttons_are_refused_where_it_cannot_offer_them() {
             "discord-hook",
             "a button that acts is posted by a bot, and its press names the post; give token",
         ),
-        ("matrix", "a matrix destination posts no button that acts"),
+        (
+            "matrix",
+            "a command that acts is given through the destination's interactions",
+        ),
         (
             "teams-domain",
             "a press is taken only from the destination's own tenant; give tenant, its id",

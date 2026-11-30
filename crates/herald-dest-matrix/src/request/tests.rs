@@ -1,0 +1,80 @@
+use herald_core::{OfferId, Offered, Target, Verb};
+use jiff::SignedDuration;
+
+use super::*;
+
+#[test]
+fn each_offered_button_is_named_as_the_command_that_presses_it() {
+    let acts = acts();
+    assert_eq!(
+        commands(&acts, "!h"),
+        ["!h rerun", "!h snooze 1d", "!h snooze 1w", "!h dequeue"]
+    );
+}
+
+#[test]
+fn a_post_of_a_destination_taking_commands_names_those_that_press_its_buttons() {
+    let mut announcement = herald_testing::sample::announcement();
+    announcement.acts = Some(acts());
+    let matrix = || {
+        Matrix::new(
+            "https://matrix.example",
+            herald_ports::Secret::new("HERALD_MATRIX_TOKEN", "t0ken"),
+            crate::options::RouteOptions {
+                room: "!r:x".to_owned(),
+            },
+        )
+    };
+    let commanded = matrix().commanding("!h", herald_core::Wording::default());
+    let content = announcement_content(&commanded, &announcement);
+    let told =
+        "To act on it, reply to this post with !h rerun, !h snooze 1d, !h snooze 1w, !h dequeue.";
+    assert!(
+        content["body"].as_str().unwrap().ends_with(told),
+        "{content}"
+    );
+    assert!(
+        content["formatted_body"]
+            .as_str()
+            .unwrap()
+            .contains("!h dequeue"),
+        "{content}"
+    );
+    let silent = announcement_content(&matrix(), &announcement);
+    assert!(
+        !silent["body"].as_str().unwrap().contains("To act"),
+        "{silent}"
+    );
+}
+
+fn acts() -> Acts {
+    let offered = |verb, snoozes| Offered {
+        verb,
+        id: OfferId::of_post(
+            (&herald_core::DestinationName::new("d"), "!r:x", "$p"),
+            verb,
+            snoozes,
+        ),
+        snoozes,
+    };
+    Acts {
+        target: Target {
+            host: "github.com".to_owned(),
+            repository: "o/r".to_owned(),
+            number: 1,
+            head: None,
+            page: "https://github.com/o/r/pull/1/files".to_owned(),
+            source: None,
+            rule: None,
+            job: None,
+        },
+        offered: vec![
+            offered(Verb::Rerun, None),
+            offered(Verb::Snooze, Some(SignedDuration::from_hours(24))),
+            offered(Verb::Snooze, Some(SignedDuration::from_hours(168))),
+            offered(Verb::Dequeue, None),
+        ],
+        lasts: SignedDuration::from_hours(24),
+        confirm: herald_core::Confirm::SignIn,
+    }
+}

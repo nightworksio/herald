@@ -270,7 +270,7 @@ fn a_poll_a_webhook_asked_for_says_what_it_found_and_one_left_undone_says_so() {
         unreachable!()
     };
     let fanned = Job::Fanned {
-        jobs: vec![job.clone(), job],
+        jobs: vec![job.clone(), job.clone()],
         scheme,
         verified: verified.clone(),
     };
@@ -278,6 +278,12 @@ fn a_poll_a_webhook_asked_for_says_what_it_found_and_one_left_undone_says_so() {
         told::unworked(&fanned, &Ok(())),
         "herald stopped before it worked the 2 jobs of one delivery"
     );
+    let heard = Job::Each(vec![job.clone(), job.clone(), job]);
+    assert_eq!(
+        told::unworked(&heard, &Ok(())),
+        "herald stopped before it worked the 3 jobs of one request"
+    );
+    assert_eq!(heard.delivery(), None);
     let pushed = Job::Pushed {
         source: SourceName::new("inbox"),
         event: None,

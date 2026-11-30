@@ -362,6 +362,7 @@ impl Interacting {
         let then = match asked {
             Some(asked) => Read::Asked {
                 asked: vec![asked],
+                pressed: Vec::new(),
                 answer: answer.clone(),
             },
             None => Read::Said(answer.clone()),

@@ -313,6 +313,7 @@ impl Interacts for Interacting {
         match self.received(destination, post.body) {
             Ok(Received::Asked { asked, replying }) => Read::Asked {
                 asked: vec![(*asked, Replying::new(replying))],
+                pressed: Vec::new(),
                 answer: Said::ok(""),
             },
             Ok(Received::Pressed { pressed, replying }) => Read::Pressed {

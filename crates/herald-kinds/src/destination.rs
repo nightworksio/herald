@@ -69,8 +69,9 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
     }
 
     /// The workspace the buttons that act on its posts are pressed in, a
-    /// Slack team, a Discord server or a Microsoft Entra tenant, where it
-    /// posts such buttons and takes their presses (ADR-0098).
+    /// Slack team, a Discord server or a Microsoft Entra tenant, or the
+    /// homeserver a Matrix command that acts is given on, where it takes
+    /// such presses (ADR-0098, ADR-0106).
     ///
     /// # Errors
     ///
@@ -88,8 +89,17 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
         false
     }
 
-    /// Whether its answers to a press carry a button, as a press that signs
-    /// in at the forge needs for its Done (ADR-0098).
+    /// Whether a press names its offer by the post it is given on, its
+    /// platform carrying no button that could name one, as a Matrix
+    /// command does (ADR-0106 decision 3).
+    fn offers_by_post(&self) -> bool {
+        false
+    }
+
+    /// Whether a press's answer can be finished by its presser, as a press
+    /// that signs in at the forge needs: by the answer's Done button, or on
+    /// Matrix by the command `done` given as a reply to it (ADR-0098,
+    /// ADR-0106).
     fn answers_buttons(&self) -> bool {
         false
     }

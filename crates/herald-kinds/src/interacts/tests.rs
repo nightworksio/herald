@@ -188,6 +188,23 @@ fn where_an_answer_goes_is_its_kinds_own_and_equal_only_to_the_same_place() {
     assert_eq!(interacted.deferred(&replying, &asked), None);
     assert_eq!(interacted.press_deferred(&replying), None);
     assert_eq!(interacted.press_answer("said"), "said");
+    assert_eq!(interacted.press_reads(&replying), []);
+    let pressed = herald_core::Pressed {
+        destination: DestinationName::new("plain"),
+        workspace: None,
+        place: Place::new("here"),
+        message: "post".to_owned(),
+        user: "member".to_owned(),
+        button: herald_core::OfferButton {
+            verb: herald_core::Verb::Review,
+            id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),
+            stage: herald_core::Stage::Pressed,
+        },
+    };
+    assert_eq!(
+        interacted.press_read(pressed.clone(), replying.clone(), &[]),
+        Ok((pressed, replying))
+    );
 }
 
 #[test]

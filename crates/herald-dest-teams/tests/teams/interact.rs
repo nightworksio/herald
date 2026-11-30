@@ -345,7 +345,9 @@ fn asked(read: Read) -> Option<(Asked, Reply)> {
     };
     assert_eq!(replayed, Said::ok("{}"));
     match *then {
-        Read::Asked { mut asked, answer } => {
+        Read::Asked {
+            mut asked, answer, ..
+        } => {
             assert_eq!((asked.len(), answer), (1, Said::ok("{}")));
             let (asked, replying) = asked.remove(0);
             Some((asked, replying.of::<Reply>().cloned().unwrap()))

@@ -1,4 +1,6 @@
-use herald_core::{Announcement, Declined, Entry, Sent, Step, Waits, safe_url};
+use herald_core::{
+    Acts, Announcement, Declined, Duration, Entry, Sent, Step, Waits, convert, safe_url,
+};
 use herald_core::{media, status};
 use herald_ports::{Method, Request, Response, SecretText};
 use serde_json::{Map, Value, json};
@@ -12,6 +14,9 @@ pub(crate) const ROUTE: &str = "io.nightworks.herald.route";
 /// The field of a message's content carrying its announcement's marker
 /// (ADR-0011).
 pub(crate) const MARKER: &str = "io.nightworks.herald.marker";
+/// The field of herald's answer to a press carrying the id of the button a
+/// reply to it presses (ADR-0106).
+pub(crate) const BUTTON: &str = "io.nightworks.herald.button";
 /// The format of a message's sanitised HTML.
 pub(crate) const HTML: &str = "org.matrix.custom.html";
 /// Where a mention and a permalink lead, as Matrix clients read them.
@@ -118,7 +123,23 @@ fn user_id(user: &str) -> bool {
         })
 }
 
-pub(crate) fn announcement_content(announcement: &Announcement) -> Value {
+/// The commands that press the buttons `acts` offers, each as a member
+/// types it after `prefix` (ADR-0106).
+fn commands(acts: &Acts, prefix: &str) -> Vec<String> {
+    acts.offered
+        .iter()
+        .map(|offered| match offered.snoozes {
+            Some(length) => format!(
+                "{prefix} {} {}",
+                offered.verb.name(),
+                Duration(length).written()
+            ),
+            None => format!("{prefix} {}", offered.verb.name()),
+        })
+        .collect()
+}
+
+pub(crate) fn announcement_content(matrix: &Matrix, announcement: &Announcement) -> Value {
     let first = announcement.parts.first();
     let title = announcement.title.shown(crate::matrix::MARKUP);
     let link = announcement
@@ -144,6 +165,14 @@ pub(crate) fn announcement_content(announcement: &Announcement) -> Value {
         let (text, pills) = mentions(&mentioned);
         body.push(text);
         html.push(pills);
+    }
+    if let (Some(acts), Some(commanding)) = (&announcement.acts, &matrix.commanding) {
+        let told = commanding
+            .wording
+            .act_commands(&commands(acts, &commanding.prefix));
+        let told = convert(&told, crate::matrix::MARKUP);
+        body.push(told.body);
+        html.push(told.html.unwrap_or_default());
     }
     let mut content = Map::new();
     content.insert("msgtype".to_owned(), json!("m.text"));
@@ -248,7 +277,7 @@ pub(crate) fn step(
         Step::Post => sent(
             matrix,
             &entry.post_token(),
-            &announcement_content(announcement),
+            &announcement_content(matrix, announcement),
         ),
         Step::Chunk(index) => {
             let root = posted(entry, &Step::Post, "the announcement's message")?;
@@ -360,3 +389,6 @@ pub(crate) fn repinned(matrix: &Matrix, room: &Room, pins: &[String]) -> Request
 pub(crate) fn event(matrix: &Matrix, room: &Room, event: &str) -> Result<Request, Declined> {
     Ok(get(matrix, &format!("{room}/event/{}", segment(event)?)))
 }
+
+#[cfg(test)]
+mod tests;

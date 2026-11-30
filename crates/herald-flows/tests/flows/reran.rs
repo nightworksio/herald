@@ -906,6 +906,7 @@ fn a_source_reading_as_an_app_is_held_apart_from_its_write_credential_by_the_app
 }
 
 mod apps;
+mod matrix;
 mod pressed;
 mod revoked;
 mod withheld;

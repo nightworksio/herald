@@ -196,6 +196,9 @@ pub struct PreparedRoute {
     /// The workspace its destination's presses are made in, where the
     /// route offers buttons that act (ADR-0098).
     pub(crate) workspace: Option<String>,
+    /// Whether its destination's presses name their offer by the post,
+    /// its platform carrying no button (ADR-0106).
+    pub(crate) by_post: bool,
 }
 
 impl PreparedRoute {
@@ -757,6 +760,10 @@ fn prepared_routes(
                 .as_ref()
                 .and_then(|_| config.destinations.get(&route.route.destination))
                 .and_then(|destination| destination.workspace().ok()),
+            by_post: config
+                .destinations
+                .get(&route.route.destination)
+                .is_some_and(|destination| destination.offers_by_post()),
         });
     }
     Ok(routes)
