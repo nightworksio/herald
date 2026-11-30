@@ -487,3 +487,18 @@ fn a_room_is_never_public_by_its_kind_and_its_audience_is_asked_in_at_most_seven
         }
     );
 }
+
+#[test]
+fn a_command_that_acts_is_taken_on_the_homeserver_only_through_interactions() {
+    let silent = options(None);
+    assert_eq!(
+        silent.workspace(),
+        Err("a command that acts is given through the destination's interactions".to_owned())
+    );
+    assert!(!silent.answers_buttons());
+    for interactions in [appservice(), syncing()] {
+        let heard = options(Some(interactions));
+        assert_eq!(heard.workspace(), Ok("https://matrix.example".to_owned()));
+        assert!(heard.answers_buttons());
+    }
+}

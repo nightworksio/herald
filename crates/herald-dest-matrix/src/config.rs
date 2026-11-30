@@ -82,6 +82,19 @@ impl DestinationConfig for DestinationOptions {
         self.interactions.as_ref().map(Interactions::answering)
     }
 
+    fn workspace(&self) -> Result<String, String> {
+        self.interactions
+            .as_ref()
+            .map(|_| self.homeserver.trim_end_matches('/').to_owned())
+            .ok_or_else(|| {
+                "a command that acts is given through the destination's interactions".to_owned()
+            })
+    }
+
+    fn answers_buttons(&self) -> bool {
+        self.interactions.is_some()
+    }
+
     fn carried(&self) -> Option<Carried> {
         self.interactions.as_ref().map(|interactions| Carried {
             posted: interactions.via == Via::Appservice,
