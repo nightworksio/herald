@@ -4,28 +4,6 @@
 
 use super::*;
 
-/// A host that signs as the fake one does and seals nothing.
-struct Unsealing;
-
-impl herald_ports::Signer for Unsealing {
-    async fn sign(
-        &self,
-        algorithm: herald_ports::Algorithm,
-        key: &herald_ports::Secret,
-        message: &[u8],
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        FakeSigner.sign(algorithm, key, message).await
-    }
-
-    async fn public(
-        &self,
-        algorithm: herald_ports::Algorithm,
-        key: &herald_ports::Secret,
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        FakeSigner.public(algorithm, key).await
-    }
-}
-
 /// What `answer` says starts with `said`, and it carries no button.
 fn starts(said: &str, answer: &Answer) {
     assert!(answer.said.starts_with(said), "{said}: {answer:?}");
@@ -227,11 +205,18 @@ fn a_sign_in_that_cannot_be_kept_or_opened_is_answered_as_unavailable() {
         (Some(FakeSecrets::default()), &FakeSigner),
     );
     unavailable(&keyless, "the destination's credential could not be read");
-    let unsealed = answered_by(
-        (&config, &store),
+    let badly = load(
+        "herald.toml",
+        &config_text("octocat").replace("HERALD_SLACK_TOKEN", "BAD"),
+        &|_| Err("no file".to_owned()),
+        &crate::harness::kinds(),
+    )
+    .unwrap();
+    let unsealed = answered_over(
+        ((&config, &badly), &store),
         &scripted(&[device()]),
         (&pressed(Stage::Pressed), NOON),
-        (Some(secrets()), &Unsealing),
+        (Some(secrets().with("BAD", "xoxb-t0ken")), &FakeSigner),
     );
     unavailable(&unsealed, "the sign-in could not be sealed");
     let conflicting = Failing {
@@ -428,63 +413,30 @@ fn a_source_writing_as_an_app_keeps_that_app_s_token_from_signing_a_press_in() {
     );
 }
 
-/// A host that seals as the fake one does and opens every sealed value to
-/// bytes that are no UTF-8.
-struct Garbling;
-
-impl herald_ports::Signer for Garbling {
-    async fn sign(
-        &self,
-        algorithm: herald_ports::Algorithm,
-        key: &herald_ports::Secret,
-        message: &[u8],
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        FakeSigner.sign(algorithm, key, message).await
-    }
-
-    async fn public(
-        &self,
-        algorithm: herald_ports::Algorithm,
-        key: &herald_ports::Secret,
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        FakeSigner.public(algorithm, key).await
-    }
-
-    async fn seal(
-        &self,
-        key: &herald_ports::Secret,
-        sealing: herald_ports::Sealing<'_>,
-        plain: &[u8],
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        FakeSigner.seal(key, sealing, plain).await
-    }
-
-    async fn open(
-        &self,
-        _key: &herald_ports::Secret,
-        _sealing: herald_ports::Sealing<'_>,
-        _sealed: &[u8],
-    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
-        Ok(vec![0xff])
-    }
-}
-
 #[test]
 fn a_sign_in_kept_that_opens_to_no_text_takes_no_step() {
     let config = config("octocat");
-    let store = held(&offer(Confirm::SignIn));
-    let garbled = |stage| {
-        answered_by(
-            (&config, &store),
-            &scripted(&[device()]),
-            (&pressed(stage), NOON),
-            (Some(secrets()), &Garbling),
-        )
-    };
-    assert!(garbled(Stage::Pressed).button.is_some());
+    let mut kept_in = offer(Confirm::SignIn);
+    let expires = NOON.checked_add(SignedDuration::from_mins(5)).unwrap();
+    let sealed = [
+        &b"sealed|xoxb-t0ken|herald press sign-in|"[..],
+        format!("{}|{ADA}|{expires}|", kept_in.id).as_bytes(),
+        &[0xff],
+    ]
+    .concat();
+    kept_in.signing.insert(
+        ADA.to_owned(),
+        herald_core::PendingSignIn::new(&sealed, expires, 5),
+    );
+    let store = held(&kept_in);
     starts(
         "Nothing was done: the sign\\-in kept opens to no text.",
-        &garbled(Stage::Done),
+        &answered(
+            (&config, &store),
+            &Script::default(),
+            (&pressed(Stage::Done), NOON),
+            true,
+        ),
     );
 }
 
