@@ -114,7 +114,8 @@ async fn snoozed<S: Store, C: Clock, G>(
     let key = SnoozeKey {
         rule: rule.to_owned(),
         host: Address::parse(&pull.url)
-            .map_or_else(|| pull.project.clone(), |page| page.authority()),
+            .map(|page| page.authority())
+            .unwrap_or_default(),
         repository: pull.repository.clone(),
         number: pull.number,
     };

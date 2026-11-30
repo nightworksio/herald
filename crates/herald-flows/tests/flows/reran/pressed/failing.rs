@@ -427,3 +427,118 @@ fn a_source_writing_as_an_app_keeps_that_app_s_token_from_signing_a_press_in() {
         "You signed in as octocat, not as the person herald knows you as; nothing was done."
     );
 }
+
+/// A host that seals as the fake one does and opens every sealed value to
+/// bytes that are no UTF-8.
+struct Garbling;
+
+impl herald_ports::Signer for Garbling {
+    async fn sign(
+        &self,
+        algorithm: herald_ports::Algorithm,
+        key: &herald_ports::Secret,
+        message: &[u8],
+    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
+        FakeSigner.sign(algorithm, key, message).await
+    }
+
+    async fn public(
+        &self,
+        algorithm: herald_ports::Algorithm,
+        key: &herald_ports::Secret,
+    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
+        FakeSigner.public(algorithm, key).await
+    }
+
+    async fn seal(
+        &self,
+        key: &herald_ports::Secret,
+        sealing: herald_ports::Sealing<'_>,
+        plain: &[u8],
+    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
+        FakeSigner.seal(key, sealing, plain).await
+    }
+
+    async fn open(
+        &self,
+        _key: &herald_ports::Secret,
+        _sealing: herald_ports::Sealing<'_>,
+        _sealed: &[u8],
+    ) -> Result<Vec<u8>, herald_ports::CryptoError> {
+        Ok(vec![0xff])
+    }
+}
+
+#[test]
+fn a_sign_in_kept_that_opens_to_no_text_takes_no_step() {
+    let config = config("octocat");
+    let store = held(&offer(Confirm::SignIn));
+    let garbled = |stage| {
+        answered_by(
+            (&config, &store),
+            &scripted(&[device()]),
+            (&pressed(stage), NOON),
+            (Some(secrets()), &Garbling),
+        )
+    };
+    assert!(garbled(Stage::Pressed).button.is_some());
+    starts(
+        "Nothing was done: the sign\\-in kept opens to no text.",
+        &garbled(Stage::Done),
+    );
+}
+
+#[test]
+fn a_done_press_whose_pull_requests_cannot_be_read_takes_no_step() {
+    let config = config("octocat");
+    let rerun = faulted_done(
+        &config,
+        &offer(Confirm::SignIn),
+        &[token(), granted(true)],
+        Fault::ListsPulls,
+    );
+    let unread = "Nothing was done: the store could not be reached\\: broken.";
+    starts(unread, &rerun);
+    let snooze = faulted_done(
+        &config,
+        &snooze(),
+        &[token(), granted(false)],
+        Fault::ListsPulls,
+    );
+    starts(unread, &snooze);
+}
+
+#[test]
+fn a_snooze_whose_rule_reads_a_source_the_run_does_not_reach_takes_no_step() {
+    let prepared = config("octocat");
+    let text = config_text("octocat")
+        .replace(
+            "[views.kept]\nsources = [\"open\"]",
+            "[sources.other]\nkind = \"github\"\nrepository = \"o/other\"\ntoken = { secret = \"HERALD_GITHUB_TOKEN\" }\n[views.kept]\nsources = [\"open\", \"other\"]",
+        );
+    let config = load(
+        "herald.toml",
+        &text,
+        &|_| Err("no file".to_owned()),
+        &crate::harness::kinds(),
+    )
+    .unwrap();
+    let store = held(&snooze());
+    let over = |script: &Script, stage| {
+        answered_over(
+            ((&prepared, &config), &store),
+            script,
+            (&snoozing(stage), NOON),
+            (Some(secrets()), &FakeSigner),
+        )
+    };
+    assert!(
+        over(&scripted(&[device()]), Stage::Pressed)
+            .button
+            .is_some()
+    );
+    starts(
+        "Nothing was done: the view reads a source this run does not poll",
+        &over(&scripted(&[token(), granted(false)]), Stage::Done),
+    );
+}

@@ -377,16 +377,12 @@ pub(crate) fn flaky(store: &Failing, title: &str) {
 
 /// [`flaky`], its repository seen as `visibility`.
 pub(crate) fn flaky_seen(store: &Failing, title: &str, visibility: herald_core::Visibility) {
-    use herald_core::{Checks, Reconciled};
-    use herald_ports::Pulls as _;
-    let failed = (Checks::Failed(vec!["test".to_owned()]), visibility);
+    let failed = (
+        herald_core::Checks::Failed(vec!["test".to_owned()]),
+        visibility,
+    );
     keep_seen(store, ("github.com", "o/open"), (1, title), (failed, None));
-    let mark = Reconciled {
-        repository: Some(key("github.com")),
-        at: Some(NOON),
-        ..Reconciled::default()
-    };
-    pollster::block_on(store.put_reconciled(&SourceName::new("open"), &mark, None)).unwrap();
+    reconciled(store, ("open", "github.com"));
 }
 
 /// `store` keeping the pull request 1 of `repository` at `host` titled
@@ -398,10 +394,28 @@ pub(crate) fn flaky_on(
     (source, host, repository): (&str, &str, &str),
     title: &str,
 ) {
-    use herald_core::{Checks, Reconciled};
-    use herald_ports::Pulls as _;
-    let failed = Checks::Failed(vec!["test".to_owned()]);
+    let failed = herald_core::Checks::Failed(vec!["test".to_owned()]);
     keep(store, (host, repository), (1, title), failed);
+    reconciled(store, (source, host));
+}
+
+/// [`flaky`], the pull request asking `reviewers` to review it.
+pub(crate) fn flaky_reviewed(store: &Failing, reviewers: &[&str]) {
+    let failed = (
+        herald_core::Checks::Failed(vec!["test".to_owned()]),
+        herald_core::Visibility::Public,
+    );
+    let mut pull = seen_pull(("github.com", "o/open"), (1, "Change"), (failed, None));
+    pull.reviewers = reviewers.iter().map(|&name| name.to_owned()).collect();
+    keep_pull(store, "github.com", pull);
+    reconciled(store, ("open", "github.com"));
+}
+
+/// `store` holding the source `source`'s repository at `host` reconciled
+/// at noon.
+fn reconciled(store: &Failing, (source, host): (&str, &str)) {
+    use herald_core::Reconciled;
+    use herald_ports::Pulls as _;
     let mark = Reconciled {
         repository: Some(key(host)),
         at: Some(NOON),

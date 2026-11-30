@@ -163,8 +163,29 @@ fn answered_by<G: herald_ports::Signer>(
     (pressed, at): (&Pressed, Timestamp),
     (secrets, signer): (Option<FakeSecrets>, &G),
 ) -> Answer {
-    let prepared =
-        pollster::block_on(prepare(config, &self::secrets(), &FakeSigner, Uses::Serves)).unwrap();
+    answered_over(
+        ((config, config), store),
+        script,
+        (pressed, at),
+        (secrets, signer),
+    )
+}
+
+/// [`answered_by`], the run's connections prepared from `prepared` and
+/// the press answered under `config`.
+fn answered_over<G: herald_ports::Signer>(
+    ((prepared, config), store): ((&Config, &Config), &Failing),
+    script: &Script,
+    (pressed, at): (&Pressed, Timestamp),
+    (secrets, signer): (Option<FakeSecrets>, &G),
+) -> Answer {
+    let prepared = pollster::block_on(prepare(
+        prepared,
+        &self::secrets(),
+        &FakeSigner,
+        Uses::Serves,
+    ))
+    .unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
     let missed = herald_flows::Missed::default();
@@ -793,23 +814,50 @@ fn granted(push: bool) -> Answers {
     )]
 }
 
+/// The sign-in's answers after the device code, its login `login`.
+fn token_of(login: &str) -> Answers {
+    token()
+        .into_iter()
+        .map(|(path, status, body)| {
+            let body = body.replace("\"octocat\"", &format!("\"{login}\""));
+            (path, status, body)
+        })
+        .collect()
+}
+
 #[test]
 fn the_author_of_a_pull_request_snoozes_its_nudges_without_the_writer_role() {
     let config = config("ana");
-    let ana = |answers: Answers| {
-        answers
-            .into_iter()
-            .map(|(path, status, body)| {
-                let body = body.replace("\"octocat\"", "\"ana\"");
-                (path, status, body)
-            })
-            .collect::<Answers>()
-    };
     let done = after_sign_in(
         &config,
         &snooze(),
-        &[ana(token()), granted(false)],
+        &[token_of("ana"), granted(false)],
         &snoozing(Stage::Done),
+    );
+    assert!(
+        done.said
+            .starts_with("The nudges of o\\/open#1 are snoozed until"),
+        "{done:?}"
+    );
+}
+
+#[test]
+fn a_reviewer_the_pull_request_asks_snoozes_its_nudges_without_the_writer_role() {
+    let config = config("rey");
+    let store = healthy();
+    crate::boards::flaky_reviewed(&store, &["bo", "Rey"]);
+    pollster::block_on(store.inner.put_offer(&snooze(), None)).unwrap();
+    answered(
+        (&config, &store),
+        &scripted(&[device()]),
+        (&snoozing(Stage::Pressed), NOON),
+        true,
+    );
+    let done = answered(
+        (&config, &store),
+        &scripted(&[token_of("rey"), granted(false)]),
+        (&snoozing(Stage::Done), NOON),
+        true,
     );
     assert!(
         done.said
