@@ -12,6 +12,10 @@ use crate::Forge;
 
 pub(crate) use alerts::AlertChoice;
 pub use alerts::{ALERT_ACTIONS, AlertAction, Alerts, Severity, Tool};
+pub use approving::{
+    APPROVE_SIGN_IN_READS, APPROVE_SIGN_IN_UNREAD, APPROVE_UNSIGNED, ApproveSignIn, Approving,
+    UNAPPROVING,
+};
 pub use codeowners::{MOST_CODEOWNERS_PATH, MOST_CODEOWNERS_PATHS};
 pub use discovery::Discovery;
 pub use hooks::MemberHooks;
@@ -372,6 +376,15 @@ pub struct SourceOptions {
     /// OAuth device flow; herald reads their permission on the repository
     /// with it right before each call (ADR-0068).
     pub sign_in: Option<SignIn>,
+    /// How Approve on the post of a pull request acts (ADR-0098 decision
+    /// 7): "page" opens its review page, and herald writes nothing;
+    /// "as-person", on GitHub alone, approves it as the person who presses
+    /// it, signed in through `approve_sign_in`'s App, with their own token
+    /// held for that one call. "page" where absent.
+    pub approve: Option<Approving>,
+    /// The GitHub App a person signs in through where `approve =
+    /// "as-person"`.
+    pub approve_sign_in: Option<ApproveSignIn>,
     /// How a merge queue brings a pull request's branch up to date with
     /// its base through the forge: "merge" merges the base in, keeping the
     /// author's commits and signatures; "rebase" rebases the branch. GitLab
@@ -490,6 +503,7 @@ impl SourceOptions {
         self.issues_check(forge)?;
         self.milestones_check(forge)?;
         self.write_check(forge)?;
+        self.approve_check(forge)?;
         self.update_check(forge)?;
         self.codeowners_check()?;
         match &self.api {
@@ -524,6 +538,7 @@ impl SourceOptions {
 
 mod alerts;
 mod app;
+mod approving;
 mod codeowners;
 mod discovery;
 mod hooks;

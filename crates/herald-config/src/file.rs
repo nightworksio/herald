@@ -296,11 +296,13 @@ pub(crate) struct RouteFile {
     pub(crate) group: Option<GroupFile>,
     /// The buttons each post of a pull request carries that act on the
     /// forge for the person who presses one, none where absent: `review`
-    /// opens the pull request's review page, `rerun` re-runs a re-run
-    /// plan's job, and `snooze` snoozes a nudge's pull request. The
-    /// destination must take presses and name its workspace, the store
-    /// must keep records, and each presser must be named in `[people]`;
-    /// every press but review signs in at the forge (ADR-0098).
+    /// opens the pull request's review page, or approves it in the
+    /// presser's name where its GitHub source says `approve = "as-person"`,
+    /// `rerun` re-runs a re-run plan's job, and `snooze` snoozes a nudge's
+    /// pull request. The destination must take presses and name its
+    /// workspace, the store must keep records, and each presser must be
+    /// named in `[people]`; every press but a review opening the page signs
+    /// in at the forge (ADR-0098).
     #[serde(default)]
     #[schemars(with = "Vec<herald_core::Act>")]
     pub(crate) act: Option<Spanned<Vec<herald_core::Act>>>,

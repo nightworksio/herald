@@ -19,8 +19,9 @@ use crate::budget::Budgeted;
 /// pull request's repository takes a chat gesture.
 pub(super) const UNQUEUED: &str = "no merge queue of this repository takes a chat gesture; give a queue of its source enter = { chat = true }";
 
-/// Why a Queue press is refused where the post names no head to vouch for.
-const HEADLESS: &str = "the post names no head of the pull request to queue";
+/// Why a Queue or approving Review press is refused where the post names
+/// no head to act on.
+const HEADLESS: &str = "the post names no head of the pull request to act on";
 
 /// Why a press is refused where the pull request is no longer open.
 const CLOSED: &str = "the pull request is no longer open";
@@ -42,8 +43,8 @@ const TRIES: usize = 3;
 /// How many random bytes a chat gesture's id is drawn from.
 const MARK_BYTES: usize = 8;
 
-/// Whether a Queue press of `offer` may stand on the pull request as `open`
-/// reads it: its head is still the post's.
+/// Whether a Queue or approving Review press of `offer` may stand on the
+/// pull request as `open` reads it: its head is still the post's.
 pub(super) fn unmoved(offer: &Offer, open: &OpenPull) -> Result<(), String> {
     match offer.target.head.as_deref() {
         None => Err(HEADLESS.to_owned()),
@@ -87,7 +88,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
     ) -> Result<OpenPull, String> {
         let api = Budgeted::new(reading.api, self.ports.budget, self.ports.clock);
         reading
-            .rerunner
+            .signs
             .head(&api, (&offer.target.repository, offer.target.number))
             .await
             .map_err(herald_kinds::Unpolled::into_reason)?

@@ -454,6 +454,20 @@ impl SourceConfig for ForgeSource {
             read: read.map(Token::of),
             credential,
             signing: self.options.signing(self.forge),
+            holds: crate::rerunner::Holds::Reads,
+        }))
+    }
+
+    fn approver(&self, read: Option<Credential>) -> Option<Arc<dyn herald_kinds::Approver>> {
+        let signing = self.options.approving(self.forge)?;
+        Some(Arc::new(crate::rerunner::ForgeRerunner {
+            forge: self.forge,
+            api: crate::forge::api_of(self.forge, &self.options),
+            parse: self.options.reading().parse,
+            read: read.map(Token::of),
+            credential: signing.client_id.clone(),
+            signing: Ok(signing),
+            holds: crate::rerunner::Holds::Approves,
         }))
     }
 

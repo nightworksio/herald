@@ -49,7 +49,9 @@ pub enum Verb {
     Dequeue,
     /// Snoozes the nudges of the pull request for the offer's length.
     Snooze,
-    /// Opens the pull request's review page for the presser.
+    /// Opens the pull request's review page for the presser, or, where
+    /// its source approves as the person, approves it in their name
+    /// (ADR-0098 decision 7).
     Review,
 }
 
@@ -95,7 +97,7 @@ impl Verb {
             Self::Queue => crate::Phrase::QueueWill,
             Self::Dequeue => crate::Phrase::DequeueWill,
             Self::Snooze => crate::Phrase::SnoozeWill,
-            Self::Review => crate::Phrase::Review,
+            Self::Review => crate::Phrase::ApproveWill,
         }
     }
 
@@ -107,12 +109,13 @@ impl Verb {
             Self::Queue => crate::Phrase::Queued,
             Self::Dequeue => crate::Phrase::Dequeued,
             Self::Snooze => crate::Phrase::Snoozed,
-            Self::Review => crate::Phrase::Review,
+            Self::Review => crate::Phrase::Approved,
         }
     }
 
-    /// Whether a press of its button signs in at the forge and is
-    /// confirmed first: every verb's but Review's (ADR-0098).
+    /// Whether a press of its button always signs in at the forge and is
+    /// confirmed first: every verb's but Review's, which does only where
+    /// its source approves as the person (ADR-0098).
     #[must_use]
     pub const fn signs_in(self) -> bool {
         !matches!(self, Self::Review)

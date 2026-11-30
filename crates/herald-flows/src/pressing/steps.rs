@@ -2,12 +2,14 @@
 //! signed-in login held to the one the operator names, their role read
 //! right before the step, the offer taken in hand by compare-and-set, and
 //! the step taken: a planned job re-run once as `herald rerun --apply`
-//! re-runs it (ADR-0068), or a rule's nudges of the pull request snoozed.
+//! re-runs it (ADR-0068), a rule's nudges of the pull request snoozed, a
+//! chat gesture recorded for its merge queues, or the pull request approved
+//! with the presser's own token (ADR-0098 decision 7).
 //! The token is revoked once the step is taken, where the forge lets a
 //! public client revoke it.
 
 use herald_core::{Offer, Permission, PressAnswer, Printed, Said, SnoozeKey, Snoozed, Verb};
-use herald_kinds::Granted;
+use herald_kinds::{Approval, Granted, Unpolled};
 use herald_ports::{Actions, Clock, Http, OperatorToken, Signer, Store, Version, Written};
 use jiff::Timestamp;
 
@@ -23,6 +25,11 @@ const UNSNOOZABLE: &str = "a snooze is the author's, a requested reviewer's or a
 /// Why a press is refused where the plan or nudge it names no longer
 /// stands.
 const UNSTANDING: &str = "the rule that offered it no longer reads this pull request";
+
+/// Why a Review press approving as the person is refused where the presser
+/// opened the pull request, as GitHub refuses an author's approval.
+const SELF_APPROVED: &str =
+    "GitHub refuses an author's approval of their own pull request, and you opened this one";
 
 impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
     /// The Done press of a presser signed in as `login`, finished.
@@ -50,7 +57,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         let (mut answered, revoke) = self
             .signed((actions, offer, version), (&reading, &token), (login, kept))
             .await;
-        if revoke && let Err(unrevoked) = reading.rerunner.revoked(&reading.web, &token).await {
+        if revoke && let Err(unrevoked) = reading.signs.revoked(&reading.web, &token).await {
             answered.0.trouble = Some(format!(
                 "the presser's token was not revoked: {}",
                 unrevoked.into_reason()
@@ -95,7 +102,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         };
         let api = Budgeted::new(reading.api, self.ports.budget, self.ports.clock);
         let granted = reading
-            .rerunner
+            .signs
             .granted(&api, token, (&offer.target.repository, least))
             .await;
         let enough = match granted {
@@ -125,7 +132,8 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
                 .chat_marked(actions, &offer, &signed_in)
                 .await
                 .map(|()| None),
-            Verb::Snooze | Verb::Review => self.snoozed(actions, &offer, &signed_in).await,
+            Verb::Snooze => self.snoozed(actions, &offer, &signed_in).await,
+            Verb::Review => self.approved(&offer, reading, token).await,
         };
         let answered = match stepped {
             Ok(until) => {
@@ -146,7 +154,8 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
     /// queue is one holding the least role of the repository's chat
     /// queues, on the head the post names; taking it out is also its
     /// author's; a snooze is the author's, a requested reviewer's or a
-    /// writer's.
+    /// writer's; an approval is a writer's who did not open the pull
+    /// request, on the head the post names.
     async fn authorised(
         &self,
         offer: &Offer,
@@ -171,7 +180,18 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
                     short("queuing a pull request")
                 }
             }
-            Verb::Dequeue | Verb::Snooze | Verb::Rerun | Verb::Review if enough => Ok(()),
+            Verb::Review => {
+                let open = self.open(offer, reading).await?;
+                super::queuing::unmoved(offer, &open)?;
+                if open.author.as_deref().is_some_and(named) {
+                    Err(SELF_APPROVED.to_owned())
+                } else if enough {
+                    Ok(())
+                } else {
+                    short("approving a pull request")
+                }
+            }
+            Verb::Dequeue | Verb::Snooze | Verb::Rerun if enough => Ok(()),
             Verb::Dequeue => {
                 let open = self.open(offer, reading).await?;
                 if open.author.as_deref().is_some_and(named) {
@@ -194,7 +214,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
                     Err(UNSNOOZABLE.to_owned())
                 }
             }
-            Verb::Rerun | Verb::Review => short("re-running a job"),
+            Verb::Rerun => short("re-running a job"),
         }
     }
 
@@ -205,7 +225,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
         match offer.verb {
             Verb::Queue | Verb::Dequeue => self.queue_least(offer),
             Verb::Rerun | Verb::Snooze | Verb::Review => reading
-                .rerunner
+                .signs
                 .signing()
                 .map(|signing| signing.least)
                 .map_err(str::to_owned),
@@ -266,6 +286,29 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
                 "herald could not settle what the call came to, so it never asks for this job again".to_owned(),
             ),
         }
+    }
+
+    /// The pull request `offer` is of approved at the post's head with the
+    /// presser's `token`, through the source's approver.
+    async fn approved(
+        &self,
+        offer: &Offer,
+        reading: &Reading<'_, H>,
+        token: &OperatorToken,
+    ) -> Result<Option<Timestamp>, String> {
+        let approver = reading.approver.as_ref().ok_or(UNSTANDING)?;
+        let head = offer.target.head.as_deref().ok_or(UNSTANDING)?;
+        let approval = Approval {
+            repository: &offer.target.repository,
+            number: offer.target.number,
+            head,
+        };
+        let api = Budgeted::new(reading.api, self.ports.budget, self.ports.clock);
+        approver
+            .approved(&api, token, approval)
+            .await
+            .map(|()| None)
+            .map_err(Unpolled::into_reason)
     }
 
     /// The rule's nudges of the pull request `offer` is of snoozed for its

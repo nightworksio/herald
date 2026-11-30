@@ -1,8 +1,9 @@
 //! What doctor says of the buttons a route posts that act: a press reaches
 //! herald only where the layer carries its destination's interactions, at
 //! herald's endpoint or over a session it holds open, and a layer that
-//! takes a press re-running a job reads a write credential for it
-//! (ADR-0098).
+//! takes a press re-running a job reads a write credential for it; and a
+//! source approving as the person signs them in through an App whose token
+//! herald cannot revoke (ADR-0098).
 
 use herald_config::Config;
 use herald_core::Act;
@@ -44,6 +45,27 @@ pub(super) fn unpressed(config: &Config, layer: &Layer, gaps: &mut Vec<Gap>) {
                 ),
             ));
         }
+    }
+}
+
+/// A note for each source of `config` whose Approve approves as the person
+/// who presses it, naming the App they sign in through and how long its
+/// token lasts (ADR-0098 decision 7).
+pub(super) fn approving(config: &Config, notes: &mut Vec<String>) {
+    for (name, source) in &config.sources {
+        let Some(signing) = source
+            .approver(None)
+            .and_then(|approver| approver.signing().ok().cloned())
+        else {
+            continue;
+        };
+        notes.push(format!(
+            "Approve on the post of a pull request the source {} reads approves it in the presser's name: they sign in at {} through the GitHub App {}, which must hold pull_requests: write and metadata: read alone and have user token expiry turned on, and must hold {} or above on the repository. Their token is held for that one call and never kept; herald holds no App secret to revoke it with, so it lasts until GitHub expires it, eight hours after the sign-in as GitHub documents, or they revoke it.",
+            name.as_str(),
+            signing.web,
+            signing.client_id,
+            signing.least.name()
+        ));
     }
 }
 

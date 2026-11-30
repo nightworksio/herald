@@ -137,7 +137,7 @@ impl Loader<'_> {
     /// it is one its source reads with, or an App of `apps` that is
     /// missing, is the App its source reads as under another table, or
     /// mints at another origin than its source reads; and each source's
-    /// sign-in, refused where it is a write App's.
+    /// sign-in and approving sign-in, refused where it is a write App's.
     pub(super) fn written(
         &mut self,
         (sources, queues): (&BTreeMap<SourceName, Source>, &BTreeMap<String, MergeQueue>),
@@ -154,6 +154,22 @@ impl Loader<'_> {
             .map(|app| app.issuer.as_str())
             .collect();
         for (name, source) in sources {
+            let approving = source
+                .approver(None)
+                .and_then(|approver| approver.signing().ok().cloned());
+            if let Some(signing) = approving
+                && issuers.contains(signing.client_id.as_str())
+            {
+                let span = spans.0.get(name).cloned().unwrap_or_default();
+                self.error(
+                    &span,
+                    &format!("sources.{}.approve_sign_in.client_id", name.as_str()),
+                    format!(
+                        "\"{}\" is the client id of a GitHub App a write names, so a person's approving token could do what that App may; give the client id of an App holding pull_requests: write and metadata: read alone",
+                        signing.client_id
+                    ),
+                );
+            }
             if let Ok(signing) = source.signing()
                 && issuers.contains(signing.client_id.as_str())
             {

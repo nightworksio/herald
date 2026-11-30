@@ -1,7 +1,7 @@
 //! What a layer names of a route's buttons that act: a press is taken only
 //! where the layer carries its destination's interactions, and a layer
-//! taking a press that re-runs a job reads a write credential for it
-//! (ADR-0098).
+//! taking a press that re-runs a job reads a write credential for it; a
+//! source approving as the person names its App (ADR-0098).
 
 use super::*;
 
@@ -125,4 +125,42 @@ fn a_layer_taking_presses_that_re_run_a_job_says_it_reads_a_write_credential_for
     };
     assert_eq!(writing(&endpoint), writing(&server()));
     assert_eq!(writing(&sessions), writing(&server()));
+}
+
+#[test]
+fn a_source_approving_as_the_person_names_its_app_and_how_long_its_token_lasts() {
+    let approving = |api: &str| {
+        loaded(&format!(
+            r#"version = 1
+[store]
+kind = "sqlite"
+[sources.gate]
+kind = "github"
+repository = "acme/widget"
+{api}approve = "as-person"
+approve_sign_in = {{ client_id = "Iv23liApproves", least = "maintain" }}
+[sources.paged]
+kind = "github"
+repository = "acme/other"
+"#
+        ))
+    };
+    let notes = |config: &Config| {
+        on(config, &server(), &Here::default())
+            .notes
+            .into_iter()
+            .filter(|note| note.starts_with("Approve on the post"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        notes(&approving("")),
+        [
+            "Approve on the post of a pull request the source gate reads approves it in the presser's name: they sign in at https://github.com through the GitHub App Iv23liApproves, which must hold pull_requests: write and metadata: read alone and have user token expiry turned on, and must hold maintain or above on the repository. Their token is held for that one call and never kept; herald holds no App secret to revoke it with, so it lasts until GitHub expires it, eight hours after the sign-in as GitHub documents, or they revoke it."
+        ]
+    );
+    let enterprise = notes(&approving("api = \"https://ghes.example/api/v3\"\n"));
+    assert!(
+        enterprise[0].contains("sign in at https://ghes.example through"),
+        "{enterprise:?}"
+    );
 }

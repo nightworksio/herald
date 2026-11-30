@@ -255,6 +255,12 @@ fn a_write_credential_is_refused_at_load_where_it_is_the_credential_the_source_r
         &format!("{REPO}write = {{ app = \"missing\" }}\n"),
         "no [github_apps.missing] is given",
     );
+    refused(
+        &format!(
+            "{REPO}write = {{ app = \"rerun\" }}\napprove = \"as-person\"\napprove_sign_in = {{ client_id = \"Iv23liRerun\" }}\n{rerun}"
+        ),
+        "sources.org.approve_sign_in.client_id: \"Iv23liRerun\" is the client id of a GitHub App a write names",
+    );
 }
 
 const OTHER: &str = "[sources.other]\nkind = \"github\"\nrepository = \"o/other\"\n";

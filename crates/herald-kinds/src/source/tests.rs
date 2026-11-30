@@ -140,6 +140,7 @@ fn a_source_takes_no_webhook_and_no_moving_tag_where_its_kind_keeps_the_defaults
     assert_eq!(source.write(), None);
     assert_eq!(source.signing(), Err(crate::UNSIGNED));
     assert_eq!(source.rerunner(None).map(|_| ()), Err(crate::UNWRITTEN));
+    assert!(source.approver(None).is_none());
     let asked = crate::MergeAsked {
         repository: None,
         method: None,

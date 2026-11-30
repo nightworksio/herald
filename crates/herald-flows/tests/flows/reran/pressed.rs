@@ -866,6 +866,7 @@ fn a_reviewer_the_pull_request_asks_snoozes_its_nudges_without_the_writer_role()
     );
 }
 
+mod approving;
 mod failing;
 mod kept;
 mod queued;

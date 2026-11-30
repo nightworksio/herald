@@ -278,6 +278,13 @@ pub trait SourceConfig: fmt::Debug + Send + Sync + Itself {
         Err(crate::UNWRITTEN)
     }
 
+    /// What approves its pull requests as the person who presses Approve,
+    /// reading with `read` where it has one; none where Approve opens the
+    /// review page (ADR-0098 decision 7).
+    fn approver(&self, _read: Option<Credential>) -> Option<Arc<dyn crate::Approver>> {
+        None
+    }
+
     /// What reading at most `most` of its open pull requests costs each
     /// round, where [`SourceConfig::queue`] reads them.
     fn queue_cost(&self, _most: Most) -> Option<QueueCost> {
