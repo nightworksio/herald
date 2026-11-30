@@ -1,7 +1,7 @@
 use std::future::ready;
 
 use herald_core::{Announcement, Chore, Declined, Delivery, Entry, Profile, Sent, Step};
-use herald_kinds::{Audience, Probe, Probing, Reach, Signing, UNREAD, UnreadPosts};
+use herald_kinds::{Audience, Probe, Probing, Reach, Signing, Telling, UNREAD, UnreadPosts};
 use herald_ports::{Base, Boxed, DynHttp, DynMarkers, Erased, HttpError, Response};
 
 use crate::teams::{TEAMS, Teams, UNCHECKED, Way, unaddressed};
@@ -51,6 +51,20 @@ impl Reach for Teams {
             }
             .to_string(),
         ))))
+    }
+
+    fn tell<'a>(
+        &'a self,
+        http: &'a dyn DynHttp,
+        telling: Telling<'a>,
+    ) -> Option<Boxed<'a, Result<Sent, HttpError>>> {
+        let Way::Bot(bot) = &self.way else {
+            return None;
+        };
+        let request = bot.told(&telling)?;
+        Some(Box::pin(async move {
+            bot.posted(http, request, (telling.now, self.waits)).await
+        }))
     }
 
     fn posts<'a>(&'a self, _: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {

@@ -390,3 +390,16 @@ fn a_platform_with_no_buttons_names_the_replies_that_press_them() {
         "\\!x confirm for Con\\_firm"
     );
 }
+
+#[test]
+fn a_step_is_told_in_one_line_naming_the_presser_s_login_or_a_maintainer() {
+    let wording = Wording::default();
+    assert_eq!(
+        wording.told(&doing(Verb::Rerun), None, Some("ada")),
+        "The job 12 of acme\\/wid\\_get#7 is re-run. Pressed by ada."
+    );
+    assert_eq!(
+        wording.told(&doing(Verb::Rerun), None, None),
+        "The job 12 of acme\\/wid\\_get#7 is re-run. Pressed by a maintainer."
+    );
+}

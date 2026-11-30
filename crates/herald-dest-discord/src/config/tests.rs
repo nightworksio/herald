@@ -478,6 +478,14 @@ fn a_button_that_acts_is_posted_by_the_bot_and_pressed_in_the_server_its_interac
     guilded["guild"] = json!(GUILD);
     assert_eq!(bot(&guilded).workspace(), Ok(GUILD.to_owned()));
     assert!(!bot(&guilded).confirms());
+    assert_eq!(
+        bot(&guilded).lines(&Placed::new(route(&json!({ "channel": CHANNEL })))),
+        [
+            herald_core::ActLine::Thread,
+            herald_core::ActLine::Reply,
+            herald_core::ActLine::None
+        ]
+    );
     for (options, refused) in [
         (
             webhook(&guilded),

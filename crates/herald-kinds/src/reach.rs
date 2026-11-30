@@ -4,7 +4,9 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use herald_core::status;
-use herald_core::{Announcement, Chore, Delivery, Entry, Key, Marker, Profile, Sent, Step};
+use herald_core::{
+    ActLine, Announcement, Chore, Delivery, Entry, Key, Marker, Profile, Sent, Step, Text,
+};
 use herald_ports::{
     Base, Boxed, DynHttp, DynMarkers, DynSigner, HttpError, MarkedThread, Markers, MarkersError,
     Response,
@@ -19,6 +21,21 @@ pub struct Signing<'a> {
     /// The signer.
     pub signer: &'a dyn DynSigner,
     /// The time the signature names.
+    pub now: Timestamp,
+}
+
+/// A press's step, told in one line (ADR-0108).
+#[derive(Debug, Clone, Copy)]
+pub struct Telling<'a> {
+    /// The id of the post the press was on.
+    pub post: &'a str,
+    /// The line.
+    pub text: &'a Text,
+    /// Where the line goes.
+    pub line: ActLine,
+    /// The name of a thread started from the post, where one is.
+    pub name: &'a str,
+    /// The time it is told at.
     pub now: Timestamp,
 }
 
@@ -51,6 +68,17 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
         chore: Chore,
         thread: &'a str,
     ) -> Boxed<'a, Result<Sent, HttpError>>;
+
+    /// Posts the line `telling` tells through `http` where its `line`
+    /// says, where it tells a press's step there (ADR-0108); none where it
+    /// does not.
+    fn tell<'a>(
+        &'a self,
+        _http: &'a dyn DynHttp,
+        _telling: Telling<'a>,
+    ) -> Option<Boxed<'a, Result<Sent, HttpError>>> {
+        None
+    }
 
     /// Its own posts, read back through `http` for their markers.
     fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a>;

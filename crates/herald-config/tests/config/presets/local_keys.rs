@@ -93,6 +93,16 @@ fn a_local_preset_still_writes_no_destination_trust_act_or_section_beyond_its_ow
             "it lets the route act on the forge",
         ),
         (
+            "act_says_login = true",
+            "act_says_login",
+            "it decides what the route's place is told of a press that acted on the forge",
+        ),
+        (
+            "act_line = \"none\"",
+            "act_line",
+            "it decides what the route's place is told of a press that acted on the forge",
+        ),
+        (
             "unheard = 1",
             "unheard",
             "and each destination kind's own route options of a routes table",

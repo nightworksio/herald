@@ -322,6 +322,20 @@ pub(crate) struct RouteFile {
     /// at most "30d"; a press after it is refused.
     #[schemars(with = "Option<Duration>")]
     pub(crate) offer_lasts: Option<Spanned<Duration>>,
+    /// Whether the line a press's step is told in names the presser's
+    /// forge login on a route not said private; a private route's line
+    /// names it either way (ADR-0098, ADR-0108).
+    #[schemars(with = "Option<bool>")]
+    pub(crate) act_says_login: Option<Spanned<bool>>,
+    /// Where the line a press's step is told in goes, each destination
+    /// taking only what it can post: "thread", a reply in the post's
+    /// thread; "channel", on Slack that reply also shown in the channel
+    /// and on Microsoft Teams a message of its own; "reply", on Discord a
+    /// reply to the post in its channel; "none", no line. Where absent,
+    /// "thread", but "channel" on a Teams route without `threads = true`
+    /// (ADR-0108).
+    #[schemars(with = "Option<herald_core::ActLine>")]
+    pub(crate) act_line: Option<Spanned<herald_core::ActLine>>,
 }
 
 /// What of an event a route narrows its sources' events by. Each list
@@ -439,7 +453,7 @@ impl PinFile {
 }
 
 /// The keys every route may give, whatever its destination.
-pub(crate) const ROUTE_KEYS: [&str; 25] = [
+pub(crate) const ROUTE_KEYS: [&str; 27] = [
     "id",
     "sources",
     "kinds",
@@ -465,6 +479,8 @@ pub(crate) const ROUTE_KEYS: [&str; 25] = [
     "confirm",
     "snooze",
     "offer_lasts",
+    "act_says_login",
+    "act_line",
 ];
 
 /// A template: its title, and its body inline or in a file beside the config.

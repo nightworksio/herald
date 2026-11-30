@@ -154,6 +154,11 @@ pub enum Phrase {
     /// How an answer's button `label` is pressed where its platform
     /// carries none: by a reply to the answer giving `command`.
     ReplyButton,
+    /// The line a press's step is told in: what it `did`, pressed `by`
+    /// (ADR-0108).
+    Told,
+    /// Who pressed, in that line, where it names no login.
+    Someone,
 }
 
 impl Phrase {
@@ -250,6 +255,8 @@ impl Phrase {
             Self::Approved => "{{ repository }}#{{ number }} is approved in your name.",
             Self::ActCommands => "To act on it, reply to this post with {{ commands }}.",
             Self::ReplyButton => "To press {{ label }}, reply to this message with {{ command }}.",
+            Self::Told => "{{ did }} Pressed by {{ by }}.",
+            Self::Someone => "a maintainer",
         }
     }
 
@@ -317,11 +324,13 @@ impl Phrase {
             Self::Approved => "approved",
             Self::ActCommands => "act_commands",
             Self::ReplyButton => "reply_button",
+            Self::Told => "told",
+            Self::Someone => "someone",
         }
     }
 
     /// Every phrase.
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 62] = [
         Self::Subscribed,
         Self::AlreadySubscribed,
         Self::Unsubscribed,
@@ -382,6 +391,8 @@ impl Phrase {
         Self::Approved,
         Self::ActCommands,
         Self::ReplyButton,
+        Self::Told,
+        Self::Someone,
     ];
 
     /// The phrase that labels the button of a link named `name`, where
@@ -615,6 +626,18 @@ impl Wording {
                 job => doing.job.as_deref().map(escaped),
                 until => until.map(|until| until.to_string()),
             },
+        )
+    }
+
+    /// The line `doing`'s step, done until `until` where it lasts, is told
+    /// in: pressed by `login`, or by someone where it names none
+    /// (ADR-0108).
+    #[must_use]
+    pub fn told(&self, doing: &Doing, until: Option<Timestamp>, login: Option<&str>) -> String {
+        let by = login.map_or_else(|| self.render(Phrase::Someone, &context! {}), escaped);
+        self.render(
+            Phrase::Told,
+            &context! { did => self.done(doing, until), by },
         )
     }
 

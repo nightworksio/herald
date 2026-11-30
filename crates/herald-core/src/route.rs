@@ -370,6 +370,11 @@ pub struct Acting {
     pub confirm: crate::Confirm,
     /// The lengths a snooze offers, a button each.
     pub snooze: Vec<SignedDuration>,
+    /// Whether the line a press's step is told in names the presser's
+    /// forge login on a route not said private (ADR-0108).
+    pub says_login: bool,
+    /// Where that line goes (ADR-0108).
+    pub line: crate::ActLine,
 }
 
 impl Acting {

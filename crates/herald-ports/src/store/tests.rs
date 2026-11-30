@@ -861,6 +861,7 @@ fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() 
         snoozes: None,
         signing: std::collections::BTreeMap::new(),
         pressed: None,
+        route: None,
     };
     assert_eq!(pollster::block_on(kept.offer(&offer.id)), Ok(None));
     assert_eq!(

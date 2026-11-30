@@ -849,6 +849,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     pressing::unpressed(config, layer, &mut findings.gaps);
     pressing::writing(config, layer, &mut findings.notes);
     pressing::approving(config, &mut findings.notes);
+    pressing::telling(config, &mut findings.notes);
     if layer.endpoint {
         hosted(config, layer, here, &mut findings);
     } else {

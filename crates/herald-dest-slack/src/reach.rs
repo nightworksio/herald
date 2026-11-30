@@ -1,13 +1,13 @@
 use std::future::ready;
 
 use herald_core::{Announcement, Chore, Delivery, Entry, Profile, Sent, Step};
-use herald_kinds::{Audience, Probe, Probing, Reach, Signing};
-use herald_ports::{Base, Boxed, DynHttp, DynMarkers, Erased, HttpError, Response};
+use herald_kinds::{Audience, Probe, Probing, Reach, Signing, Telling};
+use herald_ports::{Base, Boxed, DynHttp, DynMarkers, Erased, Http as _, HttpError, Response};
 use serde_json::Value;
 
 use crate::markers::SlackMarkers;
-use crate::read::{json, text};
-use crate::request::cannot;
+use crate::read::{json, read, text};
+use crate::request::{cannot, told};
 use crate::slack::{Slack, UNSETTLED};
 
 impl Reach for Slack {
@@ -40,6 +40,17 @@ impl Reach for Slack {
         Box::pin(ready(Ok(Sent::Refused(
             cannot("archive or lock a thread").to_string(),
         ))))
+    }
+
+    fn tell<'a>(
+        &'a self,
+        http: &'a dyn DynHttp,
+        telling: Telling<'a>,
+    ) -> Option<Boxed<'a, Result<Sent, HttpError>>> {
+        let request = told(self, &telling)?;
+        Some(Box::pin(async move {
+            Ok(read(&Erased(http).send(request).await?, self.waits))
+        }))
     }
 
     fn posts<'a>(&'a self, http: &'a dyn DynHttp) -> Box<dyn DynMarkers + 'a> {

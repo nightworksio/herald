@@ -25,6 +25,7 @@ mod read;
 mod request;
 mod revise;
 mod setup;
+mod tell;
 mod unpin;
 
 pub use audience::{ASKS, UNCHECKED};

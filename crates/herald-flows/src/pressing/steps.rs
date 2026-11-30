@@ -4,9 +4,10 @@
 //! the step taken: a planned job re-run once as `herald rerun --apply`
 //! re-runs it (ADR-0068), a rule's nudges of the pull request snoozed, a
 //! chat gesture recorded for its merge queues, or the pull request approved
-//! with the presser's own token (ADR-0098 decision 7).
-//! The token is revoked once the step is taken, where the forge lets a
-//! public client revoke it.
+//! with the presser's own token (ADR-0098 decision 7). The step is told in
+//! one line where the route's `act_line` says (ADR-0108), and the token is
+//! revoked once the step is taken, where the forge lets a public client
+//! revoke it.
 
 use herald_core::{Offer, Permission, PressAnswer, Printed, Said, SnoozeKey, Snoozed, Verb};
 use herald_kinds::{Approval, Granted, Unpolled};
@@ -58,10 +59,18 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             .signed((actions, offer, version), (&reading, &token), (login, kept))
             .await;
         if revoke && let Err(unrevoked) = reading.signs.revoked(&reading.web, &token).await {
-            answered.0.trouble = Some(format!(
+            let unrevoked = format!(
                 "the presser's token was not revoked: {}",
                 unrevoked.into_reason()
-            ));
+            );
+            let troubles: Vec<String> = answered
+                .0
+                .trouble
+                .take()
+                .into_iter()
+                .chain([unrevoked])
+                .collect();
+            answered.0.trouble = Some(troubles.join("; "));
         }
         answered
     }
@@ -141,7 +150,10 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
                     answer: PressAnswer::Done,
                     ..kept
                 };
-                self.told(&Said::Done(doing(&offer), until), kept)
+                let untold = self.tell(&offer, until, &signed_in).await;
+                let mut answered = self.told(&Said::Done(doing(&offer), until), kept);
+                answered.0.trouble = untold;
+                answered
             }
             Err(why) => self.refused(why, kept),
         };

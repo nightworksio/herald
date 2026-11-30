@@ -80,7 +80,7 @@ pub(crate) enum Way {
 #[derive(Clone, PartialEq, Eq)]
 pub struct Teams {
     pub(crate) way: Way,
-    waits: Waits,
+    pub(crate) waits: Waits,
 }
 
 impl fmt::Debug for Teams {

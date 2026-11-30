@@ -375,7 +375,7 @@ fn bot(
         }
         Step::OpenThread => {
             let message = posted(entry)?;
-            open_thread(discord, channel, message, announcement)
+            open_thread(discord, channel, message, &thread_name(announcement))
         }
         Step::Chunk(index) => {
             let target = thread(entry)?.unwrap_or(channel);
@@ -436,15 +436,14 @@ fn bot_post(
 }
 
 /// The bot's thread opened from the message `message` in `channel`, named
-/// for `announcement`.
-fn open_thread(
+/// `name`.
+pub(crate) fn open_thread(
     discord: &Discord,
     channel: &str,
     message: &str,
-    announcement: &Announcement,
+    name: &str,
 ) -> Result<Request, Declined> {
     let api = &discord.api;
-    let name = thread_name(announcement);
     let body =
         json!({ "name": name, "auto_archive_duration": discord.look.archive_after.minutes() });
     let url = endpoint(api, &["channels", channel, "messages", message, "threads"])?;

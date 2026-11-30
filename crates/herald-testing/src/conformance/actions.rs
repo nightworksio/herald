@@ -236,6 +236,7 @@ pub(super) fn offered(byte: u8, message: &str) -> Offer {
         snoozes: None,
         signing: std::collections::BTreeMap::new(),
         pressed: None,
+        route: None,
     }
 }
 

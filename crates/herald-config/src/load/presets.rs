@@ -107,6 +107,10 @@ const WRITABLE: [Writable; 5] = [
                 &["act", "confirm", "snooze", "offer_lasts"],
                 "it lets the route act on the forge",
             ),
+            (
+                &["act_says_login", "act_line"],
+                "it decides what the route's place is told of a press that acted on the forge",
+            ),
         ],
     },
     Writable {

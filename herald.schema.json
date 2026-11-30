@@ -218,6 +218,31 @@
         }
       ]
     },
+    "ActLine": {
+      "description": "Where the line a press's step is told in goes (ADR-0108).",
+      "oneOf": [
+        {
+          "description": "A reply in the post's thread.",
+          "type": "string",
+          "const": "thread"
+        },
+        {
+          "description": "A message the channel shows: on Slack the thread reply also sent to\nthe channel, on Microsoft Teams a message of its own.",
+          "type": "string",
+          "const": "channel"
+        },
+        {
+          "description": "On Discord, a reply to the post in its channel.",
+          "type": "string",
+          "const": "reply"
+        },
+        {
+          "description": "No line.",
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
     "Action": {
       "description": "What a peer may be granted to do with a resource of this herald.",
       "oneOf": [
@@ -251,6 +276,14 @@
           "items": {
             "$ref": "#/$defs/Act"
           }
+        },
+        "act_line": {
+          "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+          "$ref": "#/$defs/ActLine"
+        },
+        "act_says_login": {
+          "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+          "type": "boolean"
         },
         "actor": {
           "description": "The actor the route announces as, such as `php-mutation-gate`, which\nis followed as `@php-mutation-gate@<domain>`; or a template naming\neach project's own actor from `event.project`, such as\n`{{ event.project }}`. A project whose name is no actor's name is\nnot announced on the route.",
@@ -859,6 +892,14 @@
                 "$ref": "#/$defs/Act"
               }
             },
+            "act_line": {
+              "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+              "$ref": "#/$defs/ActLine"
+            },
+            "act_says_login": {
+              "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+              "type": "boolean"
+            },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
               "$ref": "#/$defs/AreaPaths"
@@ -1034,6 +1075,14 @@
               "items": {
                 "$ref": "#/$defs/Act"
               }
+            },
+            "act_line": {
+              "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+              "$ref": "#/$defs/ActLine"
+            },
+            "act_says_login": {
+              "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+              "type": "boolean"
             },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
@@ -1222,6 +1271,14 @@
                 "$ref": "#/$defs/Act"
               }
             },
+            "act_line": {
+              "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+              "$ref": "#/$defs/ActLine"
+            },
+            "act_says_login": {
+              "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+              "type": "boolean"
+            },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
               "$ref": "#/$defs/AreaPaths"
@@ -1386,6 +1443,14 @@
                 "$ref": "#/$defs/Act"
               }
             },
+            "act_line": {
+              "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+              "$ref": "#/$defs/ActLine"
+            },
+            "act_says_login": {
+              "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+              "type": "boolean"
+            },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
               "$ref": "#/$defs/AreaPaths"
@@ -1549,6 +1614,14 @@
               "items": {
                 "$ref": "#/$defs/Act"
               }
+            },
+            "act_line": {
+              "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+              "$ref": "#/$defs/ActLine"
+            },
+            "act_says_login": {
+              "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+              "type": "boolean"
             },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
@@ -1717,6 +1790,14 @@
               "items": {
                 "$ref": "#/$defs/Act"
               }
+            },
+            "act_line": {
+              "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+              "$ref": "#/$defs/ActLine"
+            },
+            "act_says_login": {
+              "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+              "type": "boolean"
             },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
@@ -1889,6 +1970,14 @@
               "items": {
                 "$ref": "#/$defs/Act"
               }
+            },
+            "act_line": {
+              "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+              "$ref": "#/$defs/ActLine"
+            },
+            "act_says_login": {
+              "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+              "type": "boolean"
             },
             "actor": {
               "description": "The actor the route announces as, such as `php-mutation-gate`, which\nis followed as `@php-mutation-gate@<domain>`; or a template naming\neach project's own actor from `event.project`, such as\n`{{ event.project }}`. A project whose name is no actor's name is\nnot announced on the route.",
@@ -2067,6 +2156,14 @@
                 "$ref": "#/$defs/Act"
               }
             },
+            "act_line": {
+              "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+              "$ref": "#/$defs/ActLine"
+            },
+            "act_says_login": {
+              "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+              "type": "boolean"
+            },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
               "$ref": "#/$defs/AreaPaths"
@@ -2222,6 +2319,14 @@
               "items": {
                 "$ref": "#/$defs/Act"
               }
+            },
+            "act_line": {
+              "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+              "$ref": "#/$defs/ActLine"
+            },
+            "act_says_login": {
+              "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+              "type": "boolean"
             },
             "area_paths": {
               "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
@@ -3466,6 +3571,14 @@
             "$ref": "#/$defs/Act"
           }
         },
+        "act_line": {
+          "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+          "$ref": "#/$defs/ActLine"
+        },
+        "act_says_login": {
+          "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+          "type": "boolean"
+        },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
@@ -3737,6 +3850,14 @@
           "items": {
             "$ref": "#/$defs/Act"
           }
+        },
+        "act_line": {
+          "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+          "$ref": "#/$defs/ActLine"
+        },
+        "act_says_login": {
+          "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+          "type": "boolean"
         },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
@@ -4404,6 +4525,14 @@
             "$ref": "#/$defs/Act"
           }
         },
+        "act_line": {
+          "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+          "$ref": "#/$defs/ActLine"
+        },
+        "act_says_login": {
+          "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+          "type": "boolean"
+        },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
@@ -4556,6 +4685,14 @@
           "items": {
             "$ref": "#/$defs/Act"
           }
+        },
+        "act_line": {
+          "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+          "$ref": "#/$defs/ActLine"
+        },
+        "act_says_login": {
+          "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+          "type": "boolean"
         },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
@@ -5074,6 +5211,14 @@
             "$ref": "#/$defs/Act"
           }
         },
+        "act_line": {
+          "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+          "$ref": "#/$defs/ActLine"
+        },
+        "act_says_login": {
+          "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+          "type": "boolean"
+        },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
           "$ref": "#/$defs/AreaPaths"
@@ -5433,6 +5578,14 @@
           "items": {
             "$ref": "#/$defs/Act"
           }
+        },
+        "act_line": {
+          "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+          "$ref": "#/$defs/ActLine"
+        },
+        "act_says_login": {
+          "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+          "type": "boolean"
         },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
@@ -7763,6 +7916,14 @@
           "items": {
             "$ref": "#/$defs/Act"
           }
+        },
+        "act_line": {
+          "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+          "$ref": "#/$defs/ActLine"
+        },
+        "act_says_login": {
+          "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+          "type": "boolean"
         },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",
@@ -10939,6 +11100,14 @@
           "items": {
             "$ref": "#/$defs/Act"
           }
+        },
+        "act_line": {
+          "description": "Where the line a press's step is told in goes, each destination\ntaking only what it can post: \"thread\", a reply in the post's\nthread; \"channel\", on Slack that reply also shown in the channel\nand on Microsoft Teams a message of its own; \"reply\", on Discord a\nreply to the post in its channel; \"none\", no line. Where absent,\n\"thread\", but \"channel\" on a Teams route without `threads = true`\n(ADR-0108).",
+          "$ref": "#/$defs/ActLine"
+        },
+        "act_says_login": {
+          "description": "Whether the line a press's step is told in names the presser's\nforge login on a route not said private; a private route's line\nnames it either way (ADR-0098, ADR-0108).",
+          "type": "boolean"
         },
         "area_paths": {
           "description": "Where the paths a pull request's head changes are read, which the\nareas its `match` narrows by are those of: `kept`, from the pull\nrequest as herald keeps it where its head is the event's, no request\nmore; or `delivery`, from the forge as the event is delivered, one\nrequest more for each pull request event (ADR-0072).",

@@ -93,6 +93,7 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
         snoozes: None,
         signing: std::collections::BTreeMap::new(),
         pressed: None,
+        route: None,
     };
     let snoozed = herald_core::Snoozed {
         key: herald_core::SnoozeKey {

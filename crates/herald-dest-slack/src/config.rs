@@ -1,6 +1,6 @@
 use herald_core::{
-    AnswerButton, Answering, DestinationName, KeyForm, Markup, Measure, Profile, Room, Scheme,
-    SecretRef, Signed, Symbols, Text, WaitOptions,
+    ActLine, AnswerButton, Answering, DestinationName, KeyForm, Markup, Measure, Profile, Room,
+    Scheme, SecretRef, Signed, Symbols, Text, WaitOptions,
 };
 use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Interacted, Interacts,
@@ -93,6 +93,10 @@ impl DestinationConfig for DestinationOptions {
 
     fn confirms(&self) -> bool {
         true
+    }
+
+    fn lines(&self, _: &Placed) -> &'static [ActLine] {
+        &[ActLine::Thread, ActLine::Channel, ActLine::None]
     }
 
     fn session_domains(&self) -> Vec<&str> {

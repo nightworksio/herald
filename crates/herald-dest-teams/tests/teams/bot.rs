@@ -2,7 +2,7 @@
 //! the fixture holds it, each answer read back into what the ledger
 //! records, and its table and routes as the config reads them.
 
-use herald_core::{Announcement, Delivery, Entry, Facts, Features, Sent, Step, Threads};
+use herald_core::{ActLine, Announcement, Delivery, Entry, Facts, Features, Sent, Step, Threads};
 use herald_dest_teams::{
     Bot, Cloud, DestinationOptions, RouteOptions, Teams, TeamsKind, bot_profile,
 };
@@ -50,7 +50,7 @@ fn password() -> Secret {
     Secret::new(PASSWORD, ["app-", "password-", "1"].concat())
 }
 
-fn reached(threads: Option<bool>) -> herald_kinds::Reached {
+pub(crate) fn reached(threads: Option<bool>) -> herald_kinds::Reached {
     options(&json!({}))
         .reach(&Placed::new(route(threads)), "", password())
         .unwrap()
@@ -454,6 +454,23 @@ fn a_button_that_acts_is_posted_by_the_bot_and_pressed_in_the_tenant_its_id_name
         options(&acting).workspace(),
         Ok("72f988bf-86f1-41af-91ab-2d7cd011db47".to_owned())
     );
+    for (threads, lines) in [
+        (
+            Some(true),
+            [ActLine::Thread, ActLine::Channel, ActLine::None],
+        ),
+        (
+            Some(false),
+            [ActLine::Channel, ActLine::Thread, ActLine::None],
+        ),
+        (None, [ActLine::Channel, ActLine::Thread, ActLine::None]),
+    ] {
+        assert_eq!(
+            options(&acting).lines(&Placed::new(route(threads))),
+            lines,
+            "{threads:?}"
+        );
+    }
     for key in ["app_id", "app_password"] {
         let mut table = table(&acting);
         table.as_object_mut().map(|table| table.remove(key));

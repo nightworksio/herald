@@ -1,8 +1,8 @@
 use std::future::ready;
 
 use herald_core::{
-    Answering, Asked, DestinationName, KeyForm, Markup, Measure, Profile, Room, Scheme, SecretRef,
-    Signed, Symbols, Text, WaitOptions,
+    ActLine, Answering, Asked, DestinationName, KeyForm, Markup, Measure, Profile, Room, Scheme,
+    SecretRef, Signed, Symbols, Text, WaitOptions,
 };
 use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Interacted, Interacts,
@@ -54,6 +54,10 @@ impl DestinationConfig for DestinationOptions {
 
     fn answering(&self) -> Option<Answering> {
         self.interactions.as_ref().map(Interactions::answering)
+    }
+
+    fn lines(&self, _: &Placed) -> &'static [ActLine] {
+        &[ActLine::Thread, ActLine::Reply, ActLine::None]
     }
 
     fn workspace(&self) -> Result<String, String> {

@@ -101,6 +101,7 @@ fn offer(confirm: Confirm) -> Offer {
         snoozes: None,
         signing: BTreeMap::new(),
         pressed: None,
+        route: Some(herald_core::RouteId::new("plans")),
     }
 }
 
@@ -870,3 +871,4 @@ mod approving;
 mod failing;
 mod kept;
 mod queued;
+mod told;

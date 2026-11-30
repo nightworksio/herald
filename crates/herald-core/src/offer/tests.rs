@@ -28,6 +28,7 @@ fn offer() -> Offer {
         snoozes: None,
         signing: BTreeMap::new(),
         pressed: None,
+        route: None,
     }
 }
 
@@ -535,6 +536,8 @@ fn a_route_signs_in_where_one_of_its_buttons_does() {
         lasts: OFFER_LASTS,
         confirm: Confirm::SignIn,
         snooze: SNOOZE.to_vec(),
+        says_login: false,
+        line: crate::ActLine::Thread,
     };
     assert!(!acting(vec![Act::Review]).signs_in());
     assert!(acting(vec![Act::Rerun, Act::Review]).signs_in());
@@ -570,5 +573,18 @@ fn an_offer_named_by_its_post_is_the_same_for_the_same_post_verb_and_length_alon
     ];
     for other in &others {
         assert_ne!(other, &id);
+    }
+}
+
+#[test]
+fn a_line_is_named_as_a_config_writes_it() {
+    for (line, name) in [
+        (ActLine::Thread, "thread"),
+        (ActLine::Channel, "channel"),
+        (ActLine::Reply, "reply"),
+        (ActLine::None, "none"),
+    ] {
+        assert_eq!(line.name(), name);
+        assert_eq!(serde_json::to_value(line).unwrap(), name);
     }
 }

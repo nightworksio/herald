@@ -2,7 +2,7 @@ use std::fmt;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use herald_core::{Answering, Delivery, Profile, SecretRef, Symbols, WaitOptions, Waits};
+use herald_core::{ActLine, Answering, Delivery, Profile, SecretRef, Symbols, WaitOptions, Waits};
 use herald_ports::{Boxed, DynSecrets, Secret, SecretError};
 
 use crate::setup::Setup;
@@ -87,6 +87,12 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
     /// confirm dialog (ADR-0105).
     fn confirms(&self) -> bool {
         false
+    }
+
+    /// Where a route placed as `placed` may tell a press's step, the first
+    /// where its `act_line` is absent (ADR-0108).
+    fn lines(&self, _placed: &Placed) -> &'static [ActLine] {
+        &[ActLine::Thread, ActLine::None]
     }
 
     /// Whether a press names its offer by the post it is given on, its

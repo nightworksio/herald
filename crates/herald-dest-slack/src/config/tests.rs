@@ -513,6 +513,14 @@ fn a_press_is_taken_only_from_a_bot_with_interactions_in_its_named_team() {
     );
     let slack = teamed(bot_options.clone());
     assert!(slack.confirms());
+    assert_eq!(
+        slack.lines(&Placed::new(route(&json!({ "channel": "C0123456789" })))),
+        [
+            herald_core::ActLine::Thread,
+            herald_core::ActLine::Channel,
+            herald_core::ActLine::None
+        ]
+    );
     let untamed = options(&bot_options).workspace().unwrap_err();
     assert!(untamed.contains("give team"), "{untamed}");
     let hooked = teamed(json!({ "webhook": { "secret": "W" } }))

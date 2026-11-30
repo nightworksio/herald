@@ -49,7 +49,8 @@ pub use queue::{
     QueueRead, Relisted, Scope, Teamed,
 };
 pub use reach::{
-    Audience, Posts, Probe, Probing, Reach, Reached, Recorded, Signing, UNADVISED, UnreadPosts,
+    Audience, Posts, Probe, Probing, Reach, Reached, Recorded, Signing, Telling, UNADVISED,
+    UnreadPosts,
 };
 pub use rerunning::{
     Approval, Approver, Device, Granted, OpenPull, Polled, Rerunner, RunNow, SignIn, SignsIn,
