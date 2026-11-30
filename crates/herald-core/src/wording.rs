@@ -136,6 +136,19 @@ pub enum Phrase {
     InHand,
     /// Why a press did nothing: `reason`.
     Refused,
+    /// How a presser with no stored Approve token for the source `source`
+    /// hands one over at `page` until `until`, the token also reading its
+    /// user where `whose` and its end where `expiry` (ADR-0110).
+    HandOverPage,
+    /// How a presser with no stored Approve token for the source `source`
+    /// has the operator store one for the person `person`, the token also
+    /// reading its user where `whose` and its end where `expiry` (ADR-0110).
+    HandOverOperator,
+    /// Why a stored Approve token was deleted: GitLab named `approvers`,
+    /// not the presser, as having approved with it (ADR-0110).
+    Unowned,
+    /// That the presser's stored Approve token ends at `ends` (ADR-0110).
+    TokenEnds,
     /// What a press of Re-run did to `repository`#`number`.
     Reran,
     /// What a press of Snooze did to `repository`#`number`: snoozed until
@@ -242,6 +255,18 @@ impl Phrase {
             }
             Self::InHand => "This was pressed already, and its work is in hand.",
             Self::Refused => "Nothing was done: {{ reason }}.",
+            Self::HandOverPage => {
+                "herald holds no Approve token of yours for {{ source }}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose{% if whose %}, User: Read{% endif %}{% if expiry %}, Personal Access Token: Read{% endif %}, and give it at {{ page }}, which takes one token until {{ until }}; never send it in chat. Then press Review again."
+            }
+            Self::HandOverOperator => {
+                "herald holds no Approve token of yours for {{ source }}. Make a fine-grained personal access token at GitLab holding Merge Request: Approve on the projects you choose{% if whose %}, User: Read{% endif %}{% if expiry %}, Personal Access Token: Read{% endif %}, and ask the operator to store it with herald approve-token store --source {{ source }} --person {{ person }}; never send it in chat."
+            }
+            Self::Unowned => {
+                "GitLab named {{ approvers }} as approving with your stored token, not you, so herald deleted it; revoke it at GitLab and hand over one of your own."
+            }
+            Self::TokenEnds => {
+                "Your stored Approve token ends at {{ ends }}; hand over a new one before then."
+            }
             Self::Reran => "The job {{ job }} of {{ repository }}#{{ number }} is re-run.",
             Self::Snoozed => {
                 "The nudges of {{ repository }}#{{ number }} are snoozed until {{ until }}."
@@ -317,6 +342,10 @@ impl Phrase {
             Self::Differs => "differs",
             Self::InHand => "in_hand",
             Self::Refused => "refused",
+            Self::HandOverPage => "hand_over_page",
+            Self::HandOverOperator => "hand_over_operator",
+            Self::Unowned => "unowned",
+            Self::TokenEnds => "token_ends",
             Self::Reran => "reran",
             Self::Snoozed => "snoozed",
             Self::Queued => "queued",
@@ -330,7 +359,7 @@ impl Phrase {
     }
 
     /// Every phrase.
-    pub const ALL: [Self; 62] = [
+    pub const ALL: [Self; 66] = [
         Self::Subscribed,
         Self::AlreadySubscribed,
         Self::Unsubscribed,
@@ -384,6 +413,10 @@ impl Phrase {
         Self::Differs,
         Self::InHand,
         Self::Refused,
+        Self::HandOverPage,
+        Self::HandOverOperator,
+        Self::Unowned,
+        Self::TokenEnds,
         Self::Reran,
         Self::Snoozed,
         Self::Queued,
@@ -561,6 +594,32 @@ impl Wording {
                 self.render(Phrase::Refused, &context! { reason => escaped(reason) })
             }
             Said::Done(doing, until) => self.done(doing, *until),
+            Said::HandOverPage {
+                source,
+                page,
+                until,
+                expiry,
+                whose,
+            } => self.render(
+                Phrase::HandOverPage,
+                &context! { source => escaped(source), page => safe_url(page), until => until.to_string(), expiry, whose },
+            ),
+            Said::HandOverOperator {
+                source,
+                person,
+                expiry,
+                whose,
+            } => self.render(
+                Phrase::HandOverOperator,
+                &context! { source => escaped(source), person => escaped(person), expiry, whose },
+            ),
+            Said::Unowned(approvers) => self.render(
+                Phrase::Unowned,
+                &context! { approvers => escaped(&approvers.join(", ")) },
+            ),
+            Said::TokenEnds(ends) => {
+                self.render(Phrase::TokenEnds, &context! { ends => ends.to_string() })
+            }
         }
     }
 

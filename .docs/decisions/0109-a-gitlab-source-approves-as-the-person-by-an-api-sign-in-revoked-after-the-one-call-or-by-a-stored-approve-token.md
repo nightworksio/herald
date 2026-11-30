@@ -1,6 +1,6 @@
 # ADR-0109: A GitLab source approves as the person by an api sign-in revoked after the one call, or by a stored Approve token
 
-**Status:** Accepted; supersedes in part [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md) decision 7, whose GitLab modes it settles
+**Status:** Accepted; supersedes in part [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md) decision 7, whose GitLab modes it settles; decisions 3 and 4 extended by [ADR-0110](0110-a-person-s-gitlab-approve-token-is-handed-over-on-a-one-time-page-bound-to-their-press-sealed-under-the-source-s-approve-key-and-used-for-their-confirmed-press-alone.md), which builds the stored-token mode
 **Date:** 2026-11-30
 
 ## Context
@@ -56,14 +56,16 @@ reads the metadata of the person's other tokens too.
    expiry check, which requires "Personal Access Token: Read" as well, and
    herald then reads the token's `expires_at` when it is stored and at
    doctor and refuses one that has expired. How far ahead of the end the
-   expiry check warns is not decided.
+   expiry check warns is a setting, 14 days where absent, as the owner
+   decided (ADR-0110).
 4. **A stored token is handed over on a one-time page, by default.** A
    person hands herald their token on a page of herald's own server,
    opened from a button that only that person's press reveals, bound to
    their offer and expiring with it; the token never passes through chat
-   or the operator. A setting may choose instead a direct message to the
-   bot, sealed on receipt and deleted where the platform lets a bot delete
-   it, or an operator command reading the token from standard input.
+   or the operator. A setting may choose instead an operator command
+   reading the token from standard input. A direct message to the bot,
+   sealed on receipt and deleted where the platform lets a bot delete it,
+   is not offered: herald takes no direct message (ADR-0110).
 
 ## Alternatives
 
@@ -72,7 +74,7 @@ reads the metadata of the person's other tokens too.
 | **GitHub alone approves as the person** | The owner chose a setting offering both GitLab modes. |
 | **The `api` token kept until GitLab expires it** | It reaches everything the person may do through the API; revoking it right after the call ends that reach. |
 | **Both modes on at once** | Two paths to the person's approval for one press, each with its own risk; one setting names one. |
-| **A direct message to the bot by default** | The platform keeps the token until the bot deletes it; a setting offers it. |
+| **A direct message to the bot** | The platform keeps the token until the bot deletes it, and herald takes no direct message (ADR-0110). |
 | **An operator command by default** | The operator would handle every person's token; a setting offers it. |
 | **A stored token's expiry read always** | It needs "Personal Access Token: Read", which reads the metadata of the person's other tokens; the owner made it an operator's choice. |
 
@@ -89,4 +91,5 @@ reads the metadata of the person's other tokens too.
 
 - [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md): approving as the person; decision 7 superseded in part here
 - [ADR-0068](0068-an-operator-signed-in-at-the-forge-re-runs-a-planned-job-once.md): the device flow and revocation at GitLab
+- [ADR-0110](0110-a-person-s-gitlab-approve-token-is-handed-over-on-a-one-time-page-bound-to-their-press-sealed-under-the-source-s-approve-key-and-used-for-their-confirmed-press-alone.md): the stored-token mode built; decisions 3 and 4 extended
 - [ADR-0106](0106-a-press-s-sign-in-is-sealed-under-its-destination-s-credential-a-post-offers-queue-and-dequeue-and-a-matrix-command-is-answered-in-its-post-s-thread.md): a press's sign-in sealed while it waits

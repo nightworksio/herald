@@ -55,13 +55,14 @@ pub(super) fn unpressed(config: &Config, layer: &Layer, gaps: &mut Vec<Gap>) {
 /// how long it lasts (ADR-0098 decision 7, ADR-0109).
 pub(super) fn approving(config: &Config, notes: &mut Vec<String>) {
     for (name, source) in &config.sources {
-        let Some(approver) = source.approver(None) else {
-            continue;
+        let told = match (source.approver(None), source.token_approver(None)) {
+            (Some(approver), _) => approver.noted(),
+            (None, Some(approver)) => approver.noted(),
+            (None, None) => continue,
         };
         notes.push(format!(
-            "Approve on the post of a pull request the source {} reads approves it in the presser's name: {}",
+            "Approve on the post of a pull request the source {} reads approves it in the presser's name: {told}",
             name.as_str(),
-            approver.noted()
         ));
     }
 }

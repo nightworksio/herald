@@ -511,21 +511,13 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
             secrets: &secrets,
             connect: &connect,
         };
-        let signs_in = self.config.routes.iter().any(|route| {
-            route
-                .route
-                .delivery
-                .act
-                .as_ref()
-                .is_some_and(herald_core::Acting::signs_in)
-        });
         let through = Keying {
             composed: self,
             admission,
             started,
             work,
             merging,
-            pressing: signs_in.then_some(&presses),
+            pressing: self.config.presses().then_some(&presses),
         };
         self.records
             .serve(&self.connected, self.host.signer(), through)

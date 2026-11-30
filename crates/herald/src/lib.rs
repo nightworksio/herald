@@ -26,6 +26,7 @@ use herald_sources_forge::Forge;
 use same_file::Handle;
 
 mod announce;
+mod approve_token;
 mod apps;
 mod asking;
 mod cli;
@@ -327,6 +328,10 @@ async fn ran(
         Running::Lambda => Box::pin(lambda::lambda(config, vars, connect, out)).await,
         Running::Followers(asked) => {
             followers::following(&config, vars, connect, &asked, out.out()).await
+        }
+        Running::ApproveToken(asked) => {
+            let input = &mut std::io::stdin().lock();
+            approve_token::tokening(&config, vars, connect, (&asked, input), out.out()).await
         }
         Running::Withdraw {
             names,

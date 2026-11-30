@@ -258,9 +258,46 @@ approve = "as-person"
 approve_sign_in = { client_id = "a1b2c3" }
 ```
 
+In place of `approve_sign_in`, a GitLab source may name `approve_token`:
+each person then approves with their own fine-grained personal access
+token holding "Merge Request: Approve" on the projects they choose, kept
+sealed under the secret `approve_token.key`, bound to the source and the
+person (ADR-0110). A Review press of a person with no token kept answers
+them alone with a one-time page on herald's server, `[server] url` then
+needed, which takes one token until the post's offer ends and keeps only a
+digest of its address; with `hand_over = "operator"` it names the command
+the operator stores it with instead, `herald approve-token store --source
+<s> --person <p>`, which reads the token from standard input.
+`herald approve-token delete` deletes it. A press with a token kept asks
+to confirm; the Confirm press reads the merge request with the source's
+read credential, refuses where it is not open, its head moved or the
+presser opened it, and approves at the post's head. By default
+(`whose = true`) the token must also hold "User: Read": herald reads whose
+it is from GitLab when it is stored and before each approval, and refuses
+one that is not the person's `[people]` login on the source's host. With
+`whose = false` it holds Approve alone, and where GitLab's answer to the
+approval does not name the presser among the approvers, herald deletes it.
+With `expiry = true` the token must also hold "Personal Access Token:
+Read": herald then reads whether it works and when it ends when it is
+stored, at doctor and before each approval, and says when it ends within
+`warn`, "14d" where absent.
+
+```toml
+[sources.lab]
+kind = "gitlab"
+repository = "acme/lab"
+approve = "as-person"
+approve_token = { key = { secret = "HERALD_APPROVE_KEY" }, expiry = true }
+```
+
 | Key | What it chooses | Where absent |
 |-----|-----------------|--------------|
 | `approve` | `page`, Review opens the review page; `as-person`, Review approves in the presser's name | `page` |
 | `approve_sign_in.client_id` | the GitHub App or GitLab application the presser signs in through to approve; never the one `sign_in` or a `write` names | none; required with `as-person` |
 | `approve_sign_in.web` | the web root its device flow is asked at, for GitHub Enterprise Server, GHE.com or a self-managed GitLab | the API's web root |
 | `approve_sign_in.least` | the least role a presser holds: `write` (GitLab's Developer), `maintain` or `admin` | `write` |
+| `approve_token.key` | the secret every stored token of the source is sealed under | none; required with `approve_token` |
+| `approve_token.hand_over` | `page`, a one-time page of herald's server; `operator`, `herald approve-token store` | `page` |
+| `approve_token.whose` | whether herald reads whose a token is before storing it and before each approval; the token also holds "User: Read" | `true` |
+| `approve_token.expiry` | whether herald reads whether a token works and when it ends; the token also holds "Personal Access Token: Read" | `false` |
+| `approve_token.warn` | how long before a token's end herald says it ends soon, with `expiry = true` | `14d` |

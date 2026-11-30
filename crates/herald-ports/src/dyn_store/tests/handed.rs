@@ -1,4 +1,4 @@
-//! What an erased store hands to the one it erases: advised reports, re-runs, gestures and offers.
+//! What an erased store hands to the one it erases: advised reports, re-runs, gestures, offers and Approve tokens.
 
 use super::*;
 
@@ -92,6 +92,7 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
         confirm: herald_core::Confirm::SignIn,
         snoozes: None,
         signing: std::collections::BTreeMap::new(),
+        handing: std::collections::BTreeMap::new(),
         pressed: None,
         route: None,
     };
@@ -135,5 +136,29 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
             "put_chat_marks"
         ]
         .map(|what| Some(refused(what)))
+    );
+}
+
+#[test]
+fn an_erased_store_hands_each_person_s_approve_token_to_the_one_it_erases() {
+    let store = Refusing { holding: true };
+    let erased = Erased(&store as &dyn DynStore);
+    let token = herald_core::ApproveToken::new(
+        herald_core::ApproveTokenKey {
+            source: "lab".to_owned(),
+            person: "ada".to_owned(),
+        },
+        b"sealed",
+        Timestamp::UNIX_EPOCH,
+        (None, None),
+    );
+    assert_eq!(
+        [
+            answered(erased.approve_token(&token.key)),
+            answered(erased.put_approve_token(&token, None)),
+            answered(erased.forget_approve_token(&token.key)),
+        ],
+        ["approve_token", "put_approve_token", "forget_approve_token"]
+            .map(|what| Some(refused(what)))
     );
 }

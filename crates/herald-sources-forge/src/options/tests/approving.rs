@@ -152,3 +152,103 @@ fn a_person_approving_signs_in_at_the_api_s_web_root_or_the_one_given() {
         "https://acme.ghe.com"
     );
 }
+
+fn tokened(token: crate::ApproveToken) -> SourceOptions {
+    SourceOptions {
+        approve_sign_in: None,
+        approve_token: Some(token),
+        ..approving(Some(Approving::AsPerson), None)
+    }
+}
+
+fn approve_token(expiry: Option<bool>, warn: Option<i64>) -> crate::ApproveToken {
+    crate::ApproveToken {
+        key: herald_core::SecretRef {
+            secret: "HERALD_APPROVE_KEY".to_owned(),
+        },
+        hand_over: None,
+        expiry,
+        whose: None,
+        warn: warn.map(|hours| herald_core::Duration(jiff::SignedDuration::from_hours(hours))),
+    }
+}
+
+#[test]
+fn a_stored_approve_token_is_a_gitlab_source_s_where_approve_acts_as_the_person_and_no_sign_in_does()
+ {
+    let token = || approve_token(None, None);
+    assert_eq!(tokened(token()).approve_check(Forge::GitLab), Ok(()));
+    for forge in [Forge::GitHub, Forge::Forgejo] {
+        assert_eq!(
+            tokened(token()).approve_check(forge),
+            Err(crate::APPROVE_TOKEN_GITLAB.to_owned())
+        );
+        assert_eq!(tokened(token()).token_approving(forge), None);
+    }
+    let paged = SourceOptions {
+        approve: None,
+        ..tokened(token())
+    };
+    assert_eq!(
+        paged.approve_check(Forge::GitLab),
+        Err(crate::APPROVE_TOKEN_UNREAD.to_owned())
+    );
+    assert_eq!(paged.token_approving(Forge::GitLab), None);
+    let both = SourceOptions {
+        approve_sign_in: Some(approve_sign_in("gitlab-approves", None)),
+        ..tokened(token())
+    };
+    assert_eq!(
+        both.approve_check(Forge::GitLab),
+        Err(crate::APPROVE_BOTH.to_owned())
+    );
+}
+
+#[test]
+fn a_stored_token_s_warning_is_read_only_where_its_end_is_and_is_a_length() {
+    assert_eq!(
+        tokened(approve_token(None, Some(7 * 24))).approve_check(Forge::GitLab),
+        Err(crate::WARN_UNREAD.to_owned())
+    );
+    assert_eq!(
+        tokened(approve_token(Some(false), Some(7 * 24))).approve_check(Forge::GitLab),
+        Err(crate::WARN_UNREAD.to_owned())
+    );
+    assert_eq!(
+        tokened(approve_token(Some(true), Some(0))).approve_check(Forge::GitLab),
+        Err(crate::WARN_NONE.to_owned())
+    );
+    assert_eq!(
+        tokened(approve_token(Some(true), Some(7 * 24))).approve_check(Forge::GitLab),
+        Ok(())
+    );
+}
+
+#[test]
+fn a_stored_token_is_handed_over_on_the_page_held_to_its_user_with_no_end_read_and_a_fourteen_day_warning_where_absent()
+ {
+    let defaulted = tokened(approve_token(None, None))
+        .token_approving(Forge::GitLab)
+        .unwrap();
+    assert_eq!(defaulted.key.secret, "HERALD_APPROVE_KEY");
+    assert_eq!(defaulted.hand_over, herald_kinds::HandOver::Page);
+    assert!(!defaulted.expiry);
+    assert!(defaulted.whose);
+    assert_eq!(defaulted.warn, jiff::SignedDuration::from_hours(14 * 24));
+    let set = tokened(crate::ApproveToken {
+        hand_over: Some(crate::HandingOver::Operator),
+        whose: Some(false),
+        ..approve_token(Some(true), Some(3 * 24))
+    })
+    .token_approving(Forge::GitLab)
+    .unwrap();
+    assert_eq!(set.hand_over, herald_kinds::HandOver::Operator);
+    assert!(set.expiry);
+    assert!(!set.whose);
+    assert_eq!(set.warn, jiff::SignedDuration::from_hours(3 * 24));
+    let unset = SourceOptions {
+        approve_token: None,
+        ..tokened(approve_token(None, None))
+    };
+    assert_eq!(unset.token_approving(Forge::GitLab), None);
+}

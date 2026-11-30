@@ -313,6 +313,7 @@ mod merge_queues {
             queue: None,
             merging,
             hook: None,
+            read: None,
         };
         let http = ScriptedHttp::new(Vec::new());
         pollster::block_on(super::super::merging::forge_said(&[(

@@ -249,6 +249,8 @@ pub struct PreparedSource {
     /// the secret it is signed with, where each round registers one on a
     /// member that has none.
     pub(crate) hook: Option<(String, Option<Secret>)>,
+    /// The credential it reads its forge with, where it names one.
+    pub(crate) read: Option<Credential>,
 }
 
 /// The owner source `name` of `connected` expands to, where it is one the
@@ -843,6 +845,7 @@ pub async fn prepare<S: Secrets, G: Signer>(
         };
         sources.push(PreparedSource {
             name: name.clone(),
+            read: token.clone(),
             queue: source.queue(token.clone()),
             merging: merge_readings(config, (name, source), token.as_ref()),
             poll: source.poller(token, edits),

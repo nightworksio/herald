@@ -8,6 +8,7 @@ mod activity;
 mod activity_record;
 mod address;
 mod announce;
+mod approve_token;
 mod audit;
 mod bounds;
 mod bump;
@@ -82,6 +83,7 @@ pub use announce::{
     Announcement, Button, Title, announce, body_template, group_template, shortened,
     thread_template, title_template,
 };
+pub use approve_token::{ApproveToken, ApproveTokenKey, hand_over_capability, handed_token};
 pub use audit::{AuditDay, Audited, Refusals, Refusing, Window, utc_day};
 pub use bounds::{
     Attempts, Count, Counted, Inbound, LookedUpPins, PinLookups, ReadBack, ReadBackPages, Sandbox,

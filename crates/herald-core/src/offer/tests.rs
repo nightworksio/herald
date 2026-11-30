@@ -27,6 +27,7 @@ fn offer() -> Offer {
         confirm: Confirm::SignIn,
         snoozes: None,
         signing: BTreeMap::new(),
+        handing: BTreeMap::new(),
         pressed: None,
         route: None,
     }

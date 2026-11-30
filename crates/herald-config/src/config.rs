@@ -110,6 +110,25 @@ impl Config {
     /// The version of the config this herald reads, as `version` writes it.
     pub const VERSION: i64 = 1;
 
+    /// Whether a press may read the host's secrets: a route offers a button
+    /// that signs in at the forge, or a source approves as the person who
+    /// presses Review, signed in or with their stored token (ADR-0098,
+    /// ADR-0110).
+    #[must_use]
+    pub fn presses(&self) -> bool {
+        self.routes.iter().any(|route| {
+            route
+                .route
+                .delivery
+                .act
+                .as_ref()
+                .is_some_and(herald_core::Acting::signs_in)
+        }) || self
+            .sources
+            .values()
+            .any(|source| source.approver(None).is_some() || source.token_approver(None).is_some())
+    }
+
     /// Whether `route` may take an event of `kind`: a kind not private, to
     /// a route that says whether its place is private, or where `[doctor]
     /// private_kinds` lets an unstated route run. A kind not known is

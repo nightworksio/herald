@@ -708,6 +708,36 @@
         "client_id"
       ]
     },
+    "ApproveToken": {
+      "description": "How each person's own GitLab Approve token is kept and handed over\n(ADR-0110).",
+      "type": "object",
+      "properties": {
+        "expiry": {
+          "description": "Whether herald reads a token's end and whether it still works from\nGitLab when it is stored and at doctor, and refuses one that has\nended; the token must then also hold \"Personal Access Token: Read\".\nfalse where absent.",
+          "type": "boolean"
+        },
+        "hand_over": {
+          "description": "How a person hands their token over: \"page\" or \"operator\"; \"page\"\nwhere absent.",
+          "$ref": "#/$defs/HandingOver"
+        },
+        "key": {
+          "description": "The secret every stored token of the source is sealed under, bound\nto the source and the person; never kept in the store.",
+          "$ref": "#/$defs/SecretRef"
+        },
+        "warn": {
+          "description": "How long before a token's end the press and doctor say it ends\nsoon, where `expiry = true`; \"14d\" where absent.",
+          "$ref": "#/$defs/Duration"
+        },
+        "whose": {
+          "description": "Whether herald reads whose a token is from GitLab before storing it\nand before each approval, and refuses one that is not the person's\n`[people]` login on the source's host; the token must then also\nhold \"User: Read\". Where false, a token holding Approve alone is\ntaken and checked only by whom GitLab names as having approved\nafter the call. true where absent.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "key"
+      ]
+    },
     "Approving": {
       "description": "How Approve on the post of a pull request acts.",
       "oneOf": [
@@ -4514,6 +4544,21 @@
         }
       ]
     },
+    "HandingOver": {
+      "description": "How a person hands herald their Approve token (ADR-0110).",
+      "oneOf": [
+        {
+          "description": "On a one-time page of herald's server, from a link only their\nReview press reveals, lasting no longer than its offer; needs\n`[server] url`.",
+          "type": "string",
+          "const": "page"
+        },
+        {
+          "description": "Through the operator, who runs `herald approve-token store`, which\nreads it from standard input.",
+          "type": "string",
+          "const": "operator"
+        }
+      ]
+    },
     "HeraldPushRoute": {
       "description": "A route pushing its events to a peer's herald source.",
       "type": "object",
@@ -8117,6 +8162,10 @@
               "description": "The GitHub App or GitLab application a person signs in through where\n`approve = \"as-person\"`.",
               "$ref": "#/$defs/ApproveSignIn"
             },
+            "approve_token": {
+              "description": "On GitLab, in place of `approve_sign_in`: each person approves with\ntheir own fine-grained personal access token holding \"Merge\nRequest: Approve\", handed over once and kept sealed (ADR-0110).",
+              "$ref": "#/$defs/ApproveToken"
+            },
             "archived": {
               "description": "Whether archived repositories are taken.",
               "type": "boolean",
@@ -8482,6 +8531,10 @@
               "description": "The GitHub App or GitLab application a person signs in through where\n`approve = \"as-person\"`.",
               "$ref": "#/$defs/ApproveSignIn"
             },
+            "approve_token": {
+              "description": "On GitLab, in place of `approve_sign_in`: each person approves with\ntheir own fine-grained personal access token holding \"Merge\nRequest: Approve\", handed over once and kept sealed (ADR-0110).",
+              "$ref": "#/$defs/ApproveToken"
+            },
             "archived": {
               "description": "Whether archived repositories are taken.",
               "type": "boolean",
@@ -8846,6 +8899,10 @@
             "approve_sign_in": {
               "description": "The GitHub App or GitLab application a person signs in through where\n`approve = \"as-person\"`.",
               "$ref": "#/$defs/ApproveSignIn"
+            },
+            "approve_token": {
+              "description": "On GitLab, in place of `approve_sign_in`: each person approves with\ntheir own fine-grained personal access token holding \"Merge\nRequest: Approve\", handed over once and kept sealed (ADR-0110).",
+              "$ref": "#/$defs/ApproveToken"
             },
             "archived": {
               "description": "Whether archived repositories are taken.",

@@ -471,6 +471,25 @@ impl SourceConfig for ForgeSource {
         }))
     }
 
+    fn token_approver(
+        &self,
+        read: Option<Credential>,
+    ) -> Option<Arc<dyn herald_kinds::TokenApprover>> {
+        let approving = self.options.token_approving(self.forge)?;
+        Some(Arc::new(crate::rerunner::StoredApprover {
+            reads: crate::rerunner::ForgeRerunner {
+                forge: self.forge,
+                api: crate::forge::api_of(self.forge, &self.options),
+                parse: self.options.reading().parse,
+                read: read.map(Token::of),
+                credential: approving.key.secret.clone(),
+                signing: Err(herald_kinds::UNSIGNED),
+                holds: crate::rerunner::Holds::Approves,
+            },
+            approving,
+        }))
+    }
+
     fn queue(&self, token: Option<Credential>) -> Option<Arc<dyn herald_kinds::Queue>> {
         let api = api_of(self.forge, &self.options);
         if let Some(owner) = &self.options.owner {

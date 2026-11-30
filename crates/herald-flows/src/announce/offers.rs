@@ -155,6 +155,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                 confirm: acts.confirm,
                 snoozes: offered.snoozes,
                 signing: BTreeMap::new(),
+                handing: BTreeMap::new(),
                 pressed: None,
                 route: Some(self.route.config.route.id.clone()),
             };

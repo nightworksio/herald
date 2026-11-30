@@ -5,7 +5,9 @@
 //! for each other verb and for Review where its source approves as the
 //! person, the presser signed in at the forge through its device flow,
 //! their login and role read right before the step, the offer taken in
-//! hand once by compare-and-set, and the step taken (ADR-0098, ADR-0105).
+//! hand once by compare-and-set, and the step taken (ADR-0098, ADR-0105);
+//! or, where its source approves with stored tokens, the presser's token
+//! handed over or used once they confirm (ADR-0110).
 //! Each press is kept in the activity record (ADR-0099).
 
 use herald_config::Config;
@@ -23,6 +25,9 @@ use crate::recorded::recorded;
 mod queuing;
 mod signing;
 mod steps;
+mod stored;
+
+pub(crate) use stored::HAND_OVER;
 mod telling;
 
 /// Why a press that signs in is refused on a host that reads no write
@@ -215,12 +220,14 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             };
             return self.told(&Said::Unpressed(unbound), kept);
         }
-        let Some(login) = self
+        let Some((person, login)) = self
             .config
             .people
             .on(&pressed.destination, &pressed.user)
-            .and_then(|(_, person)| person.forge.get(&offer.target.host))
-            .cloned()
+            .and_then(|(name, person)| {
+                let login = person.forge.get(&offer.target.host)?;
+                Some((name.to_owned(), login.clone()))
+            })
         else {
             let kept = Kept {
                 answer: PressAnswer::Unpeopled,
@@ -251,6 +258,14 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             };
             return self.told(&Said::InHand, kept);
         }
+        if offer.verb == Verb::Review
+            && let Some((name, approver)) = self.token_approver(&offer)
+        {
+            let pressing = (actions, offer, version);
+            return self
+                .stored(pressing, (&name, approver.as_ref()), (person, login, kept))
+                .await;
+        }
         match pressed.button.stage {
             Stage::Pressed if offer.confirm == Confirm::Answer => {
                 let kept = Kept {
@@ -268,15 +283,35 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
     }
 
     /// Whether the source `offer`'s pull request is read through approves
-    /// it as the person who presses Review (ADR-0098 decision 7).
+    /// it as the person who presses Review (ADR-0098 decision 7), signed in
+    /// or with their stored token (ADR-0110).
     fn approves(&self, offer: &herald_core::Offer) -> bool {
         offer
             .target
             .source
             .as_ref()
             .and_then(|name| self.config.sources.get(name))
-            .and_then(|source| source.approver(None))
-            .is_some()
+            .is_some_and(|source| {
+                source.approver(None).is_some() || source.token_approver(None).is_some()
+            })
+    }
+
+    /// The source of `offer`'s pull request and what approves it with the
+    /// presser's stored token, where the source does (ADR-0110).
+    fn token_approver(
+        &self,
+        offer: &herald_core::Offer,
+    ) -> Option<(
+        herald_core::SourceName,
+        std::sync::Arc<dyn herald_kinds::TokenApprover>,
+    )> {
+        let name = offer.target.source.as_ref()?;
+        let approver = self
+            .config
+            .sources
+            .get(name)?
+            .token_approver(crate::approve_tokens::read_of(self.connected, name))?;
+        Some((name.clone(), approver))
     }
 
     /// `why`, a check made before the step refusing it, beside `kept`.

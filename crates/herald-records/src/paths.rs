@@ -310,6 +310,12 @@ pub(crate) fn snoozed(key: &herald_core::SnoozeKey) -> String {
     format!("snoozes/{}.json", segment(&key.to_string()))
 }
 
+/// Where the Approve token `key` is kept: every one in one directory, its
+/// key written as one segment (ADR-0110).
+pub(crate) fn approve_token(key: &herald_core::ApproveTokenKey) -> String {
+    format!("approve-tokens/{}.json", segment(&key.to_string()))
+}
+
 pub(crate) fn position(destination: &DestinationName) -> String {
     format!("positions/{}.json", segment(destination.as_str()))
 }

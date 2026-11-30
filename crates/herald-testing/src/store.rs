@@ -55,6 +55,7 @@ struct FakeState {
     offers: BTreeMap<herald_core::OfferId, Versioned<herald_core::Offer>>,
     snoozes: BTreeMap<herald_core::SnoozeKey, Versioned<herald_core::Snoozed>>,
     chats: BTreeMap<herald_core::merging::ChatKey, Versioned<herald_core::merging::ChatMarks>>,
+    approve_tokens: BTreeMap<herald_core::ApproveTokenKey, Versioned<herald_core::ApproveToken>>,
     activity: BTreeMap<String, Versioned<herald_core::ActivityDay>>,
 }
 
@@ -762,6 +763,35 @@ impl Actions for FakeStore {
             marks,
             expected,
         ))
+    }
+
+    async fn approve_token(
+        &self,
+        key: &herald_core::ApproveTokenKey,
+    ) -> Result<Option<Versioned<herald_core::ApproveToken>>, StoreError> {
+        Ok(lock(&self.state).approve_tokens.get(key).cloned())
+    }
+
+    async fn put_approve_token(
+        &self,
+        token: &herald_core::ApproveToken,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        let mut state = lock(&self.state);
+        Ok(compare_and_set(
+            &mut state.approve_tokens,
+            token.key.clone(),
+            token,
+            expected,
+        ))
+    }
+
+    async fn forget_approve_token(
+        &self,
+        key: &herald_core::ApproveTokenKey,
+    ) -> Result<(), StoreError> {
+        lock(&self.state).approve_tokens.remove(key);
+        Ok(())
     }
 }
 

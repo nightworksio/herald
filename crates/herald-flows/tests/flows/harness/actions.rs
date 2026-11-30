@@ -2,7 +2,9 @@ use herald_core::merging::{
     ChatKey, ChatMarks, GestureKey, GestureRecord, HandedOff, LeftKey, LeftRecord, Stepped,
     TakenOut,
 };
-use herald_core::{Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey, Snoozed};
+use herald_core::{
+    ApproveToken, ApproveTokenKey, Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey, Snoozed,
+};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
 use super::{Failing, Fault, Refusing, broken};
@@ -142,6 +144,38 @@ impl Actions for Failing {
             _ => self.inner.put_chat_marks(marks, expected).await,
         }
     }
+
+    async fn approve_token(
+        &self,
+        key: &ApproveTokenKey,
+    ) -> Result<Option<Versioned<ApproveToken>>, StoreError> {
+        if matches!(self.fault, Fault::ReadsActions | Fault::ReadsApproveTokens) {
+            return Err(broken());
+        }
+        self.inner.approve_token(key).await
+    }
+
+    async fn put_approve_token(
+        &self,
+        token: &ApproveToken,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self.fault {
+            Fault::WritesActions | Fault::WritesApproveTokens => Err(broken()),
+            Fault::ActionsConflict | Fault::ApproveTokensConflict => Ok(Written::Conflict),
+            _ => self.inner.put_approve_token(token, expected).await,
+        }
+    }
+
+    async fn forget_approve_token(&self, key: &ApproveTokenKey) -> Result<(), StoreError> {
+        if matches!(
+            self.fault,
+            Fault::WritesActions | Fault::WritesApproveTokens
+        ) {
+            return Err(broken());
+        }
+        self.inner.forget_approve_token(key).await
+    }
 }
 
 impl Actions for Refusing {
@@ -205,6 +239,25 @@ impl Actions for Refusing {
         _: &ChatMarks,
         _: Option<Version>,
     ) -> Result<Written, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn approve_token(
+        &self,
+        _: &ApproveTokenKey,
+    ) -> Result<Option<Versioned<ApproveToken>>, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn put_approve_token(
+        &self,
+        _: &ApproveToken,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn forget_approve_token(&self, _: &ApproveTokenKey) -> Result<(), StoreError> {
         Err(self.0.clone())
     }
 }

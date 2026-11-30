@@ -6,3 +6,5 @@ pub const JSON: &str = "application/json";
 pub const FORM: &str = "application/x-www-form-urlencoded";
 /// Plain UTF-8 text.
 pub const TEXT: &str = "text/plain; charset=utf-8";
+/// An HTML page, UTF-8.
+pub const HTML: &str = "text/html; charset=utf-8";

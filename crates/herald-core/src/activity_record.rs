@@ -287,6 +287,12 @@ pub enum PressAnswer {
     Refused,
     /// Its step was taken.
     Done,
+    /// The presser was shown how to hand over their Approve token
+    /// (ADR-0110).
+    HandingOver,
+    /// The stored token approved as someone else, and was deleted
+    /// (ADR-0110).
+    Unowned,
 }
 
 impl PressAnswer {
@@ -310,6 +316,8 @@ impl PressAnswer {
             Self::InHand => "in-hand",
             Self::Refused => "refused",
             Self::Done => "done",
+            Self::HandingOver => "handing-over",
+            Self::Unowned => "unowned",
         }
     }
 }
@@ -384,7 +392,7 @@ pub const UNROUTED: &str = "unrouted";
 
 /// Every outcome `herald status --outcome` matches: a route's, an event's
 /// no route took, a press's answer and a refused request's reason.
-pub const OUTCOMES: [&str; 27] = [
+pub const OUTCOMES: [&str; 29] = [
     "sent",
     "already",
     "unedited",
@@ -410,6 +418,8 @@ pub const OUTCOMES: [&str; 27] = [
     "in-hand",
     "refused",
     "done",
+    "handing-over",
+    "unowned",
     "unverified",
     "replay",
 ];

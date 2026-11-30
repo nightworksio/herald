@@ -506,6 +506,10 @@ pub(crate) enum Running {
     /// reject a follow that waits.
     #[command(subcommand)]
     Followers(Following),
+    /// Store or delete a person's GitLab Approve token for a source whose
+    /// `approve_token` takes one (ADR-0110).
+    #[command(subcommand)]
+    ApproveToken(Tokening),
     /// Withdraw a release's posts from a route, or from every route,
     /// whatever its `withdraw` says: each message deleted, its place in a
     /// group taken out, its feed entry replaced by a tombstone.
@@ -521,6 +525,29 @@ pub(crate) enum Running {
         /// no record.
         #[arg(long)]
         dry_run: bool,
+    },
+}
+
+/// The commands on a person's stored GitLab Approve token.
+#[derive(Debug, Subcommand)]
+pub(crate) enum Tokening {
+    /// Store the token read from standard input, sealed, over any kept.
+    Store {
+        /// The source, as `[sources.<name>]` names it.
+        #[arg(long)]
+        source: String,
+        /// The person, as `[people.<name>]` names them.
+        #[arg(long)]
+        person: String,
+    },
+    /// Delete the token kept, where one is.
+    Delete {
+        /// The source, as `[sources.<name>]` names it.
+        #[arg(long)]
+        source: String,
+        /// The person, as `[people.<name>]` names them.
+        #[arg(long)]
+        person: String,
     },
 }
 

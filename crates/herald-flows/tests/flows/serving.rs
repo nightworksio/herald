@@ -314,6 +314,10 @@ fn health_is_answered_and_every_path_herald_does_not_serve_is_not_found() {
     ] {
         assert_eq!(world.answer(&get(path)).reply.status, 404, "{path}");
     }
+    assert_eq!(
+        said(&world.answer(&get("/hand-over/nothing/here"))),
+        (404, TEXT, "herald serves no such page here".to_owned())
+    );
     for (method, path) in [
         ("PUT", "/users/php-mutation-gate"),
         ("GET", "/users/php-mutation-gate/inbox"),

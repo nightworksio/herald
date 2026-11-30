@@ -3,8 +3,8 @@ use herald_core::merging::{
     LeftRecord, Made,
 };
 use herald_core::{
-    Confirm, DestinationName, OFFER_BYTES, Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey,
-    Snoozed, Target, Verb,
+    ApproveToken, ApproveTokenKey, Confirm, DestinationName, OFFER_BYTES, Offer, OfferId, Reran,
+    RerunRecord, RunKey, SnoozeKey, Snoozed, Target, Verb,
 };
 use herald_core::{Dequeued, Left};
 use herald_ports::{Actions, StoreError, Written};
@@ -235,6 +235,7 @@ pub(super) fn offered(byte: u8, message: &str) -> Offer {
         confirm: Confirm::SignIn,
         snoozes: None,
         signing: std::collections::BTreeMap::new(),
+        handing: std::collections::BTreeMap::new(),
         pressed: None,
         route: None,
     }
@@ -384,5 +385,56 @@ pub(super) async fn chats<S: Actions>(store: &S, checks: &mut Checks) -> Result<
         store.chat_marks(&chatting("o/s")).await?.is_none(),
         "the chat gestures of one repository were read for another",
     );
+    Ok(())
+}
+
+/// The Approve token of the person `person` on the source `gitlab`.
+pub(super) fn tokened(person: &str) -> ApproveTokenKey {
+    ApproveTokenKey {
+        source: "gitlab".to_owned(),
+        person: person.to_owned(),
+    }
+}
+
+/// Whether each Approve token is kept by its source and person, written
+/// with compare-and-set, and forgotten (ADR-0110).
+pub(super) async fn approve_tokens<S: Actions>(
+    store: &S,
+    checks: &mut Checks,
+) -> Result<(), StoreError> {
+    let token = ApproveToken::new(tokened("ada"), b"sealed", NOON, (None, None));
+    checks.ensure(
+        store.approve_token(&token.key).await?.is_none(),
+        "a new store holds an Approve token",
+    );
+    let version = checks.written(store.put_approve_token(&token, None).await?);
+    checks.ensure(
+        store.put_approve_token(&token, None).await? == Written::Conflict,
+        "an Approve token was written as new over one that exists",
+    );
+    let replaced = ApproveToken::new(tokened("ada"), b"resealed", NOON, (Some(NOON), Some(42)));
+    let next = checks.written(store.put_approve_token(&replaced, Some(version)).await?);
+    checks.ensure(
+        store.put_approve_token(&token, Some(version)).await? == Written::Conflict,
+        "an Approve token was written over a stale version",
+    );
+    checks.ensure(
+        store
+            .approve_token(&replaced.key)
+            .await?
+            .map(|read| (read.value, read.version))
+            == Some((replaced.clone(), next)),
+        "an Approve token did not read back as last written",
+    );
+    checks.ensure(
+        store.approve_token(&tokened("grace")).await?.is_none(),
+        "one person's Approve token was read for another",
+    );
+    store.forget_approve_token(&replaced.key).await?;
+    checks.ensure(
+        store.approve_token(&replaced.key).await?.is_none(),
+        "a forgotten Approve token was still read",
+    );
+    store.forget_approve_token(&replaced.key).await?;
     Ok(())
 }

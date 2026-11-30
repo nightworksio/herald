@@ -1,14 +1,16 @@
 //! The record of each re-run an operator applies, and of each gesture that
 //! queued a pull request, written with compare-and-set before the call, of
 //! the last time each pull request left herald's own queue, of each offer
-//! a post's button names, and of each snooze a press made (ADR-0068,
-//! ADR-0087, ADR-0098).
+//! a post's button names, of each snooze a press made, and of each person's
+//! Approve token (ADR-0068, ADR-0087, ADR-0098, ADR-0110).
 
 use std::future::{Future, ready};
 
 use herald_core::merging::{ChatKey, ChatMarks};
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed};
+use herald_core::{
+    ApproveToken, ApproveTokenKey, Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed,
+};
 
 use super::{Held, StoreError, Unkept, Version, Versioned, Written};
 
@@ -102,6 +104,26 @@ pub trait Actions: Sync {
         marks: &ChatMarks,
         expected: Option<Version>,
     ) -> impl Future<Output = Result<Written, StoreError>> + Send;
+
+    /// The Approve token `key` keeps, where one is kept (ADR-0110).
+    fn approve_token(
+        &self,
+        key: &ApproveTokenKey,
+    ) -> impl Future<Output = Result<Option<Versioned<ApproveToken>>, StoreError>> + Send;
+
+    /// Writes `token` if its stored record is at `expected`, or absent when
+    /// `expected` is `None`.
+    fn put_approve_token(
+        &self,
+        token: &ApproveToken,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send;
+
+    /// Forgets the Approve token `key` keeps, where one is kept.
+    fn forget_approve_token(
+        &self,
+        key: &ApproveTokenKey,
+    ) -> impl Future<Output = Result<(), StoreError>> + Send;
 }
 
 impl Actions for Unkept {
@@ -192,6 +214,28 @@ impl Actions for Unkept {
         _: &ChatMarks,
         _: Option<Version>,
     ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Err(Held::Actions.unsupported()))
+    }
+
+    fn approve_token(
+        &self,
+        _: &ApproveTokenKey,
+    ) -> impl Future<Output = Result<Option<Versioned<ApproveToken>>, StoreError>> + Send {
+        ready(Err(Held::Actions.unsupported()))
+    }
+
+    fn put_approve_token(
+        &self,
+        _: &ApproveToken,
+        _: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Err(Held::Actions.unsupported()))
+    }
+
+    fn forget_approve_token(
+        &self,
+        _: &ApproveTokenKey,
+    ) -> impl Future<Output = Result<(), StoreError>> + Send {
         ready(Err(Held::Actions.unsupported()))
     }
 }
