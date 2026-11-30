@@ -7,7 +7,7 @@
 use herald_core::{Asked, DestinationName, Place, Scheme};
 use herald_core::{media, status};
 use herald_kinds::{Endpoint, Interacted, Post, Read, Replying, Said};
-use herald_ports::{Clock, Http, Keyring, Store, Verifier};
+use herald_ports::{Clock, Http, Keyring, Signer, Store, Verifier};
 
 use crate::command_answers::{completed, unlisted};
 use crate::pressing::press;
@@ -39,7 +39,15 @@ fn json_reply(said: Said) -> Answered {
 /// name: verified as its kind names, by the bearer token vouching for it or
 /// by the scheme and secret it signs with, admitted once, and answered as it
 /// reads.
-pub(crate) async fn commanded<S: Store, C: Clock, G, V: Verifier, H: Http, P, K: Keyring>(
+pub(crate) async fn commanded<
+    S: Store,
+    C: Clock,
+    G: Signer,
+    V: Verifier,
+    H: Http,
+    P,
+    K: Keyring,
+>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     endpoint: Endpoint,
     name: &str,
@@ -135,7 +143,7 @@ async fn admit<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     Ok(verified)
 }
 
-async fn answered<S: Store, C: Clock, G, V: Verifier, H, P, K>(
+async fn answered<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     destination: &DestinationName,
     interacting: &Interacted,
@@ -157,7 +165,8 @@ async fn answered<S: Store, C: Clock, G, V: Verifier, H, P, K>(
             ..json_reply(answer)
         },
         Read::PressedAtOnce { pressed } => {
-            let answer = press(serving.config, serving.connected, serving.ports, &pressed).await;
+            let flow = (serving.config, serving.connected, serving.ports);
+            let answer = Box::pin(press(flow, serving.pressing, &pressed)).await;
             Answered {
                 refused: answer
                     .trouble
@@ -219,7 +228,7 @@ async fn completions<S: Store, C, G, V, H, P, K>(
 /// What `then` says, once the delivery a request carries inside it is
 /// admitted once among those kept under `namespace`; a delivery admitted
 /// before is answered `replayed`.
-async fn redelivered<S: Store, C: Clock, G, V: Verifier, H, P, K>(
+async fn redelivered<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     destination: &DestinationName,
     interacting: &Interacted,

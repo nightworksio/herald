@@ -154,9 +154,10 @@ fn offer_pressed(action: &str) -> Value {
 
 #[test]
 fn a_press_of_a_button_that_acts_names_its_offer_post_workspace_and_presser() {
-    let offered = Offered {
+    let offered = herald_core::Offered {
         verb: herald_core::Verb::Review,
         id: herald_core::OfferId::drawn([3; herald_core::OFFER_BYTES]),
+        snoozes: None,
     };
     let Ok(Received::Pressed { pressed, replying }) =
         received(&payload(&offer_pressed(&offered.button())))
@@ -171,7 +172,7 @@ fn a_press_of_a_button_that_acts_names_its_offer_post_workspace_and_presser() {
             place: Place::new("C0123456789"),
             message: "1793448000.000100".to_owned(),
             user: "U0123456789".to_owned(),
-            offered: offered.clone(),
+            button: offered.pressing(herald_core::Stage::Pressed),
         }
     );
     assert_eq!(replying.url.expose(), HOOK);
@@ -200,9 +201,10 @@ fn a_press_of_a_button_that_acts_names_its_offer_post_workspace_and_presser() {
 
 #[test]
 fn a_press_in_an_organization_the_destination_names_is_bound_to_it_and_its_installed_workspace() {
-    let offered = Offered {
+    let offered = herald_core::Offered {
         verb: herald_core::Verb::Review,
         id: herald_core::OfferId::drawn([3; herald_core::OFFER_BYTES]),
+        snoozes: None,
     };
     let workspace = |team: Option<&str>, value: &Value| match interacting("")
         .in_enterprise(Some("E0123456789"), team)
@@ -438,17 +440,107 @@ fn an_answer_to_a_command_of_another_kind_is_no_request() {
 }
 
 #[test]
-fn a_button_that_acts_names_its_offer_and_is_labelled_by_its_verb() {
-    let offered = Offered {
-        verb: herald_core::Verb::Review,
-        id: herald_core::OfferId::drawn([3; herald_core::OFFER_BYTES]),
+fn a_button_that_acts_names_its_offer_and_each_but_review_opens_slack_s_confirm_dialog() {
+    let offered = |verb, byte| herald_core::Offered {
+        verb,
+        id: herald_core::OfferId::drawn([byte; herald_core::OFFER_BYTES]),
+        snoozes: None,
+    };
+    let review = offered(herald_core::Verb::Review, 3);
+    let rerun = offered(herald_core::Verb::Rerun, 4);
+    let acts = herald_core::Acts {
+        target: herald_core::Target {
+            host: "github.com".to_owned(),
+            repository: "acme/wid_get".to_owned(),
+            number: 7,
+            head: Some("0123456789abcdef".to_owned()),
+            page: "https://github.com/acme/wid_get/pull/7/files".to_owned(),
+            source: None,
+            rule: None,
+            job: Some(herald_core::PlannedJob {
+                run: "11".to_owned(),
+                job: "12".to_owned(),
+            }),
+        },
+        offered: vec![rerun.clone(), review.clone()],
+        lasts: herald_core::OFFER_LASTS,
+        confirm: herald_core::Confirm::SignIn,
     };
     assert_eq!(
-        acts_block(std::slice::from_ref(&offered), &Wording::default()),
+        acts_block(&acts, &Wording::default()),
+        json!({ "type": "actions", "elements": [
+            {
+                "type": "button",
+                "action_id": rerun.button(),
+                "text": { "type": "plain_text", "text": "Re-run" },
+                "confirm": {
+                    "title": { "type": "plain_text", "text": "Act on the forge?" },
+                    "text": { "type": "plain_text", "text": "acme/wid_get#7 at 0123456: herald will re-run its failed job 12 once." },
+                    "confirm": { "type": "plain_text", "text": "Confirm" },
+                    "deny": { "type": "plain_text", "text": "Cancel" },
+                },
+            },
+            {
+                "type": "button",
+                "action_id": review.button(),
+                "text": { "type": "plain_text", "text": "Review" },
+            },
+        ] })
+    );
+}
+
+#[test]
+fn an_answer_to_a_press_carries_its_button_after_its_sections_for_the_presser_alone() {
+    let replying = Replying {
+        url: Secret::new("the press's response URL", HOOK),
+    };
+    let button = herald_core::AnswerButton {
+        id: "herald:rerun:x:done".to_owned(),
+        label: "Done".to_owned(),
+    };
+    let many: Vec<String> = (0..60).map(|n| n.to_string()).collect();
+    let answer = interacting("").answered_with(&replying, &many, &button);
+    let body = serde_json::from_slice::<Value>(&answer.body).unwrap();
+    let blocks = body["blocks"].as_array().unwrap();
+    assert_eq!(
+        (body["response_type"].as_str(), blocks.len()),
+        (Some("ephemeral"), 50)
+    );
+    assert_eq!(
+        blocks[49],
         json!({ "type": "actions", "elements": [{
             "type": "button",
-            "action_id": offered.button(),
-            "text": { "type": "plain_text", "text": "Review" },
+            "action_id": "herald:rerun:x:done",
+            "style": "primary",
+            "text": { "type": "plain_text", "text": "Done" },
         }] })
     );
+    let kinds = herald_kinds::Replying::new(replying);
+    let parts = [herald_core::Text {
+        body: "one".to_owned(),
+        html: None,
+    }];
+    let sent = herald_kinds::Interacts::answered_with(&interacting(""), &kinds, &parts, &button);
+    assert_eq!(sent.len(), 1);
+    let foreign = herald_kinds::Replying::new(0_u8);
+    assert_eq!(
+        herald_kinds::Interacts::answered_with(&interacting(""), &foreign, &parts, &button),
+        Vec::new()
+    );
+}
+
+#[test]
+fn a_press_of_an_answer_s_done_names_no_post_and_is_read_without_one() {
+    let offered = herald_core::Offered {
+        verb: herald_core::Verb::Rerun,
+        id: herald_core::OfferId::drawn([3; herald_core::OFFER_BYTES]),
+        snoozes: None,
+    };
+    let done = offered.pressing(herald_core::Stage::Done);
+    let mut ephemeral = offer_pressed(&done.id());
+    ephemeral.as_object_mut().unwrap().remove("container");
+    let Ok(Received::Pressed { pressed, .. }) = received(&payload(&ephemeral)) else {
+        panic!("a Done press is read");
+    };
+    assert_eq!((pressed.button, pressed.message.as_str()), (done, ""));
 }

@@ -82,6 +82,18 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
         ))
     }
 
+    /// Whether the buttons that act on its posts open the platform's own
+    /// confirm dialog (ADR-0105).
+    fn confirms(&self) -> bool {
+        false
+    }
+
+    /// Whether its answers to a press carry a button, as a press that signs
+    /// in at the forge needs for its Done (ADR-0098).
+    fn answers_buttons(&self) -> bool {
+        false
+    }
+
     /// How the commands it takes reach herald, where it takes any
     /// (ADR-0016).
     fn carried(&self) -> Option<Carried> {

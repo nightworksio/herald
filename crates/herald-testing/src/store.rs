@@ -53,6 +53,7 @@ struct FakeState {
         BTreeMap<herald_core::merging::GestureKey, Versioned<herald_core::merging::GestureRecord>>,
     left: BTreeMap<herald_core::merging::LeftKey, Versioned<herald_core::merging::LeftRecord>>,
     offers: BTreeMap<herald_core::OfferId, Versioned<herald_core::Offer>>,
+    snoozes: BTreeMap<herald_core::SnoozeKey, Versioned<herald_core::Snoozed>>,
     activity: BTreeMap<String, Versioned<herald_core::ActivityDay>>,
 }
 
@@ -716,6 +717,27 @@ impl Actions for FakeStore {
             &mut state.offers,
             offer.id.clone(),
             offer,
+            expected,
+        ))
+    }
+
+    async fn snoozed(
+        &self,
+        key: &herald_core::SnoozeKey,
+    ) -> Result<Option<Versioned<herald_core::Snoozed>>, StoreError> {
+        Ok(lock(&self.state).snoozes.get(key).cloned())
+    }
+
+    async fn put_snoozed(
+        &self,
+        snoozed: &herald_core::Snoozed,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        let mut state = lock(&self.state);
+        Ok(compare_and_set(
+            &mut state.snoozes,
+            snoozed.key.clone(),
+            snoozed,
             expected,
         ))
     }

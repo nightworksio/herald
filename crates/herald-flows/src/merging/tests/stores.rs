@@ -98,4 +98,27 @@ impl Actions for Judging {
     async fn put_offer(&self, _: &Offer, _: Option<Version>) -> Result<Written, StoreError> {
         unreachable!("judging a queue writes no offer")
     }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn snoozed(
+        &self,
+        _: &herald_core::SnoozeKey,
+    ) -> Result<Option<Versioned<herald_core::Snoozed>>, StoreError> {
+        unreachable!("judging a queue reads no snooze")
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn put_snoozed(
+        &self,
+        _: &herald_core::Snoozed,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        unreachable!("judging a queue writes no snooze")
+    }
 }

@@ -1,9 +1,9 @@
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{Offer, OfferId, Reran, RerunRecord, RunKey};
+use herald_core::{Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey, Snoozed};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
 use super::{Fault, Faulty, refused};
-use crate::conformance::actions::{action, gestured, offered, run};
+use crate::conformance::actions::{action, gestured, offered, run, snoozing};
 
 impl Actions for Faulty {
     async fn action(&self, key: &RunKey) -> Result<Option<Versioned<RerunRecord>>, StoreError> {
@@ -133,6 +133,38 @@ impl Actions for Faulty {
             _ => self.inner.put_offer(offer, expected).await,
         }
     }
+
+    async fn snoozed(&self, key: &SnoozeKey) -> Result<Option<Versioned<Snoozed>>, StoreError> {
+        self.refuses()?;
+        let asked = match self.fault {
+            Fault::SharesSnoozesAcrossPulls => snoozing(7),
+            _ => key.clone(),
+        };
+        self.inner.snoozed(&asked).await
+    }
+
+    async fn put_snoozed(
+        &self,
+        snoozed: &Snoozed,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.refuses()?;
+        let current = self.inner.snoozed(&snoozed.key).await?;
+        let version = current.as_ref().map(|current| current.version);
+        match self.fault {
+            Fault::OverwritesAnySnoozeVersion if expected.is_none() => {
+                self.inner.put_snoozed(snoozed, version).await
+            }
+            Fault::OverwritesAStaleSnoozeVersion if expected.is_some() => {
+                self.inner.put_snoozed(snoozed, version).await
+            }
+            Fault::KeepsTheFirstSnooze if expected.is_some() => match current {
+                Some(current) => self.inner.put_snoozed(&current.value, expected).await,
+                None => self.inner.put_snoozed(snoozed, expected).await,
+            },
+            _ => self.inner.put_snoozed(snoozed, expected).await,
+        }
+    }
 }
 
 #[test]
@@ -207,6 +239,28 @@ fn a_store_that_breaks_its_promises_on_an_offer_is_refused() {
         (
             Fault::SharesOffersAcrossIds,
             "one offer was read for another id",
+        ),
+    ]);
+}
+
+#[test]
+fn a_store_that_breaks_its_promises_on_a_snooze_is_refused() {
+    refused(&[
+        (
+            Fault::OverwritesAnySnoozeVersion,
+            "a snooze was written as new over one that exists",
+        ),
+        (
+            Fault::OverwritesAStaleSnoozeVersion,
+            "a snooze was written over a stale version",
+        ),
+        (
+            Fault::KeepsTheFirstSnooze,
+            "a snooze did not read back as last written",
+        ),
+        (
+            Fault::SharesSnoozesAcrossPulls,
+            "the snooze of one pull request was read for another",
         ),
     ]);
 }

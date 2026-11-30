@@ -109,6 +109,7 @@ pub async fn trial<S: Store, C: Clock, G: Signer, H: Http>(
                     seen: Visibility::Public,
                     view: None,
                     advised: false,
+                    ruled: None,
                 }
                 .announce(&event, &templates)
                 .await

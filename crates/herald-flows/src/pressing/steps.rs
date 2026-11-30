@@ -1,0 +1,270 @@
+//! A Done press finished: the presser's token asked after once, their
+//! signed-in login held to the one the operator names, their role read
+//! right before the step, the offer taken in hand by compare-and-set, and
+//! the step taken: a planned job re-run once as `herald rerun --apply`
+//! re-runs it (ADR-0068), or a rule's nudges of the pull request snoozed.
+//! The token is revoked once the step is taken, where the forge lets a
+//! public client revoke it.
+
+use herald_core::{Offer, PressAnswer, Printed, Said, SnoozeKey, Snoozed, Verb};
+use herald_kinds::Granted;
+use herald_ports::{Actions, Clock, Http, OperatorToken, Signer, Store, Version, Written};
+use jiff::Timestamp;
+
+use super::signing::{Reading, written};
+use super::{Answered, Kept, Press, doing};
+use crate::applying::{Done, rerun_pressed};
+use crate::budget::Budgeted;
+
+/// Why a snooze is refused where its presser neither wrote the pull
+/// request, nor was asked to review it, nor holds the role.
+const UNSNOOZABLE: &str = "a snooze is the author's, a requested reviewer's or a writer's, and you are none of them on this pull request";
+
+/// Why a press is refused where the plan or nudge it names no longer
+/// stands.
+const UNSTANDING: &str = "the rule that offered it no longer reads this pull request";
+
+impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
+    /// The Done press of a presser signed in as `login`, finished.
+    pub(super) async fn done<A: Actions>(
+        &self,
+        (actions, mut offer, version): (&A, Offer, Version),
+        (login, kept): (String, Kept),
+    ) -> Answered {
+        let reading = match self.reading(&offer) {
+            Ok(reading) => reading,
+            Err(why) => return self.refused(why, kept),
+        };
+        let user = self.pressed.user.as_str();
+        let signing = offer.signing.contains_key(user);
+        let token = match self.polled(&reading, &mut offer).await {
+            Ok(token) => token,
+            Err(refusal) => {
+                let (said, answer) = *refusal;
+                if signing && !offer.signing.contains_key(user) {
+                    drop(written(actions, &offer, version).await);
+                }
+                return self.told(&said, Kept { answer, ..kept });
+            }
+        };
+        let (mut answered, revoke) = self
+            .signed((actions, offer, version), (&reading, &token), (login, kept))
+            .await;
+        if revoke && let Err(unrevoked) = reading.rerunner.revoked(&reading.web, &token).await {
+            answered.0.trouble = Some(format!(
+                "the presser's token was not revoked: {}",
+                unrevoked.into_reason()
+            ));
+        }
+        answered
+    }
+
+    /// The press of a presser signed in with `token`, checked and its step
+    /// taken; and whether `token` is to be revoked.
+    async fn signed<A: Actions>(
+        &self,
+        (actions, mut offer, version): (&A, Offer, Version),
+        (reading, token): (&Reading<'_, H>, &OperatorToken),
+        (login, kept): (String, Kept),
+    ) -> (Answered, bool) {
+        let signed_in = match self.operator(reading, token).await {
+            Ok(signed_in) => signed_in,
+            Err(why) => {
+                drop(written(actions, &offer, version).await);
+                return (self.refused(why, kept), true);
+            }
+        };
+        let kept = Kept {
+            signed_in: Some(signed_in.clone()),
+            ..kept
+        };
+        if !signed_in.eq_ignore_ascii_case(&login) {
+            drop(written(actions, &offer, version).await);
+            let kept = Kept {
+                answer: PressAnswer::Differs,
+                ..kept
+            };
+            return (self.told(&Said::Differs(signed_in), kept), true);
+        }
+        let api = Budgeted::new(reading.api, self.ports.budget, self.ports.clock);
+        let granted = reading
+            .rerunner
+            .granted(&api, token, &offer.target.repository)
+            .await;
+        let enough = match granted {
+            Ok(Granted::Enough) => true,
+            Ok(Granted::Short(_)) => false,
+            Err(unpolled) => {
+                drop(written(actions, &offer, version).await);
+                return (self.refused(unpolled.into_reason(), kept), true);
+            }
+        };
+        if let Err(why) = self.authorised(&offer, &signed_in, enough).await {
+            drop(written(actions, &offer, version).await);
+            return (self.refused(why, kept), true);
+        }
+        offer.pressed = Some(self.ports.clock.now());
+        if written(actions, &offer, version).await.is_err() {
+            let kept = Kept {
+                answer: PressAnswer::InHand,
+                ..kept
+            };
+            return (self.told(&Said::InHand, kept), true);
+        }
+        let stepped = match offer.verb {
+            Verb::Rerun => self.reran(&offer, reading, (token, &signed_in)).await,
+            Verb::Snooze | Verb::Review => self.snoozed(actions, &offer, &signed_in).await,
+        };
+        let answered = match stepped {
+            Ok(until) => {
+                let kept = Kept {
+                    answer: PressAnswer::Done,
+                    ..kept
+                };
+                self.told(&Said::Done(doing(&offer), until), kept)
+            }
+            Err(why) => self.refused(why, kept),
+        };
+        (answered, true)
+    }
+
+    /// Whether the presser signed in as `login`, holding the role the
+    /// source's sign-in asks where `enough`, may take `offer`'s step: a
+    /// re-run is a writer's; a snooze is the author's, a requested
+    /// reviewer's or a writer's, the pull request read now.
+    async fn authorised(&self, offer: &Offer, login: &str, enough: bool) -> Result<(), String> {
+        if enough {
+            return Ok(());
+        }
+        match offer.verb {
+            Verb::Snooze => {
+                let pull = self.pull(offer).await?;
+                let named = |name: &str| name.eq_ignore_ascii_case(login);
+                if pull.author.as_deref().is_some_and(named)
+                    || pull.reviewers.iter().any(|reviewer| named(reviewer))
+                {
+                    Ok(())
+                } else {
+                    Err(UNSNOOZABLE.to_owned())
+                }
+            }
+            Verb::Rerun | Verb::Review => Err(format!(
+                "re-running a job asks for the {} role on {}, which you do not hold",
+                self.least(offer),
+                offer.target.repository
+            )),
+        }
+    }
+
+    /// The least role the source's sign-in asks.
+    fn least(&self, offer: &Offer) -> String {
+        self.reading(offer)
+            .ok()
+            .and_then(|reading| {
+                reading
+                    .rerunner
+                    .signing()
+                    .ok()
+                    .map(|signing| signing.least.name().to_owned())
+            })
+            .unwrap_or_default()
+    }
+
+    /// The pull request `offer` is of, read now through the view of the
+    /// rule that offered it.
+    async fn pull(&self, offer: &Offer) -> Result<herald_core::Pull, String> {
+        let rule = offer.target.rule.as_deref().ok_or(UNSTANDING)?;
+        let view = self
+            .config
+            .rules
+            .get(rule)
+            .and_then(|rule| self.config.views.get(&rule.watch.view))
+            .ok_or(UNSTANDING)?;
+        let sources = crate::report::sources(self.connected, view).map_err(|stop| stop.reason())?;
+        let read = crate::report::read_pulls((self.config, &sources, self.ports), (view, false))
+            .await
+            .map_err(|halted| halted.said(Printed::Configured).reason())?;
+        read.pulls
+            .into_iter()
+            .find(|pull| {
+                pull.repository == offer.target.repository && pull.number == offer.target.number
+            })
+            .ok_or_else(|| UNSTANDING.to_owned())
+    }
+
+    /// The job `offer` names re-run once, as `herald rerun --apply` re-runs
+    /// it, by the presser signed in with `token` as `login`.
+    async fn reran(
+        &self,
+        offer: &Offer,
+        reading: &Reading<'_, H>,
+        (token, login): (&OperatorToken, &str),
+    ) -> Result<Option<Timestamp>, String> {
+        let pressing = self.pressing.ok_or(super::PRESSLESS)?;
+        let (Some(rule), Some(job), Some(head)) = (
+            offer.target.rule.as_deref(),
+            offer.target.job.as_ref(),
+            offer.target.head.as_deref(),
+        ) else {
+            return Err(UNSTANDING.to_owned());
+        };
+        let flow = (self.config, self.connected, self.ports);
+        let applied = rerun_pressed(
+            flow,
+            (pressing.secrets, pressing.connect),
+            (rule, &job.job, head),
+            (reading.name, token, login),
+        )
+        .await?;
+        match applied.done {
+            Done::Rerun => Ok(None),
+            Done::Refused(why) => Err(why),
+            Done::Declined(status) => Err(format!("the forge refused the re-run with {status}")),
+            Done::Unsettled | Done::Unrecorded(_) => Err(
+                "herald could not settle what the call came to, so it never asks for this job again".to_owned(),
+            ),
+        }
+    }
+
+    /// The rule's nudges of the pull request `offer` is of snoozed for its
+    /// length, by `login`; until when.
+    async fn snoozed<A: Actions>(
+        &self,
+        actions: &A,
+        offer: &Offer,
+        login: &str,
+    ) -> Result<Option<Timestamp>, String> {
+        let (Some(rule), Some(lasts)) = (offer.target.rule.as_ref(), offer.snoozes) else {
+            return Err(UNSTANDING.to_owned());
+        };
+        let key = SnoozeKey {
+            rule: rule.clone(),
+            host: offer.target.host.clone(),
+            repository: offer.target.repository.clone(),
+            number: offer.target.number,
+        };
+        let until = self
+            .ports
+            .clock
+            .now()
+            .checked_add(lasts)
+            .unwrap_or(Timestamp::MAX);
+        let kept = actions
+            .snoozed(&key)
+            .await
+            .map_err(|error| format!("the snooze could not be read: {error}"))?;
+        let record = Snoozed {
+            key,
+            until,
+            by: login.to_owned(),
+        };
+        match actions
+            .put_snoozed(&record, kept.map(|kept| kept.version))
+            .await
+        {
+            Ok(Written::Written(_)) => Ok(Some(until)),
+            Ok(Written::Conflict) => Err("another press snoozed it first".to_owned()),
+            Err(error) => Err(format!("the snooze could not be written: {error}")),
+        }
+    }
+}

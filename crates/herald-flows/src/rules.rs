@@ -1,14 +1,17 @@
 //! Each rule whose window began and was not yet watched: its view's open
 //! pull requests read, a nudge announced for each that waited past one of
-//! its stages, once a stage and spell of waiting (ADR-0056), a plan to
+//! its stages, once a stage and spell of waiting, unless a press snoozed
+//! it (ADR-0056, ADR-0098), a plan to
 //! re-run each flaky check failing on them (ADR-0065), and an alert on
 //! each that left the merge queue for a reason it names (ADR-0078), and
 //! alerts on its view's release, each audience of its routes judged as its
 //! board tells it (ADR-0085).
 
 use herald_config::{Config, Rule};
-use herald_core::{SourceName, dequeue_event, dequeues, grouped, nudge_event, nudges};
-use herald_ports::{Clock, Http, Signer, Store};
+use herald_core::{
+    Address, Pull, SnoozeKey, SourceName, dequeue_event, dequeues, grouped, nudge_event, nudges,
+};
+use herald_ports::{Actions, Clock, Http, Signer, Store};
 
 use crate::announce::{Ports, Stop, announce};
 use crate::deciding::decided_rows;
@@ -42,13 +45,18 @@ pub(crate) async fn nudged<S: Store, C: Clock, G: Signer, H: Http>(
     let shown = grouped(&view.view, decided.clone(), herald_core::Beside::default());
     let source = SourceName::new(name);
     let mut announced = Vec::new();
-    let nudged = rule
+    let mut awake = Vec::new();
+    for nudge in rule
         .stages
         .as_ref()
         .map(|stages| nudges(&shown, stages, rule.most))
         .unwrap_or_default()
-        .into_iter()
-        .map(|nudge| nudge_event(name, nudge));
+    {
+        if !snoozed(ports, name, &nudge.row.pull).await {
+            awake.push(nudge);
+        }
+    }
+    let nudged = awake.into_iter().map(|nudge| nudge_event(name, nudge));
     let dequeued = dequeues(&shown, &rule.dequeued, rule.most)
         .into_iter()
         .map(|dequeue| dequeue_event(name, dequeue));
@@ -91,4 +99,28 @@ pub(crate) async fn nudged<S: Store, C: Clock, G: Signer, H: Http>(
         announced,
         cursor,
     })
+}
+
+/// Whether a press snoozed the rule `rule`'s nudges of `pull` until after
+/// now; a snooze that cannot be read snoozes nothing (ADR-0098).
+async fn snoozed<S: Store, C: Clock, G>(
+    ports: &Ports<'_, S, C, G>,
+    rule: &str,
+    pull: &Pull,
+) -> bool {
+    let Some(actions) = ports.store.actions() else {
+        return false;
+    };
+    let key = SnoozeKey {
+        rule: rule.to_owned(),
+        host: Address::parse(&pull.url)
+            .map(|page| page.authority())
+            .unwrap_or_default(),
+        repository: pull.repository.clone(),
+        number: pull.number,
+    };
+    matches!(
+        actions.snoozed(&key).await,
+        Ok(Some(kept)) if kept.value.until > ports.clock.now()
+    )
 }

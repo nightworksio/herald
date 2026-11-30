@@ -1,11 +1,51 @@
 //! The buttons a route's post carries that act: an offer drawn for each,
 //! kept once the post lands (ADR-0098).
 
-use herald_core::{Acts, Announcement, Event, OFFER_BYTES, Offer, OfferId, Offered, Step, Target};
+use std::collections::BTreeMap;
+
+use herald_config::Config;
+use herald_core::{
+    Acts, Announcement, Attribute, Event, Kind, OFFER_BYTES, Offer, OfferId, Offered, REPOSITORY,
+    SourceName, Step, Target, Verb,
+};
 use herald_ports::{Actions, Clock, Http, Signer, Store, Written};
 use jiff::Timestamp;
 
 use super::{Run, Stop, stored};
+use crate::prepare::Connected;
+
+/// The source reading the repository of `event`, the rule `source`'s
+/// event, which has no origin, and its kind: the first of the rule's
+/// view's sources that holds the repository, as its plans read it.
+pub(crate) fn ruled<H>(
+    (config, connected): (&Config, &Connected<H>),
+    source: &SourceName,
+    event: &Event,
+) -> Option<(SourceName, &'static str)> {
+    if event.origin().is_some() {
+        return None;
+    }
+    let Some(Attribute::Text(repository)) = event.attribute(REPOSITORY) else {
+        return None;
+    };
+    let view = config
+        .views
+        .get(&config.rules.get(source.as_str())?.watch.view)?;
+    connected
+        .sources
+        .iter()
+        .filter(|(prepared, _)| view.sources.contains(&prepared.name))
+        .find(|(prepared, _)| {
+            prepared
+                .queue
+                .as_ref()
+                .is_some_and(|queue| queue.holds(repository))
+        })
+        .and_then(|(prepared, _)| {
+            let kind = config.sources.get(&prepared.name)?.kind();
+            Some((prepared.name.clone(), kind))
+        })
+}
 
 impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
     /// The buttons the route's post of `event` carries that act, each
@@ -15,19 +55,35 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
         let (Some(acting), Some(_), Some(target)) = (
             &self.route.config.route.delivery.act,
             &self.route.workspace,
-            Target::of(event),
+            Target::of(event, self.ruled.map(|(name, kind)| (name, *kind))),
         ) else {
             return Ok(None);
         };
         let mut offered = Vec::new();
-        for verb in &acting.verbs {
-            let id = drawn(self.ports.signer.random(OFFER_BYTES).await)?;
-            offered.push(Offered { verb: *verb, id });
+        for verb in acting.acts.iter().flat_map(|act| act.verbs()) {
+            let lengths = match verb {
+                Verb::Rerun if target.job.is_none() => Vec::new(),
+                Verb::Snooze if event.kind() != &Kind::NUDGE => Vec::new(),
+                Verb::Snooze => acting.snooze.iter().copied().map(Some).collect(),
+                _ => vec![None],
+            };
+            for snoozes in lengths {
+                let id = drawn(self.ports.signer.random(OFFER_BYTES).await)?;
+                offered.push(Offered {
+                    verb: *verb,
+                    id,
+                    snoozes,
+                });
+            }
+        }
+        if offered.is_empty() {
+            return Ok(None);
         }
         Ok(Some(Acts {
             target,
             offered,
             lasts: acting.lasts,
+            confirm: acting.confirm,
         }))
     }
 
@@ -69,6 +125,9 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
                 message: message.to_owned(),
                 target: acts.target.clone(),
                 expires,
+                confirm: acts.confirm,
+                snoozes: offered.snoozes,
+                signing: BTreeMap::new(),
                 pressed: None,
             };
             if actions.put_offer(&offer, None).await.map_err(stored)? == Written::Conflict {

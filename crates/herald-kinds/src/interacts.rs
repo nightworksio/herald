@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use herald_core::status;
 use herald_core::{
-    Answering, Asked, DestinationName, Markup, Place, Pressed, Room, Scheme, SecretRef, Text,
+    AnswerButton, Answering, Asked, DestinationName, Markup, Place, Pressed, Room, Scheme,
+    SecretRef, Text,
 };
 use herald_ports::{Base, Boxed, DynHttp, DynSecrets, Request, Response, Secret, SecretError};
 use jiff::{SignedDuration, Timestamp};
@@ -57,6 +58,18 @@ pub trait Interacts: fmt::Debug + Send + Sync + Itself {
     /// seen by the asker alone unless `public`; none where `replying` is of
     /// another kind.
     fn answered(&self, replying: &Replying, parts: &[Text], public: bool) -> Vec<Request>;
+
+    /// The requests that answer the press `replying` names with `parts`
+    /// and `button`, seen by the presser alone, where its answers carry a
+    /// button; as [`Interacts::answered`] answers otherwise.
+    fn answered_with(
+        &self,
+        replying: &Replying,
+        parts: &[Text],
+        _button: &AnswerButton,
+    ) -> Vec<Request> {
+        self.answered(replying, parts, false)
+    }
 
     /// Whether it took a request answering a command, or else why not.
     ///

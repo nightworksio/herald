@@ -192,7 +192,7 @@ fn acting<'a>(
             acts.offered.iter().map(move |offered| {
                 json!({
                     "type": EXECUTE,
-                    "title": wording.text(offered.verb.label()),
+                    "title": wording.label(offered),
                     "verb": offered.button(),
                 })
             })
@@ -265,6 +265,7 @@ mod tests {
         let offered = herald_core::Offered {
             verb: herald_core::Verb::Review,
             id: herald_core::OfferId::drawn([2; herald_core::OFFER_BYTES]),
+            snoozes: None,
         };
         let announcement = Announcement {
             acts: Some(herald_core::Acts {
@@ -274,9 +275,13 @@ mod tests {
                     number: 7,
                     head: None,
                     page: "https://github.com/acme/widget/pull/7/files".to_owned(),
+                    source: None,
+                    rule: None,
+                    job: None,
                 },
                 offered: vec![offered.clone()],
                 lasts: herald_core::OFFER_LASTS,
+                confirm: herald_core::Confirm::SignIn,
             }),
             ..herald_testing::sample::announcement()
         };

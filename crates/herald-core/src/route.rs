@@ -356,15 +356,31 @@ pub struct Delivery {
     pub act: Option<Acting>,
 }
 
-/// The buttons a route's posts carry that act on the forge, and how long
-/// each offer lasts (ADR-0098).
+/// The buttons a route's posts carry that act on the forge, how long each
+/// offer lasts (ADR-0098), how a press is confirmed where the platform has
+/// no confirm dialog, and the lengths a snooze offers (ADR-0105).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Acting {
-    /// What each button does, each once, in the order [`crate::Verb`]
-    /// declares them.
-    pub verbs: Vec<crate::Verb>,
+    /// The buttons, each kind once, in the order [`crate::Act`] declares
+    /// them.
+    pub acts: Vec<crate::Act>,
     /// How long each offer lasts after its post.
     pub lasts: SignedDuration,
+    /// How a press is confirmed where the platform has no confirm dialog.
+    pub confirm: crate::Confirm,
+    /// The lengths a snooze offers, a button each.
+    pub snooze: Vec<SignedDuration>,
+}
+
+impl Acting {
+    /// Whether one of its buttons signs in at the forge.
+    #[must_use]
+    pub fn signs_in(&self) -> bool {
+        self.acts
+            .iter()
+            .flat_map(|act| act.verbs())
+            .any(|verb| verb.signs_in())
+    }
 }
 
 /// An event filter leading to a destination, a template and how to deliver.

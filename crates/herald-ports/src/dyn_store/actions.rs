@@ -3,7 +3,7 @@
 //! store (ADR-0068, ADR-0087).
 
 use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
-use herald_core::{Offer, OfferId, RerunRecord, RunKey};
+use herald_core::{Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed};
 
 use super::DynStore;
 use crate::erased::{Boxed, Erased};
@@ -60,6 +60,19 @@ pub trait DynActions: Sync {
     fn put_offer_boxed<'a>(
         &'a self,
         offer: &'a Offer,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>>;
+
+    /// [`Actions::snoozed`].
+    fn snoozed_boxed<'a>(
+        &'a self,
+        key: &'a SnoozeKey,
+    ) -> Boxed<'a, Result<Option<Versioned<Snoozed>>, StoreError>>;
+
+    /// [`Actions::put_snoozed`].
+    fn put_snoozed_boxed<'a>(
+        &'a self,
+        snoozed: &'a Snoozed,
         expected: Option<Version>,
     ) -> Boxed<'a, Result<Written, StoreError>>;
 }
@@ -124,6 +137,21 @@ impl<S: Store> DynActions for S {
     ) -> Boxed<'a, Result<Written, StoreError>> {
         Box::pin(async move { self.actions().put_offer(offer, expected).await })
     }
+
+    fn snoozed_boxed<'a>(
+        &'a self,
+        key: &'a SnoozeKey,
+    ) -> Boxed<'a, Result<Option<Versioned<Snoozed>>, StoreError>> {
+        Box::pin(async move { self.actions().snoozed(key).await })
+    }
+
+    fn put_snoozed_boxed<'a>(
+        &'a self,
+        snoozed: &'a Snoozed,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>> {
+        Box::pin(async move { self.actions().put_snoozed(snoozed, expected).await })
+    }
 }
 
 impl Actions for Erased<'_, dyn DynStore + '_> {
@@ -179,5 +207,17 @@ impl Actions for Erased<'_, dyn DynStore + '_> {
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
         self.0.put_offer_boxed(offer, expected).await
+    }
+
+    async fn snoozed(&self, key: &SnoozeKey) -> Result<Option<Versioned<Snoozed>>, StoreError> {
+        self.0.snoozed_boxed(key).await
+    }
+
+    async fn put_snoozed(
+        &self,
+        snoozed: &Snoozed,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.0.put_snoozed_boxed(snoozed, expected).await
     }
 }

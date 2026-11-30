@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use herald_core::{Asked, Command, DestinationName, Member, Offered, Place, Pressed};
+use herald_core::{Asked, Command, DestinationName, Member, OfferButton, Place, Pressed};
 use herald_ports::Secret;
 use serde_json::Value;
 
@@ -189,7 +189,7 @@ fn pressed(
     data: &Value,
 ) -> Result<Received, UnreadInteraction> {
     let custom = text(data, "custom_id").unwrap_or_default();
-    if let Some(offered) = Offered::pressed(custom) {
+    if let Some(button) = OfferButton::pressed(custom) {
         let replying = replying(value)?;
         let (Some(user), Some(message)) = (
             user(value),
@@ -207,7 +207,7 @@ fn pressed(
                 place,
                 message: message.to_owned(),
                 user: user.to_owned(),
-                offered,
+                button,
             }),
             replying,
         });

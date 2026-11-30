@@ -1,6 +1,6 @@
 use herald_core::{
-    Answering, DestinationName, KeyForm, Markup, Measure, Profile, Room, Scheme, SecretRef, Signed,
-    Symbols, Text, WaitOptions,
+    AnswerButton, Answering, DestinationName, KeyForm, Markup, Measure, Profile, Room, Scheme,
+    SecretRef, Signed, Symbols, Text, WaitOptions,
 };
 use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Interacted, Interacts,
@@ -89,6 +89,14 @@ impl DestinationConfig for DestinationOptions {
                 .to_owned()
         })?;
         Ok(workspace(self.enterprise.as_deref(), team))
+    }
+
+    fn confirms(&self) -> bool {
+        true
+    }
+
+    fn answers_buttons(&self) -> bool {
+        true
     }
 
     fn session_domains(&self) -> Vec<&str> {
@@ -274,6 +282,19 @@ impl Interacts for Interacting {
         };
         let bodies: Vec<String> = parts.iter().map(|part| part.body.clone()).collect();
         vec![Self::answered(self, replying, &bodies, public)]
+    }
+
+    fn answered_with(
+        &self,
+        replying: &Replying,
+        parts: &[Text],
+        button: &AnswerButton,
+    ) -> Vec<Request> {
+        let Some(replying) = replying.of::<interact::Replying>() else {
+            return Vec::new();
+        };
+        let bodies: Vec<String> = parts.iter().map(|part| part.body.clone()).collect();
+        vec![Self::answered_with(self, replying, &bodies, button)]
     }
 
     fn accepted(&self, response: &Response) -> Result<(), String> {

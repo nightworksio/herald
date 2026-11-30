@@ -77,6 +77,11 @@ impl Signer for FakeSigner {
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
+        if key.name() == "BAD" {
+            return Err(CryptoError::Unsealable {
+                name: key.name().to_owned(),
+            });
+        }
         Ok([
             b"sealed",
             key.expose().as_bytes(),
@@ -264,6 +269,16 @@ mod tests {
         assert_eq!(
             pollster::block_on(FakeSigner.sign(Algorithm::RsaSha256, &key, b"m")),
             Err(CryptoError::BadKey {
+                name: "BAD".to_owned()
+            })
+        );
+        let sealing = Sealing {
+            purpose: "p",
+            bound: b"b",
+        };
+        assert_eq!(
+            pollster::block_on(FakeSigner.seal(&key, sealing, b"plain")),
+            Err(CryptoError::Unsealable {
                 name: "BAD".to_owned()
             })
         );

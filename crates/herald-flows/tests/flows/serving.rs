@@ -243,6 +243,7 @@ impl World {
             webhooks: self.connected.webhooks(),
             admission,
             merging: self.stepping.then_some(&handing),
+            pressing: None,
         })
     }
 
@@ -417,6 +418,7 @@ fn an_actor_whose_key_cannot_be_read_is_not_served() {
         webhooks: world.connected.webhooks(),
         admission: herald_flows::Admission::Once,
         merging: None,
+        pressing: None,
     };
     let answered = pollster::block_on(answer(&serving, &get("/users/php-mutation-gate")));
     assert_eq!(answered.reply.status, 500);
@@ -972,9 +974,10 @@ fn commands_on_a_destination_herald_has_none_of_and_work_of_no_delivery_are_answ
             place: herald_core::Place::new("C1"),
             message: "1".to_owned(),
             user: "U1".to_owned(),
-            offered: herald_core::Offered {
+            button: herald_core::OfferButton {
                 verb: herald_core::Verb::Review,
                 id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),
+                stage: herald_core::Stage::Pressed,
             },
         }),
         replying: herald_flows::Replying::new(()),

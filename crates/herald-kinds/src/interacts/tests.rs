@@ -207,3 +207,19 @@ fn an_optional_secret_is_read_only_where_one_is_named() {
         })
     );
 }
+
+#[test]
+fn an_answer_to_a_press_with_a_button_is_answered_as_any_where_answers_carry_none() {
+    let place = Replying::new("https://plain.example/answer");
+    let parts = [Text {
+        body: "one".to_owned(),
+        html: None,
+    }];
+    let button = AnswerButton {
+        id: "herald:rerun:x:done".to_owned(),
+        label: "Done".to_owned(),
+    };
+    let answered = Plain("https://plain.example").answered_with(&place, &parts, &button);
+    assert_eq!(answered.len(), 1);
+    assert_eq!(answered[0].url.expose(), "https://plain.example/answer");
+}

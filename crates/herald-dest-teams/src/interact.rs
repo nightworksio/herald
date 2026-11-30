@@ -7,8 +7,8 @@
 //! (ADR-0007, ADR-0016, ADR-0093).
 
 use herald_core::{
-    Answering, Asked, Command, DestinationName, Markup, Offered, Place, Pressed, Room, Text, Waits,
-    Worded, digest, segment, worded,
+    Answering, Asked, Command, DestinationName, Markup, OfferButton, Place, Pressed, Room, Text,
+    Waits, Worded, digest, segment, worded,
 };
 use herald_kinds::{Interacts, Post, Read, Replying, Said, Vouching};
 use herald_ports::{Base, Boxed, DynHttp, Method, Request, Response, Secret, SecretText};
@@ -408,8 +408,8 @@ fn executed(activity: &Activity) -> Option<&Value> {
 
 /// The offer a press of a button that acts names, where the invoke
 /// `activity` is one.
-fn offered(activity: &Activity) -> Option<Offered> {
-    Offered::pressed(executed(activity)?.get("verb")?.as_str()?)
+fn offered(activity: &Activity) -> Option<OfferButton> {
+    OfferButton::pressed(executed(activity)?.get("verb")?.as_str()?)
 }
 
 /// The press of `offered` on the post `message` in `conversation`, by the
@@ -420,7 +420,7 @@ fn pressing(
     activity: &Activity,
     conversation: &str,
     message: &str,
-    offered: Offered,
+    button: OfferButton,
 ) -> Option<Pressed> {
     let user = member(activity)?;
     if message.is_empty() {
@@ -438,7 +438,7 @@ fn pressing(
         place: placed(conversation),
         message: message.to_owned(),
         user,
-        offered,
+        button,
     })
 }
 

@@ -282,6 +282,10 @@ pub const RUN_ID: &str = "run_id";
 
 /// The attribute holding the exact call a re-run plan would make.
 pub const CALL: &str = "call";
+
+/// The attribute naming the forge's id of the job a re-run plan would
+/// re-run.
+pub const JOB_ID: &str = "job_id";
 /// Whether a pull request's or an issue's author is a bot or an app.
 pub const BOT: &str = "bot";
 /// The branch a pull request merges into.
@@ -558,6 +562,7 @@ fn planned() -> BTreeMap<String, AttributeSpec> {
         (REPOSITORY, AttributeType::Text, true),
         (NUMBER, AttributeType::Number, true),
         (RUN_ID, AttributeType::Text, false),
+        (JOB_ID, AttributeType::Text, false),
         (CALL, AttributeType::Text, false),
         (REASON, AttributeType::Text, false),
     ]

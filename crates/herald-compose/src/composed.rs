@@ -7,9 +7,9 @@ use herald_config::{Config, Uses};
 use herald_core::{Board, Printed, RouteId, RunKind, status};
 use herald_flows::{
     Admission, Budget, Connected, Handing, Housekept, Inbound, Job, Keys, Missed, Orphaned, Place,
-    Ports, Publishing, Recorded, RefusalCounts, Requests, Room, Round, Running, Serving, Sessions,
-    Stop, Swept, Taker, Worked, answer, housekeep_announcing, orphans, orphans_cleared, poll,
-    prepare, publish, queue, refusal, report, unplaced, work,
+    Ports, Presses, Publishing, Recorded, RefusalCounts, Requests, Room, Round, Running, Serving,
+    Sessions, Stop, Swept, Taker, Worked, answer, housekeep_announcing, orphans, orphans_cleared,
+    poll, prepare, publish, queue, refusal, report, unplaced, work,
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
 use herald_ports::{Base, Clock as _, Heard, Kept, Keyring, Scrubber, Sockets, Store, Timer};
@@ -267,6 +267,17 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
         &self.log
     }
 
+    /// What makes a connection reaching one base alone, counted with the
+    /// run's other requests.
+    pub(crate) fn connecting(&self) -> impl Fn(Base<'_>) -> Result<Counted<H::Http>, String> + '_ {
+        let outbound = self.config.http.clone().timed(self.host.var(TIMEOUT_MS));
+        move |base: Base<'_>| {
+            self.host
+                .connect(base, &outbound)
+                .map(|http| self.counted(http))
+        }
+    }
+
     /// The host's secrets, each one read known to the log's scrubber.
     pub(crate) fn secrets(&self) -> Kept<'_, H::Secrets> {
         Kept::new(self.host.secrets(), self.log.scrubber())
@@ -494,12 +505,27 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
         work: W,
         merging: Option<&Handing<'_, Counted<H::Http>>>,
     ) -> W::Done {
+        let connect = self.connecting();
+        let secrets = self.secrets();
+        let presses = Presses {
+            secrets: &secrets,
+            connect: &connect,
+        };
+        let signs_in = self.config.routes.iter().any(|route| {
+            route
+                .route
+                .delivery
+                .act
+                .as_ref()
+                .is_some_and(herald_core::Acting::signs_in)
+        });
         let through = Keying {
             composed: self,
             admission,
             started,
             work,
             merging,
+            pressing: signs_in.then_some(&presses),
         };
         self.records
             .serve(&self.connected, self.host.signer(), through)
@@ -548,6 +574,7 @@ struct Keying<'c, 'm, H: Host, W> {
     started: Started,
     work: W,
     merging: Option<&'m Handing<'m, Counted<H::Http>>>,
+    pressing: Option<&'m Presses<'m, Counted<H::Http>>>,
 }
 
 impl<H: Host, W: Through<H>> Served for Keying<'_, '_, H, W> {
@@ -605,6 +632,7 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
             webhooks: composed.connected.webhooks(),
             admission: self.admission,
             merging: self.merging,
+            pressing: self.pressing,
         };
         let run = format!("{}/{}", composed.run, host.nonce());
         self.work.through(&serving, &run).await

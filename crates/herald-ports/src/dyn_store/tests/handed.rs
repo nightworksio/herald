@@ -83,9 +83,25 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
             number: 7,
             head: None,
             page: "https://github.com/o/r/pull/7/files".to_owned(),
+            source: None,
+            rule: None,
+            job: None,
         },
         expires: Timestamp::UNIX_EPOCH,
+        confirm: herald_core::Confirm::SignIn,
+        snoozes: None,
+        signing: std::collections::BTreeMap::new(),
         pressed: None,
+    };
+    let snoozed = herald_core::Snoozed {
+        key: herald_core::SnoozeKey {
+            rule: "stale".to_owned(),
+            host: "github.com".to_owned(),
+            repository: "o/r".to_owned(),
+            number: 7,
+        },
+        until: Timestamp::UNIX_EPOCH,
+        by: "octocat".to_owned(),
     };
     assert_eq!(
         [
@@ -95,6 +111,8 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
             answered(erased.put_left_record(&left, None)),
             answered(erased.offer(&offer.id)),
             answered(erased.put_offer(&offer, None)),
+            answered(erased.snoozed(&snoozed.key)),
+            answered(erased.put_snoozed(&snoozed, None)),
         ],
         [
             "gesture",
@@ -102,7 +120,9 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
             "left_record",
             "put_left_record",
             "offer",
-            "put_offer"
+            "put_offer",
+            "snoozed",
+            "put_snoozed"
         ]
         .map(|what| Some(refused(what)))
     );

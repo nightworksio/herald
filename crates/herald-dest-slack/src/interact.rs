@@ -6,11 +6,11 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use herald_core::{
-    Answering, Asked, Command, DestinationName, Offered, Phrase, Place, Pressed, SecretRef, Worded,
-    Wording, worded,
+    Acts, AnswerButton, Answering, Asked, Command, DestinationName, Doing, OfferButton, Phrase,
+    Place, Pressed, SecretRef, Stage, Worded, Wording, worded,
 };
 use herald_ports::{Method, Request, Response, Secret, SecretText};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::domain::Domain;
 use crate::interactions::DEFAULT_NAME;
@@ -293,10 +293,9 @@ impl Interacting {
             .and_then(Value::as_array)
             .map(Vec::as_slice)
             .unwrap_or_default();
-        if let Some(offered) = actions
-            .iter()
-            .find_map(|action| Offered::pressed(action.get("action_id").and_then(Value::as_str)?))
-        {
+        if let Some(button) = actions.iter().find_map(|action| {
+            OfferButton::pressed(action.get("action_id").and_then(Value::as_str)?)
+        }) {
             return self.offer_pressed(
                 destination,
                 Placed {
@@ -311,7 +310,7 @@ impl Interacting {
                         .and_then(|container| container.get("message_ts"))
                         .and_then(Value::as_str),
                 ),
-                offered,
+                button,
             );
         }
         let Some(project) = payload
@@ -362,20 +361,22 @@ impl Interacting {
         }
     }
 
-    /// The press of the button `offered` on the post `message` in the
-    /// workspace `workspace`, at `placed`.
+    /// The press of `button` on the message `message` in the workspace
+    /// `workspace`, at `placed`: a post's, or the answer's that carried
+    /// it.
     fn offer_pressed(
         &self,
         destination: &DestinationName,
         placed: Placed<'_>,
         (workspace, message): (Option<String>, Option<&str>),
-        offered: Offered,
+        button: OfferButton,
     ) -> Result<Received, UnreadCommand> {
+        let answered = (button.stage != Stage::Pressed).then_some("");
         let (Some(place), Some(user), Some(url), Some(message)) = (
             given(placed.place),
             given(placed.user),
             placed.url,
-            given(message),
+            given(message).or(answered),
         ) else {
             return Err(UnreadCommand::Unplaced);
         };
@@ -389,7 +390,7 @@ impl Interacting {
                 place: Place::new(place),
                 message: message.to_owned(),
                 user: user.to_owned(),
-                offered,
+                button,
             }),
             replying: Replying {
                 url: Secret::new("the press's response URL", url),
@@ -457,25 +458,60 @@ impl Interacting {
     /// unless `public`.
     #[must_use]
     pub fn answered(&self, replying: &Replying, parts: &[String], public: bool) -> Request {
-        let blocks: Vec<Value> = parts
-            .iter()
-            .take(BLOCKS)
-            .map(|part| json!({ "type": "section", "text": { "type": "mrkdwn", "text": part } }))
-            .collect();
-        let body = json!({
-            "response_type": if public { "in_channel" } else { "ephemeral" },
-            "replace_original": false,
-            "text": parts.first().cloned().unwrap_or_default(),
-            "blocks": blocks,
-        });
-        Request::new(Method::Post, SecretText::secret(replying.url.clone()))
-            .header(
-                "Content-Type",
-                SecretText::plain("application/json; charset=utf-8"),
-            )
-            .identified()
-            .body(body.to_string())
+        answer_request(replying, parts, public, None)
     }
+
+    /// The request that answers the press `replying` names with `parts`
+    /// and `button` after them, seen by the presser alone.
+    #[must_use]
+    pub fn answered_with(
+        &self,
+        replying: &Replying,
+        parts: &[String],
+        button: &AnswerButton,
+    ) -> Request {
+        answer_request(replying, parts, false, Some(button))
+    }
+}
+
+/// The request that answers `replying` with `parts`, then `button` where
+/// one is given, seen by the asker alone unless `public`.
+fn answer_request(
+    replying: &Replying,
+    parts: &[String],
+    public: bool,
+    button: Option<&AnswerButton>,
+) -> Request {
+    let shown = BLOCKS - usize::from(button.is_some());
+    let blocks: Vec<Value> = parts
+        .iter()
+        .take(shown)
+        .map(|part| json!({ "type": "section", "text": { "type": "mrkdwn", "text": part } }))
+        .chain(button.map(|button| {
+            json!({
+                "type": "actions",
+                "elements": [{
+                    "type": "button",
+                    "action_id": button.id,
+                    "style": "primary",
+                    "text": { "type": "plain_text", "text": button.label },
+                }],
+            })
+        }))
+        .collect();
+    let body = json!({
+        "response_type": if public { "in_channel" } else { "ephemeral" },
+        "replace_original": false,
+        "text": parts.first().cloned().unwrap_or_default(),
+        "blocks": blocks,
+    });
+    Request::new(Method::Post, SecretText::secret(replying.url.clone()))
+        .header(
+            "Content-Type",
+            SecretText::plain("application/json; charset=utf-8"),
+        )
+        .identified()
+        .body(body.to_string())
 }
 
 impl Interacting {
@@ -566,18 +602,41 @@ pub fn subscribe_block(project: &str, label: &str) -> Value {
     })
 }
 
-/// The block holding a button for each of `offered`, labelled as
-/// `wording` words its verb, each naming its offer (ADR-0098).
+/// The block holding a button for each offer `acts` carries, labelled as
+/// `wording` words it, each naming its offer; each but Review opens Slack's
+/// confirm dialog naming the pull request, its short head and what a press
+/// will do (ADR-0098, ADR-0105).
 #[must_use]
-pub fn acts_block(offered: &[Offered], wording: &Wording) -> Value {
-    let elements: Vec<Value> = offered
+pub fn acts_block(acts: &Acts, wording: &Wording) -> Value {
+    let elements: Vec<Value> = acts
+        .offered
         .iter()
         .map(|offered| {
-            json!({
-                "type": "button",
-                "action_id": offered.button(),
-                "text": { "type": "plain_text", "text": wording.text(offered.verb.label()) },
-            })
+            let mut button = Map::new();
+            button.insert("type".to_owned(), json!("button"));
+            button.insert("action_id".to_owned(), json!(offered.button()));
+            button.insert(
+                "text".to_owned(),
+                json!({ "type": "plain_text", "text": wording.label(offered) }),
+            );
+            if offered.verb.signs_in() {
+                let doing = Doing {
+                    verb: offered.verb,
+                    repository: acts.target.repository.clone(),
+                    number: acts.target.number,
+                    head: acts.target.head.clone(),
+                    job: acts.target.job.as_ref().map(|job| job.job.clone()),
+                    snoozes: offered.snoozes,
+                };
+                let confirm = json!({
+                    "title": { "type": "plain_text", "text": wording.text(Phrase::ConfirmTitle) },
+                    "text": { "type": "plain_text", "text": wording.acting(&doing, str::to_owned) },
+                    "confirm": { "type": "plain_text", "text": wording.text(Phrase::ConfirmButton) },
+                    "deny": { "type": "plain_text", "text": wording.text(Phrase::CancelButton) },
+                });
+                button.insert("confirm".to_owned(), confirm);
+            }
+            Value::Object(button)
         })
         .collect();
     json!({ "type": "actions", "elements": elements })

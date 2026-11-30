@@ -326,6 +326,7 @@ async fn recalled_one<S: Store, C: Clock, G: Signer, H: Http>(
             board: &board,
         }),
         advised: true,
+        ruled: None,
     };
     let outcome = Box::pin(running.announce(&event, &config.templates)).await;
     let strayed = match ports.store.ledger().entry(&key).await {

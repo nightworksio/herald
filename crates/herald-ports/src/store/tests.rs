@@ -709,6 +709,69 @@ impl Actions for OneGesture {
             expected.map_or(1, |at| at.0 + 2),
         ))))
     }
+
+    fn snoozed(
+        &self,
+        _: &herald_core::SnoozeKey,
+    ) -> impl Future<Output = Result<Option<Versioned<herald_core::Snoozed>>, StoreError>> + Send
+    {
+        ready(Ok(None))
+    }
+
+    fn put_snoozed(
+        &self,
+        _: &herald_core::Snoozed,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Ok(Written::Written(Version(
+            expected.map_or(1, |at| at.0 + 4),
+        ))))
+    }
+}
+
+#[test]
+fn a_snooze_kept_somewhere_reads_and_writes_as_its_keeper_does() {
+    let snoozed = herald_core::Snoozed {
+        key: herald_core::SnoozeKey {
+            rule: "stale".to_owned(),
+            host: "github.com".to_owned(),
+            repository: "o/r".to_owned(),
+            number: 7,
+        },
+        until: Timestamp::UNIX_EPOCH,
+        by: "octocat".to_owned(),
+    };
+    let key = GestureKey {
+        api: "https://api.github.com".to_owned(),
+        repository: "o/r".to_owned(),
+        number: 7,
+        gesture: 70,
+    };
+    let record = GestureRecord {
+        key: key.clone(),
+        by: "w".to_owned(),
+        at: Timestamp::UNIX_EPOCH,
+        queue: "main".to_owned(),
+        seen: "abc".to_owned(),
+        seen_at: Timestamp::UNIX_EPOCH,
+        hand_off: None,
+        taken_out: Vec::new(),
+        own: herald_core::merging::Own::default(),
+    };
+    let keeper = OneGesture(record);
+    let kept = Some(&keeper);
+    assert_eq!(pollster::block_on(kept.snoozed(&snoozed.key)), Ok(None));
+    assert_eq!(
+        pollster::block_on(kept.put_snoozed(&snoozed, Some(Version(1)))),
+        Ok(Written::Written(Version(5)))
+    );
+    for unkept in [None, Some(&Unkept)] {
+        assert_eq!(unsupported(unkept.snoozed(&snoozed.key)), naming("re-runs"));
+        assert_eq!(
+            unsupported(unkept.put_snoozed(&snoozed, None)),
+            naming("re-runs")
+        );
+    }
 }
 
 #[test]
@@ -769,8 +832,14 @@ fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() 
             number: 7,
             head: None,
             page: "https://github.com/o/r/pull/7/files".to_owned(),
+            source: None,
+            rule: None,
+            job: None,
         },
         expires: Timestamp::UNIX_EPOCH,
+        confirm: herald_core::Confirm::SignIn,
+        snoozes: None,
+        signing: std::collections::BTreeMap::new(),
         pressed: None,
     };
     assert_eq!(pollster::block_on(kept.offer(&offer.id)), Ok(None));

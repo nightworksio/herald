@@ -10,11 +10,11 @@ use super::{Answers, CHOSEN, apply, done, refused, scripted, secrets};
 use crate::boards::flaky_on;
 use crate::harness::healthy;
 
-const DEVICE: &str = "https://gitlab.com/oauth/authorize_device";
-const SIGNED: &str = "https://gitlab.com/oauth/token";
-const USER: &str = "https://gitlab.com/api/v4/user";
-const INFO: &str = "https://gitlab.com/oauth/token/info";
-const REVOKE: &str = "https://gitlab.com/oauth/revoke";
+pub(super) const DEVICE: &str = "https://gitlab.com/oauth/authorize_device";
+pub(super) const SIGNED: &str = "https://gitlab.com/oauth/token";
+pub(super) const USER: &str = "https://gitlab.com/api/v4/user";
+pub(super) const INFO: &str = "https://gitlab.com/oauth/token/info";
+pub(super) const REVOKE: &str = "https://gitlab.com/oauth/revoke";
 const PROJECT: &str = "https://gitlab.com/api/v4/projects/g%2Fopen";
 
 fn gitlab() -> Config {

@@ -585,6 +585,7 @@ fn a_press_of_a_button_that_acts_names_its_offer_post_server_and_presser() {
     let offered = herald_core::Offered {
         verb: herald_core::Verb::Review,
         id: herald_core::OfferId::drawn([5; herald_core::OFFER_BYTES]),
+        snoozes: None,
     };
     let mut value = interaction(3, &json!({ "custom_id": offered.button() }));
     value["message"] = json!({ "id": "723456789012345678" });
@@ -599,7 +600,7 @@ fn a_press_of_a_button_that_acts_names_its_offer_post_server_and_presser() {
             place: Place::new(CHANNEL),
             message: "723456789012345678".to_owned(),
             user: USER.to_owned(),
-            offered: offered.clone(),
+            button: offered.pressing(herald_core::Stage::Pressed),
         }
     );
     assert_eq!(replying.id, "900");
@@ -623,4 +624,48 @@ fn a_press_of_a_button_that_acts_names_its_offer_post_server_and_presser() {
         panic!("a press outside a server is read");
     };
     assert_eq!(pressed.workspace, None);
+}
+
+#[test]
+fn an_answer_to_a_press_carries_its_button_on_the_answer_in_place_of_the_deferral() {
+    let replying = Replying {
+        id: "900".to_owned(),
+        token: Secret::new("the interaction's token", "tok"),
+    };
+    let button = herald_core::AnswerButton {
+        id: "herald:rerun:x:done".to_owned(),
+        label: "Done".to_owned(),
+    };
+    let parts = ["one".to_owned(), "two".to_owned()];
+    let answered = interacting("").answered_with(&replying, &parts, &button);
+    assert_eq!(answered.len(), 2);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&answered[0].body).unwrap(),
+        json!({
+            "content": "one",
+            "allowed_mentions": { "parse": [] },
+            "components": [{ "type": 1, "components": [{
+                "type": 2, "style": 1, "label": "Done", "custom_id": "herald:rerun:x:done",
+            }] }],
+        })
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&answered[1].body).unwrap(),
+        json!({ "content": "two", "flags": 64, "allowed_mentions": { "parse": [] } })
+    );
+    let kinds = herald_kinds::Replying::new(replying);
+    let texts = [herald_core::Text {
+        body: "one".to_owned(),
+        html: None,
+    }];
+    let interacting = interacting("");
+    assert_eq!(
+        herald_kinds::Interacts::answered_with(&interacting, &kinds, &texts, &button).len(),
+        1
+    );
+    let foreign = herald_kinds::Replying::new(0_u8);
+    assert_eq!(
+        herald_kinds::Interacts::answered_with(&interacting, &foreign, &texts, &button),
+        Vec::new()
+    );
 }

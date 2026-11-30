@@ -1,5 +1,7 @@
 //! What a layer names of a route's buttons that act: a press is taken only
-//! where the layer carries its destination's interactions (ADR-0098).
+//! where the layer carries its destination's interactions, and a layer
+//! taking a press that re-runs a job reads a write credential for it
+//! (ADR-0098).
 
 use super::*;
 
@@ -39,6 +41,13 @@ channel = "C0123456789"
 template = "herald:pull-request"
 act = ["review"]
 [[routes]]
+id = "reruns"
+sources = ["gate"]
+destination = "posted"
+channel = "C0123456789"
+template = "herald:pull-request"
+act = ["rerun", "review"]
+[[routes]]
 id = "quiet"
 sources = ["gate"]
 destination = "posted"
@@ -72,6 +81,11 @@ fn a_press_is_named_where_the_layer_carries_its_destination_s_interactions_neith
                 Some(Tier::Serverless),
                 "a press on socket reaches herald over a session herald holds open, which this layer has none of; run herald where it does".to_owned(),
             ),
+            (
+                "routes[2].act".to_owned(),
+                Some(Tier::Serverless),
+                "a press on posted reaches herald at its endpoint, which this layer has none of; run herald where it does".to_owned(),
+            ),
         ]
     );
     assert_eq!(
@@ -82,4 +96,33 @@ fn a_press_is_named_where_the_layer_carries_its_destination_s_interactions_neith
         ["routes[1].act"]
     );
     assert_eq!(pressing(&server()), []);
+}
+
+fn writing(layer: &Layer) -> Vec<String> {
+    on(&acting(), layer, &Here::default())
+        .notes
+        .into_iter()
+        .filter(|note| note.contains("re-runs a job on a press"))
+        .collect()
+}
+
+#[test]
+fn a_layer_taking_presses_that_re_run_a_job_says_it_reads_a_write_credential_for_them() {
+    assert_eq!(
+        writing(&server()),
+        [
+            "The route reruns re-runs a job on a press, so the server layer reads the write credential of the source reading the pull request at each Done press that passes its checks."
+        ]
+    );
+    assert_eq!(writing(&actions()), Vec::<String>::new());
+    let endpoint = Layer {
+        sessions: false,
+        ..server()
+    };
+    let sessions = Layer {
+        endpoint: false,
+        ..server()
+    };
+    assert_eq!(writing(&endpoint), writing(&server()));
+    assert_eq!(writing(&sessions), writing(&server()));
 }

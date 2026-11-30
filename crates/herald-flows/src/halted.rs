@@ -9,6 +9,26 @@ use crate::Stop;
 /// What a stop said in short ends with.
 pub const UNSAID_FAILURE: &str = "--private, or [cli] private, prints why";
 
+impl Stop {
+    /// Why, in plain words.
+    pub(crate) fn reason(&self) -> String {
+        match self {
+            Self::RetryAfter(after) => format!("asked to be asked again after {after:#}"),
+            Self::Refused(reason)
+            | Self::Unreachable(reason)
+            | Self::Unread(reason)
+            | Self::Store(reason)
+            | Self::Template(reason)
+            | Self::Marker(reason)
+            | Self::Offer(reason)
+            | Self::Proof(reason)
+            | Self::Source(reason)
+            | Self::RateLimited(reason)
+            | Self::Limit(reason) => reason.clone(),
+        }
+    }
+}
+
 /// A read of `source` that stopped a command with `stop`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Halted {
@@ -60,6 +80,30 @@ mod tests {
     use super::*;
 
     const NAMED: &str = "https://api.github.com/repos/acme/secret-plans/pulls 7041";
+
+    #[test]
+    fn each_stop_says_why_in_plain_words() {
+        let why = |stop: fn(String) -> Stop| stop("why".to_owned()).reason();
+        for stop in [
+            Stop::Refused,
+            Stop::Unreachable,
+            Stop::Unread,
+            Stop::Store,
+            Stop::Template,
+            Stop::Marker,
+            Stop::Offer,
+            Stop::Proof,
+            Stop::Source,
+            Stop::RateLimited,
+            Stop::Limit,
+        ] {
+            assert_eq!(why(stop), "why");
+        }
+        assert_eq!(
+            Stop::RetryAfter(SignedDuration::from_secs(5)).reason(),
+            "asked to be asked again after 5s"
+        );
+    }
 
     #[test]
     fn a_stop_is_said_in_full_only_where_the_output_is_said_private() {

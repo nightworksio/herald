@@ -229,6 +229,7 @@ fn running<'a, S, C, G, H>(
         seen: Visibility::Public,
         view: None,
         advised: false,
+        ruled: None,
     }
 }
 

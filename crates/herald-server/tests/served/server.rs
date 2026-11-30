@@ -218,6 +218,7 @@ impl World {
             webhooks: self.connected.webhooks(),
             admission: herald_flows::Admission::Once,
             merging: self.stepping.then_some(&handing),
+            pressing: None,
         };
         let stop: Pin<Box<dyn Future<Output = ()> + '_>> = Box::pin(stop);
         tokio::time::timeout(

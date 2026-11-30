@@ -229,6 +229,7 @@ impl World {
                 webhooks: &webhooks,
                 admission: herald_flows::Admission::Once,
                 merging: None,
+                pressing: None,
             })
         })
     }
@@ -290,6 +291,7 @@ fn latest_shows_the_newest_release_s_title_linked_with_its_day_to_the_asker() {
             said: "**[gate 1\\.0\\.0](https://example.org/1.0.0)**\n2027-01-15".to_owned(),
             public: false,
             trouble: None,
+            button: None,
         }
     );
     let shared = world().interact(&Asked {
@@ -820,6 +822,7 @@ fn an_answer_is_sent_in_its_destination_s_parts_and_a_refusal_said() {
         said: "**hi**".to_owned(),
         public: false,
         trouble: None,
+        button: None,
     };
     let destination = DestinationName::new("discord");
     let sent = pollster::block_on(replied(
@@ -960,3 +963,5 @@ fn a_press_the_gateway_carried_is_deferred_for_the_presser_alone() {
         Err("quiet takes no presses".to_owned())
     );
 }
+
+mod buttoned;

@@ -243,6 +243,7 @@ fn a_press_of_a_button_that_acts_is_answered_in_the_invoke_s_own_reply() {
     let offered = herald_core::Offered {
         verb: herald_core::Verb::Review,
         id: herald_core::OfferId::drawn([8; herald_core::OFFER_BYTES]),
+        snoozes: None,
     };
     let read = read_by(&bot(), &review(&offered));
     let Read::Delivered {
@@ -270,7 +271,7 @@ fn a_press_of_a_button_that_acts_is_answered_in_the_invoke_s_own_reply() {
                 },
                 message: CARD.to_owned(),
                 user: MEMBER.to_ascii_lowercase(),
-                offered: offered.clone(),
+                button: offered.pressing(herald_core::Stage::Pressed),
             }),
         }
     );

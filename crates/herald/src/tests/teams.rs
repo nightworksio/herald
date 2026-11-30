@@ -150,6 +150,7 @@ issuer = "{ISSUER}"
             webhooks: &Webhooks::default(),
             admission: Admission::Once,
             merging: None,
+            pressing: None,
         },
         &Inbound {
             method: "POST",

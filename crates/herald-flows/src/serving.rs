@@ -81,4 +81,8 @@ pub struct Serving<'a, S, C, G, V, H, P, K> {
     /// (`applied_by = "server"`), where this run takes them: none on every
     /// other run, which then reads no merge queue's write credential.
     pub merging: Option<&'a Handing<'a, H>>,
+    /// What a press that signs in at the forge reaches, where this host
+    /// reads write credentials for presses: none on a host that does not,
+    /// which then refuses such a press (ADR-0098).
+    pub pressing: Option<&'a crate::Presses<'a, H>>,
 }

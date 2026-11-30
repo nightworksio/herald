@@ -8,9 +8,10 @@ use serde::Deserialize;
 
 use crate::bounds::Sandbox;
 use crate::escaping::safe_url;
-use crate::interact::{Command, Said, Unchosen};
+use crate::interact::{Command, Doing, Said, Unchosen};
 use crate::kind::{CHANGELOG_LINK, ENTRY_LINK, RELEASE_LINK};
 use crate::markup::escaped;
+use crate::offer::{Offered, in_words, short_head};
 
 /// One thing herald says where it takes commands, as `wording` names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, JsonSchema)]
@@ -88,6 +89,45 @@ pub enum Phrase {
     /// Why a press that does not reach its offer is refused, its `reason`
     /// said.
     Unpressed,
+    /// The label of a post's button that re-runs a re-run plan's job.
+    RerunButton,
+    /// The label of a post's button that snoozes its pull request's nudges
+    /// for `lasts`, in words.
+    SnoozeButton,
+    /// The label of the button that confirms a press.
+    ConfirmButton,
+    /// The label of the button of a confirm dialog that does nothing.
+    CancelButton,
+    /// The label of the button a presser presses once signed in.
+    DoneButton,
+    /// The title of a platform's confirm dialog.
+    ConfirmTitle,
+    /// What a press of Re-run will do: re-run the job `job`.
+    RerunWill,
+    /// What a press of Snooze will do: snooze its nudges for `lasts`.
+    SnoozeWill,
+    /// What a press will do to the pull request `repository`#`number` at the
+    /// head `head`: `will`.
+    Acting,
+    /// How a presser signs in: at `page` with `code`, within `lasts`.
+    SignIn,
+    /// Why a Done press is refused where the presser has not finished
+    /// signing in.
+    Unfinished,
+    /// Why a Done press is refused where no sign-in of the presser is kept.
+    Unsigned,
+    /// Why a press is refused where the presser signed in as `login`, not as
+    /// the person the operator names.
+    Differs,
+    /// Why a press is refused where its offer was taken in hand already.
+    InHand,
+    /// Why a press did nothing: `reason`.
+    Refused,
+    /// What a press of Re-run did to `repository`#`number`.
+    Reran,
+    /// What a press of Snooze did to `repository`#`number`: snoozed until
+    /// `until`.
+    Snoozed,
 }
 
 impl Phrase {
@@ -143,6 +183,33 @@ impl Phrase {
                 "herald does not know who you are on {{ forge }}; ask the operator to add you."
             }
             Self::Unpressed => "This button does nothing now: {{ reason }}.",
+            Self::RerunButton => "Re-run",
+            Self::SnoozeButton => "Snooze {{ lasts }}",
+            Self::ConfirmButton => "Confirm",
+            Self::CancelButton => "Cancel",
+            Self::DoneButton => "Done",
+            Self::ConfirmTitle => "Act on the forge?",
+            Self::RerunWill => "re-run its failed job {{ job }} once",
+            Self::SnoozeWill => "snooze its nudges for {{ lasts }}",
+            Self::Acting => {
+                "{{ repository }}#{{ number }}{% if head %} at {{ head }}{% endif %}: herald will {{ will }}."
+            }
+            Self::SignIn => {
+                "Sign in at {{ page }} with the code {{ code }} within {{ lasts }}, then press Done."
+            }
+            Self::Unfinished => {
+                "You have not finished signing in yet; finish, then press Done again."
+            }
+            Self::Unsigned => "No sign-in of yours is in hand; press the post's button again.",
+            Self::Differs => {
+                "You signed in as {{ login }}, not as the person herald knows you as; nothing was done."
+            }
+            Self::InHand => "This was pressed already, and its work is in hand.",
+            Self::Refused => "Nothing was done: {{ reason }}.",
+            Self::Reran => "The job {{ job }} of {{ repository }}#{{ number }} is re-run.",
+            Self::Snoozed => {
+                "The nudges of {{ repository }}#{{ number }} are snoozed until {{ until }}."
+            }
         }
     }
 
@@ -183,11 +250,28 @@ impl Phrase {
             Self::Review => "review",
             Self::Unpeopled => "unpeopled",
             Self::Unpressed => "unpressed",
+            Self::RerunButton => "rerun_button",
+            Self::SnoozeButton => "snooze_button",
+            Self::ConfirmButton => "confirm_button",
+            Self::CancelButton => "cancel_button",
+            Self::DoneButton => "done_button",
+            Self::ConfirmTitle => "confirm_title",
+            Self::RerunWill => "rerun_will",
+            Self::SnoozeWill => "snooze_will",
+            Self::Acting => "acting",
+            Self::SignIn => "sign_in",
+            Self::Unfinished => "unfinished",
+            Self::Unsigned => "unsigned",
+            Self::Differs => "differs",
+            Self::InHand => "in_hand",
+            Self::Refused => "refused",
+            Self::Reran => "reran",
+            Self::Snoozed => "snoozed",
         }
     }
 
     /// Every phrase.
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 50] = [
         Self::Subscribed,
         Self::AlreadySubscribed,
         Self::Unsubscribed,
@@ -221,6 +305,23 @@ impl Phrase {
         Self::Review,
         Self::Unpeopled,
         Self::Unpressed,
+        Self::RerunButton,
+        Self::SnoozeButton,
+        Self::ConfirmButton,
+        Self::CancelButton,
+        Self::DoneButton,
+        Self::ConfirmTitle,
+        Self::RerunWill,
+        Self::SnoozeWill,
+        Self::Acting,
+        Self::SignIn,
+        Self::Unfinished,
+        Self::Unsigned,
+        Self::Differs,
+        Self::InHand,
+        Self::Refused,
+        Self::Reran,
+        Self::Snoozed,
     ];
 
     /// The phrase that labels the button of a link named `name`, where
@@ -250,7 +351,13 @@ impl Phrase {
             | Self::ChangelogLink
             | Self::EntryLink
             | Self::SubscribeButton
-            | Self::ReviewButton => Some(Self::LABEL),
+            | Self::ReviewButton
+            | Self::RerunButton
+            | Self::SnoozeButton
+            | Self::ConfirmButton
+            | Self::CancelButton
+            | Self::DoneButton
+            | Self::ConfirmTitle => Some(Self::LABEL),
             Self::Mentioned => Some(Self::MENTIONED),
             _ => None,
         }
@@ -355,7 +462,76 @@ impl Wording {
                 Phrase::Unpressed,
                 &context! { reason => escaped(&unbound.to_string()) },
             ),
+            Said::Confirming(doing) => self.acting(doing, escaped),
+            Said::SigningIn {
+                doing,
+                page,
+                code,
+                lasts,
+            } => {
+                let sign_in = self.render(
+                    Phrase::SignIn,
+                    &context! { page => safe_url(page), code => escaped(code), lasts => in_words(*lasts) },
+                );
+                match doing {
+                    Some(doing) => format!("{} {sign_in}", self.acting(doing, escaped)),
+                    None => sign_in,
+                }
+            }
+            Said::Unfinished => self.render(Phrase::Unfinished, &context! {}),
+            Said::Unsigned => self.render(Phrase::Unsigned, &context! {}),
+            Said::Differs(login) => {
+                self.render(Phrase::Differs, &context! { login => escaped(login) })
+            }
+            Said::InHand => self.render(Phrase::InHand, &context! {}),
+            Said::Refused(reason) => {
+                self.render(Phrase::Refused, &context! { reason => escaped(reason) })
+            }
+            Said::Done(doing, until) => self.done(doing, *until),
         }
+    }
+
+    /// The label of `offered`'s button: its verb's, a snooze's naming its
+    /// length in words.
+    #[must_use]
+    pub fn label(&self, offered: &Offered) -> String {
+        let lasts = offered.snoozes.map(in_words).unwrap_or_default();
+        self.render(offered.verb.label(), &context! { lasts })
+    }
+
+    /// What `doing` will do, its values written as `written` writes text:
+    /// escaped for Markdown, or as they are for a platform's plain text.
+    #[must_use]
+    pub fn acting(&self, doing: &Doing, written: fn(&str) -> String) -> String {
+        let will = self.render(
+            doing.verb.will(),
+            &context! {
+                job => doing.job.as_deref().map(written),
+                lasts => doing.snoozes.map(in_words),
+            },
+        );
+        self.render(
+            Phrase::Acting,
+            &context! {
+                repository => written(&doing.repository),
+                number => doing.number,
+                head => doing.head.as_deref().map(|head| written(short_head(head))),
+                will,
+            },
+        )
+    }
+
+    /// What `doing` did, a snooze lasting until `until`.
+    fn done(&self, doing: &Doing, until: Option<Timestamp>) -> String {
+        self.render(
+            doing.verb.did(),
+            &context! {
+                repository => escaped(&doing.repository),
+                number => doing.number,
+                job => doing.job.as_deref().map(escaped),
+                until => until.map(|until| until.to_string()),
+            },
+        )
     }
 
     /// What `command` does, as a destination lists it.

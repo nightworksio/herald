@@ -117,8 +117,8 @@ pub use inbound::{
 };
 pub use installation::Installation;
 pub use interact::{
-    AnnouncedHere, Answering, Asked, Command, Member, Place, Replies, Said, Subscribe, Unchosen,
-    Worded, announced, chosen, completions, every_command, worded,
+    AnnouncedHere, AnswerButton, Answering, Asked, Command, Doing, Member, Place, Replies, Said,
+    Subscribe, Unchosen, Worded, announced, chosen, completions, every_command, worded,
 };
 pub use kept::RecordKind;
 pub use key::{Identity, Key, NotAKey, RouteId, SHA256_HEX_DIGITS, digest, hex, unhex};
@@ -131,8 +131,8 @@ pub use kind::{
     VERSION, VIEW, WORKFLOW, readable, versioned,
 };
 pub use kind::{
-    CALL, CHECK, DAYS, FAILURE, FLIPS, HOLDS, LEFT, MILESTONE_TITLE, REASON, REPOSITORY, RUN_ID,
-    SPELL, STAGE, TURN, VERDICT, WAITED, WAITING_ON,
+    CALL, CHECK, DAYS, FAILURE, FLIPS, HOLDS, JOB_ID, LEFT, MILESTONE_TITLE, REASON, REPOSITORY,
+    RUN_ID, SPELL, STAGE, TURN, VERDICT, WAITED, WAITING_ON,
 };
 pub use latest::{Latest, Shown};
 pub use ledger::{
@@ -150,8 +150,10 @@ pub use nudge::{
     pull_identity, stage_name,
 };
 pub use offer::{
-    Acts, OFFER_BYTES, OFFER_ID, OFFER_LASTS, OFFER_LASTS_MOST, Offer, OfferId, Offered, Pressed,
-    Target, Unbound, Verb,
+    Act, Acts, Confirm, OFFER_BYTES, OFFER_ID, OFFER_LASTS, OFFER_LASTS_MOST, Offer, OfferButton,
+    OfferId, Offered, PendingSignIn, PlannedJob, Pressed, SHORT_HEAD, SNOOZE, SNOOZE_LONGEST,
+    SNOOZE_MOST, SNOOZE_SHORTEST, SnoozeKey, Snoozed, Stage, Target, Unbound, Verb, in_words,
+    short_head,
 };
 pub use origin::{Origin, kind_name};
 pub use pattern::Pattern;

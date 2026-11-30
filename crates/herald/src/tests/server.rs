@@ -387,6 +387,7 @@ fn the_server_says_how_each_command_was_answered_and_what_its_sessions_said() {
                 said: String::new(),
                 public: false,
                 trouble: trouble.map(ToOwned::to_owned),
+                button: None,
             },
             sent,
         }])))

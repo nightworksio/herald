@@ -26,6 +26,8 @@ pub struct Answer {
     pub public: bool,
     /// What kept herald from answering, where something did.
     pub trouble: Option<String>,
+    /// The button it carries, to the asker alone, where it carries one.
+    pub button: Option<herald_core::AnswerButton>,
 }
 
 /// What herald replies before it is worded.
@@ -50,16 +52,19 @@ impl Reply {
                 said: wording.say(&said),
                 public: false,
                 trouble: None,
+                button: None,
             },
             Self::Unavailable(trouble) => Answer {
                 said: wording.say(&Said::Unavailable),
                 public: false,
                 trouble: Some(trouble),
+                button: None,
             },
             Self::Shown { said, public } => Answer {
                 said,
                 public,
                 trouble: None,
+                button: None,
             },
         }
     }
@@ -211,7 +216,11 @@ pub async fn replied<H: Http>(
         .ok_or_else(|| format!("{} takes no commands", destination.as_str()))?;
     let (dialect, room) = interacting.room();
     let parts = chunk(&answer.said, dialect, room);
-    for request in interacting.answered(replying, &parts, answer.public) {
+    let requests = match &answer.button {
+        Some(button) => interacting.answered_with(replying, &parts, button),
+        None => interacting.answered(replying, &parts, answer.public),
+    };
+    for request in requests {
         sent(interacting, http, request, now).await?;
     }
     Ok(())

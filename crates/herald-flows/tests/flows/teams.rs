@@ -274,6 +274,7 @@ impl Bot {
             webhooks: &webhooks,
             admission: herald_flows::Admission::Once,
             merging: None,
+            pressing: None,
         };
         serve(&serving)
     }
@@ -945,6 +946,7 @@ fn a_press_is_answered_for_the_presser_in_the_invoke_s_reply_and_leaves_no_work(
     let offered = herald_core::Offered {
         verb: herald_core::Verb::Review,
         id: herald_core::OfferId::drawn([7; herald_core::OFFER_BYTES]),
+        snoozes: None,
     };
     let mut pressed: Value = serde_json::from_slice(&activity("invoke", "5", SERVICE)).unwrap();
     pressed["name"] = json!("adaptiveCard/action");
