@@ -102,22 +102,10 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
                 let Some(url) = &self.config.server.url else {
                     return self.refused(UNADDRESSED.to_owned(), kept);
                 };
-                let Some(drawn) = self
-                    .ports
-                    .signer
-                    .random(CAPABILITY_BYTES)
-                    .await
-                    .filter(|drawn| drawn.len() == CAPABILITY_BYTES)
-                else {
-                    return self.unavailable("no capability could be drawn".to_owned(), kept);
+                let capability = match self.capability_kept(actions, &mut offer, version).await {
+                    Ok(capability) => capability,
+                    Err(trouble) => return self.unavailable(trouble, kept),
                 };
-                let capability = hand_over_capability(&drawn);
-                offer
-                    .handing
-                    .insert(self.pressed.user.clone(), digest(&capability));
-                if let Err(trouble) = written(actions, &offer, version).await {
-                    return self.unavailable(trouble, kept);
-                }
                 Said::HandOverPage {
                     source: key.source.clone(),
                     page: format!(
@@ -132,6 +120,29 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             }
         };
         self.told(&said, kept)
+    }
+
+    /// A hand-over page's capability, drawn for the presser and kept as its
+    /// digest in `offer`, written over `version`.
+    async fn capability_kept<A: Actions>(
+        &self,
+        actions: &A,
+        offer: &mut Offer,
+        version: Version,
+    ) -> Result<String, String> {
+        let drawn = self
+            .ports
+            .signer
+            .random(CAPABILITY_BYTES)
+            .await
+            .filter(|drawn| drawn.len() == CAPABILITY_BYTES)
+            .ok_or("no capability could be drawn")?;
+        let capability = hand_over_capability(&drawn);
+        offer
+            .handing
+            .insert(self.pressed.user.clone(), digest(&capability));
+        written(actions, offer, version).await?;
+        Ok(capability)
     }
 
     /// The Confirm press of the presser known on the forge as `login`,
