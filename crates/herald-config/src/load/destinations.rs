@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use herald_core::{DestinationName, RecordKind, TemplateName};
+use herald_core::{DestinationName, Quiet, RecordKind, TemplateName};
 use herald_kinds::{ConfiguredStore, Destination, Inherited, StoreKind};
 use herald_store_git_branch::GitBranchKind;
 use toml::Spanned;
@@ -13,6 +13,7 @@ use toml::de::{DeTable, DeValue};
 
 use super::templates::Written;
 use super::{Loader, Value, list};
+use crate::file::RouteQuietFile;
 use crate::kinds::At;
 
 /// `destinations` without where each is written.
@@ -25,14 +26,28 @@ pub(super) fn unspanned(
         .collect()
 }
 
+/// Each destination read, where it is written, and the quiet hours of each
+/// that keeps any.
+pub(super) type Read = (
+    BTreeMap<DestinationName, (Destination, Range<usize>)>,
+    BTreeMap<DestinationName, Quiet>,
+);
+
+/// The key of a destination's table every kind takes: its quiet hours,
+/// for every route to it (ADR-0096).
+const QUIET: &str = "quiet";
+
 impl Loader<'_> {
+    /// Each destination `value` names, read by its kind, with the quiet
+    /// hours of each that keeps any.
     pub(super) fn destinations<'i>(
         &mut self,
         value: Option<Value<'i>>,
         inherited: &DeTable<'i>,
         read: &dyn Fn(&str) -> Result<String, String>,
-    ) -> BTreeMap<DestinationName, (Destination, Range<usize>)> {
+    ) -> Read {
         let mut destinations = BTreeMap::new();
+        let mut quiets = BTreeMap::new();
         for (name, value) in self.named(value, "destinations") {
             let path = format!("destinations.{name}");
             let kinds = self.kinds;
@@ -56,17 +71,25 @@ impl Loader<'_> {
             ) {
                 continue;
             }
+            let quiet = table
+                .remove(QUIET)
+                .and_then(|quiet| self.typed::<RouteQuietFile>(quiet, &format!("{path}.{QUIET}")));
+            let quiet = self.quiet_hours(quiet, (&path, &span));
             let rest = Spanned::new(span.clone(), DeValue::Table(table));
             let at = At {
                 path: &path,
                 span: &span,
             };
-            let Some(destination) = kind.parse(self, rest, at, read) else {
+            let (Some(destination), Ok(quiet)) = (kind.parse(self, rest, at, read), quiet) else {
                 continue;
             };
-            destinations.insert(DestinationName::new(name), (destination, span));
+            let name = DestinationName::new(name);
+            if let Some(quiet) = quiet {
+                quiets.insert(name.clone(), quiet);
+            }
+            destinations.insert(name, (destination, span));
         }
-        destinations
+        (destinations, quiets)
     }
 
     /// Whether `table` holds every key its kind needs once each key of

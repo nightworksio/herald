@@ -611,10 +611,9 @@ async fn membered<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
         Err(reason) => return Did::Withheld(Withheld::Unnamed(reason)),
     };
     let within = Within {
-        routes: None,
         reach: reach.as_ref(),
-        view: None,
-        advised: &[],
+        member: Some(&member.id),
+        ..Within::default()
     };
     announced(serving, source, &event, within, run).await
 }

@@ -37,8 +37,8 @@ it. It declares `version = 1`, writes `routes`, `templates`, `views`,
 `reports` and `rules` only, names no secret, and writes only the keys that
 pick and shape what herald announces: a route's `id`, `sources`, `kinds`,
 `prereleases`, `versions`, `match`, `area_paths`, `template`, `templates`,
-`group`, `thread`, `pin`, `edits`, `withdraw`, `late_release` and
-`mentions` and the route options its destination kind lists for a local
+`group`, `quiet`, `thread`, `pin`, `edits`, `withdraw`, `late_release`
+and `mentions` and the route options its destination kind lists for a local
 preset, such as `channel` or `room` (not Discord's `viewers`, and none
 that says where a post goes on a route its adopting table states is
 `private`, `vouch_unchecked` or seen by `viewers`); a template's `title` and `body`; and of

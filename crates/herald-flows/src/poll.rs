@@ -9,7 +9,7 @@ use std::iter::once;
 use herald_core::{Cursor, Event, Identity, Polled, SourceName, fresh};
 use herald_kinds::{Expand, Poll, Polling, Pull, Unpolled};
 use herald_ports::{
-    Clock, Cursors, DynVerifier, Http, Signer, Store, StoreError, Versioned, Written,
+    Clock, Cursors, DynVerifier, Http, Signer, Store, StoreError, Versioned, Waiting, Written,
 };
 use jiff::Timestamp;
 
@@ -431,6 +431,35 @@ pub(crate) async fn minting<S: Store, C: Clock, G: Signer, H: Http>(
     (unminted, swept)
 }
 
+/// Every held record due now released, as a host that sleeps to the
+/// earliest due does when it wakes (ADR-0096 decision 8).
+pub async fn release_due<S: Store, C: Clock, G: Signer, H: Http>(
+    config: &Config,
+    connected: &Connected<H>,
+    ports: &Ports<'_, S, C, G>,
+    run: &str,
+) -> Vec<Swept> {
+    released_held((config, connected, ports), run).await
+}
+
+/// When the next record the store holds back falls due after now: a tag
+/// waiting for its Release, a group not yet announced, or what a route
+/// holds for its quiet hours; none where it holds none, or keeps none.
+pub async fn next_due<S: Store, C: Clock, G>(ports: &Ports<'_, S, C, G>) -> Option<Timestamp> {
+    let now = ports.clock.now();
+    ports
+        .store
+        .waiting()?
+        .every_pending()
+        .await
+        .ok()?
+        .into_iter()
+        .filter(|kept| !kept.value.landed)
+        .map(|kept| kept.value.due)
+        .filter(|due| *due > now)
+        .min()
+}
+
 /// Every held event whose window passed, released; where the held events
 /// cannot be read, each source that holds them stopped.
 async fn released_held<S: Store, C: Clock, G: Signer, H: Http>(
@@ -544,7 +573,7 @@ pub(crate) async fn polled<S: Store, C: Clock, G: Signer, H: Http>(
 }
 
 mod claims;
-mod held;
+pub(crate) mod held;
 mod members;
 pub(crate) mod pulled;
 

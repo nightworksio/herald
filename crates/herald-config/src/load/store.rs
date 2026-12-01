@@ -154,6 +154,35 @@ impl Loader<'_> {
         self.followed(store, destinations, routes);
         self.answered(store, destinations, templates);
         self.offered(store, routes);
+        self.quieted(store, routes);
+    }
+
+    /// Whether the store keeps the records each route with quiet hours
+    /// holds what comes in them in (ADR-0096 decision 7).
+    fn quieted(&mut self, store: Option<&ConfiguredStore>, routes: &[Read]) {
+        let Some(store) = store.filter(|store| store.reads_posts()) else {
+            return;
+        };
+        let keeping: Vec<&str> = self
+            .kinds
+            .store_kinds()
+            .into_iter()
+            .filter(|kind| *kind != store.kind())
+            .collect();
+        for read in routes
+            .iter()
+            .filter(|read| read.config.route.delivery.quiet.is_some())
+        {
+            self.error(
+                &read.id_span,
+                &format!("{}.quiet", read.path),
+                format!(
+                    "the {} store keeps no records, so it holds nothing for quiet hours; choose a store that keeps records, {}, or remove quiet",
+                    store.kind(),
+                    list(&keeping)
+                ),
+            );
+        }
     }
 
     /// Whether the store keeps the offers each route that acts writes

@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use herald_core::{
     AreaPaths, Delivery, DestinationName, Filter, Glob, Kind, Match, Mentions, Pattern, Pinning,
-    Pins, Profile, RoleId, Route, RouteId, SourceName, TemplateName, Thread,
+    Pins, Prereleases, Profile, Quiet, RoleId, Route, RouteId, SourceName, TemplateName, Thread,
 };
 use toml::Spanned;
 use toml::de::DeValue;
@@ -67,6 +67,13 @@ pub(super) struct Rendered {
     pub(super) title_path: String,
     pub(super) body_path: String,
 }
+
+/// The destinations routes may name, and the quiet hours of each that
+/// keeps any.
+pub(super) type Destinations<'d> = (
+    &'d BTreeMap<DestinationName, (Destination, Range<usize>)>,
+    &'d BTreeMap<DestinationName, Quiet>,
+);
 
 /// What a route takes events by: its sources, kinds and versions.
 #[derive(Clone, Copy)]
@@ -493,7 +500,7 @@ impl Loader<'_> {
     pub(super) fn every_route(
         &mut self,
         value: Option<Value<'_>>,
-        destinations: &BTreeMap<DestinationName, (Destination, Range<usize>)>,
+        destinations: Destinations<'_>,
         sources: &BTreeMap<SourceName, Source>,
         (others, boards): (Others<'_>, Vec<BoardRoute<'_>>),
         templates: &BTreeMap<TemplateName, Written>,
@@ -712,7 +719,7 @@ impl Loader<'_> {
         &mut self,
         path: String,
         value: Value<'_>,
-        destinations: &BTreeMap<DestinationName, (Destination, Range<usize>)>,
+        (destinations, quiets): Destinations<'_>,
         sources: &BTreeMap<SourceName, Source>,
         others: Others<'_>,
         templates: &BTreeMap<TemplateName, Written>,
@@ -738,6 +745,9 @@ impl Loader<'_> {
         sound &= self.lives(&route, &path, others);
         let act = self.acting(&route, (&path, &span), (reached, &options));
         let (group, group_key) = self.grouping(route.group, (&path, &options, feeds)).unzip();
+        let inherited = quiets.get(&destination);
+        let quiet = self.route_quiet(route.quiet, inherited, (&path, &span, &options, feeds));
+        sound &= quiet.is_ok();
         let delivery = Delivery {
             crosspost: route.crosspost,
             thread: route.thread.map(opened),
@@ -752,6 +762,7 @@ impl Loader<'_> {
             group,
             living: route.living,
             act,
+            quiet: quiet.ok().flatten(),
         };
         let reach = Reach {
             name,
@@ -769,6 +780,9 @@ impl Loader<'_> {
             versions: route.versions.as_ref(),
         };
         let sample_kinds = self.sample_kinds(taken, &path, sources, others)?;
+        let quiet = delivery.quiet.as_ref();
+        self.quiet_holds(quiet, &sample_kinds, (&path, &span))
+            .then_some(())?;
         let filter_sources = named_sources(&route.sources);
         let known = area_names(&filter_sources, sources);
         let known = (!codeowned(&filter_sources, sources)).then_some(&known);
@@ -777,17 +791,8 @@ impl Loader<'_> {
         let origins = filter_sources
             .iter()
             .all(|name| sources.get(name).is_some_and(|source| source.origins()));
-        let filter_kinds: Vec<Kind> = route.kinds.into_iter().map(Spanned::into_inner).collect();
-        let filter = Filter {
-            sources: filter_sources,
-            kinds: filter_kinds,
-            prereleases: route.prereleases,
-            versions: route
-                .versions
-                .map(|versions| Pattern::new(versions.into_inner())),
-            matching,
-            area_paths,
-        };
+        let taking = (route.kinds, route.prereleases, route.versions);
+        let filter = filtered(filter_sources, taking, (matching, area_paths));
         let config = RouteConfig {
             route: Route {
                 id: RouteId::new(route.id.get_ref()),
@@ -817,6 +822,24 @@ impl Loader<'_> {
             id_span: span,
             path,
         })
+    }
+}
+
+/// The filter of a route taking events of `sources`, of the kinds,
+/// pre-releases and versions `taking` names, narrowed by `matching` and
+/// reading areas as `area_paths` says.
+fn filtered(
+    sources: Vec<SourceName>,
+    (kinds, prereleases, versions): (Vec<Spanned<Kind>>, Prereleases, Option<Spanned<String>>),
+    (matching, area_paths): (Match, AreaPaths),
+) -> Filter {
+    Filter {
+        sources,
+        kinds: kinds.into_iter().map(Spanned::into_inner).collect(),
+        prereleases,
+        versions: versions.map(|versions| Pattern::new(versions.into_inner())),
+        matching,
+        area_paths,
     }
 }
 

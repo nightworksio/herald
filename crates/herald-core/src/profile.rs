@@ -453,6 +453,7 @@ mod tests {
                 lead: Vec::new(),
                 mode,
                 until: crate::GroupUntil::Window,
+                calm: crate::GROUP_CALM,
                 late: crate::GroupLate::Post,
                 most: crate::GROUP_MOST,
             }),

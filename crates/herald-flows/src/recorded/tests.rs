@@ -53,6 +53,14 @@ fn each_outcome_is_kept_by_its_kind_and_the_steps_it_landed() {
             0,
         ),
         (
+            Outcome::Quieted {
+                until: at,
+                told: "08:00 UTC".to_owned(),
+            },
+            Routing::Quieted { until: at },
+            0,
+        ),
+        (
             Outcome::Sealed { stopped: true },
             Routing::Sealed { stopped: true },
             0,

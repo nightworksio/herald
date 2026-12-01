@@ -41,7 +41,7 @@ pub(crate) struct Flags {
     #[arg(long)]
     pub(crate) source: Option<String>,
     /// Only what came to this outcome: sent, already, unedited, skipped,
-    /// gathered, held, sealed, stopped or unrouted for an event; given,
+    /// gathered, held, quieted, sealed, stopped or unrouted for an event; given,
     /// unknown, destination, workspace, post, expired, unpeopled or
     /// unavailable for a press; unverified or replay for a request.
     #[arg(long)]
@@ -357,6 +357,7 @@ fn routing(routed: &Routed) -> String {
         Routing::Skipped { why } => format!("skipped: {why}"),
         Routing::Gathered { due } => format!("gathered, due {due}"),
         Routing::Held { until } => format!("held until {until}"),
+        Routing::Quieted { until } => format!("held for quiet hours until {until}"),
         Routing::Sealed { stopped: true } => "sealed, stopped".to_owned(),
         Routing::Stopped { reason } => format!("stopped: {}", reason.name()),
         outcome => outcome.name().to_owned(),

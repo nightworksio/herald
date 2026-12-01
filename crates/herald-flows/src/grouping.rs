@@ -132,9 +132,47 @@ pub(crate) fn flushed_at(pending: &Pending, now: Timestamp) -> bool {
     !pending.landed && (pending.closed.is_some() || pending.due_at(now))
 }
 
+/// When the group `pending` keeps, held as `grouping` says and due at
+/// `now`, is announced instead where `delivery` keeps quiet hours: at their
+/// end where `now` is inside them and the held group holds no urgent member
+/// (ADR-0096 decision 2).
+fn quiet_until(
+    (delivery, grouping): (&herald_core::Delivery, &Grouping),
+    pending: &Pending,
+    now: Timestamp,
+) -> Option<Timestamp> {
+    if grouping.mode != GroupMode::Hold {
+        return None;
+    }
+    let quiet = delivery.quiet.as_ref()?;
+    let urgent = pending
+        .events
+        .iter()
+        .any(|held| !quiet.holds(held.event.kind()));
+    if urgent {
+        return None;
+    }
+    quiet.until(now).map(|(until, _)| until)
+}
+
+/// `pending` with `now`'s member taken, due once no member came for
+/// `grouping`'s calm where it closes when a burst ends, and never later
+/// than its window.
+fn calmed(grouping: &Grouping, mut pending: Pending, now: Timestamp) -> Pending {
+    if grouping.until == GroupUntil::Calm {
+        let window = pending
+            .opened
+            .checked_add(grouping.window)
+            .unwrap_or(Timestamp::MAX);
+        let calm = now.checked_add(grouping.calm).unwrap_or(Timestamp::MAX);
+        pending.due = calm.min(window);
+    }
+    pending
+}
+
 /// Whether `pending` fits a record of a store that keeps `most` bytes in
 /// one, where it bounds them.
-fn fits(pending: &Pending, most: Option<usize>) -> bool {
+pub(crate) fn fits(pending: &Pending, most: Option<usize>) -> bool {
     most.is_none_or(|most| pending.bytes().saturating_add(Remembers::REST) <= most)
 }
 
@@ -342,6 +380,9 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Grouped<'_, '_, S, C, G, H> {
             _ => {}
         }
         match took(kept.value, joining, self.grouping.most) {
+            Taking::Took(pending) if change.is_none() => {
+                Ok((calmed(self.grouping, pending, now), Some(kept.version)))
+            }
             Taking::Took(pending) => Ok((pending, Some(kept.version))),
             Taking::Unedited => Err(Outcome::Unedited),
             Taking::Full => Err(self.alone(event).await),
@@ -359,6 +400,13 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Grouped<'_, '_, S, C, G, H> {
         now: Timestamp,
     ) -> Outcome {
         if due_now(self.grouping, &kept.value, event, now) {
+            let delivery = &self.run.route.config.route.delivery;
+            if let Some(until) = quiet_until((delivery, self.grouping), &kept.value, now) {
+                return Outcome::Gathered {
+                    key: key.to_owned(),
+                    due: until,
+                };
+            }
             return self.flush(key, kept, event).await;
         }
         Outcome::Gathered {
@@ -368,9 +416,9 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Grouped<'_, '_, S, C, G, H> {
     }
 
     /// The record of a group `hold` opens at `now` with `first`, due once
-    /// its window passes.
+    /// its window passes, or sooner where it closes when a burst ends.
     fn opened(&self, hold: Hold, first: HeldEvent, now: Timestamp) -> Pending {
-        Pending {
+        let opened = Pending {
             hold,
             events: vec![first],
             opened: now,
@@ -379,7 +427,8 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Grouped<'_, '_, S, C, G, H> {
                 .unwrap_or(Timestamp::MAX),
             closed: None,
             landed: false,
-        }
+        };
+        calmed(self.grouping, opened, now)
     }
 
     /// What the route did with the group `key` its record `kept` holds,
@@ -508,7 +557,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Grouped<'_, '_, S, C, G, H> {
 /// `event`, bounded by who the routing saw may see it, `seen`, where it
 /// names no one itself, so the group's record holds the bound its member
 /// was gathered under.
-fn bounded(event: &Event, seen: Visibility) -> Event {
+pub(crate) fn bounded(event: &Event, seen: Visibility) -> Event {
     match event.bounded_by() {
         None if seen != Visibility::Public => event.clone().seen_as(seen),
         _ => event.clone(),
@@ -518,7 +567,7 @@ fn bounded(event: &Event, seen: Visibility) -> Event {
 /// Whether `config` lets `event`, a member gathered under the config of
 /// its time, reach `route` now: never where who may see it bounds it to
 /// routes that leave this one out (ADR-0029).
-fn admitted(config: &Config, route: &RouteId, event: &Event) -> bool {
+pub(crate) fn admitted(config: &Config, route: &RouteId, event: &Event) -> bool {
     event
         .bounded_by()
         .and_then(|visibility| crate::poll::bounded(config, visibility))
@@ -553,7 +602,10 @@ pub(crate) async fn round<S: Store, C: Clock, G: Signer, H: Http>(
     if kept.value.expired(now, config.retention.ledger) {
         return forgotten(ports.store, route, &kept.value.hold).await;
     }
-    if !flushed_at(&kept.value, now) {
+    let delivery = &prepared.config.route.delivery;
+    if !flushed_at(&kept.value, now)
+        || quiet_until((delivery, grouping), &kept.value, now).is_some()
+    {
         return None;
     }
     let holder = format!("{run}/{}", route.as_str());
@@ -607,7 +659,7 @@ fn strictest(pending: &Pending) -> Visibility {
 
 /// The record `hold` keeps of a group of `route`, forgotten; or why it
 /// could not be, said under the route's name.
-async fn forgotten<S: Store>(store: &S, route: &RouteId, hold: &Hold) -> Option<Swept> {
+pub(crate) async fn forgotten<S: Store>(store: &S, route: &RouteId, hold: &Hold) -> Option<Swept> {
     let error = store.waiting().drop_pending(hold).await.err()?;
     Some(Swept {
         source: SourceName::new(route.as_str()),
@@ -617,7 +669,7 @@ async fn forgotten<S: Store>(store: &S, route: &RouteId, hold: &Hold) -> Option<
 }
 
 /// `outcome`, whose steps landed, stopped by `reason`.
-fn landed_but(outcome: Outcome, reason: Stop) -> Outcome {
+pub(crate) fn landed_but(outcome: Outcome, reason: Stop) -> Outcome {
     let landed = match outcome {
         Outcome::Sent { steps } => steps,
         _ => Vec::new(),

@@ -261,6 +261,10 @@ fn each_outcome_is_said_with_when_why_and_how_many_steps_landed() {
             Routing::Held { until: due },
             "held until 2027-01-15T12:00:00Z",
         ),
+        (
+            Routing::Quieted { until: due },
+            "held for quiet hours until 2027-01-15T12:00:00Z",
+        ),
         (Routing::Sealed { stopped: true }, "sealed, stopped"),
         (Routing::Sealed { stopped: false }, "sealed"),
         (Routing::Unedited, "unedited"),

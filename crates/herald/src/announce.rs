@@ -8,7 +8,9 @@ use herald_compose::told::{report, why};
 use herald_compose::{Composed, Host, Hosting, ServingOn, Through, Told};
 use herald_config::{Config, Uses};
 use herald_core::{Event, Printed, RouteId, Signal, SourceName};
-use herald_flows::{Fresh, Outcome, Stop, Within, announce_within, held_or_announced};
+use herald_flows::{
+    Fresh, Outcome, Stop, Sweep, Swept, Within, announce_within, held_or_announced, release_due,
+};
 use herald_ports::{Base, Keyring, Outbound, Store};
 use herald_sources_forge::{
     Forge, ForgeSource, Signals, SourceOptions, ci_milestone, ci_run, of_a_milestone, of_a_run,
@@ -283,6 +285,21 @@ fn reported(told: Vec<Result<Fresh, Stop>>, printed: Printed, out: &mut Logged<'
     code
 }
 
+/// What a round releasing every held record due did, as a run reports
+/// each event it announced: what was held for its Release, gathered or
+/// held for quiet hours is released first, so an event's run announces it
+/// where no scheduled run came since it fell due (ADR-0096 decision 8).
+fn released_first(swept: Vec<Swept>) -> Vec<Result<Fresh, Stop>> {
+    swept
+        .into_iter()
+        .flat_map(|swept| match swept.outcome {
+            Sweep::Released { announced, .. } => announced.into_iter().map(Ok).collect(),
+            Sweep::Stopped(stop) => vec![Err(stop)],
+            _ => Vec::new(),
+        })
+        .collect()
+}
+
 /// An event, announced through the routes and from the sources it names.
 struct Announcing<'a>(Routed<'a>);
 
@@ -296,7 +313,7 @@ impl<H: Host> Through<H> for Announcing<'_> {
     ) -> Vec<Result<Fresh, Stop>> {
         let routed = self.0;
         let (config, connected, ports) = (serving.config, serving.connected, serving.ports);
-        let mut all = Vec::new();
+        let mut all = released_first(release_due(config, connected, ports, run).await);
         for source in routed.sources {
             let told = match routed.within {
                 Some(within) => Ok(Fresh {

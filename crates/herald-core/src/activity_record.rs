@@ -153,6 +153,11 @@ pub enum Routing {
         /// When its hold lapses.
         until: Timestamp,
     },
+    /// The route held it for its quiet hours (ADR-0096).
+    Quieted {
+        /// When they end.
+        until: Timestamp,
+    },
     /// It went to a route a view's advisories section was sent to, what it
     /// did sealed (ADR-0067).
     Sealed {
@@ -177,6 +182,7 @@ impl Routing {
             Self::Skipped { .. } => "skipped",
             Self::Gathered { .. } => "gathered",
             Self::Held { .. } => "held",
+            Self::Quieted { .. } => "quieted",
             Self::Sealed { .. } => "sealed",
             Self::Stopped { .. } => "stopped",
         }
@@ -392,13 +398,14 @@ pub const UNROUTED: &str = "unrouted";
 
 /// Every outcome `herald status --outcome` matches: a route's, an event's
 /// no route took, a press's answer and a refused request's reason.
-pub const OUTCOMES: [&str; 29] = [
+pub const OUTCOMES: [&str; 30] = [
     "sent",
     "already",
     "unedited",
     "skipped",
     "gathered",
     "held",
+    "quieted",
     "sealed",
     "stopped",
     UNROUTED,

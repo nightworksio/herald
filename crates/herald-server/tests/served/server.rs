@@ -16,11 +16,11 @@ use std::time::Duration;
 use futures_util::FutureExt as _;
 use herald_compose::Capped;
 use herald_config::{Config, Uses, load};
-use herald_core::{DestinationName, Subscription};
+use herald_core::{DestinationName, Hold, Identity, Pending, RouteId, Subscription};
 use herald_flows::{Connected, Handing, Keys, Ports, Serving, Stop, prepare};
 use herald_ports::{
     Admitted, Clock as _, Deliveries, Http, HttpError, Keyring, KnownKey, Request, Response,
-    Secret, StoreError, Subscriptions,
+    Secret, StoreError, Subscriptions, Waiting as _,
 };
 use herald_records::MemoryKeyring;
 use herald_server::{Heard, HostTimers, Limits, Listener, serve};
@@ -612,6 +612,52 @@ async fn stopping_releases_the_work_waiting_and_finishes_the_work_running() {
     assert_eq!(
         world.store.admit(GITHUB, &delivery(&second), at).await,
         Ok(Admitted::Fresh)
+    );
+}
+
+#[tokio::test]
+async fn the_server_wakes_when_the_earliest_record_it_holds_falls_due() {
+    let world = World::new(Gate::default()).await;
+    let (listener, _) = listening().await;
+    let now = world.clock.now();
+    let pending = Pending {
+        hold: Hold::Quiet {
+            route: RouteId::new("gone"),
+            identity: Identity::new("github.com/1/v1"),
+        },
+        events: Vec::new(),
+        opened: now,
+        due: now + jiff::SignedDuration::from_millis(50),
+        closed: None,
+        landed: false,
+    };
+    world.store.put_pending(&pending, None).await.unwrap();
+    let heard = RefCell::new(Vec::new());
+    let started = tokio::time::Instant::now();
+    let first = Cell::new(None);
+    world
+        .serve(
+            listener,
+            limits(),
+            &|said| {
+                let name = named(&said);
+                if name == "polled" && first.get().is_none() {
+                    first.set(Some(started.elapsed()));
+                }
+                heard.borrow_mut().push(name);
+            },
+            tokio::time::sleep(Duration::from_millis(300)),
+        )
+        .await;
+    let polled = said(&heard)
+        .into_iter()
+        .filter(|name| name == "polled")
+        .count();
+    assert_eq!(polled, 1, "{:?}", said(&heard));
+    assert!(
+        first
+            .get()
+            .is_some_and(|at| at >= Duration::from_millis(50))
     );
 }
 

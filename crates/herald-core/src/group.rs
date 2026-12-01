@@ -13,6 +13,10 @@ use crate::signal::Signal;
 /// How long a group gathers its members where `window` is absent.
 pub const GROUP_WINDOW: SignedDuration = SignedDuration::from_mins(30);
 
+/// How long a group that closes when a burst ends waits for another member
+/// where `calm` is absent.
+pub const GROUP_CALM: SignedDuration = SignedDuration::from_mins(2);
+
 /// How many members a group takes where `most` is absent.
 pub const GROUP_MOST: usize = 25;
 
@@ -47,6 +51,8 @@ pub enum GroupUntil {
     Window,
     /// When the member that leads it comes, or its window passes.
     Lead,
+    /// When no member came for `calm`, or its window passes.
+    Calm,
 }
 
 /// What a route does with a member that comes after its group was
@@ -80,6 +86,8 @@ pub struct Grouping {
     pub mode: GroupMode,
     /// When a held group is announced.
     pub until: GroupUntil,
+    /// How long a group whose `until` is calm waits for another member.
+    pub calm: SignedDuration,
     /// What becomes of a member that comes after its group was announced.
     pub late: GroupLate,
     /// How many members a group takes; each member more is announced alone.

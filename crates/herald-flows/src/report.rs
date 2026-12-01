@@ -931,9 +931,9 @@ pub(crate) async fn reported<S: Store, C: Clock, G: Signer, H: Http>(
     swept
 }
 
-/// The report round: each installation's token minted for it, then every
-/// report whose window began announced, as [`crate::poll`] does after its
-/// sources (ADR-0055).
+/// The report round: each installation's token minted for it, every held
+/// record due released (ADR-0096), then every report whose window began
+/// announced, as [`crate::poll`] does after its sources (ADR-0055).
 pub async fn report<S: Store, C: Clock, G: Signer, H: Http>(
     config: &Config,
     connected: &Connected<H>,
@@ -942,6 +942,7 @@ pub async fn report<S: Store, C: Clock, G: Signer, H: Http>(
 ) -> Vec<Swept> {
     let flow = (config, connected, ports);
     let (_, mut swept) = crate::poll::minting(flow, |_| true).await;
+    swept.extend(crate::poll::release_due(config, connected, ports, run).await);
     swept.extend(reported(flow, run).await);
     swept
 }

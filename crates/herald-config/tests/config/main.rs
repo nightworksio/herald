@@ -60,6 +60,8 @@ mod pulls;
 #[cfg(test)]
 mod pushes;
 #[cfg(test)]
+mod quiet;
+#[cfg(test)]
 mod reading;
 #[cfg(test)]
 mod releases;

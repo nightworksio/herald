@@ -21,6 +21,7 @@ mod merging;
 mod online;
 mod peers;
 mod pressing;
+mod quiet;
 mod recalls;
 mod tasks;
 mod teams;
@@ -883,6 +884,8 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     peers::bound(config, &mut findings);
     merging::queued(config, &mut findings);
     scheduled(config, layer, here, &mut findings);
+    quiet::released(config, layer, &mut findings.notes);
+    quiet::reported(config, &mut findings.notes);
     for (index, route) in config.routes.iter().enumerate() {
         unpinned(config, index, route, &mut findings.gaps);
         unnamed(config, index, route, &mut findings.gaps);

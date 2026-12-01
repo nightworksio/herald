@@ -354,6 +354,8 @@ pub struct Delivery {
     /// The buttons its posts carry that act on the forge, where it offers
     /// any (ADR-0098).
     pub act: Option<Acting>,
+    /// Its quiet hours, where it keeps any (ADR-0096).
+    pub quiet: Option<crate::quiet::Quiet>,
 }
 
 /// The buttons a route's posts carry that act on the forge, how long each
@@ -402,6 +404,19 @@ pub struct Route {
     pub template: Option<TemplateName>,
     /// How it delivers them.
     pub delivery: Delivery,
+}
+
+impl Route {
+    /// Whether it takes `event` from `source`: as an owner's member's event
+    /// where `reach` names the routes the member reaches, and as its filter
+    /// says otherwise.
+    #[must_use]
+    pub fn takes(&self, reach: Option<&Reach>, source: &SourceName, event: &Event) -> bool {
+        reach.map_or_else(
+            || self.filter.takes(source, event),
+            |reach| reach.takes(self, source, event),
+        )
+    }
 }
 
 /// Every route of `routes` that takes `event` from `source`, in the order the
@@ -460,6 +475,20 @@ pub(crate) mod tests {
         let route = route_for("r", "php-mutation-gate");
         assert!(route.filter.takes(&source(), &event()));
         assert!(!route.filter.takes(&SourceName::new("herald"), &event()));
+    }
+
+    #[test]
+    fn a_route_takes_an_owner_s_member_s_event_as_the_member_reaches_it() {
+        let route = route_for("r", "php-mutation-gate");
+        let herald = SourceName::new("herald");
+        assert!(route.takes(None, &source(), &event()));
+        assert!(!route.takes(None, &herald, &event()));
+        let naming = Reach {
+            routes: vec![RouteId::new("r")],
+            only: true,
+        };
+        assert!(route.takes(Some(&naming), &herald, &event()));
+        assert!(!route.takes(Some(&Reach::default()), &herald, &event()));
     }
 
     #[test]

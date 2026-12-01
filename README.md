@@ -825,7 +825,9 @@ body = "{% for member in events %}- {{ member.project }} {{ member.attributes.ve
 `mode = "hold"` (the default) holds the members for `window` ("30m", at
 most "7d", from the first member) and announces them as one post at the
 next poll or housekeeping round. `until = "lead"` posts as soon as the
-lead comes. `mode = "edit"` posts the first member at once and edits the
+lead comes, `until = "calm"` once no member came for `calm` ("2m"), and a
+route's [quiet hours](.docs/quiet.md) hold what comes in them until they
+end. `mode = "edit"` posts the first member at once and edits the
 post as the others come within the window, where the destination edits
 a post. `lead` names, by project globs, whose event leads the post: the
 first glob that matches a member wins, and the first member leads
@@ -840,9 +842,7 @@ as a tag, or an edit of a member's Release, edits the group's post as
 `late_release` and `edits` say. An event whose key renders empty or
 longer than 256 bytes, or one past `most` (25, at most 100) or past what
 the store keeps in a record, is announced alone. The markers store keeps
-no groups, and a route to a herald feed or push, which carries each
-event as an envelope of its own, takes no `group`. `herald preview --group v1.2.0` renders a route's group of
-the samples of each kind it takes ([preview](.docs/preview.md)).
+no groups, and a route to a herald feed or push, which carries each event as an envelope of its own, takes no `group`. `herald preview --group v1.2.0` renders a route's group of the samples of each kind it takes ([preview](.docs/preview.md)).
 
 ### A deleted release
 

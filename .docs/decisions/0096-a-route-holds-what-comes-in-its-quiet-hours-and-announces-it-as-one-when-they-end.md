@@ -33,29 +33,45 @@ channel within five minutes
 
    `between` may cross midnight; `days` are the days a window starts on,
    every day where absent; `weekends` also keeps Saturday and Sunday quiet
-   (false where absent); `zone` is `"UTC"` where absent. Several windows
-   are a list of such tables. A route says `quiet = false` to ignore its
-   destination's.
+   all day and starts the window on them, so a weeknight runs into the
+   weekend and the weekend into Monday morning (false where absent);
+   `zone` is `"UTC"` where absent. Several windows are a list of such
+   tables; windows that touch or overlap join, and quiet time ends at most
+   seven days on. `deliver`, `urgent`, `most` and `edits` hold for every
+   window of a list, and windows that give one give it alike. A route
+   says `quiet = false` to ignore its destination's.
 2. **What comes in a quiet window is held.** After routing and every
-   privacy check, a route inside its window holds the event in a new
-   `Hold::Quiet { route, window_start }` record due at the window's end,
-   computed as a report's start is, so a skipped or repeated wall-clock
-   time is met once. The outcome is told as "held for quiet hours until
-   08:00 Europe/Amsterdam". The first round at or after the end announces
-   what is held: `deliver = "one"` (the default) as one group through the
-   route's template, `"each"` one by one in order. Past `most` (50 where
-   absent) the rest go in a second message. A group that falls due inside
-   a window waits for its end.
+   privacy check, a route inside its window holds the event in a
+   `Hold::Quiet { route, identity }` record of its own, due at the
+   window's end, computed as a report's start is, so a skipped or
+   repeated wall-clock time is met once. One record per event keeps each
+   within a store's record size, lets an event held again take its place,
+   and lets its withdrawal drop it; the records of one window share their
+   due time and are announced together. The outcome is told as "held for
+   quiet hours until 08:00 Europe/Amsterdam" (`quieted` in
+   `herald status`). The first round at or after the end announces what
+   is held: `deliver = "one"` (the default) as one group through the
+   route's template, keyed `quiet/<identity of its first event>`, `"each"`
+   one by one in the order they came, as the route announces every event.
+   Past `most` (50 where absent, at most 100) the rest go in the next
+   message. Each event is recorded as announced before its record is
+   dropped, so a round that stops part-way announces none twice. A held
+   group that falls due inside a window waits for its end, unless it holds
+   an urgent member.
 3. **Security alerts are never held.** `urgent` is `["alert"]` where
    absent; the operator may add kinds or remove `alert`. A `quiet` on a
    route whose kinds are all urgent does not load.
 4. **Edits, withdrawals, pins and housekeeping go through** where
-   `edits = "send"` (the default); `"hold"` holds edits too.
+   `edits = "send"` (the default); `"hold"` holds edits too, each sent
+   alone when the window ends. A withdrawal of an event still held drops
+   its record, and nothing is announced.
 5. **herald holds posts itself, on every destination.** It never hands a
    held post to a platform's scheduler: what herald holds it can still
    group, edit and withdraw, and it re-checks before it sends that the
-   config still lets the event reach the route, dropping one that may no
-   longer.
+   config still lets the event reach the route (its filter, or the routes
+   an owner's member names read again from the member's last record, who
+   may see it, and the places its kind belongs in), dropping one that may
+   no longer; a route the config no longer has has its records forgotten.
 6. **A group may close when a burst ends.** ADR-0045's `group.until`
    gains `"calm"`, with `calm = "2m"` where absent: the group is due once
    no member came for `calm`, and never later than `window`.
@@ -67,11 +83,12 @@ channel within five minutes
    Held records are sealed as every record is (ADR-0005) and dropped once
    announced.
 8. **Each host releases them at its next round**: `herald server` also
-   sleeps to the earliest due it holds; a serverless host at its next
+   sleeps to the earliest due it holds, read again after each piece of
+   work; a serverless host at its next
    scheduled round; `wasi:http`, Spin and Fastly at the next
    `POST /herald/round/*`; Actions at the next scheduled `poll` or
-   `housekeep` run, or the next event's run, since `announce` releases
-   what is due for its routes first. Doctor says the latency per host,
+   `housekeep` run, or the next event's run, since `herald announce`
+   releases everything held that is due first. Doctor says the latency per host,
    and a report whose `at` falls inside the quiet window of every route
    naming it.
 9. **Refused at load:** `between` with equal ends; a zone the build cannot

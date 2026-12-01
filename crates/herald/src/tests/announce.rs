@@ -692,3 +692,38 @@ fn a_pushed_tag_that_is_a_dot_segment_is_never_asked_for() {
         refused.err
     );
 }
+
+#[test]
+fn a_run_releases_what_quiet_hours_held_before_it_announces_its_event() {
+    let always = "template = \"release\"\nquiet = [{ between = [\"00:00\", \"12:00\"] }, { between = [\"12:00\", \"00:00\"] }]\n";
+    let world = World::default();
+    world.state.lock().unwrap().discord.push((
+        "/channels/1566200000000000100/messages".to_owned(),
+        200,
+        r#"{"id":"1"}"#.to_owned(),
+    ));
+    let quiet = herald(
+        &setup(&CONFIG.replace("template = \"release\"\n", always)),
+        &world,
+        &ANNOUNCE,
+    );
+    assert_eq!(quiet.code, DONE, "{}", quiet.err);
+    assert!(
+        quiet
+            .out
+            .starts_with("releases: held for quiet hours until ")
+            && quiet.out.ends_with(" UTC; nothing sent yet\n"),
+        "{}",
+        quiet.out
+    );
+    let woken = herald(&setup(CONFIG), &world, &ANNOUNCE);
+    assert_eq!(
+        (woken.code, woken.out.as_str()),
+        (
+            DONE,
+            "releases: announced (post)\nreleases: already announced; nothing sent\n"
+        ),
+        "{}",
+        woken.err
+    );
+}

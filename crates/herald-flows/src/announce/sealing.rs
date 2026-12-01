@@ -14,6 +14,7 @@ pub(crate) fn sealed(outcome: Outcome) -> Outcome {
         Outcome::Unedited
         | Outcome::Skipped(_)
         | Outcome::Gathered { .. }
+        | Outcome::Quieted { .. }
         | Outcome::Held { .. } => return outcome,
     };
     Outcome::Sealed { stopped }

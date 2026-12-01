@@ -332,7 +332,7 @@ pub fn load_with(
     let marker_key = loader.marker_key(sections.markers);
     let (federation, inherited) = loader.federation(sections.federation, store.as_ref());
     let peers = loader.peers(sections.peers, &federation.revoked);
-    let mut destinations = loader.destinations(sections.destinations, &inherited, read);
+    let (mut destinations, quiets) = loader.destinations(sections.destinations, &inherited, read);
     loader.feeds(store.as_ref(), &federation, &mut destinations);
     loader.pushes((store.as_ref(), &federation), &peers, &mut destinations);
     let (mut sources, source_spans) = loader.sources(sections.sources, read);
@@ -361,7 +361,7 @@ pub fn load_with(
     );
     let routes = loader.every_route(
         sections.routes,
-        &destinations,
+        (&destinations, &quiets),
         &sources,
         (route::Others::of(&listed, &reports, &rules), boards),
         &templates,
@@ -439,6 +439,7 @@ mod presets;
 
 pub use presets::expansion;
 mod pushes;
+mod quiet;
 mod route;
 mod secrets;
 mod sections;

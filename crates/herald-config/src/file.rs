@@ -13,10 +13,12 @@ use crate::peers::{Peer, Rotation};
 
 mod apps;
 mod federation;
+mod quiet;
 mod records;
 
 pub(crate) use apps::{AppFile, OidcFile};
 pub(crate) use federation::{FederationFile, PagesFile};
+pub(crate) use quiet::{QuietFile, QuietsFile, RouteQuietFile};
 pub(crate) use records::{ActivityFile, Keep, RecordsFile};
 
 /// `[markers]`: the installation's marker key (ADR-0011).
@@ -95,10 +97,15 @@ pub(crate) struct GroupFile {
     /// destination edits a post.
     #[serde(default)]
     pub(crate) mode: GroupMode,
-    /// When a held group is due: when its window passes (`window`), or as
-    /// soon as the member that leads it comes (`lead`).
+    /// When a held group is due: when its window passes (`window`), as
+    /// soon as the member that leads it comes (`lead`), or once no member
+    /// came for `calm` (`calm`), each never later than its window.
     #[serde(default)]
     pub(crate) until: GroupUntil,
+    /// How long a group whose `until` is "calm" waits for another member
+    /// before it is due: "2m" where absent, and no longer than its window.
+    #[schemars(with = "Option<Duration>")]
+    pub(crate) calm: Option<Spanned<Duration>>,
     /// What becomes of a member that comes after its group was announced:
     /// announced alone (`post`), edited into the group's post where the
     /// destination edits one and announced alone otherwise (`edit`), or
@@ -294,6 +301,11 @@ pub(crate) struct RouteFile {
     /// How it gathers the events that share a key into one announcement;
     /// each event is announced alone where absent.
     pub(crate) group: Option<GroupFile>,
+    /// Its quiet hours, in place of its destination's: one window, a list
+    /// of them, or `false` to keep none where its destination keeps some.
+    /// What comes in them is held and announced when they end; an alert,
+    /// or a kind `urgent` names, never waits (ADR-0096).
+    pub(crate) quiet: Option<RouteQuietFile>,
     /// The buttons each post of a pull request carries that act on the
     /// forge for the person who presses one, none where absent: `review`
     /// opens the pull request's review page, or approves it in the
@@ -454,7 +466,7 @@ impl PinFile {
 }
 
 /// The keys every route may give, whatever its destination.
-pub(crate) const ROUTE_KEYS: [&str; 27] = [
+pub(crate) const ROUTE_KEYS: [&str; 28] = [
     "id",
     "sources",
     "kinds",
@@ -474,6 +486,7 @@ pub(crate) const ROUTE_KEYS: [&str; 27] = [
     "withdraw",
     "match",
     "group",
+    "quiet",
     "living",
     "area_paths",
     "act",

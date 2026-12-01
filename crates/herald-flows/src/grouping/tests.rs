@@ -53,6 +53,7 @@ fn grouping(mode: GroupMode, until: GroupUntil) -> Grouping {
         lead: vec![Glob::new("core").unwrap()],
         mode,
         until,
+        calm: herald_core::GROUP_CALM,
         late: GroupLate::Post,
         most: GROUP_MOST,
     }
@@ -287,5 +288,74 @@ fn a_member_that_names_no_one_is_held_under_the_bound_the_routing_saw() {
     assert_eq!(
         bounded(&own, Visibility::Private).bounded_by(),
         Some(Visibility::Internal)
+    );
+}
+
+#[test]
+fn a_held_group_due_in_quiet_hours_waits_for_their_end_unless_a_member_is_urgent() {
+    use herald_core::{Kind, QUIET_MOST, Quiet, QuietDeliver, QuietEdits, QuietWindow};
+    let quiet = Quiet {
+        windows: vec![QuietWindow {
+            from: jiff::civil::Time::constant(19, 0, 0, 0),
+            to: jiff::civil::Time::constant(8, 0, 0, 0),
+            days: Vec::new(),
+            weekends: false,
+            zone: jiff::tz::TimeZone::UTC,
+        }],
+        deliver: QuietDeliver::One,
+        urgent: Quiet::urgent_default(),
+        most: QUIET_MOST,
+        edits: QuietEdits::Send,
+    };
+    let delivery = herald_core::Delivery {
+        quiet: Some(quiet),
+        ..herald_core::Delivery::default()
+    };
+    let night = at("2026-12-01T20:00:00Z");
+    let of = |kind: herald_core::Kind| {
+        let mut member = held("core", "v1");
+        member.event = Event::normalise(Draft {
+            identity: "v2".to_owned(),
+            kind,
+            project: "core".to_owned(),
+            attributes: std::collections::BTreeMap::new(),
+            title: "core".to_owned(),
+            body: String::new(),
+            links: std::collections::BTreeMap::new(),
+            occurred: night,
+        })
+        .unwrap();
+        member
+    };
+    let pending = |kind| Pending {
+        due: night,
+        ..pending(vec![held("cli", "v1"), of(kind)])
+    };
+    let hold = grouping(GroupMode::Hold, GroupUntil::Window);
+    assert_eq!(
+        quiet_until((&delivery, &hold), &pending(Kind::RELEASE), night),
+        Some(at("2026-12-02T08:00:00Z"))
+    );
+    assert_eq!(
+        quiet_until((&delivery, &hold), &pending(Kind::ALERT), night),
+        None
+    );
+    let edit = grouping(GroupMode::Edit, GroupUntil::Window);
+    assert_eq!(
+        quiet_until((&delivery, &edit), &pending(Kind::RELEASE), night),
+        None
+    );
+    let day = at("2026-12-01T12:00:00Z");
+    assert_eq!(
+        quiet_until((&delivery, &hold), &pending(Kind::RELEASE), day),
+        None
+    );
+    assert_eq!(
+        quiet_until(
+            (&herald_core::Delivery::default(), &hold),
+            &pending(Kind::RELEASE),
+            night
+        ),
+        None
     );
 }

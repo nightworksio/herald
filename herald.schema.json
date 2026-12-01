@@ -378,6 +378,10 @@
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
         },
+        "quiet": {
+          "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+          "$ref": "#/$defs/RouteQuietHours"
+        },
         "snooze": {
           "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
           "type": "array",
@@ -1050,6 +1054,10 @@
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
             },
+            "quiet": {
+              "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+              "$ref": "#/$defs/RouteQuietHours"
+            },
             "snooze": {
               "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
               "type": "array",
@@ -1245,6 +1253,10 @@
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
             },
+            "quiet": {
+              "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+              "$ref": "#/$defs/RouteQuietHours"
+            },
             "snooze": {
               "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
               "type": "array",
@@ -1419,6 +1431,10 @@
             "private": {
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
+            },
+            "quiet": {
+              "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+              "$ref": "#/$defs/RouteQuietHours"
             },
             "room": {
               "description": "The room's id, such as `!abcdefg:matrix.org`, which the bot has\njoined.",
@@ -1596,6 +1612,10 @@
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
             },
+            "quiet": {
+              "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+              "$ref": "#/$defs/RouteQuietHours"
+            },
             "snooze": {
               "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
               "type": "array",
@@ -1767,6 +1787,10 @@
             "private": {
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
+            },
+            "quiet": {
+              "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+              "$ref": "#/$defs/RouteQuietHours"
             },
             "snooze": {
               "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
@@ -1947,6 +1971,10 @@
             "private": {
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
+            },
+            "quiet": {
+              "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+              "$ref": "#/$defs/RouteQuietHours"
             },
             "separately": {
               "description": "Whether each recipient is sent a message of its own, naming it\nalone; one message goes to them all where unset.",
@@ -2135,6 +2163,10 @@
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
             },
+            "quiet": {
+              "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+              "$ref": "#/$defs/RouteQuietHours"
+            },
             "snooze": {
               "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
               "type": "array",
@@ -2305,6 +2337,10 @@
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
             },
+            "quiet": {
+              "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+              "$ref": "#/$defs/RouteQuietHours"
+            },
             "snooze": {
               "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
               "type": "array",
@@ -2468,6 +2504,10 @@
             "private": {
               "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
               "type": "boolean"
+            },
+            "quiet": {
+              "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+              "$ref": "#/$defs/RouteQuietHours"
             },
             "snooze": {
               "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
@@ -3006,6 +3046,10 @@
               "description": "How many pins it looks up, one request each, as it finds a route's\nearlier pins in a forum, from 1 to 100; 25 where unset.",
               "$ref": "#/$defs/PinLookups"
             },
+            "quiet": {
+              "description": "Its quiet hours, for every route to it that gives none of its own:\none window, or a list of them. What comes in them is held and\nannounced when they end; an alert, or a kind `urgent` names, never\nwaits (ADR-0096).",
+              "$ref": "#/$defs/QuietHours"
+            },
             "read_back": {
               "description": "How many pages of its own posts it reads back for their markers,\nfrom 1 to 20; 5 where unset.",
               "$ref": "#/$defs/ReadBack"
@@ -3039,6 +3083,10 @@
             "kind": {
               "type": "string",
               "const": "mastodon"
+            },
+            "quiet": {
+              "description": "Its quiet hours, for every route to it that gives none of its own:\none window, or a list of them. What comes in them is held and\nannounced when they end; an alert, or a kind `urgent` names, never\nwaits (ADR-0096).",
+              "$ref": "#/$defs/QuietHours"
             },
             "read_back": {
               "description": "How many pages of its own posts it reads back for their markers,\nfrom 1 to 20; 5 where unset.",
@@ -3093,6 +3141,10 @@
             "pin_lookups": {
               "description": "How many of the room's pins it looks up, one request each, as it\nfinds a route's earlier pins, from 1 to 100; 25 where unset.",
               "$ref": "#/$defs/PinLookups"
+            },
+            "quiet": {
+              "description": "Its quiet hours, for every route to it that gives none of its own:\none window, or a list of them. What comes in them is held and\nannounced when they end; an alert, or a kind `urgent` names, never\nwaits (ADR-0096).",
+              "$ref": "#/$defs/QuietHours"
             },
             "read_back": {
               "description": "How many pages of its own posts it reads back for their markers,\nfrom 1 to 20; 5 where unset.",
@@ -3149,6 +3201,10 @@
             "pin_lookups": {
               "description": "How many of its own pins it looks up, one request each, as it finds\na route's earlier pins, from 1 to 100; 25 where unset.",
               "$ref": "#/$defs/PinLookups"
+            },
+            "quiet": {
+              "description": "Its quiet hours, for every route to it that gives none of its own:\none window, or a list of them. What comes in them is held and\nannounced when they end; an alert, or a kind `urgent` names, never\nwaits (ADR-0096).",
+              "$ref": "#/$defs/QuietHours"
             },
             "read_back": {
               "description": "How many pages of its own posts it reads back for their markers,\nfrom 1 to 20; 5 where unset.",
@@ -3215,6 +3271,10 @@
             "openid": {
               "description": "The address of the Bot Framework's metadata document, in place of\nits cloud's, such as\n`https://login.botframework.com/v1/.well-known/openidconfiguration`:\nit names the keys that sign each token vouching for an activity Teams\nposts to the bot.",
               "type": "string"
+            },
+            "quiet": {
+              "description": "Its quiet hours, for every route to it that gives none of its own:\none window, or a list of them. What comes in them is held and\nannounced when they end; an alert, or a kind `urgent` names, never\nwaits (ADR-0096).",
+              "$ref": "#/$defs/QuietHours"
             },
             "scope": {
               "description": "The resource the bot's token is for, in place of its cloud's, such\nas `https://api.botframework.com`.",
@@ -3342,6 +3402,10 @@
             "private_key": {
               "description": "The secret holding the service account's private key, the PEM its\nkey file's `private_key` holds.",
               "$ref": "#/$defs/SecretRef"
+            },
+            "quiet": {
+              "description": "Its quiet hours, for every route to it that gives none of its own:\none window, or a list of them. What comes in them is held and\nannounced when they end; an alert, or a kind `urgent` names, never\nwaits (ADR-0096).",
+              "$ref": "#/$defs/QuietHours"
             },
             "refresh_token": {
               "description": "The secret holding a refresh token the sending Google user granted\nthe client: with the `gmail.send` scope on Gmail, with\n`https://mail.google.com/` by SMTP.",
@@ -3492,6 +3556,10 @@
               "maximum": 80,
               "minimum": 1
             },
+            "quiet": {
+              "description": "Its quiet hours, for every route to it that gives none of its own:\none window, or a list of them. What comes in them is held and\nannounced when they end; an alert, or a kind `urgent` names, never\nwaits (ADR-0096).",
+              "$ref": "#/$defs/QuietHours"
+            },
             "symbols": {
               "description": "The characters its posts write where its markup has none: a task\ndone and to do, a rule and a text list's bullet.",
               "$ref": "#/$defs/Symbols"
@@ -3529,6 +3597,10 @@
               "type": "integer",
               "format": "uint",
               "minimum": 1
+            },
+            "quiet": {
+              "description": "Its quiet hours, for every route to it that gives none of its own:\none window, or a list of them. What comes in them is held and\nannounced when they end; an alert, or a kind `urgent` names, never\nwaits (ADR-0096).",
+              "$ref": "#/$defs/QuietHours"
             }
           },
           "additionalProperties": false,
@@ -3580,6 +3652,10 @@
               "examples": [
                 "herald-example-net"
               ]
+            },
+            "quiet": {
+              "description": "Its quiet hours, for every route to it that gives none of its own:\none window, or a list of them. What comes in them is held and\nannounced when they end; an alert, or a kind `urgent` names, never\nwaits (ADR-0096).",
+              "$ref": "#/$defs/QuietHours"
             },
             "waits": {
               "description": "How long it waits before pushing again where the peer's inbox\nanswers that it is unwell or limited and names no wait.",
@@ -3769,6 +3845,10 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "quiet": {
+          "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+          "$ref": "#/$defs/RouteQuietHours"
         },
         "snooze": {
           "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
@@ -4048,6 +4128,10 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "quiet": {
+          "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+          "$ref": "#/$defs/RouteQuietHours"
         },
         "separately": {
           "description": "Whether each recipient is sent a message of its own, naming it\nalone; one message goes to them all where unset.",
@@ -4481,6 +4565,10 @@
       "description": "How a route gathers the events that share a key into one announcement.",
       "type": "object",
       "properties": {
+        "calm": {
+          "description": "How long a group whose `until` is \"calm\" waits for another member\nbefore it is due: \"2m\" where absent, and no longer than its window.",
+          "$ref": "#/$defs/Duration"
+        },
         "key": {
           "description": "The template of the key events are grouped by, on one line; an\nevent whose key renders empty, or longer than 256 bytes, is\nannounced alone.",
           "type": "string",
@@ -4519,7 +4607,7 @@
           "minimum": 1
         },
         "until": {
-          "description": "When a held group is due: when its window passes (`window`), or as\nsoon as the member that leads it comes (`lead`).",
+          "description": "When a held group is due: when its window passes (`window`), as\nsoon as the member that leads it comes (`lead`), or once no member\ncame for `calm` (`calm`), each never later than its window.",
           "$ref": "#/$defs/GroupUntil",
           "default": "window"
         },
@@ -4610,6 +4698,11 @@
           "description": "When the member that leads it comes, or its window passes.",
           "type": "string",
           "const": "lead"
+        },
+        {
+          "description": "When no member came for `calm`, or its window passes.",
+          "type": "string",
+          "const": "calm"
         }
       ]
     },
@@ -4744,6 +4837,10 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "quiet": {
+          "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+          "$ref": "#/$defs/RouteQuietHours"
         },
         "snooze": {
           "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
@@ -4905,6 +5002,10 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "quiet": {
+          "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+          "$ref": "#/$defs/RouteQuietHours"
         },
         "snooze": {
           "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
@@ -5451,6 +5552,10 @@
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
         },
+        "quiet": {
+          "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+          "$ref": "#/$defs/RouteQuietHours"
+        },
         "snooze": {
           "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
           "type": "array",
@@ -5798,6 +5903,10 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "quiet": {
+          "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+          "$ref": "#/$defs/RouteQuietHours"
         },
         "room": {
           "description": "The room's id, such as `!abcdefg:matrix.org`, which the bot has\njoined.",
@@ -7018,6 +7127,118 @@
         }
       ]
     },
+    "Quiet": {
+      "description": "A window of quiet hours, in which a route holds what comes and announces\nit when the window ends (ADR-0096).",
+      "type": "object",
+      "properties": {
+        "between": {
+          "description": "When it begins and ends, each \"HH:MM\"; it may cross midnight, and\nits ends differ.",
+          "type": "array",
+          "examples": [
+            [
+              "19:00",
+              "08:00"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "days": {
+          "description": "The days it begins on, every day where empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Day"
+          }
+        },
+        "deliver": {
+          "description": "How what was held is announced when the quiet hours end: as one\ngroup through the route's template (`one`, where absent), or one by\none in the order it came (`each`); the windows of a list that give it\ngive it alike.",
+          "$ref": "#/$defs/QuietDeliver"
+        },
+        "edits": {
+          "description": "Whether an edit of a post the route made before goes through\n(`send`, where absent) or is held too (`hold`); the windows of a list\nthat give it give it alike.",
+          "$ref": "#/$defs/QuietEdits"
+        },
+        "most": {
+          "description": "How many held events one announcement takes, the rest in the next:\n50 where absent, from 1 to 100; the windows of a list that give it\ngive it alike.",
+          "type": "integer",
+          "format": "uint",
+          "maximum": 100,
+          "minimum": 1
+        },
+        "urgent": {
+          "description": "The kinds never held: `[\"alert\"]` where absent; the windows of a\nlist that give it give it alike.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Kind"
+          }
+        },
+        "weekends": {
+          "description": "Whether Saturday and Sunday are also quiet all day; false where\nabsent.",
+          "type": "boolean",
+          "default": false
+        },
+        "zone": {
+          "description": "The IANA time zone `between` and `days` are read in, such as\n\"Europe/Amsterdam\": \"UTC\" where absent.",
+          "type": "string",
+          "examples": [
+            "Europe/Amsterdam"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "between"
+      ]
+    },
+    "QuietDeliver": {
+      "description": "How what a route held in its quiet hours is announced when they end.",
+      "oneOf": [
+        {
+          "description": "As one group through the route's template, `most` events a message.",
+          "type": "string",
+          "const": "one"
+        },
+        {
+          "description": "One by one, in the order they came, as the route announces each.",
+          "type": "string",
+          "const": "each"
+        }
+      ]
+    },
+    "QuietEdits": {
+      "description": "Whether a route's quiet hours hold an edit of a post it made before.",
+      "oneOf": [
+        {
+          "description": "Edits go through at once.",
+          "type": "string",
+          "const": "send"
+        },
+        {
+          "description": "Edits are held with everything else.",
+          "type": "string",
+          "const": "hold"
+        }
+      ]
+    },
+    "QuietHours": {
+      "description": "A destination's quiet hours, for every route to it: one window, or\nseveral.",
+      "anyOf": [
+        {
+          "description": "One window.",
+          "$ref": "#/$defs/Quiet"
+        },
+        {
+          "description": "Several windows.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Quiet"
+          }
+        }
+      ]
+    },
     "Rate": {
       "description": "How many in a length of time: a number, a slash and s, m, h or d, as \"120/m\".",
       "type": "string",
@@ -7459,6 +7680,19 @@
         {
           "description": "A route pushing its events to a peer's herald source.",
           "$ref": "#/$defs/HeraldPushRoute"
+        }
+      ]
+    },
+    "RouteQuietHours": {
+      "description": "A route's quiet hours, in place of its destination's: one window,\nseveral, or `false` to keep none.",
+      "anyOf": [
+        {
+          "description": "`false`: none, whatever its destination keeps.",
+          "type": "boolean"
+        },
+        {
+          "description": "Its own.",
+          "$ref": "#/$defs/QuietHours"
         }
       ]
     },
@@ -8140,6 +8374,10 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "quiet": {
+          "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+          "$ref": "#/$defs/RouteQuietHours"
         },
         "snooze": {
           "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
@@ -11403,6 +11641,10 @@
         "private": {
           "description": "Whether its place is private, so it may take a private or internal\nrepository's events; a place is public where absent, and a config\nsending such events to it does not load (`[doctor] private_to_public`).\nA route taking a private kind, such as `alert`, says it either way:\n`false` sends them to a public place on purpose (`[doctor]\nprivate_kinds`).",
           "type": "boolean"
+        },
+        "quiet": {
+          "description": "Its quiet hours, in place of its destination's: one window, a list\nof them, or `false` to keep none where its destination keeps some.\nWhat comes in them is held and announced when they end; an alert,\nor a kind `urgent` names, never waits (ADR-0096).",
+          "$ref": "#/$defs/RouteQuietHours"
         },
         "snooze": {
           "description": "The lengths a snooze offers, a button each: `[\"1d\", \"7d\"]` where\nabsent, one to three, each once, whole hours from \"1h\" to \"30d\"\n(ADR-0105).",
