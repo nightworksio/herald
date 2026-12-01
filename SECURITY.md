@@ -45,30 +45,89 @@ a release tag is never moved or deleted binds everyone.
 
 ## Verifying a release
 
-Every release asset, the archives, the two WebAssembly components and
-`SHA256SUMS`, carries a provenance attestation from herald's release workflow,
-which names the workflow and the tag it ran for. Check one with the GitHub CLI,
-pinning both, with `<version>` such as `0.1.0`:
+Every release file is built and attested by herald's reusable build
+workflow, `.github/workflows/release-build.yml`, which the release workflow
+calls for a release tag (SLSA Build Level 3). Each archive and WebAssembly
+component, and `SHA256SUMS`, carries a provenance attestation, attached
+beside it as `<file>.sigstore.json`. Each archive and component also carries
+an SPDX and a CycloneDX SBOM, `herald-<name>.spdx.json` and
+`herald-<name>.cdx.json`, each attested against it, their attestations
+attached as `herald-<name>.spdx.json.sigstore.json` and
+`herald-<name>.cdx.json.sigstore.json`. The release runs every command below
+on its own files before it is published.
+
+Here `<version>` is the release, such as `0.1.0`; `<file>` is an archive, a
+component or `SHA256SUMS`; and `<archive>` is an archive or a component. Check
+a file's provenance with the GitHub CLI, pinning the signing workflow and the
+tag:
 
 ```sh
-gh attestation verify herald-x86_64-unknown-linux-musl.tar.gz --repo nightworksio/herald \
-  --cert-identity https://github.com/nightworksio/herald/.github/workflows/release.yml@refs/tags/v<version>
+gh attestation verify <file> --repo nightworksio/herald \
+  --signer-workflow nightworksio/herald/.github/workflows/release-build.yml \
+  --source-ref refs/tags/v<version> --deny-self-hosted-runners
+```
+
+Offline, against the attached bundle and a trusted root fetched once:
+
+```sh
+gh attestation trusted-root > trusted_root.jsonl
+```
+
+```sh
+gh attestation verify <file> --bundle <file>.sigstore.json \
+  --custom-trusted-root trusted_root.jsonl --repo nightworksio/herald \
+  --signer-workflow nightworksio/herald/.github/workflows/release-build.yml \
+  --source-ref refs/tags/v<version> --deny-self-hosted-runners
+```
+
+With cosign, against the same bundle:
+
+```sh
+cosign verify-blob-attestation <file> --bundle <file>.sigstore.json --type slsaprovenance1 \
+  --certificate-identity-regexp '^https://github\.com/nightworksio/herald/\.github/workflows/release-build\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository nightworksio/herald \
+  --certificate-github-workflow-ref refs/tags/v<version>
+```
+
+An archive's SBOMs, by their predicate types:
+
+```sh
+gh attestation verify <archive> --repo nightworksio/herald \
+  --signer-workflow nightworksio/herald/.github/workflows/release-build.yml \
+  --source-ref refs/tags/v<version> --predicate-type https://spdx.dev/Document/v2.3
+gh attestation verify <archive> --repo nightworksio/herald \
+  --signer-workflow nightworksio/herald/.github/workflows/release-build.yml \
+  --source-ref refs/tags/v<version> --predicate-type https://cyclonedx.org/bom
 ```
 
 The image, the components on GHCR and the Helm chart are signed keylessly
-with cosign, and attested too. cosign pins the same identity and its issuer,
-GitHub Actions:
+with cosign by the same workflow, and attested too. Here `<package>` is
+`herald`, `herald-component`, `herald-component-spin` or `charts/herald`:
 
 ```sh
-cosign verify ghcr.io/nightworksio/herald:<version> \
-  --certificate-identity https://github.com/nightworksio/herald/.github/workflows/release.yml@refs/tags/v<version> \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-gh attestation verify oci://ghcr.io/nightworksio/herald:<version> --repo nightworksio/herald \
-  --cert-identity https://github.com/nightworksio/herald/.github/workflows/release.yml@refs/tags/v<version>
+cosign verify ghcr.io/nightworksio/<package>:<version> \
+  --certificate-identity-regexp '^https://github\.com/nightworksio/herald/\.github/workflows/release-build\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository nightworksio/herald \
+  --certificate-github-workflow-ref refs/tags/v<version>
+gh attestation verify oci://ghcr.io/nightworksio/<package>:<version> --repo nightworksio/herald \
+  --signer-workflow nightworksio/herald/.github/workflows/release-build.yml \
+  --source-ref refs/tags/v<version> --deny-self-hosted-runners
 ```
 
-`herald-component`, `herald-component-spin` and `charts/herald` verify the
-same way. herald's Action verifies the archive it downloads before it runs it.
+The image's SBOMs:
+
+```sh
+gh attestation verify oci://ghcr.io/nightworksio/herald:<version> --repo nightworksio/herald \
+  --signer-workflow nightworksio/herald/.github/workflows/release-build.yml \
+  --source-ref refs/tags/v<version> --predicate-type https://spdx.dev/Document/v2.3
+gh attestation verify oci://ghcr.io/nightworksio/herald:<version> --repo nightworksio/herald \
+  --signer-workflow nightworksio/herald/.github/workflows/release-build.yml \
+  --source-ref refs/tags/v<version> --predicate-type https://cyclonedx.org/bom
+```
+
+herald's Action verifies the archive it downloads before it runs it.
 
 ## Scope
 

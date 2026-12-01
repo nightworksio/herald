@@ -1,0 +1,46 @@
+name: rehearse
+
+# The release's build without its signing (ADR-0101): release-build.yml builds
+# the six targets, the components and the wasm archives with cargo auditable,
+# writes and checks every SBOM, and builds the image and the chart, pushing,
+# attesting and signing nothing. It runs on each pull request that changes
+# how a release is built, and weekly, so a target that stops building is
+# found before a tag.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release-build.yml
+      - .github/workflows/rehearse.yml
+      - .github/scripts/install-tool.sh
+      - .github/scripts/publish-image.sh
+      - .github/scripts/release.py
+      - .github/scripts/sbom.py
+      - .github/scripts/sbom.sh
+      - Containerfile
+      - deploy/build.sh
+      - rust-toolchain.toml
+  schedule:
+    - cron: "41 4 * * 3"
+
+permissions: {}
+
+concurrency:
+  group: rehearse-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # GitHub refuses to start a call whose jobs ask for more than it grants,
+  # skipped jobs included. With `publish` false, the jobs that ask for these
+  # are skipped, and every job that runs holds `contents: read` alone.
+  build:
+    name: build
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    uses: ./.github/workflows/release-build.yml # zizmor: ignore[self-repository]
+    with:
+      publish: false

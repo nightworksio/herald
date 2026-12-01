@@ -5,7 +5,13 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 out="${1:-$root/deploy/pkg}"
 features="${2:-}"
 
-for tool in cargo jq wasm-bindgen; do
+build=(build)
+tools=(cargo jq wasm-bindgen)
+if [[ "${AUDITABLE:-false}" == "true" ]]; then
+  build=(auditable build)
+  tools+=(cargo-auditable)
+fi
+for tool in "${tools[@]}"; do
   if ! command -v "$tool" >/dev/null; then
     echo "deploy/build.sh needs $tool on the PATH" >&2
     exit 1
@@ -20,5 +26,5 @@ if [[ "$installed" != "$locked" ]]; then
 fi
 
 target="$(cargo metadata --format-version 1 --no-deps --manifest-path "$root/Cargo.toml" | jq -r .target_directory)"
-cargo build --locked --release --target wasm32-unknown-unknown -p herald-wasm --features "$features" --manifest-path "$root/Cargo.toml"
+cargo "${build[@]}" --locked --release --target wasm32-unknown-unknown -p herald-wasm --features "$features" --manifest-path "$root/Cargo.toml"
 wasm-bindgen --target web --out-dir "$out" "$target/wasm32-unknown-unknown/release/herald_wasm.wasm"

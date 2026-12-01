@@ -36,21 +36,12 @@ was already on that connection fails and is not run again.
 `ghcr.io/nightworksio/herald` runs `herald server` as user 65532 on a
 distroless static base, for `linux/amd64` and `linux/arm64`. Each release tags
 it with its version, and a release that is not a prerelease also with its minor
-and major versions. It is signed with cosign keylessly and carries an
-attestation of its provenance and of its SBOM, each made by herald's release
-workflow, `.github/workflows/release.yml`, run for a release tag. Check that
-identity, and nothing wider:
-
-```sh
-cosign verify ghcr.io/nightworksio/herald:0 \
-  --certificate-identity-regexp '^https://github\.com/nightworksio/herald/\.github/workflows/release\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-gh attestation verify oci://ghcr.io/nightworksio/herald:0 --repo nightworksio/herald \
-  --cert-identity-regex '^https://github\.com/nightworksio/herald/\.github/workflows/release\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
-```
-
-A pinned version is checked against its own tag: see
-[SECURITY.md](../SECURITY.md#verifying-a-release).
+and major versions. It is signed with cosign keylessly and carries
+attestations of its provenance and of its SPDX and CycloneDX SBOMs, each made
+by herald's reusable build workflow, `.github/workflows/release-build.yml`,
+which the release workflow calls for a release tag. Check the version you run
+against that workflow and its tag as
+[SECURITY.md](../SECURITY.md#verifying-a-release) says.
 
 | Path or setting | What it holds |
 |-----------------|---------------|
@@ -111,6 +102,13 @@ helm install herald oci://ghcr.io/nightworksio/charts/herald --version 0.1.0 \
 `deploy/build.sh` builds `herald-wasm` for `wasm32-unknown-unknown` and
 writes its bindings to `deploy/pkg`, which every JavaScript shim imports. It
 needs `wasm-bindgen` at the version `Cargo.lock` pins.
+
+Each release attaches the module built, one archive per platform:
+`herald-wasm-deno.tar.gz`, `herald-wasm-vercel.tar.gz` and
+`herald-wasm-netlify.tar.gz`. Each holds `pkg/`, the platform's directory and
+every module they import, laid out as `deploy/` is, and carries its
+provenance attestation and SBOMs as every release file does
+([SECURITY.md](../SECURITY.md#verifying-a-release)).
 
 ## Secrets
 

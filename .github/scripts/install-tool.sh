@@ -4,7 +4,7 @@
 # one it lists; where it lists none, the one this repository first downloaded.
 set -euo pipefail
 
-tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|cargo-fuzz|gitleaks|cosign|syft|wkg|kind|kubectl|helm|kubeconform|wasm-bindgen|wasm-bindgen-test-runner|deno|bun|wasmtime|viceroy|spin>}"
+tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-auditable|cargo-mutants|cargo-fuzz|gitleaks|cosign|syft|wkg|kind|kubectl|helm|kubeconform|wasm-bindgen|wasm-bindgen-test-runner|deno|bun|wasmtime|viceroy|spin>}"
 
 case "$tool" in
   cargo-nextest)
@@ -30,6 +30,22 @@ case "$tool" in
     url="https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv${version}/cargo-audit-x86_64-unknown-linux-gnu-v${version}.tgz"
     sha256="b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59"
     member="cargo-audit-x86_64-unknown-linux-gnu-v${version}/cargo-audit"
+    ;;
+  cargo-auditable)
+    version="0.7.7"
+    ext="tar.xz"
+    case "${RUNNER_OS:-Linux}/${RUNNER_ARCH:-X64}" in
+      Linux/X64) platform="x86_64-unknown-linux-gnu" sha256="4c8d3b08c3c34e9f2333367224dbbfb4aab68067698b43de59fe19aded3416dd" ;;
+      Linux/ARM64) platform="aarch64-unknown-linux-gnu" sha256="bcb2d46002a8dd8e94d0d669cb39d38c9651db2ae5d1f3f1f1bab516ee1e212c" ;;
+      macOS/X64) platform="x86_64-apple-darwin" sha256="4b87f06ea13d32466bbc68b1f5715ac11753a052d9935245380bddce8a3f0e50" ;;
+      macOS/ARM64) platform="aarch64-apple-darwin" sha256="a66ad6392861ca1abfe0b02b522622d91edf63e5d7b60f4d3088b5c23d240c72" ;;
+      Windows/X64) platform="x86_64-pc-windows-msvc" ext="zip" sha256="717ba2d3ed7997c501e9987ee7c94bebf9d7219b18b185a03009420ec7029c7d" ;;
+      Windows/ARM64) platform="aarch64-pc-windows-msvc" ext="zip" sha256="ad827b9c8e94de85930ba32a52d5ab5873e7b54148b4e415279b8d5f3f9eb917" ;;
+      *) echo "no ${tool} pin for ${RUNNER_OS}/${RUNNER_ARCH}" >&2; exit 2 ;;
+    esac
+    url="https://github.com/rust-secure-code/cargo-auditable/releases/download/v${version}/cargo-auditable-${platform}.${ext}"
+    member="cargo-auditable-${platform}/cargo-auditable"
+    [[ "${ext}" == zip ]] && member="cargo-auditable.exe"
     ;;
   cargo-mutants)
     version="27.1.0"
@@ -139,7 +155,11 @@ else
   archive="${RUNNER_TEMP:-/tmp}/${tool}.${url##*.}"
 fi
 curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors -o "$archive" "$url"
-sha256sum --check --strict <<<"${sha256}  ${archive}"
+downloaded="$(sha256sum < "$archive" | cut -d ' ' -f 1)"
+if [[ "$downloaded" != "$sha256" ]]; then
+  echo "${tool} ${version}: the download's SHA-256 is ${downloaded}, not the pinned ${sha256}" >&2
+  exit 1
+fi
 mkdir -p "${HOME}/.cargo/bin"
 case "$archive" in
   "${RUNNER_TEMP:-/tmp}/${tool}") install -m 0755 "$archive" "${HOME}/.cargo/bin/${tool}" ;;

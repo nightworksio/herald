@@ -9,6 +9,12 @@ Usage:
   release.py notes      prints TAG's section of CHANGELOG.md
   release.py check-tag  refuses TAG where it is not a version, and writes
                         line= and prerelease= to $GITHUB_OUTPUT
+  release.py wasm-archives
+                        writes herald-wasm-<platform>.tar.gz into DIST for
+                        Deno, Vercel and Netlify: deploy/pkg, the platform's
+                        entry point and every module it imports (ADR-0009)
+  release.py verify     runs each command SECURITY.md documents for verifying
+                        a release against TAG's files in DIST (ADR-0101)
 
 Each refuses with exit code 2 and says why (ADR-0012).
 
@@ -16,10 +22,15 @@ Two halves: the functions below `main` read git, the environment and files,
 and the ones above decide from what they read. The deciding half is what
 test_release.py tests.
 """
+import io
+import itertools
 import os
+import pathlib
 import re
 import subprocess
 import sys
+import tarfile
+import tempfile
 
 VERSION = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$")
 
@@ -31,6 +42,19 @@ BREAKING_FOOTER = re.compile(r"^BREAKING[ -]CHANGE: ", re.MULTILINE)
 CHANGELOG = "CHANGELOG.md"
 
 LEVELS = ("patch", "minor", "major")
+DEPLOY = "deploy"
+BINDINGS = "pkg"
+PLATFORMS = ("deno", "vercel", "netlify")
+IMPORTED = re.compile(r"""\b(?:from|import)[\s(]*["'](\.\.?/[^"']+)["']""")
+SECURITY = "SECURITY.md"
+VERIFYING = "## Verifying a release"
+BLOCK = re.compile(r"```sh\n(.*?)```", re.S)
+PLACEHOLDER = re.compile(r"<([a-z]+)>")
+PACKAGES = ("herald", "herald-component", "herald-component-spin", "charts/herald")
+SCRIPTS = (".mjs", ".js", ".ts")
+SUMS = "SHA256SUMS"
+UNSHIPPED = (".sigstore.json", ".spdx.json", ".cdx.json")
+FILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 class Refused(Exception):
@@ -133,8 +157,79 @@ def outputs(values: dict[str, str]) -> str:
     return "".join(f"{name}={value}\n" for name, value in values.items())
 
 
+def archived(platform: str, files: dict[str, str]) -> list[str]:
+    """What a platform's wasm archive holds, as paths under deploy/: the
+    platform's directory, the bindings, and every module they import."""
+    wanted = sorted(path for path in files if path.startswith((f"{platform}/", f"{BINDINGS}/")))
+    if not any(path.startswith(f"{platform}/") for path in wanted):
+        raise Refused(f"{DEPLOY}/{platform} holds no file.")
+    if not any(path.startswith(f"{BINDINGS}/") for path in wanted):
+        raise Refused(f"{DEPLOY}/{BINDINGS} holds no file: run deploy/build.sh first.")
+    queue = list(wanted)
+    while queue:
+        path = queue.pop()
+        for specifier in IMPORTED.findall(files[path]):
+            target = os.path.normpath(os.path.join(os.path.dirname(path), specifier))
+            if target not in files:
+                raise Refused(f"{DEPLOY}/{path} imports {specifier}, which {DEPLOY} does not hold.")
+            if target not in wanted:
+                wanted.append(target)
+                queue.append(target)
+    return sorted(wanted)
+
+
+def documented(security: str) -> list[str]:
+    """The sh blocks of SECURITY.md's section on verifying a release, in order."""
+    if VERIFYING not in security:
+        raise Refused(f"{SECURITY} has no section {VERIFYING!r}.")
+    section = security.split(VERIFYING, 1)[1].split("\n## ", 1)[0]
+    blocks = BLOCK.findall(section)
+    if not blocks:
+        raise Refused(f"{SECURITY} documents no command for verifying a release.")
+    return blocks
+
+
+def expanded(block: str, values: dict[str, list[str]]) -> list[str]:
+    """The block once for each combination of the values its placeholders take."""
+    names = sorted(set(PLACEHOLDER.findall(block)))
+    unknown = [name for name in names if name not in values]
+    if unknown:
+        raise Refused(f"{SECURITY} names <{unknown[0]}>, which a release has no value for.")
+    commands = []
+    for combination in itertools.product(*(values[name] for name in names)):
+        command = block
+        for name, value in zip(names, combination):
+            command = command.replace(f"<{name}>", value)
+        commands.append(command)
+    return commands
+
+
+def verifications(security: str, version: str, files: list[str]) -> list[str]:
+    """Every command SECURITY.md documents, for this release's files."""
+    unnamed = [name for name in files if not FILE_NAME.match(name)]
+    if unnamed:
+        raise Refused(f"the release holds a file named {unnamed[0]!r}, which no command may take.")
+    shipped = sorted(name for name in files if not name.endswith(UNSHIPPED))
+    if SUMS not in shipped:
+        raise Refused(f"the release holds no {SUMS}.")
+    values = {
+        "version": [version],
+        "file": shipped,
+        "archive": [name for name in shipped if name != SUMS],
+        "package": list(PACKAGES),
+    }
+    return [command for block in documented(security) for command in expanded(block, values)]
+
+
 def main(argv: list[str]) -> int:
-    commands = {"next": _next, "prepend": _prepend, "notes": _notes, "check-tag": _check_tag}
+    commands = {
+        "next": _next,
+        "prepend": _prepend,
+        "notes": _notes,
+        "check-tag": _check_tag,
+        "wasm-archives": _wasm_archives,
+        "verify": _verify,
+    }
     if len(argv) != 2 or argv[1] not in commands:
         print(__doc__, file=sys.stderr)
         return 2
@@ -169,6 +264,41 @@ def _check_tag() -> None:
     if not tag.startswith("v"):
         raise Refused(f"{tag} is not a release tag; it is vX.Y.Z, or vX.Y.Z-pre for a pre-release.")
     _write_outputs(_released(tag))
+
+
+def _wasm_archives() -> None:
+    root = pathlib.Path(DEPLOY)
+    files = {
+        path.relative_to(root).as_posix(): path.read_text(encoding="utf-8") if path.suffix in SCRIPTS else ""
+        for path in root.rglob("*")
+        if path.is_file() and "node_modules" not in path.parts
+    }
+    dist = pathlib.Path(os.environ["DIST"])
+    dist.mkdir(parents=True, exist_ok=True)
+    for platform in PLATFORMS:
+        name = f"herald-wasm-{platform}"
+        with tarfile.open(dist / f"{name}.tar.gz", "w:gz", format=tarfile.PAX_FORMAT) as archive:
+            for path in archived(platform, files):
+                data = (root / path).read_bytes()
+                member = tarfile.TarInfo(f"{name}/{path}")
+                member.size, member.mode = len(data), 0o644
+                archive.addfile(member, io.BytesIO(data))
+        print(f"{name}.tar.gz")
+
+
+def _verify() -> None:
+    dist = pathlib.Path(os.environ["DIST"]).resolve()
+    version = spelled(os.environ["TAG"])
+    files = sorted(path.name for path in dist.iterdir() if path.is_file())
+    commands = verifications(_read_file(SECURITY), version, files)
+    with tempfile.TemporaryDirectory() as where:
+        for name in files:
+            os.symlink(dist / name, os.path.join(where, name))
+        for command in commands:
+            print(f"$ {command.strip()}", flush=True)
+            if subprocess.run(["bash", "-euo", "pipefail", "-c", command], cwd=where, check=False).returncode:
+                raise Refused(f"a documented verification failed: {command.splitlines()[0]}")
+    print(f"Each of the {len(commands)} documented verifications passed.")
 
 
 def _write_outputs(values: dict[str, str]) -> None:

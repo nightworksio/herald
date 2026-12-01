@@ -1,4 +1,5 @@
 """The deciding half of release.py: python3 -m unittest discover .github/scripts"""
+import pathlib
 import unittest
 
 import release
@@ -114,6 +115,130 @@ class Outputs(unittest.TestCase):
         self.assertEqual(release.outputs({"line": "0.1", "prerelease": "false"}), "line=0.1\nprerelease=false\n")
         with self.assertRaises(release.Refused):
             release.outputs({"version": "1\nline=evil"})
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SHIM = {
+    "vercel/vercel.json": "",
+    "vercel/api/herald.mjs": 'import { a } from "../../host.mjs";\nimport { b } from "../../databases.mjs";\nimport { waitUntil } from "@vercel/functions";',
+    "host.mjs": 'import init from "./pkg/herald_wasm.js";\nexport { Herald } from "./pkg/herald_wasm.js";',
+    "databases.mjs": 'const { Database } = await import("bun:sqlite");\nawait import("./host.mjs");',
+    "files.mjs": 'import { Herald } from "./host.mjs";',
+    "pkg/herald_wasm.js": "",
+    "pkg/herald_wasm_bg.wasm": "",
+}
+
+
+class WasmArchives(unittest.TestCase):
+    def test_an_archive_holds_the_platform_the_bindings_and_what_they_import(self):
+        self.assertEqual(
+            release.archived("vercel", SHIM),
+            ["databases.mjs", "host.mjs", "pkg/herald_wasm.js", "pkg/herald_wasm_bg.wasm", "vercel/api/herald.mjs", "vercel/vercel.json"],
+        )
+
+    def test_a_missing_import_is_refused(self):
+        files = {k: v for k, v in SHIM.items() if k != "host.mjs"}
+        with self.assertRaisesRegex(release.Refused, "imports ../../host.mjs"):
+            release.archived("vercel", files)
+
+    def test_an_archive_without_bindings_is_refused(self):
+        files = {k: v for k, v in SHIM.items() if not k.startswith("pkg/")}
+        with self.assertRaisesRegex(release.Refused, "deploy/build.sh"):
+            release.archived("vercel", files)
+
+    def test_an_unknown_platform_is_refused(self):
+        with self.assertRaisesRegex(release.Refused, "deploy/deno holds no file"):
+            release.archived("deno", SHIM)
+
+    def test_each_platform_in_deploy_resolves_every_import(self):
+        deploy = ROOT / release.DEPLOY
+        files = {
+            path.relative_to(deploy).as_posix(): path.read_text(encoding="utf-8") if path.suffix in release.SCRIPTS else ""
+            for path in deploy.rglob("*")
+            if path.is_file() and "node_modules" not in path.parts
+        }
+        files["pkg/herald_wasm.js"] = ""
+        for platform in release.PLATFORMS:
+            held = release.archived(platform, files)
+            self.assertIn("host.mjs", held)
+            self.assertIn("pkg/herald_wasm.js", held)
+
+
+SECURITY = """# Security
+
+## Verifying a release
+
+```sh
+gh attestation verify <file> --source-ref refs/tags/v<version>
+```
+
+Then the images:
+
+```sh
+cosign verify ghcr.io/nightworksio/<package>:<version>
+```
+
+## Scope
+
+```sh
+not run
+```
+"""
+
+
+class Verifications(unittest.TestCase):
+    FILES = ["SHA256SUMS", "herald-a.tar.gz", "herald-a.tar.gz.sigstore.json", "herald-a.spdx.json", "herald-a.cdx.json"]
+
+    def test_each_block_runs_for_every_value_of_its_placeholders(self):
+        self.assertEqual(
+            release.verifications(SECURITY, "0.1.0", self.FILES),
+            [
+                "gh attestation verify SHA256SUMS --source-ref refs/tags/v0.1.0\n",
+                "gh attestation verify herald-a.tar.gz --source-ref refs/tags/v0.1.0\n",
+                *(f"cosign verify ghcr.io/nightworksio/{package}:0.1.0\n" for package in release.PACKAGES),
+            ],
+        )
+
+    def test_an_archive_is_every_shipped_file_but_the_checksums(self):
+        self.assertEqual(
+            release.expanded("<archive>", {"archive": ["herald-a.tar.gz"]}),
+            ["herald-a.tar.gz"],
+        )
+        commands = release.verifications(SECURITY.replace("<file>", "<archive>"), "0.1.0", self.FILES)
+        self.assertEqual(commands[0], "gh attestation verify herald-a.tar.gz --source-ref refs/tags/v0.1.0\n")
+
+    def test_an_unknown_placeholder_is_refused(self):
+        security = SECURITY.replace("<file>", "<digest>")
+        with self.assertRaisesRegex(release.Refused, "<digest>"):
+            release.verifications(security, "0.1.0", self.FILES)
+
+    def test_a_file_name_a_shell_would_read_is_refused(self):
+        files = [*self.FILES, "a;b"]
+        with self.assertRaisesRegex(release.Refused, "named"):
+            release.verifications(SECURITY, "0.1.0", files)
+
+    def test_a_release_without_checksums_is_refused(self):
+        files = self.FILES[1:]
+        with self.assertRaisesRegex(release.Refused, "no SHA256SUMS"):
+            release.verifications(SECURITY, "0.1.0", files)
+
+    def test_a_policy_without_the_section_or_a_command_is_refused(self):
+        with self.assertRaisesRegex(release.Refused, "no section"):
+            release.documented("# Security\n")
+        with self.assertRaisesRegex(release.Refused, "no command"):
+            release.documented("## Verifying a release\n\nRead on.\n")
+
+    def test_every_documented_command_names_the_reusable_workflow_and_the_tag(self):
+        commands = release.verifications((ROOT / release.SECURITY).read_text(), "0.1.0", self.FILES)
+        verifying = [command for command in commands if "verify" in command]
+        self.assertTrue(verifying)
+        for command in verifying:
+            self.assertIn("nightworksio/herald/.github/workflows/release-build.yml", command.replace("\\.", "."))
+            self.assertIn("refs/tags/v0.1.0", command)
+
+    def test_deploy_documents_no_verification_the_release_does_not_run(self):
+        readme = (ROOT / release.DEPLOY / "README.md").read_text()
+        self.assertFalse("attestation verify" in readme or "cosign verify" in readme)
 
 
 if __name__ == "__main__":
