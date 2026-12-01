@@ -789,6 +789,16 @@ fn said(first: &First<'_>, variant: &Variant, key: Option<&str>, asking: &mut As
 mod tests {
     use super::*;
 
+    #[test]
+    fn one_file_is_shown_as_its_text_and_several_each_under_its_path() {
+        let file = |path: &str, text: &str| (path.to_owned(), text.to_owned());
+        assert_eq!(shown(&[file("a.toml", "a = 1\n")]), "a = 1\n");
+        assert_eq!(
+            shown(&[file("a.toml", "a = 1\n"), file("b.yml", "b: 2\n")]),
+            "==> a.toml <==\na = 1\n\n==> b.yml <==\nb: 2\n"
+        );
+    }
+
     const SENDS: FirstRun = FirstRun {
         kind: "mail",
         described: "mail",

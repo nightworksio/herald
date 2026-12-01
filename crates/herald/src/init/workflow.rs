@@ -8,10 +8,15 @@ use herald_sources_forge::Forge;
 /// The commit and the release tag a release build of herald was made
 /// from, as its release workflow sets them; none in any other build.
 pub(crate) const RELEASED: Option<Released> =
-    match (option_env!("HERALD_COMMIT"), option_env!("HERALD_RELEASE")) {
+    released(option_env!("HERALD_COMMIT"), option_env!("HERALD_RELEASE"));
+
+/// The release `commit` and `tag` name, where both are given.
+const fn released(commit: Option<&'static str>, tag: Option<&'static str>) -> Option<Released> {
+    match (commit, tag) {
         (Some(commit), Some(tag)) => Some(Released { commit, tag }),
         _ => None,
-    };
+    }
+}
 
 /// herald's own CI workflow, whose pin of the checkout Action a first
 /// run's workflow takes.
@@ -206,6 +211,19 @@ impl Workflow<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_release_is_named_only_by_its_commit_and_its_tag_together() {
+        assert_eq!(
+            released(Some("c"), Some("v0.1.0")),
+            Some(Released {
+                commit: "c",
+                tag: "v0.1.0"
+            })
+        );
+        assert_eq!(released(Some("c"), None), None);
+        assert_eq!(released(None, Some("v0.1.0")), None);
+    }
 
     #[test]
     fn a_release_pins_its_own_commit_and_downloads_its_own_binary() {
