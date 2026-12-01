@@ -11,11 +11,13 @@ mod composed;
 #[cfg(any(test, feature = "conformance"))]
 mod conformance;
 mod counted;
+pub mod gallery;
 mod host;
 mod host_request;
 mod hosting;
 mod kinds;
 mod log;
+pub mod preview;
 mod public;
 mod reach;
 mod reaching;

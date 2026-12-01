@@ -61,10 +61,13 @@ Markdown; it has no website.
    `wire` output) and a drawing of how it looks: an SVG approximation
    drawn from the wire output by herald's own code, holding no script, no
    remote resource and no font but the reader's. Each entry is generated
-   from the golden files the destinations' tests assert, by
-   `cargo run -p herald-compose --example gallery`, into `.docs/gallery/`,
+   by `cargo run -p herald-compose --example gallery`, into
+   `.docs/gallery/`, through the renderers `herald preview` prints with,
    and a test fails where the committed pages differ from what it writes,
-   as for the settings reference.
+   as for the settings reference: the committed pages are the golden
+   files. A block longer than 40 lines, or a line longer than 600
+   characters, is cut before the word it would split, naming the
+   `herald preview` command that prints it all.
 6. **The gallery is published twice.** As the Markdown pages in the
    repository, and as a GitHub Pages site built from those same pages by a
    workflow: a build job on every pull request that touches them, and a

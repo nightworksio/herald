@@ -4,14 +4,13 @@
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 
+use herald_compose::preview;
 use herald_config::{Config, Sample};
-use herald_core::{Announcement, Event, Kind, RouteId};
+use herald_core::{Event, Kind, RouteId};
 use herald_flows::{
-    Against, Previewed, Publisher, Sampling, Served, Wire, enveloped, preview_delivered,
-    preview_delivered_group, preview_samples, wired,
+    Previewed, Sampling, preview_delivered, preview_delivered_group, preview_samples,
 };
-use herald_ports::Request;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 mod event;
 
@@ -207,16 +206,16 @@ async fn shown_as(
         }
         PreviewFormat::Wire => {
             for shown in &shown {
-                match wire_of(config, shown).await {
-                    Ok((wire, _)) => printed_wire(shown, &wire, out),
-                    Err(reason) => unrendered(shown, reason, out),
+                match preview::wire_of(config, shown).await {
+                    Ok((wire, _)) => said(preview::printed_wire(shown, &wire), out),
+                    Err(reason) => say(out, &preview::unrendered(shown, reason)),
                 }
             }
         }
         PreviewFormat::Json => {
             let mut all = Vec::new();
             for shown in &shown {
-                all.push(as_json(config, shown).await);
+                all.push(preview::as_json(config, shown).await);
             }
             say_json(out, &Value::Array(all).to_string());
         }
@@ -309,7 +308,10 @@ fn private(shown: &[Previewed], format: PreviewFormat, out: &mut dyn Write) {
     match format {
         PreviewFormat::Text | PreviewFormat::Wire => {
             for shown in shown {
-                say(out, &format!("{}: {}", head(shown), Event::PRIVATELY_NAMED));
+                say(
+                    out,
+                    &format!("{}: {}", preview::head(shown), Event::PRIVATELY_NAMED),
+                );
             }
         }
         PreviewFormat::Json => {
@@ -329,229 +331,16 @@ fn private(shown: &[Previewed], format: PreviewFormat, out: &mut dyn Write) {
     }
 }
 
-/// What `shown` names: its route, its destination and what it rendered.
-fn head(shown: &Previewed) -> String {
-    let to = format!("{} to {}", shown.route.as_str(), shown.destination.as_str());
-    match &shown.against {
-        None => to,
-        Some(Against::Sample(kind, sample)) => format!("{to}, sample {kind} ({})", sample.name()),
-        Some(Against::Report(name)) => format!("{to}, report {name} (sample view)"),
-        Some(Against::Group(members)) => format!("{to}, samples as one group ({members})"),
+/// `lines`, each said on `out`.
+fn said(lines: Vec<String>, out: &mut dyn Write) {
+    for line in lines {
+        say(out, &line);
     }
-}
-
-/// Why the templates cannot render `shown`'s event, printed after its head.
-fn unrendered(shown: &Previewed, reason: &str, out: &mut dyn Write) {
-    say(
-        out,
-        &format!(
-            "{}: the templates cannot render this event: {reason}",
-            head(shown)
-        ),
-    );
 }
 
 /// `shown` printed as its destination would show it, or with why its
 /// templates cannot render the event; a route that publishes envelopes
 /// says so.
 pub(crate) fn rendered(shown: &Previewed, out: &mut dyn Write) {
-    if shown.envelopes {
-        return say(out, &format!("{}: {ENVELOPES}", head(shown)));
-    }
-    match &shown.rendered {
-        Ok(announcement) => {
-            say(out, &format!("{}:", head(shown)));
-            say(out, &format!("  title: {}", announcement.title.plain()));
-            if let Some(thread) = &announcement.thread {
-                say(out, &format!("  thread: {thread}"));
-            }
-            for (index, part) in announcement.parts.iter().enumerate() {
-                say(out, &format!("  part {}:", index + 1));
-                for line in part.body.lines() {
-                    say(out, &format!("    {line}"));
-                }
-            }
-        }
-        Err(reason) => unrendered(shown, reason, out),
-    }
-}
-
-/// What `shown`'s route sends or publishes, and what it rendered where it
-/// renders through a template; or why its templates rendered nothing.
-async fn wire_of<'a>(
-    config: &Config,
-    shown: &'a Previewed,
-) -> Result<(Wire, Option<&'a Announcement>), &'a str> {
-    let event = shown.event.as_ref().ok_or(UNEVENTED)?;
-    if shown.envelopes {
-        return Ok((enveloped(config, &shown.route, event), None));
-    }
-    let announcement = shown.rendered.as_ref().map_err(String::as_str)?;
-    let wire = wired(config, &shown.route, (announcement, event)).await;
-    Ok((wire, Some(announcement)))
-}
-
-/// What a route that publishes each event as an envelope shows as text.
-const ENVELOPES: &str =
-    "it publishes each event as an envelope rather than a message; --format wire shows it";
-
-/// Why a rendered message with no event shows no request.
-const UNEVENTED: &str = "it renders no event";
-
-/// What `served` says of the document it holds: who publishes it, and
-/// what proves it, by name.
-fn served_as(served: &Served) -> String {
-    let proof = served.proof.named();
-    match &served.by {
-        Publisher::Actor(actor) => format!(
-            "served, not sent: the actor {actor} publishes this document in its outbox and delivers it to each follower's inbox in a request signed by {proof}"
-        ),
-        Publisher::Feed => {
-            format!("served, not sent: herald's feed lists this envelope, proved by {proof}")
-        }
-        Publisher::Peer(peer) => format!(
-            "served, not sent: herald pushes this envelope to the peer {peer}'s inbox, proved by {proof}"
-        ),
-    }
-}
-
-/// `shown` printed as the requests `wire` holds, each step named and each
-/// request as it is sent, its secrets by name; or the document it serves;
-/// or with why it shows none.
-fn printed_wire(shown: &Previewed, wire: &Wire, out: &mut dyn Write) {
-    let steps = match wire {
-        Wire::Unsent(why) => return say(out, &format!("{}: {why}", head(shown))),
-        Wire::Served(served) => {
-            say(out, &format!("{}:", head(shown)));
-            say(out, &format!("  {}:", served_as(served)));
-            let pretty = serde_json::to_string_pretty(&document(served)).unwrap_or_default();
-            for line in pretty.lines() {
-                say(out, &format!("    {line}"));
-            }
-            return;
-        }
-        Wire::Sent(steps) => steps,
-    };
-    say(out, &format!("{}:", head(shown)));
-    for (step, requests) in steps {
-        let named = herald_compose::told::steps(std::slice::from_ref(step));
-        if requests.is_empty() {
-            say(out, &format!("  {named}: no request"));
-            continue;
-        }
-        say(out, &format!("  {named}:"));
-        for request in requests {
-            for line in request.with_body().to_string().lines() {
-                say(out, &format!("    {line}"));
-            }
-        }
-    }
-}
-
-/// `shown` as JSON: what it renders against, its text, and the requests its
-/// first post sends; or why its templates cannot render the event.
-async fn as_json(config: &Config, shown: &Previewed) -> Value {
-    let against = match &shown.against {
-        None => Value::Null,
-        Some(Against::Sample(kind, sample)) => {
-            json!({ "kind": kind.as_str(), "sample": sample.name() })
-        }
-        Some(Against::Report(name)) => json!({ "report": name }),
-        Some(Against::Group(members)) => json!({ "group": members }),
-    };
-    let mut fields = Map::new();
-    fields.insert("route".to_owned(), json!(shown.route.as_str()));
-    fields.insert("destination".to_owned(), json!(shown.destination.as_str()));
-    fields.insert("against".to_owned(), against);
-    match wire_of(config, shown).await {
-        Ok((wire, announcement)) => {
-            fields.extend(text_json(announcement, &wire));
-        }
-        Err(reason) => {
-            fields.insert("error".to_owned(), json!(reason));
-        }
-    }
-    Value::Object(fields)
-}
-
-/// The text of `announcement` and the requests `wire` holds, as JSON
-/// fields.
-fn text_json(announcement: Option<&Announcement>, wire: &Wire) -> Map<String, Value> {
-    let (steps, unsent, served) = match wire {
-        Wire::Sent(steps) => (
-            steps
-                .iter()
-                .map(|(step, requests)| {
-                    json!({
-                        "step": step,
-                        "requests": requests.iter().map(request_json).collect::<Vec<_>>(),
-                    })
-                })
-                .collect::<Vec<_>>(),
-            Value::Null,
-            Value::Null,
-        ),
-        Wire::Served(served) => (Vec::new(), Value::Null, served_json(served)),
-        Wire::Unsent(why) => (Vec::new(), json!(why), Value::Null),
-    };
-    let parts: Option<Vec<&str>> = announcement.map(|announcement| {
-        announcement
-            .parts
-            .iter()
-            .map(|part| part.body.as_str())
-            .collect()
-    });
-    Map::from_iter([
-        (
-            "title".to_owned(),
-            json!(announcement.map(|announcement| announcement.title.plain())),
-        ),
-        (
-            "thread".to_owned(),
-            json!(announcement.and_then(|announcement| announcement.thread.as_ref())),
-        ),
-        ("parts".to_owned(), json!(parts)),
-        ("steps".to_owned(), json!(steps)),
-        ("unsent".to_owned(), unsent),
-        ("served".to_owned(), served),
-    ])
-}
-
-/// `served` as JSON: who publishes it, its name, what proves it, by name,
-/// and the document.
-fn served_json(served: &Served) -> Value {
-    let (by, name) = match &served.by {
-        Publisher::Actor(actor) => ("actor", Some(actor.as_str())),
-        Publisher::Feed => ("feed", None),
-        Publisher::Peer(peer) => ("peer", Some(peer.as_str())),
-    };
-    json!({
-        "by": by,
-        "name": name,
-        "proof": served.proof.named(),
-        "document": document(served),
-    })
-}
-
-/// The document `served` holds, as the JSON it is.
-fn document(served: &Served) -> Value {
-    serde_json::from_str(&served.document).unwrap_or_default()
-}
-
-/// `request` as JSON, its secrets by name: its body as the JSON it holds,
-/// as a dry run shows it where it holds none.
-pub(crate) fn request_json(request: &Request) -> Value {
-    let body = request.shown_body().map_or(Value::Null, |shown| {
-        serde_json::from_str(&shown).unwrap_or_else(|_| json!(shown))
-    });
-    json!({
-        "method": request.method.as_str(),
-        "url": request.url.redacted(),
-        "headers": request
-            .headers
-            .iter()
-            .map(|(name, value)| json!([name, value.redacted()]))
-            .collect::<Vec<_>>(),
-        "body": body,
-    })
+    said(preview::rendered(shown), out);
 }

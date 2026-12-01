@@ -882,30 +882,3 @@ fn preview_json_and_wire_name_an_event_file_a_group_and_a_template_that_fails() 
         )
     );
 }
-
-#[test]
-fn a_request_as_json_holds_its_body_as_json_as_text_or_by_its_length_where_sealed() {
-    use herald_ports::{Method, Request, SecretText};
-    let request = |body: &str| {
-        Request::new(Method::Post, SecretText::plain("https://example.org")).body(body)
-    };
-    assert_eq!(
-        crate::preview::request_json(&request(r#"{"a":1}"#))["body"],
-        serde_json::json!({ "a": 1 })
-    );
-    assert_eq!(
-        crate::preview::request_json(&request("To: someone\r\n"))["body"],
-        serde_json::json!("To: someone\r\n")
-    );
-    let sealed = Request::new(Method::Post, SecretText::plain("https://example.org"))
-        .sealed_body("a secret");
-    assert_eq!(
-        crate::preview::request_json(&sealed),
-        serde_json::json!({
-            "method": "POST",
-            "url": "https://example.org",
-            "headers": [],
-            "body": "«sealed: 8 bytes»",
-        })
-    );
-}

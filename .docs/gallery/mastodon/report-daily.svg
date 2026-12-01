@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="696" viewBox="0 0 720 696" role="img">
+  <style>
+    text { font-family: system-ui, sans-serif; font-size: 14px; fill: #1f2328; }
+    .destination { font-size: 12px; fill: #57606a; }
+    .title { font-weight: bold; font-size: 15px; }
+    .button { font-size: 13px; }
+    .cut { fill: #57606a; font-style: italic; }
+  </style>
+  <rect width="720" height="696" fill="#f6f8fa"/>
+  <text x="16" y="36" class="destination">mastodon</text>
+  <rect x="16" y="44" width="688" height="272" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="16" y="44" width="4" height="272" fill="#57606a"/>
+  <text x="32" y="80" xml:space="preserve">queue: 2 open pull requests, 2 stale</text>
+  <text x="32" y="120" xml:space="preserve">release: not ready</text>
+  <text x="32" y="160" xml:space="preserve">- sample-owner/sample-project#​1</text>
+  <text x="32" y="180" xml:space="preserve">(https://github.com/sample-owner/sample-project/pull/1) failed: sample-check and 1</text>
+  <text x="32" y="200" xml:space="preserve">more</text>
+  <text x="32" y="220" xml:space="preserve">- base branch main of sample-owner/sample-project failed: sample-check</text>
+  <text x="32" y="240" xml:space="preserve">- (private)</text>
+  <text x="32" y="260" xml:space="preserve">- and 1 more</text>
+  <text x="32" y="300" xml:space="preserve">waiting-on-review</text>
+  <rect x="16" y="332" width="688" height="332" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="16" y="332" width="4" height="332" fill="#57606a"/>
+  <text x="32" y="368" xml:space="preserve">- sample-owner/sample-project#​1</text>
+  <text x="32" y="388" xml:space="preserve">(https://github.com/sample-owner/sample-project/pull/1) Add a sample:</text>
+  <text x="32" y="408" xml:space="preserve">review-requested, 15d, stale</text>
+  <text x="32" y="448" xml:space="preserve">bumps</text>
+  <text x="32" y="488" xml:space="preserve">- sample-package to 1.1.0: 1 open, 1 green, 0 failing</text>
+  <text x="32" y="508" xml:space="preserve">load</text>
+  <text x="32" y="528" xml:space="preserve">- team sample-team: 1 requested, 1 reviewed</text>
+  <text x="32" y="548" xml:space="preserve">- sample-area (paths): 1 requested, 1 reviewed</text>
+  <text x="32" y="568" xml:space="preserve">- other: 1 requested, 1 reviewed</text>
+  <text x="32" y="588" xml:space="preserve">advisories: 1 open</text>
+  <text x="32" y="608" xml:space="preserve">- sample-owner/sample-project</text>
+  <text x="32" y="628" xml:space="preserve">(https://github.com/sample-owner/sample-project/security/dependabot/1)</text>
+  <text x="32" y="648" xml:space="preserve">dependency-scanning high: A sample advisory, open, 0m old</text>
+</svg>

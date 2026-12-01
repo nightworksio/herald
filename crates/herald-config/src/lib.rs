@@ -26,6 +26,10 @@ mod schema;
 mod shipped;
 mod views;
 
+/// The name of herald's config file, as each driver reads it where it is
+/// not named.
+pub const CONFIG: &str = "herald.toml";
+
 pub use config::{
     Announce, App, Cli, Config, Doctor, Federation, GithubApp, Guard, HeldSessions, KeyCache,
     Level, Log, LogFormat, Pages, RouteConfig, Run, Schedule, Server, Uses, Work,

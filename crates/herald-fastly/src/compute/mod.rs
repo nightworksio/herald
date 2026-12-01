@@ -16,8 +16,7 @@ use herald_config::{Config, Uses, load};
 use herald_flows::{Answered, Reply, refusal, uncomposed};
 use host::{FastlyHost, STORE};
 
-/// The Config Store item holding `herald.toml`.
-const CONFIG: &str = "herald.toml";
+use herald_config::CONFIG;
 
 #[expect(
     clippy::print_stderr,
