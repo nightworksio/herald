@@ -29,10 +29,12 @@ async fn a_plain_connection_carries_bytes_both_ways_and_reads_none_once_closed()
         socket.write_all(b"220 hello\r\n").await.unwrap();
         let mut heard = vec![0; 64];
         let read = socket.read(&mut heard).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        socket.write_all(b"250 ok\r\n").await.unwrap();
         heard.truncate(read);
         heard
     });
-    let streams = streams(Outbound::TOTAL);
+    let streams = streams(SignedDuration::from_secs(2));
     let mut stream = streams
         .open("127.0.0.1", port, Opening::Plain)
         .await
@@ -41,6 +43,7 @@ async fn a_plain_connection_carries_bytes_both_ways_and_reads_none_once_closed()
     let line =
         SecretText::plain("AUTH PLAIN ").then_secret(Secret::new("SMTP_PASSWORD", "dmFsdWU="));
     stream.write(line).await.unwrap();
+    assert_eq!(stream.read().await.unwrap(), b"250 ok\r\n");
     assert_eq!(heard(server).await, b"AUTH PLAIN dmFsdWU=");
     assert_eq!(stream.read().await.unwrap(), Vec::<u8>::new());
 }
