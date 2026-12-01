@@ -308,6 +308,7 @@ impl World {
     async fn served(&self, jobs: usize, done: impl Fn(&str) -> bool) -> Vec<String> {
         let clock = FakeClock::at(NOW.parse().unwrap());
         let ports = Ports {
+            streams: &herald_ports::Unstreamed,
             recorded: None,
             store: &self.store,
             clock: &clock,

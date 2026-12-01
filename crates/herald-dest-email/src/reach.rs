@@ -29,6 +29,10 @@ impl Reach for Email {
         Self::base(self)
     }
 
+    fn streams_to(&self) -> Option<(&str, u16)> {
+        self.carrier().streams_to()
+    }
+
     fn send<'a>(
         &'a self,
         http: &'a dyn DynHttp,
@@ -85,6 +89,6 @@ impl Reach for Email {
         _: &'a Delivery,
         probing: Probing<'a>,
     ) -> Boxed<'a, Vec<Probe>> {
-        Box::pin(Email::probe(self, http, probing.signer, probing.now))
+        Box::pin(Email::probe(self, http, probing))
     }
 }

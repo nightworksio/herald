@@ -100,13 +100,14 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
      6532), none a control, a space, or a format character that hides or
      reorders text; it is taken only on a transport whose provider
      documents such addresses, read 2026-11-28: Mailgun's HTTP API
-     (<https://documentation.mailgun.com/docs/mailgun/user-manual/internationalization/internationalization>).
+     (<https://documentation.mailgun.com/docs/mailgun/user-manual/internationalization/internationalization>),
+     and SMTP, where the server offers `SMTPUTF8` in its `EHLO` answer,
+     which herald checks before `MAIL FROM` and refuses a server without.
      SES takes ASCII alone
      (<https://docs.aws.amazon.com/ses/latest/dg/send-email-raw.html>), and
      the Gmail and Graph APIs document no such address, so each refuses
      the setting as the config loads, and an address beyond ASCII is
-     refused where the setting is off (the owner's answer to E-8 of
-     2026-11-28).
+     refused where the setting is off.
      A display name holds at most 256 bytes and no control character,
      line separator, quote, backslash or angle bracket. Every address is
      written between angle brackets.
@@ -129,12 +130,30 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
    - `"smtp"`: `host`; `tls = "implicit"` (the default, port 465) or
      `"starttls"` (port 587), `port` to change either. STARTTLS is
      required where named: a server that does not offer it is refused,
-     herald never sends in the clear, and EHLO is sent again after TLS. A
-     plain session is allowed only to a loopback host the config names,
-     for fixtures (ADR-0007). `auth = "plain" | "login" | "xoauth2"` with
-     `username` and `password = { secret }`; XOAUTH2 with
-     `oauth = "microsoft" | "google"`, `tenant`, `client_id`,
-     `client_secret = { secret }` and Microsoft's `cloud`.
+     herald never sends in the clear, writes no secret before the upgrade,
+     and sends EHLO again after TLS; a server that sends anything after
+     its answer to STARTTLS before TLS begins is sent nothing more, since
+     someone between may have added it (RFC 3207 §6). Each reply is read
+     whole within `[http] total` of the command it answers, at most 16
+     KiB in at most 128 lines. A plain session, `tls = "none"` (port
+     25), is allowed only to a loopback host the config names, for
+     fixtures (ADR-0007). EHLO names `hello`, the domain of `from` where
+     unset. `auth = "plain"` (the default) or `"login"` with `username`
+     and `password = { secret }`; or `"xoauth2"` with
+     `oauth = "microsoft"`, `tenant`, `client_id`,
+     `client_secret = { secret }` and Microsoft's `cloud`, for the
+     resource `https://outlook.office365.com` Microsoft's page names
+     for the client credentials grant, or `resource` in any other cloud,
+     whose resource that page does not name; or `oauth = "google"` with a
+     refresh token or a Workspace service account, as `"gmail"` takes
+     them, for the scope `https://mail.google.com/`. With XOAUTH2,
+     `username` is the mailbox, the address of `from` where unset. A
+     user name holds at most 255 bytes and no control character (RFC
+     4616 §2). A server's answer is named by its code and enhanced status
+     code alone, never by its text; a 4xx answer is waited on. A step's
+     message is sent to none of its recipients where the server refuses
+     one, named by place; `SIZE` in the `EHLO` answer is kept to before
+     `MAIL FROM`.
    - `"graph"` (Microsoft 365, with `cloud` for each Graph cloud),
      `"gmail"`, `"ses"` (`region`, GovCloud among them) and `"mailgun"`
      (its region's host): the message as each takes it, over `Http` to the
@@ -146,7 +165,7 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
      36,700,160 bytes, the `maxSize` of Gmail's discovery document
      (<https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send>,
      <https://gmail.googleapis.com/$discovery/rest?version=v1>). Its token
-     comes either way, each a setting (the owner's answer of 2026-11-28):
+     comes either way, each a setting:
      a refresh token (`client_id`, `client_secret` where the client has
      one, `refresh_token`) exchanged at `https://oauth2.googleapis.com/token`
      (<https://developers.google.com/identity/protocols/oauth2/web-server>),
@@ -180,8 +199,7 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
      (<https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac>).
    - Gmail sends to the recipients its `To`, `Cc` and `Bcc` fields name,
      and Graph takes the message alone, so neither carries a blind copy
-     beside it. `blind_copies` on their table (the owner's answer to E-10
-     of 2026-11-28) is `"refuse"` where unset: a route naming `bcc` is
+     beside it. `blind_copies` on their table is `"refuse"` where unset: a route naming `bcc` is
      refused as the config loads; `"separate"`: `to` and `cc` get one
      message, and each `bcc` address a message of its own naming it alone
      in its `Bcc` field; or `"header"`: one message naming every blind
@@ -190,12 +208,11 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
      remove it shows every recipient the blind copies; it is never the
      default. SES and Mailgun carry blind copies beside the message and
      refuse the key.
-   - A route's `separately = true` (the owner's answer to E-6 of
-     2026-11-28) sends each recipient a message of its own naming it
+   - A route's `separately = true` sends each recipient a message of its own naming it
      alone, a `bcc` one in its `Bcc` field where the transport reads
      fields alone; one message goes to all where unset.
-   - A step that sends several messages and fails after its first (the
-     owner's answer to E-11 of 2026-11-28) sends nothing more and is
+   - A step that sends several messages and fails after its first sends
+     nothing more and is
      refused, naming by place, such as `to[1]` or `bcc[0]`, who received
      it and who missed it, never an address; nothing is sent again. Every
      message of the step is written before the first is sent, so one too
@@ -256,8 +273,9 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
    - A route's `to`, `cc` and `bcc` each take a list of addresses, or one
      address as text.
    - `herald preview --format wire` shows each address as the config writes
-     it, and each credential as a placeholder, as every destination's
-     (the owner's answer of 2026-11-28).
+     it, and each credential as a placeholder, as every destination's; an
+     SMTP session as each line herald writes, a credential by its
+     secret's name.
 4. **Postmark and Resend are senders of a message's parts**, not of the
    message herald writes. herald gives each the subject, the text and
    HTML bodies, the addresses and its own headers, and the provider
@@ -283,8 +301,13 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
    and port the destination names and nothing else, upgrades it to TLS in
    place or opens it with TLS, and verifies the certificate against the
    host. It carries bytes; the SMTP dialogue is sans-IO in
-   `herald-dest-email`. `DestinationKind` gains `NEEDS`, as `StoreKind`
-   has it, and `Offer` gains `Streams`.
+   `herald-dest-email`. `Offer` gains `Streams`; a destination's options
+   name the host and port they connect to (`streams_to`), as a store
+   kind names what it needs (`StoreKind::NEEDS`), since one email kind
+   needs `Streams` by SMTP and nothing beyond `Http` through an API. Each
+   route's `Streams` reach that host and port alone (ADR-0007). The
+   native binary's connections trust the Mozilla roots and `[http]
+   ca_file`, and do not go through `[http] proxy`.
 6. **SMTP on every host that can open a connection.** `Offer::Streams` is
    on Actions, `herald server`, Lambda, Azure, Cloudflare Workers
    (`cloudflare:sockets` through the JavaScript shim), Node and Bun

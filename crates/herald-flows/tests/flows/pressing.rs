@@ -135,6 +135,7 @@ fn announced_by<G: Signer>(
         pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
@@ -316,6 +317,7 @@ fn pressing(store: &Failing, people: &str, pressed: &Pressed, at: jiff::Timestam
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store,
         clock: &FakeClock::at(at),
@@ -448,6 +450,7 @@ fn pressed_entry(store: &Failing, people: &str, pressed: &Pressed) -> herald_cor
         .unwrap();
     let missed = herald_flows::Missed::default();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         store,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,
@@ -561,6 +564,7 @@ body = "{{ event.body }}"
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let store = healthy();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),

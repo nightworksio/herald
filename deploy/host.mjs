@@ -20,7 +20,7 @@ export function configPath(env) {
 }
 
 export function envHost(env, offered) {
-  const { by, fetch, sql, kv, ai, secret = (name) => (typeof env[name] === "string" ? env[name] : undefined) } = offered;
+  const { by, fetch, sql, kv, ai, streams, secret = (name) => (typeof env[name] === "string" ? env[name] : undefined) } = offered;
   const host = {
     vars: Object.fromEntries(Object.entries(env).filter(([, value]) => typeof value === "string")),
     secret,
@@ -29,6 +29,7 @@ export function envHost(env, offered) {
   if (sql) host.sql = offering(by, "database", sql);
   if (kv) host.kv = offering(by, "store", kv);
   if (ai) host.ai = ai;
+  if (streams) host.streams = streams;
   return host;
 }
 
@@ -49,6 +50,41 @@ export function composeOnce(compose) {
         throw error;
       });
     return composing;
+  };
+}
+
+export function within(promise, timeout, what) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} took longer than ${timeout} ms`)), timeout);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+export function webStream(opened, upgrade, timeout) {
+  let socket = opened;
+  let reader = socket.readable.getReader();
+  let writer = socket.writable.getWriter();
+  let deadline = Date.now() + timeout;
+  return {
+    write(bytes) {
+      deadline = Date.now() + timeout;
+      return within(writer.write(bytes), timeout, "a write");
+    },
+    async read() {
+      const { value, done } = await within(reader.read(), Math.max(0, deadline - Date.now()), "a reply");
+      return done ? null : value;
+    },
+    async startTls() {
+      reader.releaseLock();
+      writer.releaseLock();
+      socket = await within(Promise.resolve(upgrade(socket)), timeout, "TLS");
+      reader = socket.readable.getReader();
+      writer = socket.writable.getWriter();
+    },
+    close() {
+      Promise.resolve(socket.close()).catch(() => undefined);
+    },
   };
 }
 

@@ -23,8 +23,8 @@ const TO: Ask = Ask::text(
 );
 
 /// An email destination's first ways in: Amazon SES, Mailgun, Gmail with a
-/// refresh token or a Workspace service account, Microsoft Graph, Postmark
-/// and Resend.
+/// refresh token or a Workspace service account, Microsoft Graph, Postmark,
+/// Resend, and an SMTP server signed in to with a password.
 pub(crate) const VARIANTS: &[Variant] = &[
     Variant {
         name: "ses",
@@ -214,6 +214,38 @@ pub(crate) const VARIANTS: &[Variant] = &[
                 "api_key",
                 "The secret that holds the Resend API key",
                 "RESEND_API_KEY",
+            ),
+            TO,
+        ],
+    },
+    Variant {
+        name: "smtp",
+        described: "An SMTP server, over TLS from the first byte on port 465, signed in to with a user name and password",
+        reads_back: false,
+        asks: &[
+            transport("smtp"),
+            Ask::text(
+                "from",
+                "The address each message is from, one the server lets the user send as",
+                "herald <releases@example.org>",
+                Lands::Destination,
+            ),
+            Ask::text(
+                "host",
+                "The SMTP server's host name",
+                "smtp.example.org",
+                Lands::Destination,
+            ),
+            Ask::text(
+                "username",
+                "The user name herald signs in as",
+                "releases@example.org",
+                Lands::Destination,
+            ),
+            Ask::secret(
+                "password",
+                "The secret that holds the password",
+                "SMTP_PASSWORD",
             ),
             TO,
         ],

@@ -106,8 +106,8 @@ pub trait StoreConfig: fmt::Debug + Send + Sync + Itself {
     ) -> Local<'s, Result<Opened<'o>, String>>;
 }
 
-/// What a host offers a store beyond `Http`, which a kind of store may need
-/// (ADR-0017).
+/// What a host offers beyond `Http`, which a kind of store or a destination
+/// may need (ADR-0017, ADR-0094).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Offer {
     /// Nothing beyond `Http`.
@@ -126,6 +126,9 @@ pub enum Offer {
     FastlyKv,
     /// The cache of the workflow run herald runs in.
     WorkflowCache,
+    /// Outbound TCP connections, upgraded to TLS in place or opened with
+    /// it, which a destination sending by SMTP needs.
+    Streams,
 }
 
 /// One kind of store: the options its table reads into, how the schema

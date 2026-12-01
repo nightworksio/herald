@@ -135,6 +135,7 @@ fn queued(paths: &[&str], (script, store): (&Script, &Failing), printed: Printed
     let (config, connected) = connected((paths, ""), script);
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store,
         clock: &clock,
@@ -160,6 +161,7 @@ fn told((paths, withheld): (&[&str], &str), answers: &[(String, u16, String)]) -
     let store = healthy();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &clock,

@@ -14,8 +14,8 @@ use herald_core::{
 };
 use herald_kinds::Signing;
 use herald_ports::{
-    Clock, Http, Ledger, Markers, MarkersError, Notes, Pins, Schedules, Secret, Signer, Store,
-    Subscriptions, Version, Written, marker,
+    Clock, Fenced, Http, Ledger, Markers, MarkersError, Notes, Pins, Schedules, Secret, Signer,
+    Store, Streams, Subscriptions, Version, Written, marker,
 };
 use jiff::{SignedDuration, Timestamp};
 
@@ -53,6 +53,8 @@ pub struct Ports<'a, S, C, G> {
     pub clock: &'a C,
     /// What computes each post's markers.
     pub signer: &'a G,
+    /// What opens the connections a destination names (ADR-0094).
+    pub streams: &'a dyn Streams,
     /// What the run may still spend before its host stops it.
     pub budget: Budget<'a>,
     /// The run its activity entries are kept as, where it keeps any.
@@ -323,6 +325,7 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
             .attempted(step.clone(), self.ports.clock.now());
         self.write(progress).await?;
         let heard = Heard::new(self.http);
+        let streams = Fenced::new(self.ports.streams, self.route.reached.streams_to());
         let sent = self
             .route
             .reached
@@ -331,6 +334,7 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
                 Signing {
                     signer: self.ports.signer,
                     now: self.ports.clock.now(),
+                    streams: &streams,
                 },
                 step,
                 announcement,

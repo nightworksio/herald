@@ -8,12 +8,14 @@ use herald_core::{
 };
 
 mod delivered;
+mod talking;
 mod wire;
 
 pub use delivered::{Sourced, Unmapped, delivered, preview_delivered, preview_delivered_group};
+pub use talking::{Conversation, Talking, UPGRADED};
 pub use wire::{
-    DRY_ID, FOLLOWED, Proof, Publisher, Recording, Served, UNENVELOPED, UNREACHED, Wire, enveloped,
-    wired,
+    DRY_ID, FOLLOWED, Proof, Publisher, Recording, Served, Stepped, UNENVELOPED, UNREACHED, Wire,
+    enveloped, wired,
 };
 
 /// One route's templates rendered against an event.

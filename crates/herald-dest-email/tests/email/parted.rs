@@ -50,6 +50,7 @@ fn sent_after(email: &Email, http: &ScriptedHttp, step: &Step, thread: Option<&s
         email,
         http,
         Signing {
+            streams: &herald_ports::Unstreamed,
             signer: &FakeSigner,
             now: now(),
         },
@@ -473,6 +474,7 @@ fn a_transport_error_on_a_first_part_is_said_as_it_is() {
         &email,
         &http,
         Signing {
+            streams: &herald_ports::Unstreamed,
             signer: &FakeSigner,
             now: now(),
         },

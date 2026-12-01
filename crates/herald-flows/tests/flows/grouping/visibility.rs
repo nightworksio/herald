@@ -27,6 +27,7 @@ fn a_private_member_never_enters_a_group_on_a_route_not_declared_private() {
         pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &FakeClock::at(at(0)),

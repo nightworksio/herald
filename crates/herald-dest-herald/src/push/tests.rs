@@ -327,6 +327,7 @@ fn a_reached_push_goes_to_the_peer_s_inbox_and_is_sent_nothing_step_by_step() {
     let http = ScriptedHttp::new(Vec::new());
     let signer = FakeSigner;
     let signing = herald_kinds::Signing {
+        streams: &herald_ports::Unstreamed,
         signer: &signer,
         now: jiff::Timestamp::UNIX_EPOCH,
     };

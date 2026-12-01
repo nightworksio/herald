@@ -138,6 +138,7 @@ fn queued(config: &Config, store: &Failing, answers: &[(String, u16, String)]) -
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store,
         clock: &clock,
@@ -223,6 +224,7 @@ fn read_with(config: &Config, forge: &Script, store: &Failing) -> Board {
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(forge.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store,
         clock: &clock,

@@ -1,4 +1,4 @@
-use herald_flows::{Cadence, Egress, Layer, Memory, ROUND_SECRET, Rounds, Tier};
+use herald_flows::{Cadence, Egress, Layer, Memory, ROUND_SECRET, Rounds, Smtp, Tier};
 use herald_kinds::Offer;
 use herald_models::Speaks;
 use std::num::NonZeroUsize;
@@ -66,6 +66,24 @@ const WORKER_AFTER: SignedDuration = SignedDuration::from_secs(30);
 /// How many backend requests Fastly Compute lets a request make:
 /// <https://docs.fastly.com/products/compute-resource-limits>.
 const FASTLY_REQUESTS: NonZeroUsize = NonZeroUsize::new(32).unwrap();
+
+/// The port 25 a provider blocks, as the page `source` says.
+const fn blocks(source: &'static str) -> Smtp {
+    Smtp::Blocks {
+        ports: &[25],
+        source,
+    }
+}
+
+/// Where Cloudflare says a Worker's sockets reach no port 25.
+const WORKER_PORTS: &str = "https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/";
+/// Where AWS says it restricts email sent on port 25.
+const LAMBDA_PORTS: &str =
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-resource-limits.html";
+/// Where Microsoft says Azure's platform services reach no port 25.
+const AZURE_PORTS: &str = "https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-network/troubleshoot-outbound-smtp-connectivity";
+/// Where Vercel says its functions reach no port 25.
+const VERCEL_PORTS: &str = "https://vercel.com/kb/guide/serverless-functions-and-smtp";
 
 /// The secret Vercel's cron sends, which herald takes as the round secret
 /// where that is unset.
@@ -177,18 +195,46 @@ impl Hosting {
         }
     }
 
-    /// What it offers a store beyond `Http`.
+    /// What it offers beyond `Http`.
     #[must_use]
     pub const fn offered(self) -> &'static [Offer] {
         match self {
-            Self::Actions => &[Offer::Sqlite, Offer::Postgres, Offer::WorkflowCache],
-            Self::Worker => &[Offer::D1, Offer::DurableObject],
-            Self::Deno => &[Offer::DenoKv],
-            Self::Vercel | Self::Netlify | Self::Lambda => &[Offer::Postgres],
-            Self::Azure | Self::Spin | Self::Server => &[Offer::Sqlite, Offer::Postgres],
+            Self::Actions => &[
+                Offer::Sqlite,
+                Offer::Postgres,
+                Offer::WorkflowCache,
+                Offer::Streams,
+            ],
+            Self::Worker => &[Offer::D1, Offer::DurableObject, Offer::Streams],
+            Self::Deno => &[Offer::DenoKv, Offer::Streams],
+            Self::Vercel | Self::Netlify | Self::Lambda => &[Offer::Postgres, Offer::Streams],
+            Self::Azure | Self::Server => &[Offer::Sqlite, Offer::Postgres, Offer::Streams],
+            Self::Spin => &[Offer::Sqlite, Offer::Postgres],
             Self::Wasi => &[],
             Self::Fastly => &[Offer::FastlyKv],
-            Self::Node => &[Offer::Sqlite, Offer::Postgres, Offer::DenoKv],
+            Self::Node => &[
+                Offer::Sqlite,
+                Offer::Postgres,
+                Offer::DenoKv,
+                Offer::Streams,
+            ],
+        }
+    }
+
+    /// Whether it sends email by SMTP, and the ports its provider says it
+    /// blocks, read 2026-11-27 (ADR-0094): Spin and Fastly document no
+    /// outbound TCP for what herald runs there, and a `wasi:http` world
+    /// imports no sockets.
+    #[must_use]
+    pub const fn smtp(self) -> Smtp {
+        match self {
+            Self::Worker => blocks(WORKER_PORTS),
+            Self::Lambda => blocks(LAMBDA_PORTS),
+            Self::Azure => blocks(AZURE_PORTS),
+            Self::Vercel => blocks(VERCEL_PORTS),
+            Self::Deno | Self::Netlify => Smtp::Undocumented,
+            Self::Actions | Self::Node | Self::Server => Smtp::Open,
+            Self::Wasi | Self::Spin | Self::Fastly => Smtp::Unoffered,
         }
     }
 
@@ -391,6 +437,7 @@ impl Hosting {
             round_secrets: self.round_secrets(),
             keyring: self.keyring(),
             steps: self.steps(),
+            smtp: self.smtp(),
         }
     }
 
@@ -418,6 +465,39 @@ mod tests {
 
     fn with(offered: &[&'static str]) -> Vec<&'static str> {
         offered.iter().copied().chain(HTTP).collect()
+    }
+
+    #[test]
+    fn a_host_sends_by_smtp_where_it_offers_streams_and_names_the_port_its_provider_blocks() {
+        for hosting in Hosting::ALL {
+            assert_eq!(
+                hosting.offers(Offer::Streams),
+                hosting.smtp() != Smtp::Unoffered,
+                "{}",
+                hosting.name()
+            );
+        }
+        let unoffered: Vec<&str> = Hosting::ALL
+            .into_iter()
+            .filter(|hosting| hosting.smtp() == Smtp::Unoffered)
+            .map(Hosting::name)
+            .collect();
+        assert_eq!(unoffered, ["wasi", "spin", "fastly"]);
+        for hosting in [
+            Hosting::Worker,
+            Hosting::Lambda,
+            Hosting::Azure,
+            Hosting::Vercel,
+        ] {
+            assert!(
+                matches!(hosting.smtp(), Smtp::Blocks { ports: [25], source } if source.starts_with("https://")),
+                "{}",
+                hosting.name()
+            );
+        }
+        assert_eq!(Hosting::Deno.smtp(), Smtp::Undocumented);
+        assert_eq!(Hosting::Netlify.smtp(), Smtp::Undocumented);
+        assert_eq!(Hosting::Server.layer().smtp, Smtp::Open);
     }
 
     #[test]
@@ -455,6 +535,7 @@ mod tests {
                     round_secrets: hosting.round_secrets(),
                     keyring: hosting.keyring(),
                     steps: hosting.steps(),
+                    smtp: hosting.smtp(),
                 }
             );
         }

@@ -1,5 +1,7 @@
 use herald_config::load;
-use herald_flows::{Egress, Findings, Gap, Here, Layer, Memory, Rounds, Tier, doctor, unserved};
+use herald_flows::{
+    Egress, Findings, Gap, Here, Layer, Memory, Rounds, Smtp, Tier, doctor, unserved,
+};
 
 use crate::harness::*;
 
@@ -16,6 +18,7 @@ fn layer(stores: &[&'static str]) -> Layer {
         round_secrets: &[],
         keyring: Memory::PerRequest,
         steps: false,
+        smtp: Smtp::Open,
     }
 }
 
@@ -801,4 +804,54 @@ fn doctor_says_what_each_destination_notes_of_itself() {
         )]
     );
     assert_eq!(noted(""), Vec::<String>::new());
+}
+
+const MAILED: &str = "[destinations.mail]\nkind = \"email\"\ntransport = \"smtp\"\nfrom = \"herald@example.org\"\nhost = \"smtp.example.org\"\nport = 25\nusername = \"herald\"\npassword = { secret = \"SMTP_PASSWORD\" }\n";
+
+/// What doctor finds of `config`'s destination `mail` on a layer whose
+/// SMTP is `smtp`.
+fn mailed(config: &herald_config::Config, smtp: Smtp) -> Findings {
+    let mut findings = doctored(
+        config,
+        &Layer {
+            smtp,
+            ..layer(&STORES)
+        },
+    );
+    findings
+        .gaps
+        .retain(|gap| gap.key.starts_with("destinations.mail"));
+    findings.notes.retain(|note| note.contains("by SMTP"));
+    findings
+}
+
+#[test]
+fn a_destination_sending_by_smtp_is_a_gap_where_its_layer_opens_no_connection_or_blocks_its_port() {
+    let mailing = config(MAILED);
+    let open = mailed(&mailing, Smtp::Open);
+    assert_eq!((open.gaps.len(), open.notes.len()), (0, 0));
+    let unoffered = mailed(&mailing, Smtp::Unoffered).gaps;
+    assert_eq!(keys(&unoffered), ["destinations.mail.transport"]);
+    assert_eq!(
+        unoffered[0].why,
+        "the actions layer opens no TCP connection; send through ses, mailgun, gmail, graph, postmark or resend, which every layer offers"
+    );
+    let blocks = Smtp::Blocks {
+        ports: &[25],
+        source: "https://example.org/ports",
+    };
+    let blocked = mailed(&mailing, blocks).gaps;
+    assert_eq!(keys(&blocked), ["destinations.mail.port"]);
+    assert_eq!(
+        blocked[0].why,
+        "the actions layer blocks port 25 (https://example.org/ports); send to the server's submission port, 465 or 587"
+    );
+    let submitted = config(&MAILED.replace("port = 25", "port = 587"));
+    assert_eq!(keys(&mailed(&submitted, blocks).gaps), [] as [&str; 0]);
+    assert_eq!(
+        mailed(&mailing, Smtp::Undocumented).notes,
+        [
+            "The destination mail sends by SMTP to port 25, and the provider of the actions layer documents no port rule, so whether it reaches that port is known only once it sends; herald doctor --online connects to it."
+        ]
+    );
 }

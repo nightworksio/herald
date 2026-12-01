@@ -266,15 +266,7 @@ fn a_bot_reaches_its_sign_in_and_service_hosts_alone_and_names_its_preview() {
     };
     assert!(reached.declines(&envelope));
     let replay = fixture(include_str!("../../fixtures/bot.reference.json"));
-    let probes = pollster::block_on(reached.probe(
-        &replay,
-        &Delivery::default(),
-        Probing {
-            signer: &herald_testing::FakeSigner,
-            recorded: Recorded::Kept,
-            now: Timestamp::UNIX_EPOCH,
-        },
-    ));
+    let probes = pollster::block_on(reached.probe(&replay, &Delivery::default(), probing()));
     assert_eq!(probes[0], Probe::Taken);
     assert!(matches!(&probes[1], Probe::Said(said) if said.contains("replyChains")));
     let unthreaded = fixture(include_str!("../../fixtures/bot.reference.json"));
@@ -282,37 +274,15 @@ fn a_bot_reaches_its_sign_in_and_service_hosts_alone_and_names_its_preview() {
         pollster::block_on(reached_unthreaded().probe(
             &unthreaded,
             &Delivery::default(),
-            Probing {
-                signer: &herald_testing::FakeSigner,
-                recorded: Recorded::Kept,
-                now: Timestamp::UNIX_EPOCH
-            }
+            probing()
         )),
         [Probe::Taken]
     );
     let refused = fixture(include_str!("../../fixtures/bot-signed-out.reference.json"));
-    let probes = pollster::block_on(reached.probe(
-        &refused,
-        &Delivery::default(),
-        Probing {
-            signer: &herald_testing::FakeSigner,
-            recorded: Recorded::Kept,
-            now: Timestamp::UNIX_EPOCH,
-        },
-    ));
+    let probes = pollster::block_on(reached.probe(&refused, &Delivery::default(), probing()));
     assert!(matches!(&probes[0], Probe::Credential(why) if why.contains("AADSTS7000215")));
     let unthreaded = reached_unthreaded();
-    let probe = || {
-        pollster::block_on(unthreaded.probe(
-            &refused,
-            &Delivery::default(),
-            Probing {
-                signer: &herald_testing::FakeSigner,
-                recorded: Recorded::Kept,
-                now: Timestamp::UNIX_EPOCH,
-            },
-        ))
-    };
+    let probe = || pollster::block_on(unthreaded.probe(&refused, &Delivery::default(), probing()));
     assert_eq!(
         probe(),
         [Probe::Credential(
@@ -329,11 +299,7 @@ fn a_bot_reaches_its_sign_in_and_service_hosts_alone_and_names_its_preview() {
     let unreached = pollster::block_on(unthreaded.probe(
         &Replay::of(Fixture::default()),
         &Delivery::default(),
-        Probing {
-            signer: &herald_testing::FakeSigner,
-            recorded: Recorded::Kept,
-            now: Timestamp::UNIX_EPOCH,
-        },
+        probing(),
     ));
     assert!(
         matches!(&unreached[..], [Probe::Credential(why)] if why.starts_with("Microsoft's sign-in service")),
@@ -717,12 +683,18 @@ fn a_bot_whose_tenant_names_nothing_asks_nobody_and_sends_nothing() {
     let probes = pollster::block_on(herald_kinds::Reached::new(Teams::bot(unnamed)).probe(
         &replay,
         &Delivery::default(),
-        Probing {
-            signer: &herald_testing::FakeSigner,
-            recorded: Recorded::Kept,
-            now: Timestamp::UNIX_EPOCH,
-        },
+        probing(),
     ));
     assert_eq!(probes, [Probe::Credential(said.to_owned())]);
     replay.finish().unwrap();
+}
+
+/// How each probe here asks: at the epoch, the records kept in a store.
+fn probing() -> Probing<'static> {
+    Probing {
+        streams: &herald_ports::Unstreamed,
+        signer: &herald_testing::FakeSigner,
+        recorded: Recorded::Kept,
+        now: Timestamp::UNIX_EPOCH,
+    }
 }

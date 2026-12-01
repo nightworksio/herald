@@ -6,6 +6,7 @@ mod herald;
 mod host;
 mod ports;
 mod sessions;
+mod streams;
 #[cfg(test)]
 mod tests;
 

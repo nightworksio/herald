@@ -321,6 +321,7 @@ fn run_read_on(
     let connected: Connected<Forge> = prepared.connect(|_| Ok::<_, ()>(forge.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store,
         clock: &clock,

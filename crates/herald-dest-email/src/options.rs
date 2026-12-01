@@ -29,6 +29,54 @@ pub enum Transport {
     /// Resend, by `POST /emails`, each request carrying its API key; Resend
     /// writes each message from its parts.
     Resend,
+    /// An SMTP server, in a session over TLS that signs in before it sends.
+    Smtp,
+}
+
+/// How a session with an SMTP server is secured.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+#[schemars(rename = "SmtpTls")]
+pub enum SmtpTls {
+    /// TLS from the connection's first byte, on port 465 where `port` is
+    /// unset (RFC 8314).
+    #[default]
+    Implicit,
+    /// Plain at first and upgraded by STARTTLS, on port 587 where `port`
+    /// is unset; a server that does not offer STARTTLS is refused, so
+    /// nothing is ever sent in the clear (RFC 3207).
+    Starttls,
+    /// Plain to the end, to a loopback host alone, such as a local test
+    /// server, on port 25 where `port` is unset.
+    None,
+}
+
+/// How herald signs in to an SMTP server (RFC 4954).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+#[schemars(rename = "SmtpAuth")]
+pub enum SmtpAuth {
+    /// `AUTH PLAIN` with `username` and `password`.
+    #[default]
+    Plain,
+    /// `AUTH LOGIN` with `username` and `password`.
+    Login,
+    /// `AUTH XOAUTH2` with a token `oauth` names the sign-in of.
+    Xoauth2,
+}
+
+/// Where the token herald signs in to an SMTP server with by XOAUTH2 comes
+/// from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+#[schemars(rename = "SmtpOauth")]
+pub enum SmtpOauth {
+    /// A Microsoft app's client credentials, as `tenant`, `client_id`,
+    /// `client_secret` and `cloud` name them, for Exchange Online.
+    Microsoft,
+    /// Google, with a refresh token or a Workspace service account, as on
+    /// Gmail.
+    Google,
 }
 
 /// What a transport that reads a message's recipients from its fields
@@ -72,8 +120,39 @@ pub enum GraphCloud {
 pub struct DestinationOptions {
     /// How each message leaves: `ses`, Amazon SES's API, `mailgun`,
     /// Mailgun's, `gmail`, Gmail's, `graph`, Microsoft Graph's,
-    /// `postmark`, Postmark's, or `resend`, Resend's.
+    /// `postmark`, Postmark's, `resend`, Resend's, or `smtp`, an SMTP
+    /// server.
     pub transport: Transport,
+    /// The SMTP server's host name, or its address.
+    pub host: Option<String>,
+    /// The SMTP server's port: 465 where `tls` is `implicit`, 587 where it
+    /// is `starttls`, and 25 where it is `none`, where unset.
+    pub port: Option<u16>,
+    /// How a session with the SMTP server is secured: `implicit` where
+    /// unset, TLS from the first byte; `starttls`, upgraded in place, which
+    /// a server that does not offer it is refused for; or `none`, to a
+    /// loopback host alone.
+    pub tls: Option<SmtpTls>,
+    /// How herald signs in to the SMTP server: `plain` where unset,
+    /// `login`, or `xoauth2`.
+    pub auth: Option<SmtpAuth>,
+    /// The user name herald signs in to the SMTP server as; with `xoauth2`
+    /// the mailbox the token sends from, the address of `from` where unset.
+    pub username: Option<String>,
+    /// The secret holding the password herald signs in to the SMTP server
+    /// with, by `plain` or `login`.
+    pub password: Option<SecretRef>,
+    /// Where the token herald signs in to the SMTP server with by
+    /// `xoauth2` comes from: `microsoft` or `google`.
+    pub oauth: Option<SmtpOauth>,
+    /// The resource a Microsoft app's token for SMTP is for, an https URL
+    /// of a host alone: `https://outlook.office365.com` where unset, in
+    /// Microsoft's public cloud; given for any other cloud, whose resource
+    /// Microsoft's page on SMTP sign-in does not name.
+    pub resource: Option<String>,
+    /// The name herald greets the SMTP server with in `EHLO`: the domain of
+    /// `from` where unset.
+    pub hello: Option<String>,
     /// Who each message is from, written `local@domain` or
     /// `Name <local@domain>`; its domain names each message's id.
     pub from: Mailbox,
@@ -128,18 +207,21 @@ pub struct DestinationOptions {
     /// The Postmark message stream each message is sent through, by its
     /// id; the server's default transactional stream where unset.
     pub message_stream: Option<String>,
-    /// The OAuth client's id: on Gmail the client a refresh token was
-    /// granted to, on Microsoft Graph the app registration's.
+    /// The OAuth client's id: on Gmail, and by SMTP with Google, the client
+    /// a refresh token was granted to; on Microsoft Graph, and by SMTP with
+    /// Microsoft, the app registration's.
     pub client_id: Option<String>,
-    /// The secret holding the OAuth client's secret: on Gmail where the
-    /// client has one, on Microsoft Graph the app registration's.
+    /// The secret holding the OAuth client's secret: on Gmail, and by SMTP
+    /// with Google, where the client has one; on Microsoft Graph, and by
+    /// SMTP with Microsoft, the app registration's.
     pub client_secret: Option<SecretRef>,
-    /// The secret holding a refresh token the sending Gmail user granted
-    /// the client, with the `gmail.send` scope.
+    /// The secret holding a refresh token the sending Google user granted
+    /// the client: with the `gmail.send` scope on Gmail, with
+    /// `https://mail.google.com/` by SMTP.
     pub refresh_token: Option<SecretRef>,
     /// The address of a Google Workspace service account that acts for
     /// the sending user by domain-wide delegation, in place of a refresh
-    /// token.
+    /// token, on Gmail or by SMTP with Google.
     pub service_account: Option<String>,
     /// The secret holding the service account's private key, the PEM its
     /// key file's `private_key` holds.
@@ -148,11 +230,12 @@ pub struct DestinationOptions {
     /// account acts for, on Microsoft Graph the user whose mailbox sends;
     /// the address of `from` where unset.
     pub user: Option<String>,
-    /// The Microsoft Entra tenant the app signs in under: its id or a
-    /// domain of it.
+    /// The Microsoft Entra tenant the app signs in under, on Microsoft
+    /// Graph or by SMTP with Microsoft: its id or a domain of it.
     pub tenant: Option<String>,
-    /// The Microsoft cloud the app is registered in: `public` where unset,
-    /// `gcc-high`, `dod` or `china`.
+    /// The Microsoft cloud the app is registered in, on Microsoft Graph or
+    /// by SMTP with Microsoft: `public` where unset, `gcc-high`, `dod` or
+    /// `china`.
     pub cloud: Option<GraphCloud>,
     /// The most bytes of a message herald sends through Microsoft Graph in
     /// one request: 3000000 where unset, at most 150000000, the largest

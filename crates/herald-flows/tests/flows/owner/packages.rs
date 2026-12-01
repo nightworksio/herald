@@ -586,6 +586,7 @@ fn an_image_a_repository_s_package_signal_and_a_ghcr_source_both_see_is_announce
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = herald_flows::Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -692,6 +693,7 @@ fn a_ghcr_image_announcing_as_an_unrelated_source_s_project_is_withheld() {
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = herald_flows::Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &clock,

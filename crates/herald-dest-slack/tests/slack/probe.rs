@@ -41,6 +41,7 @@ fn probed(slack: &Slack, http: &Replay, pinning: bool) -> Vec<Probe> {
         http,
         &delivery,
         Probing {
+            streams: &herald_ports::Unstreamed,
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,

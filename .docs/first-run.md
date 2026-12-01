@@ -385,6 +385,25 @@ takes at most 50 addresses in `to`
 sends at most 50 recipients a message. `herald doctor` says both
 differences of the destination.
 
+### `email-smtp`
+
+An SMTP server, as an address the user may send as, signed in to with a
+user name and the password the secret holds. herald connects to `host` with
+TLS from the first byte, on port 465 where `port` is unset (RFC 8314);
+`tls = "starttls"` connects on 587 and upgrades in place, refusing a server
+whose `EHLO` answer offers no `STARTTLS`, so nothing is sent in the clear
+(RFC 3207). `auth` is `plain` where unset, or `login`; `auth = "xoauth2"`
+with `oauth = "microsoft"` signs in as an app of Exchange Online
+(`tenant`, `client_id`, `client_secret`, the app granted `SMTP.SendAsApp`
+and its service principal the mailbox,
+<https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth>),
+or with `oauth = "google"` with a refresh token or a Workspace service
+account, as Gmail's way in takes them. The host herald runs on opens the
+connection: `herald doctor --layer` names those that open none and the
+ports their providers block, port 25 among them on Workers, Lambda, Azure
+and Vercel. `herald doctor --online` connects, signs in and quits before
+`MAIL FROM`, which sends nothing.
+
 On every transport, a step sending several messages, as `separately` and
 `blind_copies = "separate"` do, that fails after its first stops there and
 sends nothing more; its refusal names by place, such as `to[1]` or

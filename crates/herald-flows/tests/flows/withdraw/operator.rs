@@ -87,6 +87,7 @@ fn asked(
         pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Announces)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),
@@ -242,6 +243,7 @@ fn a_dry_run_over_a_ledger_it_cannot_read_stops() {
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
@@ -263,6 +265,7 @@ fn round(config: &Config, store: &Failing) -> Vec<herald_flows::Swept> {
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),

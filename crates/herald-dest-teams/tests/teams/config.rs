@@ -28,6 +28,7 @@ fn probed(held: &str) -> Vec<Probe> {
         &replay,
         &Delivery::default(),
         Probing {
+            streams: &herald_ports::Unstreamed,
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,

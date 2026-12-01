@@ -3,12 +3,14 @@ import { dirname, resolve as absolute } from "node:path";
 import { ROUNDS, answering, configPath, denoKv, envHost, headerPairs, rounds, said } from "../host.mjs";
 import { postgres, sqlite } from "../databases.mjs";
 import { composedFrom } from "../files.mjs";
+import { nodeStreams } from "../streams.mjs";
 import { guarded } from "../vetted.mjs";
 
 export function host(env = process.env, directory = process.cwd()) {
   return envHost(env, {
     by: "Node",
     fetch: guarded(),
+    streams: nodeStreams(),
     sql: {
       sqlite: (at) => sqlite(absolute(directory, at.file), at.busy),
       postgres,

@@ -12,7 +12,9 @@ use herald_flows::{
     poll, prepare, publish, queue, refusal, report, unplaced, work,
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
-use herald_ports::{Base, Clock as _, Heard, Kept, Keyring, Scrubber, Sockets, Store, Timer};
+use herald_ports::{
+    Base, Clock as _, Heard, Kept, Keyring, Scrubber, Sockets, Store, Streams, Timer,
+};
 use herald_records::{Memory, MemoryKeyring, RecordStore};
 use jiff::{SignedDuration, Timestamp};
 
@@ -41,6 +43,7 @@ pub struct Composed<'o, H: Host + 'o> {
     records: OpenedRecords<'o>,
     connected: Connected<Counted<H::Http>>,
     public: Capped<Counted<H::Http>>,
+    streams: Box<dyn Streams + Send>,
     made: Arc<AtomicUsize>,
     log: Log,
     traced: Heard,
@@ -199,6 +202,7 @@ where
             counted(host.connect(Base::Public, &outbound.public())?),
             config.server.fetches,
         );
+        let streams = host.streams(&outbound)?;
         let memory = MemoryKeyring::new(config.server.keys_most);
         let room = Room::new(config.server.jobs);
         Ok(Self {
@@ -207,6 +211,7 @@ where
             records,
             connected,
             public,
+            streams,
             made,
             log,
             traced,
@@ -254,6 +259,11 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     /// The host composed on.
     pub fn host(&self) -> &H {
         &self.host
+    }
+
+    /// What opens the connections its destinations name (ADR-0094).
+    pub fn streams(&self) -> &dyn Streams {
+        &*self.streams
     }
 
     /// The config composed.
@@ -593,6 +603,7 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
             store,
             clock: host.clock(),
             signer: host.signer(),
+            streams: &*composed.streams,
             budget: Budget {
                 until: self.started.until,
                 spare: work.spare,

@@ -157,6 +157,12 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
         vec![]
     }
 
+    /// The host and port it connects to, where it sends over a connection
+    /// of its own and so needs its host to offer `Streams` (ADR-0094).
+    fn streams_to(&self) -> Option<(&str, u16)> {
+        None
+    }
+
     /// What a route placed as `placed` can do through it, as it is reached
     /// and, where a bot could do more, as a bot: where `placed` are options
     /// of its kind.

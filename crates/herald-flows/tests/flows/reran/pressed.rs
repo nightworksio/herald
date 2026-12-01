@@ -193,6 +193,7 @@ fn answered_over<G: herald_ports::Signer>(
     let missed = herald_flows::Missed::default();
     let refusing = herald_flows::RefusalCounts::default();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: Some(herald_flows::Recorded {
             run: herald_core::RunKind::Server,
             missed: &missed,
@@ -686,6 +687,7 @@ fn buttons(config: &Config, event: &herald_core::Event) -> (Vec<String>, Offer) 
         pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),

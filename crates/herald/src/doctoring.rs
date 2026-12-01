@@ -302,6 +302,7 @@ async fn findings(
                     online(
                         composed.connected(),
                         (&RingSigner::default(), SystemClock.now()),
+                        composed.streams(),
                     )
                     .await,
                 );

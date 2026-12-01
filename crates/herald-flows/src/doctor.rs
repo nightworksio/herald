@@ -16,6 +16,7 @@ mod areas;
 mod codeowners;
 mod federation;
 mod layer;
+mod mailing;
 mod merging;
 mod online;
 mod peers;
@@ -30,7 +31,7 @@ pub use federation::{
     Federation, FeedShown, GrantShown, OwnKey, PeerShown, Pulls, PushShown, Reached, RunShown,
     Shown, SourceShown, federation,
 };
-pub use layer::{Cadence, Egress, Here, Layer, Memory, Rounds, Tier};
+pub use layer::{Cadence, Egress, Here, Layer, Memory, Rounds, Smtp, Tier};
 pub use merging::unsigned;
 pub use online::{kept_tokens, keys, online, secrets};
 pub use peers::{granted, handed_over, shared};
@@ -860,6 +861,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     }
     loosened(config, &mut findings.notes);
     stored(config, layer, &mut findings);
+    mailing::mailed(config, layer, &mut findings);
     tasks::ran(config, layer, &mut findings.gaps);
     moving(config, &mut findings.notes);
     fitted(config, &mut findings.notes);

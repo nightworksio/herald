@@ -3,9 +3,8 @@ use herald_core::{
     Links, Markup, Measure, MentionStyle, Pins, Profile, Sent, Step, Symbols, Threads, Waits,
     safe_url, web_url,
 };
-use herald_kinds::{Probe, Signing};
-use herald_ports::{Base, DynHttp, DynSigner, HttpError, Response};
-use jiff::Timestamp;
+use herald_kinds::{Probe, Probing, Signing};
+use herald_ports::{Base, DynHttp, HttpError, Response};
 
 use crate::address::Mailbox;
 use crate::copies::{Copying, Mailing};
@@ -18,6 +17,7 @@ use crate::parts::Parts;
 use crate::postmark::{self, Postmark};
 use crate::resend::{self, Resend};
 use crate::ses::{self, Ses};
+use crate::smtp::Smtp;
 
 /// Email, as herald names it.
 pub(crate) const EMAIL: &str = "Email";
@@ -115,6 +115,14 @@ pub enum Carrier {
     Postmark(Postmark),
     /// Resend, which writes the message from its parts.
     Resend(Resend),
+    /// An SMTP server.
+    Smtp(Box<Smtp>),
+}
+
+impl From<Smtp> for Carrier {
+    fn from(smtp: Smtp) -> Self {
+        Self::Smtp(Box::new(smtp))
+    }
 }
 
 impl From<Postmark> for Carrier {
@@ -164,6 +172,17 @@ impl Carrier {
             Self::Graph(graph) => Base::Among(graph.bases()),
             Self::Postmark(postmark) => Base::At(postmark.url()),
             Self::Resend(resend) => Base::At(resend.url()),
+            Self::Smtp(smtp) => Base::Among(smtp.bases()),
+        }
+    }
+
+    /// The host and port its connections reach, where it sends over its
+    /// own.
+    #[must_use]
+    pub fn streams_to(&self) -> Option<(&str, u16)> {
+        match self {
+            Self::Smtp(smtp) => Some(smtp.to()),
+            _ => None,
         }
     }
 
@@ -177,22 +196,26 @@ impl Carrier {
             Self::Graph(_) => Transport::Graph,
             Self::Postmark(_) => Transport::Postmark,
             Self::Resend(_) => Transport::Resend,
+            Self::Smtp(_) => Transport::Smtp,
         }
     }
 
-    /// Sends `written` to `recipients` as `signing` says, or its `parts`
-    /// where its provider writes the message, once for the key `key`
-    /// where it takes one, and reads the answer.
+    /// Sends `written` to the recipients of `mailing` as `signing` says,
+    /// or its `parts` where its provider writes the message, once for the
+    /// key `key` where it takes one, and reads the answer.
     async fn send(
         &self,
         http: &dyn DynHttp,
-        (written, parts, recipients, key): (&Written, &Parts, &Recipients, &str),
+        (written, parts, mailing, key): (&Written, &Parts, &Mailing, &str),
         signing: Signing<'_>,
         waits: Waits,
     ) -> Result<Sent, HttpError> {
         let now = signing.now;
         match self {
-            Self::Ses(ses) => ses.send(http, (written, recipients), now, waits).await,
+            Self::Ses(ses) => {
+                ses.send(http, (written, &mailing.recipients), now, waits)
+                    .await
+            }
             Self::Mailgun(mailgun) => mailgun.send(http, written, waits).await,
             Self::Gmail(gmail) => {
                 gmail
@@ -202,6 +225,15 @@ impl Carrier {
             Self::Graph(graph) => graph.send(http, written, now, waits).await,
             Self::Postmark(postmark) => postmark.send(http, parts, waits).await,
             Self::Resend(resend) => resend.send(http, (parts, key), waits).await,
+            Self::Smtp(smtp) => {
+                smtp.send(
+                    (http, signing.streams),
+                    (written, &mailing.reaches),
+                    (signing.signer, now),
+                    waits,
+                )
+                .await
+            }
         }
     }
 
@@ -211,9 +243,10 @@ impl Carrier {
     pub(crate) async fn probe(
         &self,
         http: &dyn DynHttp,
-        (signer, now): (&dyn DynSigner, Timestamp),
+        probing: Probing<'_>,
         domain: &str,
     ) -> Vec<Probe> {
+        let (signer, now) = (probing.signer, probing.now);
         match self {
             Self::Ses(ses) => ses.probe(http, now).await,
             Self::Mailgun(mailgun) => mailgun.probe(http).await,
@@ -221,6 +254,7 @@ impl Carrier {
             Self::Graph(graph) => vec![graph.probe(http).await],
             Self::Postmark(postmark) => postmark.probe(http).await,
             Self::Resend(resend) => resend.probe(http, domain).await,
+            Self::Smtp(smtp) => vec![smtp.probe((http, probing.streams), (signer, now)).await],
         }
     }
 
@@ -233,6 +267,7 @@ impl Carrier {
             Self::Graph(_) => graph::declines(answer),
             Self::Postmark(_) => postmark::declines(answer),
             Self::Resend(_) => resend::declines(answer),
+            Self::Smtp(_) => false,
         }
     }
 }
@@ -303,17 +338,11 @@ impl Email {
         &self.carrier
     }
 
-    /// What its provider says, asked at `now` and signed through `signer`
-    /// where it signs, of itself and of the domain messages are sent from,
-    /// sending nothing.
-    pub(crate) async fn probe(
-        &self,
-        http: &dyn DynHttp,
-        signer: &dyn DynSigner,
-        now: Timestamp,
-    ) -> Vec<Probe> {
+    /// What its provider says, asked as `probing` says, of itself and of
+    /// the domain messages are sent from, sending nothing.
+    pub(crate) async fn probe(&self, http: &dyn DynHttp, probing: Probing<'_>) -> Vec<Probe> {
         self.carrier
-            .probe(http, (signer, now), self.addressing.from.address().domain())
+            .probe(http, probing, self.addressing.from.address().domain())
             .await
     }
 
@@ -377,12 +406,7 @@ impl Email {
             let key = format!("{marker}.{part}.{at}");
             let sent = self
                 .carrier
-                .send(
-                    http,
-                    (message, parts, &mailing.recipients, &key),
-                    signing,
-                    self.waits,
-                )
+                .send(http, (message, parts, mailing, &key), signing, self.waits)
                 .await;
             let why = match sent {
                 Ok(Sent::Landed(facts)) => {

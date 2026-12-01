@@ -9,19 +9,22 @@ use herald_core::{
 };
 use herald_ports::{
     Base, Boxed, DynHttp, DynMarkers, DynSigner, HttpError, MarkedThread, Markers, MarkersError,
-    Response,
+    Response, Streams,
 };
 use jiff::Timestamp;
 
 use crate::{Fed, Federates, Itself, Pushed};
 
-/// What a step is signed with, where its destination signs its requests.
+/// What a step is signed with, where its destination signs its requests,
+/// and the connections it may open, where it sends over its own.
 #[derive(Clone, Copy)]
 pub struct Signing<'a> {
     /// The signer.
     pub signer: &'a dyn DynSigner,
     /// The time the signature names.
     pub now: Timestamp,
+    /// What opens the connections its destination names (ADR-0094).
+    pub streams: &'a dyn Streams,
 }
 
 /// A press's step, told in one line (ADR-0108).
@@ -48,6 +51,12 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
     /// What its `Http` may reach: the base URL of everything it sends, or
     /// any public address (ADR-0007).
     fn base(&self) -> Base<'_>;
+
+    /// The host and port its `Streams` may connect to, where it sends over
+    /// a connection of its own (ADR-0094).
+    fn streams_to(&self) -> Option<(&str, u16)> {
+        None
+    }
 
     /// Sends `step` of `announcement` through `http`, signed as `signing`
     /// says where the destination signs its requests, and reads the answer.
@@ -201,6 +210,8 @@ pub struct Probing<'a> {
     pub now: Timestamp,
     /// The signer.
     pub signer: &'a dyn DynSigner,
+    /// What opens the connections its destination names (ADR-0094).
+    pub streams: &'a dyn Streams,
 }
 
 /// What a platform answers when asked whether it serves a route

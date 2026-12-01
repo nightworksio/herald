@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
 import { mkdtemp, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { connect } from "node:net";
+import { connect, createServer as tcpServer } from "node:net";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { delimiter, join } from "node:path";
@@ -21,9 +21,11 @@ import {
   publicAddress,
   rounds,
   upTo,
+  webStream,
 } from "../host.mjs";
 import { beside } from "../files.mjs";
 import { serve } from "../node/server.mjs";
+import { nodeStreams } from "../streams.mjs";
 import { guarded, vetted } from "../vetted.mjs";
 
 before(async () => {
@@ -348,4 +350,98 @@ test("a Node header given more than once is one pair per value", () => {
     ["set-cookie", "b=2"],
     ["content-length", "2"],
   ]);
+});
+
+function tcpListening(handler) {
+  return new Promise((resolve) => {
+    const server = tcpServer(handler);
+    server.listen(0, "127.0.0.1", () => resolve(server));
+  });
+}
+
+test("a TCP stream on Node carries bytes both ways and reads null once the other side closes", async () => {
+  const server = await tcpListening((socket) => {
+    socket.write("220 hello\r\n");
+    socket.once("data", (heard) => socket.end(`250 ${heard}`));
+  });
+  const stream = await nodeStreams().open("127.0.0.1", server.address().port, "plain", 2_000);
+  assert.equal(new TextDecoder().decode(await stream.read()), "220 hello\r\n");
+  await stream.write(new TextEncoder().encode("EHLO example.org"));
+  assert.equal(new TextDecoder().decode(await stream.read()), "250 EHLO example.org");
+  assert.equal(await stream.read(), null);
+  stream.close();
+  server.close();
+});
+
+test("a TCP stream on Node refuses an upgrade the server does not answer with TLS, and a silent server after its bound", async () => {
+  const server = await tcpListening((socket) => socket.once("data", () => socket.end("not tls\r\n")));
+  const stream = await nodeStreams().open("127.0.0.1", server.address().port, "starttls", 2_000);
+  await assert.rejects(stream.startTls());
+  stream.close();
+  const silent = await tcpListening(() => {});
+  const waiting = await nodeStreams().open("127.0.0.1", silent.address().port, "plain", 50);
+  await assert.rejects(waiting.read(), /silent for 50 ms|a reply took longer than 50 ms/);
+  server.close();
+  silent.close();
+});
+
+function socketOf(chunks) {
+  const written = [];
+  const socket = {
+    readable: new ReadableStream({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+        controller.close();
+      },
+    }),
+    writable: new WritableStream({ write: (chunk) => written.push(new TextDecoder().decode(chunk)) }),
+    closed: false,
+    close() {
+      socket.closed = true;
+    },
+  };
+  return { socket, written };
+}
+
+test("a web stream reads and writes through its socket, and through the one its upgrade gives after it", async () => {
+  const plain = socketOf(["220 plain\r\n"]);
+  const secured = socketOf(["250 secured\r\n"]);
+  const stream = webStream(plain.socket, (upgraded) => (upgraded === plain.socket ? secured.socket : null), 1_000);
+  assert.equal(new TextDecoder().decode(await stream.read()), "220 plain\r\n");
+  await stream.write(new TextEncoder().encode("STARTTLS\r\n"));
+  await stream.startTls();
+  await stream.write(new TextEncoder().encode("EHLO example.org\r\n"));
+  assert.equal(new TextDecoder().decode(await stream.read()), "250 secured\r\n");
+  assert.equal(await stream.read(), null);
+  assert.deepEqual([plain.written, secured.written], [["STARTTLS\r\n"], ["EHLO example.org\r\n"]]);
+  stream.close();
+  assert.equal(secured.socket.closed, true);
+  const hanging = webStream({ readable: new ReadableStream(), writable: new WritableStream(), close() {} }, () => null, 20);
+  await assert.rejects(hanging.read(), /a reply took longer than 20 ms/);
+});
+
+test("a TCP stream on Node refuses an upgrade where the server sent more before TLS began, and a reply trickled past its bound", async () => {
+  const injecting = await tcpListening((socket) =>
+    socket.once("data", () => {
+      socket.write("220 ready\r\n");
+      setTimeout(() => socket.write("250 injected\r\n"), 20);
+    }),
+  );
+  const stream = await nodeStreams().open("127.0.0.1", injecting.address().port, "starttls", 2_000);
+  await stream.write(new TextEncoder().encode("STARTTLS\r\n"));
+  await stream.read();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await assert.rejects(stream.startTls(), /sent more before TLS began/);
+  stream.close();
+  const trickling = await tcpListening((socket) => {
+    const drip = setInterval(() => socket.write("2"), 10);
+    socket.on("close", () => clearInterval(drip));
+  });
+  const slow = await nodeStreams().open("127.0.0.1", trickling.address().port, "plain", 100);
+  await assert.rejects(async () => {
+    for (;;) await slow.read();
+  }, /a reply took longer than/);
+  slow.close();
+  injecting.close();
+  trickling.close();
 });

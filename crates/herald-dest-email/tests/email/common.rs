@@ -120,6 +120,7 @@ pub fn sent(email: &Email, http: &ScriptedHttp, step: &Step) -> Sent {
         email,
         http,
         Signing {
+            streams: &herald_ports::Unstreamed,
             signer: &FakeSigner,
             now: now(),
         },
@@ -137,6 +138,7 @@ pub fn probed(email: &Email, answers: Vec<Response>) -> (Vec<Probe>, Vec<Request
         &http,
         &Delivery::default(),
         Probing {
+            streams: &herald_ports::Unstreamed,
             signer: &FakeSigner,
             recorded: Recorded::Kept,
             now: now(),

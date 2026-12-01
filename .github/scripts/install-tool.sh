@@ -102,9 +102,9 @@ case "$tool" in
     member="gitleaks"
     ;;
   cosign)
-    version="3.1.4"
+    version="3.1.5"
     url="https://github.com/sigstore/cosign/releases/download/v${version}/cosign-linux-amd64"
-    sha256="424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa"
+    sha256="912502def4baf810eaf36b210a4f51e1da214f9f6d664e2a9a2154cfc67ee0d6"
     member=""
     ;;
   syft)

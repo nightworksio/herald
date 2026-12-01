@@ -265,7 +265,7 @@ fn a_table_whose_address_is_not_one_herald_writes_is_refused_without_repeating_i
     }
     assert!(
         serde_json::from_value::<DestinationOptions>(
-            json!({ "transport": "smtp", "from": "a@example.org" })
+            json!({ "transport": "sendmail", "from": "a@example.org" })
         )
         .is_err()
     );

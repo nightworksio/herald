@@ -779,7 +779,7 @@ fn preview_json_holds_what_each_route_renders_against_its_text_and_its_requests(
     );
     assert_eq!(
         discord["steps"][3],
-        serde_json::json!({ "step": "unpin", "requests": [] })
+        serde_json::json!({ "step": "unpin", "requests": [], "sessions": [] })
     );
     assert_eq!(
         all[1]["steps"][0]["requests"][0]["url"],

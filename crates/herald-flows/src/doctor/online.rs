@@ -6,7 +6,9 @@ use herald_config::Config;
 use herald_core::{Listed, SourceName};
 use herald_keys::ed25519_of;
 use herald_kinds::{Expand, Expanded, Polling, Probe, Probing, Standing, Unlisted};
-use herald_ports::{Algorithm, DynHttp, Http, SecretError, Secrets, Signer, Tokens};
+use herald_ports::{
+    Algorithm, DynHttp, Fenced, Http, SecretError, Secrets, Signer, Streams, Tokens,
+};
 use jiff::Timestamp;
 
 use super::{Findings, Gap, Here, gap, unnamed_gap};
@@ -84,10 +86,12 @@ pub async fn secrets<S: Secrets>(config: &Config, secrets: &S, here: &Here) -> F
 }
 
 /// What each route's platform says of it, asked through the `Http`
-/// `connected` gives the route, with nothing posted (ADR-0002).
+/// `connected` gives the route and the connections `streams` opens to what
+/// it names, with nothing posted (ADR-0002, ADR-0094).
 pub async fn online<H: Http, G: Signer>(
     connected: &Connected<H>,
     (signer, now): (&G, Timestamp),
+    streams: &dyn Streams,
 ) -> Findings {
     let mut findings = Findings::default();
     let mut refused = BTreeSet::new();
@@ -96,6 +100,7 @@ pub async fn online<H: Http, G: Signer>(
         let destination = route.config.route.destination.as_str();
         let id = route.config.route.id.as_str();
         let delivery = &route.config.route.delivery;
+        let fenced = Fenced::new(streams, route.reached.streams_to());
         for probe in route
             .reached
             .probe(
@@ -105,6 +110,7 @@ pub async fn online<H: Http, G: Signer>(
                     recorded: connected.recorded,
                     now,
                     signer,
+                    streams: &fenced,
                 },
             )
             .await

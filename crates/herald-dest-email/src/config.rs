@@ -20,6 +20,7 @@ use crate::postmark::{
 };
 use crate::resend::{RESEND, RESEND_BYTES, RESEND_NOTE, RESEND_RECIPIENTS, RESEND_URL, Resend};
 use crate::ses::{Credentials, SES, SES_BYTES, SES_RECIPIENTS, Ses, regional};
+use crate::smtp::{MAIL_SCOPE, SMTP_BYTES, SMTP_PROVIDER, SMTPUTF8};
 
 /// The kind of an email destination, as the config spells it.
 pub const KIND: &str = "email";
@@ -41,7 +42,7 @@ const SECRET_ACCESS_KEY: &str = "AWS_SECRET_ACCESS_KEY";
 const STREAM_MOST: usize = 256;
 
 /// The longest domain name (RFC 1035 §2.3.4: 255 bytes on the wire).
-const DOMAIN_MOST: usize = 253;
+pub(crate) const DOMAIN_MOST: usize = 253;
 
 /// The transports each key that is not every transport's belongs to.
 const SES_ONLY: &[Transport] = &[Transport::Ses];
@@ -50,9 +51,12 @@ const POSTMARK_ONLY: &[Transport] = &[Transport::Postmark];
 const KEYED: &[Transport] = &[Transport::Mailgun, Transport::Resend];
 const ENDPOINTED: &[Transport] = &[Transport::Ses, Transport::Postmark, Transport::Resend];
 const REGIONED: &[Transport] = &[Transport::Ses, Transport::Mailgun];
-const GMAIL_ONLY: &[Transport] = &[Transport::Gmail];
 const GRAPH_ONLY: &[Transport] = &[Transport::Graph];
 const SIGNED_IN: &[Transport] = &[Transport::Gmail, Transport::Graph];
+const OAUTH: &[Transport] = &[Transport::Gmail, Transport::Graph, Transport::Smtp];
+const GOOGLE: &[Transport] = &[Transport::Gmail, Transport::Smtp];
+const MICROSOFT: &[Transport] = &[Transport::Graph, Transport::Smtp];
+pub(crate) const SMTP_ONLY: &[Transport] = &[Transport::Smtp];
 
 /// Where Mailgun says it sends to and from addresses beyond ASCII: its
 /// "Outgoing Messages (HTTP API)" among them.
@@ -83,6 +87,7 @@ impl Transport {
             Self::Graph => GRAPH,
             Self::Postmark => POSTMARK,
             Self::Resend => RESEND,
+            Self::Smtp => SMTP_PROVIDER,
         }
     }
 
@@ -106,6 +111,7 @@ impl Transport {
     pub fn utf8(self) -> Result<&'static str, String> {
         match self {
             Self::Mailgun => Ok(MAILGUN_UTF8),
+            Self::Smtp => Ok(SMTPUTF8),
             Self::Ses => Err(format!(
                 "{SES} takes addresses of ASCII alone ({SES_ASCII})"
             )),
@@ -128,6 +134,7 @@ impl Transport {
             Self::Graph => GRAPH_BYTES,
             Self::Postmark => POSTMARK_BYTES,
             Self::Resend => RESEND_BYTES,
+            Self::Smtp => SMTP_BYTES,
         }
     }
 
@@ -139,7 +146,7 @@ impl Transport {
             Self::Ses => Some(SES_RECIPIENTS),
             Self::Postmark => Some(POSTMARK_RECIPIENTS),
             Self::Resend => Some(RESEND_RECIPIENTS),
-            Self::Mailgun | Self::Gmail | Self::Graph => None,
+            Self::Mailgun | Self::Gmail | Self::Graph | Self::Smtp => None,
         }
     }
 }
@@ -160,13 +167,16 @@ impl DestinationOptions {
         }
     }
 
-    /// The base URL its transport sends each message to.
+    /// The base URL its transport sends each message to, or signs in at
+    /// where it sends by SMTP with a token; none where it sends by SMTP
+    /// with a password.
     ///
     /// # Errors
     ///
     /// The key that is not written as it must be, and why.
     pub fn url(&self) -> Result<String, (&'static str, String)> {
         match self.transport {
+            Transport::Smtp => Ok(self.smtp_base().unwrap_or_default()),
             Transport::Ses => self.ses_url(),
             Transport::Gmail => Ok(crate::gmail::ORIGIN.to_owned()),
             Transport::Graph => Ok(self.cloud().graph().to_owned()),
@@ -288,20 +298,25 @@ impl DestinationOptions {
                 POSTMARK_ONLY,
             ),
             ("require_tls", self.require_tls.is_some(), MAILGUN_ONLY),
-            ("client_id", self.client_id.is_some(), SIGNED_IN),
-            ("client_secret", self.client_secret.is_some(), SIGNED_IN),
+            ("client_id", self.client_id.is_some(), OAUTH),
+            ("client_secret", self.client_secret.is_some(), OAUTH),
             ("user", self.user.is_some(), SIGNED_IN),
             ("blind_copies", self.blind_copies.is_some(), SIGNED_IN),
-            ("refresh_token", self.refresh_token.is_some(), GMAIL_ONLY),
-            (
-                "service_account",
-                self.service_account.is_some(),
-                GMAIL_ONLY,
-            ),
-            ("private_key", self.private_key.is_some(), GMAIL_ONLY),
-            ("tenant", self.tenant.is_some(), GRAPH_ONLY),
-            ("cloud", self.cloud.is_some(), GRAPH_ONLY),
+            ("refresh_token", self.refresh_token.is_some(), GOOGLE),
+            ("service_account", self.service_account.is_some(), GOOGLE),
+            ("private_key", self.private_key.is_some(), GOOGLE),
+            ("tenant", self.tenant.is_some(), MICROSOFT),
+            ("cloud", self.cloud.is_some(), MICROSOFT),
             ("request_bytes", self.request_bytes.is_some(), GRAPH_ONLY),
+            ("host", self.host.is_some(), SMTP_ONLY),
+            ("port", self.port.is_some(), SMTP_ONLY),
+            ("tls", self.tls.is_some(), SMTP_ONLY),
+            ("auth", self.auth.is_some(), SMTP_ONLY),
+            ("username", self.username.is_some(), SMTP_ONLY),
+            ("password", self.password.is_some(), SMTP_ONLY),
+            ("oauth", self.oauth.is_some(), SMTP_ONLY),
+            ("resource", self.resource.is_some(), SMTP_ONLY),
+            ("hello", self.hello.is_some(), SMTP_ONLY),
         ]
         .into_iter()
         .filter(|(_, given, owners)| *given && !owners.contains(&self.transport))
@@ -347,6 +362,7 @@ impl DestinationOptions {
             Transport::Graph => faults.extend(self.graph_faults()),
             Transport::Postmark => faults.extend(self.postmark_faults()),
             Transport::Resend => faults.extend(self.resend_faults()),
+            Transport::Smtp => faults.extend(self.smtp_faults()),
         }
         faults.extend(self.utf8_faults());
         faults
@@ -397,9 +413,15 @@ impl DestinationOptions {
     }
 
     /// Each key Gmail needs that it leaves out or does not write as it
-    /// must be, and why: a refresh token with its client, or a service
-    /// account with its key, never both.
+    /// must be, and why.
     fn gmail_faults(&self) -> Vec<Fault> {
+        self.google_faults(GMAIL)
+    }
+
+    /// Each key signing in to Google for `provider` needs that it leaves
+    /// out or does not write as it must be, and why: a refresh token with
+    /// its client, or a service account with its key, never both.
+    pub(crate) fn google_faults(&self, provider: &str) -> Vec<Fault> {
         let refreshing = self.refresh_token.is_some();
         let delegating = self.service_account.is_some() || self.private_key.is_some();
         let mut faults = Vec::new();
@@ -407,13 +429,13 @@ impl DestinationOptions {
             (true, true) => faults.push(Fault::at(
                 "refresh_token",
                 format!(
-                    "{GMAIL} signs in with a refresh token or a service account, not both; drop one"
+                    "{provider} signs in with a refresh token or a service account, not both; drop one"
                 ),
             )),
             (false, false) => faults.push(Fault::at(
                 "refresh_token",
                 format!(
-                    "{GMAIL} signs in with a refresh token or a Workspace service account; give \
+                    "{provider} signs in with a refresh token or a Workspace service account; give \
                      refresh_token with client_id, or service_account with private_key"
                 ),
             )),
@@ -471,6 +493,25 @@ impl DestinationOptions {
     /// Each key Microsoft Graph needs that it leaves out or does not write
     /// as it must be, and why.
     fn graph_faults(&self) -> Vec<Fault> {
+        let mut faults = self.app_faults();
+        faults.extend(self.user_fault());
+        if let Some(most) = self.request_bytes
+            && !(FEWEST_BYTES..=GRAPH_MOST).contains(&most)
+        {
+            faults.push(Fault::at(
+                "request_bytes",
+                format!(
+                    "Exchange Online takes messages of at most {GRAPH_MOST} bytes, and a message \
+                     needs at least {FEWEST_BYTES}; give a bound between them"
+                ),
+            ));
+        }
+        faults
+    }
+
+    /// Each key a Microsoft app signing in needs that it leaves out or does
+    /// not write as it must be, and why.
+    pub(crate) fn app_faults(&self) -> Vec<Fault> {
         let mut faults = Vec::new();
         match self.tenant.as_deref() {
             None => faults.push(Fault::at(
@@ -497,18 +538,6 @@ impl DestinationOptions {
                 "client_secret",
                 "an app signs in with its client secret; give the secret holding it, such as \
                  { secret = \"GRAPH_CLIENT_SECRET\" }",
-            ));
-        }
-        faults.extend(self.user_fault());
-        if let Some(most) = self.request_bytes
-            && !(FEWEST_BYTES..=GRAPH_MOST).contains(&most)
-        {
-            faults.push(Fault::at(
-                "request_bytes",
-                format!(
-                    "Exchange Online takes messages of at most {GRAPH_MOST} bytes, and a message \
-                     needs at least {FEWEST_BYTES}; give a bound between them"
-                ),
             ));
         }
         faults
@@ -653,6 +682,7 @@ impl DestinationConfig for DestinationOptions {
             Transport::Gmail => self.refresh_token.as_ref(),
             Transport::Graph => self.client_secret.as_ref(),
             Transport::Postmark => self.server_token.as_ref(),
+            Transport::Smtp => self.smtp_credential(),
         }
     }
 
@@ -666,6 +696,7 @@ impl DestinationConfig for DestinationOptions {
             .chain(&self.client_secret)
             .chain(&self.refresh_token)
             .chain(&self.private_key)
+            .chain(&self.password)
             .collect()
     }
 
@@ -677,9 +708,12 @@ impl DestinationConfig for DestinationOptions {
                 .chain(&self.session_token)
                 .collect(),
             Transport::Gmail => self.client_secret.iter().collect(),
-            Transport::Mailgun | Transport::Graph | Transport::Postmark | Transport::Resend => {
-                Vec::new()
-            }
+            Transport::Smtp if self.refresh_token.is_some() => self.client_secret.iter().collect(),
+            Transport::Mailgun
+            | Transport::Graph
+            | Transport::Postmark
+            | Transport::Resend
+            | Transport::Smtp => Vec::new(),
         }
     }
 
@@ -694,9 +728,14 @@ impl DestinationConfig for DestinationOptions {
             Transport::Resend => notes.push(format!("{RESEND_NOTE}.")),
             _ => {}
         }
-        if self.transport == Transport::Gmail && self.service_account.is_some() {
-            notes.push(format!("{DELEGATED_NOTE} {SEND_SCOPE} alone."));
+        if self.service_account.is_some() {
+            match self.transport {
+                Transport::Gmail => notes.push(format!("{DELEGATED_NOTE} {SEND_SCOPE} alone.")),
+                Transport::Smtp => notes.push(format!("{DELEGATED_NOTE} {MAIL_SCOPE} alone.")),
+                _ => {}
+            }
         }
+        notes.extend(self.smtp_note());
         notes
     }
 
@@ -718,6 +757,10 @@ impl DestinationConfig for DestinationOptions {
             .ok()
             .filter(|route| route.recipients().is_ok())
             .map(Placed::new)
+    }
+
+    fn streams_to(&self) -> Option<(&str, u16)> {
+        self.smtp_to()
     }
 
     fn reach(&self, placed: &Placed, base: &str, secret: Secret) -> Option<Reached> {
@@ -763,6 +806,7 @@ impl DestinationConfig for DestinationOptions {
                 .streaming(self.message_stream.clone())
                 .into(),
             Transport::Resend => Resend::new(&self.url().ok()?, secret).into(),
+            Transport::Smtp => self.smtp(secret, read.next())?.into(),
             Transport::Graph => Graph::new(
                 Registered {
                     cloud: self.cloud(),
@@ -830,7 +874,7 @@ pub enum EmailKind {}
 
 impl DestinationKind for EmailKind {
     const NAME: &str = KIND;
-    const DESCRIPTION: &str = "Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microsoft Graph, Postmark or Resend.";
+    const DESCRIPTION: &str = "Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microsoft Graph, Postmark, Resend or an SMTP server.";
     const LABEL: &str = EMAIL;
     const ROUTE: &str = "EmailRoute";
     const ROUTE_DESCRIPTION: &str = "A route to an email destination: whom its messages go to.";
@@ -897,7 +941,7 @@ fn set_name(set: &str) -> bool {
 
 /// Whether `base` is an https URL of a host, with a path at most: no
 /// credentials, query or fragment.
-fn base_url(base: &str) -> bool {
+pub(crate) fn base_url(base: &str) -> bool {
     Url::parse(base).is_ok_and(|url| {
         url.scheme() == "https"
             && url.host_str().is_some()

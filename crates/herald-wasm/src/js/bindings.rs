@@ -59,6 +59,23 @@ export interface HeraldSockets {
   open(url: string): Promise<HeraldSocket>;
 }
 
+/** One TCP connection herald opens to send email by SMTP. */
+export interface HeraldStream {
+  /** Writes `bytes`. */
+  write(bytes: Uint8Array): Promise<void>;
+  /** The bytes received next, or null where the other side closed the connection. */
+  read(): Promise<Uint8Array | null>;
+  /** Upgrades the connection to TLS in place, the certificate verified against the host it was opened to. */
+  startTls(): Promise<void>;
+  /** Closes the connection. */
+  close(): void;
+}
+
+/** What opens the TCP connections herald sends email by SMTP over: to `host` at `port`, with TLS from the first byte where `tls` is "tls", plain to be upgraded where it is "starttls", and plain where it is "plain"; each read and write rejected after `timeout` milliseconds. */
+export interface HeraldStreams {
+  open(host: string, port: number, tls: "tls" | "starttls" | "plain", timeout: number): Promise<HeraldStream>;
+}
+
 /** A model a host runs beside herald, such as a Worker's Workers AI binding. */
 export interface HeraldAi {
   /** What `model` answers `inputs`. */
@@ -79,6 +96,8 @@ export interface HeraldHost {
   kv?(at: KvAt): Promise<HeraldKv>;
   /** The models the binding `binding` runs; throws where the host has no such binding. */
   ai?(binding: string): HeraldAi;
+  /** The TCP connections it opens, where it opens any. */
+  streams?: HeraldStreams;
 }
 "#;
 
@@ -106,6 +125,37 @@ extern "C" {
 
     #[wasm_bindgen(method, catch)]
     pub(crate) fn ai(this: &HostObject, binding: &str) -> Result<AiObject, JsValue>;
+
+    #[wasm_bindgen(method, getter)]
+    pub(crate) fn streams(this: &HostObject) -> JsValue;
+
+    #[wasm_bindgen(typescript_type = "HeraldStreams")]
+    #[derive(Clone)]
+    pub(crate) type StreamsObject;
+
+    #[wasm_bindgen(method, catch)]
+    pub(crate) fn open(
+        this: &StreamsObject,
+        host: &str,
+        port: u16,
+        tls: &str,
+        timeout: f64,
+    ) -> Result<Promise, JsValue>;
+
+    #[derive(Clone)]
+    pub(crate) type StreamObject;
+
+    #[wasm_bindgen(method, catch)]
+    pub(crate) fn write(this: &StreamObject, bytes: &Uint8Array) -> Result<Promise, JsValue>;
+
+    #[wasm_bindgen(method, catch)]
+    pub(crate) fn read(this: &StreamObject) -> Result<Promise, JsValue>;
+
+    #[wasm_bindgen(method, catch, js_name = startTls)]
+    pub(crate) fn start_tls(this: &StreamObject) -> Result<Promise, JsValue>;
+
+    #[wasm_bindgen(method, catch)]
+    pub(crate) fn close(this: &StreamObject) -> Result<JsValue, JsValue>;
 
     #[derive(Clone)]
     pub(crate) type AiObject;

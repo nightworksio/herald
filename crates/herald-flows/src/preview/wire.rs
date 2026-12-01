@@ -15,6 +15,7 @@ use herald_peers::jcs::canonical;
 use herald_ports::{CryptoError, Http, HttpError, Request, Response, Secret, Signer};
 
 use crate::announce::{PRIVATE, UNSHARED};
+use crate::preview::talking::{Conversation, Talking};
 
 /// The id a run that sends nothing reads from every answer: of the post,
 /// its thread and each message a step made.
@@ -86,11 +87,23 @@ impl Signer for Unsigning {
     }
 }
 
+/// One step a route's first post takes: the requests it sends, and the
+/// sessions it holds over connections of its own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stepped {
+    /// The step.
+    pub step: Step,
+    /// Each request it sends, in order.
+    pub requests: Vec<Request>,
+    /// Each session it holds, in order (ADR-0094).
+    pub conversations: Vec<Conversation>,
+}
+
 /// What a route's first post sends.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Wire {
-    /// Each step it takes, in order, with each request the step sends.
-    Sent(Vec<(Step, Vec<Request>)>),
+    /// Each step it takes, in order.
+    Sent(Vec<Stepped>),
     /// The document herald publishes in place of a post: served by one of
     /// its actors or feeds, or pushed to a peer.
     Served(Served),
@@ -180,6 +193,7 @@ pub async fn wired(
     let delivery = &route.route.delivery;
     let parts = u32::try_from(announcement.messages()).unwrap_or(u32::MAX);
     let recording = Recording::default();
+    let talking = Talking::default();
     let landed = Facts {
         message: Some(DRY_ID.to_owned()),
         thread: Some(DRY_ID.to_owned()),
@@ -191,6 +205,7 @@ pub async fn wired(
         let signing = Signing {
             signer: &Unsigning,
             now: announcement.occurred,
+            streams: &talking,
         };
         if step != Step::Unpin || delivery.pin != Some(Pinning::Store) {
             drop(
@@ -200,7 +215,11 @@ pub async fn wired(
             );
         }
         entry = entry.landed(step.clone(), landed.clone());
-        sent.push((step, recording.taken()));
+        sent.push(Stepped {
+            step,
+            requests: recording.taken(),
+            conversations: talking.taken(),
+        });
     }
     Wire::Sent(sent)
 }

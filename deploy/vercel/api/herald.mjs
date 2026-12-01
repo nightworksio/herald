@@ -2,6 +2,7 @@ import { waitUntil } from "@vercel/functions";
 import { answered, composeOnce, configPath, envHost } from "../../host.mjs";
 import { postgres } from "../../databases.mjs";
 import { composedFrom } from "../../files.mjs";
+import { nodeStreams } from "../../streams.mjs";
 import { guarded } from "../../vetted.mjs";
 
 const ROUND_PATH = "/herald/round/";
@@ -11,6 +12,7 @@ function host(env) {
     by: "this function",
     secret: (name) => (name === "HERALD_ROUND_SECRET" ? env[name] || env.CRON_SECRET : env[name]),
     fetch: guarded(),
+    streams: nodeStreams(),
     sql: { postgres },
   });
 }
