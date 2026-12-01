@@ -2,12 +2,12 @@
 """The SBOMs of herald's release files (ADR-0101).
 
 Usage:
-  sbom.py cyclonedx <wasm>
-                     prints a CycloneDX JSON of the dependency list that
-                     `cargo auditable` embedded in a wasm module or component
-  sbom.py check <sbom> <root>
-                     refuses an SPDX or CycloneDX JSON that does not list
-                     the crate <root> and at least one other package
+  sbom.py cyclonedx  prints a CycloneDX JSON of the dependency list that
+                     `cargo auditable` embedded in the wasm module or
+                     component WASM names
+  sbom.py check      refuses the SPDX or CycloneDX JSON SBOM names where it
+                     does not list the crate CRATE and at least one other
+                     package
 
 syft reads the audit data of ELF, PE and Mach-O binaries but not of wasm, so
 the wasm module and the components take their CycloneDX from here and their
@@ -154,21 +154,24 @@ def inside(path: str) -> str:
 
 
 def main(argv: list[str]) -> int:
+    command = argv[1] if len(argv) == 2 else ""
     try:
-        if len(argv) == 3 and argv[1] == "cyclonedx":
-            with open(inside(argv[2]), "rb") as file:
+        if command == "cyclonedx":
+            path = inside(os.environ["WASM"])
+            with open(path, "rb") as file:
                 wasm = file.read()
-            document = cyclonedx(audit(wasm), hashlib.sha256(wasm).hexdigest(), os.path.basename(argv[2]))
+            document = cyclonedx(audit(wasm), hashlib.sha256(wasm).hexdigest(), os.path.basename(path))
             json.dump(document, sys.stdout, indent=2)
             sys.stdout.write("\n")
             return 0
-        if len(argv) == 4 and argv[1] == "check":
-            with open(inside(argv[2]), encoding="utf-8") as file:
-                count = check(json.load(file), argv[3])
-            print(f"{argv[2]} lists {count} packages.")
+        if command == "check":
+            path = inside(os.environ["SBOM"])
+            with open(path, encoding="utf-8") as file:
+                count = check(json.load(file), os.environ["CRATE"])
+            print(f"{os.path.basename(path)} lists {count} packages.")
             return 0
     except Refused as refused:
-        print(f"::error::{argv[2]}: {refused}", file=sys.stderr)
+        print(f"::error::sbom.py {command}: {refused}", file=sys.stderr)
         return 2
     print(__doc__, file=sys.stderr)
     return 2

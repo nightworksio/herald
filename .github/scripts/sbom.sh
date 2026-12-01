@@ -28,10 +28,10 @@ mkdir -p "${SBOMS}"
 spdx="${SBOMS}/${STEM}.spdx.json"
 cdx="${SBOMS}/${STEM}.cdx.json"
 if [[ "${subject}" == *.wasm ]]; then
-  python3 "${here}/sbom.py" cyclonedx "${subject}" > "${cdx}"
+  WASM="${subject}" python3 "${here}/sbom.py" cyclonedx > "${cdx}"
   syft convert "${cdx}" --output "spdx-json=${spdx}"
 else
   syft scan "file:${subject}" --output "spdx-json=${spdx}" --output "cyclonedx-json=${cdx}"
 fi
-python3 "${here}/sbom.py" check "${spdx}" "${CRATE}"
-python3 "${here}/sbom.py" check "${cdx}" "${CRATE}"
+SBOM="${spdx}" python3 "${here}/sbom.py" check
+SBOM="${cdx}" python3 "${here}/sbom.py" check
