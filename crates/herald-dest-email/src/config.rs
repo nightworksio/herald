@@ -15,6 +15,10 @@ use crate::graph::{GRAPH, GRAPH_BYTES, GRAPH_MOST, Graph, Registered};
 use crate::mailgun::{MAILGUN, MAILGUN_BYTES, Mailgun, hosted, regions};
 use crate::message::{MOST_BYTES, Recipients};
 use crate::options::{BlindCopies, DestinationOptions, GraphCloud, RouteOptions, Transport};
+use crate::postmark::{
+    POSTMARK, POSTMARK_BYTES, POSTMARK_NOTE, POSTMARK_RECIPIENTS, POSTMARK_URL, Postmark,
+};
+use crate::resend::{RESEND, RESEND_BYTES, RESEND_NOTE, RESEND_RECIPIENTS, RESEND_URL, Resend};
 use crate::ses::{Credentials, SES, SES_BYTES, SES_RECIPIENTS, Ses, regional};
 
 /// The kind of an email destination, as the config spells it.
@@ -33,12 +37,18 @@ const SET_NAME: usize = 64;
 const ACCESS_KEY_ID: &str = "AWS_ACCESS_KEY_ID";
 const SECRET_ACCESS_KEY: &str = "AWS_SECRET_ACCESS_KEY";
 
+/// The longest message stream id herald writes.
+const STREAM_MOST: usize = 256;
+
 /// The longest domain name (RFC 1035 §2.3.4: 255 bytes on the wire).
 const DOMAIN_MOST: usize = 253;
 
 /// The transports each key that is not every transport's belongs to.
 const SES_ONLY: &[Transport] = &[Transport::Ses];
 const MAILGUN_ONLY: &[Transport] = &[Transport::Mailgun];
+const POSTMARK_ONLY: &[Transport] = &[Transport::Postmark];
+const KEYED: &[Transport] = &[Transport::Mailgun, Transport::Resend];
+const ENDPOINTED: &[Transport] = &[Transport::Ses, Transport::Postmark, Transport::Resend];
 const REGIONED: &[Transport] = &[Transport::Ses, Transport::Mailgun];
 const GMAIL_ONLY: &[Transport] = &[Transport::Gmail];
 const GRAPH_ONLY: &[Transport] = &[Transport::Graph];
@@ -71,6 +81,8 @@ impl Transport {
             Self::Mailgun => MAILGUN,
             Self::Gmail => GMAIL,
             Self::Graph => GRAPH,
+            Self::Postmark => POSTMARK,
+            Self::Resend => RESEND,
         }
     }
 
@@ -97,7 +109,7 @@ impl Transport {
             Self::Ses => Err(format!(
                 "{SES} takes addresses of ASCII alone ({SES_ASCII})"
             )),
-            Self::Gmail | Self::Graph => Err(format!(
+            Self::Gmail | Self::Graph | Self::Postmark | Self::Resend => Err(format!(
                 "{}'s documentation of the API herald sends through states no support for \
                  addresses beyond ASCII",
                 self.provider()
@@ -114,6 +126,8 @@ impl Transport {
             Self::Mailgun => MAILGUN_BYTES,
             Self::Gmail => GMAIL_BYTES,
             Self::Graph => GRAPH_BYTES,
+            Self::Postmark => POSTMARK_BYTES,
+            Self::Resend => RESEND_BYTES,
         }
     }
 
@@ -123,6 +137,8 @@ impl Transport {
     pub const fn most_recipients(self) -> Option<usize> {
         match self {
             Self::Ses => Some(SES_RECIPIENTS),
+            Self::Postmark => Some(POSTMARK_RECIPIENTS),
+            Self::Resend => Some(RESEND_RECIPIENTS),
             Self::Mailgun | Self::Gmail | Self::Graph => None,
         }
     }
@@ -154,6 +170,8 @@ impl DestinationOptions {
             Transport::Ses => self.ses_url(),
             Transport::Gmail => Ok(crate::gmail::ORIGIN.to_owned()),
             Transport::Graph => Ok(self.cloud().graph().to_owned()),
+            Transport::Postmark => self.endpointed(POSTMARK_URL),
+            Transport::Resend => self.endpointed(RESEND_URL),
             Transport::Mailgun => {
                 let region = self.region.as_deref().ok_or((
                     "region",
@@ -166,6 +184,19 @@ impl DestinationOptions {
                     .map(str::to_owned)
                     .map_err(|why| ("region", why))
             }
+        }
+    }
+
+    /// The base URL its provider is reached at: `endpoint`, where given,
+    /// else `default`.
+    fn endpointed(&self, default: &str) -> Result<String, (&'static str, String)> {
+        match &self.endpoint {
+            None => Ok(default.to_owned()),
+            Some(endpoint) if base_url(endpoint) => Ok(endpoint.clone()),
+            Some(_) => Err((
+                "endpoint",
+                format!("it is not an https URL of a host alone; give one, such as \"{default}\""),
+            )),
         }
     }
 
@@ -235,7 +266,7 @@ impl DestinationOptions {
             ("region", self.region.is_some(), REGIONED),
             ("fips", self.fips.is_some(), SES_ONLY),
             ("dual_stack", self.dual_stack.is_some(), SES_ONLY),
-            ("endpoint", self.endpoint.is_some(), SES_ONLY),
+            ("endpoint", self.endpoint.is_some(), ENDPOINTED),
             ("access_key_id", self.access_key_id.is_some(), SES_ONLY),
             (
                 "secret_access_key",
@@ -249,7 +280,13 @@ impl DestinationOptions {
                 SES_ONLY,
             ),
             ("domain", self.domain.is_some(), MAILGUN_ONLY),
-            ("api_key", self.api_key.is_some(), MAILGUN_ONLY),
+            ("api_key", self.api_key.is_some(), KEYED),
+            ("server_token", self.server_token.is_some(), POSTMARK_ONLY),
+            (
+                "message_stream",
+                self.message_stream.is_some(),
+                POSTMARK_ONLY,
+            ),
             ("require_tls", self.require_tls.is_some(), MAILGUN_ONLY),
             ("client_id", self.client_id.is_some(), SIGNED_IN),
             ("client_secret", self.client_secret.is_some(), SIGNED_IN),
@@ -278,12 +315,15 @@ impl DestinationOptions {
             .foreign()
             .map(|(key, owners)| {
                 let owners: Vec<&str> = owners.iter().map(|owner| owner.provider()).collect();
+                let owners = match owners.split_last() {
+                    Some((last, rest)) if !rest.is_empty() => {
+                        format!("{} and {last}", rest.join(", "))
+                    }
+                    _ => owners.concat(),
+                };
                 Fault::at(
                     key,
-                    format!(
-                        "{provider} takes no {key}, a key of {} alone; drop it",
-                        owners.join(" and ")
-                    ),
+                    format!("{provider} takes no {key}, a key of {owners} alone; drop it"),
                 )
             })
             .collect();
@@ -305,6 +345,8 @@ impl DestinationOptions {
             Transport::Mailgun => faults.extend(self.mailgun_faults()),
             Transport::Gmail => faults.extend(self.gmail_faults()),
             Transport::Graph => faults.extend(self.graph_faults()),
+            Transport::Postmark => faults.extend(self.postmark_faults()),
+            Transport::Resend => faults.extend(self.resend_faults()),
         }
         faults.extend(self.utf8_faults());
         faults
@@ -495,6 +537,44 @@ impl DestinationOptions {
             })
     }
 
+    /// Each key Postmark needs that it leaves out or does not write as it
+    /// must be, and why.
+    fn postmark_faults(&self) -> Vec<Fault> {
+        let mut faults = Vec::new();
+        if self.server_token.is_none() {
+            faults.push(Fault::at(
+                "server_token",
+                format!(
+                    "{POSTMARK} takes each message with a server token; give the secret holding \
+                     it, such as {{ secret = \"POSTMARK_SERVER_TOKEN\" }}"
+                ),
+            ));
+        }
+        if let Some(stream) = &self.message_stream
+            && !stream_id(stream)
+        {
+            faults.push(Fault::at(
+                "message_stream",
+                "it is not a message stream's id; give one, such as \"outbound\"",
+            ));
+        }
+        faults
+    }
+
+    /// Each key Resend needs that it leaves out, and why.
+    fn resend_faults(&self) -> Vec<Fault> {
+        if self.api_key.is_some() {
+            return Vec::new();
+        }
+        vec![Fault::at(
+            "api_key",
+            format!(
+                "{RESEND} takes each message with an API key; give the secret holding it, such \
+                 as {{ secret = \"RESEND_API_KEY\" }}"
+            ),
+        )]
+    }
+
     /// Each key Mailgun needs that it leaves out or does not write as it
     /// must be, and why.
     fn mailgun_faults(&self) -> Vec<Fault> {
@@ -568,10 +648,11 @@ impl DestinationConfig for DestinationOptions {
     fn credential(&self) -> Option<&SecretRef> {
         match self.transport {
             Transport::Ses => self.secret_access_key.as_ref(),
-            Transport::Mailgun => self.api_key.as_ref(),
+            Transport::Mailgun | Transport::Resend => self.api_key.as_ref(),
             Transport::Gmail if self.service_account.is_some() => self.private_key.as_ref(),
             Transport::Gmail => self.refresh_token.as_ref(),
             Transport::Graph => self.client_secret.as_ref(),
+            Transport::Postmark => self.server_token.as_ref(),
         }
     }
 
@@ -581,6 +662,7 @@ impl DestinationConfig for DestinationOptions {
             .chain(&self.secret_access_key)
             .chain(&self.session_token)
             .chain(&self.api_key)
+            .chain(&self.server_token)
             .chain(&self.client_secret)
             .chain(&self.refresh_token)
             .chain(&self.private_key)
@@ -595,7 +677,9 @@ impl DestinationConfig for DestinationOptions {
                 .chain(&self.session_token)
                 .collect(),
             Transport::Gmail => self.client_secret.iter().collect(),
-            Transport::Mailgun | Transport::Graph => Vec::new(),
+            Transport::Mailgun | Transport::Graph | Transport::Postmark | Transport::Resend => {
+                Vec::new()
+            }
         }
     }
 
@@ -604,8 +688,11 @@ impl DestinationConfig for DestinationOptions {
         if self.transport.fields_alone() && self.blind_copies == Some(BlindCopies::Header) {
             notes.push(format!("{HEADER_NOTE}."));
         }
-        if self.transport == Transport::Graph {
-            notes.push(format!("{GRAPH_NOTE}."));
+        match self.transport {
+            Transport::Graph => notes.push(format!("{GRAPH_NOTE}.")),
+            Transport::Postmark => notes.push(format!("{POSTMARK_NOTE}.")),
+            Transport::Resend => notes.push(format!("{RESEND_NOTE}.")),
+            _ => {}
         }
         if self.transport == Transport::Gmail && self.service_account.is_some() {
             notes.push(format!("{DELEGATED_NOTE} {SEND_SCOPE} alone."));
@@ -672,6 +759,10 @@ impl DestinationConfig for DestinationOptions {
                 },
             })
             .into(),
+            Transport::Postmark => Postmark::new(&self.url().ok()?, secret)
+                .streaming(self.message_stream.clone())
+                .into(),
+            Transport::Resend => Resend::new(&self.url().ok()?, secret).into(),
             Transport::Graph => Graph::new(
                 Registered {
                     cloud: self.cloud(),
@@ -739,7 +830,7 @@ pub enum EmailKind {}
 
 impl DestinationKind for EmailKind {
     const NAME: &str = KIND;
-    const DESCRIPTION: &str = "Email, one message per announcement, through Amazon SES, Mailgun, Gmail or Microsoft Graph.";
+    const DESCRIPTION: &str = "Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microsoft Graph, Postmark or Resend.";
     const LABEL: &str = EMAIL;
     const ROUTE: &str = "EmailRoute";
     const ROUTE_DESCRIPTION: &str = "A route to an email destination: whom its messages go to.";
@@ -815,4 +906,11 @@ fn base_url(base: &str) -> bool {
             && url.query().is_none()
             && url.fragment().is_none()
     })
+}
+
+/// Whether `id` may be a Postmark message stream's id, whose characters
+/// Postmark's documentation does not state: printable ASCII with no space,
+/// at most [`STREAM_MOST`] bytes.
+fn stream_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= STREAM_MOST && id.bytes().all(|byte| byte.is_ascii_graphic())
 }

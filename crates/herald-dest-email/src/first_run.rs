@@ -3,7 +3,8 @@
 use herald_kinds::{Answer, Ask, Lands, Variant};
 
 /// An email destination's first ways in: Amazon SES, Mailgun, Gmail with a
-/// refresh token or a Workspace service account, and Microsoft Graph.
+/// refresh token or a Workspace service account, Microsoft Graph, Postmark
+/// and Resend.
 pub(crate) const VARIANTS: &[Variant] = &[
     Variant {
         name: "ses",
@@ -203,6 +204,68 @@ pub(crate) const VARIANTS: &[Variant] = &[
                 "client_secret",
                 "The secret that holds the app's client secret",
                 "GRAPH_CLIENT_SECRET",
+            ),
+            Ask::text(
+                "to",
+                "The address each message goes to",
+                "team@example.org",
+                Lands::Route,
+            ),
+        ],
+    },
+    Variant {
+        name: "postmark",
+        described: "Postmark, with a server token of a server whose sender signature or domain is confirmed",
+        reads_back: false,
+        asks: &[
+            Ask {
+                key: "transport",
+                asked: "How each message leaves",
+                example: "postmark",
+                answer: Answer::Fixed { value: "postmark" },
+                lands: Lands::Destination,
+            },
+            Ask::text(
+                "from",
+                "The address each message is from, of a sender signature or domain Postmark confirmed",
+                "herald <releases@example.org>",
+                Lands::Destination,
+            ),
+            Ask::secret(
+                "server_token",
+                "The secret that holds the Postmark server token",
+                "POSTMARK_SERVER_TOKEN",
+            ),
+            Ask::text(
+                "to",
+                "The address each message goes to",
+                "team@example.org",
+                Lands::Route,
+            ),
+        ],
+    },
+    Variant {
+        name: "resend",
+        described: "Resend, with an API key of sending access for a domain it verified",
+        reads_back: false,
+        asks: &[
+            Ask {
+                key: "transport",
+                asked: "How each message leaves",
+                example: "resend",
+                answer: Answer::Fixed { value: "resend" },
+                lands: Lands::Destination,
+            },
+            Ask::text(
+                "from",
+                "The address each message is from, of a domain Resend verified",
+                "herald <releases@example.org>",
+                Lands::Destination,
+            ),
+            Ask::secret(
+                "api_key",
+                "The secret that holds the Resend API key",
+                "RESEND_API_KEY",
             ),
             Ask::text(
                 "to",

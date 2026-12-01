@@ -1,10 +1,21 @@
 use std::future::ready;
 
-use herald_core::{Announcement, Chore, Declined, Delivery, Entry, Profile, Sent, Step};
+use herald_core::{Announcement, Chore, Declined, Delivery, Entry, Profile, Sent, State, Step};
 use herald_kinds::{Audience, Probe, Probing, Reach, Signing, UnreadPosts};
 use herald_ports::{Base, Boxed, DynHttp, DynMarkers, HttpError, Response};
 
 use crate::email::{EMAIL, Email, UNCHECKED};
+
+/// The thread the post of `entry` landed in, where it names one.
+fn threaded(entry: &Entry) -> Option<&str> {
+    entry
+        .records
+        .iter()
+        .find_map(|record| match (&record.step, &record.state) {
+            (Step::Post, State::Landed { facts }) => facts.thread.as_deref(),
+            _ => None,
+        })
+}
 
 /// Why herald reads back no message it mailed.
 const UNREAD: &str = "a message mailed cannot be read back";
@@ -25,9 +36,16 @@ impl Reach for Email {
         step: &'a Step,
         announcement: &'a Announcement,
         _: &'a Delivery,
-        _: &'a Entry,
+        entry: &'a Entry,
     ) -> Boxed<'a, Result<Sent, HttpError>> {
-        Box::pin(Self::send(self, http, step, announcement, signing))
+        Box::pin(Self::send(
+            self,
+            http,
+            step,
+            announcement,
+            signing,
+            threaded(entry),
+        ))
     }
 
     fn housekeep<'a>(

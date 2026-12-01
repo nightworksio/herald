@@ -1,6 +1,6 @@
 [package]
 name = "herald-dest-email"
-description = "herald's email destination: each announcement written as one RFC 5322 message and sent through Amazon SES, Mailgun, Gmail or Microsoft Graph"
+description = "herald's email destination: each announcement written as one RFC 5322 message and sent through Amazon SES, Mailgun, Gmail or Microsoft Graph, or as its parts through Postmark or Resend"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -498,20 +498,25 @@ fn a_mailgun_table_refuses_what_mailgun_cannot_take_by_its_key() {
             "Mailgun takes messages of at most 25000000 bytes, and a message needs at least 4096; give a bound between them"
         )]
     );
-    for (key, value) in [
-        ("fips", json!(false)),
-        ("dual_stack", json!(true)),
-        ("endpoint", json!("https://api.mailgun.net")),
-        ("access_key_id", json!({ "secret": "A" })),
-        ("secret_access_key", json!({ "secret": "B" })),
-        ("session_token", json!({ "secret": "C" })),
-        ("configuration_set", json!("a b")),
+    let ses = "Amazon SES";
+    for (key, value, owners) in [
+        ("fips", json!(false), ses),
+        ("dual_stack", json!(true), ses),
+        (
+            "endpoint",
+            json!("https://api.mailgun.net"),
+            "Amazon SES, Postmark and Resend",
+        ),
+        ("access_key_id", json!({ "secret": "A" }), ses),
+        ("secret_access_key", json!({ "secret": "B" }), ses),
+        ("session_token", json!({ "secret": "C" }), ses),
+        ("configuration_set", json!("a b"), ses),
     ] {
         assert_eq!(
             mailgun_faults(&json!({ key: value })),
             [Fault::at(
                 key,
-                format!("Mailgun takes no {key}, a key of Amazon SES alone; drop it")
+                format!("Mailgun takes no {key}, a key of {owners} alone; drop it")
             )],
             "{key}"
         );
@@ -536,16 +541,24 @@ fn a_mailgun_table_refuses_what_mailgun_cannot_take_by_its_key() {
             ),
         ]
     );
-    for (key, value) in [
-        ("domain", json!("mg.example.org")),
-        ("api_key", json!({ "secret": "MAILGUN_API_KEY" })),
-        ("require_tls", json!(false)),
+}
+
+#[test]
+fn an_email_table_refuses_each_key_of_mailgun_or_resend_on_amazon_ses_by_its_name() {
+    for (key, value, owners) in [
+        ("domain", json!("mg.example.org"), "Mailgun"),
+        (
+            "api_key",
+            json!({ "secret": "MAILGUN_API_KEY" }),
+            "Mailgun and Resend",
+        ),
+        ("require_tls", json!(false), "Mailgun"),
     ] {
         assert_eq!(
             faults(&json!({ key: value })),
             [Fault::at(
                 key,
-                format!("Amazon SES takes no {key}, a key of Mailgun alone; drop it")
+                format!("Amazon SES takes no {key}, a key of {owners} alone; drop it")
             )],
             "{key}"
         );

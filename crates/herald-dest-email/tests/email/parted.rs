@@ -1,0 +1,499 @@
+//! Email through Postmark and Resend, which take a message's parts: each
+//! part's request as each takes it, to its own host alone, each answer read
+//! back into what the ledger records, Resend's Message-ID read back for a
+//! later part to reply to, and what the doctor's probe asks and makes of it.
+
+use herald_core::{Delivery, Entry, Facts, Record, Sent, State, Step};
+use herald_dest_email::{Email, POSTMARK_URL, Parts, Postmark, RESEND_URL, Resend, parental};
+use herald_kinds::{Probe, Reach, Signing};
+use herald_ports::{Base, HttpError, Method, Request, Secret};
+use herald_testing::{FakeSigner, ScriptedHttp};
+use serde_json::{Value, json};
+
+use crate::common::{announced, answer, body, email_through, header, json, now, probed, sent};
+
+fn postmark() -> Postmark {
+    Postmark::new(
+        POSTMARK_URL,
+        Secret::new("POSTMARK_SERVER_TOKEN", "p".repeat(36)),
+    )
+}
+
+fn resend() -> Resend {
+    Resend::new(RESEND_URL, Secret::new("RESEND_API_KEY", "r".repeat(36)))
+}
+
+fn sent_after(email: &Email, http: &ScriptedHttp, step: &Step, thread: Option<&str>) -> Sent {
+    let announcement = announced();
+    let mut entry = Entry::new(announcement.key);
+    entry.records.push(Record {
+        step: Step::Chunk(1),
+        state: State::Landed {
+            facts: Facts {
+                message: Some("e-0".to_owned()),
+                thread: Some("<other@example.org>".to_owned()),
+                permalink: None,
+            },
+        },
+    });
+    entry.records.push(Record {
+        step: Step::Post,
+        state: State::Landed {
+            facts: Facts {
+                message: Some("e-1".to_owned()),
+                thread: thread.map(str::to_owned),
+                permalink: None,
+            },
+        },
+    });
+    pollster::block_on(Reach::send(
+        email,
+        http,
+        Signing {
+            signer: &FakeSigner,
+            now: now(),
+        },
+        step,
+        &announcement,
+        &Delivery::default(),
+        &entry,
+    ))
+    .unwrap()
+}
+
+fn sent_body(request: &Request) -> Value {
+    serde_json::from_str(&body(request)).unwrap()
+}
+
+fn landed(message: Option<&str>, thread: Option<&str>) -> Sent {
+    Sent::Landed(Facts {
+        message: message.map(str::to_owned),
+        thread: thread.map(str::to_owned),
+        permalink: None,
+    })
+}
+
+#[test]
+fn postmark_is_sent_each_part_s_fields_with_tracking_off_and_its_token_by_name() {
+    let email = email_through(postmark());
+    let http = ScriptedHttp::new(vec![json(
+        200,
+        &json!({ "MessageID": "m-1", "ErrorCode": 0 }),
+    )]);
+    assert_eq!(sent(&email, &http, &Step::Post), landed(Some("m-1"), None));
+    let requests = http.requests();
+    assert_eq!(requests.len(), 1);
+    let request = &requests[0];
+    assert_eq!(request.method, Method::Post);
+    assert_eq!(request.url.redacted(), "https://api.postmarkapp.com/email");
+    assert_eq!(
+        header(request, "X-Postmark-Server-Token").as_deref(),
+        Some("«secret:POSTMARK_SERVER_TOKEN»")
+    );
+    assert_eq!(
+        header(request, "Accept").as_deref(),
+        Some("application/json")
+    );
+    assert_eq!(
+        header(request, "Content-Type").as_deref(),
+        Some("application/json")
+    );
+    assert_eq!(
+        sent_body(request),
+        json!({
+            "From": "\"herald\" <releases@example.org>",
+            "To": "\"Team\" <team@example.org>, ops@example.org",
+            "Cc": "lead@example.org",
+            "Bcc": "hidden@example.org",
+            "Subject": announced().title.plain(),
+            "TextBody": "Added the gate",
+            "Headers": [{ "Name": "Auto-Submitted", "Value": "auto-generated" }],
+            "TrackOpens": false,
+            "TrackLinks": "None",
+        })
+    );
+}
+
+#[test]
+fn postmark_threads_no_later_part_and_sends_its_stream_html_and_reply_to_where_given() {
+    let mut letter_parts = parts();
+    letter_parts.html = Some("<p>a</p>".to_owned());
+    letter_parts.reply_to = Some("replies@example.org".to_owned());
+    letter_parts.cc.clear();
+    letter_parts.bcc.clear();
+    let request = postmark()
+        .streaming(Some("broadcast".to_owned()))
+        .request(&letter_parts);
+    let written = sent_body(&request);
+    assert_eq!(
+        (
+            &written["HtmlBody"],
+            &written["ReplyTo"],
+            &written["MessageStream"],
+            written.get("Cc"),
+            written.get("Bcc"),
+        ),
+        (
+            &json!("<p>a</p>"),
+            &json!("replies@example.org"),
+            &json!("broadcast"),
+            None,
+            None,
+        )
+    );
+    let email = email_through(postmark());
+    let http = ScriptedHttp::new(vec![json(200, &json!({ "MessageID": "m-2" }))]);
+    assert_eq!(
+        sent_after(&email, &http, &Step::Chunk(1), None),
+        landed(Some("m-2"), None)
+    );
+    let chunk = sent_body(&http.requests()[0]);
+    assert_eq!(chunk["TextBody"], json!("more"));
+    assert_eq!(
+        chunk["Headers"],
+        json!([{ "Name": "Auto-Submitted", "Value": "auto-generated" }])
+    );
+}
+
+#[test]
+fn postmark_s_refusal_names_its_error_code_and_a_limit_asks_for_a_wait() {
+    let email = email_through(postmark());
+    let refused = |said: Value| {
+        let http = ScriptedHttp::new(vec![json(422, &said)]);
+        match sent(&email, &http, &Step::Post) {
+            Sent::Refused(why) => why,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert!(
+        refused(json!({ "ErrorCode": 300, "Message": "Invalid email request" }))
+            .starts_with("Postmark refused it with 422: error code 300")
+    );
+    assert!(refused(json!({ "Message": "no code" })).starts_with("Postmark refused it with 422"));
+    assert!(!refused(json!({ "Message": "no code" })).contains("no code"));
+    let http = ScriptedHttp::new(vec![answer(429, &[("Retry-After", "30")], "")]);
+    assert!(matches!(
+        sent(&email, &http, &Step::Post),
+        Sent::RetryAfter(_)
+    ));
+    let declines = |status, said: &Value| email.declines(&json(status, said));
+    assert!(declines(422, &json!({ "ErrorCode": 300, "Message": "x" })));
+    assert!(!declines(422, &json!({ "Message": "x" })));
+    assert!(!email.declines(&answer(422, &[], "{\"ErrorCode\":300}")));
+}
+
+#[test]
+fn postmark_s_probe_reads_whether_it_takes_the_token_and_the_server_delivers() {
+    let email = email_through(postmark());
+    let (probes, requests) = probed(
+        &email,
+        vec![json(
+            200,
+            &json!({ "DeliveryType": "Live", "ApiTokens": ["kept"] }),
+        )],
+    );
+    assert_eq!(probes, [Probe::Taken]);
+    assert_eq!(requests[0].method, Method::Get);
+    assert_eq!(
+        requests[0].url.redacted(),
+        "https://api.postmarkapp.com/server"
+    );
+    assert_eq!(
+        header(&requests[0], "X-Postmark-Server-Token").as_deref(),
+        Some("«secret:POSTMARK_SERVER_TOKEN»")
+    );
+    let (sandbox, _) = probed(
+        &email,
+        vec![json(200, &json!({ "DeliveryType": "Sandbox" }))],
+    );
+    assert_eq!(
+        sandbox,
+        [
+            Probe::Taken,
+            Probe::Route {
+                key: None,
+                why: "the Postmark server is a sandbox, which delivers no message".to_owned(),
+            },
+        ]
+    );
+    let (untaken, _) = probed(&email, vec![json(401, &json!({ "ErrorCode": 10 }))]);
+    assert_eq!(
+        untaken,
+        [Probe::Credential(
+            "Postmark does not take its server token, answering 401".to_owned()
+        )]
+    );
+    let (unwell, _) = probed(&email, vec![answer(500, &[], "")]);
+    assert_eq!(
+        unwell,
+        [Probe::Credential(
+            "Postmark could not be asked, answering 500".to_owned()
+        )]
+    );
+    let (unreached, _) = probed(&email, Vec::new());
+    assert!(
+        matches!(&unreached[..], [Probe::Credential(why)] if why.starts_with("Postmark could not be asked: "))
+    );
+}
+
+#[test]
+fn resend_is_sent_each_part_s_fields_once_by_key_and_its_message_id_read_back_as_the_thread() {
+    let email = email_through(resend());
+    let http = ScriptedHttp::new(vec![
+        json(200, &json!({ "id": "e-1" })),
+        json(
+            200,
+            &json!({ "id": "e-1", "message_id": "<a1@example.org>" }),
+        ),
+    ]);
+    assert_eq!(
+        sent(&email, &http, &Step::Post),
+        landed(Some("e-1"), Some("<a1@example.org>"))
+    );
+    let requests = http.requests();
+    assert_eq!(requests.len(), 2);
+    let post = &requests[0];
+    assert_eq!(
+        (post.method, post.url.redacted()),
+        (Method::Post, "https://api.resend.com/emails".to_owned())
+    );
+    assert_eq!(
+        header(post, "Authorization").as_deref(),
+        Some("Bearer «secret:RESEND_API_KEY»")
+    );
+    assert_eq!(
+        header(post, "Idempotency-Key"),
+        Some(format!("{}.0.0", announced().marks.announcement))
+    );
+    assert_eq!(
+        sent_body(post),
+        json!({
+            "from": "\"herald\" <releases@example.org>",
+            "to": ["\"Team\" <team@example.org>", "ops@example.org"],
+            "cc": ["lead@example.org"],
+            "bcc": ["hidden@example.org"],
+            "subject": announced().title.plain(),
+            "text": "Added the gate",
+            "headers": { "Auto-Submitted": "auto-generated" },
+        })
+    );
+    let read = &requests[1];
+    assert_eq!(
+        (read.method, read.url.redacted()),
+        (Method::Get, "https://api.resend.com/emails/e-1".to_owned())
+    );
+    assert_eq!(
+        header(read, "Authorization").as_deref(),
+        Some("Bearer «secret:RESEND_API_KEY»")
+    );
+}
+
+#[test]
+fn a_later_resend_part_replies_to_the_first_s_message_id_and_none_where_it_was_not_read() {
+    let email = email_through(resend());
+    let http = ScriptedHttp::new(vec![
+        json(200, &json!({ "id": "e-2" })),
+        json(200, &json!({ "message_id": "<a2@example.org>" })),
+    ]);
+    assert_eq!(
+        sent_after(&email, &http, &Step::Chunk(1), Some("<a1@example.org>")),
+        landed(Some("e-2"), Some("<a2@example.org>"))
+    );
+    let chunk = &http.requests()[0];
+    assert_eq!(
+        header(chunk, "Idempotency-Key"),
+        Some(format!("{}.1.0", announced().marks.announcement))
+    );
+    assert_eq!(
+        sent_body(chunk)["headers"],
+        json!({
+            "Auto-Submitted": "auto-generated",
+            "In-Reply-To": "<a1@example.org>",
+            "References": "<a1@example.org>",
+        })
+    );
+    for (thread, read) in [
+        (Some("a1@example.org"), json(500, &json!({}))),
+        (None, json(200, &json!({ "message_id": "a2@example.org" }))),
+        (Some("<a 1@example.org>"), json(200, &json!({}))),
+    ] {
+        let http = ScriptedHttp::new(vec![json(200, &json!({ "id": "e-2" })), read]);
+        assert_eq!(
+            sent_after(&email, &http, &Step::Chunk(1), thread),
+            landed(Some("e-2"), None)
+        );
+        assert_eq!(
+            sent_body(&http.requests()[0])["headers"],
+            json!({ "Auto-Submitted": "auto-generated" })
+        );
+    }
+    let http = ScriptedHttp::new(vec![json(200, &json!({ "id": "e-1" }))]);
+    sent_after(&email, &http, &Step::Post, Some("<a0@example.org>"));
+    assert_eq!(
+        sent_body(&http.requests()[0])["headers"],
+        json!({ "Auto-Submitted": "auto-generated" })
+    );
+    let http = ScriptedHttp::new(vec![json(200, &json!({ "id": "e/2" }))]);
+    assert_eq!(sent(&email, &http, &Step::Post), landed(Some("e/2"), None));
+    assert_eq!(http.requests().len(), 1);
+    let http = ScriptedHttp::new(vec![json(200, &json!({}))]);
+    assert_eq!(sent(&email, &http, &Step::Post), landed(None, None));
+    assert_eq!(http.requests().len(), 1);
+    let http = ScriptedHttp::new(vec![json(200, &json!({ "id": "e-3" }))]);
+    assert_eq!(sent(&email, &http, &Step::Post), landed(Some("e-3"), None));
+}
+
+#[test]
+fn resend_s_request_carries_html_and_reply_to_and_no_key_it_cannot_take() {
+    let mut letter_parts = parts();
+    letter_parts.html = Some("<p>a</p>".to_owned());
+    letter_parts.reply_to = Some("replies@example.org".to_owned());
+    letter_parts.cc.clear();
+    letter_parts.bcc.clear();
+    let request = resend().request(&letter_parts, "k");
+    let written = sent_body(&request);
+    assert_eq!(
+        (
+            &written["html"],
+            &written["reply_to"],
+            written.get("cc"),
+            written.get("bcc")
+        ),
+        (
+            &json!("<p>a</p>"),
+            &json!("replies@example.org"),
+            None,
+            None
+        )
+    );
+    assert_eq!(header(&request, "Idempotency-Key").as_deref(), Some("k"));
+    for key in [String::new(), "k".repeat(257)] {
+        assert_eq!(
+            header(&resend().request(&letter_parts, &key), "Idempotency-Key"),
+            None
+        );
+    }
+    assert_eq!(
+        header(
+            &resend().request(&letter_parts, &"k".repeat(256)),
+            "Idempotency-Key"
+        )
+        .map(|key| key.len()),
+        Some(256)
+    );
+}
+
+#[test]
+fn resend_s_refusal_names_its_error_and_a_limit_asks_for_a_wait() {
+    let email = email_through(resend());
+    let refused = |said: Value| {
+        let http = ScriptedHttp::new(vec![json(422, &said)]);
+        match sent(&email, &http, &Step::Post) {
+            Sent::Refused(why) => why,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert!(
+        refused(json!({ "name": "validation_error", "message": "x" }))
+            .starts_with("Resend refused it with 422: validation_error")
+    );
+    assert!(!refused(json!({ "name": "a b" })).contains("a b"));
+    let http = ScriptedHttp::new(vec![answer(429, &[("Retry-After", "30")], "")]);
+    assert!(matches!(
+        sent(&email, &http, &Step::Post),
+        Sent::RetryAfter(_)
+    ));
+    assert!(email.declines(&json(422, &json!({ "name": "validation_error" }))));
+    assert!(!email.declines(&json(422, &json!({ "message": "x" }))));
+    assert!(!email.declines(&answer(422, &[], "{\"name\":\"x\"}")));
+}
+
+#[test]
+fn resend_s_probe_lists_domains_and_says_a_sending_key_may_only_send() {
+    let email = email_through(resend());
+    let (probes, requests) = probed(&email, vec![json(200, &json!({ "data": [] }))]);
+    assert_eq!(probes, [Probe::Taken]);
+    assert_eq!(
+        (requests[0].method, requests[0].url.redacted()),
+        (Method::Get, "https://api.resend.com/domains".to_owned())
+    );
+    let (restricted, _) = probed(
+        &email,
+        vec![json(401, &json!({ "name": "restricted_api_key" }))],
+    );
+    assert!(
+        matches!(&restricted[..], [Probe::Said(why)] if why.starts_with("Resend does not let its key list domains, answering 401"))
+    );
+    let (untaken, _) = probed(
+        &email,
+        vec![json(403, &json!({ "name": "validation_error" }))],
+    );
+    assert_eq!(
+        untaken,
+        [Probe::Credential(
+            "Resend does not take its API key, answering 403".to_owned()
+        )]
+    );
+    let (unwell, _) = probed(&email, vec![answer(500, &[], "")]);
+    assert_eq!(
+        unwell,
+        [Probe::Credential(
+            "Resend could not be asked, answering 500".to_owned()
+        )]
+    );
+    let (unreached, _) = probed(&email, Vec::new());
+    assert!(
+        matches!(&unreached[..], [Probe::Credential(why)] if why.starts_with("Resend could not be asked: "))
+    );
+}
+
+#[test]
+fn each_reaches_its_own_host_alone() {
+    assert_eq!(email_through(postmark()).base(), Base::At(POSTMARK_URL));
+    assert_eq!(email_through(resend()).base(), Base::At(RESEND_URL));
+}
+
+#[test]
+fn a_parent_is_named_only_by_an_id_in_angle_brackets_of_printable_ascii() {
+    assert!(parental("<a@b>"));
+    assert!(parental(&format!("<{}>", "a".repeat(898))));
+    assert!(!parental(&format!("<{}>", "a".repeat(899))));
+    for id in ["<>", "a@b>", "<a@b", "<a b>", "<a\r\nb>", "", "<é>"] {
+        assert!(!parental(id), "{id:?}");
+    }
+}
+
+#[test]
+fn a_transport_error_on_a_first_part_is_said_as_it_is() {
+    let email = email_through(resend());
+    let announcement = announced();
+    let entry = Entry::new(announcement.key);
+    let http = ScriptedHttp::new(Vec::new());
+    let sent = pollster::block_on(Reach::send(
+        &email,
+        &http,
+        Signing {
+            signer: &FakeSigner,
+            now: now(),
+        },
+        &Step::Post,
+        &announcement,
+        &Delivery::default(),
+        &entry,
+    ));
+    assert!(matches!(sent, Err(HttpError::TimedOut)));
+}
+
+fn parts() -> Parts {
+    Parts {
+        from: "releases@example.org".to_owned(),
+        reply_to: None,
+        to: vec!["team@example.org".to_owned()],
+        cc: vec!["lead@example.org".to_owned()],
+        bcc: vec!["hidden@example.org".to_owned()],
+        subject: "a subject".to_owned(),
+        text: "a text".to_owned(),
+        html: None,
+        headers: Vec::new(),
+    }
+}

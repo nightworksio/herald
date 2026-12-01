@@ -3247,7 +3247,7 @@
           ]
         },
         {
-          "description": "Email, one message per announcement, through Amazon SES, Mailgun, Gmail or Microsoft Graph.",
+          "description": "Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microsoft Graph, Postmark or Resend.",
           "type": "object",
           "properties": {
             "access_key_id": {
@@ -3255,7 +3255,7 @@
               "$ref": "#/$defs/SecretRef"
             },
             "api_key": {
-              "description": "The secret holding the Mailgun API key, a domain sending key or the\naccount's.",
+              "description": "The secret holding the API key: on Mailgun a domain sending key or\nthe account's, on Resend a key with sending access or full access.",
               "$ref": "#/$defs/SecretRef"
             },
             "blind_copies": {
@@ -3287,7 +3287,7 @@
               "type": "boolean"
             },
             "endpoint": {
-              "description": "The base URL Amazon SES is reached at, in place of its region's own\nendpoint, such as a VPC endpoint's: an https URL of a host alone.",
+              "description": "The base URL its provider is reached at, an https URL of a host\nalone: on Amazon SES in place of its region's own endpoint, such as\na VPC endpoint's; on Postmark in place of\n`https://api.postmarkapp.com`, on Resend in place of\n`https://api.resend.com`, such as a proxy's.",
               "type": "string"
             },
             "fips": {
@@ -3307,6 +3307,10 @@
               "type": "integer",
               "format": "uint",
               "minimum": 0
+            },
+            "message_stream": {
+              "description": "The Postmark message stream each message is sent through, by its\nid; the server's default transactional stream where unset.",
+              "type": "string"
             },
             "private_key": {
               "description": "The secret holding the service account's private key, the PEM its\nkey file's `private_key` holds.",
@@ -3338,6 +3342,10 @@
               "description": "The secret holding the secret access key; `AWS_SECRET_ACCESS_KEY`\nwhere unset.",
               "$ref": "#/$defs/SecretRef"
             },
+            "server_token": {
+              "description": "The secret holding the Postmark server token of the server each\nmessage is sent through.",
+              "$ref": "#/$defs/SecretRef"
+            },
             "service_account": {
               "description": "The address of a Google Workspace service account that acts for\nthe sending user by domain-wide delegation, in place of a refresh\ntoken.",
               "type": "string"
@@ -3355,7 +3363,7 @@
               "type": "string"
             },
             "transport": {
-              "description": "How each message leaves: `ses`, Amazon SES's API, `mailgun`,\nMailgun's, `gmail`, Gmail's, or `graph`, Microsoft Graph's.",
+              "description": "How each message leaves: `ses`, Amazon SES's API, `mailgun`,\nMailgun's, `gmail`, Gmail's, `graph`, Microsoft Graph's,\n`postmark`, Postmark's, or `resend`, Resend's.",
               "$ref": "#/$defs/EmailTransport"
             },
             "user": {
@@ -4096,6 +4104,16 @@
           "description": "Microsoft 365, by Microsoft Graph's `sendMail`, with an app's token\nfrom its client secret.",
           "type": "string",
           "const": "graph"
+        },
+        {
+          "description": "Postmark, by `POST /email`, each request carrying a server token;\nPostmark writes each message from its parts, and threads none.",
+          "type": "string",
+          "const": "postmark"
+        },
+        {
+          "description": "Resend, by `POST /emails`, each request carrying its API key; Resend\nwrites each message from its parts.",
+          "type": "string",
+          "const": "resend"
         }
       ]
     },
