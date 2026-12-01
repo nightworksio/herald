@@ -17,7 +17,6 @@ use super::signing::{SOURCELESS, written};
 use super::steps::SELF_APPROVED;
 use super::{Answered, Kept, PRESSLESS, Press, doing};
 use crate::approve_tokens::{opened, owned};
-use crate::budget::Budgeted;
 
 /// Where the hand-over page is served, before its offer and capability.
 pub(crate) const HAND_OVER: &str = "/hand-over/";
@@ -169,16 +168,14 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             }
             return self.refused(ENDED.to_owned(), kept);
         }
-        let Some(api) = self
-            .connected
-            .sources
-            .iter()
-            .find(|(prepared, _)| prepared.name == *name)
-            .map(|(_, http)| Budgeted::new(http, self.ports.budget, self.ports.clock))
-        else {
+        let Some(api) = self.source_api(name) else {
             return self.refused(SOURCELESS.to_owned(), kept);
         };
-        let open = match standing(approver, &api, &offer, &login).await {
+        let target = &offer.target;
+        let read = approver
+            .head(&api, (&target.repository, target.number))
+            .await;
+        let open = match standing(read, &offer, &login) {
             Ok(open) => open,
             Err(why) => return self.refused(why, kept),
         };
@@ -239,22 +236,18 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
     }
 }
 
-/// The merge request `offer` is of, read now through `api` by `approver`,
-/// where it is open at the offer's head and `login` did not open it.
+/// The merge request `offer` is of, as `read` now, where it is open at the
+/// offer's head and `login` did not open it.
 ///
 /// # Errors
 ///
 /// Why not, in plain words.
-async fn standing(
-    approver: &dyn TokenApprover,
-    api: &dyn herald_ports::DynHttp,
+pub(super) fn standing(
+    read: Result<Option<herald_kinds::OpenPull>, herald_kinds::Unpolled>,
     offer: &Offer,
     login: &str,
 ) -> Result<herald_kinds::OpenPull, String> {
-    let target = &offer.target;
-    let open = approver
-        .head(api, (&target.repository, target.number))
-        .await
+    let open = read
         .map_err(herald_kinds::Unpolled::into_reason)?
         .ok_or("it is no longer open")?;
     super::queuing::unmoved(offer, &open)?;

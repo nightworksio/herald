@@ -22,6 +22,7 @@ use crate::command_answers::{Answer, wording};
 use crate::prepare::Connected;
 use crate::recorded::recorded;
 
+mod herald;
 mod queuing;
 mod signing;
 mod steps;
@@ -33,6 +34,21 @@ mod telling;
 /// Why a press that signs in is refused on a host that reads no write
 /// credential for presses.
 pub const PRESSLESS: &str = "this host takes no press that signs in at the forge; press it where herald server, or a serverless or wasi:http host, takes the destination's interactions";
+
+/// What approves a Review press's pull request other than by a sign-in at
+/// the press, with the source it is read through.
+enum ReviewApprover {
+    /// The presser's stored token (ADR-0110).
+    Stored(
+        herald_core::SourceName,
+        std::sync::Arc<dyn herald_kinds::TokenApprover>,
+    ),
+    /// herald's bot (ADR-0111).
+    Herald(
+        herald_core::SourceName,
+        std::sync::Arc<dyn herald_kinds::BotApprover>,
+    ),
+}
 
 /// What makes a connection reaching only one base.
 pub(crate) type Connect<'a, H> = &'a dyn Fn(Base<'_>) -> Result<H, String>;
@@ -259,11 +275,11 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             return self.told(&Said::InHand, kept);
         }
         if offer.verb == Verb::Review
-            && let Some((name, approver)) = self.token_approver(&offer)
+            && let Some(approver) = self.review_approver(&offer)
         {
             let pressing = (actions, offer, version);
             return self
-                .stored(pressing, (&name, approver.as_ref()), (person, login, kept))
+                .reviewed(pressing, approver, (person, login, kept))
                 .await;
         }
         match pressed.button.stage {
@@ -292,26 +308,59 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             .as_ref()
             .and_then(|name| self.config.sources.get(name))
             .is_some_and(|source| {
-                source.approver(None).is_some() || source.token_approver(None).is_some()
+                source.approver(None).is_some()
+                    || source.token_approver(None).is_some()
+                    || source.bot_approver(None).is_some()
             })
     }
 
     /// The source of `offer`'s pull request and what approves it with the
-    /// presser's stored token, where the source does (ADR-0110).
-    fn token_approver(
-        &self,
-        offer: &herald_core::Offer,
-    ) -> Option<(
-        herald_core::SourceName,
-        std::sync::Arc<dyn herald_kinds::TokenApprover>,
-    )> {
+    /// presser's stored token (ADR-0110) or as herald (ADR-0111), where the
+    /// source does.
+    fn review_approver(&self, offer: &herald_core::Offer) -> Option<ReviewApprover> {
         let name = offer.target.source.as_ref()?;
-        let approver = self
-            .config
+        let source = self.config.sources.get(name)?;
+        let read = || crate::approve_tokens::read_of(self.connected, name);
+        if let Some(approver) = source.token_approver(read()) {
+            return Some(ReviewApprover::Stored(name.clone(), approver));
+        }
+        let approver = source.bot_approver(read())?;
+        Some(ReviewApprover::Herald(name.clone(), approver))
+    }
+
+    /// The Review press of `person`, known on the forge as `login`, on
+    /// `offer`'s pull request, approved by `approver`.
+    async fn reviewed<A: herald_ports::Actions>(
+        &self,
+        pressing: (&A, herald_core::Offer, herald_ports::Version),
+        approver: ReviewApprover,
+        (person, login, kept): (String, String, Kept),
+    ) -> Answered {
+        match approver {
+            ReviewApprover::Stored(name, approver) => {
+                self.stored(pressing, (&name, approver.as_ref()), (person, login, kept))
+                    .await
+            }
+            ReviewApprover::Herald(name, approver) => {
+                self.as_herald(pressing, (&name, approver.as_ref()), (login, kept))
+                    .await
+            }
+        }
+    }
+
+    /// The API of the source `name` as this run reaches it, within the
+    /// run's budget; none where the run reaches no such source.
+    fn source_api(
+        &self,
+        name: &herald_core::SourceName,
+    ) -> Option<crate::budget::Budgeted<'_, H, C>> {
+        self.connected
             .sources
-            .get(name)?
-            .token_approver(crate::approve_tokens::read_of(self.connected, name))?;
-        Some((name.clone(), approver))
+            .iter()
+            .find(|(prepared, _)| prepared.name == *name)
+            .map(|(_, http)| {
+                crate::budget::Budgeted::new(http, self.ports.budget, self.ports.clock)
+            })
     }
 
     /// `why`, a check made before the step refusing it, beside `kept`.

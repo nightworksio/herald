@@ -252,3 +252,96 @@ fn a_stored_token_is_handed_over_on_the_page_held_to_its_user_with_no_end_read_a
     };
     assert_eq!(unset.token_approving(Forge::GitLab), None);
 }
+
+fn bot(least: Option<Permission>) -> crate::options::ApproveBot {
+    crate::options::ApproveBot {
+        token: herald_core::SecretRef {
+            secret: "BOT".to_owned(),
+        },
+        least,
+        committers: None,
+    }
+}
+
+fn botted(
+    approve: Option<Approving>,
+    approve_bot: Option<crate::options::ApproveBot>,
+) -> SourceOptions {
+    SourceOptions {
+        approve_bot,
+        ..approving(approve, None)
+    }
+}
+
+#[test]
+fn approving_as_herald_is_a_gitlab_source_s_default_and_reads_a_bot_token_there_alone() {
+    use crate::options::{APPROVE_BOT_GITLAB, APPROVE_BOT_UNREAD, AS_HERALD_GITLAB};
+    let as_herald = Some(Approving::AsHerald);
+    assert_eq!(
+        botted(None, None).approves(Forge::GitLab),
+        Approving::AsHerald
+    );
+    for forge in [Forge::GitHub, Forge::Forgejo] {
+        assert_eq!(botted(None, None).approves(forge), Approving::Page);
+        assert_eq!(
+            botted(as_herald, None).approve_check(forge),
+            Err(AS_HERALD_GITLAB.to_owned())
+        );
+        assert_eq!(
+            botted(None, Some(bot(None))).approve_check(forge),
+            Err(APPROVE_BOT_GITLAB.to_owned())
+        );
+        assert_eq!(
+            botted(as_herald, Some(bot(None))).bot_approving(forge),
+            None
+        );
+    }
+    let unrefusing = crate::options::ApproveBot {
+        committers: Some(false),
+        ..bot(None)
+    };
+    assert_eq!(
+        botted(None, Some(unrefusing))
+            .bot_approving(Forge::GitLab)
+            .map(|bot| bot.committers),
+        Some(false)
+    );
+    for approve in [Approving::Page, Approving::AsPerson, Approving::AsHerald] {
+        assert_eq!(botted(Some(approve), None).approves(Forge::GitLab), approve);
+    }
+    for approve in [Some(Approving::Page), Some(Approving::AsPerson)] {
+        assert_eq!(
+            botted(approve, Some(bot(None))).approve_check(Forge::GitLab),
+            Err(APPROVE_BOT_UNREAD.to_owned())
+        );
+        assert_eq!(
+            botted(approve, Some(bot(None))).bot_approving(Forge::GitLab),
+            None
+        );
+    }
+    for approve in [None, as_herald] {
+        assert_eq!(botted(approve, None).approve_check(Forge::GitLab), Ok(()));
+        assert_eq!(
+            botted(approve, Some(bot(None))).approve_check(Forge::GitLab),
+            Ok(())
+        );
+        assert_eq!(
+            botted(approve, None).bot_approving(Forge::GitLab),
+            Some(herald_kinds::BotApproving {
+                token: None,
+                least: Permission::Maintain,
+                committers: true,
+            })
+        );
+        assert_eq!(
+            botted(approve, Some(bot(Some(Permission::Write)))).bot_approving(Forge::GitLab),
+            Some(herald_kinds::BotApproving {
+                token: Some(herald_core::SecretRef {
+                    secret: "BOT".to_owned(),
+                }),
+                least: Permission::Write,
+                committers: true,
+            })
+        );
+    }
+}

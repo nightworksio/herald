@@ -292,6 +292,14 @@ pub trait SourceConfig: fmt::Debug + Send + Sync + Itself {
         None
     }
 
+    /// What approves its pull requests as herald, with its bot token, for a
+    /// press by a person whose identity and role allow it, reading with
+    /// `read` where it has one; none where it approves no such way
+    /// (ADR-0111).
+    fn bot_approver(&self, _read: Option<Credential>) -> Option<Arc<dyn crate::BotApprover>> {
+        None
+    }
+
     /// What reading at most `most` of its open pull requests costs each
     /// round, where [`SourceConfig::queue`] reads them.
     fn queue_cost(&self, _most: Most) -> Option<QueueCost> {

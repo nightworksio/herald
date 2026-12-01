@@ -13,9 +13,10 @@ use crate::Forge;
 pub(crate) use alerts::AlertChoice;
 pub use alerts::{ALERT_ACTIONS, AlertAction, Alerts, Severity, Tool};
 pub use approving::{
-    APPROVE_BOTH, APPROVE_SIGN_IN_READS, APPROVE_SIGN_IN_UNREAD, APPROVE_TOKEN_GITLAB,
-    APPROVE_TOKEN_UNREAD, APPROVE_UNSIGNED, APPROVE_UNSIGNED_GITLAB, ApproveSignIn, ApproveToken,
-    Approving, GITLAB_APPROVE_SCOPE, HandingOver, UNAPPROVING, WARN_NONE, WARN_UNREAD,
+    APPROVE_BOT_GITLAB, APPROVE_BOT_UNREAD, APPROVE_BOTH, APPROVE_SIGN_IN_READS,
+    APPROVE_SIGN_IN_UNREAD, APPROVE_TOKEN_GITLAB, APPROVE_TOKEN_UNREAD, APPROVE_UNSIGNED,
+    APPROVE_UNSIGNED_GITLAB, AS_HERALD_GITLAB, ApproveBot, ApproveSignIn, ApproveToken, Approving,
+    GITLAB_APPROVE_SCOPE, HandingOver, UNAPPROVING, WARN_NONE, WARN_UNREAD,
 };
 pub use codeowners::{MOST_CODEOWNERS_PATH, MOST_CODEOWNERS_PATHS};
 pub use discovery::Discovery;
@@ -384,7 +385,11 @@ pub struct SourceOptions {
     /// with their own token held for that one call. On GitLab that token
     /// holds the `api` scope, which reaches everything the person may do
     /// through GitLab's API, and herald revokes it at GitLab right after the
-    /// call (ADR-0109). "page" where absent.
+    /// call (ADR-0109). "as-herald", on GitLab, approves it as herald with
+    /// `approve_bot`'s token, for a press by a person whose verified chat
+    /// identity and role on the project allow it; with no `approve_bot`,
+    /// Review is refused, naming the fix (ADR-0111). "as-herald" on GitLab
+    /// and "page" elsewhere where absent.
     pub approve: Option<Approving>,
     /// The GitHub App or GitLab application a person signs in through where
     /// `approve = "as-person"`.
@@ -393,6 +398,10 @@ pub struct SourceOptions {
     /// their own fine-grained personal access token holding "Merge
     /// Request: Approve", handed over once and kept sealed (ADR-0110).
     pub approve_token: Option<ApproveToken>,
+    /// On GitLab, where Approve acts as herald: the bot account herald
+    /// approves as, for a press by a person whose verified chat identity and
+    /// role on the project allow it (ADR-0111).
+    pub approve_bot: Option<ApproveBot>,
     /// How a merge queue brings a pull request's branch up to date with
     /// its base through the forge: "merge" merges the base in, keeping the
     /// author's commits and signatures; "rebase" rebases the branch. GitLab

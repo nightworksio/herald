@@ -20,6 +20,7 @@ mod acting;
 mod advised;
 mod announce;
 mod applying;
+mod approve_bot;
 mod approve_tokens;
 mod approving;
 mod audience;
@@ -70,6 +71,7 @@ pub use applying::{
     SigningIn, UNCHOSEN, UNFINISHED, UNKEPT, UNPLANNED, UNPLANNED_WITHHELD, UNSEPARATED,
     rerun_apply, rerun_plans,
 };
+pub use approve_bot::doctored as approve_bot_doctored;
 pub use approve_tokens::{
     Handed, UNSHAPED as APPROVE_TOKEN_UNSHAPED, by_operator as approve_token_by_operator,
     doctored as approve_tokens_doctored, shaped as approve_token_shaped,

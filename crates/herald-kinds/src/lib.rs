@@ -2,6 +2,7 @@
 //! traits each kind's crate implements, so flows, config and composition
 //! reach every kind through them and name none.
 
+mod approve_bot;
 mod approve_token;
 mod credential;
 mod destination;
@@ -24,6 +25,7 @@ mod setup;
 mod source;
 mod store;
 
+pub use approve_bot::{BotApprover, BotApproving, MOST_COMMITS};
 pub use approve_token::{HandOver, Lifetime, TokenApprover, TokenApproving, WARN};
 pub use credential::{Credential, Minted};
 pub use destination::{Carried, Checking, Destination, DestinationConfig, UNREAD};

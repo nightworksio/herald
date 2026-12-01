@@ -3,15 +3,16 @@
 //! herald's endpoint or over a session it holds open, and a layer that
 //! takes a press re-running a job reads a write credential for it; a
 //! source approving as the person says where they sign in, what their
-//! token reaches and how long it lasts (ADR-0098, ADR-0109); and a route
+//! token reaches and how long it lasts (ADR-0098, ADR-0109), and one
+//! approving as herald which bot it approves as (ADR-0111); and a route
 //! that tells a press's step
 //! in a line its channel shows, or in none (ADR-0108).
 
 use herald_config::Config;
-use herald_core::{Act, ActLine};
+use herald_core::{Act, ActLine, SourceName};
 use herald_kinds::Carried;
 
-use super::{Gap, Layer, gap};
+use super::{Findings, Gap, Layer, gap};
 
 /// How a press on a destination whose interactions are posted reaches
 /// herald.
@@ -52,19 +53,49 @@ pub(super) fn unpressed(config: &Config, layer: &Layer, gaps: &mut Vec<Gap>) {
 
 /// A note for each source of `config` whose Approve approves as the person
 /// who presses it, naming where they sign in, what their token reaches and
-/// how long it lasts (ADR-0098 decision 7, ADR-0109).
-pub(super) fn approving(config: &Config, notes: &mut Vec<String>) {
+/// how long it lasts (ADR-0098 decision 7, ADR-0109), or as herald's bot
+/// (ADR-0111); a mistake for each source a route offers Review on that
+/// approves as herald with no bot token.
+pub(super) fn approving(config: &Config, findings: &mut Findings) {
     for (name, source) in &config.sources {
+        if let Some(approver) = source.bot_approver(None) {
+            let told = approver.noted();
+            if approver.approving().token.is_some() {
+                findings.notes.push(format!(
+                    "Approve on the post of a pull request the source {} reads approves it as herald: {told}",
+                    name.as_str(),
+                ));
+            } else if reviewed(config, name) {
+                findings
+                    .mistakes
+                    .push(format!("The source {}: {told}", name.as_str()));
+            }
+            continue;
+        }
         let told = match (source.approver(None), source.token_approver(None)) {
             (Some(approver), _) => approver.noted(),
             (None, Some(approver)) => approver.noted(),
             (None, None) => continue,
         };
-        notes.push(format!(
+        findings.notes.push(format!(
             "Approve on the post of a pull request the source {} reads approves it in the presser's name: {told}",
             name.as_str(),
         ));
     }
+}
+
+/// Whether a route of `config` offers Review on the posts of the source
+/// `name`.
+fn reviewed(config: &Config, name: &SourceName) -> bool {
+    config.routes.iter().any(|route| {
+        route.route.filter.sources.contains(name)
+            && route
+                .route
+                .delivery
+                .act
+                .as_ref()
+                .is_some_and(|act| act.acts.contains(&Act::Review))
+    })
 }
 
 /// A note for each route of `config` that tells a press's step in a line
