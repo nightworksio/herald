@@ -16,7 +16,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 subject="${DIST}/${FILE}"
 if [[ -n "${MEMBER:-}" ]]; then
-  unpacked="$(mktemp -d)"
+  unpacked="$(mktemp -d "${PWD}/unpacked.XXXXXX")"
   case "${FILE}" in
     *.zip) unzip -q -o "${subject}" "${MEMBER}" -d "${unpacked}" ;;
     *.tar.gz) tar -xzf "${subject}" -C "${unpacked}" "${MEMBER}" ;;

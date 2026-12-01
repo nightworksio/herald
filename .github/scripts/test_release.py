@@ -137,12 +137,14 @@ class WasmArchives(unittest.TestCase):
         )
 
     def test_a_missing_import_is_refused(self):
+        files = {k: v for k, v in SHIM.items() if k != "host.mjs"}
         with self.assertRaisesRegex(release.Refused, "imports ../../host.mjs"):
-            release.archived("vercel", {k: v for k, v in SHIM.items() if k != "host.mjs"})
+            release.archived("vercel", files)
 
     def test_an_archive_without_bindings_is_refused(self):
+        files = {k: v for k, v in SHIM.items() if not k.startswith("pkg/")}
         with self.assertRaisesRegex(release.Refused, "deploy/build.sh"):
-            release.archived("vercel", {k: v for k, v in SHIM.items() if not k.startswith("pkg/")})
+            release.archived("vercel", files)
 
     def test_an_unknown_platform_is_refused(self):
         with self.assertRaisesRegex(release.Refused, "deploy/deno holds no file"):
@@ -206,16 +208,19 @@ class Verifications(unittest.TestCase):
         self.assertEqual(commands[0], "gh attestation verify herald-a.tar.gz --source-ref refs/tags/v0.1.0\n")
 
     def test_an_unknown_placeholder_is_refused(self):
+        security = SECURITY.replace("<file>", "<digest>")
         with self.assertRaisesRegex(release.Refused, "<digest>"):
-            release.verifications(SECURITY.replace("<file>", "<digest>"), "0.1.0", self.FILES)
+            release.verifications(security, "0.1.0", self.FILES)
 
     def test_a_file_name_a_shell_would_read_is_refused(self):
+        files = [*self.FILES, "a;b"]
         with self.assertRaisesRegex(release.Refused, "named"):
-            release.verifications(SECURITY, "0.1.0", [*self.FILES, "a;b"])
+            release.verifications(SECURITY, "0.1.0", files)
 
     def test_a_release_without_checksums_is_refused(self):
+        files = self.FILES[1:]
         with self.assertRaisesRegex(release.Refused, "no SHA256SUMS"):
-            release.verifications(SECURITY, "0.1.0", self.FILES[1:])
+            release.verifications(SECURITY, "0.1.0", files)
 
     def test_a_policy_without_the_section_or_a_command_is_refused(self):
         with self.assertRaisesRegex(release.Refused, "no section"):

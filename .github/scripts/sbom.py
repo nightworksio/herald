@@ -144,17 +144,26 @@ def check(sbom: dict, root: str) -> int:
     return len(names)
 
 
+def inside(path: str) -> str:
+    """The path, refused where it resolves outside the working directory."""
+    base = os.path.realpath(os.getcwd())
+    resolved = os.path.realpath(path)
+    if os.path.commonpath((base, resolved)) != base:
+        raise Refused("the path lies outside the working directory.")
+    return resolved
+
+
 def main(argv: list[str]) -> int:
     try:
         if len(argv) == 3 and argv[1] == "cyclonedx":
-            with open(argv[2], "rb") as file:
+            with open(inside(argv[2]), "rb") as file:
                 wasm = file.read()
             document = cyclonedx(audit(wasm), hashlib.sha256(wasm).hexdigest(), os.path.basename(argv[2]))
             json.dump(document, sys.stdout, indent=2)
             sys.stdout.write("\n")
             return 0
         if len(argv) == 4 and argv[1] == "check":
-            with open(argv[2], encoding="utf-8") as file:
+            with open(inside(argv[2]), encoding="utf-8") as file:
                 count = check(json.load(file), argv[3])
             print(f"{argv[2]} lists {count} packages.")
             return 0

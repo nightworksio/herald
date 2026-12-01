@@ -60,8 +60,9 @@ class Reading(unittest.TestCase):
         self.assertEqual(sbom.audit_sections(module(custom("name", b"herald"))), [])
 
     def test_a_file_without_audit_data_is_refused(self):
+        empty = module()
         with self.assertRaisesRegex(sbom.Refused, "carries 0 .dep-v0 sections"):
-            sbom.audit(module())
+            sbom.audit(empty)
 
     def test_two_sections_are_refused(self):
         component = sbom.COMPONENT + section(sbom.CORE_MODULE, audited()) + section(sbom.CORE_MODULE, audited())
@@ -73,12 +74,14 @@ class Reading(unittest.TestCase):
             sbom.audit(b"\x7fELF\x02\x01\x01\x00")
 
     def test_a_section_past_the_end_is_refused(self):
+        cut = sbom.MODULE + bytes([0]) + leb128(99)
         with self.assertRaisesRegex(sbom.Refused, "past the end"):
-            sbom.audit(sbom.MODULE + bytes([0]) + leb128(99))
+            sbom.audit(cut)
 
     def test_a_length_cut_short_is_refused(self):
+        cut = sbom.MODULE + bytes([0, 0x80])
         with self.assertRaisesRegex(sbom.Refused, "inside its length"):
-            sbom.audit(sbom.MODULE + bytes([0, 0x80]))
+            sbom.audit(cut)
 
     def test_data_inflating_past_the_limit_is_refused(self):
         bomb = module(custom(sbom.SECTION, zlib.compress(b" " * (sbom.AUDIT_LIMIT + 1))))
@@ -117,12 +120,23 @@ class CycloneDx(unittest.TestCase):
         self.assertNotEqual(self.document["serialNumber"], sbom.cyclonedx(AUDIT, "cd" * 32, "x")["serialNumber"])
 
     def test_no_root_is_refused(self):
+        rootless = {"packages": AUDIT["packages"][1:]}
         with self.assertRaisesRegex(sbom.Refused, "0 root packages"):
-            sbom.cyclonedx({"packages": AUDIT["packages"][1:]}, "ab", "x")
+            sbom.cyclonedx(rootless, "ab", "x")
 
     def test_a_package_listed_twice_is_refused(self):
+        doubled = {"packages": [*AUDIT["packages"], AUDIT["packages"][1]]}
         with self.assertRaisesRegex(sbom.Refused, "twice"):
-            sbom.cyclonedx({"packages": [*AUDIT["packages"], AUDIT["packages"][1]]}, "ab", "x")
+            sbom.cyclonedx(doubled, "ab", "x")
+
+
+class Inside(unittest.TestCase):
+    def test_a_path_in_the_working_directory_passes(self):
+        self.assertTrue(sbom.inside("sbom.json").endswith("sbom.json"))
+
+    def test_a_path_outside_it_is_refused(self):
+        with self.assertRaisesRegex(sbom.Refused, "outside the working directory"):
+            sbom.inside("/")
 
 
 class Check(unittest.TestCase):
@@ -134,8 +148,9 @@ class Check(unittest.TestCase):
         self.assertEqual(sbom.check(spdx, "herald"), 2)
 
     def test_an_sbom_without_the_root_is_refused(self):
+        document = sbom.cyclonedx(AUDIT, "ab", "x")
         with self.assertRaisesRegex(sbom.Refused, "does not list herald"):
-            sbom.check(sbom.cyclonedx(AUDIT, "ab", "x"), "herald")
+            sbom.check(document, "herald")
 
     def test_an_sbom_of_the_root_alone_is_refused(self):
         with self.assertRaisesRegex(sbom.Refused, "nothing it is built from"):
