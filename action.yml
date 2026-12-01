@@ -96,9 +96,9 @@ runs:
         cd "$directory"
         listed=$(awk -v name="$archive" '$2 == name || $2 == "*" name { print $1 }' SHA256SUMS)
         if command -v sha256sum > /dev/null; then
-          downloaded=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          downloaded=$(sha256sum < "$archive" | cut -d ' ' -f 1)
         else
-          downloaded=$(shasum --algorithm 256 "$archive" | cut -d ' ' -f 1)
+          downloaded=$(shasum --algorithm 256 < "$archive" | cut -d ' ' -f 1)
         fi
         if [[ -z "$listed" || "$downloaded" != "$listed" ]]; then
           echo "::error::$archive's SHA-256 is $downloaded, and SHA256SUMS lists ${listed:-none}"

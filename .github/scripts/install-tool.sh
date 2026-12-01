@@ -155,7 +155,7 @@ else
   archive="${RUNNER_TEMP:-/tmp}/${tool}.${url##*.}"
 fi
 curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors -o "$archive" "$url"
-downloaded="$(sha256sum "$archive" | cut -d ' ' -f 1)"
+downloaded="$(sha256sum < "$archive" | cut -d ' ' -f 1)"
 if [[ "$downloaded" != "$sha256" ]]; then
   echo "${tool} ${version}: the download's SHA-256 is ${downloaded}, not the pinned ${sha256}" >&2
   exit 1
