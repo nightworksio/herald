@@ -56,6 +56,10 @@ pub const APPROVE_BOT_GITLAB: &str =
 /// Why `approve_bot` is refused where Approve does not act as herald.
 pub const APPROVE_BOT_UNREAD: &str = "approve_bot is read only where Approve acts as herald, approve = \"as-herald\", a GitLab source's default; drop approve, or drop approve_bot";
 
+/// Why `approve_bot` is refused where its token is one the source reads or
+/// re-runs with.
+pub const APPROVE_BOT_SHARED: &str = "approve_bot.token names the secret the source reads with or re-runs with; give the bot a token of its own";
+
 /// Why `approve_sign_in` is refused where Approve opens the review page.
 pub const APPROVE_SIGN_IN_UNREAD: &str =
     "approve_sign_in is read only where approve = \"as-person\"; set that, or drop approve_sign_in";
@@ -190,10 +194,7 @@ impl SourceOptions {
                 self.write.as_ref().and_then(|write| write.token.as_ref()),
             ];
             if held.into_iter().flatten().any(|held| *held == bot.token) {
-                return Err(format!(
-                    "approve_bot.token names the secret {}, which the source reads or re-runs with; give the bot a token of its own",
-                    bot.token.secret
-                ));
+                return Err(APPROVE_BOT_SHARED.to_owned());
             }
         }
         let as_person = self.approve == Some(Approving::AsPerson);

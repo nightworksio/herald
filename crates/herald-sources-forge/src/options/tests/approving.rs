@@ -351,10 +351,7 @@ fn a_bot_token_is_never_the_one_the_source_reads_or_re_runs_with() {
     let named = |secret: &str| herald_core::SecretRef {
         secret: secret.to_owned(),
     };
-    let refused = Err(
-        "approve_bot.token names the secret BOT, which the source reads or re-runs with; give the bot a token of its own"
-            .to_owned(),
-    );
+    let refused = Err(crate::options::APPROVE_BOT_SHARED.to_owned());
     let reading = SourceOptions {
         token: Some(named("BOT")),
         ..botted(None, Some(bot(None)))
