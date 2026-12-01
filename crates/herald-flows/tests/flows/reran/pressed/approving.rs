@@ -359,6 +359,21 @@ fn a_gitlab_review_press_approves_nothing_for_a_wider_token_or_its_author_and_re
             ],
             "approves no pull request in its author",
         ),
+        (
+            vec![
+                gitlab_token(&json!(["api"])),
+                vec![
+                    gitlab_read_now("ada").remove(0),
+                    (
+                        MERGE_REQUEST,
+                        200,
+                        json!({ "state": "opened", "sha": "h1" }).to_string(),
+                    ),
+                ],
+                revoked.clone(),
+            ],
+            "names no author",
+        ),
     ] {
         let (answer, script, store) = gitlab_approved_through(&done);
         assert!(answer.said.contains(said), "{said}: {}", answer.said);
@@ -370,4 +385,30 @@ fn a_gitlab_review_press_approves_nothing_for_a_wider_token_or_its_author_and_re
         assert_eq!(seen.last(), Some(&format!("POST {REVOKE}")));
         assert_eq!(kept(&store).pressed, None);
     }
+}
+
+#[test]
+fn a_gitlab_review_press_revokes_a_token_gitlab_named_no_expiry_for_and_approves_nothing() {
+    use super::super::revoked::{REVOKE, SIGNED};
+    let (answer, script, store) = gitlab_approved_through(&[vec![
+        (
+            SIGNED,
+            200,
+            json!({ "access_token": "person-value" }).to_string(),
+        ),
+        (REVOKE, 200, json!({}).to_string()),
+    ]]);
+    assert!(answer.said.contains("named no expiry"), "{}", answer.said);
+    let seen = script.seen();
+    assert!(
+        !seen.iter().any(|line| line.ends_with("/approve")),
+        "{seen:?}"
+    );
+    assert_eq!(seen.last(), Some(&format!("POST {REVOKE}")));
+    let bodies = script.bodies();
+    assert_eq!(
+        String::from_utf8(bodies[bodies.len() - 1].clone()).unwrap(),
+        "client_id=gitlab-approves&token=person-value"
+    );
+    assert_eq!(kept(&store).pressed, None);
 }

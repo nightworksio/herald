@@ -4,7 +4,7 @@
 # attested by herald's release workflow; at any other ref, such as a commit
 # SHA, it builds the CLI from its own checkout.
 name: herald
-description: Announce every release to Discord, Matrix, Slack and the Fediverse, from one herald.toml.
+description: Announce every release to Discord, Matrix, Slack, Microsoft Teams, email and the Fediverse, from one herald.toml.
 author: NightWorksIO
 branding:
   icon: volume-2

@@ -25,7 +25,12 @@ pub const RESEND_RECIPIENTS: usize = 50;
 const KEY_MOST: usize = 256;
 
 /// What doctor says of a Resend destination (ADR-0094 decision 4).
-pub const RESEND_NOTE: &str = "sends each message's parts, from which Resend writes the message, so the message sent is Resend's rather than herald's; each later part of an announcement replies to the first by the Message-ID Resend gave it, read back with one more request after the first is sent";
+pub const RESEND_NOTE: &str = "sends each message's parts, from which Resend writes the message, so the message sent is Resend's rather than herald's; each later part of an announcement replies to the first by the Message-ID Resend gave it, read back with one more request after the first is sent; Resend takes no tracking setting with a message: open and click tracking are its sending domain's settings, off unless turned on there";
+
+/// The settings of a Resend domain that track its messages, as its
+/// `GET /domains` answer names them and what each tracks
+/// (<https://resend.com/docs/api-reference/domains/list-domains>).
+const TRACKING: [(&str, &str); 2] = [("open_tracking", "opens"), ("click_tracking", "clicks")];
 
 /// Resend, sending with one API key.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -148,15 +153,16 @@ impl Resend {
     }
 
     /// What Resend says of its key, asked by listing its domains, sending
-    /// nothing: whether it takes the key; a key that may only send is
+    /// nothing: whether it takes the key, a key that may only send being
     /// answered `restricted_api_key`
-    /// (<https://resend.com/docs/api-reference/errors>).
-    pub async fn probe(&self, http: &dyn DynHttp) -> Vec<Probe> {
+    /// (<https://resend.com/docs/api-reference/errors>); and where it
+    /// lists `domain`, whether that domain tracks opens or clicks.
+    pub async fn probe(&self, http: &dyn DynHttp, domain: &str) -> Vec<Probe> {
         match http
             .send_boxed(self.authorised(Method::Get, "/domains"))
             .await
         {
-            Ok(answer) => domains(&answer),
+            Ok(answer) => domains(&answer, domain),
             Err(error) => vec![Probe::Credential(format!(
                 "{RESEND} could not be asked: {error}"
             ))],
@@ -173,8 +179,8 @@ fn named(answer: &Response) -> String {
         .unwrap_or_default()
 }
 
-/// What a `GET /domains` answer says.
-fn domains(answer: &Response) -> Vec<Probe> {
+/// What a `GET /domains` answer says, and of `domain` where it lists it.
+fn domains(answer: &Response, domain: &str) -> Vec<Probe> {
     if answer.refuses_credential() && named(answer) == "restricted_api_key" {
         return vec![Probe::Said(format!(
             "{RESEND} does not let its key list domains, answering {}: a key with sending access \
@@ -194,7 +200,33 @@ fn domains(answer: &Response) -> Vec<Probe> {
             answer.status
         ))];
     }
-    vec![Probe::Taken]
+    let said = serde_json::from_slice::<Value>(&answer.body).unwrap_or_default();
+    let listed = said
+        .get("data")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|listed| {
+            listed
+                .get("name")
+                .and_then(Value::as_str)
+                .is_some_and(|name| name.eq_ignore_ascii_case(domain))
+        });
+    let tracked: Vec<&str> = TRACKING
+        .into_iter()
+        .filter(|(setting, _)| {
+            listed.is_some_and(|listed| listed.get(setting) == Some(&Value::Bool(true)))
+        })
+        .map(|(_, tracks)| tracks)
+        .collect();
+    let mut probes = vec![Probe::Taken];
+    if !tracked.is_empty() {
+        probes.push(Probe::Said(format!(
+            "{RESEND} tracks the {} of every message sent from {domain}, a setting of the domain that no message can turn off; turn it off in the domain's settings at {RESEND}",
+            tracked.join(" and ")
+        )));
+    }
+    probes
 }
 
 /// Whether `answer`, a client error, is Resend's own: a JSON object

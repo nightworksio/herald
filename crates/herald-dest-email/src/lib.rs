@@ -22,7 +22,8 @@
 //! the subject, the bodies, the addresses and herald's own header fields.
 //! Postmark threads no message and is sent each with tracking off; on
 //! Resend a later part replies to the Message-ID Resend gave the first,
-//! read back after it is sent.
+//! read back after it is sent, and tracking is the sending domain's
+//! setting, which no message can turn off.
 
 mod address;
 mod body;

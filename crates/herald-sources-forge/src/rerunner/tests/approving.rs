@@ -249,25 +249,53 @@ fn a_gitlab_approving_sign_in_asks_for_the_api_scope_and_stands_only_where_gitla
         interval: INTERVAL,
         expires: EXPIRES,
     };
-    for (answer, said) in [
+    let revoked = || ok(&json!({}));
+    let unrevoked = || answer(400, &json!({}));
+    let refused = format!("{UNEXPIRING_GITLAB}; herald could not revoke it: ");
+    for (answers, said) in [
         (
-            json!({ "access_token": "person-value", "expires_in": 7200 }),
-            "person-value",
+            vec![ok(
+                &json!({ "access_token": "person-value", "expires_in": 7200 }),
+            )],
+            "person-value".to_owned(),
         ),
-        (json!({ "access_token": "person-value" }), UNEXPIRING_GITLAB),
         (
-            json!({ "access_token": "person-value", "expires_in": 0 }),
-            UNEXPIRING_GITLAB,
+            vec![ok(&json!({ "access_token": "person-value" })), revoked()],
+            UNEXPIRING_GITLAB.to_owned(),
+        ),
+        (
+            vec![
+                ok(&json!({ "access_token": "person-value", "expires_in": 0 })),
+                revoked(),
+            ],
+            UNEXPIRING_GITLAB.to_owned(),
+        ),
+        (
+            vec![ok(&json!({ "access_token": "person-value" })), unrevoked()],
+            refused,
         ),
     ] {
-        let http = ScriptedHttp::new(vec![ok(&answer)]);
+        let asked = answers.len();
+        let http = ScriptedHttp::new(answers);
         let polled = pollster::block_on(gitlab_approver().polled(&http, &device)).unwrap();
         let shown = match polled {
             Polled::Signed(token) => token.sent().expose().to_owned(),
             Polled::Ended(reason) => reason,
             Polled::Pending | Polled::Slower => String::new(),
         };
-        assert_eq!(shown, said);
+        assert!(shown.starts_with(&said), "{said}: {shown}");
+        let requests = http.requests();
+        assert_eq!(requests.len(), asked);
+        if asked == 2 {
+            assert_eq!(
+                requests[1].url.expose(),
+                "https://gitlab.example/oauth/revoke"
+            );
+            assert_eq!(
+                String::from_utf8(requests[1].body.clone()).unwrap(),
+                "client_id=gitlab-approves&token=person-value"
+            );
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 # ADR-0111: A GitLab source approves as herald's bot by default, for a confirmed press by a person holding the role
 
-**Status:** Accepted; supersedes in part [ADR-0109](0109-a-gitlab-source-approves-as-the-person-by-an-api-sign-in-revoked-after-the-one-call-or-by-a-stored-approve-token.md) decision 1, whose default it replaces; the credential, the presser's least role and the committer refusal (decisions 2 and 3) and the refusal where no credential is given (decision 4) are defaults pending the owner
+**Status:** Accepted; supersedes in part [ADR-0109](0109-a-gitlab-source-approves-as-the-person-by-an-api-sign-in-revoked-after-the-one-call-or-by-a-stored-approve-token.md) decision 1, whose default it replaces
 **Date:** 2026-11-30
 
 ## Context
@@ -40,12 +40,13 @@ kept to re-running alone ([ADR-0068](0068-an-operator-signed-in-at-the-forge-re-
    scope, of an account holding the Developer role or above on the
    project; enterprise and self-managed hosts are the source's `api`. It
    is never the source's `token` or `write`, so `write` stays limited to
-   re-running. `approve_bot` is refused on GitHub and Forgejo and where
-   `approve` is not `"as-herald"`. `least` is the least role the presser
-   must hold: `"maintain"` (GitLab's Maintainer) where absent, a default
-   pending the owner. GitLab shows the bot, not the person, as the
-   approver, so by default only a person trusted with the project's
-   settings makes the bot approve; `least = "write"` lets Developers.
+   re-running, and a config naming either for it is refused. `approve_bot`
+   is refused on GitHub and Forgejo and where `approve` is not
+   `"as-herald"`. `least` is the least role the presser must hold:
+   `"maintain"` (GitLab's Maintainer) where absent. GitLab shows the bot,
+   not the person, as the approver, so by default only a person trusted
+   with the project's settings makes the bot approve; `least = "write"`
+   lets Developers.
 3. **The press.** The presser is the person the operator names for the
    press's verified chat identity (ADR-0098 decision 3). A Review press is
    answered with what will happen and a Confirm button; the Confirm press,
@@ -53,7 +54,7 @@ kept to re-running alone ([ADR-0068](0068-an-operator-signed-in-at-the-forge-re-
    making no call, where it is not open, its head is not the offer's, the
    presser opened it, or GitLab names no author for it; reads the presser's account by username and
    their role on the project and refuses below `least`; where
-   `approve_bot.committers` is true, the default pending the owner, reads
+   `approve_bot.committers` is true, its default, reads
    the names on the merge request's commits and refuses where one is the
    presser's GitLab name, or where it has 100 commits or more; reads the bot's
    user with its token and the bot's role on the project and refuses
@@ -95,13 +96,13 @@ kept to re-running alone ([ADR-0068](0068-an-operator-signed-in-at-the-forge-re-
 
 | Option | Why not |
 |--------|---------|
-| **The source's `write` credential approves** | ADR-0068 keeps it to re-running alone; a stolen write credential would approve too. Offered to the owner as a choice. |
-| **The read `token` approves** | It would no longer be read-only. Offered to the owner as a choice. |
-| **No bot token: open the page, as before** | The owner chose approving as herald; a source that cannot is told so, and `approve = "page"` keeps the page. Offered to the owner as a choice. |
+| **The source's `write` credential approves** | ADR-0068 keeps it to re-running alone; a stolen write credential would approve too. |
+| **The read `token` approves** | It would no longer be read-only. |
+| **No bot token: open the page** | A source that cannot approve as herald is told so, naming the fix, and `approve = "page"` keeps the page. |
 | **The bot approves at the Review press** | A stray press would approve; a Confirm press approves. |
 | **Committers allowed by default** | A person who added commits would get an approval of their own work through the bot; refusing by default prevents that, and `committers = false` allows it. |
 | **Matching commits by email** | GitLab lists no person's private email to the read credential, and ADR-0098 decision 3 matches no email. |
-| **`least` defaulting to `"write"`** | The bot's approval does not show the person on GitLab; the higher role is the default until the owner decides. |
+| **`least` defaulting to `"write"`** | The bot's approval does not show the person on GitLab, so the default asks for the role trusted with the project's settings; `least = "write"` lets Developers. |
 | **A comment on the merge request naming the person** | herald puts no comment on the forge to stand for a person; the activity record names them. |
 | **The presser's role read with the bot's token** | The read credential reads every role herald checks; the bot's token is used for its own user and the one call alone. |
 

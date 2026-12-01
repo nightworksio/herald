@@ -91,13 +91,12 @@ pub struct ApproveBot {
     pub token: SecretRef,
     /// The least the presser must be allowed on the project: "write"
     /// (GitLab's Developer role), "maintain" (Maintainer) or "admin";
-    /// "maintain" where absent, a default pending the owner.
+    /// "maintain" where absent.
     pub least: Option<Permission>,
     /// Whether a press is refused where a commit of the merge request names
     /// the presser's GitLab name as its author or committer; true where
-    /// absent, a default pending the owner. Commits name people by
-    /// name and email alone, not by account, so a commit under another
-    /// name is not caught.
+    /// absent. Commits name people by name and email alone, not by
+    /// account, so a commit under another name is not caught.
     pub committers: Option<bool>,
 }
 
@@ -170,7 +169,9 @@ pub struct ApproveToken {
 impl SourceOptions {
     /// Whether how Approve acts is sound on `forge`: as the person only on
     /// GitHub and GitLab and through an App or application of its own,
-    /// whose client id and web root can be asked.
+    /// whose client id and web root can be asked; as herald only on GitLab,
+    /// with a bot token that is neither the source's `token` nor its
+    /// `write` token.
     pub(super) fn approve_check(&self, forge: Forge) -> Result<(), String> {
         if forge != Forge::GitLab {
             if self.approve == Some(Approving::AsHerald) {
@@ -182,6 +183,18 @@ impl SourceOptions {
         }
         if self.approve_bot.is_some() && self.approves(forge) != Approving::AsHerald {
             return Err(APPROVE_BOT_UNREAD.to_owned());
+        }
+        if let Some(bot) = &self.approve_bot {
+            let held = [
+                self.token.as_ref(),
+                self.write.as_ref().and_then(|write| write.token.as_ref()),
+            ];
+            if held.into_iter().flatten().any(|held| *held == bot.token) {
+                return Err(format!(
+                    "approve_bot.token names the secret {}, which the source reads or re-runs with; give the bot a token of its own",
+                    bot.token.secret
+                ));
+            }
         }
         let as_person = self.approve == Some(Approving::AsPerson);
         if let Some(token) = &self.approve_token {

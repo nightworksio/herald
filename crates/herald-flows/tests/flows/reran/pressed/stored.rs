@@ -267,20 +267,27 @@ fn guarded(get: &Answered) {
         html.contains("type=\"password\"") && !html.contains("<script"),
         "{html}"
     );
+    headed(get);
+}
+
+/// Whether `answered` carries every header the page's replies carry.
+fn headed(answered: &Answered) {
     for (name, value) in [
         ("cache-control", "no-store"),
         ("referrer-policy", "no-referrer"),
         ("x-content-type-options", "nosniff"),
     ] {
         assert!(
-            get.reply
+            answered
+                .reply
                 .headers
                 .contains(&(name.to_owned(), value.to_owned())),
             "{name}"
         );
     }
     assert!(
-        get.reply
+        answered
+            .reply
             .headers
             .iter()
             .any(|(name, value)| name == "content-security-policy"
@@ -364,6 +371,7 @@ fn a_review_press_with_no_token_kept_gives_a_one_time_page_that_stores_one_token
         (NOON, true),
     );
     assert_eq!(elsewhere.reply.status, 403);
+    headed(&elsewhere);
     let unshaped = served(
         (&config, &store),
         &none,
@@ -371,6 +379,7 @@ fn a_review_press_with_no_token_kept_gives_a_one_time_page_that_stores_one_token
         (NOON, true),
     );
     assert_eq!(unshaped.reply.status, 400);
+    headed(&unshaped);
     assert!(kept(&store).handing.contains_key(ADA));
 
     let own = scripted(&[vec![user_is(42, "Ada")]]);
@@ -443,6 +452,7 @@ fn a_hand_over_page_answers_nothing_for_another_capability_an_ended_offer_or_ano
             (at, takes),
         );
         assert_eq!(answered.reply.status, status, "{method} {asked}");
+        headed(&answered);
     }
     assert!(kept_token(&store).is_none());
     assert!(kept(&store).handing.contains_key(ADA));
@@ -562,6 +572,14 @@ fn a_token_gitlab_names_someone_else_for_is_deleted_and_its_author_or_a_moved_he
             "approves no pull request in its author",
         ),
         (vec![opened("author", "h2")], "head moved to h2"),
+        (
+            vec![(
+                MERGE_REQUEST,
+                200,
+                json!({ "state": "opened", "sha": "h1" }).to_string(),
+            )],
+            "names no author",
+        ),
         (
             vec![(
                 MERGE_REQUEST,

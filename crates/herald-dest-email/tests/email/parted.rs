@@ -497,3 +497,39 @@ fn parts() -> Parts {
         headers: Vec::new(),
     }
 }
+
+#[test]
+fn resend_s_probe_says_where_the_sending_domain_tracks_opens_or_clicks() {
+    let email = email_through(resend());
+    let listing = |open: bool, click: bool| {
+        json!({ "data": [
+            { "name": "example.com", "open_tracking": true, "click_tracking": true },
+            { "name": "Example.org", "open_tracking": open, "click_tracking": click },
+        ] })
+    };
+    for (open, click, tracked) in [
+        (true, true, Some("opens and clicks")),
+        (true, false, Some("opens")),
+        (false, true, Some("clicks")),
+        (false, false, None),
+    ] {
+        let (probes, _) = probed(&email, vec![json(200, &listing(open, click))]);
+        let said = tracked.map(|tracked| {
+            Probe::Said(format!(
+                "Resend tracks the {tracked} of every message sent from example.org, a setting of the domain that no message can turn off; turn it off in the domain's settings at Resend"
+            ))
+        });
+        assert_eq!(
+            probes,
+            [Probe::Taken].into_iter().chain(said).collect::<Vec<_>>()
+        );
+    }
+    let (unlisted, _) = probed(
+        &email,
+        vec![json(
+            200,
+            &json!({ "data": [{ "name": "example.com", "open_tracking": true }] }),
+        )],
+    );
+    assert_eq!(unlisted, [Probe::Taken]);
+}

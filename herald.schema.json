@@ -691,11 +691,11 @@
       "type": "object",
       "properties": {
         "committers": {
-          "description": "Whether a press is refused where a commit of the merge request names\nthe presser's GitLab name as its author or committer; true where\nabsent, a default pending the owner. Commits name people by\nname and email alone, not by account, so a commit under another\nname is not caught.",
+          "description": "Whether a press is refused where a commit of the merge request names\nthe presser's GitLab name as its author or committer; true where\nabsent. Commits name people by name and email alone, not by\naccount, so a commit under another name is not caught.",
           "type": "boolean"
         },
         "least": {
-          "description": "The least the presser must be allowed on the project: \"write\"\n(GitLab's Developer role), \"maintain\" (Maintainer) or \"admin\";\n\"maintain\" where absent, a default pending the owner.",
+          "description": "The least the presser must be allowed on the project: \"write\"\n(GitLab's Developer role), \"maintain\" (Maintainer) or \"admin\";\n\"maintain\" where absent.",
           "$ref": "#/$defs/Permission"
         },
         "token": {
@@ -8204,7 +8204,7 @@
               "$ref": "#/$defs/Approving"
             },
             "approve_bot": {
-              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111).",
+              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111). Whether GitLab counts the\nbot's approval towards a project's approval rules is not known until\ntried; the operator checks it on one merge request and decides\nwhether the bot counts.",
               "$ref": "#/$defs/ApproveBot"
             },
             "approve_sign_in": {
@@ -8577,7 +8577,7 @@
               "$ref": "#/$defs/Approving"
             },
             "approve_bot": {
-              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111).",
+              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111). Whether GitLab counts the\nbot's approval towards a project's approval rules is not known until\ntried; the operator checks it on one merge request and decides\nwhether the bot counts.",
               "$ref": "#/$defs/ApproveBot"
             },
             "approve_sign_in": {
@@ -8950,7 +8950,7 @@
               "$ref": "#/$defs/Approving"
             },
             "approve_bot": {
-              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111).",
+              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111). Whether GitLab counts the\nbot's approval towards a project's approval rules is not known until\ntried; the operator checks it on one merge request and decides\nwhether the bot counts.",
               "$ref": "#/$defs/ApproveBot"
             },
             "approve_sign_in": {

@@ -3,7 +3,7 @@
 //! no script and nothing cached, framed or referred, and spent by its first
 //! post naming a token, before the token is stored (ADR-0110).
 
-use herald_core::{Offer, OfferId, digest, media, status};
+use herald_core::{Offer, OfferId, digest, media, same, status};
 use herald_ports::{Actions, Clock, Http, Keyring, Signer, Store, Verifier, Version, Written};
 
 use super::replies::{Answered, missing, refusal, replied, unmethodical};
@@ -58,7 +58,11 @@ const NO_PAGE: &str = "such page";
 
 /// `html` as the page answers with it, `status`.
 fn page(status: u16, html: impl Into<Vec<u8>>) -> Answered {
-    let mut answered = replied(status, media::HTML, html);
+    replied(status, media::HTML, html)
+}
+
+/// `answered` carrying the headers every reply of the page carries.
+fn guarded(mut answered: Answered) -> Answered {
     answered.reply.headers = GUARDED
         .iter()
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
@@ -105,7 +109,7 @@ async fn waiting<S: Store, C: Clock, G, V, H, P, K>(
         .value
         .handing
         .iter()
-        .find(|(_, kept)| **kept == sought)
+        .find(|(_, kept)| same(kept.as_bytes(), sought.as_bytes()))
         .map(|(user, _)| user.clone())?;
     Some(Waiting {
         offer: kept.value,
@@ -114,8 +118,28 @@ async fn waiting<S: Store, C: Clock, G, V, H, P, K>(
     })
 }
 
-/// The reply to `method` on `rest`, the path after the hand-over prefix.
+/// The reply to `method` on `rest`, the path after the hand-over prefix,
+/// every one carrying the page's guarded headers.
 pub(super) async fn handed<S, C, G, V, H, P, K>(
+    serving: &Serving<'_, S, C, G, V, H, P, K>,
+    method: &str,
+    rest: &str,
+    inbound: &Inbound<'_>,
+) -> Answered
+where
+    S: Store,
+    C: Clock,
+    G: Signer,
+    V: Verifier,
+    H: Http,
+    P: Http,
+    K: Keyring,
+{
+    guarded(handing(serving, method, rest, inbound).await)
+}
+
+/// What the page answers `method` at `rest` with, before its headers.
+async fn handing<S, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     method: &str,
     rest: &str,

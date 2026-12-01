@@ -400,7 +400,10 @@ pub struct SourceOptions {
     pub approve_token: Option<ApproveToken>,
     /// On GitLab, where Approve acts as herald: the bot account herald
     /// approves as, for a press by a person whose verified chat identity and
-    /// role on the project allow it (ADR-0111).
+    /// role on the project allow it (ADR-0111). Whether GitLab counts the
+    /// bot's approval towards a project's approval rules is not known until
+    /// tried; the operator checks it on one merge request and decides
+    /// whether the bot counts.
     pub approve_bot: Option<ApproveBot>,
     /// How a merge queue brings a pull request's branch up to date with
     /// its base through the forge: "merge" merges the base in, keeping the
