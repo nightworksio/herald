@@ -695,6 +695,25 @@ impl ForgeRerunner {
     }
 }
 
+impl ForgeRerunner {
+    /// Why an approving `token` the forge named no expiry for is refused,
+    /// once it is revoked where the forge lets a public client revoke it,
+    /// and why it was not where that failed.
+    async fn unexpiring(&self, web: &dyn DynHttp, token: &OperatorToken) -> String {
+        let why = match self.forge {
+            Forge::GitLab => UNEXPIRING_GITLAB,
+            Forge::GitHub | Forge::Forgejo => UNEXPIRING,
+        };
+        match self.revoked(web, token).await {
+            Ok(_) => why.to_owned(),
+            Err(unrevoked) => format!(
+                "{why}; herald could not revoke it: {}",
+                unrevoked.into_reason()
+            ),
+        }
+    }
+}
+
 impl SignsIn for ForgeRerunner {
     fn signing(&self) -> Result<&SignIn, &'static str> {
         self.signing.as_ref().map_err(|reason| *reason)
@@ -744,14 +763,13 @@ impl SignsIn for ForgeRerunner {
             let answer = read.map_err(Unpolled::unreadable)?;
             let token = answer.access_token.map(OperatorToken::new);
             let expiring = answer.expires_in.is_some_and(|seconds| seconds > 0);
+            if let (Some(token), None) = (&token, answer.error.as_deref())
+                && self.holds == Holds::Approves
+                && !expiring
+            {
+                return Ok(Polled::Ended(self.unexpiring(web, token).await));
+            }
             Ok(match (token, answer.error.as_deref()) {
-                (Some(_), None) if self.holds == Holds::Approves && !expiring => Polled::Ended(
-                    match self.forge {
-                        Forge::GitLab => UNEXPIRING_GITLAB,
-                        Forge::GitHub | Forge::Forgejo => UNEXPIRING,
-                    }
-                    .to_owned(),
-                ),
                 (Some(token), None) => Polled::Signed(token),
                 (_, Some("authorization_pending")) => Polled::Pending,
                 (_, Some("slow_down")) => Polled::Slower,

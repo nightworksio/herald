@@ -222,11 +222,13 @@ jobs:
           fi
 
   # The whole gate over the verified commit (ADR-0008): only when it passes is
-  # the release published.
+  # the release published. A called workflow's jobs hold at most what this
+  # job grants, so it grants each permission ci.yml's jobs ask for.
   gate:
     name: gate
     needs: verify
     permissions:
+      actions: read
       contents: read
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
 

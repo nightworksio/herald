@@ -13,10 +13,11 @@ use crate::Forge;
 pub(crate) use alerts::AlertChoice;
 pub use alerts::{ALERT_ACTIONS, AlertAction, Alerts, Severity, Tool};
 pub use approving::{
-    APPROVE_BOT_GITLAB, APPROVE_BOT_UNREAD, APPROVE_BOTH, APPROVE_SIGN_IN_READS,
-    APPROVE_SIGN_IN_UNREAD, APPROVE_TOKEN_GITLAB, APPROVE_TOKEN_UNREAD, APPROVE_UNSIGNED,
-    APPROVE_UNSIGNED_GITLAB, AS_HERALD_GITLAB, ApproveBot, ApproveSignIn, ApproveToken, Approving,
-    GITLAB_APPROVE_SCOPE, HandingOver, UNAPPROVING, WARN_NONE, WARN_UNREAD,
+    APPROVE_BOT_GITLAB, APPROVE_BOT_SHARED, APPROVE_BOT_UNREAD, APPROVE_BOTH,
+    APPROVE_SIGN_IN_READS, APPROVE_SIGN_IN_UNREAD, APPROVE_TOKEN_GITLAB, APPROVE_TOKEN_UNREAD,
+    APPROVE_UNSIGNED, APPROVE_UNSIGNED_GITLAB, AS_HERALD_GITLAB, ApproveBot, ApproveSignIn,
+    ApproveToken, Approving, GITLAB_APPROVE_SCOPE, HandingOver, UNAPPROVING, WARN_NONE,
+    WARN_UNREAD,
 };
 pub use codeowners::{MOST_CODEOWNERS_PATH, MOST_CODEOWNERS_PATHS};
 pub use discovery::Discovery;
@@ -400,7 +401,10 @@ pub struct SourceOptions {
     pub approve_token: Option<ApproveToken>,
     /// On GitLab, where Approve acts as herald: the bot account herald
     /// approves as, for a press by a person whose verified chat identity and
-    /// role on the project allow it (ADR-0111).
+    /// role on the project allow it (ADR-0111). Whether GitLab counts the
+    /// bot's approval towards a project's approval rules is not known until
+    /// tried; the operator checks it on one merge request and decides
+    /// whether the bot counts.
     pub approve_bot: Option<ApproveBot>,
     /// How a merge queue brings a pull request's branch up to date with
     /// its base through the forge: "merge" merges the base in, keeping the

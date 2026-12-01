@@ -37,7 +37,7 @@ approval's answer is the merge request's approval state, whose
      direct message to the bot, which ADR-0109 decision 4 names as a
      choice, is not offered: herald takes no direct message on any chat
      platform it serves, so there is nothing to receive the token in.
-   - `whose`: `true` where absent, a default pending the owner. The token
+   - `whose`: `true` where absent. The token
      must then also hold "User: Read"; herald reads its user's id and
      username from `GET /user` with the token itself when it is stored and
      right before each approval, refuses to store one that is not of the
@@ -83,7 +83,8 @@ approval's answer is the merge request's approval state, whose
    identity. A press with a stored token is answered with what will happen
    and a Confirm button; the Confirm press reads the merge request with the
    source's read credential and refuses, making no call, where it is not
-   open, its head is not the offer's, or the presser opened it; where
+   open, its head is not the offer's, GitLab names no author for it, or
+   the presser opened it; where
    `expiry = true` it refuses a token past its `expires_at`. It then opens
    the token, and where `whose` or `expiry` is `true` asks GitLab again
    whose it is and whether it still works (decision 1), and approves with

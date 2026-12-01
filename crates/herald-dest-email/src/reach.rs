@@ -85,6 +85,6 @@ impl Reach for Email {
         _: &'a Delivery,
         probing: Probing<'a>,
     ) -> Boxed<'a, Vec<Probe>> {
-        Box::pin(self.carrier().probe(http, probing.signer, probing.now))
+        Box::pin(Email::probe(self, http, probing.signer, probing.now))
     }
 }

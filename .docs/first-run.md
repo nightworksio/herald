@@ -362,6 +362,15 @@ sending access alone is enough to send. `herald doctor --online` lists the
 account's domains (`GET /domains`), which sends nothing; a key with sending
 access alone may not list them, so with one doctor says that whether it
 sends is not asked (<https://resend.com/docs/api-reference/errors>).
+Resend takes no tracking setting with a message: open and click tracking
+are settings of the sending domain, which apply to every message sent from
+it, off unless turned on in the domain's settings or by
+`PATCH /domains/{id}`, and tracking only once the domain's tracking
+subdomain is verified
+(<https://resend.com/docs/dashboard/domains/tracking>). Where the key may
+list domains, `herald doctor --online` says whether the domain herald
+sends from tracks opens or clicks; with a key of sending access alone, it
+cannot.
 
 Resend takes a message's parts, not the message: herald gives it the
 subject, the plain and HTML bodies, `to`, `cc` and `bcc`, the reply

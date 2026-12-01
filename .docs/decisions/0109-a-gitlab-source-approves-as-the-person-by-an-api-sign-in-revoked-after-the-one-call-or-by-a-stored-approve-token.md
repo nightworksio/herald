@@ -36,14 +36,15 @@ reads the metadata of the person's other tokens too.
    - Lifetime: the token is held in memory for the one approval, never
      stored, sealed, logged or put in an offer, and revoked at GitLab's
      `/oauth/revoke` right after the step, whether it was taken or
-     refused. Where the revocation fails, the press's answer to the log
-     says so, and the token lasts until GitLab expires it or the person
-     revokes it.
+     refused, a token GitLab names no expiry for included. Where the
+     revocation fails, the press's answer to the log says so, or for a
+     token refused for naming no expiry the refusal itself, and the token
+     lasts until GitLab expires it or the person revokes it.
    - Checks before use, each refusing with no call made: GitLab's token
      answer names an expiry; the token holds `api` alone; the signed-in
      username is the presser's `[people]` login; the merge request is
-     open, its head is the offer's, and the presser did not open it; the
-     presser's role holds `least`.
+     open, its head is the offer's, GitLab names its author, and the
+     presser did not open it; the presser's role holds `least`.
    - The call: `POST /projects/:id/merge_requests/:iid/approve` with
      `sha` the offer's head, as ADR-0098 decision 7 names it.
 3. **`stored-token`, built after `sign-in`.** Each person's fine-grained

@@ -30,8 +30,27 @@ const UNSTANDING: &str = "the rule that offered it no longer reads this pull req
 /// Why a Review press approving as the person is refused where the presser
 /// opened the pull request, as GitHub refuses an author's approval and
 /// GitLab does unless a project allows it.
-pub(super) const SELF_APPROVED: &str =
+const SELF_APPROVED: &str =
     "herald approves no pull request in its author's name, and you opened this one";
+
+/// Why a Review press approving is refused where the forge names no author
+/// for the pull request, so whether the presser opened it is not known.
+const AUTHORLESS: &str = "the forge names no author for this pull request, so herald cannot tell whether you opened it and approves nothing";
+
+/// Whether a pull request the forge names `author` for may be approved in
+/// the name of `login`: refused where the forge names no author, or names
+/// `login`.
+///
+/// # Errors
+///
+/// Why not, in plain words.
+pub(super) fn approvable(author: Option<&str>, login: &str) -> Result<(), String> {
+    match author {
+        None => Err(AUTHORLESS.to_owned()),
+        Some(author) if author.eq_ignore_ascii_case(login) => Err(SELF_APPROVED.to_owned()),
+        Some(_) => Ok(()),
+    }
+}
 
 impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
     /// The Done press of a presser signed in as `login`, finished.
@@ -196,9 +215,8 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             Verb::Review => {
                 let open = self.open(offer, reading).await?;
                 super::queuing::unmoved(offer, &open)?;
-                if open.author.as_deref().is_some_and(named) {
-                    Err(SELF_APPROVED.to_owned())
-                } else if enough {
+                approvable(open.author.as_deref(), login)?;
+                if enough {
                     Ok(())
                 } else {
                     short("approving a pull request")

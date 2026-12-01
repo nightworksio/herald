@@ -8,27 +8,27 @@ tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo
 
 case "$tool" in
   cargo-nextest)
-    version="0.9.150"
+    version="0.9.152"
     url="https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${version}/cargo-nextest-${version}-x86_64-unknown-linux-gnu.tar.gz"
-    sha256="b0959bc64232974224cf9fb22c915845398c0e8668fa7831eb5b43fb1eef781f"
+    sha256="d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a"
     member="cargo-nextest"
     ;;
   cargo-llvm-cov)
-    version="0.9.1"
+    version="0.9.2"
     url="https://github.com/taiki-e/cargo-llvm-cov/releases/download/v${version}/cargo-llvm-cov-x86_64-unknown-linux-gnu.tar.gz"
-    sha256="b3f68e625481fed9b16444174f3fa5ebcdbde4a1878803a35eabe2dcefcdc41a"
+    sha256="1e0ed5c64f11e9217f7b9d7c776b3125eab26f27d49313919c909881a2fc7cff"
     member="cargo-llvm-cov"
     ;;
   cargo-deny)
-    version="0.20.2"
+    version="0.22.0"
     url="https://github.com/EmbarkStudios/cargo-deny/releases/download/${version}/cargo-deny-${version}-x86_64-unknown-linux-musl.tar.gz"
-    sha256="9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f"
+    sha256="98c56e6a408bfa5c3c60744b6015aaa6aa08f743fdeb88386d06fca035bb1786"
     member="cargo-deny-${version}-x86_64-unknown-linux-musl/cargo-deny"
     ;;
   cargo-audit)
-    version="0.22.2"
+    version="0.23.0"
     url="https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv${version}/cargo-audit-x86_64-unknown-linux-gnu-v${version}.tgz"
-    sha256="ab28a1bdb54db4d5d8ad5981cf1f959410370b3d28250dbd35f6a44248620e39"
+    sha256="b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59"
     member="cargo-audit-x86_64-unknown-linux-gnu-v${version}/cargo-audit"
     ;;
   cargo-mutants)
@@ -56,15 +56,15 @@ case "$tool" in
     member="deno"
     ;;
   bun)
-    version="1.4.4"
+    version="1.4.5"
     url="https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-linux-x64.zip"
-    sha256="bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c"
+    sha256="94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb"
     member="bun-linux-x64/bun"
     ;;
   wasmtime)
-    version="50.0.1"
+    version="51.0.0"
     url="https://github.com/bytecodealliance/wasmtime/releases/download/v${version}/wasmtime-v${version}-x86_64-linux.tar.xz"
-    sha256="685466455dd42a14774a86c36c8f2e45cbb9bd6d92a850139315df60a75498a5"
+    sha256="a18020674fac4107f329bc9ed720ea9c88e4b30a61e8a527787bcce051123d32"
     member="wasmtime-v${version}-x86_64-linux/wasmtime"
     ;;
   viceroy)
@@ -92,15 +92,15 @@ case "$tool" in
     member=""
     ;;
   syft)
-    version="1.57.0"
+    version="1.57.2"
     url="https://github.com/anchore/syft/releases/download/v${version}/syft_${version}_linux_amd64.tar.gz"
-    sha256="9c077a7d43029b3b13e98a8db720661e700c4d58db6352153a06395ae4a2a704"
+    sha256="ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b"
     member="syft"
     ;;
   wkg)
-    version="0.16.1"
+    version="0.16.2"
     url="https://github.com/bytecodealliance/wasm-pkg-tools/releases/download/v${version}/wkg-x86_64-unknown-linux-gnu"
-    sha256="235ecf455e11b8b146e00f24f24c95b573cfe6a432f332358463b229311cec57"
+    sha256="3cf5061a8743c87fb29ea999cb536fc3860d0413b41745ab8bd421d88ba736bd"
     member=""
     ;;
   kind)
@@ -116,9 +116,9 @@ case "$tool" in
     member=""
     ;;
   helm)
-    version="4.3.1"
+    version="4.3.2"
     url="https://get.helm.sh/helm-v${version}-linux-amd64.tar.gz"
-    sha256="0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b"
+    sha256="d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983"
     member="linux-amd64/helm"
     ;;
   kubeconform)

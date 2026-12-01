@@ -206,12 +206,13 @@ impl Carrier {
     }
 
     /// What its provider says, asked at `now` and signed through `signer`
-    /// where it signs, sending nothing.
+    /// where it signs, of itself and of `domain`, the domain messages are
+    /// sent from, sending nothing.
     pub(crate) async fn probe(
         &self,
         http: &dyn DynHttp,
-        signer: &dyn DynSigner,
-        now: Timestamp,
+        (signer, now): (&dyn DynSigner, Timestamp),
+        domain: &str,
     ) -> Vec<Probe> {
         match self {
             Self::Ses(ses) => ses.probe(http, now).await,
@@ -219,7 +220,7 @@ impl Carrier {
             Self::Gmail(gmail) => vec![gmail.probe(http, signer, now).await],
             Self::Graph(graph) => vec![graph.probe(http).await],
             Self::Postmark(postmark) => postmark.probe(http).await,
-            Self::Resend(resend) => resend.probe(http).await,
+            Self::Resend(resend) => resend.probe(http, domain).await,
         }
     }
 
@@ -300,6 +301,20 @@ impl Email {
     #[must_use]
     pub const fn carrier(&self) -> &Carrier {
         &self.carrier
+    }
+
+    /// What its provider says, asked at `now` and signed through `signer`
+    /// where it signs, of itself and of the domain messages are sent from,
+    /// sending nothing.
+    pub(crate) async fn probe(
+        &self,
+        http: &dyn DynHttp,
+        signer: &dyn DynSigner,
+        now: Timestamp,
+    ) -> Vec<Probe> {
+        self.carrier
+            .probe(http, (signer, now), self.addressing.from.address().domain())
+            .await
     }
 
     /// Sends `step` of `announcement`, written and signed as `signing`

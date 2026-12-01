@@ -345,3 +345,27 @@ fn approving_as_herald_is_a_gitlab_source_s_default_and_reads_a_bot_token_there_
         );
     }
 }
+
+#[test]
+fn a_bot_token_is_never_the_one_the_source_reads_or_re_runs_with() {
+    let named = |secret: &str| herald_core::SecretRef {
+        secret: secret.to_owned(),
+    };
+    let refused = Err(crate::options::APPROVE_BOT_SHARED.to_owned());
+    let reading = SourceOptions {
+        token: Some(named("BOT")),
+        ..botted(None, Some(bot(None)))
+    };
+    assert_eq!(reading.approve_check(Forge::GitLab), refused);
+    let writing = |secret: &str| SourceOptions {
+        token: Some(named("READS")),
+        write: Some(crate::options::Write {
+            token: Some(named(secret)),
+            app: None,
+            installation: None,
+        }),
+        ..botted(None, Some(bot(None)))
+    };
+    assert_eq!(writing("BOT").approve_check(Forge::GitLab), refused);
+    assert_eq!(writing("WRITES").approve_check(Forge::GitLab), Ok(()));
+}

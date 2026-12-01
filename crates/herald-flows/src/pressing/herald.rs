@@ -17,10 +17,6 @@ use super::{Answered, Kept, PRESSLESS, Press, doing};
 /// gives no bot token.
 const UNBOTTED: &str = "Approve on this GitLab source acts as herald's bot, and the operator has given it no approve_bot token, so herald approves nothing; ask the operator to give approve_bot, or approve = \"page\" to open the merge request's page";
 
-/// Why a press is refused where GitLab names no author for the merge
-/// request, so herald cannot tell whether the presser opened it.
-const AUTHORLESS: &str = "GitLab names no author for this merge request, so herald cannot tell whether you opened it and approves nothing";
-
 /// Why a press is refused where the merge request has more commits than
 /// herald reads.
 const UNCOUNTED: &str = "this merge request has more commits than herald reads, so herald cannot tell whether you added one and approves nothing";
@@ -68,8 +64,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
             .head(&api, (&target.repository, target.number))
             .await;
         let open = match standing(read, &offer, &login) {
-            Ok(open) if open.author.is_some() => open,
-            Ok(_) => return self.refused(AUTHORLESS.to_owned(), kept),
+            Ok(open) => open,
             Err(why) => return self.refused(why, kept),
         };
         if let Err(why) = presser_holds(approver, &api, &offer, &login).await {

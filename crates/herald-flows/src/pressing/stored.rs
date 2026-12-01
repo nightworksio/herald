@@ -14,7 +14,7 @@ use herald_ports::{Actions, Clock, Http, Signer, Store, Version};
 use jiff::Timestamp;
 
 use super::signing::{SOURCELESS, written};
-use super::steps::SELF_APPROVED;
+use super::steps::approvable;
 use super::{Answered, Kept, PRESSLESS, Press, doing};
 use crate::approve_tokens::{opened, owned};
 
@@ -237,7 +237,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Press<'_, '_, S, C, G, H> {
 }
 
 /// The merge request `offer` is of, as `read` now, where it is open at the
-/// offer's head and `login` did not open it.
+/// offer's head, GitLab names its author and `login` did not open it.
 ///
 /// # Errors
 ///
@@ -251,13 +251,7 @@ pub(super) fn standing(
         .map_err(herald_kinds::Unpolled::into_reason)?
         .ok_or("it is no longer open")?;
     super::queuing::unmoved(offer, &open)?;
-    if open
-        .author
-        .as_deref()
-        .is_some_and(|author| author.eq_ignore_ascii_case(login))
-    {
-        return Err(SELF_APPROVED.to_owned());
-    }
+    approvable(open.author.as_deref(), login)?;
     Ok(open)
 }
 

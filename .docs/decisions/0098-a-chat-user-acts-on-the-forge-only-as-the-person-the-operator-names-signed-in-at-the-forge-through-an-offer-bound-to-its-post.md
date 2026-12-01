@@ -90,8 +90,8 @@ with only what both the user and the App may do, for 8 hours by default
      answer names an expiry, so the App has user token expiry turned on;
      the signed-in login is the presser's `[people]` login; the App's
      permissions are those two; the pull request is open, its head is the
-     offer's, and the
-     presser is not its author; the presser's role holds `write`.
+     offer's, the forge names its author, and the presser is not its
+     author; the presser's role holds `write`.
    - On GitLab, a setting chooses how Approve acts as the person, and
      where it is unset herald approves as itself, as before: an operator
      turns one of two modes on, never both, and neither is a default.
