@@ -20,9 +20,9 @@ case "$tool" in
     member="cargo-llvm-cov"
     ;;
   cargo-deny)
-    version="0.22.0"
+    version="0.22.1"
     url="https://github.com/EmbarkStudios/cargo-deny/releases/download/${version}/cargo-deny-${version}-x86_64-unknown-linux-musl.tar.gz"
-    sha256="98c56e6a408bfa5c3c60744b6015aaa6aa08f743fdeb88386d06fca035bb1786"
+    sha256="13f7e825e9cb811c2f8de63f29b0f45851dfb53004029f0f2501af524728364d"
     member="cargo-deny-${version}-x86_64-unknown-linux-musl/cargo-deny"
     ;;
   cargo-audit)
