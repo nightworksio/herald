@@ -219,3 +219,22 @@ pub(crate) const VARIANTS: &[Variant] = &[
         ],
     },
 ];
+
+#[cfg(test)]
+mod tests {
+    use herald_kinds::{Answer, Ask, Lands};
+
+    #[test]
+    fn the_transport_question_is_answered_by_the_transport_alone() {
+        assert_eq!(
+            super::transport("resend"),
+            Ask {
+                key: "transport",
+                asked: "How each message leaves",
+                example: "resend",
+                answer: Answer::Fixed { value: "resend" },
+                lands: Lands::Destination,
+            }
+        );
+    }
+}
