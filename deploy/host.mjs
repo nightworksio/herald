@@ -53,10 +53,10 @@ export function composeOnce(compose) {
   };
 }
 
-export function within(promise, timeout, what) {
+export function within(promise, timeout, what, left = timeout) {
   let timer;
   const late = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${what} took longer than ${timeout} ms`)), timeout);
+    timer = setTimeout(() => reject(new Error(`${what} took longer than ${timeout} ms`)), left);
   });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
@@ -72,7 +72,7 @@ export function webStream(opened, upgrade, timeout) {
       return within(writer.write(bytes), timeout, "a write");
     },
     async read() {
-      const { value, done } = await within(reader.read(), Math.max(0, deadline - Date.now()), "a reply");
+      const { value, done } = await within(reader.read(), timeout, "a reply", Math.max(0, deadline - Date.now()));
       return done ? null : value;
     },
     async startTls() {

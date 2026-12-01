@@ -75,7 +75,7 @@ export function nodeStreams() {
           deadline = Date.now() + timeout;
           return new Promise((resolve, reject) => socket.write(bytes, (failed) => (failed ? reject(failed) : resolve())));
         },
-        read: () => within(reader.read(), Math.max(0, deadline - Date.now()), "a reply"),
+        read: () => within(reader.read(), timeout, "a reply", Math.max(0, deadline - Date.now())),
         async startTls() {
           if (reader.pending()) throw new Error(`${host}:${port} sent more before TLS began`);
           reader.detach();

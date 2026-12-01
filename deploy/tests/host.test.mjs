@@ -354,7 +354,7 @@ test("a Node header given more than once is one pair per value", () => {
 
 function tcpListening(handler) {
   return new Promise((resolve) => {
-    const server = tcpServer(handler);
+    const server = tcpServer((socket) => handler(socket.on("error", () => {})));
     server.listen(0, "127.0.0.1", () => resolve(server));
   });
 }
