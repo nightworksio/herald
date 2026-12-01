@@ -469,34 +469,32 @@ mod tests {
 
     #[test]
     fn a_host_sends_by_smtp_where_it_offers_streams_and_names_the_port_its_provider_blocks() {
-        for hosting in Hosting::ALL {
-            assert_eq!(
-                hosting.offers(Offer::Streams),
-                hosting.smtp() != Smtp::Unoffered,
-                "{}",
-                hosting.name()
-            );
-        }
-        let unoffered: Vec<&str> = Hosting::ALL
-            .into_iter()
-            .filter(|hosting| hosting.smtp() == Smtp::Unoffered)
-            .map(Hosting::name)
-            .collect();
-        assert_eq!(unoffered, ["wasi", "spin", "fastly"]);
-        for hosting in [
-            Hosting::Worker,
-            Hosting::Lambda,
-            Hosting::Azure,
-            Hosting::Vercel,
-        ] {
-            assert!(
-                matches!(hosting.smtp(), Smtp::Blocks { ports: [25], source } if source.starts_with("https://")),
-                "{}",
-                hosting.name()
-            );
-        }
-        assert_eq!(Hosting::Deno.smtp(), Smtp::Undocumented);
-        assert_eq!(Hosting::Netlify.smtp(), Smtp::Undocumented);
+        let named = |kept: fn(Hosting) -> bool| -> Vec<&str> {
+            Hosting::ALL
+                .into_iter()
+                .filter(|hosting| kept(*hosting))
+                .map(Hosting::name)
+                .collect()
+        };
+        assert_eq!(
+            named(|hosting| hosting.offers(Offer::Streams) == (hosting.smtp() == Smtp::Unoffered)),
+            [] as [&str; 0]
+        );
+        assert_eq!(
+            named(|hosting| hosting.smtp() == Smtp::Unoffered),
+            ["wasi", "spin", "fastly"]
+        );
+        assert_eq!(
+            named(|hosting| matches!(
+                hosting.smtp(),
+                Smtp::Blocks { ports: [25], source } if source.starts_with("https://")
+            )),
+            ["worker", "vercel", "lambda", "azure"]
+        );
+        assert_eq!(
+            named(|hosting| hosting.smtp() == Smtp::Undocumented),
+            ["deno", "netlify"]
+        );
         assert_eq!(Hosting::Server.layer().smtp, Smtp::Open);
     }
 

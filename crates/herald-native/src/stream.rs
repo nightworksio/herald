@@ -58,7 +58,7 @@ enum Connection {
 /// One connection [`NativeStreams`] opened.
 pub struct NativeStream {
     connection: Connection,
-    host: String,
+    name: ServerName<'static>,
     tls: Arc<ClientConfig>,
     total: Duration,
     deadline: Instant,
@@ -67,12 +67,10 @@ pub struct NativeStream {
 impl NativeStream {
     async fn secured(
         tls: Arc<ClientConfig>,
-        host: &str,
+        name: ServerName<'static>,
         plain: TcpStream,
     ) -> Result<TlsStream<TcpStream>, HttpError> {
-        let name = ServerName::try_from(host.to_owned()).map_err(|_| HttpError::Unconnected {
-            reason: format!("{host} is no name a certificate is verified against"),
-        })?;
+        let host = name.to_str().into_owned();
         TlsConnector::from(tls)
             .connect(name, plain)
             .await
@@ -112,14 +110,13 @@ impl Streams for NativeStreams {
         opening: Opening,
     ) -> Boxed<'a, Result<Box<dyn Stream>, HttpError>> {
         Box::pin(async move {
+            let name =
+                ServerName::try_from(host.to_owned()).map_err(|_| HttpError::Unconnected {
+                    reason: format!("{host} is no name a certificate is verified against"),
+                })?;
             let plain = timeout(self.connect, TcpStream::connect((host, port)))
                 .await
-                .map_err(|_| HttpError::Unconnected {
-                    reason: format!(
-                        "{host}:{port} did not take a connection within {:?}",
-                        self.connect
-                    ),
-                })?
+                .unwrap_or(Err(std::io::ErrorKind::TimedOut.into()))
                 .map_err(|error| HttpError::Unconnected {
                     reason: format!("{host}:{port}: {error}"),
                 })?;
@@ -127,7 +124,7 @@ impl Streams for NativeStreams {
                 Opening::Tls => {
                     let secured = timeout(
                         self.connect,
-                        NativeStream::secured(Arc::clone(&self.tls), host, plain),
+                        NativeStream::secured(Arc::clone(&self.tls), name.clone(), plain),
                     )
                     .await
                     .map_err(|_| HttpError::TimedOut)??;
@@ -137,7 +134,7 @@ impl Streams for NativeStreams {
             };
             Ok(Box::new(NativeStream {
                 connection,
-                host: host.to_owned(),
+                name,
                 tls: Arc::clone(&self.tls),
                 total: self.total,
                 deadline: Instant::now() + self.total,
@@ -182,7 +179,7 @@ impl Stream for NativeStream {
             };
             let secured = timeout(
                 self.total,
-                Self::secured(Arc::clone(&self.tls), &self.host, plain),
+                Self::secured(Arc::clone(&self.tls), self.name.clone(), plain),
             )
             .await
             .map_err(|_| HttpError::TimedOut)??;

@@ -7,11 +7,14 @@ function reading(socket) {
   const waiting = [];
   let ended;
   const settle = () => {
-    while (waiting.length && (chunks.length || ended)) {
-      const { resolve, reject } = waiting.shift();
-      if (chunks.length) resolve(chunks.shift());
-      else if (ended.error) reject(ended.error);
-      else resolve(null);
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      if (chunks.length) next.resolve(chunks.shift());
+      else if (ended?.error) next.reject(ended.error);
+      else if (ended) next.resolve(null);
+      else {
+        waiting.unshift(next);
+        return;
+      }
     }
   };
   const data = (chunk) => {

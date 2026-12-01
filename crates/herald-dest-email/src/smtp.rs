@@ -197,13 +197,13 @@ impl Smtp {
 
     /// The way it signs in at `now`, a token asked for through `http` and
     /// signed through `signer` where it signs in by one; why there is none
-    /// otherwise.
+    /// otherwise, as a refusal says it.
     async fn auth(
         &self,
         http: &dyn DynHttp,
         (signer, now): (&dyn DynSigner, Timestamp),
         waits: Waits,
-    ) -> Result<Result<Auth, Sent>, HttpError> {
+    ) -> Result<Result<Auth, String>, HttpError> {
         let (username, oauth) = match &self.login {
             Login::Password(auth) => return Ok(Ok(auth.clone())),
             Login::Oauth { username, oauth } => (username, oauth),
@@ -218,7 +218,7 @@ impl Smtp {
                 username: username.clone(),
                 token,
             })
-            .map_err(|unsigned| Sent::Refused(service.unsigned(unsigned))))
+            .map_err(|unsigned| service.unsigned(unsigned)))
     }
 
     /// Sends `written`, its recipients at `places`, in one session through
@@ -236,9 +236,9 @@ impl Smtp {
     ) -> Result<Sent, HttpError> {
         let auth = match self.auth(http, signing, waits).await? {
             Ok(auth) => auth,
-            Err(unsigned) => return Ok(unsigned),
+            Err(why) => return Ok(Sent::Refused(why)),
         };
-        self.converse(streams, Some(&auth), Errand::Send(written, places), waits)
+        self.converse(streams, &auth, Errand::Send(written, places), waits)
             .await
     }
 
@@ -252,15 +252,18 @@ impl Smtp {
     ) -> Probe {
         let auth = match self.auth(http, signing, Waits::DEFAULT).await {
             Ok(Ok(auth)) => auth,
-            Ok(Err(unsigned)) => return Probe::Credential(said(unsigned)),
+            Ok(Err(why)) => return Probe::Credential(why),
             Err(error) => return Probe::Credential(error.to_string()),
         };
         match self
-            .converse(streams, Some(&auth), Errand::Probe, Waits::DEFAULT)
+            .converse(streams, &auth, Errand::Probe, Waits::DEFAULT)
             .await
         {
             Ok(Sent::Landed(_)) => Probe::Taken,
-            Ok(sent) => Probe::Credential(said(sent)),
+            Ok(Sent::Refused(why)) => Probe::Credential(why),
+            Ok(Sent::RetryAfter(wait)) => {
+                Probe::Credential(format!("{SMTP} asked herald to wait {wait:#}"))
+            }
             Err(error) => Probe::Credential(format!("{SMTP} could not be reached: {error}")),
         }
     }
@@ -269,7 +272,7 @@ impl Smtp {
     async fn converse(
         &self,
         streams: &dyn Streams,
-        auth: Option<&Auth>,
+        auth: &Auth,
         errand: Errand<'_>,
         waits: Waits,
     ) -> Result<Sent, HttpError> {
@@ -294,9 +297,8 @@ impl Smtp {
                     continue;
                 }
                 Act::Quit(sent) => {
-                    if stream.write(SecretText::plain("QUIT\r\n")).await.is_ok() {
-                        drop(read(&mut *stream, &mut replies).await);
-                    }
+                    drop(stream.write(SecretText::plain("QUIT\r\n")).await);
+                    drop(read(&mut *stream, &mut replies).await);
                     return Ok(sent);
                 }
             };
@@ -306,15 +308,6 @@ impl Smtp {
                 Err(garbled) => return Ok(Sent::Refused(garbled.why().to_owned())),
             };
         }
-    }
-}
-
-/// What a probe says of `sent`, a session that did not land.
-fn said(sent: Sent) -> String {
-    match sent {
-        Sent::Refused(why) => why,
-        Sent::RetryAfter(wait) => format!("{SMTP} asked herald to wait {wait:#}"),
-        Sent::Landed(_) => String::new(),
     }
 }
 

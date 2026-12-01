@@ -260,3 +260,17 @@ fn a_route_by_smtp_shows_each_line_of_its_session_its_password_by_name() {
         [".", "QUIT"]
     );
 }
+
+#[test]
+fn a_route_by_smtp_signing_in_by_login_shows_its_user_name_and_its_password_by_name() {
+    let login = MAILED.replace("tls = \"starttls\"\n", "auth = \"login\"\n");
+    let Wire::Sent(steps) = sent(&config(&login), "mailed") else {
+        panic!("the route sends nothing");
+    };
+    let lines = &steps[0].conversations[0].lines;
+    assert_eq!(
+        lines[1..4],
+        ["AUTH LOGIN", "aGVyYWxk", "«secret:SMTP_PASSWORD»"]
+    );
+    assert_eq!(lines[4], "MAIL FROM:<releases@example.org>");
+}

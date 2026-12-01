@@ -129,6 +129,16 @@ fn the_wire_names_each_step_its_requests_a_served_document_or_why_it_sends_none(
             "      AUTH PLAIN «secret:SMTP_PASSWORD»"
         ]
     );
+    for (opening, shown) in [
+        (Opening::Tls, "connect to smtp.example.org:587 with TLS:"),
+        (Opening::Plain, "connect to smtp.example.org:587 plain:"),
+    ] {
+        let other = Conversation {
+            opening,
+            ..talked.clone()
+        };
+        same!(super::connected(&other), shown);
+    }
     let held = super::text_json(None, &Wire::Sent(vec![stepped(Step::Post, vec![talked])]));
     same!(
         held["steps"][0]["sessions"],

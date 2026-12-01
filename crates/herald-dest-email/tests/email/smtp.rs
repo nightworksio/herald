@@ -12,22 +12,23 @@ use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
 
 use crate::common::{announced, body, email_through, field, minted, now, token};
 
-const GREETED: &str = "220 smtp.example.org ESMTP\r\n";
-const OFFERS: &str = "250-smtp.example.org\r\n250-AUTH PLAIN LOGIN XOAUTH2\r\n250 8BITMIME\r\n";
-const OK: &str = "250 2.0.0 ok\r\n";
+pub(crate) const GREETED: &str = "220 smtp.example.org ESMTP\r\n";
+pub(crate) const OFFERS: &str =
+    "250-smtp.example.org\r\n250-AUTH PLAIN LOGIN XOAUTH2\r\n250 8BITMIME\r\n";
+pub(crate) const OK: &str = "250 2.0.0 ok\r\n";
 
-fn password() -> Secret {
-    Secret::new("SMTP_PASSWORD", ["hun", "ter2"].concat())
+pub(crate) fn password() -> Secret {
+    Secret::new("SMTP_PASSWORD", "value")
 }
 
-fn plain() -> Auth {
+pub(crate) fn plain() -> Auth {
     Auth::Plain {
         username: "herald".to_owned(),
         password: password(),
     }
 }
 
-fn server(opening: Opening, auth: Auth) -> Smtp {
+pub(crate) fn server(opening: Opening, auth: Auth) -> Smtp {
     Smtp::new(
         "smtp.example.org",
         port(opening),
@@ -37,7 +38,7 @@ fn server(opening: Opening, auth: Auth) -> Smtp {
     )
 }
 
-fn sent_through(email: &Email, streams: &ScriptedStreams, http: &ScriptedHttp) -> Sent {
+pub(crate) fn sent_through(email: &Email, streams: &ScriptedStreams, http: &ScriptedHttp) -> Sent {
     let announcement = announced();
     let entry = Entry::new(announcement.key);
     pollster::block_on(Reach::send(
@@ -56,7 +57,7 @@ fn sent_through(email: &Email, streams: &ScriptedStreams, http: &ScriptedHttp) -
     .unwrap()
 }
 
-fn session(smtp: Smtp, replies: &[&str]) -> (Sent, Vec<String>) {
+pub(crate) fn session(smtp: Smtp, replies: &[&str]) -> (Sent, Vec<String>) {
     let streams = ScriptedStreams::new(replies);
     let sent = sent_through(
         &email_through(smtp),
@@ -66,7 +67,7 @@ fn session(smtp: Smtp, replies: &[&str]) -> (Sent, Vec<String>) {
     (sent, streams.kept())
 }
 
-fn decoded(line: &str, prefix: &str) -> Vec<u8> {
+pub(crate) fn decoded(line: &str, prefix: &str) -> Vec<u8> {
     let encoded = line.strip_prefix(prefix).unwrap().trim_end();
     STANDARD.decode(encoded).unwrap()
 }
@@ -366,7 +367,7 @@ fn a_line_starting_with_a_dot_is_written_with_one_more_and_the_message_ends_in_a
     assert_eq!(stuffed("a"), "a\r\n.\r\n");
 }
 
-fn microsoft(cloud: Cloud, resource: &str) -> Smtp {
+pub(crate) fn microsoft(cloud: Cloud, resource: &str) -> Smtp {
     Smtp::new(
         "smtp.office365.com",
         587,

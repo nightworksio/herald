@@ -257,18 +257,25 @@ pub enum Errand<'a> {
     Probe,
 }
 
+/// A message a session sends, and each recipient's place.
+#[derive(Debug, Clone, Copy)]
+struct Message<'a> {
+    written: &'a Written,
+    places: &'a [Position],
+}
+
 /// Where a session is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum At {
+#[derive(Debug, Clone, Copy)]
+enum At<'a> {
     Greeting,
     Hello,
     StartingTls,
     Authenticating,
     LoggingIn,
     Proving,
-    Mail,
-    Recipient(usize),
-    Data,
+    Mail(Message<'a>),
+    Recipient(Message<'a>, usize),
+    Data(Message<'a>),
     Sent,
 }
 
@@ -280,21 +287,21 @@ enum At {
 pub struct Session<'a> {
     hello: &'a str,
     starttls: bool,
-    auth: Option<&'a Auth>,
+    auth: &'a Auth,
     errand: Errand<'a>,
     waits: Waits,
-    at: At,
+    at: At<'a>,
     offered: Vec<String>,
 }
 
 impl<'a> Session<'a> {
     /// A session greeting as `hello`, upgrading in place where `starttls`,
-    /// signing in as `auth` says where it names a way, for `errand`.
+    /// signing in as `auth` says, for `errand`.
     #[must_use]
     pub const fn new(
         hello: &'a str,
         starttls: bool,
-        auth: Option<&'a Auth>,
+        auth: &'a Auth,
         errand: Errand<'a>,
         waits: Waits,
     ) -> Self {
@@ -322,11 +329,14 @@ impl<'a> Session<'a> {
             At::Authenticating => self.authenticated(reply),
             At::LoggingIn => self.logged_in(reply),
             At::Proving => self.expect(reply, 235, "refused herald's sign-in", Self::mail),
-            At::Mail => self.expect(reply, 250, "answered MAIL FROM", |session| {
-                session.recipient(0)
+            At::Mail(message) => self.expect(reply, 250, "answered MAIL FROM", |session| {
+                session.recipient(message, 0)
             }),
-            At::Recipient(index) => self.recipient_answered(reply, index),
-            At::Data => self.expect(reply, 354, "answered DATA", Self::data),
+            At::Recipient(message, index) => self.recipient_answered(reply, message, index),
+            At::Data(message) => self.expect(reply, 354, "answered DATA", |session| {
+                session.at = At::Sent;
+                Act::Data(stuffed(&message.written.message))
+            }),
             At::Sent => self.expect(reply, 250, "answered the message", |_| landed()),
         }
     }
@@ -389,9 +399,7 @@ impl<'a> Session<'a> {
     }
 
     fn authenticate(&mut self) -> Act {
-        let Some(auth) = self.auth else {
-            return self.mail();
-        };
+        let auth = self.auth;
         let mechanism = auth.mechanism();
         if !self.mechanisms().any(|offered| offered == mechanism) {
             return Act::Quit(Sent::Refused(format!(
@@ -408,14 +416,14 @@ impl<'a> Session<'a> {
     fn authenticated(&mut self, reply: &Reply) -> Act {
         match (self.auth, reply.code) {
             (_, 235) => self.mail(),
-            (Some(Auth::Login { username, .. }), 334) => {
+            (Auth::Login { username, .. }, 334) => {
                 self.at = At::LoggingIn;
                 Act::Say(SecretText::plain(format!(
                     "{}\r\n",
                     base64_of(username.as_bytes())
                 )))
             }
-            (Some(Auth::Xoauth2 { .. }), 334) => {
+            (Auth::Xoauth2 { .. }, 334) => {
                 self.at = At::Proving;
                 Act::Say(SecretText::plain("\r\n"))
             }
@@ -425,7 +433,7 @@ impl<'a> Session<'a> {
 
     fn logged_in(&mut self, reply: &Reply) -> Act {
         match (self.auth, reply.code) {
-            (Some(Auth::Login { password, .. }), 334) => {
+            (Auth::Login { password, .. }, 334) => {
                 self.at = At::Proving;
                 Act::Say(
                     SecretText::secret(encoded(password, password.expose().as_bytes()))
@@ -437,7 +445,7 @@ impl<'a> Session<'a> {
     }
 
     fn mail(&mut self) -> Act {
-        let Errand::Send(written, _) = self.errand else {
+        let Errand::Send(written, places) = self.errand else {
             return landed();
         };
         let length = written.message.len();
@@ -455,46 +463,34 @@ impl<'a> Session<'a> {
         }
         let utf8 = if utf8 { " SMTPUTF8" } else { "" };
         let size = most.map_or_else(String::new, |_| format!(" SIZE={length}"));
-        self.at = At::Mail;
+        self.at = At::Mail(Message { written, places });
         Act::Say(SecretText::plain(format!(
             "MAIL FROM:<{}>{utf8}{size}\r\n",
             written.sender
         )))
     }
 
-    fn recipient(&mut self, index: usize) -> Act {
-        let Errand::Send(written, _) = self.errand else {
-            return landed();
-        };
-        if let Some(to) = written.to.get(index) {
-            self.at = At::Recipient(index);
+    fn recipient(&mut self, message: Message<'a>, index: usize) -> Act {
+        if let Some(to) = message.written.to.get(index) {
+            self.at = At::Recipient(message, index);
             return Act::Say(SecretText::plain(format!("RCPT TO:<{to}>\r\n")));
         }
-        self.at = At::Data;
+        self.at = At::Data(message);
         Act::Say(SecretText::plain("DATA\r\n"))
     }
 
-    fn recipient_answered(&mut self, reply: &Reply, index: usize) -> Act {
+    fn recipient_answered(&mut self, reply: &Reply, message: Message<'a>, index: usize) -> Act {
         if matches!(reply.code, 250 | 251) {
-            return self.recipient(index + 1);
+            return self.recipient(message, index + 1);
         }
-        let place = match self.errand {
-            Errand::Send(_, places) => places.get(index).map(Position::to_string),
-            Errand::Probe => None,
-        }
-        .unwrap_or_else(|| format!("recipient {index}"));
+        let place = message
+            .places
+            .get(index)
+            .map_or_else(String::new, Position::to_string);
         self.failed(
             reply,
             &format!("refused {place}, so herald sent the message to no one"),
         )
-    }
-
-    fn data(&mut self) -> Act {
-        self.at = At::Sent;
-        match self.errand {
-            Errand::Send(written, _) => Act::Data(stuffed(&written.message)),
-            Errand::Probe => landed(),
-        }
     }
 
     /// The act `then` gives where `reply` is `code`; the session ended for

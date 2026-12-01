@@ -41,3 +41,5 @@ mod signed_in;
 mod smtp;
 #[cfg(test)]
 mod smtp_config;
+#[cfg(test)]
+mod smtp_paths;

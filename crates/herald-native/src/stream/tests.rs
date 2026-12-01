@@ -1,4 +1,4 @@
-use herald_ports::Secret;
+use herald_ports::{Roots, Secret};
 use jiff::SignedDuration;
 use tokio::net::TcpListener;
 
@@ -108,4 +108,134 @@ async fn a_reply_trickled_a_byte_at_a_time_ends_its_bound_after_the_last_write()
     );
     drop(stream);
     server.abort();
+}
+
+/// A certificate authority and a certificate for `localhost` it signed,
+/// made for this run alone: the authority as the roots a config names, and
+/// a server holding the certificate.
+fn certified() -> (Roots, tokio_rustls::TlsAcceptor) {
+    let authority_key = rcgen::KeyPair::generate().unwrap();
+    let mut authority = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
+    authority.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+    let authority = authority.self_signed(&authority_key).unwrap();
+    let key = rcgen::KeyPair::generate().unwrap();
+    let certificate = rcgen::CertificateParams::new(vec!["localhost".to_owned()])
+        .unwrap()
+        .signed_by(&key, &authority, &authority_key)
+        .unwrap();
+    let served = rustls::ServerConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .unwrap()
+    .with_no_client_auth()
+    .with_single_cert(
+        vec![certificate.der().clone()],
+        rustls::pki_types::PrivateKeyDer::Pkcs8(key.serialize_der().into()),
+    )
+    .unwrap();
+    let roots = Roots {
+        file: "authority.pem".to_owned(),
+        pem: authority.pem(),
+    };
+    (roots, tokio_rustls::TlsAcceptor::from(Arc::new(served)))
+}
+
+fn trusting(roots: Roots) -> NativeStreams {
+    NativeStreams::new(&Outbound {
+        roots: Some(roots),
+        ..Outbound::default()
+    })
+    .unwrap()
+}
+
+#[tokio::test]
+async fn tls_from_the_first_byte_carries_bytes_both_ways_verified_against_the_config_s_roots() {
+    let (roots, acceptor) = certified();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        let (socket, _) = listener.accept().await.unwrap();
+        let mut secured = acceptor.accept(socket).await.unwrap();
+        secured.write_all(b"220 secured\r\n").await.unwrap();
+        let mut heard = vec![0; 64];
+        let read = secured.read(&mut heard).await.unwrap();
+        heard.truncate(read);
+        heard
+    });
+    let mut stream = trusting(roots)
+        .open("localhost", port, Opening::Tls)
+        .await
+        .unwrap();
+    assert_eq!(stream.read().await.unwrap(), b"220 secured\r\n");
+    stream
+        .write(SecretText::plain("EHLO example.org"))
+        .await
+        .unwrap();
+    assert_eq!(server.await.unwrap(), b"EHLO example.org");
+}
+
+#[tokio::test]
+async fn a_plain_connection_is_upgraded_in_place_once_and_is_no_connection_after_a_second_try() {
+    let (roots, acceptor) = certified();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        socket.write_all(b"220 go\r\n").await.unwrap();
+        let mut secured = acceptor.accept(socket).await.unwrap();
+        let mut heard = vec![0; 64];
+        let read = secured.read(&mut heard).await.unwrap();
+        secured.write_all(b"250 ok\r\n").await.unwrap();
+        heard.truncate(read);
+        heard
+    });
+    let mut stream = trusting(roots)
+        .open("localhost", port, Opening::StartTls)
+        .await
+        .unwrap();
+    assert_eq!(stream.read().await.unwrap(), b"220 go\r\n");
+    stream.start_tls().await.unwrap();
+    stream
+        .write(SecretText::plain("EHLO example.org"))
+        .await
+        .unwrap();
+    assert_eq!(stream.read().await.unwrap(), b"250 ok\r\n");
+    assert_eq!(server.await.unwrap(), b"EHLO example.org");
+    assert_eq!(
+        stream.start_tls().await,
+        Err(HttpError::unreachable(
+            "the connection is not plain, so it is not upgraded"
+        ))
+    );
+    assert!(matches!(
+        stream.write(SecretText::plain("QUIT")).await,
+        Err(HttpError::Unreachable { .. })
+    ));
+    assert!(matches!(
+        stream.read().await,
+        Err(HttpError::Unreachable { .. })
+    ));
+}
+
+#[tokio::test]
+async fn a_host_that_is_no_certificate_name_is_not_connected_to_and_unreadable_roots_build_nothing()
+{
+    let opened = streams(Outbound::TOTAL)
+        .open("bad host", 25, Opening::Plain)
+        .await;
+    assert_eq!(
+        opened.err(),
+        Some(HttpError::Unconnected {
+            reason: "bad host is no name a certificate is verified against".to_owned()
+        })
+    );
+    let broken = NativeStreams::new(&Outbound {
+        roots: Some(Roots {
+            file: "broken.pem".to_owned(),
+            pem: "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n".to_owned(),
+        }),
+        ..Outbound::default()
+    });
+    assert!(broken.is_err());
 }
