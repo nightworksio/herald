@@ -255,7 +255,8 @@ their `@` (SMTPUTF8) through its HTTP API
 herald writes such an address only where the table says
 `utf8_addresses = true`, and on no other transport: Amazon SES takes ASCII
 alone (<https://docs.aws.amazon.com/ses/latest/dg/send-email-raw.html>),
-and the Gmail and Microsoft Graph APIs document no such address.
+and the Gmail, Microsoft Graph, Postmark and Resend APIs document no such
+address.
 
 ### `email-gmail`
 
@@ -327,6 +328,53 @@ administrator sets
 `max_bytes` is bounded by it.
 Microsoft Graph takes the recipients from the message alone, so blind
 copies and `separately` are as `email-gmail`'s.
+
+### `email-postmark`
+
+Postmark, through one server, as an address of a sender signature or
+domain it confirmed, with the server's token, which the secret holds and
+herald sends in `X-Postmark-Server-Token` to `https://api.postmarkapp.com`
+alone, or to `endpoint` where the table names one, such as a proxy's
+(<https://postmarkapp.com/developer/api/email-api>).
+`message_stream` names the stream each message is sent through; the
+server's default transactional stream where unset. `herald doctor --online`
+reads the server (`GET /server`), which sends nothing, and says where it
+is a sandbox, which delivers no message
+(<https://postmarkapp.com/developer/api/server-api>).
+
+Postmark takes a message's parts, not the message: herald gives it the
+subject, the plain and HTML bodies, `to`, `cc` and `bcc`, the reply
+address and its own `Auto-Submitted` field, and Postmark writes the
+message. Postmark threads no message, so each later part of an
+announcement is a message of its own. Each is sent with open and link
+tracking off. Postmark takes at most 50 recipients across `to`, `cc` and
+`bcc`, and requests of at most 10 MB
+(<https://postmarkapp.com/developer/api/overview>). `herald doctor` says
+both differences of the destination.
+
+### `email-resend`
+
+Resend, as an address of a domain it verified, with an API key, which the
+secret holds and herald sends as a bearer token to `https://api.resend.com`
+alone, or to `endpoint` where the table names one
+(<https://resend.com/docs/api-reference/emails/send-email>). A key with
+sending access alone is enough to send. `herald doctor --online` lists the
+account's domains (`GET /domains`), which sends nothing; a key with sending
+access alone may not list them, so with one doctor says that whether it
+sends is not asked (<https://resend.com/docs/api-reference/errors>).
+
+Resend takes a message's parts, not the message: herald gives it the
+subject, the plain and HTML bodies, `to`, `cc` and `bcc`, the reply
+address and its own `Auto-Submitted` field, and Resend writes the message,
+once for each idempotency key herald sends with it. After the first part
+is sent, herald reads back the Message-ID Resend gave it
+(`GET /emails/{id}`, one more request), and each later part replies to it;
+where none is read back, later parts are messages of their own
+(<https://resend.com/docs/api-reference/emails/retrieve-email>). Resend
+takes at most 50 addresses in `to`
+(<https://resend.com/docs/api-reference/emails/send-email>), and herald
+sends at most 50 recipients a message. `herald doctor` says both
+differences of the destination.
 
 On every transport, a step sending several messages, as `separately` and
 `blind_copies = "separate"` do, that fails after its first stops there and

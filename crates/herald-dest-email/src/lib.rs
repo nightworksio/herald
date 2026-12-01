@@ -17,7 +17,12 @@
 //! alone, the recipients beside the message and tracking off. Gmail and
 //! Microsoft Graph carry it whole with a token held in memory alone, and
 //! read its recipients from its fields: a route's blind copies go to them
-//! as `blind_copies` says, or are refused.
+//! as `blind_copies` says, or are refused. Postmark and Resend take a
+//! message's parts, not the message: each writes the message itself from
+//! the subject, the bodies, the addresses and herald's own header fields.
+//! Postmark threads no message and is sent each with tracking off; on
+//! Resend a later part replies to the Message-ID Resend gave the first,
+//! read back after it is sent.
 
 mod address;
 mod body;
@@ -31,7 +36,10 @@ mod header;
 mod mailgun;
 mod message;
 mod options;
+mod parts;
+mod postmark;
 mod reach;
+mod resend;
 mod ses;
 
 pub use address::{ADDRESS_MOST, AddrSpec, LABEL_MOST, LOCAL_MOST, Mailbox, NAME_MOST, Unparsed};
@@ -50,4 +58,7 @@ pub use message::{
 pub use options::{
     Addresses, BlindCopies, DestinationOptions, GraphCloud, RouteOptions, Transport,
 };
+pub use parts::{Parts, parental};
+pub use postmark::{POSTMARK_BYTES, POSTMARK_NOTE, POSTMARK_RECIPIENTS, POSTMARK_URL, Postmark};
+pub use resend::{RESEND_BYTES, RESEND_NOTE, RESEND_RECIPIENTS, RESEND_URL, Resend};
 pub use ses::{Credentials, SES_BYTES, SES_RECIPIENTS, Ses, regional};

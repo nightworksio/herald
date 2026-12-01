@@ -269,8 +269,16 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
      reads it back (`GET /emails/{id}`, one more request a part) and names
      it in the next part's `In-Reply-To` and `References`;
    - Postmark does not thread: each part is a message of its own, and
-     each is sent with `TrackOpens` and `TrackLinks` false;
+     each is sent with `TrackOpens` false and `TrackLinks` `"None"`;
    - doctor names both differences for a route through either.
+
+   Postmark takes the server token in `server_token` and the stream in
+   `message_stream`; Resend takes its key in `api_key`, as Mailgun does,
+   and is sent an idempotency key of the announcement's marker, the part
+   and the message's place among the step's messages, so a step sent
+   again within Resend's 24 hours is not sent twice. Each is reached at
+   its own host, or at `endpoint` where the table names one, as Amazon
+   SES is.
 5. **A new port, `Streams`, opens an outbound TCP connection** to a host
    and port the destination names and nothing else, upgrades it to TLS in
    place or opens it with TLS, and verifies the certificate against the

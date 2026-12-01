@@ -95,6 +95,25 @@ fn a_subject_carrying_a_line_break_is_one_line_and_names_no_one() {
             written.to,
             [AddrSpec::parse("to@example.org").expect("an address")]
         );
+        let parts = Letter {
+            from: &from,
+            reply_to: None,
+            recipients: &recipients,
+            subject: attack,
+            text: "Body",
+            html: None,
+            id: &id,
+            replying: None,
+            date: Timestamp::UNIX_EPOCH,
+            blind: false,
+        }
+        .parts(Some(attack));
+        assert!(!parts.subject.contains(char::is_control), "{attack:?}");
+        assert_eq!(
+            (parts.to, parts.bcc, parts.headers.len()),
+            (vec!["to@example.org".to_owned()], Vec::<String>::new(), 1),
+            "{attack:?}"
+        );
     }
 }
 

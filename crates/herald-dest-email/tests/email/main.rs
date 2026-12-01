@@ -3,7 +3,7 @@
 //! every attack on a field through the text an announcement carries; the
 //! destination's table and routes as the config reads them, and each message
 //! sent through Amazon SES, Mailgun, Gmail and Microsoft Graph, alone or
-//! as several messages.
+//! as several messages, or as its parts through Postmark and Resend.
 
 #[cfg(test)]
 mod address;
@@ -25,6 +25,10 @@ mod judge;
 mod mailgun;
 #[cfg(test)]
 mod message;
+#[cfg(test)]
+mod parted;
+#[cfg(test)]
+mod parted_config;
 #[cfg(test)]
 mod property;
 #[cfg(test)]

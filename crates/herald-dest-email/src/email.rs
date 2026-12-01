@@ -14,6 +14,9 @@ use crate::graph::{self, Graph};
 use crate::mailgun::{self, Mailgun};
 use crate::message::{Letter, MessageId, Position, Recipients, Written};
 use crate::options::Transport;
+use crate::parts::Parts;
+use crate::postmark::{self, Postmark};
+use crate::resend::{self, Resend};
 use crate::ses::{self, Ses};
 
 /// Email, as herald names it.
@@ -108,6 +111,22 @@ pub enum Carrier {
     Gmail(Box<Gmail>),
     /// Microsoft Graph.
     Graph(Box<Graph>),
+    /// Postmark, which writes the message from its parts.
+    Postmark(Postmark),
+    /// Resend, which writes the message from its parts.
+    Resend(Resend),
+}
+
+impl From<Postmark> for Carrier {
+    fn from(postmark: Postmark) -> Self {
+        Self::Postmark(postmark)
+    }
+}
+
+impl From<Resend> for Carrier {
+    fn from(resend: Resend) -> Self {
+        Self::Resend(resend)
+    }
 }
 
 impl From<Gmail> for Carrier {
@@ -143,6 +162,8 @@ impl Carrier {
             Self::Mailgun(mailgun) => Base::At(mailgun.url()),
             Self::Gmail(gmail) => Base::Among(gmail.bases()),
             Self::Graph(graph) => Base::Among(graph.bases()),
+            Self::Postmark(postmark) => Base::At(postmark.url()),
+            Self::Resend(resend) => Base::At(resend.url()),
         }
     }
 
@@ -154,15 +175,18 @@ impl Carrier {
             Self::Mailgun(_) => Transport::Mailgun,
             Self::Gmail(_) => Transport::Gmail,
             Self::Graph(_) => Transport::Graph,
+            Self::Postmark(_) => Transport::Postmark,
+            Self::Resend(_) => Transport::Resend,
         }
     }
 
-    /// Sends `written` to `recipients` as `signing` says, and reads the
-    /// answer.
+    /// Sends `written` to `recipients` as `signing` says, or its `parts`
+    /// where its provider writes the message, once for the key `key`
+    /// where it takes one, and reads the answer.
     async fn send(
         &self,
         http: &dyn DynHttp,
-        (written, recipients): (&Written, &Recipients),
+        (written, parts, recipients, key): (&Written, &Parts, &Recipients, &str),
         signing: Signing<'_>,
         waits: Waits,
     ) -> Result<Sent, HttpError> {
@@ -176,6 +200,8 @@ impl Carrier {
                     .await
             }
             Self::Graph(graph) => graph.send(http, written, now, waits).await,
+            Self::Postmark(postmark) => postmark.send(http, parts, waits).await,
+            Self::Resend(resend) => resend.send(http, (parts, key), waits).await,
         }
     }
 
@@ -192,6 +218,8 @@ impl Carrier {
             Self::Mailgun(mailgun) => mailgun.probe(http).await,
             Self::Gmail(gmail) => vec![gmail.probe(http, signer, now).await],
             Self::Graph(graph) => vec![graph.probe(http).await],
+            Self::Postmark(postmark) => postmark.probe(http).await,
+            Self::Resend(resend) => resend.probe(http).await,
         }
     }
 
@@ -202,6 +230,8 @@ impl Carrier {
             Self::Mailgun(_) => mailgun::declines(answer),
             Self::Gmail(_) => gmail::declines(answer),
             Self::Graph(_) => graph::declines(answer),
+            Self::Postmark(_) => postmark::declines(answer),
+            Self::Resend(_) => resend::declines(answer),
         }
     }
 }
@@ -273,9 +303,12 @@ impl Email {
     }
 
     /// Sends `step` of `announcement`, written and signed as `signing`
-    /// says, as each of its messages, and reads the answers. Where one
-    /// fails after another was sent, nothing more is sent, and the refusal
-    /// names, by place, those who received it and those who missed it.
+    /// says, as each of its messages, and reads the answers; through a
+    /// provider that writes the message from its parts, a later part
+    /// replies to `thread`, the Message-ID it gave the first, where one was
+    /// read back. Where one fails after another was sent, nothing more is
+    /// sent, and the refusal names, by place, those who received it and
+    /// those who missed it.
     ///
     /// # Errors
     ///
@@ -286,6 +319,7 @@ impl Email {
         step: &Step,
         announcement: &Announcement,
         signing: Signing<'_>,
+        thread: Option<&str>,
     ) -> Result<Sent, HttpError> {
         let part = match step {
             Step::Post => 0,
@@ -317,16 +351,23 @@ impl Email {
                 date: signing.now,
                 blind: mailing.blind,
             };
+            let parent = thread.filter(|_| part > 0);
             match letter.written(self.addressing.most) {
-                Ok(message) => written.push((message, mailing)),
+                Ok(message) => written.push((message, letter.parts(parent), mailing)),
                 Err(oversized) => return Ok(Sent::Refused(oversized.to_string())),
             }
         }
         let mut landed = None;
-        for (at, (message, mailing)) in written.iter().enumerate() {
+        for (at, (message, parts, mailing)) in written.iter().enumerate() {
+            let key = format!("{marker}.{part}.{at}");
             let sent = self
                 .carrier
-                .send(http, (message, &mailing.recipients), signing, self.waits)
+                .send(
+                    http,
+                    (message, parts, &mailing.recipients, &key),
+                    signing,
+                    self.waits,
+                )
                 .await;
             let why = match sent {
                 Ok(Sent::Landed(facts)) => {
@@ -353,11 +394,11 @@ const UNNAMED_BLIND: &str = "the route names bcc, which this transport sends onl
 /// Why a step stopped at its message `at`, for `why`, naming each
 /// recipient of the messages before it as reached and every later one as
 /// missed, by place alone.
-fn stopped(written: &[(Written, &Mailing)], at: usize, why: &str) -> String {
-    let places = |mailings: &[(Written, &Mailing)]| {
+fn stopped(written: &[(Written, Parts, &Mailing)], at: usize, why: &str) -> String {
+    let places = |mailings: &[(Written, Parts, &Mailing)]| {
         let places: Vec<String> = mailings
             .iter()
-            .flat_map(|(_, mailing)| &mailing.reaches)
+            .flat_map(|(_, _, mailing)| &mailing.reaches)
             .map(Position::to_string)
             .collect();
         places.join(", ")
@@ -420,15 +461,20 @@ fn appended(body: &mut String, line: &str) {
 /// Landed, keeping the message id the JSON body of `answer` names at
 /// `field` where herald keeps it: at most [`ID`] bytes of printable ASCII.
 pub(crate) fn landed(answer: &Response, field: &str) -> Sent {
-    let id = serde_json::from_slice::<serde_json::Value>(&answer.body)
-        .ok()
-        .and_then(|body| body.get(field)?.as_str().map(str::to_owned))
-        .filter(|id| id.len() <= ID && id.bytes().all(|byte| byte.is_ascii_graphic()));
     Sent::Landed(Facts {
-        message: id,
+        message: kept(answer, field),
         thread: None,
         permalink: None,
     })
+}
+
+/// The message id the JSON body of `answer` names at `field`, where herald
+/// keeps it: at most [`ID`] bytes of printable ASCII.
+pub(crate) fn kept(answer: &Response, field: &str) -> Option<String> {
+    serde_json::from_slice::<serde_json::Value>(&answer.body)
+        .ok()
+        .and_then(|body| body.get(field)?.as_str().map(str::to_owned))
+        .filter(|id| id.len() <= ID && id.bytes().all(|byte| byte.is_ascii_graphic()))
 }
 
 /// Whether herald repeats the error name `named` a provider answers with:

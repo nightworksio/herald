@@ -23,6 +23,12 @@ pub enum Transport {
     /// Microsoft 365, by Microsoft Graph's `sendMail`, with an app's token
     /// from its client secret.
     Graph,
+    /// Postmark, by `POST /email`, each request carrying a server token;
+    /// Postmark writes each message from its parts, and threads none.
+    Postmark,
+    /// Resend, by `POST /emails`, each request carrying its API key; Resend
+    /// writes each message from its parts.
+    Resend,
 }
 
 /// What a transport that reads a message's recipients from its fields
@@ -65,7 +71,8 @@ pub enum GraphCloud {
 #[serde(deny_unknown_fields)]
 pub struct DestinationOptions {
     /// How each message leaves: `ses`, Amazon SES's API, `mailgun`,
-    /// Mailgun's, `gmail`, Gmail's, or `graph`, Microsoft Graph's.
+    /// Mailgun's, `gmail`, Gmail's, `graph`, Microsoft Graph's,
+    /// `postmark`, Postmark's, or `resend`, Resend's.
     pub transport: Transport,
     /// Who each message is from, written `local@domain` or
     /// `Name <local@domain>`; its domain names each message's id.
@@ -86,8 +93,11 @@ pub struct DestinationOptions {
     /// Whether Amazon SES is reached at its region's endpoint on IPv4 and
     /// IPv6, under `api.aws`; false where unset.
     pub dual_stack: Option<bool>,
-    /// The base URL Amazon SES is reached at, in place of its region's own
-    /// endpoint, such as a VPC endpoint's: an https URL of a host alone.
+    /// The base URL its provider is reached at, an https URL of a host
+    /// alone: on Amazon SES in place of its region's own endpoint, such as
+    /// a VPC endpoint's; on Postmark in place of
+    /// `https://api.postmarkapp.com`, on Resend in place of
+    /// `https://api.resend.com`, such as a proxy's.
     pub endpoint: Option<String>,
     /// The secret holding the access key's id; `AWS_ACCESS_KEY_ID` where
     /// unset.
@@ -105,13 +115,19 @@ pub struct DestinationOptions {
     /// The Mailgun domain each message is sent as, such as
     /// `mg.example.org`.
     pub domain: Option<String>,
-    /// The secret holding the Mailgun API key, a domain sending key or the
-    /// account's.
+    /// The secret holding the API key: on Mailgun a domain sending key or
+    /// the account's, on Resend a key with sending access or full access.
     pub api_key: Option<SecretRef>,
     /// Whether Mailgun sends each message over TLS alone, not delivering
     /// it where the recipient's server offers none, by `o:require-tls`;
     /// false where unset, sending no such option.
     pub require_tls: Option<bool>,
+    /// The secret holding the Postmark server token of the server each
+    /// message is sent through.
+    pub server_token: Option<SecretRef>,
+    /// The Postmark message stream each message is sent through, by its
+    /// id; the server's default transactional stream where unset.
+    pub message_stream: Option<String>,
     /// The OAuth client's id: on Gmail the client a refresh token was
     /// granted to, on Microsoft Graph the app registration's.
     pub client_id: Option<String>,
