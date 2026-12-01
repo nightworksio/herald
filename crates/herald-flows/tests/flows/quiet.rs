@@ -312,6 +312,7 @@ fn the_next_due_is_the_earliest_record_due_after_now() {
             clock: &FakeClock::at(when),
             signer: &FakeSigner,
             budget: Budget::UNBOUNDED,
+            streams: &herald_ports::Unstreamed,
         };
         pollster::block_on(next_due(&ports))
     };
