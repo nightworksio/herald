@@ -1,5 +1,7 @@
 //! The `herald.toml` a first run writes (ADR-0091 decision 5).
 
+use std::collections::BTreeSet;
+
 use herald_config::Preset;
 use herald_core::Signal;
 use herald_kinds::{Key, Lands, Written};
@@ -101,6 +103,25 @@ impl First<'_> {
         } else {
             named
         }
+    }
+
+    /// The secrets the config names, each once, in order of name.
+    pub(crate) fn secrets(&self) -> Vec<&str> {
+        let destination = self.keys.iter().filter_map(|key| match &key.value {
+            Written::Secret(name) => Some(name.as_str()),
+            Written::Text(_) => None,
+        });
+        let token = match self.store {
+            Kept::Branch { token, .. } => Some(token.as_str()),
+            Kept::Markers | Kept::ActionsCache => None,
+        };
+        let key = self.store.sealed().then_some(STORE_KEY);
+        destination
+            .chain(token)
+            .chain(key)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
     }
 
     /// The config's text.

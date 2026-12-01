@@ -274,6 +274,8 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
+          HERALD_COMMIT: ${{ github.sha }}
+          HERALD_RELEASE: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           rustup target add "${TARGET}"

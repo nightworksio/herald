@@ -1,27 +1,31 @@
 //! `herald init`: a first run's wizard (ADR-0091). It asks the forge, the
-//! repository, the chat and the chat's own questions, each also a flag
-//! with its default chosen; picks the store; writes `herald.toml` once
-//! confirmed, never over a config that exists; and offers one test post.
-//! It names each secret, never writes a credential's value, and reads one
-//! for the test post alone.
+//! repository, the chat and the chat's own questions, and where herald
+//! runs, each also a flag with its default chosen; picks the store; writes
+//! `herald.toml` and the forge's workflow once confirmed, never over a file
+//! that exists; and offers one test post. It names each secret, never
+//! writes a credential's value, and reads one for the test post alone.
 
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
-use herald_config::{Preset, SHIPPED};
+use herald_compose::Hosting;
+use herald_config::{Config, Preset, SHIPPED};
 use herald_kinds::{Answer, FirstRun, Variant, Written};
 use herald_sources_forge::Forge;
 use tokio::io::AsyncBufRead;
 
 use self::remote::Remote;
 pub(crate) use self::tested::Trying;
+use self::workflow::{Ci, GITLAB_CI, RELEASED, Released, UNIMAGED, Workflow, labelled, pinnable};
 use self::written::{First, Kept, STORE_KEY, STORE_TOKEN};
 use crate::asking::{Asking, NONE, Question};
+use crate::cli::CONFIG;
 use crate::{DONE, STOPPED};
 
 mod remote;
 mod tested;
+mod workflow;
 mod written;
 
 /// herald's page on making each credential a first run names.
@@ -35,6 +39,16 @@ const GIVEN: [&str; 2] = ["destination", "sources"];
 
 /// Why `--store-token` was given where no branch store is picked.
 const TOKENLESS: &str = "--store-token names the token of a Forgejo or GitLab repository's records branch, which herald picks there for a way into a chat that cannot read its posts back; leave it out";
+
+/// Why `--action` or `--runs-on` was given where no workflow is written.
+const UNWORKFLOWED: &str =
+    "--action and --runs-on hold for the workflow init writes; leave them out with --runs none";
+
+/// Why `--host` was given where a workflow is written.
+const HOSTED: &str = "--host names the host herald runs on where no workflow runs it; give --runs none, or leave it out";
+
+/// The host a first run that writes no workflow names where none is given.
+const HOST: Hosting = Hosting::Server;
 
 /// The answers given as flags; each question none answers is asked.
 #[derive(Debug, clap::Args)]
@@ -65,6 +79,21 @@ pub(crate) struct Answers {
     /// Forgejo or GitLab repository's records branch; never the token.
     #[arg(long)]
     pub(crate) store_token: Option<String>,
+    /// Where herald runs: the forge's own CI, for which a workflow is
+    /// written, or "none".
+    #[arg(long)]
+    pub(crate) runs: Option<String>,
+    /// The commit of herald's Action the workflow is pinned to, by its
+    /// full id; a release build's own commit where not given.
+    #[arg(long)]
+    pub(crate) action: Option<String>,
+    /// The runner label the workflow's job runs on.
+    #[arg(long)]
+    pub(crate) runs_on: Option<String>,
+    /// The host herald runs on where no workflow runs it, as herald doctor
+    /// --layer names it.
+    #[arg(long)]
+    pub(crate) host: Option<String>,
     /// Take the default of each question no flag answers, and write
     /// without asking; no test message is posted.
     #[arg(long)]
@@ -105,6 +134,7 @@ pub(crate) async fn initialising(
     let keys = variant.written(&answered(run, variant, asked, &mut asking).await?);
     let presets = announced(asked, &mut asking).await?;
     let store = kept((store, variant), asked, &mut asking).await?;
+    let ran = ran((forge, directory), asked, RELEASED, &mut asking).await?;
     let first = First {
         forge,
         repository: &repository,
@@ -117,11 +147,14 @@ pub(crate) async fn initialising(
     let text = first.text();
     let config = crate::loaded(path, &text, trying.vars)
         .map_err(|why| format!("{why}\nNothing was written."))?;
+    let workflow = workflow(&ran, (path, &config), &first);
+    let mut files = vec![(path.to_owned(), text)];
+    files.extend(workflow.map(|(file, text)| (directory.join(file).display().to_string(), text)));
     if asked.print {
-        let _ = write!(asking.out, "{text}");
+        let _ = write!(asking.out, "{}", shown(&files));
         return Ok(DONE);
     }
-    let written = finish((path, &text), (&first, variant), random, &mut asking).await?;
+    let written = finish(&files, (&first, variant, &ran), random, &mut asking).await?;
     if written != DONE {
         return Ok(written);
     }
@@ -456,18 +489,228 @@ fn kept_as(forge: Forge, name: &str) -> String {
     }
 }
 
-/// The config `text` shown, then written to `path` once confirmed, with
-/// each secret `first` names said: its name, where the forge keeps it and
-/// how it is made.
+/// Where herald runs, as a first run answers it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Ran {
+    /// On the forge's own CI, by the workflow init writes.
+    Workflow {
+        /// The CI.
+        ci: Ci,
+        /// The commit of herald's Action it is pinned to.
+        commit: String,
+        /// The release of herald that commit is, where it is one.
+        release: Option<&'static str>,
+        /// The runner label its job runs on.
+        runner: String,
+    },
+    /// On a host of its own, for which no workflow is written.
+    Elsewhere(Hosting),
+}
+
+/// Where herald runs, asked on `forge` for the repository in `directory`:
+/// the forge's own CI, by a workflow pinned to a commit of herald's Action,
+/// `released` where this herald is a release build; or a host of its own.
+async fn ran(
+    (forge, directory): (Forge, &Path),
+    asked: &Answers,
+    released: Option<Released>,
+    asking: &mut Asking<'_>,
+) -> Result<Ran, String> {
+    let Some(ci) = ci((forge, directory), asked, asking).await? else {
+        if asked.action.is_some() || asked.runs_on.is_some() {
+            return Err(UNWORKFLOWED.to_owned());
+        }
+        let hosts = Hosting::ALL.map(|host| (host.name(), host.description(), host));
+        let host = picked(
+            asking,
+            Question {
+                asked: "The host herald runs on",
+                flag: "host",
+                given: asked.host.as_deref(),
+                default: Some(HOST.name().to_owned()),
+            },
+            &hosts,
+        )
+        .await?;
+        return Ok(Ran::Elsewhere(host));
+    };
+    if asked.host.is_some() {
+        return Err(HOSTED.to_owned());
+    }
+    pinned(ci, asked, released, asking).await
+}
+
+/// The forge's own CI, where the operator runs herald on it, asked on
+/// `forge` for the repository in `directory`, whose workflow file must not
+/// exist unless the files are only printed.
+async fn ci(
+    (forge, directory): (Forge, &Path),
+    asked: &Answers,
+    asking: &mut Asking<'_>,
+) -> Result<Option<Ci>, String> {
+    let own = Ci::of(forge);
+    let mut offered: Vec<(&str, &str)> = own
+        .map(|ci| (ci.name(), ci.described()))
+        .into_iter()
+        .collect();
+    offered.push((NONE, "no workflow; herald runs on a host of its own"));
+    if asked.runs.is_none() && !asking.yes {
+        for (name, described) in &offered {
+            asking.say(&format!("  {name}: {described}"));
+        }
+        if own.is_none() {
+            asking.say(&format!("  {GITLAB_CI}: {UNIMAGED}"));
+        }
+    }
+    let names = offered
+        .iter()
+        .map(|(name, _)| *name)
+        .collect::<Vec<_>>()
+        .join(", ");
+    asking
+        .answer(
+            Question {
+                asked: "Where herald runs",
+                flag: "runs",
+                given: asked.runs.as_deref(),
+                default: Some(own.map_or(NONE, Ci::name).to_owned()),
+            },
+            |answer| match answer {
+                NONE => Ok(None),
+                GITLAB_CI if own.is_none() => Err(UNIMAGED.to_owned()),
+                _ => {
+                    let ci = own
+                        .filter(|ci| ci.name() == answer)
+                        .ok_or_else(|| format!("answer one of {names}"))?;
+                    if !asked.print && directory.join(ci.file()).exists() {
+                        return Err(format!(
+                            "{} exists, so init writes no workflow over it; --print prints the one it would write, or give --runs none",
+                            ci.file()
+                        ));
+                    }
+                    Ok(Some(ci))
+                }
+            },
+        )
+        .await
+}
+
+/// The workflow on `ci` asked: the commit of herald's Action it is pinned
+/// to, `released`'s where none is given, and the runner label its job
+/// runs on.
+async fn pinned(
+    ci: Ci,
+    asked: &Answers,
+    released: Option<Released>,
+    asking: &mut Asking<'_>,
+) -> Result<Ran, String> {
+    let commit = asking
+        .answer(
+            Question {
+                asked: "The commit of nightworksio/herald its Action is pinned to",
+                flag: "action",
+                given: asked.action.as_deref(),
+                default: released.map(|release| release.commit.to_owned()),
+            },
+            |answer| {
+                pinnable(answer).then(|| answer.to_owned()).ok_or_else(|| {
+                    "give the commit by its full 40-character lowercase id".to_owned()
+                })
+            },
+        )
+        .await?;
+    let runner = asking
+        .answer(
+            Question {
+                asked: "The runner label its job runs on",
+                flag: "runs-on",
+                given: asked.runs_on.as_deref(),
+                default: Some(ci.runner().to_owned()),
+            },
+            |answer| {
+                labelled(answer)
+                    .then(|| answer.to_owned())
+                    .ok_or_else(|| "give one label of letters, digits, '-', '_' and '.'".to_owned())
+            },
+        )
+        .await?;
+    let release = released
+        .filter(|release| release.commit == commit)
+        .map(|release| release.tag);
+    Ok(Ran::Workflow {
+        ci,
+        commit,
+        release,
+        runner,
+    })
+}
+
+/// The workflow `ran` writes for the config at `path`, as its file in the
+/// repository and its text: it polls where `config` holds a rule or a
+/// report, and passes each secret `first` names.
+fn workflow(
+    ran: &Ran,
+    (path, config): (&str, &Config),
+    first: &First<'_>,
+) -> Option<(&'static str, String)> {
+    let Ran::Workflow {
+        ci,
+        commit,
+        release,
+        runner,
+    } = ran
+    else {
+        return None;
+    };
+    let name = Path::new(path)
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .filter(|name| *name != CONFIG);
+    let workflow = Workflow {
+        ci: *ci,
+        commit,
+        release: *release,
+        runner,
+        config: name,
+        secrets: &first.secrets(),
+        polls: !config.rules.is_empty() || !config.reports.is_empty(),
+    };
+    Some((ci.file(), workflow.text()))
+}
+
+/// `files`, each a path and its text, as shown: one alone as its text,
+/// several each under a line naming it.
+fn shown(files: &[(String, String)]) -> String {
+    match files {
+        [(_, text)] => text.clone(),
+        _ => files
+            .iter()
+            .map(|(path, text)| format!("==> {path} <==\n{text}"))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    }
+}
+
+/// `files`, the config first, shown, then each written to its path once
+/// confirmed, with each secret `first` names said: its name, where the
+/// forge keeps it and how it is made; then how herald runs, as `ran` says.
 async fn finish(
-    (path, text): (&str, &str),
-    (first, variant): (&First<'_>, &Variant),
+    files: &[(String, String)],
+    (first, variant, ran): (&First<'_>, &Variant, &Ran),
     random: impl FnOnce() -> Option<String>,
     asking: &mut Asking<'_>,
 ) -> Result<u8, String> {
     asking.say("");
-    let _ = write!(asking.out, "{text}");
-    if !asking.confirmed(&format!("Write {path}?")).await {
+    let _ = write!(asking.out, "{}", shown(files));
+    let paths = files
+        .iter()
+        .map(|(path, _)| path.as_str())
+        .collect::<Vec<_>>();
+    let path = paths.first().copied().unwrap_or_default();
+    if !asking
+        .confirmed(&format!("Write {}?", paths.join(" and ")))
+        .await
+    {
         asking.say("Nothing was written.");
         return Ok(STOPPED);
     }
@@ -478,8 +721,46 @@ async fn finish(
     } else {
         None
     };
-    crate::created(path, text)?;
-    asking.say(&format!("Wrote {path}."));
+    made(files).await?;
+    for (path, text) in files {
+        crate::created(path, text)?;
+        asking.say(&format!("Wrote {path}."));
+    }
+    said(first, variant, key.as_deref(), asking);
+    match ran {
+        Ran::Workflow { .. } => {
+            asking.say(&format!(
+                "Commit {}: each published release then runs herald.",
+                paths.join(" and ")
+            ));
+            asking.say(&format!(
+                "herald --config {path} doctor names anything it still lacks."
+            ));
+        }
+        Ran::Elsewhere(host) => asking.say(&format!(
+            "herald --config {path} doctor --layer {} names what the {} host serves and anything it still lacks there.",
+            host.name(),
+            host.name()
+        )),
+    }
+    Ok(DONE)
+}
+
+/// The directory of each of `files` made where it is missing, or which
+/// file's could not be, before any file is written.
+async fn made(files: &[(String, String)]) -> Result<(), String> {
+    for (path, _) in files {
+        let parent = Path::new(path).parent().unwrap_or(Path::new("."));
+        if tokio::fs::create_dir_all(parent).await.is_err() {
+            return Err(format!("{path} could not be written; nothing was written"));
+        }
+    }
+    Ok(())
+}
+
+/// Each secret `first` names said: its name, where the forge keeps it and
+/// how it is made; the store's `key` printed this once where one was made.
+fn said(first: &First<'_>, variant: &Variant, key: Option<&str>, asking: &mut Asking<'_>) {
     let guide = format!("{GUIDE}#{}-{}", first.kind, variant.name);
     for written in first.keys {
         if let Written::Secret(name) = &written.value {
@@ -502,10 +783,6 @@ async fn finish(
         ));
         asking.say(&format!("{STORE_KEY}={key}"));
     }
-    asking.say(&format!(
-        "herald --config {path} doctor names anything it still lacks."
-    ));
-    Ok(DONE)
 }
 
 #[cfg(test)]
@@ -523,9 +800,8 @@ mod tests {
         }],
     };
 
-    #[test]
-    fn a_way_in_that_cannot_read_its_posts_back_keeps_its_records_in_its_forge_s_own_store() {
-        let asked = Answers {
+    fn unanswered() -> Answers {
+        Answers {
             forge: None,
             repository: None,
             api: None,
@@ -534,9 +810,56 @@ mod tests {
             with: Vec::new(),
             announce: Vec::new(),
             store_token: None,
+            runs: None,
+            action: None,
+            runs_on: None,
+            host: None,
             yes: true,
             print: false,
+        }
+    }
+
+    #[test]
+    fn a_release_build_pins_its_own_commit_and_release_unless_another_commit_is_given() {
+        let released = Released {
+            commit: "1f2e3d4c5b6a7980112233445566778899aabbcc",
+            tag: "v0.1.0",
         };
+        let mut out = Vec::new();
+        let mut answers: &[u8] = b"";
+        let mut asking = Asking {
+            answers: &mut answers,
+            out: &mut out,
+            yes: true,
+        };
+        let mut asked = unanswered();
+        let taken = pollster::block_on(pinned(Ci::Actions, &asked, Some(released), &mut asking));
+        assert_eq!(
+            taken,
+            Ok(Ran::Workflow {
+                ci: Ci::Actions,
+                commit: released.commit.to_owned(),
+                release: Some("v0.1.0"),
+                runner: "ubuntu-latest".to_owned(),
+            })
+        );
+        let other = "0a".repeat(20);
+        asked.action = Some(other.clone());
+        let taken = pollster::block_on(pinned(Ci::Actions, &asked, Some(released), &mut asking));
+        assert_eq!(
+            taken,
+            Ok(Ran::Workflow {
+                ci: Ci::Actions,
+                commit: other,
+                release: None,
+                runner: "ubuntu-latest".to_owned(),
+            })
+        );
+    }
+
+    #[test]
+    fn a_way_in_that_cannot_read_its_posts_back_keeps_its_records_in_its_forge_s_own_store() {
+        let asked = unanswered();
         let mut out = Vec::new();
         let mut answers: &[u8] = b"";
         let mut asking = Asking {

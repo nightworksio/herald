@@ -18,17 +18,34 @@ pub(super) fn init(
     answer: &str,
     random: Option<String>,
 ) -> (Result<u8, String>, String) {
-    let unreached = |_: herald_ports::Base<'_>, _: &herald_ports::Outbound| Err(String::new());
-    let trying = crate::init::Trying {
-        vars: &std::collections::BTreeMap::new(),
-        connect: &crate::Connector::new(&unreached, &|_, _| Err(String::new())),
-        unechoed: None,
-    };
-    init_trying(directory, args, answer, (random, &trying))
+    untried(|trying| init_trying(directory, args, answer, (random, trying)))
 }
 
-/// [`init`], its test post read and posted as `trying` says.
+/// Where herald runs in a first run whose arguments name no `--runs`.
+const ELSEWHERE: [&str; 4] = ["--runs", "none", "--host", "server"];
+
+/// [`init`], its test post read and posted as `trying` says; where `args`
+/// name none of `--runs`, `--host` and `--action`, herald runs on a server
+/// and no workflow is written.
 pub(super) fn init_trying(
+    directory: &Path,
+    args: &[&str],
+    answer: &str,
+    (random, trying): (Option<String>, &crate::init::Trying<'_>),
+) -> (Result<u8, String>, String) {
+    let mut all = args.to_vec();
+    if !args
+        .iter()
+        .any(|arg| ["--runs", "--host", "--action"].contains(arg))
+    {
+        all.extend(ELSEWHERE);
+    }
+    asked_where(directory, &all, answer, (random, trying))
+}
+
+/// [`init`] as `args` alone ask it, where herald runs asked where they do
+/// not answer it, its test post read and posted as `trying` says.
+pub(super) fn asked_where(
     directory: &Path,
     args: &[&str],
     answer: &str,
@@ -50,6 +67,18 @@ pub(super) fn init_trying(
         (|| random, trying),
     ));
     (done, String::from_utf8(out).unwrap())
+}
+
+/// Nothing a first run's test post reaches answers, the environment is
+/// empty and no terminal is there.
+pub(super) fn untried<R>(tried: impl FnOnce(&crate::init::Trying<'_>) -> R) -> R {
+    let unreached = |_: herald_ports::Base<'_>, _: &herald_ports::Outbound| Err(String::new());
+    let trying = crate::init::Trying {
+        vars: &std::collections::BTreeMap::new(),
+        connect: &crate::Connector::new(&unreached, &|_, _| Err(String::new())),
+        unechoed: None,
+    };
+    tried(&trying)
 }
 
 /// A repository in `directory` whose origin is `url`.
@@ -722,6 +751,19 @@ fn the_cli_runs_init_and_says_why_it_stopped_on_standard_error() {
             String::from_utf8(err).unwrap(),
         )
     };
+    let (code, _, err) = run(&[
+        "--forge",
+        "github",
+        "--repository",
+        "owner/app",
+        "--chat",
+        "slack",
+    ]);
+    assert_eq!(code, crate::STOPPED);
+    assert_eq!(
+        err,
+        "The commit of nightworksio/herald its Action is pinned to has no default; give --action\n"
+    );
     let (code, out, err) = run(&[
         "--forge",
         "github",
@@ -729,6 +771,8 @@ fn the_cli_runs_init_and_says_why_it_stopped_on_standard_error() {
         "owner/app",
         "--chat",
         "slack",
+        "--runs",
+        "none",
     ]);
     assert_eq!(code, crate::DONE, "{err}");
     assert!(out.ends_with(&format!("{SCHEMA}{SLACK_WEBHOOK}")), "{out}");

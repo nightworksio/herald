@@ -1,0 +1,278 @@
+//! The workflow a first run writes beside its config, pinned to a commit
+//! of herald's Action (ADR-0091 decisions 3 and 5).
+
+use std::fmt::Write as _;
+
+use herald_sources_forge::Forge;
+
+/// The commit and the release tag a release build of herald was made
+/// from, as its release workflow sets them; none in any other build.
+pub(crate) const RELEASED: Option<Released> =
+    match (option_env!("HERALD_COMMIT"), option_env!("HERALD_RELEASE")) {
+        (Some(commit), Some(tag)) => Some(Released { commit, tag }),
+        _ => None,
+    };
+
+/// herald's own CI workflow, whose pin of the checkout Action a first
+/// run's workflow takes.
+const OWN_CI: &str = include_str!("../../../../.github/workflows/ci.yml");
+
+/// The cron a first run's workflow polls on where its config holds a rule
+/// or a report: hourly, off the hour.
+pub(crate) const POLL_CRON: &str = "17 * * * *";
+
+/// The answer that names GitLab's CI, whose job a first run does not write.
+pub(crate) const GITLAB_CI: &str = "gitlab-ci";
+
+/// Why a first run writes no GitLab job.
+pub(crate) const UNIMAGED: &str = "a GitLab job runs herald's release container image pinned by digest, and no build knows that digest, so init writes no GitLab job; give --runs none";
+
+/// The commit and the tag of a release of herald.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Released {
+    /// The commit the release was built from.
+    pub(crate) commit: &'static str,
+    /// Its tag, such as `v0.1.0`.
+    pub(crate) tag: &'static str,
+}
+
+/// The CI a first run writes a workflow for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ci {
+    /// GitHub Actions.
+    Actions,
+    /// Forgejo Actions.
+    ForgejoActions,
+}
+
+impl Ci {
+    /// The CI `forge` runs its own workflows on, where a first run writes
+    /// one there.
+    pub(crate) const fn of(forge: Forge) -> Option<Self> {
+        match forge {
+            Forge::GitHub => Some(Self::Actions),
+            Forge::Forgejo => Some(Self::ForgejoActions),
+            Forge::GitLab => None,
+        }
+    }
+
+    /// Its name, as `--runs` takes it.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Actions => "actions",
+            Self::ForgejoActions => "forgejo-actions",
+        }
+    }
+
+    /// What it is, as a first run offers it.
+    pub(crate) const fn described(self) -> &'static str {
+        match self {
+            Self::Actions => "a GitHub Actions workflow, run on each published release",
+            Self::ForgejoActions => "a Forgejo Actions workflow, run on each published release",
+        }
+    }
+
+    /// The workflow's path in the repository.
+    pub(crate) const fn file(self) -> &'static str {
+        match self {
+            Self::Actions => ".github/workflows/herald.yml",
+            Self::ForgejoActions => ".forgejo/workflows/herald.yml",
+        }
+    }
+
+    /// The runner label a job asks where none is given.
+    pub(crate) const fn runner(self) -> &'static str {
+        match self {
+            Self::Actions => "ubuntu-latest",
+            Self::ForgejoActions => "docker",
+        }
+    }
+
+    /// How a step names an Action of GitHub's at `reference`: by itself on
+    /// GitHub, by its full URL elsewhere.
+    fn action(self, reference: &str) -> String {
+        match self {
+            Self::Actions => reference.to_owned(),
+            Self::ForgejoActions => format!("https://github.com/{reference}"),
+        }
+    }
+}
+
+/// The checkout Action and its pin, as herald's own CI names it.
+pub(crate) fn checkout() -> &'static str {
+    OWN_CI
+        .lines()
+        .find_map(|line| {
+            line.trim_start()
+                .strip_prefix("- uses: ")
+                .filter(|uses| uses.starts_with("actions/checkout@"))
+        })
+        .unwrap_or_default()
+}
+
+/// Whether `commit` is a full commit id, as a pin takes it.
+pub(crate) fn pinnable(commit: &str) -> bool {
+    commit.len() == 40
+        && commit
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+/// Whether `label` is a runner label a workflow may name unquoted.
+pub(crate) fn labelled(label: &str) -> bool {
+    label.starts_with(|first: char| first.is_ascii_alphanumeric())
+        && label
+            .chars()
+            .all(|one| one.is_ascii_alphanumeric() || matches!(one, '-' | '_' | '.'))
+}
+
+/// The workflow a first run writes.
+pub(crate) struct Workflow<'a> {
+    /// The CI it runs on.
+    pub(crate) ci: Ci,
+    /// The commit of herald's Action it is pinned to.
+    pub(crate) commit: &'a str,
+    /// The release of herald that commit is, where it is one.
+    pub(crate) release: Option<&'a str>,
+    /// The runner label its job asks.
+    pub(crate) runner: &'a str,
+    /// The config's file in the repository, where it is not `herald.toml`.
+    pub(crate) config: Option<&'a str>,
+    /// The secrets the run reads, each passed from the forge's own.
+    pub(crate) secrets: &'a [&'a str],
+    /// Whether it polls on a schedule as well.
+    pub(crate) polls: bool,
+}
+
+impl Workflow<'_> {
+    /// Its text.
+    pub(crate) fn text(&self) -> String {
+        let mut text = String::from("name: herald\n\non:\n  release:\n    types: [published]\n");
+        if self.polls {
+            let _ = write!(text, "  schedule:\n    - cron: \"{POLL_CRON}\"\n");
+        }
+        text.push_str("\npermissions:\n  contents: read\n");
+        if self.polls {
+            text.push_str("  pull-requests: read\n");
+        }
+        text.push_str("\nconcurrency:\n  group: herald\n\njobs:\n  herald:\n");
+        let _ = writeln!(text, "    runs-on: {}\n    steps:", self.runner);
+        let _ = writeln!(
+            text,
+            "      - uses: {}\n        with:\n          persist-credentials: false",
+            self.ci.action(checkout())
+        );
+        let herald = herald_core::repository!()
+            .strip_prefix("https://github.com/")
+            .unwrap_or_default();
+        let _ = write!(
+            text,
+            "      - uses: {}",
+            self.ci.action(&format!("{herald}@{}", self.commit))
+        );
+        if let Some(release) = self.release {
+            let _ = write!(text, " # {release}");
+        }
+        text.push('\n');
+        let mut with = Vec::new();
+        if self.polls {
+            with.push(
+                "command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}"
+                    .to_owned(),
+            );
+        }
+        if let Some(config) = self.config {
+            with.push(format!("config: {}", serde_json::Value::from(config)));
+        }
+        if let Some(release) = self.release {
+            with.push(format!("release: {release}"));
+        }
+        if !with.is_empty() {
+            text.push_str("        with:\n");
+            for line in with {
+                let _ = writeln!(text, "          {line}");
+            }
+        }
+        if !self.secrets.is_empty() {
+            text.push_str("        env:\n");
+            for secret in self.secrets {
+                let _ = writeln!(text, "          {secret}: ${{{{ secrets.{secret} }}}}");
+            }
+        }
+        text
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_release_pins_its_own_commit_and_downloads_its_own_binary() {
+        let workflow = Workflow {
+            ci: Ci::ForgejoActions,
+            commit: &"c".repeat(40),
+            release: Some("v0.1.0"),
+            runner: "docker",
+            config: Some("announce.toml"),
+            secrets: &["HERALD_SLACK_WEBHOOK"],
+            polls: false,
+        };
+        let text = workflow.text();
+        let commit = "c".repeat(40);
+        assert!(
+            text.contains(&format!(
+                "      - uses: https://github.com/nightworksio/herald@{commit} # v0.1.0\n        with:\n          config: \"announce.toml\"\n          release: v0.1.0\n        env:\n          HERALD_SLACK_WEBHOOK: ${{{{ secrets.HERALD_SLACK_WEBHOOK }}}}\n"
+            )));
+        assert!(text.contains(&format!(
+            "      - uses: https://github.com/{}\n",
+            checkout()
+        )));
+        assert!(!text.contains("schedule"));
+    }
+
+    #[test]
+    fn a_config_naming_no_secret_passes_none() {
+        let workflow = Workflow {
+            ci: Ci::Actions,
+            commit: &"c".repeat(40),
+            release: None,
+            runner: "ubuntu-latest",
+            config: None,
+            secrets: &[],
+            polls: false,
+        };
+        let text = workflow.text();
+        assert!(!text.contains("env:"));
+        assert!(text.ends_with(&format!(
+            "      - uses: nightworksio/herald@{}\n",
+            "c".repeat(40)
+        )));
+    }
+
+    #[test]
+    fn the_checkout_a_workflow_takes_is_pinned_by_commit() {
+        let (action, pin) = checkout().split_once('@').unwrap();
+        assert_eq!(action, "actions/checkout");
+        assert!(pinnable(pin.split(' ').next().unwrap()));
+    }
+
+    #[test]
+    fn a_commit_is_pinned_by_its_full_lowercase_id_and_a_label_is_plain() {
+        assert!(pinnable(&"0a".repeat(20)));
+        for refused in ["0a".repeat(19), "0A".repeat(20), "0g".repeat(20)] {
+            assert!(!pinnable(&refused));
+        }
+        assert!(labelled("ubuntu-24.04_arm"));
+        for refused in ["", "-x", "a b", "a:b", "a\"b"] {
+            assert!(!labelled(refused));
+        }
+    }
+
+    #[test]
+    fn gitlab_runs_no_workflow_a_first_run_writes() {
+        assert_eq!(Ci::of(Forge::GitLab), None);
+        assert_eq!(Ci::of(Forge::GitHub), Some(Ci::Actions));
+        assert_eq!(Ci::of(Forge::Forgejo), Some(Ci::ForgejoActions));
+    }
+}

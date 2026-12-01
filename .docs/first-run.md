@@ -1,15 +1,46 @@
 # A first run
 
-`herald init` writes a first `herald.toml` (ADR-0091). It asks the forge
-and the repository, read from the `origin` remote where it can, the chat
-and the way into it, that chat's own questions and the presets to announce
-with. Each question is also a flag: `--forge`, `--repository`, `--api`,
-`--chat`, `--variant`, `--with <key>=<value>` for each of the chat's own
-questions, `--announce` once per preset and `--store-token`. `--yes` takes
-the default of every question no flag answers and writes without asking;
-`--print` prints the config and writes nothing. It never writes over a
-config that exists: `herald setup …` adds to one, and `herald doctor`
-judges it.
+`herald init` writes a first `herald.toml` and the workflow that runs it
+(ADR-0091). It asks the forge and the repository, read from the `origin`
+remote where it can, the chat and the way into it, that chat's own
+questions, the presets to announce with, and where herald runs. Each
+question is also a flag: `--forge`, `--repository`, `--api`, `--chat`,
+`--variant`, `--with <key>=<value>` for each of the chat's own questions,
+`--announce` once per preset, `--store-token`, `--runs`, `--action`,
+`--runs-on` and `--host`. `--yes` takes the default of every question no
+flag answers and writes without asking; `--print` prints every file and
+writes none, each under a line naming it where there are two. It never
+writes over a config or a workflow that exists: `herald setup …` adds to a
+config, and `herald doctor` judges it.
+
+## The workflow
+
+`--runs` says where herald runs: the forge's own CI, where absent, or
+`none`.
+
+- `actions` (GitHub) writes `.github/workflows/herald.yml`, and
+  `forgejo-actions` (Forgejo) writes `.forgejo/workflows/herald.yml`,
+  naming each Action by its full URL. Each runs herald's Action on every
+  published release, with `permissions: contents: read`, one run at a time
+  (`concurrency: herald`), the checkout keeping no credential, and each
+  secret the config names passed from the forge's own secret of that name.
+  Where the config holds a rule or a report, such as
+  `herald:review-reminders`, it also polls hourly at 17 minutes past
+  (`schedule`), reading pull requests (`pull-requests: read`).
+- `--action` is the commit of `nightworksio/herald` the Action is pinned
+  to, by its full 40-character id. A release build of herald pins its own
+  commit where `--action` is absent, and the workflow then runs that
+  release's attested binary; any other build has no default, so `--yes`
+  alone refuses and says to give `--action`. An Action pinned to a commit
+  that is not a release's builds herald from that commit on each run.
+- `--runs-on` is the runner label of the job: `ubuntu-latest` on GitHub
+  and `docker` on Forgejo where absent.
+- GitLab runs herald's release container image pinned by digest, which no
+  build of herald knows, so `herald init` writes no GitLab job: on GitLab
+  `--runs` is `none` where absent, and `gitlab-ci` is refused.
+- `none` writes the config alone and prints the
+  `herald doctor --layer <host>` line for the host `--host` names,
+  `server` where absent; `herald doctor --layer` lists every host.
 
 It names each secret and writes no secret's value. After writing it says,
 for each secret, where the forge keeps it and the section below on making

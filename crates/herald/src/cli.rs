@@ -11,6 +11,9 @@ use herald_compose::Hosting;
 
 use super::doctoring::DoctorArgs;
 
+/// The config herald reads where none is named.
+pub(crate) const CONFIG: &str = "herald.toml";
+
 #[derive(Debug, Parser)]
 #[command(
     name = "herald",
@@ -23,7 +26,7 @@ pub(crate) struct Cli {
         long,
         global = true,
         env = "HERALD_CONFIG",
-        default_value = "herald.toml"
+        default_value = CONFIG
     )]
     pub(crate) config: String,
     /// The least grave line the log writes: debug, info, warn or error; in place
