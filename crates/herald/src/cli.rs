@@ -12,7 +12,7 @@ use herald_compose::Hosting;
 use super::doctoring::DoctorArgs;
 
 /// The config herald reads where none is named.
-pub(crate) const CONFIG: &str = "herald.toml";
+pub(crate) use herald_config::CONFIG;
 
 #[derive(Debug, Parser)]
 #[command(

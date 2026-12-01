@@ -46,7 +46,7 @@ mod tests {
     #[test]
     fn errors_read_one_a_line_with_their_place_and_key() {
         let errors = Errors {
-            file: "herald.toml".to_owned(),
+            file: crate::CONFIG.to_owned(),
             errors: vec![
                 ConfigError {
                     line: 17,

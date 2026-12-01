@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1848" viewBox="0 0 720 1848" role="img">
+  <style>
+    text { font-family: system-ui, sans-serif; font-size: 14px; fill: #1f2328; }
+    .destination { font-size: 12px; fill: #57606a; }
+    .title { font-weight: bold; font-size: 15px; }
+    .button { font-size: 13px; }
+    .cut { fill: #57606a; font-style: italic; }
+  </style>
+  <rect width="720" height="1848" fill="#f6f8fa"/>
+  <text x="16" y="36" class="destination">teams</text>
+  <rect x="16" y="44" width="688" height="468" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="16" y="44" width="4" height="468" fill="#57606a"/>
+  <text x="32" y="80" class="title">sample-project: Sample project 1.2.0</text>
+  <text x="32" y="100" xml:space="preserve">- a sample change</text>
+  <text x="32" y="120" xml:space="preserve">- a sample change</text>
+  <text x="32" y="140" xml:space="preserve">- a sample change</text>
+  <text x="32" y="160" xml:space="preserve">- a sample change</text>
+  <text x="32" y="180" xml:space="preserve">- a sample change</text>
+  <text x="32" y="200" xml:space="preserve">- a sample change</text>
+  <text x="32" y="220" xml:space="preserve">- a sample change</text>
+  <text x="32" y="240" xml:space="preserve">- a sample change</text>
+  <text x="32" y="260" xml:space="preserve">- a sample change</text>
+  <text x="32" y="280" xml:space="preserve">- a sample change</text>
+  <text x="32" y="300" xml:space="preserve">- a sample change</text>
+  <text x="32" y="320" xml:space="preserve">- a sample change</text>
+  <text x="32" y="340" xml:space="preserve">- a sample change</text>
+  <text x="32" y="360" xml:space="preserve">- a sample change</text>
+  <text x="32" y="380" xml:space="preserve">- a sample change</text>
+  <text x="32" y="400" xml:space="preserve">- a sample change</text>
+  <text x="32" y="420" xml:space="preserve">- a sample change</text>
+  <text x="32" y="440" xml:space="preserve">- a sample change</text>
+  <text x="32" y="460" xml:space="preserve">… 426 more lines</text>
+  <rect x="32" y="476" width="64" height="20" rx="4" fill="#ffffff" stroke="#8c959f"/>
+  <text x="64" y="491" class="button" text-anchor="middle">Read</text>
+  <rect x="16" y="528" width="688" height="412" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="16" y="528" width="4" height="412" fill="#57606a"/>
+  <text x="32" y="564" xml:space="preserve">- a sample change</text>
+  <text x="32" y="584" xml:space="preserve">- a sample change</text>
+  <text x="32" y="604" xml:space="preserve">- a sample change</text>
+  <text x="32" y="624" xml:space="preserve">- a sample change</text>
+  <text x="32" y="644" xml:space="preserve">- a sample change</text>
+  <text x="32" y="664" xml:space="preserve">- a sample change</text>
+  <text x="32" y="684" xml:space="preserve">- a sample change</text>
+  <text x="32" y="704" xml:space="preserve">- a sample change</text>
+  <text x="32" y="724" xml:space="preserve">- a sample change</text>
+  <text x="32" y="744" xml:space="preserve">- a sample change</text>
+  <text x="32" y="764" xml:space="preserve">- a sample change</text>
+  <text x="32" y="784" xml:space="preserve">- a sample change</text>
+  <text x="32" y="804" xml:space="preserve">- a sample change</text>
+  <text x="32" y="824" xml:space="preserve">- a sample change</text>
+  <text x="32" y="844" xml:space="preserve">- a sample change</text>
+  <text x="32" y="864" xml:space="preserve">- a sample change</text>
+  <text x="32" y="884" xml:space="preserve">- a sample change</text>
+  <text x="32" y="904" xml:space="preserve">- a sample change</text>
+  <text x="32" y="924" xml:space="preserve">… 426 more lines</text>
+  <rect x="16" y="956" width="688" height="412" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="16" y="956" width="4" height="412" fill="#57606a"/>
+  <text x="32" y="992" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1012" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1032" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1052" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1072" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1092" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1112" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1132" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1152" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1172" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1192" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1212" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1232" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1252" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1272" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1292" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1312" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1332" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1352" xml:space="preserve">… 426 more lines</text>
+  <rect x="16" y="1384" width="688" height="412" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="16" y="1384" width="4" height="412" fill="#57606a"/>
+  <text x="32" y="1420" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1440" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1460" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1480" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1500" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1520" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1540" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1560" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1580" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1600" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1620" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1640" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1660" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1680" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1700" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1720" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1740" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1760" xml:space="preserve">- a sample change</text>
+  <text x="32" y="1780" xml:space="preserve">… 426 more lines</text>
+  <text x="16" y="1832" class="cut">… 1 more messages</text>
+</svg>

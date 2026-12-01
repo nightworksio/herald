@@ -6,8 +6,7 @@ use herald_flows::{Reply, refusal, uncomposed};
 
 use super::host::WasiHost;
 
-/// The file the config is read from where `HERALD_CONFIG` is unset.
-const CONFIG: &str = "herald.toml";
+use herald_config::CONFIG;
 /// The host named where `HERALD_HOST` is unset.
 const HOST: &str = "wasi";
 

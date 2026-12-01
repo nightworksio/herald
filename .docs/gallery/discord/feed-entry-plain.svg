@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="224" viewBox="0 0 720 224" role="img">
+  <style>
+    text { font-family: system-ui, sans-serif; font-size: 14px; fill: #1f2328; }
+    .destination { font-size: 12px; fill: #57606a; }
+    .title { font-weight: bold; font-size: 15px; }
+    .button { font-size: 13px; }
+    .cut { fill: #57606a; font-style: italic; }
+  </style>
+  <rect width="720" height="224" fill="#f6f8fa"/>
+  <text x="16" y="36" class="destination">discord</text>
+  <rect x="16" y="44" width="688" height="148" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="16" y="44" width="4" height="148" fill="#e39a26"/>
+  <text x="32" y="80" class="title">sample-project: Sample project 1.2.0</text>
+  <text x="32" y="100" xml:space="preserve">## Added</text>
+  <text x="32" y="140" xml:space="preserve">- a sample change</text>
+  <rect x="32" y="156" width="64" height="20" rx="4" fill="#ffffff" stroke="#8c959f"/>
+  <text x="64" y="171" class="button" text-anchor="middle">Read</text>
+</svg>

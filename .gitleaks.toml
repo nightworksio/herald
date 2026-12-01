@@ -7,3 +7,10 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''crates/[^/]+/fixtures/[^/]+\.reference\.json''']
 regexes = ['''Idempotency-Key"\s*:\s*"[0-9a-f]{64}(\.[0-9]+)?"''']
+
+[[allowlists]]
+description = "An idempotency key in a gallery page is a hash of the sample announcement, not a credential."
+condition = "AND"
+regexTarget = "line"
+paths = ['''\.docs/gallery/[^/]+\.md''']
+regexes = ['''Idempotency-Key: [0-9a-f]{64}(\.[0-9]+)?$''']

@@ -226,6 +226,7 @@ name = "herald-compose"
 version = "0.0.0"
 dependencies = [
  "async-lock",
+ "base64",
  "herald-config",
  "herald-core",
  "herald-dest-discord",
@@ -258,6 +259,7 @@ dependencies = [
  "herald-store-repo-variables",
  "herald-store-sqlite",
  "jiff",
+ "pulldown-cmark",
  "serde_json",
  "url",
 ]

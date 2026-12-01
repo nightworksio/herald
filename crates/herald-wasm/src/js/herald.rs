@@ -21,8 +21,7 @@ pub fn public(address: &str) -> bool {
     public_address(address)
 }
 
-/// The file a config is read as, for the places its mistakes are named.
-const CONFIG: &str = "herald.toml";
+use herald_config::CONFIG;
 
 /// herald composed on a JavaScript host.
 #[wasm_bindgen]
