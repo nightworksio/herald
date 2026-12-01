@@ -1,7 +1,8 @@
 # herald's Action (ADR-0009, ADR-0012): at a release tag, at a release line's
 # tag such as v0.1, or given a release, it downloads that release's binary,
 # checks it against the release's SHA256SUMS and verifies its provenance was
-# attested by herald's release workflow; at any other ref, such as a commit
+# attested by herald's reusable build workflow for that release's tag
+# (ADR-0101); at any other ref, such as a commit
 # SHA, it builds the CLI from its own checkout.
 name: herald
 description: Announce every release to Discord, Matrix, Slack, Microsoft Teams, email and the Fediverse, from one herald.toml.
@@ -80,27 +81,32 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
       run: |
         case "$RUNNER_OS/$RUNNER_ARCH" in
-          Linux/X64) target=x86_64-unknown-linux-musl ;;
-          Linux/ARM64) target=aarch64-unknown-linux-musl ;;
-          macOS/X64) target=x86_64-apple-darwin ;;
-          macOS/ARM64) target=aarch64-apple-darwin ;;
-          Windows/X64) target=x86_64-pc-windows-msvc ;;
-          Windows/ARM64) target=aarch64-pc-windows-msvc ;;
+          Linux/X64) archive=herald-x86_64-unknown-linux-musl.tar.gz ;;
+          Linux/ARM64) archive=herald-aarch64-unknown-linux-musl.tar.gz ;;
+          macOS/X64) archive=herald-x86_64-apple-darwin.tar.gz ;;
+          macOS/ARM64) archive=herald-aarch64-apple-darwin.tar.gz ;;
+          Windows/X64) archive=herald-x86_64-pc-windows-msvc.zip ;;
+          Windows/ARM64) archive=herald-aarch64-pc-windows-msvc.zip ;;
           *) echo "::error::herald has no binary for $RUNNER_OS on $RUNNER_ARCH"; exit 1 ;;
         esac
         directory="$RUNNER_TEMP/herald"
         mkdir -p "$directory"
         gh release download "$RELEASE" --repo "$ACTION_REPOSITORY" \
-          --pattern "herald-$target.*" --pattern SHA256SUMS --dir "$directory"
+          --pattern "$archive" --pattern SHA256SUMS --dir "$directory"
         cd "$directory"
+        listed=$(awk -v name="$archive" '$2 == name || $2 == "*" name { print $1 }' SHA256SUMS)
         if command -v sha256sum > /dev/null; then
-          sha256sum --check --ignore-missing --strict SHA256SUMS
+          downloaded=$(sha256sum "$archive" | cut -d ' ' -f 1)
         else
-          shasum --algorithm 256 --check --ignore-missing --strict SHA256SUMS
+          downloaded=$(shasum --algorithm 256 "$archive" | cut -d ' ' -f 1)
         fi
-        archive=$(ls "herald-$target".*)
+        if [[ -z "$listed" || "$downloaded" != "$listed" ]]; then
+          echo "::error::$archive's SHA-256 is $downloaded, and SHA256SUMS lists ${listed:-none}"
+          exit 1
+        fi
         gh attestation verify "$archive" --repo "$ACTION_REPOSITORY" \
-          --cert-identity "https://github.com/$ACTION_REPOSITORY/.github/workflows/release.yml@refs/tags/$RELEASE"
+          --signer-workflow "$ACTION_REPOSITORY/.github/workflows/release-build.yml" \
+          --source-ref "refs/tags/$RELEASE" --deny-self-hosted-runners
         tar -xf "$archive"
         binary="$directory/herald"
         [[ "$RUNNER_OS" == Windows ]] && binary="$binary.exe"

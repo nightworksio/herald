@@ -11,12 +11,14 @@ name: release
 #   `git tag -s vX.Y.Z` on the squash commit and pushes the tag.
 # - Publishing, on that tag: the tag's signature is checked against
 #   `.github/allowed_signers` on main, and fails closed without it; the whole
-#   gate runs; the six targets build and are attested; the server image, the
-#   wasi:http component and its Spin build, and the Helm chart are pushed to GHCR,
-#   signed and attested; the release takes the
-#   version's section as its notes, and the archives, the two components and
-#   SHA256SUMS as its assets, all attested; the tag of its release line moves to it; and the release announces
-#   itself through herald's own Action (ADR-0010).
+#   gate runs; release-build.yml builds every release file with its SBOMs and
+#   attests them, and pushes, signs and attests the server image, the
+#   wasi:http component and its Spin build, and the Helm chart (ADR-0101);
+#   every documented verification runs against them; the release takes the
+#   version's section as its notes, and the files, their SBOMs, SHA256SUMS and
+#   every attestation's bundle as its assets; the tag of its release line
+#   moves to it; and the release announces itself through herald's own
+#   Action (ADR-0010).
 #
 # This workflow never creates a version tag.
 
@@ -232,187 +234,40 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
 
-  # Each target from the verified commit, checked out by its SHA and built
-  # clean with no cache, archived as the Action downloads it (ADR-0009).
+  # Every release file, its SBOMs and their attestations, and the image, the
+  # components and the chart on GHCR, from the verified commit once the gate
+  # passed, built and signed in the reusable workflow alone (ADR-0101).
   build:
-    name: build ${{ matrix.target }}
-    needs: verify
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - target: x86_64-unknown-linux-musl
-            runner: ubuntu-24.04
-          - target: aarch64-unknown-linux-musl
-            runner: ubuntu-24.04-arm
-          - target: x86_64-apple-darwin
-            runner: macos-15
-          - target: aarch64-apple-darwin
-            runner: macos-15
-          - target: x86_64-pc-windows-msvc
-            runner: windows-2025
-          - target: aarch64-pc-windows-msvc
-            runner: windows-11-arm
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Check the tag is still at the verified commit
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          COMMIT: ${{ github.sha }}
-        run: .github/scripts/still-tagged.sh
-      - name: Install musl
-        if: contains(matrix.target, 'musl')
-        run: .github/scripts/apt.sh musl-tools=1.2.4-2
-      - name: Build
-        shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-          HERALD_COMMIT: ${{ github.sha }}
-          HERALD_RELEASE: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          rustup target add "${TARGET}"
-          cargo build --locked --release --package herald --target "${TARGET}"
-      - name: Archive
-        shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          directory="target/${TARGET}/release"
-          if [[ "${TARGET}" == *windows* ]]; then
-            (cd "${directory}" && 7z a "${GITHUB_WORKSPACE}/dist/herald-${TARGET}.zip" herald.exe)
-          else
-            tar -czf "dist/herald-${TARGET}.tar.gz" -C "${directory}" herald
-          fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: herald-${{ matrix.target }}
-          path: dist/
-          retention-days: 7
-
-  # The server image, the wasi:http component and its Spin build, and the Helm chart,
-  # each pushed to GHCR from the verified commit, signed keylessly with
-  # cosign, and attested with its provenance and SBOM (ADR-0009). A
-  # prerelease takes its own version's tag alone.
-  image:
-    name: image
-    needs: [verify, gate, build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    name: build
+    needs: [verify, gate]
     permissions:
       contents: read
       packages: write
       id-token: write
       attestations: write
-    env:
-      REGISTRY: ghcr.io/${{ github.repository_owner }}
-      TAG: ${{ github.ref_name }}
-      PRERELEASE: ${{ needs.verify.outputs.prerelease }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Check the tag is still at the verified commit
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ github.sha }}
-        run: .github/scripts/still-tagged.sh
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: herald-*-unknown-linux-musl
-          path: archives
-          merge-multiple: true
-      - name: Lay out each architecture's binary
-        run: |
-          set -euo pipefail
-          mkdir -p dist/amd64 dist/arm64
-          tar -xzf archives/herald-x86_64-unknown-linux-musl.tar.gz -C dist/amd64 herald
-          tar -xzf archives/herald-aarch64-unknown-linux-musl.tar.gz -C dist/arm64 herald
-      - run: .github/scripts/install-tool.sh cosign
-      - run: .github/scripts/install-tool.sh syft
-      - run: .github/scripts/install-tool.sh wkg
-      - run: .github/scripts/install-tool.sh helm
-      - name: Sign in to GHCR
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ACTOR: ${{ github.actor }}
-        run: |
-          set -euo pipefail
-          printf '%s' "${GH_TOKEN}" | docker login ghcr.io --username "${ACTOR}" --password-stdin
-          printf '%s' "${GH_TOKEN}" | helm registry login ghcr.io --username "${ACTOR}" --password-stdin
-      - name: Build and push the server image
-        id: server
-        env:
-          COMMIT: ${{ github.sha }}
-        run: .github/scripts/publish-image.sh server
-      - name: Build and push the wasi:http component and its Spin build
-        id: component
-        run: .github/scripts/publish-image.sh component
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: herald-wasm32-wasip2
-          path: dist/herald-component*.wasm
-          retention-days: 7
-      - name: Package and push the Helm chart
-        id: chart
-        run: .github/scripts/publish-image.sh chart
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ${{ env.REGISTRY }}/herald
-          subject-digest: ${{ steps.server.outputs.digest }}
-          push-to-registry: true
-      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
-        with:
-          subject-name: ${{ env.REGISTRY }}/herald
-          subject-digest: ${{ steps.server.outputs.digest }}
-          sbom-path: ${{ steps.server.outputs.sbom }}
-          push-to-registry: true
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ${{ env.REGISTRY }}/herald-component
-          subject-digest: ${{ steps.component.outputs.component }}
-          push-to-registry: true
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ${{ env.REGISTRY }}/herald-component-spin
-          subject-digest: ${{ steps.component.outputs.component_spin }}
-          push-to-registry: true
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ${{ env.REGISTRY }}/charts/herald
-          subject-digest: ${{ steps.chart.outputs.digest }}
-          push-to-registry: true
+      artifact-metadata: write
+    uses: ./.github/workflows/release-build.yml # zizmor: ignore[self-repository]
+    with:
+      publish: true
+      prerelease: ${{ needs.verify.outputs.prerelease == 'true' }}
 
   # The release, from the commit verify and the gate judged, once both passed.
   publish:
     name: publish
-    needs: [verify, gate, build, image]
+    needs: [verify, gate, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     environment: release
     permissions:
       contents: write
-      id-token: write
-      attestations: write
+      packages: read
+      attestations: read
     steps:
       # Everything here is the commit `verify` recorded and the gate judged,
       # never the tag read again by name: a tag moved since then is refused,
-      # here and again just before the release is published. The archives
-      # were built from that commit, which is the run's own, so it is the
-      # subject of their attestations.
+      # here and again just before the release is published. This job signs
+      # nothing; it verifies what the build signed with every command
+      # SECURITY.md documents, so a broken verification fails the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -429,17 +284,32 @@ jobs:
           pattern: herald-*
           path: dist
           merge-multiple: true
-      - name: List every archive's checksum
-        run: |
-          set -euo pipefail
-          cd dist
-          sha256sum herald-* > SHA256SUMS
-          cat SHA256SUMS
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          subject-path: |
-            dist/herald-*
-            dist/SHA256SUMS
+          pattern: sbom-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bundles-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sums
+          path: dist
+      - run: .github/scripts/install-tool.sh cosign
+      - name: Sign in to GHCR, whose packages may still be private
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "${GH_TOKEN}" | docker login ghcr.io --username "${ACTOR}" --password-stdin
+      - name: Run every verification SECURITY.md documents
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          DIST: dist
+        run: python3 .github/scripts/release.py verify
       - name: Check the tag is still at the verified commit, before publishing
         shell: bash
         env:

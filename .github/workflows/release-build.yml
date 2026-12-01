@@ -1,0 +1,487 @@
+name: release-build
+
+# Every release file, built from the run's commit with cargo auditable, with
+# its SPDX and CycloneDX SBOMs (ADR-0101, ADR-0009): the six targets' archives,
+# the wasi:http component and its Spin build, the wasm module's archive per
+# platform, and SHA256SUMS over them all. With `publish`, each file is
+# attested here, the bundles are laid beside the files, and the image, the
+# components and the chart are pushed to GHCR, signed and attested. The
+# release workflow calls it for a verified tag; no later job reaches the
+# signing, so every verification names this workflow as the signer (SLSA
+# Build Level 3). Without `publish`, everything is built and checked and
+# nothing leaves the run.
+
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Attest every file, and push, sign and attest the image, the components and the chart.
+        type: boolean
+        required: true
+      prerelease:
+        description: Whether the tag is a pre-release, which takes its own version's image tag alone.
+        type: boolean
+        default: false
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  binary:
+    name: binary ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+          - target: x86_64-apple-darwin
+            runner: macos-15
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-pc-windows-msvc
+            runner: windows-2025
+          - target: aarch64-pc-windows-msvc
+            runner: windows-11-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check the tag is still at the verified commit
+        if: inputs.publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: .github/scripts/still-tagged.sh
+      - name: Install musl
+        if: contains(matrix.target, 'musl')
+        run: .github/scripts/apt.sh musl-tools=1.2.4-2
+      - run: .github/scripts/install-tool.sh cargo-auditable
+        shell: bash
+      # A release build pins its own commit and tag (herald init); a
+      # rehearsal's build pins nothing.
+      - name: Build
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          PUBLISH: ${{ inputs.publish }}
+          COMMIT: ${{ github.sha }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ "${PUBLISH}" == "true" ]]; then
+            export HERALD_COMMIT="${COMMIT}" HERALD_RELEASE="${TAG}"
+          fi
+          rustup target add "${TARGET}"
+          cargo auditable build --locked --release --package herald --target "${TARGET}"
+      - name: Archive
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          directory="target/${TARGET}/release"
+          if [[ "${TARGET}" == *windows* ]]; then
+            (cd "${directory}" && 7z a "${GITHUB_WORKSPACE}/dist/herald-${TARGET}.zip" herald.exe)
+          else
+            tar -czf "dist/herald-${TARGET}.tar.gz" -C "${directory}" herald
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: herald-${{ matrix.target }}
+          path: dist/
+          retention-days: 7
+
+  wasm:
+    name: wasm
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check the tag is still at the verified commit
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: .github/scripts/still-tagged.sh
+      - run: .github/scripts/install-tool.sh cargo-auditable
+      - run: .github/scripts/install-tool.sh wasm-bindgen
+      - name: Build the wasi:http component and its Spin build
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for variant in component component-spin; do
+            features=()
+            [[ "${variant}" == "component-spin" ]] && features=(--features spin)
+            cargo auditable build --locked --release --target wasm32-wasip2 --package herald-wasi "${features[@]}"
+            cp target/wasm32-wasip2/release/herald_wasi.wasm "dist/herald-${variant}.wasm"
+          done
+      - name: Build the wasm module and archive it for each platform
+        env:
+          AUDITABLE: "true"
+          DIST: dist
+        run: |
+          set -euo pipefail
+          deploy/build.sh
+          python3 .github/scripts/release.py wasm-archives
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: herald-wasm
+          path: dist/
+          retention-days: 7
+
+  sbom:
+    name: sbom ${{ matrix.file }}
+    needs: [binary, wasm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include: &files
+          - file: herald-x86_64-unknown-linux-musl.tar.gz
+            stem: herald-x86_64-unknown-linux-musl
+            artifact: herald-x86_64-unknown-linux-musl
+            member: herald
+            crate: herald
+          - file: herald-aarch64-unknown-linux-musl.tar.gz
+            stem: herald-aarch64-unknown-linux-musl
+            artifact: herald-aarch64-unknown-linux-musl
+            member: herald
+            crate: herald
+          - file: herald-x86_64-apple-darwin.tar.gz
+            stem: herald-x86_64-apple-darwin
+            artifact: herald-x86_64-apple-darwin
+            member: herald
+            crate: herald
+          - file: herald-aarch64-apple-darwin.tar.gz
+            stem: herald-aarch64-apple-darwin
+            artifact: herald-aarch64-apple-darwin
+            member: herald
+            crate: herald
+          - file: herald-x86_64-pc-windows-msvc.zip
+            stem: herald-x86_64-pc-windows-msvc
+            artifact: herald-x86_64-pc-windows-msvc
+            member: herald.exe
+            crate: herald
+          - file: herald-aarch64-pc-windows-msvc.zip
+            stem: herald-aarch64-pc-windows-msvc
+            artifact: herald-aarch64-pc-windows-msvc
+            member: herald.exe
+            crate: herald
+          - file: herald-component.wasm
+            stem: herald-component
+            artifact: herald-wasm
+            member: ""
+            crate: herald-wasi
+          - file: herald-component-spin.wasm
+            stem: herald-component-spin
+            artifact: herald-wasm
+            member: ""
+            crate: herald-wasi
+          - file: herald-wasm-deno.tar.gz
+            stem: herald-wasm-deno
+            artifact: herald-wasm
+            member: herald-wasm-deno/pkg/herald_wasm_bg.wasm
+            crate: herald-wasm
+          - file: herald-wasm-vercel.tar.gz
+            stem: herald-wasm-vercel
+            artifact: herald-wasm
+            member: herald-wasm-vercel/pkg/herald_wasm_bg.wasm
+            crate: herald-wasm
+          - file: herald-wasm-netlify.tar.gz
+            stem: herald-wasm-netlify
+            artifact: herald-wasm
+            member: herald-wasm-netlify/pkg/herald_wasm_bg.wasm
+            crate: herald-wasm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+      - run: .github/scripts/install-tool.sh syft
+      - name: Write and check the SBOMs
+        env:
+          DIST: dist
+          FILE: ${{ matrix.file }}
+          STEM: ${{ matrix.stem }}
+          MEMBER: ${{ matrix.member }}
+          CRATE: ${{ matrix.crate }}
+          SBOMS: sboms
+        run: .github/scripts/sbom.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ matrix.file }}
+          path: sboms/
+          retention-days: 7
+
+  sums:
+    name: sums
+    needs: [binary, wasm, sbom]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: herald-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sbom-*
+          path: dist
+          merge-multiple: true
+      - name: List every release file's checksum
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum herald-* > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sums
+          path: dist/SHA256SUMS
+          retention-days: 7
+
+  # Each file's provenance and its two SBOMs, attested against it; each
+  # bundle is named for the file whose content it signs.
+  attest:
+    name: attest ${{ matrix.file }}
+    if: inputs.publish
+    needs: [sbom]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include: *files
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom-${{ matrix.file }}
+          path: sboms
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: provenance
+        with:
+          subject-path: dist/${{ matrix.file }}
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: spdx
+        with:
+          subject-path: dist/${{ matrix.file }}
+          sbom-path: sboms/${{ matrix.stem }}.spdx.json
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: cdx
+        with:
+          subject-path: dist/${{ matrix.file }}
+          sbom-path: sboms/${{ matrix.stem }}.cdx.json
+      - name: Lay the bundles out
+        env:
+          FILE: ${{ matrix.file }}
+          STEM: ${{ matrix.stem }}
+          PROVENANCE: ${{ steps.provenance.outputs.bundle-path }}
+          SPDX: ${{ steps.spdx.outputs.bundle-path }}
+          CDX: ${{ steps.cdx.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          mkdir -p bundles
+          cp "${PROVENANCE}" "bundles/${FILE}.sigstore.json"
+          cp "${SPDX}" "bundles/${STEM}.spdx.json.sigstore.json"
+          cp "${CDX}" "bundles/${STEM}.cdx.json.sigstore.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundles-${{ matrix.file }}
+          path: bundles/
+          retention-days: 7
+
+  attest-sums:
+    name: attest SHA256SUMS
+    if: inputs.publish
+    needs: [sums]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sums
+          path: dist
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: provenance
+        with:
+          subject-path: dist/SHA256SUMS
+      - name: Lay the bundle out
+        env:
+          PROVENANCE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          mkdir -p bundles
+          cp "${PROVENANCE}" bundles/SHA256SUMS.sigstore.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundles-SHA256SUMS
+          path: bundles/
+          retention-days: 7
+
+  # The image is built from the two musl archives; it and the chart are
+  # built without a push where nothing is published.
+  image:
+    name: image
+    if: ${{ !inputs.publish }}
+    needs: [binary, wasm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      REGISTRY: ghcr.io/${{ github.repository_owner }}
+      TAG: v0.0.0-rehearsal
+      PRERELEASE: "true"
+      COMMIT: ${{ github.sha }}
+      DRY_RUN: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: herald-*-unknown-linux-musl
+          path: archives
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: herald-wasm
+          path: dist
+      - run: .github/scripts/install-tool.sh helm
+      - run: .github/scripts/publish-image.sh server
+      - run: .github/scripts/publish-image.sh component
+      - run: .github/scripts/publish-image.sh chart
+
+  # The server image, the wasi:http component and its Spin build, and the Helm
+  # chart, each pushed to GHCR, signed keylessly with cosign and attested; the
+  # image also with its SPDX and CycloneDX SBOMs (ADR-0009). A prerelease takes
+  # its own version's tag alone.
+  oci:
+    name: oci
+    if: inputs.publish
+    needs: [binary, wasm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      REGISTRY: ghcr.io/${{ github.repository_owner }}
+      TAG: ${{ github.ref_name }}
+      PRERELEASE: ${{ inputs.prerelease }}
+      COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check the tag is still at the verified commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/still-tagged.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: herald-*-unknown-linux-musl
+          path: archives
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: herald-wasm
+          path: dist
+      - run: .github/scripts/install-tool.sh cosign
+      - run: .github/scripts/install-tool.sh syft
+      - run: .github/scripts/install-tool.sh wkg
+      - run: .github/scripts/install-tool.sh helm
+      - name: Sign in to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          printf '%s' "${GH_TOKEN}" | docker login ghcr.io --username "${ACTOR}" --password-stdin
+          printf '%s' "${GH_TOKEN}" | helm registry login ghcr.io --username "${ACTOR}" --password-stdin
+      - name: Build and push the server image
+        id: server
+        run: .github/scripts/publish-image.sh server
+      - name: Push the wasi:http component and its Spin build
+        id: component
+        run: .github/scripts/publish-image.sh component
+      - name: Package and push the Helm chart
+        id: chart
+        run: .github/scripts/publish-image.sh chart
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/herald
+          subject-digest: ${{ steps.server.outputs.digest }}
+          push-to-registry: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/herald
+          subject-digest: ${{ steps.server.outputs.digest }}
+          sbom-path: ${{ steps.server.outputs.spdx }}
+          push-to-registry: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/herald
+          subject-digest: ${{ steps.server.outputs.digest }}
+          sbom-path: ${{ steps.server.outputs.cdx }}
+          push-to-registry: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/herald-component
+          subject-digest: ${{ steps.component.outputs.component }}
+          push-to-registry: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/herald-component-spin
+          subject-digest: ${{ steps.component.outputs.component_spin }}
+          push-to-registry: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/charts/herald
+          subject-digest: ${{ steps.chart.outputs.digest }}
+          push-to-registry: true
