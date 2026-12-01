@@ -1,6 +1,7 @@
+import { connect } from "cloudflare:sockets";
 import { DurableObject } from "cloudflare:workers";
 import module from "../pkg/herald_wasm_bg.wasm";
-import { Herald, answered, composeOnce, envHost, fetching, load, rounds } from "../host.mjs";
+import { Herald, answered, composeOnce, envHost, fetching, load, rounds, webStream } from "../host.mjs";
 import files from "./files.mjs";
 import { d1, transacted } from "./sql.mjs";
 import config from "./herald.toml";
@@ -31,6 +32,16 @@ const sockets = {
   },
 };
 
+const TRANSPORTS = { tls: "on", starttls: "starttls", plain: "off" };
+
+const streams = {
+  async open(host, port, tls, timeout) {
+    const socket = connect({ hostname: host, port }, { secureTransport: TRANSPORTS[tls] });
+    await socket.opened;
+    return webStream(socket, (plain) => plain.startTls(), timeout);
+  },
+};
+
 function bound(env, at) {
   const binding = env[at.binding];
   if (!binding) throw new Error(`the Worker has no binding ${at.binding}`);
@@ -41,6 +52,7 @@ function host(env, storage) {
   return envHost(env, {
     by: "a Worker",
     fetch: fetching(),
+    streams,
     ai: (binding) => bound(env, { binding }),
     sql: {
       d1: (at) => d1(bound(env, at)),

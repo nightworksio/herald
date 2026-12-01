@@ -42,6 +42,7 @@ mod postmark;
 mod reach;
 mod resend;
 mod ses;
+mod smtp;
 
 pub use address::{ADDRESS_MOST, AddrSpec, LABEL_MOST, LOCAL_MOST, Mailbox, NAME_MOST, Unparsed};
 pub use body::QUOTED_LINE;
@@ -57,9 +58,15 @@ pub use message::{
     Position, Recipients, Unrecipiented, Written, subject_line,
 };
 pub use options::{
-    Addresses, BlindCopies, DestinationOptions, GraphCloud, RouteOptions, Transport,
+    Addresses, BlindCopies, DestinationOptions, GraphCloud, RouteOptions, SmtpAuth, SmtpOauth,
+    SmtpTls, Transport,
 };
 pub use parts::{Parts, parental};
 pub use postmark::{POSTMARK_BYTES, POSTMARK_NOTE, POSTMARK_RECIPIENTS, POSTMARK_URL, Postmark};
 pub use resend::{RESEND_BYTES, RESEND_NOTE, RESEND_RECIPIENTS, RESEND_URL, Resend};
 pub use ses::{Credentials, SES_BYTES, SES_RECIPIENTS, Ses, regional};
+pub use smtp::{
+    Act, Auth, EXCHANGE, Errand, Garbled, INJECTED, LINE_MOST, Login, MAIL_SCOPE, Oauth,
+    REPLY_LINES, REPLY_MOST, Replies, Reply, SEND_AS_APP_NOTE, SMTP, SMTP_BYTES, SMTPUTF8,
+    STRIPPED, Session, Smtp, USERNAME_MOST, port, stuffed,
+};

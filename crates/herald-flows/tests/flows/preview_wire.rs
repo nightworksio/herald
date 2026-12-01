@@ -1,5 +1,8 @@
 use herald_core::{Announcement, Pinning, RouteId, Step};
-use herald_flows::{DRY_ID, Proof, Publisher, UNENVELOPED, UNREACHED, Wire, preview, wired};
+use herald_flows::{
+    DRY_ID, Proof, Publisher, UNENVELOPED, UNREACHED, UPGRADED, Wire, preview, wired,
+};
+use herald_ports::Opening;
 use herald_ports::{Http as _, Method, Request, SecretText};
 
 use crate::harness::*;
@@ -35,12 +38,12 @@ fn a_first_post_sends_each_step_its_destination_writes_with_each_secret_by_its_n
     assert_eq!(
         steps
             .iter()
-            .map(|(step, _)| step.clone())
+            .map(|stepped| stepped.step.clone())
             .collect::<Vec<_>>(),
         all()
     );
     let channel = "https://discord.com/api/v10/channels/1566200000000000100/messages";
-    let posted = &steps[0].1;
+    let posted = &steps[0].requests;
     assert_eq!(posted.len(), 1);
     assert_eq!(
         (posted[0].method, posted[0].url.redacted()),
@@ -63,15 +66,15 @@ fn a_first_post_sends_each_step_its_destination_writes_with_each_secret_by_its_n
         "{posted:?}"
     );
     assert_eq!(
-        steps[1].1[0].url.redacted(),
+        steps[1].requests[0].url.redacted(),
         format!("{channel}/{DRY_ID}/crosspost")
     );
     assert_eq!(
-        steps[2].1[0].url.redacted(),
+        steps[2].requests[0].url.redacted(),
         format!("{channel}/{DRY_ID}/threads")
     );
     assert_eq!(
-        shown(&steps[3].1),
+        shown(&steps[3].requests),
         [format!(
             "PUT {channel}/pins/{DRY_ID}\nUser-Agent: DiscordBot (https://github.com/nightworksio/herald, {})\nAuthorization: Bot «secret:HERALD_DISCORD_TOKEN»",
             herald_core::itself::VERSION
@@ -79,7 +82,7 @@ fn a_first_post_sends_each_step_its_destination_writes_with_each_secret_by_its_n
     );
     assert_eq!(
         steps[4]
-            .1
+            .requests
             .iter()
             .map(|request| (request.method, request.url.redacted()))
             .collect::<Vec<_>>(),
@@ -102,13 +105,13 @@ fn a_route_keeping_its_pin_in_the_store_unpins_nothing_on_its_first_post() {
     };
     let unpinned = steps
         .iter()
-        .find(|(step, _)| *step == Step::Unpin)
-        .map(|(_, requests)| requests.len());
+        .find(|stepped| stepped.step == Step::Unpin)
+        .map(|stepped| stepped.requests.len());
     assert_eq!(unpinned, Some(0));
     let pinned = steps
         .iter()
-        .find(|(step, _)| *step == Step::Pin)
-        .map(|(_, requests)| requests.len());
+        .find(|stepped| stepped.step == Step::Pin)
+        .map(|stepped| stepped.requests.len());
     assert_eq!(pinned, Some(1));
 }
 
@@ -213,4 +216,61 @@ fn a_recording_keeps_each_request_until_taken_and_answers_each_with_the_dry_id_a
     );
     assert_eq!(recording.taken(), [request]);
     assert_eq!(recording.taken(), []);
+}
+
+const MAILED: &str = "[destinations.mail]\nkind = \"email\"\ntransport = \"smtp\"\nfrom = \"herald <releases@example.org>\"\nhost = \"smtp.example.org\"\ntls = \"starttls\"\nusername = \"herald\"\npassword = { secret = \"SMTP_PASSWORD\" }\n[[routes]]\nid = \"mailed\"\nsources = [\"gate\"]\ndestination = \"mail\"\ntemplate = \"release\"\nto = \"team@example.org\"\n";
+
+#[test]
+fn a_route_by_smtp_shows_each_line_of_its_session_its_password_by_name() {
+    let Wire::Sent(steps) = sent(&config(MAILED), "mailed") else {
+        panic!("the route sends nothing");
+    };
+    assert_eq!(steps[0].step, Step::Post);
+    assert_eq!(steps[0].requests, []);
+    let [conversation] = steps[0].conversations.as_slice() else {
+        panic!("a post holds one session: {:?}", steps[0].conversations);
+    };
+    assert_eq!(
+        (conversation.to.as_str(), conversation.opening),
+        ("smtp.example.org:587", Opening::StartTls)
+    );
+    assert_eq!(
+        conversation.lines[..8],
+        [
+            "EHLO example.org",
+            "STARTTLS",
+            UPGRADED,
+            "EHLO example.org",
+            "AUTH PLAIN «secret:SMTP_PASSWORD»",
+            "MAIL FROM:<releases@example.org>",
+            "RCPT TO:<team@example.org>",
+            "DATA"
+        ]
+    );
+    assert!(
+        conversation
+            .lines
+            .iter()
+            .any(|line| line == "To: <team@example.org>"),
+        "{:?}",
+        conversation.lines
+    );
+    assert_eq!(
+        conversation.lines[conversation.lines.len() - 2..],
+        [".", "QUIT"]
+    );
+}
+
+#[test]
+fn a_route_by_smtp_signing_in_by_login_shows_its_user_name_and_its_password_by_name() {
+    let login = MAILED.replace("tls = \"starttls\"\n", "auth = \"login\"\n");
+    let Wire::Sent(steps) = sent(&config(&login), "mailed") else {
+        panic!("the route sends nothing");
+    };
+    let lines = &steps[0].conversations[0].lines;
+    assert_eq!(
+        lines[1..4],
+        ["AUTH LOGIN", "aGVyYWxk", "«secret:SMTP_PASSWORD»"]
+    );
+    assert_eq!(lines[4], "MAIL FROM:<releases@example.org>");
 }

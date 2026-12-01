@@ -168,6 +168,7 @@ fn queued(config: &Config, script: &Script, private: bool) -> herald_core::Board
     let store = healthy();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -199,6 +200,7 @@ pub(crate) fn round(
     let connected: Connected<Script> = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store,
         clock: &clock,

@@ -24,6 +24,7 @@ mod secrets;
 mod socket;
 mod sql;
 mod store;
+mod stream;
 mod timer;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -43,6 +44,7 @@ pub use secrets::FakeSecrets;
 pub use socket::{ScriptedSocket, ScriptedSockets};
 pub use sql::ScriptedSql;
 pub use store::FakeStore;
+pub use stream::ScriptedStreams;
 pub use timer::FakeTimer;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

@@ -1,4 +1,4 @@
-use herald_flows::{Cadence, Egress, Layer, Memory, ROUND_SECRET, Rounds, Tier};
+use herald_flows::{Cadence, Egress, Layer, Memory, ROUND_SECRET, Rounds, Smtp, Tier, Upgrade};
 use herald_kinds::Offer;
 use herald_models::Speaks;
 use std::num::NonZeroUsize;
@@ -66,6 +66,38 @@ const WORKER_AFTER: SignedDuration = SignedDuration::from_secs(30);
 /// How many backend requests Fastly Compute lets a request make:
 /// <https://docs.fastly.com/products/compute-resource-limits>.
 const FASTLY_REQUESTS: NonZeroUsize = NonZeroUsize::new(32).unwrap();
+
+/// The port 25 a provider blocks, as the page `source` says.
+const fn blocks(source: &'static str) -> Smtp {
+    Smtp::Blocks {
+        ports: &[25],
+        source,
+    }
+}
+
+/// Where Cloudflare says a Worker's sockets reach no port 25.
+const WORKER_PORTS: &str = "https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/";
+/// Where AWS says it restricts email sent on port 25.
+const LAMBDA_PORTS: &str =
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-resource-limits.html";
+/// Where Microsoft says Azure's platform services reach no port 25.
+const AZURE_PORTS: &str = "https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-network/troubleshoot-outbound-smtp-connectivity";
+/// Where Vercel says its functions reach no port 25.
+const VERCEL_PORTS: &str = "https://vercel.com/kb/guide/serverless-functions-and-smtp";
+
+/// What is known of a Worker's `startTls()`: Cloudflare's page
+/// <https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/>
+/// does not say, and workerd's source shows only the open runtime.
+const WORKER_UPGRADE: &str = "a Worker's startTls() runs in Cloudflare's network, whose code is not public and whose documentation does not say what it does with bytes the server sent before the upgrade that the Worker did not read; workerd, its open-source runtime, hands them to the TLS handshake, which refuses them";
+
+/// What is known of `Deno.startTls()`: Deno's source alone shows it.
+const DENO_UPGRADE: &str = "Deno's public source hands bytes the server sent before Deno.startTls(), which herald did not read, to the TLS handshake, which refuses them, and herald has not verified that Deno Deploy runs that same code";
+
+/// What is known of an upgrade on Node or Bun: Node's source shows its
+/// own; Bun's page
+/// <https://bun.com/docs/runtime/nodejs-compat> marks its `node:tls`
+/// partly implemented.
+const BUN_UPGRADE: &str = "on Node the TLS socket takes over the connection's own handle, so bytes the server sent before the upgrade, which herald did not read, reach the TLS handshake, which refuses them; herald has not verified what Bun, whose node:tls its documentation marks partly implemented, does with them";
 
 /// The secret Vercel's cron sends, which herald takes as the round secret
 /// where that is unset.
@@ -177,18 +209,68 @@ impl Hosting {
         }
     }
 
-    /// What it offers a store beyond `Http`.
+    /// What it offers beyond `Http`.
     #[must_use]
     pub const fn offered(self) -> &'static [Offer] {
         match self {
-            Self::Actions => &[Offer::Sqlite, Offer::Postgres, Offer::WorkflowCache],
-            Self::Worker => &[Offer::D1, Offer::DurableObject],
-            Self::Deno => &[Offer::DenoKv],
-            Self::Vercel | Self::Netlify | Self::Lambda => &[Offer::Postgres],
-            Self::Azure | Self::Spin | Self::Server => &[Offer::Sqlite, Offer::Postgres],
+            Self::Actions => &[
+                Offer::Sqlite,
+                Offer::Postgres,
+                Offer::WorkflowCache,
+                Offer::Streams,
+            ],
+            Self::Worker => &[Offer::D1, Offer::DurableObject, Offer::Streams],
+            Self::Deno => &[Offer::DenoKv, Offer::Streams],
+            Self::Vercel | Self::Netlify | Self::Lambda => &[Offer::Postgres, Offer::Streams],
+            Self::Azure | Self::Server => &[Offer::Sqlite, Offer::Postgres, Offer::Streams],
+            Self::Spin => &[Offer::Sqlite, Offer::Postgres],
             Self::Wasi => &[],
             Self::Fastly => &[Offer::FastlyKv],
-            Self::Node => &[Offer::Sqlite, Offer::Postgres, Offer::DenoKv],
+            Self::Node => &[
+                Offer::Sqlite,
+                Offer::Postgres,
+                Offer::DenoKv,
+                Offer::Streams,
+            ],
+        }
+    }
+
+    /// Whether it sends email by SMTP, and the ports its provider says it
+    /// blocks, read 2026-11-27 (ADR-0094): Spin and Fastly document no
+    /// outbound TCP for what herald runs there, and a `wasi:http` world
+    /// imports no sockets.
+    #[must_use]
+    pub const fn smtp(self) -> Smtp {
+        match self {
+            Self::Worker => blocks(WORKER_PORTS),
+            Self::Lambda => blocks(LAMBDA_PORTS),
+            Self::Azure => blocks(AZURE_PORTS),
+            Self::Vercel => blocks(VERCEL_PORTS),
+            Self::Deno | Self::Netlify => Smtp::Undocumented,
+            Self::Actions | Self::Node | Self::Server => Smtp::Open,
+            Self::Wasi | Self::Spin | Self::Fastly => Smtp::Unoffered,
+        }
+    }
+
+    /// What is known of its upgrade of a connection to TLS in place: on a
+    /// Worker, on Deno and on Bun, the platform's own, which herald has not
+    /// verified everywhere it runs; elsewhere herald's own or Node's, which
+    /// hand what herald did not read to the TLS handshake.
+    #[must_use]
+    pub const fn upgrade(self) -> Upgrade {
+        match self {
+            Self::Worker => Upgrade::Unknown(WORKER_UPGRADE),
+            Self::Deno => Upgrade::Unknown(DENO_UPGRADE),
+            Self::Node => Upgrade::Unknown(BUN_UPGRADE),
+            Self::Actions
+            | Self::Server
+            | Self::Lambda
+            | Self::Azure
+            | Self::Vercel
+            | Self::Netlify
+            | Self::Wasi
+            | Self::Spin
+            | Self::Fastly => Upgrade::Known,
         }
     }
 
@@ -391,6 +473,8 @@ impl Hosting {
             round_secrets: self.round_secrets(),
             keyring: self.keyring(),
             steps: self.steps(),
+            smtp: self.smtp(),
+            upgrade: self.upgrade(),
         }
     }
 
@@ -418,6 +502,59 @@ mod tests {
 
     fn with(offered: &[&'static str]) -> Vec<&'static str> {
         offered.iter().copied().chain(HTTP).collect()
+    }
+
+    #[test]
+    fn a_host_sends_by_smtp_where_it_offers_streams_and_names_the_port_its_provider_blocks() {
+        let named = |kept: fn(Hosting) -> bool| -> Vec<&str> {
+            Hosting::ALL
+                .into_iter()
+                .filter(|hosting| kept(*hosting))
+                .map(Hosting::name)
+                .collect()
+        };
+        assert_eq!(
+            named(|hosting| hosting.offers(Offer::Streams) == (hosting.smtp() == Smtp::Unoffered)),
+            [] as [&str; 0]
+        );
+        assert_eq!(
+            named(|hosting| hosting.smtp() == Smtp::Unoffered),
+            ["wasi", "spin", "fastly"]
+        );
+        assert_eq!(
+            named(|hosting| matches!(
+                hosting.smtp(),
+                Smtp::Blocks { ports: [25], source } if source.starts_with("https://")
+            )),
+            ["worker", "vercel", "lambda", "azure"]
+        );
+        assert_eq!(
+            named(|hosting| hosting.smtp() == Smtp::Undocumented),
+            ["deno", "netlify"]
+        );
+        assert_eq!(Hosting::Server.layer().smtp, Smtp::Open);
+    }
+
+    #[test]
+    fn a_host_whose_platform_upgrades_in_place_unseen_says_what_is_not_known() {
+        let unknown: Vec<(&str, &str)> = Hosting::ALL
+            .into_iter()
+            .filter_map(|hosting| match hosting.layer().upgrade {
+                Upgrade::Unknown(why) => Some((hosting.name(), why)),
+                Upgrade::Known => None,
+            })
+            .collect();
+        assert_eq!(
+            unknown,
+            [
+                ("worker", WORKER_UPGRADE),
+                ("deno", DENO_UPGRADE),
+                ("node", BUN_UPGRADE)
+            ]
+        );
+        for (_, why) in unknown {
+            assert!(why.contains("TLS handshake, which refuses them"), "{why}");
+        }
     }
 
     #[test]
@@ -455,6 +592,8 @@ mod tests {
                     round_secrets: hosting.round_secrets(),
                     keyring: hosting.keyring(),
                     steps: hosting.steps(),
+                    smtp: hosting.smtp(),
+                    upgrade: hosting.upgrade(),
                 }
             );
         }

@@ -4,7 +4,8 @@ use std::sync::Arc;
 use herald_kinds::{KvAt, SqlAt};
 use herald_ports::{
     Base, Binding, Changed, Clock, DynInfer, Heard, Http, Kv, KvError, Outbound, Pair, Proxy,
-    Scrubber, Secrets, Signer, Sql, SqlError, Stamped, Statement, Verifier, Versionstamp,
+    Scrubber, Secrets, Signer, Sql, SqlError, Stamped, Statement, Streams, Unstreamed, Verifier,
+    Versionstamp,
 };
 
 /// What a platform gives herald: its ports, its variables, and the
@@ -48,6 +49,17 @@ pub trait Host: Sync {
 
     /// What verifies.
     fn verifier(&self) -> &Self::Verifier;
+
+    /// What opens outbound TCP connections within `outbound`'s bounds,
+    /// trusting its roots, where it offers them (ADR-0094); a host that
+    /// offers none refuses each.
+    ///
+    /// # Errors
+    ///
+    /// Where this host cannot trust `outbound`'s roots, saying why.
+    fn streams(&self, _outbound: &Outbound) -> Result<Box<dyn Streams + Send>, String> {
+        Ok(Box::new(Unstreamed))
+    }
 
     /// The database at `at`.
     ///

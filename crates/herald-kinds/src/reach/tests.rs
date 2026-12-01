@@ -211,6 +211,7 @@ fn a_reached_destination_is_its_kind_equal_only_to_the_same_and_keeps_every_defa
     assert_eq!(format!("{reached:?}"), "Plain(\"https://plain.example\")");
     assert_eq!(reached.base(), Base::At("https://plain.example"));
     assert_eq!(reached.profile(), PROFILE);
+    assert_eq!(reached.streams_to(), None);
     let announcement = sample::announcement();
     assert_eq!(reached.follows(), None);
     assert_eq!(reached.published(&announcement), None);
@@ -235,6 +236,7 @@ fn a_reached_destination_is_its_kind_equal_only_to_the_same_and_keeps_every_defa
             &Silent,
             &delivery,
             Probing {
+                streams: &herald_ports::Unstreamed,
                 signer: &herald_testing::FakeSigner,
                 recorded: Recorded::Kept,
                 now: Timestamp::UNIX_EPOCH,
@@ -316,6 +318,7 @@ fn a_reached_destination_sends_and_keeps_house_through_the_ports_it_is_handed() 
     let reached = Reached::new(Plain("https://plain.example"));
     let announcement = sample::announcement();
     let signing = Signing {
+        streams: &herald_ports::Unstreamed,
         signer: &Unsigned,
         now: Timestamp::UNIX_EPOCH,
     };

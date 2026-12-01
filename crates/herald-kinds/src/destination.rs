@@ -3,7 +3,7 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use herald_core::{ActLine, Answering, Delivery, Profile, SecretRef, Symbols, WaitOptions, Waits};
-use herald_ports::{Boxed, DynSecrets, Secret, SecretError};
+use herald_ports::{Boxed, Dial, DynSecrets, Secret, SecretError};
 
 use crate::setup::Setup;
 use crate::{Feeding, Interacted, Itself, Peered, Placed, Pushing, Reached};
@@ -155,6 +155,13 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
     /// (ADR-0016).
     fn session_domains(&self) -> Vec<&str> {
         vec![]
+    }
+
+    /// The host and port it connects to and how each connection opens,
+    /// where it sends over a connection of its own and so needs its host to
+    /// offer `Streams` (ADR-0094).
+    fn streams_to(&self) -> Option<Dial<'_>> {
+        None
     }
 
     /// What a route placed as `placed` can do through it, as it is reached

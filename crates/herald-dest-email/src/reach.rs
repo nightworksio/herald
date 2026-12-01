@@ -2,7 +2,7 @@ use std::future::ready;
 
 use herald_core::{Announcement, Chore, Declined, Delivery, Entry, Profile, Sent, State, Step};
 use herald_kinds::{Audience, Probe, Probing, Reach, Signing, UnreadPosts};
-use herald_ports::{Base, Boxed, DynHttp, DynMarkers, HttpError, Response};
+use herald_ports::{Base, Boxed, Dial, DynHttp, DynMarkers, HttpError, Response};
 
 use crate::email::{EMAIL, Email, UNCHECKED};
 
@@ -27,6 +27,10 @@ impl Reach for Email {
 
     fn base(&self) -> Base<'_> {
         Self::base(self)
+    }
+
+    fn streams_to(&self) -> Option<Dial<'_>> {
+        self.carrier().streams_to()
     }
 
     fn send<'a>(
@@ -85,6 +89,6 @@ impl Reach for Email {
         _: &'a Delivery,
         probing: Probing<'a>,
     ) -> Boxed<'a, Vec<Probe>> {
-        Box::pin(Email::probe(self, http, probing.signer, probing.now))
+        Box::pin(Email::probe(self, http, probing))
     }
 }

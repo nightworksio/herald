@@ -5,7 +5,7 @@
 use herald_core::{Announcement, Delivery, Entry, Sent, Step, Text};
 use herald_dest_email::{Addressing, Carrier, Email, Mailbox, Recipients};
 use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
-use herald_ports::{Request, Response};
+use herald_ports::{Dial, Opening, Request, Response};
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
 use jiff::Timestamp;
 use serde_json::Value;
@@ -120,6 +120,7 @@ pub fn sent(email: &Email, http: &ScriptedHttp, step: &Step) -> Sent {
         email,
         http,
         Signing {
+            streams: &herald_ports::Unstreamed,
             signer: &FakeSigner,
             now: now(),
         },
@@ -137,6 +138,7 @@ pub fn probed(email: &Email, answers: Vec<Response>) -> (Vec<Probe>, Vec<Request
         &http,
         &Delivery::default(),
         Probing {
+            streams: &herald_ports::Unstreamed,
             signer: &FakeSigner,
             recorded: Recorded::Kept,
             now: now(),
@@ -167,4 +169,12 @@ pub fn field(form: &str, name: &str) -> Option<String> {
                 .unwrap_or_default()
         })
     })
+}
+
+pub(crate) const fn dial(host: &str, port: u16, opening: Opening) -> Dial<'_> {
+    Dial {
+        host,
+        port,
+        opening,
+    }
 }

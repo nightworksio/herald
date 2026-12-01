@@ -8,8 +8,8 @@ use herald_compose::{Composed, Host, Hosting, KvAt, SqlAt, UNOFFERED, Unoffered}
 use herald_config::{Config, Uses};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
-use herald_native::{NativePostgres, NativeSql, NativeSqlite, Timeouts};
-use herald_ports::{Base, Outbound};
+use herald_native::{NativePostgres, NativeSql, NativeSqlite, NativeStreams, Timeouts};
+use herald_ports::{Base, Outbound, Streams};
 
 use super::{Connect, Connection};
 
@@ -55,6 +55,10 @@ impl Host for Native<'_> {
 
     fn connect(&self, base: Base<'_>, outbound: &Outbound) -> Result<Connection, String> {
         self.connect.reach_within(base, outbound)
+    }
+
+    fn streams(&self, outbound: &Outbound) -> Result<Box<dyn Streams + Send>, String> {
+        Ok(Box::new(NativeStreams::new(outbound)?))
     }
 
     fn var(&self, name: &str) -> Option<&str> {

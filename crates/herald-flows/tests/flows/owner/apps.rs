@@ -83,6 +83,7 @@ fn round_signed<G: Signer>(
 ) -> Vec<(Option<String>, Sweep)> {
     let clock = FakeClock::at(at);
     let ports = herald_flows::Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store,
         clock: &clock,
@@ -239,6 +240,7 @@ fn doctor_online_mints_the_app_s_token_before_it_lists_the_owner() {
         let found = pollster::block_on(herald_flows::online(
             &connected(&config, &script),
             (&FakeSigner, NOON),
+            &herald_ports::Unstreamed,
         ));
         (found, script)
     };

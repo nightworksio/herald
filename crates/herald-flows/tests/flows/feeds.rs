@@ -86,6 +86,7 @@ impl World {
 
     fn within(&self, event: &Event, within: Within<'_>) -> Outcome {
         let ports = Ports {
+            streams: &herald_ports::Unstreamed,
             recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),
@@ -106,6 +107,7 @@ impl World {
 
     fn announced(&self, event: &Event) -> Outcome {
         let ports = Ports {
+            streams: &herald_ports::Unstreamed,
             recorded: None,
             store: &self.store,
             clock: &FakeClock::at(NOON),

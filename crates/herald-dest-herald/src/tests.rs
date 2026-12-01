@@ -145,6 +145,7 @@ fn a_reached_feed_is_published_to_by_the_flows_and_sent_nothing() {
     let http = ScriptedHttp::new(Vec::new());
     let signer = FakeSigner;
     let signing = herald_kinds::Signing {
+        streams: &herald_ports::Unstreamed,
         signer: &signer,
         now: jiff::Timestamp::UNIX_EPOCH,
     };

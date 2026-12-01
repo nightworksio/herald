@@ -188,6 +188,7 @@ impl World {
         stop: impl Future<Output = ()>,
     ) {
         let ports = Ports {
+            streams: &herald_ports::Unstreamed,
             recorded: None,
             store: &self.store,
             clock: &self.clock,

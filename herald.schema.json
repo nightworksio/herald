@@ -3247,7 +3247,7 @@
           ]
         },
         {
-          "description": "Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microsoft Graph, Postmark or Resend.",
+          "description": "Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microsoft Graph, Postmark, Resend or an SMTP server.",
           "type": "object",
           "properties": {
             "access_key_id": {
@@ -3258,20 +3258,24 @@
               "description": "The secret holding the API key: on Mailgun a domain sending key or\nthe account's, on Resend a key with sending access or full access.",
               "$ref": "#/$defs/SecretRef"
             },
+            "auth": {
+              "description": "How herald signs in to the SMTP server: `plain` where unset,\n`login`, or `xoauth2`.",
+              "$ref": "#/$defs/SmtpAuth"
+            },
             "blind_copies": {
               "description": "What Gmail and Microsoft Graph, which read a message's recipients\nfrom its fields alone, do with a route's `bcc`: `refuse` where\nunset, `separate`, or `header`, which relies on the provider to\nremove the field and shows every recipient the blind copies where\nit does not.",
               "$ref": "#/$defs/BlindCopies"
             },
             "client_id": {
-              "description": "The OAuth client's id: on Gmail the client a refresh token was\ngranted to, on Microsoft Graph the app registration's.",
+              "description": "The OAuth client's id: on Gmail, and by SMTP with Google, the client\na refresh token was granted to; on Microsoft Graph, and by SMTP with\nMicrosoft, the app registration's.",
               "type": "string"
             },
             "client_secret": {
-              "description": "The secret holding the OAuth client's secret: on Gmail where the\nclient has one, on Microsoft Graph the app registration's.",
+              "description": "The secret holding the OAuth client's secret: on Gmail, and by SMTP\nwith Google, where the client has one; on Microsoft Graph, and by\nSMTP with Microsoft, the app registration's.",
               "$ref": "#/$defs/SecretRef"
             },
             "cloud": {
-              "description": "The Microsoft cloud the app is registered in: `public` where unset,\n`gcc-high`, `dod` or `china`.",
+              "description": "The Microsoft cloud the app is registered in, on Microsoft Graph or\nby SMTP with Microsoft: `public` where unset, `gcc-high`, `dod` or\n`china`.",
               "$ref": "#/$defs/GraphCloud"
             },
             "configuration_set": {
@@ -3298,6 +3302,14 @@
               "description": "Who each message is from, written `local@domain` or\n`Name <local@domain>`; its domain names each message's id.",
               "$ref": "#/$defs/Mailbox"
             },
+            "hello": {
+              "description": "The name herald greets the SMTP server with in `EHLO`: the domain of\n`from` where unset.",
+              "type": "string"
+            },
+            "host": {
+              "description": "The SMTP server's host name, or its address.",
+              "type": "string"
+            },
             "kind": {
               "type": "string",
               "const": "email"
@@ -3312,12 +3324,27 @@
               "description": "The Postmark message stream each message is sent through, by its\nid; the server's default transactional stream where unset.",
               "type": "string"
             },
+            "oauth": {
+              "description": "Where the token herald signs in to the SMTP server with by\n`xoauth2` comes from: `microsoft` or `google`.",
+              "$ref": "#/$defs/SmtpOauth"
+            },
+            "password": {
+              "description": "The secret holding the password herald signs in to the SMTP server\nwith, by `plain` or `login`.",
+              "$ref": "#/$defs/SecretRef"
+            },
+            "port": {
+              "description": "The SMTP server's port: 465 where `tls` is `implicit`, 587 where it\nis `starttls`, and 25 where it is `none`, where unset.",
+              "type": "integer",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0
+            },
             "private_key": {
               "description": "The secret holding the service account's private key, the PEM its\nkey file's `private_key` holds.",
               "$ref": "#/$defs/SecretRef"
             },
             "refresh_token": {
-              "description": "The secret holding a refresh token the sending Gmail user granted\nthe client, with the `gmail.send` scope.",
+              "description": "The secret holding a refresh token the sending Google user granted\nthe client: with the `gmail.send` scope on Gmail, with\n`https://mail.google.com/` by SMTP.",
               "$ref": "#/$defs/SecretRef"
             },
             "region": {
@@ -3338,6 +3365,10 @@
               "description": "Whether Mailgun sends each message over TLS alone, not delivering\nit where the recipient's server offers none, by `o:require-tls`;\nfalse where unset, sending no such option.",
               "type": "boolean"
             },
+            "resource": {
+              "description": "The resource a Microsoft app's token for SMTP is for, an https URL\nof a host alone: `https://outlook.office365.com` where unset, in\nMicrosoft's public cloud; given for any other cloud, whose resource\nMicrosoft's page on SMTP sign-in does not name.",
+              "type": "string"
+            },
             "secret_access_key": {
               "description": "The secret holding the secret access key; `AWS_SECRET_ACCESS_KEY`\nwhere unset.",
               "$ref": "#/$defs/SecretRef"
@@ -3347,7 +3378,7 @@
               "$ref": "#/$defs/SecretRef"
             },
             "service_account": {
-              "description": "The address of a Google Workspace service account that acts for\nthe sending user by domain-wide delegation, in place of a refresh\ntoken.",
+              "description": "The address of a Google Workspace service account that acts for\nthe sending user by domain-wide delegation, in place of a refresh\ntoken, on Gmail or by SMTP with Google.",
               "type": "string"
             },
             "session_token": {
@@ -3359,15 +3390,23 @@
               "$ref": "#/$defs/Symbols"
             },
             "tenant": {
-              "description": "The Microsoft Entra tenant the app signs in under: its id or a\ndomain of it.",
+              "description": "The Microsoft Entra tenant the app signs in under, on Microsoft\nGraph or by SMTP with Microsoft: its id or a domain of it.",
               "type": "string"
             },
+            "tls": {
+              "description": "How a session with the SMTP server is secured: `implicit` where\nunset, TLS from the first byte, the one to use on a Worker, Deno\nDeploy and Bun; `starttls`, upgraded in place, which a server that\ndoes not offer it, or that sends more before TLS begins, is refused\nfor; or `none`, to a loopback host alone.",
+              "$ref": "#/$defs/SmtpTls"
+            },
             "transport": {
-              "description": "How each message leaves: `ses`, Amazon SES's API, `mailgun`,\nMailgun's, `gmail`, Gmail's, `graph`, Microsoft Graph's,\n`postmark`, Postmark's, or `resend`, Resend's.",
+              "description": "How each message leaves: `ses`, Amazon SES's API, `mailgun`,\nMailgun's, `gmail`, Gmail's, `graph`, Microsoft Graph's,\n`postmark`, Postmark's, `resend`, Resend's, or `smtp`, an SMTP\nserver.",
               "$ref": "#/$defs/EmailTransport"
             },
             "user": {
               "description": "The mailbox each message is sent from: on Gmail the user a service\naccount acts for, on Microsoft Graph the user whose mailbox sends;\nthe address of `from` where unset.",
+              "type": "string"
+            },
+            "username": {
+              "description": "The user name herald signs in to the SMTP server as; with `xoauth2`\nthe mailbox the token sends from, the address of `from` where unset.",
               "type": "string"
             },
             "utf8_addresses": {
@@ -4114,6 +4153,11 @@
           "description": "Resend, by `POST /emails`, each request carrying its API key; Resend\nwrites each message from its parts.",
           "type": "string",
           "const": "resend"
+        },
+        {
+          "description": "An SMTP server, in a session over TLS that signs in before it sends.",
+          "type": "string",
+          "const": "smtp"
         }
       ]
     },
@@ -8177,6 +8221,61 @@
           "description": "herald holds a Socket Mode connection, opened with the app-level\ntoken, and takes each one from it: served by `herald server` and by a\nCloudflare Worker's Durable Object, with no public endpoint.",
           "type": "string",
           "const": "socket"
+        }
+      ]
+    },
+    "SmtpAuth": {
+      "description": "How herald signs in to an SMTP server (RFC 4954).",
+      "oneOf": [
+        {
+          "description": "`AUTH PLAIN` with `username` and `password`.",
+          "type": "string",
+          "const": "plain"
+        },
+        {
+          "description": "`AUTH LOGIN` with `username` and `password`.",
+          "type": "string",
+          "const": "login"
+        },
+        {
+          "description": "`AUTH XOAUTH2` with a token `oauth` names the sign-in of.",
+          "type": "string",
+          "const": "xoauth2"
+        }
+      ]
+    },
+    "SmtpOauth": {
+      "description": "Where the token herald signs in to an SMTP server with by XOAUTH2 comes\nfrom.",
+      "oneOf": [
+        {
+          "description": "A Microsoft app's client credentials, as `tenant`, `client_id`,\n`client_secret` and `cloud` name them, for Exchange Online.",
+          "type": "string",
+          "const": "microsoft"
+        },
+        {
+          "description": "Google, with a refresh token or a Workspace service account, as on\nGmail.",
+          "type": "string",
+          "const": "google"
+        }
+      ]
+    },
+    "SmtpTls": {
+      "description": "How a session with an SMTP server is secured.",
+      "oneOf": [
+        {
+          "description": "TLS from the connection's first byte, on port 465 where `port` is\nunset (RFC 8314): the one to use on a Worker, Deno Deploy and Bun,\nwhere what the platform does with bytes sent before an upgrade in\nplace is not verified.",
+          "type": "string",
+          "const": "implicit"
+        },
+        {
+          "description": "Plain at first and upgraded by STARTTLS, on port 587 where `port`\nis unset; a server that does not offer STARTTLS is refused, so\nnothing is ever sent in the clear (RFC 3207).",
+          "type": "string",
+          "const": "starttls"
+        },
+        {
+          "description": "Plain to the end, to a loopback host alone, such as a local test\nserver, on port 25 where `port` is unset.",
+          "type": "string",
+          "const": "none"
         }
       ]
     },

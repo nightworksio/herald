@@ -46,6 +46,7 @@ fn a_bot_that_cannot_see_its_route_s_channel_is_told_so() {
         &http,
         &Delivery::default(),
         Probing {
+            streams: &herald_ports::Unstreamed,
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
@@ -75,6 +76,7 @@ fn a_webhook_is_asked_for_itself_and_nothing_else() {
         &http,
         &Delivery::default(),
         Probing {
+            streams: &herald_ports::Unstreamed,
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
@@ -106,6 +108,7 @@ fn a_refused_bot_is_not_asked_for_its_channel_nor_one_with_none() {
         &refused,
         &Delivery::default(),
         Probing {
+            streams: &herald_ports::Unstreamed,
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,
@@ -123,6 +126,7 @@ fn a_refused_bot_is_not_asked_for_its_channel_nor_one_with_none() {
         &taken,
         &Delivery::default(),
         Probing {
+            streams: &herald_ports::Unstreamed,
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,

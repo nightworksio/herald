@@ -66,6 +66,49 @@ pub enum Grant {
     },
 }
 
+impl Grant {
+    /// The sign-in it makes at `now` for a token to `scope`, signed through
+    /// `signer` where it is a service account's.
+    pub(crate) async fn signing_in(
+        &self,
+        scope: &str,
+        signer: &dyn DynSigner,
+        now: Timestamp,
+    ) -> Result<Request, String> {
+        match self {
+            Self::Refresh {
+                client_id,
+                client_secret,
+                refresh_token,
+            } => Ok(google::refreshing(
+                client_id,
+                client_secret.as_ref(),
+                refresh_token,
+            )),
+            Self::Delegated {
+                service_account,
+                user,
+                private_key,
+            } => {
+                let input = Assertion {
+                    issuer: service_account,
+                    subject: user,
+                    scope,
+                    issued: now,
+                }
+                .signing_input();
+                let signature = signer
+                    .sign_boxed(Algorithm::RsaSha256, private_key, input.as_bytes())
+                    .await
+                    .map_err(|error| {
+                        format!("the service account's key could not sign: {error}")
+                    })?;
+                Ok(google::asserting(&input, &signature))
+            }
+        }
+    }
+}
+
 /// Gmail, sending as one user with the token its grant gives, held in
 /// memory alone.
 #[derive(Debug, Clone)]
@@ -104,37 +147,7 @@ impl Gmail {
     /// The sign-in its grant makes at `now`, signed through `signer` where
     /// it is a service account's.
     async fn signing_in(&self, signer: &dyn DynSigner, now: Timestamp) -> Result<Request, String> {
-        match &self.grant {
-            Grant::Refresh {
-                client_id,
-                client_secret,
-                refresh_token,
-            } => Ok(google::refreshing(
-                client_id,
-                client_secret.as_ref(),
-                refresh_token,
-            )),
-            Grant::Delegated {
-                service_account,
-                user,
-                private_key,
-            } => {
-                let input = Assertion {
-                    issuer: service_account,
-                    subject: user,
-                    scope: SEND_SCOPE,
-                    issued: now,
-                }
-                .signing_input();
-                let signature = signer
-                    .sign_boxed(Algorithm::RsaSha256, private_key, input.as_bytes())
-                    .await
-                    .map_err(|error| {
-                        format!("the service account's key could not sign: {error}")
-                    })?;
-                Ok(google::asserting(&input, &signature))
-            }
-        }
+        self.grant.signing_in(SEND_SCOPE, signer, now).await
     }
 
     /// The request sending `written` with `token`.

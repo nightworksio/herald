@@ -134,6 +134,7 @@ issuer = "{ISSUER}"
             config: &config,
             connected: &connected,
             ports: &Ports {
+                streams: &herald_ports::Unstreamed,
                 recorded: None,
                 store: &store,
                 clock: &clock,

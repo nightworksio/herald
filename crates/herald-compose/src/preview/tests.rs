@@ -1,6 +1,9 @@
 use herald_core::{Kind, Step};
-use herald_flows::{Against, Previewed, Proof, Publisher, Sampling, Served, Wire, preview_samples};
-use herald_ports::{Method, Request, SecretText};
+use herald_flows::{
+    Against, Conversation, Previewed, Proof, Publisher, Sampling, Served, Stepped, Wire,
+    preview_samples,
+};
+use herald_ports::{Method, Opening, Request, SecretText};
 use serde_json::json;
 
 use super::{as_json, head, printed_wire, rendered, request_json, unrendered, wire_of};
@@ -99,8 +102,51 @@ fn the_wire_names_each_step_its_requests_a_served_document_or_why_it_sends_none(
         panic!("a post sends its requests")
     };
     same!(
-        printed_wire(&shown, &Wire::Sent(vec![(steps[0].0.clone(), Vec::new())])),
+        printed_wire(
+            &shown,
+            &Wire::Sent(vec![stepped(steps[0].step.clone(), Vec::new())])
+        ),
         ["release to slack:", "  post: no request"]
+    );
+    let talked = Conversation {
+        to: "smtp.example.org:587".to_owned(),
+        opening: Opening::StartTls,
+        lines: vec![
+            "EHLO example.org".to_owned(),
+            "AUTH PLAIN «secret:SMTP_PASSWORD»".to_owned(),
+        ],
+    };
+    same!(
+        printed_wire(
+            &shown,
+            &Wire::Sent(vec![stepped(Step::Post, vec![talked.clone()])])
+        ),
+        [
+            "release to slack:",
+            "  post:",
+            "    connect to smtp.example.org:587 to be upgraded to TLS:",
+            "      EHLO example.org",
+            "      AUTH PLAIN «secret:SMTP_PASSWORD»"
+        ]
+    );
+    for (opening, shown) in [
+        (Opening::Tls, "connect to smtp.example.org:587 with TLS:"),
+        (Opening::Plain, "connect to smtp.example.org:587 plain:"),
+    ] {
+        let other = Conversation {
+            opening,
+            ..talked.clone()
+        };
+        same!(super::connected(&other), shown);
+    }
+    let held = super::text_json(None, &Wire::Sent(vec![stepped(Step::Post, vec![talked])]));
+    same!(
+        held["steps"][0]["sessions"],
+        json!([{
+            "to": "smtp.example.org:587",
+            "opened": "connect to smtp.example.org:587 to be upgraded to TLS:",
+            "lines": ["EHLO example.org", "AUTH PLAIN «secret:SMTP_PASSWORD»"]
+        }])
     );
     same!(
         printed_wire(&shown, &Wire::Unsent("a reason")),
@@ -253,8 +299,19 @@ fn json_holds_a_served_document_by_its_publisher_or_why_nothing_is_sent() {
         (&unsent["unsent"], &unsent["served"]),
         (&json!("a reason"), &json!(null))
     );
-    let step = super::text_json(None, &Wire::Sent(vec![(Step::Post, Vec::new())]));
-    same!(step["steps"], json!([{ "step": "post", "requests": [] }]));
+    let step = super::text_json(None, &Wire::Sent(vec![stepped(Step::Post, Vec::new())]));
+    same!(
+        step["steps"],
+        json!([{ "step": "post", "requests": [], "sessions": [] }])
+    );
+}
+
+fn stepped(step: Step, conversations: Vec<Conversation>) -> Stepped {
+    Stepped {
+        step,
+        requests: Vec::new(),
+        conversations,
+    }
 }
 
 #[test]

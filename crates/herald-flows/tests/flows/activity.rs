@@ -35,6 +35,7 @@ fn polled(
     let script = script();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         store,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,
@@ -137,6 +138,7 @@ fn a_private_event_is_kept_as_private() {
         .connect(|_| Ok::<_, ()>(Script::default()))
         .unwrap();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         store: &store,
         clock: &FakeClock::at(NOON),
         signer: &FakeSigner,

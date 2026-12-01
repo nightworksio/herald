@@ -188,6 +188,7 @@ fn announced_from(
         pollster::block_on(prepare(config, &secrets, &FakeSigner, Uses::Serves)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store,
         clock: &FakeClock::at(NOON),

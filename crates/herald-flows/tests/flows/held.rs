@@ -32,6 +32,7 @@ fn round(config: &Config, store: &Failing, script: &Script, at: Timestamp) -> Ve
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(at);
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store,
         clock: &clock,
@@ -444,6 +445,7 @@ fn housekeeping_announces_a_held_tag_that_fell_due() {
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &clock,
@@ -464,6 +466,7 @@ fn housekeeping_announces_a_held_tag_that_fell_due() {
         ..healthy()
     };
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &unreadable,
         clock: &clock,
@@ -506,6 +509,7 @@ fn one_tag_a_ci_run_names_is_held_where_its_source_holds_tags_and_announced_othe
         let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
         let clock = FakeClock::at(NOON);
         let ports = Ports {
+            streams: &herald_ports::Unstreamed,
             recorded: None,
             store,
             clock: &clock,
@@ -568,6 +572,7 @@ fn an_event_naming_no_signal_is_never_held() {
     let clock = FakeClock::at(NOON);
     let store = healthy();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &clock,

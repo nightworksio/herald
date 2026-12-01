@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use futures_util::future::join_all;
 use herald_core::{Announcement, Facts, Key, Planned, Sent, State, Step, WITHDRAWN};
 use herald_kinds::Signing;
-use herald_ports::{Clock, Http, Inboxes, Signer, Store, Subscriptions};
+use herald_ports::{Clock, Fenced, Http, Inboxes, Signer, Store, Subscriptions};
 
 use super::{Progress, Run, Stop, Unlanded, landed, stored};
 
@@ -34,10 +34,12 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Run<'_, S, C, G, H> {
         }
         let delivery = &self.route.config.route.delivery;
         let entry = &progress.entry;
+        let streams = Fenced::new(self.ports.streams, self.route.reached.streams_to());
         let sent = join_all(steps.iter().map(|step| {
             let signing = Signing {
                 signer: self.ports.signer,
                 now,
+                streams: &streams,
             };
             self.route
                 .reached

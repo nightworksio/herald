@@ -4,8 +4,8 @@
 
 use herald_config::Config;
 use herald_core::Announcement;
-use herald_flows::{Against, Previewed, Publisher, Served, Wire, enveloped, wired};
-use herald_ports::Request;
+use herald_flows::{Against, Conversation, Previewed, Publisher, Served, Wire, enveloped, wired};
+use herald_ports::{Opening, Request};
 use serde_json::{Map, Value, json};
 
 /// What a route that publishes each event as an envelope shows as text.
@@ -99,6 +99,16 @@ fn served_as(served: &Served) -> String {
     }
 }
 
+/// How a conversation's connection opens, as preview shows it.
+fn connected(conversation: &Conversation) -> String {
+    let secured = match conversation.opening {
+        Opening::Tls => "with TLS",
+        Opening::StartTls => "to be upgraded to TLS",
+        Opening::Plain => "plain",
+    };
+    format!("connect to {} {secured}:", conversation.to)
+}
+
 /// The lines of `shown` as the requests `wire` holds, each step named and
 /// each request as it is sent, its secrets by name; or of the document it
 /// serves; or of why it shows none.
@@ -117,20 +127,29 @@ fn printed_wire(shown: &Previewed, wire: &Wire) -> Vec<String> {
         Wire::Sent(steps) => steps,
     };
     let mut lines = vec![format!("{}:", head(shown))];
-    for (step, requests) in steps {
-        let named = crate::told::steps(std::slice::from_ref(step));
-        if requests.is_empty() {
+    for stepped in steps {
+        let named = crate::told::steps(std::slice::from_ref(&stepped.step));
+        if stepped.requests.is_empty() && stepped.conversations.is_empty() {
             lines.push(format!("  {named}: no request"));
             continue;
         }
         lines.push(format!("  {named}:"));
-        for request in requests {
+        for request in &stepped.requests {
             lines.extend(
                 request
                     .with_body()
                     .to_string()
                     .lines()
                     .map(|line| format!("    {line}")),
+            );
+        }
+        for conversation in &stepped.conversations {
+            lines.push(format!("    {}", connected(conversation)));
+            lines.extend(
+                conversation
+                    .lines
+                    .iter()
+                    .map(|line| format!("      {line}")),
             );
         }
     }
@@ -179,10 +198,15 @@ fn text_json(announcement: Option<&Announcement>, wire: &Wire) -> Map<String, Va
         Wire::Sent(steps) => (
             steps
                 .iter()
-                .map(|(step, requests)| {
+                .map(|stepped| {
                     json!({
-                        "step": step,
-                        "requests": requests.iter().map(request_json).collect::<Vec<_>>(),
+                        "step": stepped.step,
+                        "requests": stepped.requests.iter().map(request_json).collect::<Vec<_>>(),
+                        "sessions": stepped.conversations.iter().map(|conversation| json!({
+                            "to": conversation.to,
+                            "opened": connected(conversation),
+                            "lines": conversation.lines,
+                        })).collect::<Vec<_>>(),
                     })
                 })
                 .collect::<Vec<_>>(),

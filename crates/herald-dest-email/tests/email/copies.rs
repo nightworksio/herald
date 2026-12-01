@@ -251,6 +251,7 @@ fn a_step_failing_at_its_first_message_is_answered_as_one_message_is() {
         &email,
         &silent,
         herald_kinds::Signing {
+            streams: &herald_ports::Unstreamed,
             signer: &herald_testing::FakeSigner,
             now: crate::common::now(),
         },

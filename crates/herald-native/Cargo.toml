@@ -19,7 +19,8 @@ ring.workspace = true
 reqwest.workspace = true
 rusqlite.workspace = true
 rustls.workspace = true
-tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
+tokio-rustls.workspace = true
 tokio-postgres.workspace = true
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "__rustls-tls"] }
 tokio-postgres-rustls.workspace = true
@@ -32,6 +33,7 @@ herald-dest-discord.workspace = true
 herald-records.workspace = true
 herald-testing.workspace = true
 pollster.workspace = true
+rcgen.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "test-util", "time"] }

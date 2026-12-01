@@ -34,6 +34,7 @@ fn a_route_this_run_does_not_reach_is_withheld_the_section_with_no_request() {
         FakeClock::at(jiff::Timestamp::UNIX_EPOCH),
     );
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &clock,

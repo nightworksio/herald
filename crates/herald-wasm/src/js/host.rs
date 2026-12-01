@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use herald_compose::{Host, KvAt, Reaching, SqlAt, plain, unbound};
-use herald_ports::{Base, Binding, DynInfer, Outbound};
+use herald_ports::{Base, Binding, DynInfer, Outbound, Streams, Unstreamed};
 use jiff::SignedDuration;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
@@ -10,6 +10,7 @@ use wasm_bindgen::{JsCast as _, JsValue};
 use super::bindings::HostObject;
 use super::crypto::{WebSigner, WebVerifier};
 use super::ports::{JsAi, JsClock, JsHttp, JsKv, JsSecrets, JsSql};
+use super::streams::JsStreams;
 use super::{entries, error_message, object, settled};
 use crate::numbers::millis;
 
@@ -97,6 +98,17 @@ impl Host for JsHost {
             timeout: crate::numbers::millis(outbound.total).unwrap_or(f64::MAX),
             body: outbound.body,
         })
+    }
+
+    fn streams(&self, outbound: &Outbound) -> Result<Box<dyn Streams + Send>, String> {
+        let opener = self.host.streams();
+        if opener.is_undefined() || opener.is_null() {
+            return Ok(Box::new(Unstreamed));
+        }
+        Ok(Box::new(JsStreams {
+            opener: SendWrapper::new(opener.unchecked_into()),
+            timeout: millis(outbound.total).unwrap_or(f64::MAX),
+        }))
     }
 
     fn var(&self, name: &str) -> Option<&str> {

@@ -37,6 +37,7 @@ fn probed(route: RouteOptions, http: &Replay) -> Vec<Probe> {
         http,
         &Delivery::default(),
         Probing {
+            streams: &herald_ports::Unstreamed,
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,

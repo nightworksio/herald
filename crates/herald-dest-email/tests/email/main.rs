@@ -37,3 +37,9 @@ mod read;
 mod ses;
 #[cfg(test)]
 mod signed_in;
+#[cfg(test)]
+mod smtp;
+#[cfg(test)]
+mod smtp_config;
+#[cfg(test)]
+mod smtp_paths;

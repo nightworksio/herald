@@ -794,42 +794,50 @@ Microsoft Teams, by Workflows webhook or as a bot.
 
 ### `destinations.<name>` of kind `email`
 
-Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microsoft Graph, Postmark or Resend.
+Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microsoft Graph, Postmark, Resend or an SMTP server.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `destinations.<name>` | table | Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microsoft Graph, Postmark or Resend. |
+| `destinations.<name>` | table | Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microsoft Graph, Postmark, Resend or an SMTP server. |
 | `destinations.<name>.access_key_id` | table | The secret holding the access key's id; `AWS_ACCESS_KEY_ID` where unset. |
 | `destinations.<name>.access_key_id.secret` | string | The secret's name. |
 | `destinations.<name>.api_key` | table | The secret holding the API key: on Mailgun a domain sending key or the account's, on Resend a key with sending access or full access. |
 | `destinations.<name>.api_key.secret` | string | The secret's name. |
+| `destinations.<name>.auth` | [SmtpAuth](#smtpauth) | How herald signs in to the SMTP server: `plain` where unset, `login`, or `xoauth2`. |
 | `destinations.<name>.blind_copies` | [BlindCopies](#blindcopies) | What Gmail and Microsoft Graph, which read a message's recipients from its fields alone, do with a route's `bcc`: `refuse` where unset, `separate`, or `header`, which relies on the provider to remove the field and shows every recipient the blind copies where it does not. |
-| `destinations.<name>.client_id` | string | The OAuth client's id: on Gmail the client a refresh token was granted to, on Microsoft Graph the app registration's. |
-| `destinations.<name>.client_secret` | table | The secret holding the OAuth client's secret: on Gmail where the client has one, on Microsoft Graph the app registration's. |
+| `destinations.<name>.client_id` | string | The OAuth client's id: on Gmail, and by SMTP with Google, the client a refresh token was granted to; on Microsoft Graph, and by SMTP with Microsoft, the app registration's. |
+| `destinations.<name>.client_secret` | table | The secret holding the OAuth client's secret: on Gmail, and by SMTP with Google, where the client has one; on Microsoft Graph, and by SMTP with Microsoft, the app registration's. |
 | `destinations.<name>.client_secret.secret` | string | The secret's name. |
-| `destinations.<name>.cloud` | [GraphCloud](#graphcloud) | The Microsoft cloud the app is registered in: `public` where unset, `gcc-high`, `dod` or `china`. |
+| `destinations.<name>.cloud` | [GraphCloud](#graphcloud) | The Microsoft cloud the app is registered in, on Microsoft Graph or by SMTP with Microsoft: `public` where unset, `gcc-high`, `dod` or `china`. |
 | `destinations.<name>.configuration_set` | string | The Amazon SES configuration set each message is sent with, where it names one. |
 | `destinations.<name>.domain` | string | The Mailgun domain each message is sent as, such as `mg.example.org`. |
 | `destinations.<name>.dual_stack` | boolean | Whether Amazon SES is reached at its region's endpoint on IPv4 and IPv6, under `api.aws`; false where unset. |
 | `destinations.<name>.endpoint` | string | The base URL its provider is reached at, an https URL of a host alone: on Amazon SES in place of its region's own endpoint, such as a VPC endpoint's; on Postmark in place of `https://api.postmarkapp.com`, on Resend in place of `https://api.resend.com`, such as a proxy's. |
 | `destinations.<name>.fips` | boolean | Whether Amazon SES is reached at its region's FIPS endpoint, `email-fips.<region>`, where AWS gives the region one; false where unset. |
 | `destinations.<name>.from` | [Mailbox](#mailbox) | Who each message is from, written `local@domain` or `Name <local@domain>`; its domain names each message's id. |
+| `destinations.<name>.hello` | string | The name herald greets the SMTP server with in `EHLO`: the domain of `from` where unset. |
+| `destinations.<name>.host` | string | The SMTP server's host name, or its address. |
 | `destinations.<name>.kind` | string |  |
 | `destinations.<name>.max_bytes` | integer | The most bytes a message holds, 262144 where unset: an announcement whose message would be longer is cut into more messages, or refused. |
 | `destinations.<name>.message_stream` | string | The Postmark message stream each message is sent through, by its id; the server's default transactional stream where unset. |
+| `destinations.<name>.oauth` | [SmtpOauth](#smtpoauth) | Where the token herald signs in to the SMTP server with by `xoauth2` comes from: `microsoft` or `google`. |
+| `destinations.<name>.password` | table | The secret holding the password herald signs in to the SMTP server with, by `plain` or `login`. |
+| `destinations.<name>.password.secret` | string | The secret's name. |
+| `destinations.<name>.port` | integer | The SMTP server's port: 465 where `tls` is `implicit`, 587 where it is `starttls`, and 25 where it is `none`, where unset. |
 | `destinations.<name>.private_key` | table | The secret holding the service account's private key, the PEM its key file's `private_key` holds. |
 | `destinations.<name>.private_key.secret` | string | The secret's name. |
-| `destinations.<name>.refresh_token` | table | The secret holding a refresh token the sending Gmail user granted the client, with the `gmail.send` scope. |
+| `destinations.<name>.refresh_token` | table | The secret holding a refresh token the sending Google user granted the client: with the `gmail.send` scope on Gmail, with `https://mail.google.com/` by SMTP. |
 | `destinations.<name>.refresh_token.secret` | string | The secret's name. |
 | `destinations.<name>.region` | string | The region it sends from: on Amazon SES an AWS region, such as `eu-west-1` or `us-gov-west-1`; on Mailgun `us`, `eu` or `au`, the region its domain was made in. |
 | `destinations.<name>.reply_to` | [Mailbox](#mailbox) | Where replies go, where not to `from`. |
 | `destinations.<name>.request_bytes` | integer | The most bytes of a message herald sends through Microsoft Graph in one request: 3000000 where unset, at most 150000000, the largest message size Exchange Online lets an administrator set; `max_bytes` is bounded by it. |
 | `destinations.<name>.require_tls` | boolean | Whether Mailgun sends each message over TLS alone, not delivering it where the recipient's server offers none, by `o:require-tls`; false where unset, sending no such option. |
+| `destinations.<name>.resource` | string | The resource a Microsoft app's token for SMTP is for, an https URL of a host alone: `https://outlook.office365.com` where unset, in Microsoft's public cloud; given for any other cloud, whose resource Microsoft's page on SMTP sign-in does not name. |
 | `destinations.<name>.secret_access_key` | table | The secret holding the secret access key; `AWS_SECRET_ACCESS_KEY` where unset. |
 | `destinations.<name>.secret_access_key.secret` | string | The secret's name. |
 | `destinations.<name>.server_token` | table | The secret holding the Postmark server token of the server each message is sent through. |
 | `destinations.<name>.server_token.secret` | string | The secret's name. |
-| `destinations.<name>.service_account` | string | The address of a Google Workspace service account that acts for the sending user by domain-wide delegation, in place of a refresh token. |
+| `destinations.<name>.service_account` | string | The address of a Google Workspace service account that acts for the sending user by domain-wide delegation, in place of a refresh token, on Gmail or by SMTP with Google. |
 | `destinations.<name>.session_token` | table | The secret holding a session token, for temporary credentials such as a role's, `AWS_SESSION_TOKEN` among them; none is sent where unset. |
 | `destinations.<name>.session_token.secret` | string | The secret's name. |
 | `destinations.<name>.symbols` | table | The characters its messages write where its markup has none: a task done and to do, a rule and a text list's bullet. |
@@ -837,9 +845,11 @@ Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microso
 | `destinations.<name>.symbols.done` | [OneCharacter](#onecharacter) | A task done; `☑` where unset. |
 | `destinations.<name>.symbols.rule` | [OneCharacter](#onecharacter) | A rule's character, drawn three wide; `─` where unset. |
 | `destinations.<name>.symbols.todo` | [OneCharacter](#onecharacter) | A task to do; `☐` where unset. |
-| `destinations.<name>.tenant` | string | The Microsoft Entra tenant the app signs in under: its id or a domain of it. |
-| `destinations.<name>.transport` | [EmailTransport](#emailtransport) | How each message leaves: `ses`, Amazon SES's API, `mailgun`, Mailgun's, `gmail`, Gmail's, `graph`, Microsoft Graph's, `postmark`, Postmark's, or `resend`, Resend's. |
+| `destinations.<name>.tenant` | string | The Microsoft Entra tenant the app signs in under, on Microsoft Graph or by SMTP with Microsoft: its id or a domain of it. |
+| `destinations.<name>.tls` | [SmtpTls](#smtptls) | How a session with the SMTP server is secured: `implicit` where unset, TLS from the first byte, the one to use on a Worker, Deno Deploy and Bun; `starttls`, upgraded in place, which a server that does not offer it, or that sends more before TLS begins, is refused for; or `none`, to a loopback host alone. |
+| `destinations.<name>.transport` | [EmailTransport](#emailtransport) | How each message leaves: `ses`, Amazon SES's API, `mailgun`, Mailgun's, `gmail`, Gmail's, `graph`, Microsoft Graph's, `postmark`, Postmark's, `resend`, Resend's, or `smtp`, an SMTP server. |
 | `destinations.<name>.user` | string | The mailbox each message is sent from: on Gmail the user a service account acts for, on Microsoft Graph the user whose mailbox sends; the address of `from` where unset. |
+| `destinations.<name>.username` | string | The user name herald signs in to the SMTP server as; with `xoauth2` the mailbox the token sends from, the address of `from` where unset. |
 | `destinations.<name>.utf8_addresses` | boolean | Whether an address may hold characters beyond ASCII before its `@` (SMTPUTF8, RFC 6531), on a transport whose provider documents that it sends to and from such addresses; false where unset. |
 | `destinations.<name>.waits` | table | How long it waits before sending again where its transport answers that it is unwell or limited and names no wait. |
 | `destinations.<name>.waits.limited` | [Duration](#duration) | After the platform answers that herald sends too often; the platform's own window where unset: "5m" on Mastodon, "5s" elsewhere. |
@@ -3496,6 +3506,18 @@ A number of bytes: a number and KiB or MiB, as "1MiB".
 ### SlackVia
 
 How Slack carries commands to herald.
+
+### SmtpAuth
+
+How herald signs in to an SMTP server (RFC 4954).
+
+### SmtpOauth
+
+Where the token herald signs in to an SMTP server with by XOAUTH2 comes from.
+
+### SmtpTls
+
+How a session with an SMTP server is secured.
 
 ### TagOrdering
 

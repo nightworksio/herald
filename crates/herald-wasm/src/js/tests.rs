@@ -4,9 +4,9 @@ use herald_compose::{Host as _, KvAt, SqlAt};
 use herald_config::{Files as _, Reach, UNCONTAINED, Unread, Within};
 use herald_ports::{
     Algorithm, Base, Binding, Clock as _, CryptoError, Frame, Http as _, HttpError, InferError,
-    Inference, Kv as _, Method, Outbound, Request, Sealing, Secret, SecretError, SecretText,
-    Secrets as _, Signer as _, Socket as _, Sockets as _, Sql as _, Statement, Timer as _, Value,
-    Verifier as _, Versionstamp,
+    Inference, Kv as _, Method, Opening, Outbound, Request, Sealing, Secret, SecretError,
+    SecretText, Secrets as _, Signer as _, Socket as _, Sockets as _, Sql as _, Statement,
+    Streams as _, Timer as _, UNSTREAMED, Value, Verifier as _, Versionstamp,
 };
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
@@ -20,6 +20,7 @@ use super::crypto::{WebSigner, WebVerifier};
 use super::herald::{Given, Herald};
 use super::host::{JsHost, sql_at};
 use super::sessions::{JsSockets, JsTaker, JsTimer};
+use super::streams::JsStreams;
 use super::{bytes, member, object, pair_array, pairs, strings, strings_of};
 
 #[wasm_bindgen(inline_js = r#"
@@ -840,4 +841,103 @@ fn an_object_of_files_gives_each_by_name() {
         files.read("absent.md", Within::Beside),
         Err(Unread::Failed(_))
     ));
+}
+
+#[wasm_bindgen(inline_js = r#"
+export function streams(log) {
+  return {
+    async open(host, port, tls, timeout) {
+      if (host.includes("down")) throw new Error("down");
+      log.push(`open ${host}:${port} ${tls} ${timeout}`);
+      const reads = [new TextEncoder().encode("220 ready"), undefined, null];
+      return {
+        async write(bytes) {
+          log.push(`write ${new TextDecoder().decode(bytes)}`);
+        },
+        async read() {
+          if (!reads.length) throw new Error("gone");
+          return reads.shift();
+        },
+        async startTls() {
+          log.push("tls");
+        },
+        close() {
+          log.push("closed");
+        },
+      };
+    },
+  };
+}
+"#)]
+extern "C" {
+    #[wasm_bindgen(js_name = streams)]
+    fn streams_of(log: &Array) -> super::bindings::StreamsObject;
+}
+
+#[wasm_bindgen_test]
+async fn a_connection_is_opened_as_its_opening_names_it_carries_bytes_and_closes_once_dropped() {
+    let log = Array::new();
+    let opened = JsStreams {
+        opener: send_wrapper::SendWrapper::new(streams_of(&log)),
+        timeout: 1_500.0,
+    };
+    assert_eq!(format!("{opened:?}"), "JsStreams");
+    assert!(matches!(
+        opened.open("down.example.org", 465, Opening::Tls).await,
+        Err(HttpError::Unconnected { .. })
+    ));
+    for opening in [Opening::Tls, Opening::Plain] {
+        drop(opened.open("smtp.example.org", 25, opening).await.unwrap());
+    }
+    let mut stream = opened
+        .open("smtp.example.org", 587, Opening::StartTls)
+        .await
+        .unwrap();
+    assert_eq!(stream.read().await, Ok(b"220 ready".to_vec()));
+    stream
+        .write(SecretText::plain("AUTH ").then_secret(Secret::new("SMTP_PASSWORD", "value")))
+        .await
+        .unwrap();
+    stream.start_tls().await.unwrap();
+    assert_eq!(stream.read().await, Ok(Vec::new()));
+    assert_eq!(stream.read().await, Ok(Vec::new()));
+    assert!(matches!(
+        stream.read().await,
+        Err(HttpError::Unreachable { .. })
+    ));
+    drop(stream);
+    assert_eq!(
+        strings_of(&log),
+        [
+            "open smtp.example.org:25 tls 1500",
+            "closed",
+            "open smtp.example.org:25 plain 1500",
+            "closed",
+            "open smtp.example.org:587 starttls 1500",
+            "write AUTH value",
+            "tls",
+            "closed"
+        ]
+    );
+}
+
+#[wasm_bindgen_test]
+async fn a_host_offering_no_streams_or_null_ones_opens_no_connection() {
+    let unstreamed = |vars: &JsValue| {
+        let offered = host(vars);
+        js_sys::Reflect::set(&offered, &"streams".into(), &JsValue::NULL).unwrap();
+        offered
+    };
+    for hosted in [hosted(), JsHost::new(unstreamed(&object(&[])))] {
+        let opened = hosted.streams(&Outbound::default()).unwrap();
+        assert_eq!(
+            opened
+                .open("smtp.example.org", 465, Opening::Tls)
+                .await
+                .err(),
+            Some(HttpError::Unconnected {
+                reason: UNSTREAMED.to_owned()
+            })
+        );
+    }
 }

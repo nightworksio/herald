@@ -676,6 +676,7 @@ fn a_source_taking_only_pushes_is_never_polled() {
     let clock = FakeClock::at(at());
     let store = crate::harness::healthy();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &clock,

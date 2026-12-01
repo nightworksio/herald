@@ -25,6 +25,7 @@ mod secret;
 mod socket;
 mod sql;
 mod store;
+mod stream;
 mod timer;
 
 pub use clock::Clock;
@@ -55,5 +56,8 @@ pub use store::{
     Keeper, Keeping, Ledger, Notes, Outboxed, Pins, Positions, Published, Pulls, Recalls,
     Schedules, Store, StoreError, Subscriptions, Tokens, Unkept, Version, Versioned, Waiting,
     Written,
+};
+pub use stream::{
+    CLEARTEXT, Dial, Fenced, Opening, Stream, Streams, UNSTREAMED, Unstreamed, loopback,
 };
 pub use timer::Timer;

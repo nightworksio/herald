@@ -74,6 +74,38 @@ pub enum Memory {
     PerRequest,
 }
 
+/// Whether a layer sends email by SMTP, and the ports its provider says it
+/// blocks (ADR-0094).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Smtp {
+    /// It opens connections, and nothing herald reads says a port is
+    /// blocked.
+    Open,
+    /// It opens connections, but to none of `ports`, as `source` says.
+    Blocks {
+        /// The ports it blocks.
+        ports: &'static [u16],
+        /// The page of its provider that says so.
+        source: &'static str,
+    },
+    /// It opens connections, and its provider documents no port rule.
+    Undocumented,
+    /// It opens no TCP connection.
+    Unoffered,
+}
+
+/// What is known of a layer's upgrade of a connection to TLS in place
+/// (ADR-0094): whether bytes a server sent before it, which herald did not
+/// read, can reach the session after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Upgrade {
+    /// None can: herald's own code, or its platform's public source, hands
+    /// them to the TLS handshake, which refuses them.
+    Known,
+    /// What its platform does with them is not known, as this says.
+    Unknown(&'static str),
+}
+
 /// What a layer of support serves (ADR-0002), as its host describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layer {
@@ -102,6 +134,11 @@ pub struct Layer {
     /// Whether `herald server` runs there, which alone takes the steps of
     /// a merge queue with `applied_by = "server"` (ADR-0087).
     pub steps: bool,
+    /// Whether it sends email by SMTP (ADR-0094).
+    pub smtp: Smtp,
+    /// What is known of its upgrade of a connection to TLS in place
+    /// (ADR-0094).
+    pub upgrade: Upgrade,
 }
 
 /// What doctor finds set where it runs, for the settings a layer needs.

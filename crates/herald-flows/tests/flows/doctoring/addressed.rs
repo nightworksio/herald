@@ -68,7 +68,11 @@ body = "{{ event.body }}"
         .collect();
     let script = Script::answering(&answers);
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
-    let findings = pollster::block_on(online(&connected, (&FakeSigner, crate::harness::NOON)));
+    let findings = pollster::block_on(online(
+        &connected,
+        (&FakeSigner, crate::harness::NOON),
+        &herald_ports::Unstreamed,
+    ));
     assert_eq!(script.seen().len(), 8, "{:?}", script.seen());
     assert_eq!(
         findings.mistakes,

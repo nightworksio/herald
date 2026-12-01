@@ -110,6 +110,7 @@ fn a_dotted_room_is_pinned_unpinned_redacted_or_read_back_with_no_request() {
         &checking,
         &Delivery::default(),
         Probing {
+            streams: &herald_ports::Unstreamed,
             signer: &herald_testing::FakeSigner,
             recorded: Recorded::Kept,
             now: Timestamp::UNIX_EPOCH,

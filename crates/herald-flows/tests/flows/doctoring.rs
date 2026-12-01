@@ -36,6 +36,8 @@ pub(crate) fn actions() -> Layer {
         round_secrets: &[],
         keyring: Memory::PerRequest,
         steps: false,
+        smtp: herald_flows::Smtp::Open,
+        upgrade: herald_flows::Upgrade::Known,
     }
 }
 
@@ -447,7 +449,11 @@ fn online_each_route_s_platform_is_asked_and_its_answers_named_once_per_destinat
             .connect(|_| Ok::<_, ()>(script.clone()))
             .unwrap();
         (
-            pollster::block_on(online(&connected, (&FakeSigner, crate::harness::NOON))),
+            pollster::block_on(online(
+                &connected,
+                (&FakeSigner, crate::harness::NOON),
+                &herald_ports::Unstreamed,
+            )),
             script.seen().len(),
         )
     };
@@ -549,7 +555,11 @@ body = "{{ event.body }}"
     ])
     .headed(&[("x-oauth-scopes", "chat:write")]);
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
-    let findings = pollster::block_on(online(&connected, (&FakeSigner, crate::harness::NOON)));
+    let findings = pollster::block_on(online(
+        &connected,
+        (&FakeSigner, crate::harness::NOON),
+        &herald_ports::Unstreamed,
+    ));
     assert_eq!(keyed(&findings), [("routes[1]", None)]);
     assert_eq!(findings.gaps[0].feature, "announcing on the route chatted");
     assert_eq!(
@@ -569,6 +579,7 @@ fn tried(configured: &Config, script: &Script) -> Vec<herald_flows::Announced> {
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let store = healthy();
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &store,
         clock: &FakeClock::at(NOON),
@@ -641,7 +652,11 @@ fn listed_online(config: &Config, script: &Script) -> Findings {
     ))
     .unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
-    let mut findings = pollster::block_on(online(&connected, (&FakeSigner, crate::harness::NOON)));
+    let mut findings = pollster::block_on(online(
+        &connected,
+        (&FakeSigner, crate::harness::NOON),
+        &herald_ports::Unstreamed,
+    ));
     findings
         .notes
         .retain(|note| !note.starts_with("The destination"));

@@ -4,8 +4,7 @@ use herald_flows::{
     Answered, Connected, Did, FollowError, Followed, Handing, Inbound, Job, Outcome, Ports,
     Serving, Stop, answer, busy, prepare, unplaced, unworked, work,
 };
-use herald_ports::Sealing;
-use herald_ports::{Admitted, Algorithm, CryptoError, Deliveries, Ledger, Secret, Signer};
+use herald_ports::{Admitted, Algorithm, CryptoError, Deliveries, Ledger, Sealing, Secret, Signer};
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier, fake_ed25519};
 
@@ -213,6 +212,7 @@ impl World {
         let clock = FakeClock::at(self.now.get());
         let signer = Signing(self.sized);
         let ports = Ports {
+            streams: &herald_ports::Unstreamed,
             recorded: self.missed.as_ref().map(|missed| herald_flows::Recorded {
                 run: herald_core::RunKind::Server,
                 missed,
@@ -405,6 +405,7 @@ fn an_actor_whose_key_cannot_be_read_is_not_served() {
     let world = World::new(Script::default());
     let clock = FakeClock::at(at());
     let ports = Ports {
+        streams: &herald_ports::Unstreamed,
         recorded: None,
         store: &world.store,
         clock: &clock,
