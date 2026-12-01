@@ -18,6 +18,7 @@ mod housekeep;
 mod init;
 mod init_email;
 mod init_post;
+mod init_workflow;
 mod keygen;
 mod lambda;
 mod load;

@@ -49,7 +49,16 @@ herald's posts back, so the markers store cannot keep "sent once" for them
    - what to announce (`--announce`, several allowed): the shipped presets
      (ADR-0092), one `[presets.*]` table each;
    - where it runs (`--runs actions|forgejo-actions|gitlab-ci|none`): the
-     forge's own CI where absent.
+     forge's own CI where absent; on GitLab, whose job decision 5 refuses,
+     `none`;
+   - for a workflow, the commit of herald's Action it is pinned to
+     (`--action`, a full 40-character commit id): a release build embeds
+     its own commit and tag, which its release workflow sets as
+     `HERALD_COMMIT` and `HERALD_RELEASE` and the binary reads with
+     `option_env!`, and takes them as the default; a build without them
+     asks with no default, so `--yes` alone refuses and names `--action`;
+     and the runner label of its job (`--runs-on`), `ubuntu-latest` on
+     GitHub and `docker` on Forgejo where absent.
    `--yes` takes every default and writes without asking; `--print` prints
    every file and writes none; three refused answers or Ctrl-C write
    nothing, as in the merge-queue wizard.
@@ -68,8 +77,14 @@ herald's posts back, so the markers store cannot keep "sent once" for them
    offered):
    - GitHub: `.github/workflows/herald.yml`, on `release: published`,
      `permissions: contents: read`, `concurrency: herald`,
-     `persist-credentials: false`, `nightworksio/herald@<commit>` with the
-     secrets as `env`, and a `schedule` where a preset polls;
+     `persist-credentials: false` on a checkout pinned as herald's own CI
+     pins it, `nightworksio/herald@<commit>` with the secrets as `env`, the
+     release's tag as the Action's `release` where the commit is the
+     release build's own, so the Action runs that release's attested
+     binary; and where the config holds a rule or a report, a `schedule`
+     that polls hourly (`17 * * * *`) with `pull-requests: read`, the
+     Action's `command` being `poll` on the schedule and `announce` on a
+     release;
    - Forgejo: `.forgejo/workflows/herald.yml`, using the same Action by its
      full URL pinned by commit
      (<https://forgejo.org/docs/latest/user/actions/reference/>);
@@ -96,7 +111,8 @@ herald's posts back, so the markers store cannot keep "sent once" for them
    command to retry. The exit code is the doctor's.
 8. **The native CLI alone runs it**, since it writes files. `--runs none`
    prints the `herald doctor --layer <host>` line for a host chosen by
-   `--host`.
+   `--host`, `server` where absent. `--host` with a workflow, and
+   `--action` or `--runs-on` with `--runs none`, are refused.
 
 ## Alternatives
 
