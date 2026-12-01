@@ -319,6 +319,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Grouped<'_, '_, S, C, G, H> {
                 Ok(taken) => taken,
                 Err(outcome) => return outcome,
             };
+            let pending = self.quieted(pending, event, now);
             if !fits(&pending, self.config.store.most_record()) {
                 return self.alone(event).await;
             }
@@ -413,6 +414,18 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Grouped<'_, '_, S, C, G, H> {
             key: key.to_owned(),
             due: kept.value.due,
         }
+    }
+
+    /// `pending`, due at the end of the route's quiet hours where `event`
+    /// brings it due at `now` inside them and it holds no urgent member.
+    fn quieted(&self, mut pending: Pending, event: &Event, now: Timestamp) -> Pending {
+        let delivery = &self.run.route.config.route.delivery;
+        if due_now(self.grouping, &pending, event, now)
+            && let Some(until) = quiet_until((delivery, self.grouping), &pending, now)
+        {
+            pending.due = until;
+        }
+        pending
     }
 
     /// The record of a group `hold` opens at `now` with `first`, due once
@@ -602,11 +615,12 @@ pub(crate) async fn round<S: Store, C: Clock, G: Signer, H: Http>(
     if kept.value.expired(now, config.retention.ledger) {
         return forgotten(ports.store, route, &kept.value.hold).await;
     }
-    let delivery = &prepared.config.route.delivery;
-    if !flushed_at(&kept.value, now)
-        || quiet_until((delivery, grouping), &kept.value, now).is_some()
-    {
+    if !flushed_at(&kept.value, now) {
         return None;
+    }
+    let delivery = &prepared.config.route.delivery;
+    if let Some(until) = quiet_until((delivery, grouping), &kept.value, now) {
+        return waited(ports.store, route, kept, until).await;
     }
     let holder = format!("{run}/{}", route.as_str());
     let running = Run {
@@ -661,6 +675,32 @@ fn strictest(pending: &Pending) -> Visibility {
 /// could not be, said under the route's name.
 pub(crate) async fn forgotten<S: Store>(store: &S, route: &RouteId, hold: &Hold) -> Option<Swept> {
     let error = store.waiting().drop_pending(hold).await.err()?;
+    Some(Swept {
+        source: SourceName::new(route.as_str()),
+        member: None,
+        outcome: Sweep::Stopped(stored(error)),
+    })
+}
+
+/// The record `kept` of a group of `route`, due at `until`, the end of the
+/// quiet hours it fell due in, so a host sleeping to the earliest due wakes
+/// then; or why it could not be written, said under the route's name. A
+/// record another run wrote first is left to that run.
+async fn waited<S: Store>(
+    store: &S,
+    route: &RouteId,
+    kept: Versioned<Pending>,
+    until: Timestamp,
+) -> Option<Swept> {
+    let pending = Pending {
+        due: until,
+        ..kept.value
+    };
+    let error = store
+        .waiting()
+        .put_pending(&pending, Some(kept.version))
+        .await
+        .err()?;
     Some(Swept {
         source: SourceName::new(route.as_str()),
         member: None,

@@ -146,3 +146,54 @@ fn a_poll_at_the_error_level_writes_nothing_where_nothing_failed() {
     let quiet = herald(&setup, &world, &["poll", "--log-level", "error"]);
     assert_eq!((quiet.code, quiet.out.as_str()), (DONE, ""));
 }
+
+#[test]
+fn a_round_stops_where_it_or_a_route_it_released_or_withdrew_through_stopped() {
+    use herald_core::{Draft, Event, Identity, Kind, RouteId};
+    use herald_flows::{Announced, Fresh, Outcome, Stop, Sweep};
+
+    let event = Event::normalise(Draft {
+        identity: "github.com/1/v1.0.0".to_owned(),
+        kind: Kind::RELEASE,
+        project: "cli".to_owned(),
+        title: "cli v1.0.0".to_owned(),
+        body: String::new(),
+        links: [("release".to_owned(), "https://example.org/r".to_owned())].into(),
+        attributes: herald_core::versioned("v1.0.0".to_owned(), false),
+        occurred: jiff::Timestamp::UNIX_EPOCH,
+    })
+    .unwrap();
+    let routed = |outcome: Outcome| {
+        vec![Announced {
+            route: RouteId::new("releases"),
+            outcome,
+        }]
+    };
+    let stop = || Outcome::Stopped {
+        landed: Vec::new(),
+        remaining: Vec::new(),
+        reason: Stop::Store("down".to_owned()),
+    };
+    let released = |outcome| Sweep::Released {
+        announced: vec![Fresh {
+            event: event.clone(),
+            announced: routed(outcome),
+            held: None,
+        }],
+        withheld: None,
+    };
+    let withdrawn = |outcome| Sweep::Withdrawn {
+        identity: Identity::new("github.com/1/v1.0.0"),
+        announced: routed(outcome),
+    };
+    for (sweep, stops) in [
+        (Sweep::Stopped(Stop::Store("down".to_owned())), true),
+        (released(stop()), true),
+        (released(Outcome::AlreadyAnnounced), false),
+        (withdrawn(stop()), true),
+        (withdrawn(Outcome::AlreadyAnnounced), false),
+        (Sweep::Unchanged, false),
+    ] {
+        assert_eq!(halted(&sweep), stops, "{sweep:?}");
+    }
+}

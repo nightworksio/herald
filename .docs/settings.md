@@ -668,7 +668,7 @@ Discord, by bot token or webhook.
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -682,7 +682,7 @@ Discord, by bot token or webhook.
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -721,7 +721,7 @@ An account on a server speaking the Mastodon client API.
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -735,7 +735,7 @@ An account on a server speaking the Mastodon client API.
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -792,7 +792,7 @@ A bot account on a Matrix homeserver.
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -806,7 +806,7 @@ A bot account on a Matrix homeserver.
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -863,7 +863,7 @@ Slack, by bot token or webhook.
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -877,7 +877,7 @@ Slack, by bot token or webhook.
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -931,7 +931,7 @@ Microsoft Teams, by Workflows webhook or as a bot.
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -945,7 +945,7 @@ Microsoft Teams, by Workflows webhook or as a bot.
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1010,7 +1010,7 @@ Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microso
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1024,7 +1024,7 @@ Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microso
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1093,7 +1093,7 @@ herald's own ActivityPub actors, on its domain.
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1107,7 +1107,7 @@ herald's own ActivityPub actors, on its domain.
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1144,7 +1144,7 @@ A feed of herald's own, served on the [federation] domain: each event as an enve
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1158,7 +1158,7 @@ A feed of herald's own, served on the [federation] domain: each event as an enve
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1189,7 +1189,7 @@ A peer's herald source each event is pushed to: an envelope proved by the instan
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1203,7 +1203,7 @@ A peer's herald source each event is pushed to: an envelope proved by the instan
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 

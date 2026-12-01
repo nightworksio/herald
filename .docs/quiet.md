@@ -49,7 +49,9 @@ Each window may also give these, and windows that give one give it alike:
 - `most`: how many events one message takes, 50 where absent, from 1 to
   100; the rest go in the next.
 - `urgent`: the kinds never held, `["alert"]` where absent. A route whose
-  every kind is urgent does not load with quiet hours.
+  every kind is urgent does not load with quiet hours. Quiet hours a
+  preset writes keep urgent each kind the destination's keep, or `alert`
+  where it keeps none; the adopting table gives `quiet` to keep fewer.
 - `edits`: `"send"` (the default) sends an edit of a post the route made
   before at once; `"hold"` holds it too, and it is sent alone when the
   hours end.

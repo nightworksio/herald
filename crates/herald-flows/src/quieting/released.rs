@@ -151,10 +151,9 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Releasing<'_, '_, S, C, G, H> {
                 Err(said) => swept.push(*said),
             }
         }
-        for chunk in taken.chunks(most.max(1)) {
-            if let Some((lead, _)) = chunk.split_first() {
-                swept.push(self.together(lead, chunk).await);
-            }
+        let chunks = taken.chunks(most.max(1));
+        for (lead, chunk) in chunks.filter_map(|chunk| Some((chunk.first()?, chunk))) {
+            swept.push(self.together(lead, chunk).await);
         }
         swept
     }

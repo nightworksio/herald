@@ -9,7 +9,7 @@ use herald_compose::{Composed, Host, Hosting, ServingOn, Through, Told};
 use herald_config::{Config, Uses};
 use herald_core::{Event, Printed, RouteId, Signal, SourceName};
 use herald_flows::{
-    Fresh, Outcome, Stop, Sweep, Swept, Within, announce_within, held_or_announced, release_due,
+    Fresh, Outcome, Stop, Swept, Within, announce_within, held_or_announced, release_due,
 };
 use herald_ports::{Base, Keyring, Outbound, Store};
 use herald_sources_forge::{
@@ -247,12 +247,14 @@ pub(super) async fn announcing(
         )
         .await?
     };
-    let announced = composed.run(Announcing(routed)).await;
+    let (swept, announced) = composed.run(Announcing(routed)).await;
     if dry_run {
         super::dry_run::print(&dry, out.out());
-        return Ok(reported(announced, printed, out));
     }
-    let code = reported(announced, printed, out);
+    let code = super::swept_as(&swept, printed, out).max(reported(announced, printed, out));
+    if dry_run {
+        return Ok(code);
+    }
     Ok(code.max(crate::pages::logged(&composed, out).await))
 }
 
@@ -285,35 +287,21 @@ fn reported(told: Vec<Result<Fresh, Stop>>, printed: Printed, out: &mut Logged<'
     code
 }
 
-/// What a round releasing every held record due did, as a run reports
-/// each event it announced: what was held for its Release, gathered or
-/// held for quiet hours is released first, so an event's run announces it
-/// where no scheduled run came since it fell due (ADR-0096 decision 8).
-fn released_first(swept: Vec<Swept>) -> Vec<Result<Fresh, Stop>> {
-    swept
-        .into_iter()
-        .flat_map(|swept| match swept.outcome {
-            Sweep::Released { announced, .. } => announced.into_iter().map(Ok).collect(),
-            Sweep::Stopped(stop) => vec![Err(stop)],
-            _ => Vec::new(),
-        })
-        .collect()
-}
-
 /// An event, announced through the routes and from the sources it names.
 struct Announcing<'a>(Routed<'a>);
 
 impl<H: Host> Through<H> for Announcing<'_> {
-    type Done = Vec<Result<Fresh, Stop>>;
+    type Done = (Vec<Swept>, Vec<Result<Fresh, Stop>>);
 
     async fn through<S: Store, K: Keyring>(
         self,
         serving: &ServingOn<'_, H, S, K>,
         run: &str,
-    ) -> Vec<Result<Fresh, Stop>> {
+    ) -> Self::Done {
         let routed = self.0;
         let (config, connected, ports) = (serving.config, serving.connected, serving.ports);
-        let mut all = released_first(release_due(config, connected, ports, run).await);
+        let swept = release_due(config, connected, ports, run).await;
+        let mut all = Vec::with_capacity(routed.sources.len());
         for source in routed.sources {
             let told = match routed.within {
                 Some(within) => Ok(Fresh {
@@ -336,6 +324,6 @@ impl<H: Host> Through<H> for Announcing<'_> {
             };
             all.push(told);
         }
-        all
+        (swept, all)
     }
 }

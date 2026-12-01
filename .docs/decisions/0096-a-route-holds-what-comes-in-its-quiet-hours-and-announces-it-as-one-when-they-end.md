@@ -60,7 +60,10 @@ channel within five minutes
    an urgent member.
 3. **Security alerts are never held.** `urgent` is `["alert"]` where
    absent; the operator may add kinds or remove `alert`. A `quiet` on a
-   route whose kinds are all urgent does not load.
+   route whose kinds are all urgent does not load. A preset takes no
+   kind out of `urgent`: quiet hours a preset writes keep urgent each kind
+   the destination's quiet hours keep, or `alert` where it keeps none, and
+   the table adopting it in `herald.toml` gives `quiet` to keep fewer.
 4. **Edits, withdrawals, pins and housekeeping go through** where
    `edits = "send"` (the default); `"hold"` holds edits too, each sent
    alone when the window ends. A withdrawal of an event still held drops

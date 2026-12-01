@@ -109,7 +109,16 @@ impl Loader<'_> {
                 return Err(());
             }
             Some(RouteQuietFile::Off(false)) => None,
-            Some(RouteQuietFile::Kept(kept)) => Some(self.quiet(kept, (&at, span)).ok_or(())?),
+            Some(RouteQuietFile::Kept(kept)) => {
+                let preset = self.preset_written(&kept);
+                let quiet = self.quiet(kept, (&at, span)).ok_or(())?;
+                if let Some(told) = preset {
+                    self.urgent_kept(&quiet, inherited, (&at, &told))
+                        .then_some(())
+                        .ok_or(())?;
+                }
+                Some(quiet)
+            }
         };
         let Some(quiet) = quiet else {
             return Ok(None);
@@ -125,6 +134,52 @@ impl Loader<'_> {
             sound = false;
         }
         if sound { Ok(Some(quiet)) } else { Err(()) }
+    }
+
+    /// Where `kept` tells its urgent kinds, where a preset writes it: its
+    /// first window's `urgent`, or its `between` where it gives none.
+    fn preset_written(&self, kept: &QuietsFile) -> Option<Range<usize>> {
+        let first = kept.first()?;
+        let told = first
+            .urgent
+            .as_ref()
+            .map_or_else(|| first.between.span(), Spanned::span);
+        self.regions
+            .iter()
+            .any(|region| region.holds(told.start))
+            .then_some(told)
+    }
+
+    /// Whether `quiet`, which a preset writes for a route at `at`, keeps
+    /// urgent each kind the route keeps urgent without it: those of its
+    /// destination's `inherited` quiet hours, or `alert` where it keeps
+    /// none. Each it takes out is told at `told`.
+    fn urgent_kept(
+        &mut self,
+        quiet: &Quiet,
+        inherited: Option<&Quiet>,
+        (at, told): (&str, &Range<usize>),
+    ) -> bool {
+        let kept =
+            inherited.map_or_else(Quiet::urgent_default, |inherited| inherited.urgent.clone());
+        let dropped: Vec<String> = kept
+            .iter()
+            .filter(|kind| !quiet.urgent.contains(kind))
+            .map(ToString::to_string)
+            .collect();
+        if dropped.is_empty() {
+            return true;
+        }
+        let dropped: Vec<&str> = dropped.iter().map(String::as_str).collect();
+        let dropped = list(&dropped);
+        self.error(
+            told,
+            &format!("{at}.urgent"),
+            format!(
+                "a preset takes no kind out of urgent: it would hold {dropped}, which the route announces at once without the preset's quiet hours; keep {dropped} in urgent, or give quiet in the adopting table in herald.toml"
+            ),
+        );
+        false
     }
 
     /// Whether `quiet`, kept by the route at `path` and `span`, holds any

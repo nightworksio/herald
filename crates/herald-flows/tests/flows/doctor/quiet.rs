@@ -9,6 +9,12 @@ use super::layer;
 use crate::harness::*;
 
 fn config(route: &str, report: &str) -> Config {
+    sourced("[\"daily\"]", route, report)
+}
+
+/// A config whose route `team` takes `sources` and keeps `route`'s keys,
+/// with the report `daily` written as `report`.
+fn sourced(sources: &str, route: &str, report: &str) -> Config {
     let text = format!(
         r#"version = 1
 [store]
@@ -24,7 +30,7 @@ token = {{ secret = "HERALD_GITHUB_TOKEN" }}
 {report}
 [[routes]]
 id = "team"
-sources = ["daily"]
+sources = {sources}
 destination = "discord"
 channel = "1566200000000000100"
 template = "t"
@@ -119,4 +125,24 @@ fn a_report_beginning_inside_every_naming_route_s_quiet_hours_is_named() {
             "{route}: {notes:?}"
         );
     }
+}
+
+#[test]
+fn a_report_its_routes_keep_urgent_begins_in_no_quiet_hours() {
+    let urgent = sourced(
+        "[\"daily\", \"open\"]",
+        "quiet = { between = [\"07:00\", \"10:00\"], urgent = [\"report\"] }",
+        "at = \"09:00\"",
+    );
+    let notes = notes(&urgent, Rounds::Scheduled);
+    assert!(
+        !notes
+            .iter()
+            .any(|note| note.starts_with("The report daily begins")),
+        "{notes:?}"
+    );
+    assert!(
+        notes.iter().any(|note| note.contains("quiet hours end")),
+        "{notes:?}"
+    );
 }

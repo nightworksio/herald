@@ -273,10 +273,75 @@ fn a_group_falling_due_in_quiet_hours_waits_for_their_end() {
         swept(&config, (&store, at(30)), &script),
         Vec::<Swept>::new()
     );
+    assert_eq!(next(&store, at(30)), Some(at(60)));
     assert_eq!(
         round_outcomes(&swept(&config, (&store, at(60)), &script)),
         [posted()]
     );
+    let mut unwritten = healthy();
+    sent(&config, (&unwritten, NOON), &script, &release("cli", 2));
+    unwritten.fault = Fault::WritesGroups;
+    let round = swept(&config, (&unwritten, at(30)), &script);
+    assert!(
+        matches!(
+            round.as_slice(),
+            [Swept {
+                outcome: Sweep::Stopped(_),
+                ..
+            }]
+        ),
+        "{round:?}"
+    );
+    unwritten.fault = Fault::Nothing;
+    assert_eq!(next(&unwritten, at(30)), None);
+}
+
+#[test]
+fn a_group_an_event_released_from_quiet_hours_leads_inside_later_ones_waits_for_their_end() {
+    let config = grouped(
+        ", until = \"lead\"",
+        "quiet = [{ between = [\"12:00\", \"12:30\"], deliver = \"each\" }, { between = [\"12:40\", \"13:00\"] }]",
+    );
+    let (store, script) = (healthy(), Script::answering(&[POSTED]));
+    assert_eq!(
+        sent(&config, (&store, NOON), &script, &release("core", 1)),
+        quieted(30)
+    );
+    assert_eq!(
+        round_outcomes(&swept(&config, (&store, at(45)), &script)),
+        [crate::grouping::gathered(60)]
+    );
+    assert_eq!(script.seen(), Vec::<String>::new());
+    assert_eq!(next(&store, at(45)), Some(at(60)));
+    assert_eq!(
+        round_outcomes(&swept(&config, (&store, at(60)), &script)),
+        [posted()]
+    );
+    let unled = healthy();
+    sent(&config, (&unled, NOON), &script, &release("cli", 2));
+    assert_eq!(
+        round_outcomes(&swept(&config, (&unled, at(45)), &script)),
+        [crate::grouping::gathered(75)]
+    );
+    assert_eq!(next(&unled, at(45)), Some(at(75)));
+}
+
+#[test]
+fn what_quiet_hours_held_stays_held_where_its_announcement_fails() {
+    let (config, store) = (quiet("", ""), healthy());
+    sent(
+        &config,
+        (&store, NOON),
+        &Script::answering(&[]),
+        &release("cli", 2),
+    );
+    let failing = Script::answering(&[("/channels/1566200000000000100/messages", 500, "")]);
+    let outcomes = round_outcomes(&swept(&config, (&store, at(60)), &failing));
+    assert!(
+        matches!(outcomes.as_slice(), [Outcome::Stopped { landed, .. }] if landed.is_empty()),
+        "{outcomes:?}"
+    );
+    assert!(held(&store, &release("cli", 2)).is_some());
 }
 
 #[test]
@@ -305,21 +370,23 @@ fn a_group_until_calm_is_due_once_no_member_came_for_its_calm() {
 fn the_next_due_is_the_earliest_record_due_after_now() {
     let (config, store) = (quiet("", ""), healthy());
     let script = Script::answering(&[]);
-    let due = |when| {
-        let ports = Ports {
-            recorded: None,
-            store: &store,
-            clock: &FakeClock::at(when),
-            signer: &FakeSigner,
-            budget: Budget::UNBOUNDED,
-            streams: &herald_ports::Unstreamed,
-        };
-        pollster::block_on(next_due(&ports))
-    };
-    assert_eq!(due(NOON), None);
+    assert_eq!(next(&store, NOON), None);
     sent(&config, (&store, NOON), &script, &release("cli", 2));
-    assert_eq!(due(NOON), Some(at(60)));
-    assert_eq!(due(at(60)), None);
+    assert_eq!(next(&store, NOON), Some(at(60)));
+    assert_eq!(next(&store, at(60)), None);
+}
+
+/// When the next record `store` holds falls due after `when`.
+fn next(store: &Failing, when: jiff::Timestamp) -> Option<jiff::Timestamp> {
+    let ports = Ports {
+        recorded: None,
+        store,
+        clock: &FakeClock::at(when),
+        signer: &FakeSigner,
+        budget: Budget::UNBOUNDED,
+        streams: &herald_ports::Unstreamed,
+    };
+    pollster::block_on(next_due(&ports))
 }
 
 fn faulty(fault: Fault) -> Failing {

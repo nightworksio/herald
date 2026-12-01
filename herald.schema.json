@@ -7169,7 +7169,7 @@
           "minimum": 1
         },
         "urgent": {
-          "description": "The kinds never held: `[\"alert\"]` where absent; the windows of a\nlist that give it give it alike.",
+          "description": "The kinds never held: `[\"alert\"]` where absent; the windows of a\nlist that give it give it alike. Quiet hours a preset writes keep\nurgent each kind its route's destination keeps urgent, or `alert`\nwhere the destination keeps no quiet hours.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Kind"

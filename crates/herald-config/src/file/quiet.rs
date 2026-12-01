@@ -36,7 +36,9 @@ pub(crate) struct QuietFile {
     #[schemars(with = "Option<QuietDeliver>")]
     pub(crate) deliver: Option<Spanned<QuietDeliver>>,
     /// The kinds never held: `["alert"]` where absent; the windows of a
-    /// list that give it give it alike.
+    /// list that give it give it alike. Quiet hours a preset writes keep
+    /// urgent each kind its route's destination keeps urgent, or `alert`
+    /// where the destination keeps no quiet hours.
     #[schemars(with = "Option<Vec<Kind>>")]
     pub(crate) urgent: Option<Spanned<Vec<Spanned<Kind>>>>,
     /// How many held events one announcement takes, the rest in the next:
@@ -88,6 +90,14 @@ impl QuietsFile {
         match self {
             Self::One(one) => vec![*one],
             Self::Many(many) => many,
+        }
+    }
+
+    /// Its first window, where it has one.
+    pub(crate) fn first(&self) -> Option<&QuietFile> {
+        match self {
+            Self::One(one) => Some(one),
+            Self::Many(many) => many.first(),
         }
     }
 }

@@ -639,7 +639,13 @@ fn a_tag_whose_held_record_cannot_be_read_stops_the_run_and_one_unread_says_why(
     );
     let stopped = herald(&held, &world, &ANNOUNCE);
     assert_eq!(stopped.code, STOPPED, "{}", stopped.err);
-    assert!(stopped.out.starts_with("stopped: "), "{}", stopped.out);
+    assert!(
+        stopped
+            .out
+            .starts_with("cli: stopped: the store could not be reached: "),
+        "{}",
+        stopped.out
+    );
     let tags = signalled("signals = [\"tag\"]\n");
     let world = World::default();
     with_tag(&world);
@@ -721,7 +727,7 @@ fn a_run_releases_what_quiet_hours_held_before_it_announces_its_event() {
         (woken.code, woken.out.as_str()),
         (
             DONE,
-            "releases: announced (post)\nreleases: already announced; nothing sent\n"
+            "cli v2.103.3: releases: announced (post)\nreleases: already announced; nothing sent\n"
         ),
         "{}",
         woken.err
