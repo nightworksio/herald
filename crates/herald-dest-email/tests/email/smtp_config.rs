@@ -4,6 +4,8 @@
 use herald_dest_email::{DestinationOptions, EmailKind, SEND_AS_APP_NOTE, Transport};
 use herald_kinds::{DestinationConfig, DestinationKind, Fault};
 use herald_ports::Opening;
+
+use crate::common::dial;
 use serde_json::{Value, json};
 
 fn options(extra: &Value) -> DestinationOptions {
@@ -46,16 +48,25 @@ fn a_server_is_reached_over_tls_on_465_where_nothing_else_is_said() {
     assert_eq!(options.transport, Transport::Smtp);
     assert_eq!(faults(&json!({})), []);
     assert_eq!(options.smtp_opening(), Opening::Tls);
-    assert_eq!(options.streams_to(), Some(("smtp.example.org", 465)));
+    assert_eq!(
+        options.streams_to(),
+        Some(dial("smtp.example.org", 465, Opening::Tls))
+    );
     assert_eq!(
         options.credential().map(|secret| secret.secret.as_str()),
         Some("SMTP_PASSWORD")
     );
     let starttls = self::options(&json!({ "tls": "starttls" }));
     assert_eq!(starttls.smtp_opening(), Opening::StartTls);
-    assert_eq!(starttls.streams_to(), Some(("smtp.example.org", 587)));
+    assert_eq!(
+        starttls.streams_to(),
+        Some(dial("smtp.example.org", 587, Opening::StartTls))
+    );
     let ported = self::options(&json!({ "tls": "starttls", "port": 2587 }));
-    assert_eq!(ported.streams_to(), Some(("smtp.example.org", 2587)));
+    assert_eq!(
+        ported.streams_to(),
+        Some(dial("smtp.example.org", 2587, Opening::StartTls))
+    );
 }
 
 #[test]
@@ -70,7 +81,10 @@ fn a_plain_session_is_taken_to_a_loopback_host_alone() {
     for host in ["127.0.0.1", "localhost", "::1"] {
         let local = json!({ "tls": "none", "host": host });
         assert_eq!(faults(&local), [], "{host}");
-        assert_eq!(options(&local).streams_to(), Some((host, 25)));
+        assert_eq!(
+            options(&local).streams_to(),
+            Some(dial(host, 25, Opening::Plain))
+        );
     }
 }
 
@@ -129,6 +143,23 @@ fn xoauth2_from_microsoft_signs_in_as_an_app_for_exchange_online_in_its_cloud() 
         Some("SMTP_CLIENT_SECRET")
     );
     assert_eq!(options.notes(), [format!("{SEND_AS_APP_NOTE}.")]);
+    assert_eq!(options.reads(), [] as [&herald_core::SecretRef; 0]);
+    assert_eq!(
+        options.url(),
+        Ok("https://login.microsoftonline.com".to_owned())
+    );
+    assert_eq!(self::options(&json!({})).url(), Ok(String::new()));
+    let mut passworded = app.clone();
+    passworded["auth"] = json!("plain");
+    assert_eq!(self::options(&passworded).notes(), [] as [String; 0]);
+    let mut elsewhere = app.clone();
+    elsewhere["transport"] = json!("graph");
+    assert!(
+        self::options(&elsewhere)
+            .notes()
+            .iter()
+            .all(|note| !note.starts_with(SEND_AS_APP_NOTE))
+    );
     let mut sovereign = app.clone();
     sovereign["cloud"] = json!("gcc-high");
     assert_eq!(keys(&sovereign), ["resource"]);
@@ -169,6 +200,10 @@ fn xoauth2_from_google_signs_in_with_a_refresh_token_or_a_service_account() {
             .map(|secret| secret.secret.as_str())
             .collect::<Vec<_>>(),
         ["GOOGLE_CLIENT_SECRET"]
+    );
+    assert_eq!(
+        options.url(),
+        Ok("https://oauth2.googleapis.com/token".to_owned())
     );
     let delegated = json!({
         "auth": "xoauth2",

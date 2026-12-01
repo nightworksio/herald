@@ -18,6 +18,18 @@ pub enum Opening {
     Plain,
 }
 
+/// Where a destination's connections go, and how each is secured as it
+/// opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Dial<'a> {
+    /// The host.
+    pub host: &'a str,
+    /// The port.
+    pub port: u16,
+    /// How each connection is secured as it opens.
+    pub opening: Opening,
+}
+
 /// One outbound TCP connection, carrying bytes.
 pub trait Stream: Send {
     /// Writes `text`, every secret in it as its value.
@@ -74,21 +86,22 @@ pub fn loopback(host: &str) -> bool {
             .is_ok_and(|address| address.is_loopback())
 }
 
-/// Streams that open a connection to one host and port alone, plain to the
-/// end only where the host is a loopback one, and writing nothing secret
+/// Streams that open a connection to one host and port alone, secured as
+/// its destination says, plain to the end only where the host is a
+/// loopback one, and writing nothing secret
 /// over a connection to be upgraded in place before it is (ADR-0007): what
 /// a destination may reach, around what its host opens.
 #[derive(Debug, Clone, Copy)]
 pub struct Fenced<'a> {
     streams: &'a dyn Streams,
-    to: Option<(&'a str, u16)>,
+    to: Option<Dial<'a>>,
 }
 
 impl<'a> Fenced<'a> {
-    /// `streams`, opening a connection to `to` alone; none where it names
-    /// none.
+    /// `streams`, opening a connection to `to` alone, as it opens; none
+    /// where it names none.
     #[must_use]
-    pub fn new(streams: &'a dyn Streams, to: Option<(&'a str, u16)>) -> Self {
+    pub fn new(streams: &'a dyn Streams, to: Option<Dial<'a>>) -> Self {
         Self { streams, to }
     }
 }
@@ -100,9 +113,10 @@ impl Streams for Fenced<'_> {
         port: u16,
         opening: Opening,
     ) -> Boxed<'a, Result<Box<dyn Stream>, HttpError>> {
-        let Some((to, _)) = self.to.filter(|(to, at)| {
-            to.eq_ignore_ascii_case(host)
-                && *at == port
+        let Some(to) = self.to.filter(|to| {
+            to.host.eq_ignore_ascii_case(host)
+                && to.port == port
+                && to.opening == opening
                 && (opening != Opening::Plain || loopback(host))
         }) else {
             return Box::pin(ready(Err(HttpError::Refused {
@@ -110,7 +124,7 @@ impl Streams for Fenced<'_> {
             })));
         };
         Box::pin(async move {
-            let stream = self.streams.open(to, port, opening).await?;
+            let stream = self.streams.open(to.host, port, opening).await?;
             Ok(Box::new(Guarded {
                 stream,
                 secured: opening != Opening::StartTls,

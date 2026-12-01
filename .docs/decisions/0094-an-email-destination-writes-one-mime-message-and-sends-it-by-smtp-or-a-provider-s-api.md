@@ -133,7 +133,16 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
      herald never sends in the clear, writes no secret before the upgrade,
      and sends EHLO again after TLS; a server that sends anything after
      its answer to STARTTLS before TLS begins is sent nothing more, since
-     someone between may have added it (RFC 3207 §6). Each reply is read
+     someone between may have added it (RFC 3207 §6). Bytes sent then
+     that herald has not yet read stay with the platform: the native
+     binary's TLS and Node's (`node:tls` takes over the socket's own
+     handle) read them as the TLS handshake, which refuses them, as do
+     Deno's and workerd's public sources; a Worker's `startTls()` runs in
+     Cloudflare's network, whose code is not public and whose page does
+     not say, Deno Deploy's runtime and Bun's partly implemented
+     `node:tls` are not verified, so doctor notes a destination upgrading
+     in place on the Worker, Deno and Node layers and the guide names
+     `tls = "implicit"` the one to use there. Each reply is read
      whole within `[http] total` of the command it answers, at most 16
      KiB in at most 128 lines. A plain session, `tls = "none"` (port
      25), is allowed only to a loopback host the config names, for
@@ -317,8 +326,9 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
    names no outbound TCP for what herald runs there. Doctor says per host whether
    SMTP is offered, names port 25 where the host blocks it (Workers,
    Lambda, Azure, Vercel), says where a host documents no port rule (Deno
-   Deploy, Netlify), and points a host without SMTP at the API transports,
-   which run on every host.
+   Deploy, Netlify), notes STARTTLS where the platform's upgrade in place
+   is not verified (Worker, Deno, Node), and points a host without SMTP at
+   the API transports, which run on every host.
 7. **Privacy (ADR-0067).** herald cannot read who reads an address, so a
    private announcement goes to an email route only where the route says
    `private = true`, the operator's word, and every recipient of the route

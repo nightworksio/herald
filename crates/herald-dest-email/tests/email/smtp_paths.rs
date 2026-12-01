@@ -5,7 +5,7 @@
 use herald_core::{Delivery, Facts, Sent};
 use herald_dest_email::{
     Addresses, Addressing, Auth, DestinationOptions, EXCHANGE, Email, EmailKind, GRAPH_NOTE,
-    Garbled, Mailbox, RouteOptions,
+    Garbled, Mailbox, Recipients, RouteOptions,
 };
 use herald_kinds::{DestinationConfig, DestinationKind, Placed, Probe, Probing, Reach, Recorded};
 use herald_oauth::microsoft::Cloud;
@@ -13,7 +13,9 @@ use herald_ports::{Opening, Response, Secret};
 use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
 use serde_json::json;
 
-use crate::common::{body, email_through, field, minted, named, now, token};
+use crate::common::{
+    addressed, body, dial, email_through, field, mailbox, minted, named, now, token,
+};
 use crate::smtp::{
     GREETED, OFFERS, OK, decoded, microsoft, password, plain, sent_through, server, session,
 };
@@ -126,6 +128,36 @@ fn an_address_beyond_ascii_needs_a_server_offering_smtputf8() {
     );
 }
 
+#[test]
+fn a_recipient_beyond_ascii_alone_needs_smtputf8_and_ascii_addresses_do_not() {
+    let recipients = Recipients::new(
+        vec![
+            mailbox("ops@example.org"),
+            Mailbox::parse_utf8("jörg@example.org").unwrap(),
+        ],
+        Vec::new(),
+        Vec::new(),
+    )
+    .unwrap();
+    let email = Email::new(addressed(recipients), server(Opening::Tls, plain()));
+    let streams = ScriptedStreams::new(&[GREETED, OFFERS, "235\r\n", "221\r\n"]);
+    assert_eq!(
+        sent_through(&email, &streams, &ScriptedHttp::new(Vec::new())),
+        refused(
+            "the SMTP server does not offer SMTPUTF8, which an address beyond ASCII needs (RFC 6531)"
+        )
+    );
+    let offered = "250-smtp.example.org\r\n250-AUTH PLAIN\r\n250 SMTPUTF8\r\n";
+    let (_, kept) = session(
+        server(Opening::Tls, plain()),
+        &[GREETED, offered, "235\r\n", "500 5.5.2\r\n", "221\r\n"],
+    );
+    assert!(
+        kept.contains(&"C: MAIL FROM:<releases@example.org>\r\n".to_owned()),
+        "{kept:?}"
+    );
+}
+
 fn probed(email: &Email, streams: &ScriptedStreams, http: &ScriptedHttp) -> Vec<Probe> {
     pollster::block_on(email.probe(
         http,
@@ -219,7 +251,7 @@ fn a_table_reaches_its_server_signing_in_by_login_or_by_google_s_token() {
     }));
     assert_eq!(
         reached(&login, password(), Vec::new()).streams_to(),
-        Some(("smtp.example.org", 465))
+        Some(dial("smtp.example.org", 465, Opening::Tls))
     );
     let google = options(&json!({
         "transport": "smtp", "from": "releases@example.org", "host": "smtp.gmail.com",
@@ -255,6 +287,13 @@ fn a_table_reaches_its_server_signing_in_by_login_or_by_google_s_token() {
     ))
     .unwrap();
     assert_eq!(sent, Sent::Landed(Facts::default()));
+    assert!(
+        streams
+            .kept()
+            .contains(&"C: EHLO example.org\r\n".to_owned()),
+        "{:?}",
+        streams.kept()
+    );
     let requests = http.requests();
     assert_eq!(
         field(&body(&requests[0]), "refresh_token").as_deref(),
@@ -302,7 +341,7 @@ fn a_table_reaches_its_server_with_a_password_or_as_a_microsoft_app_and_other_tr
     }));
     assert_eq!(
         reached(&plain, password(), Vec::new()).streams_to(),
-        Some(("smtp.example.org", 465))
+        Some(dial("smtp.example.org", 465, Opening::Tls))
     );
     let app = options(&json!({
         "transport": "smtp", "from": "releases@example.org", "host": "smtp.office365.com",

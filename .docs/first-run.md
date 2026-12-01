@@ -392,7 +392,14 @@ user name and the password the secret holds. herald connects to `host` with
 TLS from the first byte, on port 465 where `port` is unset (RFC 8314);
 `tls = "starttls"` connects on 587 and upgrades in place, refusing a server
 whose `EHLO` answer offers no `STARTTLS`, so nothing is sent in the clear
-(RFC 3207). `auth` is `plain` where unset, or `login`; `auth = "xoauth2"`
+(RFC 3207), and ending the session where the server sent more after its
+answer to `STARTTLS` before TLS began. Bytes sent then that herald has not
+yet read stay with the platform: herald's own build and Node hand them to
+the TLS handshake, which refuses them, but on a Worker
+(`cloudflare:sockets`, whose `startTls()` runs in Cloudflare's network and
+whose page does not say), on Deno Deploy and on Bun that is not verified,
+so use `tls = "implicit"` there wherever the server takes it; `herald
+doctor` notes a destination upgrading in place on those hosts. `auth` is `plain` where unset, or `login`; `auth = "xoauth2"`
 with `oauth = "microsoft"` signs in as an app of Exchange Online
 (`tenant`, `client_id`, `client_secret`, the app granted `SMTP.SendAsApp`
 and its service principal the mailbox,

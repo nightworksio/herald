@@ -5,7 +5,7 @@
 use herald_core::{Announcement, Delivery, Entry, Sent, Step, Text};
 use herald_dest_email::{Addressing, Carrier, Email, Mailbox, Recipients};
 use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
-use herald_ports::{Request, Response};
+use herald_ports::{Dial, Opening, Request, Response};
 use herald_testing::{FakeSigner, ScriptedHttp, sample};
 use jiff::Timestamp;
 use serde_json::Value;
@@ -169,4 +169,12 @@ pub fn field(form: &str, name: &str) -> Option<String> {
                 .unwrap_or_default()
         })
     })
+}
+
+pub(crate) const fn dial(host: &str, port: u16, opening: Opening) -> Dial<'_> {
+    Dial {
+        host,
+        port,
+        opening,
+    }
 }

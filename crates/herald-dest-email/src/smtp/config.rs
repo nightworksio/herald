@@ -3,7 +3,7 @@ use std::net::IpAddr;
 use herald_core::SecretRef;
 use herald_kinds::Fault;
 use herald_oauth::google;
-use herald_ports::{Opening, Secret, loopback};
+use herald_ports::{Dial, Opening, Secret, loopback};
 
 use super::{Auth, EXCHANGE, Login, Oauth, Smtp, port};
 use crate::address::{AddrSpec, host_name};
@@ -56,14 +56,20 @@ impl DestinationOptions {
         }
     }
 
-    /// The host and port of its SMTP server, where it sends by SMTP.
+    /// The host and port of its SMTP server and how a session with it
+    /// opens, where it sends by SMTP.
     #[must_use]
-    pub fn smtp_to(&self) -> Option<(&str, u16)> {
+    pub fn smtp_to(&self) -> Option<Dial<'_>> {
         let host = self
             .host
             .as_deref()
             .filter(|_| self.transport == Transport::Smtp)?;
-        Some((host, self.port.unwrap_or_else(|| port(self.smtp_opening()))))
+        let opening = self.smtp_opening();
+        Some(Dial {
+            host,
+            port: self.port.unwrap_or_else(|| port(opening)),
+            opening,
+        })
     }
 
     /// The name it greets its SMTP server with: `hello`, else the domain of
@@ -272,7 +278,11 @@ impl DestinationOptions {
     /// Its SMTP server, signed in to with `secret`, its credential, and
     /// `read`, a Google client's secret where it is read beside it.
     pub(crate) fn smtp(&self, secret: Secret, read: Option<Secret>) -> Option<Smtp> {
-        let (host, port) = self.smtp_to()?;
+        let Dial {
+            host,
+            port,
+            opening,
+        } = self.smtp_to()?;
         let login = match self.auth.unwrap_or_default() {
             SmtpAuth::Plain => Login::Password(Auth::Plain {
                 username: self.username.clone()?,
@@ -309,12 +319,6 @@ impl DestinationOptions {
                 },
             },
         };
-        Some(Smtp::new(
-            host,
-            port,
-            self.smtp_opening(),
-            &self.smtp_hello(),
-            login,
-        ))
+        Some(Smtp::new(host, port, opening, &self.smtp_hello(), login))
     }
 }

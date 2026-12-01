@@ -37,6 +37,7 @@ pub(crate) fn actions() -> Layer {
         keyring: Memory::PerRequest,
         steps: false,
         smtp: herald_flows::Smtp::Open,
+        upgrade: herald_flows::Upgrade::Known,
     }
 }
 

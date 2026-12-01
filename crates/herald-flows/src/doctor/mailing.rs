@@ -2,30 +2,37 @@
 //! (ADR-0094).
 
 use herald_config::Config;
+use herald_ports::Opening;
 
-use super::{Findings, Layer, Smtp, gap};
+use super::{Findings, Layer, Smtp, Upgrade, gap};
 
 /// The transports that send email on every layer, over `Http` alone.
 const EVERYWHERE: &str = "ses, mailgun, gmail, graph, postmark or resend";
 
 /// Each destination of `config` that sends by SMTP, as `layer` serves it:
 /// a gap where it opens no connection or blocks the destination's port,
-/// and a note where its provider documents no port rule.
+/// a note where its provider documents no port rule, and a note where the
+/// destination upgrades in place and what the layer does with bytes sent
+/// before the upgrade is not known.
 pub(super) fn mailed(config: &Config, layer: &Layer, findings: &mut Findings) {
     for (name, destination) in &config.destinations {
-        let Some((_, port)) = destination.streams_to() else {
+        let Some(dial) = destination.streams_to() else {
             continue;
         };
         let name = name.as_str();
+        let port = dial.port;
         match layer.smtp {
-            Smtp::Unoffered => findings.gaps.push(gap(
-                "sending email by SMTP",
-                format!("destinations.{name}.transport"),
-                format!(
-                    "the {} layer opens no TCP connection; send through {EVERYWHERE}, which every layer offers",
-                    layer.name
-                ),
-            )),
+            Smtp::Unoffered => {
+                findings.gaps.push(gap(
+                    "sending email by SMTP",
+                    format!("destinations.{name}.transport"),
+                    format!(
+                        "the {} layer opens no TCP connection; send through {EVERYWHERE}, which every layer offers",
+                        layer.name
+                    ),
+                ));
+                continue;
+            }
             Smtp::Blocks { ports, source } if ports.contains(&port) => findings.gaps.push(gap(
                 "sending email by SMTP",
                 format!("destinations.{name}.port"),
@@ -39,6 +46,12 @@ pub(super) fn mailed(config: &Config, layer: &Layer, findings: &mut Findings) {
                 "The destination {name} sends by SMTP to port {port}, and the provider of the {} layer documents no port rule, so whether it reaches that port is known only once it sends; herald doctor --online connects to it.",
                 layer.name
             )),
+        }
+        if let (Opening::StartTls, Upgrade::Unknown(why)) = (dial.opening, layer.upgrade) {
+            findings.notes.push(format!(
+                "The destination {name} sends by SMTP over a connection upgraded to TLS in place (tls = \"starttls\") on the {} layer, where {why}; tls = \"implicit\" (port 465), TLS from the first byte, leaves nothing to upgrade and is the one to use there where the server takes it.",
+                layer.name
+            ));
         }
     }
 }

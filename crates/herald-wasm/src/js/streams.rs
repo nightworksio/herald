@@ -73,12 +73,10 @@ impl Stream for JsStream {
     fn read(&mut self) -> Boxed<'_, Result<Vec<u8>, HttpError>> {
         let stream = self.0.clone();
         Box::pin(SendWrapper::new(async move {
-            let read = settled(stream.read()).await.map_err(broken)?;
-            Ok(if read.is_null() || read.is_undefined() {
-                Vec::new()
-            } else {
-                bytes(&read)
-            })
+            settled(stream.read())
+                .await
+                .map(|read| bytes(&read))
+                .map_err(broken)
         }))
     }
 

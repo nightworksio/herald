@@ -1,4 +1,4 @@
-use herald_flows::{Cadence, Egress, Layer, Memory, ROUND_SECRET, Rounds, Smtp, Tier};
+use herald_flows::{Cadence, Egress, Layer, Memory, ROUND_SECRET, Rounds, Smtp, Tier, Upgrade};
 use herald_kinds::Offer;
 use herald_models::Speaks;
 use std::num::NonZeroUsize;
@@ -84,6 +84,20 @@ const LAMBDA_PORTS: &str =
 const AZURE_PORTS: &str = "https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-network/troubleshoot-outbound-smtp-connectivity";
 /// Where Vercel says its functions reach no port 25.
 const VERCEL_PORTS: &str = "https://vercel.com/kb/guide/serverless-functions-and-smtp";
+
+/// What is known of a Worker's `startTls()`: Cloudflare's page
+/// <https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/>
+/// does not say, and workerd's source shows only the open runtime.
+const WORKER_UPGRADE: &str = "a Worker's startTls() runs in Cloudflare's network, whose code is not public and whose documentation does not say what it does with bytes the server sent before the upgrade that the Worker did not read; workerd, its open-source runtime, hands them to the TLS handshake, which refuses them";
+
+/// What is known of `Deno.startTls()`: Deno's source alone shows it.
+const DENO_UPGRADE: &str = "Deno's public source hands bytes the server sent before Deno.startTls(), which herald did not read, to the TLS handshake, which refuses them, and herald has not verified that Deno Deploy runs that same code";
+
+/// What is known of an upgrade on Node or Bun: Node's source shows its
+/// own; Bun's page
+/// <https://bun.com/docs/runtime/nodejs-compat> marks its `node:tls`
+/// partly implemented.
+const BUN_UPGRADE: &str = "on Node the TLS socket takes over the connection's own handle, so bytes the server sent before the upgrade, which herald did not read, reach the TLS handshake, which refuses them; herald has not verified what Bun, whose node:tls its documentation marks partly implemented, does with them";
 
 /// The secret Vercel's cron sends, which herald takes as the round secret
 /// where that is unset.
@@ -235,6 +249,28 @@ impl Hosting {
             Self::Deno | Self::Netlify => Smtp::Undocumented,
             Self::Actions | Self::Node | Self::Server => Smtp::Open,
             Self::Wasi | Self::Spin | Self::Fastly => Smtp::Unoffered,
+        }
+    }
+
+    /// What is known of its upgrade of a connection to TLS in place: on a
+    /// Worker, on Deno and on Bun, the platform's own, which herald has not
+    /// verified everywhere it runs; elsewhere herald's own or Node's, which
+    /// hand what herald did not read to the TLS handshake.
+    #[must_use]
+    pub const fn upgrade(self) -> Upgrade {
+        match self {
+            Self::Worker => Upgrade::Unknown(WORKER_UPGRADE),
+            Self::Deno => Upgrade::Unknown(DENO_UPGRADE),
+            Self::Node => Upgrade::Unknown(BUN_UPGRADE),
+            Self::Actions
+            | Self::Server
+            | Self::Lambda
+            | Self::Azure
+            | Self::Vercel
+            | Self::Netlify
+            | Self::Wasi
+            | Self::Spin
+            | Self::Fastly => Upgrade::Known,
         }
     }
 
@@ -438,6 +474,7 @@ impl Hosting {
             keyring: self.keyring(),
             steps: self.steps(),
             smtp: self.smtp(),
+            upgrade: self.upgrade(),
         }
     }
 
@@ -499,6 +536,28 @@ mod tests {
     }
 
     #[test]
+    fn a_host_whose_platform_upgrades_in_place_unseen_says_what_is_not_known() {
+        let unknown: Vec<(&str, &str)> = Hosting::ALL
+            .into_iter()
+            .filter_map(|hosting| match hosting.layer().upgrade {
+                Upgrade::Unknown(why) => Some((hosting.name(), why)),
+                Upgrade::Known => None,
+            })
+            .collect();
+        assert_eq!(
+            unknown,
+            [
+                ("worker", WORKER_UPGRADE),
+                ("deno", DENO_UPGRADE),
+                ("node", BUN_UPGRADE)
+            ]
+        );
+        for (_, why) in unknown {
+            assert!(why.contains("TLS handshake, which refuses them"), "{why}");
+        }
+    }
+
+    #[test]
     fn only_a_worker_and_spin_run_models_beside_herald() {
         for hosting in Hosting::ALL {
             let runs = match hosting {
@@ -534,6 +593,7 @@ mod tests {
                     keyring: hosting.keyring(),
                     steps: hosting.steps(),
                     smtp: hosting.smtp(),
+                    upgrade: hosting.upgrade(),
                 }
             );
         }

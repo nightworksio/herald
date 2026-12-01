@@ -72,10 +72,19 @@ fn refused(at: &str) -> HttpError {
     HttpError::Refused { url: at.to_owned() }
 }
 
+const fn dial(host: &str, port: u16, opening: Opening) -> Dial<'_> {
+    Dial {
+        host,
+        port,
+        opening,
+    }
+}
+
 #[test]
-fn a_fence_opens_its_own_host_and_port_alone_and_a_plain_one_to_a_loopback_host_alone() {
+fn a_fence_opens_its_own_host_and_port_alone_as_they_open_and_a_plain_one_to_a_loopback_host_alone()
+{
     let kept = Kept::default();
-    let fenced = Fenced::new(&kept, Some(("smtp.example.org", 465)));
+    let fenced = Fenced::new(&kept, Some(dial("smtp.example.org", 465, Opening::Tls)));
     assert!(opened(&fenced, "SMTP.example.org", 465, Opening::Tls).is_ok());
     for (host, port) in [("smtp.example.org", 25), ("other.example.org", 465)] {
         assert_eq!(
@@ -83,13 +92,28 @@ fn a_fence_opens_its_own_host_and_port_alone_and_a_plain_one_to_a_loopback_host_
             Some(refused(&format!("{host}:{port}")))
         );
     }
-    assert_eq!(
-        opened(&fenced, "smtp.example.org", 465, Opening::Plain).err(),
-        Some(refused("smtp.example.org:465"))
+    for opening in [Opening::Plain, Opening::StartTls] {
+        assert_eq!(
+            opened(&fenced, "smtp.example.org", 465, opening).err(),
+            Some(refused("smtp.example.org:465"))
+        );
+    }
+    let upgraded = Fenced::new(
+        &kept,
+        Some(dial("smtp.example.org", 587, Opening::StartTls)),
     );
-    assert!(opened(&fenced, "smtp.example.org", 465, Opening::StartTls).is_ok());
-    let local = Fenced::new(&kept, Some(("127.0.0.1", 2525)));
+    assert!(opened(&upgraded, "smtp.example.org", 587, Opening::StartTls).is_ok());
+    assert_eq!(
+        opened(&upgraded, "smtp.example.org", 587, Opening::Tls).err(),
+        Some(refused("smtp.example.org:587"))
+    );
+    let local = Fenced::new(&kept, Some(dial("127.0.0.1", 2525, Opening::Plain)));
     assert!(opened(&local, "127.0.0.1", 2525, Opening::Plain).is_ok());
+    let remote = Fenced::new(&kept, Some(dial("smtp.example.org", 25, Opening::Plain)));
+    assert_eq!(
+        opened(&remote, "smtp.example.org", 25, Opening::Plain).err(),
+        Some(refused("smtp.example.org:25"))
+    );
     let none = Fenced::new(&kept, None);
     assert_eq!(
         opened(&none, "smtp.example.org", 465, Opening::Tls).err(),
@@ -99,7 +123,7 @@ fn a_fence_opens_its_own_host_and_port_alone_and_a_plain_one_to_a_loopback_host_
         kept.said(),
         [
             "open smtp.example.org:465 Tls",
-            "open smtp.example.org:465 StartTls",
+            "open smtp.example.org:587 StartTls",
             "open 127.0.0.1:2525 Plain"
         ]
     );
@@ -108,7 +132,10 @@ fn a_fence_opens_its_own_host_and_port_alone_and_a_plain_one_to_a_loopback_host_
 #[test]
 fn a_connection_upgraded_in_place_carries_no_secret_before_its_upgrade() {
     let kept = Kept::default();
-    let fenced = Fenced::new(&kept, Some(("smtp.example.org", 587)));
+    let fenced = Fenced::new(
+        &kept,
+        Some(dial("smtp.example.org", 587, Opening::StartTls)),
+    );
     let mut stream = opened(&fenced, "smtp.example.org", 587, Opening::StartTls).unwrap();
     let secret =
         || SecretText::plain("AUTH PLAIN ").then_secret(Secret::new("SMTP_PASSWORD", "value"));
@@ -132,7 +159,8 @@ fn a_connection_upgraded_in_place_carries_no_secret_before_its_upgrade() {
             "write AUTH PLAIN value"
         ]
     );
-    let mut secured = opened(&fenced, "smtp.example.org", 587, Opening::Tls).unwrap();
+    let secure = Fenced::new(&kept, Some(dial("smtp.example.org", 465, Opening::Tls)));
+    let mut secured = opened(&secure, "smtp.example.org", 465, Opening::Tls).unwrap();
     pollster::block_on(secured.write(secret())).unwrap();
 }
 

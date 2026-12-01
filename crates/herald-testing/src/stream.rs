@@ -96,3 +96,43 @@ impl Stream for ScriptedStreams {
         Box::pin(ready(Ok(())))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use herald_ports::Secret;
+
+    use super::*;
+
+    #[test]
+    fn each_read_is_the_next_reply_and_an_empty_one_once_they_run_out_and_all_is_kept() {
+        let streams = ScriptedStreams::new(&["220 one\r\n", "250 two\r\n"]);
+        let mut stream =
+            pollster::block_on(streams.open("smtp.example.org", 587, Opening::StartTls)).unwrap();
+        assert_eq!(
+            pollster::block_on(stream.read()),
+            Ok(b"220 one\r\n".to_vec())
+        );
+        let secret = SecretText::plain("AUTH ").then_secret(Secret::new("SMTP_PASSWORD", "value"));
+        assert_eq!(pollster::block_on(stream.write(secret)), Ok(()));
+        assert_eq!(pollster::block_on(stream.start_tls()), Ok(()));
+        assert_eq!(
+            pollster::block_on(stream.read()),
+            Ok(b"250 two\r\n".to_vec())
+        );
+        assert_eq!(pollster::block_on(stream.read()), Ok(Vec::new()));
+        assert_eq!(
+            streams.kept(),
+            ["open smtp.example.org:587 StartTls", "C: AUTH value", "TLS"]
+        );
+    }
+
+    #[test]
+    fn refusing_streams_refuse_every_connection_and_keep_nothing() {
+        let streams = ScriptedStreams::refusing(HttpError::TimedOut);
+        assert_eq!(
+            pollster::block_on(streams.open("smtp.example.org", 465, Opening::Tls)).err(),
+            Some(HttpError::TimedOut)
+        );
+        assert_eq!(streams.kept(), Vec::<String>::new());
+    }
+}

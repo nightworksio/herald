@@ -2,15 +2,15 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_core::{Delivery, Entry, Facts, Sent, Step, Waits};
 use herald_dest_email::{
-    Auth, EXCHANGE, Email, Garbled, INJECTED, Login, Oauth, REPLY_LINES, REPLY_MOST, Registered,
-    Replies, STRIPPED, Smtp, port, stuffed,
+    Auth, EXCHANGE, Email, Garbled, INJECTED, LINE_MOST, Login, Oauth, REPLY_LINES, REPLY_MOST,
+    Registered, Replies, STRIPPED, Smtp, port, stuffed,
 };
 use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
 use herald_oauth::microsoft::Cloud;
 use herald_ports::{HttpError, Opening, Response, Secret};
 use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
 
-use crate::common::{announced, body, email_through, field, minted, now, token};
+use crate::common::{announced, body, dial, email_through, field, minted, now, token};
 
 pub(crate) const GREETED: &str = "220 smtp.example.org ESMTP\r\n";
 pub(crate) const OFFERS: &str =
@@ -459,6 +459,37 @@ fn a_sign_in_that_gives_no_token_opens_no_connection() {
 }
 
 #[test]
+fn a_tenant_that_is_no_path_segment_asks_for_no_token_and_opens_no_connection() {
+    let smtp = Smtp::new(
+        "smtp.office365.com",
+        587,
+        Opening::StartTls,
+        "example.org",
+        Login::Oauth {
+            username: "releases@example.org".to_owned(),
+            oauth: Oauth::Microsoft {
+                app: Registered {
+                    cloud: Cloud::Public,
+                    tenant: "..".to_owned(),
+                    client_id: "app".to_owned(),
+                    client_secret: Secret::new("SMTP_CLIENT_SECRET", ["s", "3"].concat()),
+                },
+                resource: EXCHANGE.to_owned(),
+            },
+        },
+    );
+    let streams = ScriptedStreams::new(&[]);
+    let http = ScriptedHttp::new(Vec::new());
+    let sent = sent_through(&email_through(smtp), &streams, &http);
+    assert!(
+        matches!(&sent, Sent::Refused(why) if why.contains("app's tenant")),
+        "{sent:?}"
+    );
+    assert_eq!(http.requests().len(), 0);
+    assert_eq!(streams.kept(), [] as [String; 0]);
+}
+
+#[test]
 fn a_probe_signs_in_and_quits_before_mail_from() {
     let streams = ScriptedStreams::new(&[GREETED, OFFERS, "235 2.7.0\r\n", "221\r\n"]);
     let email = email_through(server(Opening::Tls, plain()));
@@ -501,7 +532,10 @@ fn a_probe_signs_in_and_quits_before_mail_from() {
 #[test]
 fn a_destination_by_smtp_connects_to_its_own_host_and_port_and_reaches_no_url_with_a_password() {
     let email = email_through(server(Opening::Tls, plain()));
-    assert_eq!(Reach::streams_to(&email), Some(("smtp.example.org", 465)));
+    assert_eq!(
+        Reach::streams_to(&email),
+        Some(dial("smtp.example.org", 465, Opening::Tls))
+    );
     assert_eq!(email.base().bases(), Some(Vec::new()));
     assert_eq!(
         (
@@ -573,4 +607,115 @@ fn a_reply_is_bounded_by_its_lines_and_by_every_byte_of_them() {
         Ok(Some(lines - 1))
     );
     assert!(!whole.pending());
+}
+
+/// The one reply `bytes` hold, or why they are none.
+fn read_whole(bytes: &[u8]) -> Result<Option<usize>, Garbled> {
+    let mut replies = Replies::default();
+    replies.take(bytes);
+    replies
+        .reply()
+        .map(|reply| reply.map(|reply| reply.lines.len()))
+}
+
+#[test]
+fn a_reply_at_each_bound_is_read_and_one_byte_past_it_is_not() {
+    let line = |code: &str, length: usize| format!("{code}{}\r\n", "x".repeat(length - 4));
+    assert_eq!(read_whole(line("250 ", LINE_MOST).as_bytes()), Ok(Some(1)));
+    assert_eq!(
+        read_whole(line("250 ", LINE_MOST + 1).as_bytes()),
+        Err(Garbled::Longer)
+    );
+    assert_eq!(read_whole(&vec![b'2'; LINE_MOST]), Ok(None));
+    assert_eq!(read_whole(&vec![b'2'; LINE_MOST + 1]), Err(Garbled::Longer));
+    let lines = REPLY_MOST / LINE_MOST;
+    let most = format!(
+        "{}{}",
+        line("250-", LINE_MOST - 2).repeat(lines - 1),
+        line("250 ", LINE_MOST - 2)
+    );
+    assert_eq!(most.len(), REPLY_MOST);
+    assert_eq!(read_whole(most.as_bytes()), Ok(Some(lines)));
+    let over = format!(
+        "{}{}",
+        line("250-", LINE_MOST - 2).repeat(lines - 1),
+        line("250 ", LINE_MOST - 1)
+    );
+    assert_eq!(read_whole(over.as_bytes()), Err(Garbled::Longer));
+    let counted = format!("{}250 \r\n", "250-\r\n".repeat(REPLY_LINES - 1));
+    assert_eq!(read_whole(counted.as_bytes()), Ok(Some(REPLY_LINES)));
+    let more = format!("{}250 \r\n", "250-\r\n".repeat(REPLY_LINES));
+    assert_eq!(read_whole(more.as_bytes()), Err(Garbled::Longer));
+}
+
+#[test]
+fn an_enhanced_status_code_is_a_class_of_2_4_or_5_and_two_parts_of_one_to_three_digits() {
+    let named = |line: &str| {
+        let mut replies = Replies::default();
+        replies.take(line.as_bytes());
+        replies.reply().unwrap().unwrap().named()
+    };
+    for (line, name) in [
+        ("550 5.7.8 refused\r\n", "550 5.7.8"),
+        ("250 2.0.0\r\n", "250 2.0.0"),
+        ("450 4.123.999 later\r\n", "450 4.123.999"),
+        ("550 3.7.8 refused\r\n", "550"),
+        ("550 5.7 refused\r\n", "550"),
+        ("550 5.7.8.9 refused\r\n", "550"),
+        ("550 5.1234.1 refused\r\n", "550"),
+        ("550 5.7.1234 refused\r\n", "550"),
+        ("550 5.x.1 refused\r\n", "550"),
+        ("550 5..1 refused\r\n", "550"),
+    ] {
+        assert_eq!(named(line), name, "{line}");
+    }
+}
+
+/// The length of the message a session sends, as a server bounding
+/// messages to 100 bytes is told it.
+fn message_length() -> usize {
+    let small = "250-smtp.example.org\r\n250-AUTH PLAIN\r\n250 SIZE 100\r\n";
+    let (sent, _) = session(
+        server(Opening::Tls, plain()),
+        &[GREETED, small, "235\r\n", "221\r\n"],
+    );
+    let Sent::Refused(why) = sent else {
+        panic!("a message over SIZE is sent: {sent:?}")
+    };
+    why.split("this one is ")
+        .nth(1)
+        .and_then(|rest| rest.split(';').next())
+        .and_then(|length| length.parse().ok())
+        .unwrap()
+}
+
+#[test]
+fn a_message_exactly_the_size_the_server_takes_is_sent_and_size_0_bounds_nothing() {
+    let length = message_length();
+    let sized =
+        |most: usize| format!("250-smtp.example.org\r\n250-AUTH PLAIN\r\n250 SIZE {most}\r\n");
+    let (_, kept) = session(
+        server(Opening::Tls, plain()),
+        &[GREETED, &sized(length), "235\r\n", "500\r\n", "221\r\n"],
+    );
+    assert!(
+        kept.contains(&format!(
+            "C: MAIL FROM:<releases@example.org> SIZE={length}\r\n"
+        )),
+        "{kept:?}"
+    );
+    let (sent, kept) = session(
+        server(Opening::Tls, plain()),
+        &[GREETED, &sized(length - 1), "235\r\n", "221\r\n"],
+    );
+    assert!(matches!(sent, Sent::Refused(_)), "{sent:?}");
+    assert!(!kept.iter().any(|said| said.starts_with("C: MAIL")));
+    let (_, kept) = session(
+        server(Opening::Tls, plain()),
+        &[GREETED, &sized(0), "235\r\n", "500\r\n", "221\r\n"],
+    );
+    assert!(
+        kept.contains(&"C: MAIL FROM:<releases@example.org>\r\n".to_owned()),
+        "{kept:?}"
+    );
 }

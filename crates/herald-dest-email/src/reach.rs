@@ -2,7 +2,7 @@ use std::future::ready;
 
 use herald_core::{Announcement, Chore, Declined, Delivery, Entry, Profile, Sent, State, Step};
 use herald_kinds::{Audience, Probe, Probing, Reach, Signing, UnreadPosts};
-use herald_ports::{Base, Boxed, DynHttp, DynMarkers, HttpError, Response};
+use herald_ports::{Base, Boxed, Dial, DynHttp, DynMarkers, HttpError, Response};
 
 use crate::email::{EMAIL, Email, UNCHECKED};
 
@@ -29,7 +29,7 @@ impl Reach for Email {
         Self::base(self)
     }
 
-    fn streams_to(&self) -> Option<(&str, u16)> {
+    fn streams_to(&self) -> Option<Dial<'_>> {
         self.carrier().streams_to()
     }
 

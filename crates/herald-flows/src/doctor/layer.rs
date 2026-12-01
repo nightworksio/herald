@@ -94,6 +94,18 @@ pub enum Smtp {
     Unoffered,
 }
 
+/// What is known of a layer's upgrade of a connection to TLS in place
+/// (ADR-0094): whether bytes a server sent before it, which herald did not
+/// read, can reach the session after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Upgrade {
+    /// None can: herald's own code, or its platform's public source, hands
+    /// them to the TLS handshake, which refuses them.
+    Known,
+    /// What its platform does with them is not known, as this says.
+    Unknown(&'static str),
+}
+
 /// What a layer of support serves (ADR-0002), as its host describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layer {
@@ -124,6 +136,9 @@ pub struct Layer {
     pub steps: bool,
     /// Whether it sends email by SMTP (ADR-0094).
     pub smtp: Smtp,
+    /// What is known of its upgrade of a connection to TLS in place
+    /// (ADR-0094).
+    pub upgrade: Upgrade,
 }
 
 /// What doctor finds set where it runs, for the settings a layer needs.

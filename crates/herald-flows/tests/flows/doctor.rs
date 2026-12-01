@@ -1,6 +1,6 @@
 use herald_config::load;
 use herald_flows::{
-    Egress, Findings, Gap, Here, Layer, Memory, Rounds, Smtp, Tier, doctor, unserved,
+    Egress, Findings, Gap, Here, Layer, Memory, Rounds, Smtp, Tier, Upgrade, doctor, unserved,
 };
 
 use crate::harness::*;
@@ -19,6 +19,7 @@ fn layer(stores: &[&'static str]) -> Layer {
         keyring: Memory::PerRequest,
         steps: false,
         smtp: Smtp::Open,
+        upgrade: Upgrade::Known,
     }
 }
 
@@ -811,10 +812,17 @@ const MAILED: &str = "[destinations.mail]\nkind = \"email\"\ntransport = \"smtp\
 /// What doctor finds of `config`'s destination `mail` on a layer whose
 /// SMTP is `smtp`.
 fn mailed(config: &herald_config::Config, smtp: Smtp) -> Findings {
+    upgraded(config, smtp, Upgrade::Known)
+}
+
+/// What doctor finds of `config`'s destination `mail` on a layer whose
+/// SMTP is `smtp` and whose upgrade in place is `upgrade`.
+fn upgraded(config: &herald_config::Config, smtp: Smtp, upgrade: Upgrade) -> Findings {
     let mut findings = doctored(
         config,
         &Layer {
             smtp,
+            upgrade,
             ..layer(&STORES)
         },
     );
@@ -854,4 +862,34 @@ fn a_destination_sending_by_smtp_is_a_gap_where_its_layer_opens_no_connection_or
             "The destination mail sends by SMTP to port 25, and the provider of the actions layer documents no port rule, so whether it reaches that port is known only once it sends; herald doctor --online connects to it."
         ]
     );
+}
+
+#[test]
+fn a_destination_upgrading_in_place_is_noted_where_its_layer_s_upgrade_is_not_known() {
+    let starttls = config(&MAILED.replace("port = 25", "tls = \"starttls\""));
+    let unknown = Upgrade::Unknown("the platform does not say");
+    assert_eq!(
+        upgraded(&starttls, Smtp::Open, unknown).notes,
+        [
+            "The destination mail sends by SMTP over a connection upgraded to TLS in place (tls = \"starttls\") on the actions layer, where the platform does not say; tls = \"implicit\" (port 465), TLS from the first byte, leaves nothing to upgrade and is the one to use there where the server takes it."
+        ]
+    );
+    let blocks = Smtp::Blocks {
+        ports: &[25],
+        source: "https://example.org/ports",
+    };
+    let blocked = upgraded(&starttls, blocks, unknown);
+    assert_eq!((blocked.gaps.len(), blocked.notes.len()), (0, 1));
+    assert_eq!(
+        upgraded(&starttls, Smtp::Undocumented, unknown).notes.len(),
+        2
+    );
+    let known = upgraded(&starttls, Smtp::Open, Upgrade::Known);
+    assert_eq!((known.gaps.len(), known.notes.len()), (0, 0));
+    let implicit = config(&MAILED.replace("port = 25", "tls = \"implicit\""));
+    let secured = upgraded(&implicit, Smtp::Open, unknown);
+    assert_eq!((secured.gaps.len(), secured.notes.len()), (0, 0));
+    let unoffered = upgraded(&starttls, Smtp::Unoffered, unknown);
+    assert_eq!(keys(&unoffered.gaps), ["destinations.mail.transport"]);
+    assert_eq!(unoffered.notes, [] as [&str; 0]);
 }

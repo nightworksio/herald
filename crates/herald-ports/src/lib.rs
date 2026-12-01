@@ -57,5 +57,7 @@ pub use store::{
     Schedules, Store, StoreError, Subscriptions, Tokens, Unkept, Version, Versioned, Waiting,
     Written,
 };
-pub use stream::{CLEARTEXT, Fenced, Opening, Stream, Streams, UNSTREAMED, Unstreamed, loopback};
+pub use stream::{
+    CLEARTEXT, Dial, Fenced, Opening, Stream, Streams, UNSTREAMED, Unstreamed, loopback,
+};
 pub use timer::Timer;

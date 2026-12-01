@@ -2,7 +2,7 @@ use herald_core::{Delivery, Profile, SecretRef, Symbols, WaitOptions};
 use herald_kinds::{
     Checking, DestinationConfig, DestinationKind, Fault, Placed, Placement, Placing, Reached,
 };
-use herald_ports::Secret;
+use herald_ports::{Dial, Secret};
 use url::Url;
 
 use herald_oauth::microsoft::Cloud;
@@ -759,7 +759,7 @@ impl DestinationConfig for DestinationOptions {
             .map(Placed::new)
     }
 
-    fn streams_to(&self) -> Option<(&str, u16)> {
+    fn streams_to(&self) -> Option<Dial<'_>> {
         self.smtp_to()
     }
 

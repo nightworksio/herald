@@ -39,7 +39,9 @@ pub enum Transport {
 #[schemars(rename = "SmtpTls")]
 pub enum SmtpTls {
     /// TLS from the connection's first byte, on port 465 where `port` is
-    /// unset (RFC 8314).
+    /// unset (RFC 8314): the one to use on a Worker, Deno Deploy and Bun,
+    /// where what the platform does with bytes sent before an upgrade in
+    /// place is not verified.
     #[default]
     Implicit,
     /// Plain at first and upgraded by STARTTLS, on port 587 where `port`
@@ -129,9 +131,10 @@ pub struct DestinationOptions {
     /// is `starttls`, and 25 where it is `none`, where unset.
     pub port: Option<u16>,
     /// How a session with the SMTP server is secured: `implicit` where
-    /// unset, TLS from the first byte; `starttls`, upgraded in place, which
-    /// a server that does not offer it is refused for; or `none`, to a
-    /// loopback host alone.
+    /// unset, TLS from the first byte, the one to use on a Worker, Deno
+    /// Deploy and Bun; `starttls`, upgraded in place, which a server that
+    /// does not offer it, or that sends more before TLS begins, is refused
+    /// for; or `none`, to a loopback host alone.
     pub tls: Option<SmtpTls>,
     /// How herald signs in to the SMTP server: `plain` where unset,
     /// `login`, or `xoauth2`.

@@ -8,8 +8,8 @@ use herald_core::{
     ActLine, Announcement, Chore, Delivery, Entry, Key, Marker, Profile, Sent, Step, Text,
 };
 use herald_ports::{
-    Base, Boxed, DynHttp, DynMarkers, DynSigner, HttpError, MarkedThread, Markers, MarkersError,
-    Response, Streams,
+    Base, Boxed, Dial, DynHttp, DynMarkers, DynSigner, HttpError, MarkedThread, Markers,
+    MarkersError, Response, Streams,
 };
 use jiff::Timestamp;
 
@@ -52,9 +52,10 @@ pub trait Reach: fmt::Debug + Send + Sync + Itself {
     /// any public address (ADR-0007).
     fn base(&self) -> Base<'_>;
 
-    /// The host and port its `Streams` may connect to, where it sends over
-    /// a connection of its own (ADR-0094).
-    fn streams_to(&self) -> Option<(&str, u16)> {
+    /// The host and port its `Streams` may connect to and how each
+    /// connection opens, where it sends over a connection of its own
+    /// (ADR-0094).
+    fn streams_to(&self) -> Option<Dial<'_>> {
         None
     }
 

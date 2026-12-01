@@ -58,9 +58,7 @@ impl Host for Native<'_> {
     }
 
     fn streams(&self, outbound: &Outbound) -> Result<Box<dyn Streams + Send>, String> {
-        NativeStreams::new(outbound)
-            .map(|streams| Box::new(streams) as Box<dyn Streams + Send>)
-            .map_err(|error| error.to_string())
+        Ok(Box::new(NativeStreams::new(outbound)?))
     }
 
     fn var(&self, name: &str) -> Option<&str> {

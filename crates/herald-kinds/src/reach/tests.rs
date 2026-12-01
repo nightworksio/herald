@@ -211,6 +211,7 @@ fn a_reached_destination_is_its_kind_equal_only_to_the_same_and_keeps_every_defa
     assert_eq!(format!("{reached:?}"), "Plain(\"https://plain.example\")");
     assert_eq!(reached.base(), Base::At("https://plain.example"));
     assert_eq!(reached.profile(), PROFILE);
+    assert_eq!(reached.streams_to(), None);
     let announcement = sample::announcement();
     assert_eq!(reached.follows(), None);
     assert_eq!(reached.published(&announcement), None);

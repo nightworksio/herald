@@ -7,12 +7,14 @@ use herald_core::{Sent, Waits};
 use herald_kinds::Probe;
 use herald_oauth::microsoft::{self, App};
 use herald_oauth::{Held, Service, google};
-use herald_ports::{DynHttp, DynSigner, HttpError, Opening, Request, SecretText, Stream, Streams};
+use herald_ports::{
+    Dial, DynHttp, DynSigner, HttpError, Opening, Request, SecretText, Stream, Streams,
+};
 use jiff::Timestamp;
 
 pub use dialogue::{
-    Act, Auth, Errand, Garbled, INJECTED, REPLY_LINES, REPLY_MOST, Replies, Reply, SMTP, STRIPPED,
-    Session, stuffed,
+    Act, Auth, Errand, Garbled, INJECTED, LINE_MOST, REPLY_LINES, REPLY_MOST, Replies, Reply, SMTP,
+    STRIPPED, Session, stuffed,
 };
 
 use crate::gmail::Grant;
@@ -182,10 +184,15 @@ impl Smtp {
         }
     }
 
-    /// The host and port it connects to, and no other.
+    /// The host and port it connects to, and no other, and how each
+    /// connection opens.
     #[must_use]
-    pub fn to(&self) -> (&str, u16) {
-        (&self.host, self.port)
+    pub fn to(&self) -> Dial<'_> {
+        Dial {
+            host: &self.host,
+            port: self.port,
+            opening: self.opening,
+        }
     }
 
     /// The base URLs its `Http` reaches, and no other: the sign-in of the

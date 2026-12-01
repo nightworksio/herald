@@ -12,6 +12,14 @@ fn streams(total: SignedDuration) -> NativeStreams {
     .unwrap()
 }
 
+/// What `server` heard, failing where it heard nothing within seconds.
+async fn heard<T>(server: tokio::task::JoinHandle<T>) -> T {
+    timeout(Duration::from_secs(5), server)
+        .await
+        .expect("the server heard nothing")
+        .unwrap()
+}
+
 #[tokio::test]
 async fn a_plain_connection_carries_bytes_both_ways_and_reads_none_once_closed() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -33,7 +41,7 @@ async fn a_plain_connection_carries_bytes_both_ways_and_reads_none_once_closed()
     let line =
         SecretText::plain("AUTH PLAIN ").then_secret(Secret::new("SMTP_PASSWORD", "dmFsdWU="));
     stream.write(line).await.unwrap();
-    assert_eq!(server.await.unwrap(), b"AUTH PLAIN dmFsdWU=");
+    assert_eq!(heard(server).await, b"AUTH PLAIN dmFsdWU=");
     assert_eq!(stream.read().await.unwrap(), Vec::<u8>::new());
 }
 
@@ -96,8 +104,9 @@ async fn a_reply_trickled_a_byte_at_a_time_ends_its_bound_after_the_last_write()
         .unwrap();
     let started = Instant::now();
     let ended = loop {
-        if let Err(error) = stream.read().await {
-            break error;
+        match stream.read().await {
+            Ok(read) => assert!(!read.is_empty(), "the server closed"),
+            Err(error) => break error,
         }
     };
     assert_eq!(ended, HttpError::TimedOut);
@@ -172,7 +181,7 @@ async fn tls_from_the_first_byte_carries_bytes_both_ways_verified_against_the_co
         .write(SecretText::plain("EHLO example.org"))
         .await
         .unwrap();
-    assert_eq!(server.await.unwrap(), b"EHLO example.org");
+    assert_eq!(heard(server).await, b"EHLO example.org");
 }
 
 #[tokio::test]
@@ -200,8 +209,8 @@ async fn a_plain_connection_is_upgraded_in_place_once_and_is_no_connection_after
         .write(SecretText::plain("EHLO example.org"))
         .await
         .unwrap();
+    assert_eq!(heard(server).await, b"EHLO example.org");
     assert_eq!(stream.read().await.unwrap(), b"250 ok\r\n");
-    assert_eq!(server.await.unwrap(), b"EHLO example.org");
     assert_eq!(
         stream.start_tls().await,
         Err(HttpError::unreachable(
@@ -237,5 +246,9 @@ async fn a_host_that_is_no_certificate_name_is_not_connected_to_and_unreadable_r
         }),
         ..Outbound::default()
     });
-    assert!(broken.is_err());
+    let why = broken.err().unwrap_or_default();
+    assert!(
+        why.starts_with("TLS for outbound connections could not be set up: broken.pem: "),
+        "{why}"
+    );
 }

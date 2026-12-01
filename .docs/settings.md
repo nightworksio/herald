@@ -846,7 +846,7 @@ Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microso
 | `destinations.<name>.symbols.rule` | [OneCharacter](#onecharacter) | A rule's character, drawn three wide; `─` where unset. |
 | `destinations.<name>.symbols.todo` | [OneCharacter](#onecharacter) | A task to do; `☐` where unset. |
 | `destinations.<name>.tenant` | string | The Microsoft Entra tenant the app signs in under, on Microsoft Graph or by SMTP with Microsoft: its id or a domain of it. |
-| `destinations.<name>.tls` | [SmtpTls](#smtptls) | How a session with the SMTP server is secured: `implicit` where unset, TLS from the first byte; `starttls`, upgraded in place, which a server that does not offer it is refused for; or `none`, to a loopback host alone. |
+| `destinations.<name>.tls` | [SmtpTls](#smtptls) | How a session with the SMTP server is secured: `implicit` where unset, TLS from the first byte, the one to use on a Worker, Deno Deploy and Bun; `starttls`, upgraded in place, which a server that does not offer it, or that sends more before TLS begins, is refused for; or `none`, to a loopback host alone. |
 | `destinations.<name>.transport` | [EmailTransport](#emailtransport) | How each message leaves: `ses`, Amazon SES's API, `mailgun`, Mailgun's, `gmail`, Gmail's, `graph`, Microsoft Graph's, `postmark`, Postmark's, `resend`, Resend's, or `smtp`, an SMTP server. |
 | `destinations.<name>.user` | string | The mailbox each message is sent from: on Gmail the user a service account acts for, on Microsoft Graph the user whose mailbox sends; the address of `from` where unset. |
 | `destinations.<name>.username` | string | The user name herald signs in to the SMTP server as; with `xoauth2` the mailbox the token sends from, the address of `from` where unset. |

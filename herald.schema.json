@@ -3394,7 +3394,7 @@
               "type": "string"
             },
             "tls": {
-              "description": "How a session with the SMTP server is secured: `implicit` where\nunset, TLS from the first byte; `starttls`, upgraded in place, which\na server that does not offer it is refused for; or `none`, to a\nloopback host alone.",
+              "description": "How a session with the SMTP server is secured: `implicit` where\nunset, TLS from the first byte, the one to use on a Worker, Deno\nDeploy and Bun; `starttls`, upgraded in place, which a server that\ndoes not offer it, or that sends more before TLS begins, is refused\nfor; or `none`, to a loopback host alone.",
               "$ref": "#/$defs/SmtpTls"
             },
             "transport": {
@@ -8263,7 +8263,7 @@
       "description": "How a session with an SMTP server is secured.",
       "oneOf": [
         {
-          "description": "TLS from the connection's first byte, on port 465 where `port` is\nunset (RFC 8314).",
+          "description": "TLS from the connection's first byte, on port 465 where `port` is\nunset (RFC 8314): the one to use on a Worker, Deno Deploy and Bun,\nwhere what the platform does with bytes sent before an upgrade in\nplace is not verified.",
           "type": "string",
           "const": "implicit"
         },

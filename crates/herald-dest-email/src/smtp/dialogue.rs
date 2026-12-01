@@ -6,8 +6,8 @@ use crate::message::{Position, Written};
 /// The most bytes one reply of a server may hold.
 pub const REPLY_MOST: usize = 16_384;
 
-/// The most bytes one line of a reply may hold.
-const LINE_MOST: usize = 2_048;
+/// The most bytes one line of a reply may hold, its line end aside.
+pub const LINE_MOST: usize = 2_048;
 
 /// The most lines one reply may hold.
 pub const REPLY_LINES: usize = 128;
