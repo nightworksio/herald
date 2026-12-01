@@ -55,21 +55,6 @@ fn unzoned_in(name: &str, example: &str, bundled: bool) -> String {
     }
 }
 
-/// A setting every window of a list may give, each that gives it the same.
-struct Agreed<T> {
-    value: Option<T>,
-    clean: bool,
-}
-
-impl<T: PartialEq> Agreed<T> {
-    const fn new() -> Self {
-        Self {
-            value: None,
-            clean: true,
-        }
-    }
-}
-
 impl Loader<'_> {
     /// A destination's quiet hours, `quiet` written at `path`: none where
     /// it gives none, and `Err` where they are not sound.
@@ -223,12 +208,9 @@ impl Loader<'_> {
             );
             return None;
         }
-        let mut sound = true;
+        let errors = self.errors.len();
         let mut windows = Vec::new();
-        let mut deliver = Agreed::new();
-        let mut urgent = Agreed::new();
-        let mut most = Agreed::new();
-        let mut edits = Agreed::new();
+        let (mut deliver, mut urgent, mut most, mut edits) = (None, None, None, None);
         for (index, file) in files.into_iter().enumerate() {
             let at = if listed {
                 format!("{at}[{index}]")
@@ -242,12 +224,11 @@ impl Loader<'_> {
                 self.agree(&mut edits, given, &format!("{at}.edits"));
             }
             if let Some(given) = &file.most {
-                let checked = self.quiet_most(given, &at);
-                sound &= checked;
+                self.quiet_most(given, &at);
                 self.agree(&mut most, given, &format!("{at}.most"));
             }
             if let Some(given) = &file.urgent {
-                sound &= self.urgent_known(given, &at);
+                self.urgent_known(given, &at);
                 let kinds = Spanned::new(
                     given.span(),
                     given
@@ -258,47 +239,42 @@ impl Loader<'_> {
                 );
                 self.agree(&mut urgent, &kinds, &format!("{at}.urgent"));
             }
-            match self.quiet_window(&file, &at) {
-                Some(window) => windows.push(window),
-                None => sound = false,
-            }
+            windows.extend(self.quiet_window(&file, &at));
         }
-        let agreed = deliver.clean && urgent.clean && most.clean && edits.clean;
-        (sound && agreed).then(|| Quiet {
+        (self.errors.len() == errors).then(|| Quiet {
             windows,
-            deliver: deliver.value.unwrap_or_default(),
-            urgent: urgent.value.unwrap_or_else(Quiet::urgent_default),
-            most: most.value.unwrap_or(QUIET_MOST),
-            edits: edits.value.unwrap_or_default(),
+            deliver: deliver.unwrap_or_default(),
+            urgent: urgent.unwrap_or_else(Quiet::urgent_default),
+            most: most.unwrap_or(QUIET_MOST),
+            edits: edits.unwrap_or_default(),
         })
     }
 
-    /// `agreed` taking `given`, written at `at`, where it agrees with what
-    /// an earlier window gave.
+    /// `agreed` taking `given`, written at `at`, where no earlier window
+    /// gave it differently: a setting every window of a list may give, each
+    /// that gives it the same.
     fn agree<T: PartialEq + Clone>(
         &mut self,
-        agreed: &mut Agreed<T>,
+        agreed: &mut Option<T>,
         given: &Spanned<T>,
         at: &str,
     ) {
-        match &agreed.value {
-            Some(value) if value != given.get_ref() => {
-                self.error(
-                    &given.span(),
-                    at,
-                    "the windows of one route's quiet hours give it the same; give it once, or the same in each",
-                );
-                agreed.clean = false;
-            }
+        match agreed {
+            Some(value) if value != given.get_ref() => self.error(
+                &given.span(),
+                at,
+                "the windows of one route's quiet hours give it the same; give it once, or the same in each",
+            ),
             Some(_) => {}
-            None => agreed.value = Some(given.get_ref().clone()),
+            None => *agreed = Some(given.get_ref().clone()),
         }
     }
 
-    /// Whether `most`, written in the window at `at`, is within bounds.
-    fn quiet_most(&mut self, most: &Spanned<usize>, at: &str) -> bool {
+    /// `most`, written in the window at `at`, refused where it is out of
+    /// bounds.
+    fn quiet_most(&mut self, most: &Spanned<usize>, at: &str) {
         if (1..=QUIET_MOST_ALLOWED).contains(most.get_ref()) {
-            return true;
+            return;
         }
         self.error(
             &most.span(),
@@ -307,13 +283,11 @@ impl Loader<'_> {
                 "an announcement of quiet hours takes from 1 to {QUIET_MOST_ALLOWED} events; give most within them"
             ),
         );
-        false
     }
 
-    /// Whether every kind of `urgent`, written in the window at `at`, is a
-    /// kind there is.
-    fn urgent_known(&mut self, urgent: &Spanned<Vec<Spanned<Kind>>>, at: &str) -> bool {
-        let mut known = true;
+    /// Each kind of `urgent`, written in the window at `at`, refused where
+    /// there is no such kind.
+    fn urgent_known(&mut self, urgent: &Spanned<Vec<Spanned<Kind>>>, at: &str) {
         for (index, kind) in urgent.get_ref().iter().enumerate() {
             if self.specs.get(kind.get_ref()).is_some() {
                 continue;
@@ -333,9 +307,7 @@ impl Loader<'_> {
                     list(&names)
                 ),
             );
-            known = false;
         }
-        known
     }
 
     /// The window `file` writes at `at`, where its ends and zone are sound.

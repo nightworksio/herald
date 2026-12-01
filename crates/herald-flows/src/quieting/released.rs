@@ -32,7 +32,6 @@ pub(crate) const QUIET_KEY: &str = "quiet/";
 struct Read {
     kept: Versioned<Pending>,
     source: SourceName,
-    member: Option<String>,
     path: Option<String>,
     event: Event,
     reach: Option<Reach>,
@@ -174,7 +173,6 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Releasing<'_, '_, S, C, G, H> {
             }
             Ok(Some((event, reach, path))) => Ok(Some(Read {
                 source: held.source,
-                member: held.member,
                 path,
                 event,
                 reach,
@@ -218,7 +216,6 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Releasing<'_, '_, S, C, G, H> {
             Within {
                 routes: Some(routes),
                 reach: read.reach.as_ref(),
-                member: read.member.as_deref(),
                 released: true,
                 ..Within::default()
             },

@@ -169,6 +169,52 @@ fn an_owner_s_webhook_is_announced_only_where_its_last_membership_record_holds_t
 }
 
 #[test]
+fn an_owner_s_webhook_reaches_the_routes_its_member_names_beside_its_source_s() {
+    let world = owned_world_with("repositories = { cli = { routes = [\"elsewhere\"] } }\n");
+    let job = delivered(&world);
+    kept(&world, Visibility::Public, false);
+    let Did::Announced(announced) = world.work(job) else {
+        panic!("the member's release is announced");
+    };
+    let mut routes: Vec<&str> = announced.iter().map(|done| done.route.as_str()).collect();
+    routes.sort_unstable();
+    assert_eq!(routes, ["elsewhere", "followed"]);
+}
+
+#[test]
+fn an_owner_s_webhook_in_quiet_hours_is_held_as_the_member_s() {
+    let text = config_text()
+        .replacen(
+            "repository = \"cli/cli\"\nwebhook",
+            "owner = \"cli\"\nwebhook",
+            1,
+        )
+        .replacen(
+            "actor = \"php-mutation-gate\"",
+            "actor = \"php-mutation-gate\"\nquiet = [{ between = [\"00:00\", \"12:00\"], deliver = \"each\" }, { between = [\"12:00\", \"00:00\"] }]",
+            1,
+        );
+    let config = load(
+        "herald.toml",
+        &text,
+        &|_| Err(String::new()),
+        &crate::harness::kinds(),
+    )
+    .unwrap();
+    let world = World::with(config, Script::default());
+    let job = delivered(&world);
+    kept(&world, Visibility::Public, false);
+    world.work(job);
+    let held =
+        pollster::block_on(herald_ports::Waiting::every_pending(&world.store.inner)).unwrap();
+    let members: Vec<Option<&str>> = held
+        .iter()
+        .map(|kept| kept.value.events[0].member.as_deref())
+        .collect();
+    assert_eq!(members, [Some(ID)]);
+}
+
+#[test]
 fn an_owner_s_webhook_whose_membership_cannot_be_read_releases_its_delivery() {
     let mut world = owned_world();
     let job = delivered(&world);

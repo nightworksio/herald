@@ -157,16 +157,17 @@ impl Quiet {
     }
 
     /// Every span of each window that begins from [`BEGUN`] days before
-    /// `now`'s day until [`LONGEST_HOLD`] after it.
+    /// `now`'s day until the day [`LONGEST_HOLD`] after it.
     fn spans_around(&self, now: Timestamp) -> Vec<Span<'_>> {
-        let days = usize::try_from(LONGEST_HOLD.as_hours() / 24).unwrap_or_default() + BEGUN + 1;
+        let latest = now.checked_add(LONGEST_HOLD).unwrap_or(Timestamp::MAX);
         self.windows
             .iter()
             .flat_map(|window| {
                 let today = now.to_zoned_datetime(window.zone.clone()).date();
+                let last = latest.to_zoned_datetime(window.zone.clone()).date();
                 let first = (0..BEGUN).try_fold(today, |date, _| date.yesterday().ok());
                 std::iter::successors(first, |date| date.tomorrow().ok())
-                    .take(days)
+                    .take_while(|date| *date <= last)
                     .flat_map(|date| window.spans(date))
                     .collect::<Vec<_>>()
             })

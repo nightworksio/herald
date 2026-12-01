@@ -20,10 +20,12 @@ fn quiet(quiet: &str, extra: &str) -> Config {
 }
 
 /// [`quiet`], its route's id `id`; its quiet hours `false` where `quiet`
-/// is "off".
+/// is "off", and `quiet` itself where it is a list of windows.
 fn renamed(id: &str, quiet: &str, extra: &str) -> Config {
     let quiet = if quiet == "off" {
         "quiet = false".to_owned()
+    } else if quiet.starts_with('[') {
+        format!("quiet = {quiet}")
     } else {
         format!("quiet = {{ between = [\"12:00\", \"13:00\"]{quiet} }}")
     };
@@ -342,6 +344,77 @@ fn what_quiet_hours_held_stays_held_where_its_announcement_fails() {
         "{outcomes:?}"
     );
     assert!(held(&store, &release("cli", 2)).is_some());
+}
+
+#[test]
+fn what_quiet_hours_held_is_released_to_their_route_alone() {
+    let other = "[[routes]]\nid = \"open\"\nsources = [\"gate\"]\ndestination = \"discord\"\nchannel = \"1566200000000000100\"\ntemplate = \"train\"";
+    let config = quiet(", deliver = \"each\"", other);
+    let (store, script) = (healthy(), Script::answering(&[POSTED, POSTED]));
+    sent(&config, (&store, NOON), &script, &release("cli", 2));
+    assert_eq!(script.seen().len(), 1);
+    assert_eq!(
+        round_outcomes(&swept(&config, (&store, at(60)), &script)),
+        [posted()]
+    );
+    assert_eq!(script.seen().len(), 2);
+}
+
+#[test]
+fn releasing_what_is_due_announces_what_quiet_hours_held() {
+    let config = quiet("", "");
+    let (store, script) = (healthy(), Script::answering(&[POSTED]));
+    sent(&config, (&store, NOON), &script, &release("cli", 2));
+    let prepared = pollster::block_on(herald_flows::prepare(
+        &config,
+        &secrets(),
+        &FakeSigner,
+        herald_config::Uses::Announces,
+    ))
+    .unwrap();
+    let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
+    let ports = Ports {
+        streams: &herald_ports::Unstreamed,
+        recorded: None,
+        store: &store,
+        clock: &FakeClock::at(at(60)),
+        signer: &FakeSigner,
+        budget: Budget::UNBOUNDED,
+    };
+    let released = pollster::block_on(herald_flows::release_due(&config, &connected, &ports, "r3"));
+    assert_eq!(round_outcomes(&released), [posted()]);
+}
+
+#[test]
+fn what_each_of_two_quiet_windows_held_is_announced_as_one_of_its_own() {
+    let config = renamed(
+        "train",
+        "[{ between = [\"12:00\", \"12:30\"] }, { between = [\"12:40\", \"13:00\"] }]",
+        "",
+    );
+    let (store, script) = (healthy(), Script::answering(&[POSTED, POSTED]));
+    assert_eq!(
+        sent(&config, (&store, NOON), &script, &release("cli", 2)),
+        quieted(30)
+    );
+    assert_eq!(
+        sent(&config, (&store, at(45)), &script, &release("web", 3)),
+        quieted(60)
+    );
+    assert_eq!(
+        round_outcomes(&swept(&config, (&store, at(60)), &script)),
+        [posted(), posted()]
+    );
+    assert!(
+        body(&script, 0).contains("cli with"),
+        "{}",
+        body(&script, 0)
+    );
+    assert!(
+        body(&script, 1).contains("web with"),
+        "{}",
+        body(&script, 1)
+    );
 }
 
 #[test]

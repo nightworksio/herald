@@ -195,6 +195,105 @@ fn a_held_tag_of_a_member_is_bounded_by_its_record_whether_or_not_its_source_sti
 }
 
 #[test]
+fn a_held_tag_of_a_member_reaches_only_the_routes_it_names_where_they_are_its_only_ones() {
+    let store = healthy();
+    let config = owned_in(TEAM, |options| {
+        options.repositories = BTreeMap::from([(
+            "herald".to_owned(),
+            herald_sources_forge::Override {
+                routes: Some(vec!["team".to_owned()]),
+                routes_only: Some(true),
+                ..herald_sources_forge::Override::default()
+            },
+        )]);
+    });
+    kept(&store, Visibility::Public);
+    held(&store);
+    let posted = (
+        "/channels/1566200000000000300/messages",
+        200,
+        r#"{"id":"3"}"#,
+    );
+    let swept = swept_held(&config, &store, &Script::answering(&[posted]));
+    let Sweep::Released { announced, .. } = &swept[0].outcome else {
+        panic!("{swept:?}");
+    };
+    let routes: Vec<&str> = announced[0]
+        .announced
+        .iter()
+        .map(|done| done.route.as_str())
+        .collect();
+    assert_eq!(routes, ["team"]);
+}
+
+#[test]
+fn a_member_s_release_polled_in_quiet_hours_is_held_as_the_member_s() {
+    let store = healthy();
+    let config = owned_in("quiet = { between = [\"11:00\", \"13:00\"] }", |options| {
+        options.backfill = 1;
+    });
+    let one = repositories(&[(1, "herald")]);
+    let release = releases("herald", &[("v1", NOON)]);
+    let script = Script::answering(&[
+        (LISTING, 200, &one),
+        (&super::released("herald"), 200, &release),
+        ("/repos/nightworksio/herald", 200, &described(1, "herald")),
+    ]);
+    polled(&config, &store, &script, NOON);
+    let held = pollster::block_on(store.inner.every_pending()).unwrap();
+    let members: Vec<Option<&str>> = held
+        .iter()
+        .filter(|kept| matches!(kept.value.hold, Hold::Quiet { .. }))
+        .map(|kept| kept.value.events[0].member.as_deref())
+        .collect();
+    assert_eq!(members, [Some("1")]);
+}
+
+#[test]
+fn what_quiet_hours_held_of_a_member_is_released_one_by_one_only_where_the_member_reaches() {
+    let store = healthy();
+    let quiet =
+        format!("quiet = {{ between = [\"11:00\", \"12:00\"], deliver = \"each\" }}\n{TEAM}");
+    let config = owned_in(&quiet, |options| {
+        options.repositories = BTreeMap::from([(
+            "herald".to_owned(),
+            herald_sources_forge::Override {
+                routes: Some(vec!["team".to_owned()]),
+                routes_only: Some(true),
+                ..herald_sources_forge::Override::default()
+            },
+        )]);
+    });
+    kept(&store, Visibility::Public);
+    let pending = Pending {
+        hold: Hold::Quiet {
+            route: herald_core::RouteId::new("releases"),
+            identity: tag().identity().clone(),
+        },
+        events: vec![HeldEvent {
+            source: SourceName::new("gate"),
+            member: Some("1".to_owned()),
+            event: tag(),
+        }],
+        opened: NOON,
+        due: NOON,
+        closed: None,
+        landed: false,
+    };
+    pollster::block_on(store.inner.put_pending(&pending, None)).unwrap();
+    let swept = swept_held(&config, &store, &Script::default());
+    let Sweep::Released {
+        announced,
+        withheld,
+    } = &swept[0].outcome
+    else {
+        panic!("{swept:?}");
+    };
+    assert_eq!(announced[0].announced, Vec::new());
+    assert!(withheld.is_some(), "{swept:?}");
+}
+
+#[test]
 fn a_held_private_event_of_a_public_member_stays_private_whether_or_not_its_source_expands() {
     let posted = (
         "/channels/1566200000000000300/messages",
