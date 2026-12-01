@@ -2,6 +2,26 @@
 
 use herald_kinds::{Answer, Ask, Lands, Variant};
 
+/// The question each first way in asks of how each message leaves,
+/// answered `value` alone.
+const fn transport(value: &'static str) -> Ask {
+    Ask {
+        key: "transport",
+        asked: "How each message leaves",
+        example: value,
+        answer: Answer::Fixed { value },
+        lands: Lands::Destination,
+    }
+}
+
+/// The question each first way in asks of whom each message goes to.
+const TO: Ask = Ask::text(
+    "to",
+    "The address each message goes to",
+    "team@example.org",
+    Lands::Route,
+);
+
 /// An email destination's first ways in: Amazon SES, Mailgun, Gmail with a
 /// refresh token or a Workspace service account, Microsoft Graph, Postmark
 /// and Resend.
@@ -11,13 +31,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
         described: "Amazon SES in one region, with an access key that may send from a verified address",
         reads_back: false,
         asks: &[
-            Ask {
-                key: "transport",
-                asked: "How each message leaves",
-                example: "ses",
-                answer: Answer::Fixed { value: "ses" },
-                lands: Lands::Destination,
-            },
+            transport("ses"),
             Ask::text(
                 "from",
                 "The address each message is from, verified in Amazon SES",
@@ -40,12 +54,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
                 "The secret that holds the secret access key",
                 "AWS_SECRET_ACCESS_KEY",
             ),
-            Ask::text(
-                "to",
-                "The address each message goes to",
-                "team@example.org",
-                Lands::Route,
-            ),
+            TO,
         ],
     },
     Variant {
@@ -53,13 +62,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
         described: "Mailgun, with a domain sending key of a domain it verified",
         reads_back: false,
         asks: &[
-            Ask {
-                key: "transport",
-                asked: "How each message leaves",
-                example: "mailgun",
-                answer: Answer::Fixed { value: "mailgun" },
-                lands: Lands::Destination,
-            },
+            transport("mailgun"),
             Ask::text(
                 "from",
                 "The address each message is from, of the domain Mailgun sends as",
@@ -83,12 +86,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
                 "The secret that holds the Mailgun API key",
                 "MAILGUN_API_KEY",
             ),
-            Ask::text(
-                "to",
-                "The address each message goes to",
-                "team@example.org",
-                Lands::Route,
-            ),
+            TO,
         ],
     },
     Variant {
@@ -96,13 +94,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
         described: "Gmail, with a refresh token the sending user granted an OAuth client the gmail.send scope",
         reads_back: false,
         asks: &[
-            Ask {
-                key: "transport",
-                asked: "How each message leaves",
-                example: "gmail",
-                answer: Answer::Fixed { value: "gmail" },
-                lands: Lands::Destination,
-            },
+            transport("gmail"),
             Ask::text(
                 "from",
                 "The address each message is from: the Gmail user's, or an address it may send as",
@@ -125,12 +117,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
                 "The secret that holds the refresh token",
                 "GMAIL_REFRESH_TOKEN",
             ),
-            Ask::text(
-                "to",
-                "The address each message goes to",
-                "team@example.org",
-                Lands::Route,
-            ),
+            TO,
         ],
     },
     Variant {
@@ -138,13 +125,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
         described: "Gmail in a Google Workspace domain, as a service account delegated the gmail.send scope",
         reads_back: false,
         asks: &[
-            Ask {
-                key: "transport",
-                asked: "How each message leaves",
-                example: "gmail",
-                answer: Answer::Fixed { value: "gmail" },
-                lands: Lands::Destination,
-            },
+            transport("gmail"),
             Ask::text(
                 "from",
                 "The address each message is from: the Workspace user's the service account acts for",
@@ -162,12 +143,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
                 "The secret that holds the private key of the service account's key file",
                 "GMAIL_PRIVATE_KEY",
             ),
-            Ask::text(
-                "to",
-                "The address each message goes to",
-                "team@example.org",
-                Lands::Route,
-            ),
+            TO,
         ],
     },
     Variant {
@@ -175,13 +151,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
         described: "Microsoft 365, through Microsoft Graph as an app granted Mail.Send",
         reads_back: false,
         asks: &[
-            Ask {
-                key: "transport",
-                asked: "How each message leaves",
-                example: "graph",
-                answer: Answer::Fixed { value: "graph" },
-                lands: Lands::Destination,
-            },
+            transport("graph"),
             Ask::text(
                 "from",
                 "The address each message is from: the mailbox the app sends from",
@@ -205,12 +175,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
                 "The secret that holds the app's client secret",
                 "GRAPH_CLIENT_SECRET",
             ),
-            Ask::text(
-                "to",
-                "The address each message goes to",
-                "team@example.org",
-                Lands::Route,
-            ),
+            TO,
         ],
     },
     Variant {
@@ -218,13 +183,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
         described: "Postmark, with a server token of a server whose sender signature or domain is confirmed",
         reads_back: false,
         asks: &[
-            Ask {
-                key: "transport",
-                asked: "How each message leaves",
-                example: "postmark",
-                answer: Answer::Fixed { value: "postmark" },
-                lands: Lands::Destination,
-            },
+            transport("postmark"),
             Ask::text(
                 "from",
                 "The address each message is from, of a sender signature or domain Postmark confirmed",
@@ -236,12 +195,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
                 "The secret that holds the Postmark server token",
                 "POSTMARK_SERVER_TOKEN",
             ),
-            Ask::text(
-                "to",
-                "The address each message goes to",
-                "team@example.org",
-                Lands::Route,
-            ),
+            TO,
         ],
     },
     Variant {
@@ -249,13 +203,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
         described: "Resend, with an API key of sending access for a domain it verified",
         reads_back: false,
         asks: &[
-            Ask {
-                key: "transport",
-                asked: "How each message leaves",
-                example: "resend",
-                answer: Answer::Fixed { value: "resend" },
-                lands: Lands::Destination,
-            },
+            transport("resend"),
             Ask::text(
                 "from",
                 "The address each message is from, of a domain Resend verified",
@@ -267,12 +215,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
                 "The secret that holds the Resend API key",
                 "RESEND_API_KEY",
             ),
-            Ask::text(
-                "to",
-                "The address each message goes to",
-                "team@example.org",
-                Lands::Route,
-            ),
+            TO,
         ],
     },
 ];
