@@ -131,6 +131,23 @@ fn the_wire_names_each_step_its_requests_a_served_document_or_why_it_sends_none(
 }
 
 #[test]
+fn wire_lines_print_the_requests_or_why_none_is_shown() {
+    let (config, mut shown) = release("slack");
+    let lines = pollster::block_on(super::wire_lines(&config, &shown));
+    same!(
+        lines[..2],
+        ["release to slack, sample release (plain):", "  post:"]
+    );
+    shown.rendered = Err("a reason".to_owned());
+    same!(
+        pollster::block_on(super::wire_lines(&config, &shown)),
+        [
+            "release to slack, sample release (plain): the templates cannot render this event: a reason"
+        ]
+    );
+}
+
+#[test]
 fn a_route_shows_no_wire_without_an_event_or_a_rendered_message_and_envelopes_without_one() {
     let (config, mut shown) = release("slack");
     shown.rendered = Err("a reason".to_owned());

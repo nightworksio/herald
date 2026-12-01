@@ -63,13 +63,19 @@ pub(crate) fn previewed_config(destination: &str) -> Result<Config, String> {
     let kinds = crate::kinds();
     let text = herald_config::destined(destination, &kinds)
         .ok_or_else(|| format!("{destination} renders no template"))?;
-    herald_config::load(
-        herald_config::CONFIG,
-        &text,
-        &|path| Err(format!("{path} is not read")),
-        &kinds,
-    )
-    .map_err(|errors| errors.to_string())
+    loaded(&text, &kinds)
+}
+
+/// The config `text` holds, read from no file, or every mistake in it.
+fn loaded(text: &str, kinds: &herald_config::Kinds) -> Result<Config, String> {
+    herald_config::load(herald_config::CONFIG, text, &unread, kinds)
+        .map_err(|errors| errors.to_string())
+}
+
+/// Why the file at `path` a gallery config names is not read: it reads
+/// none.
+fn unread(path: &str) -> Result<String, String> {
+    Err(format!("{path} is not read"))
 }
 
 /// The index page, naming each of `destinations`' pages.
@@ -95,10 +101,7 @@ async fn destination_pages(destination: &str, config: &Config) -> Vec<Page> {
         }
         let name = entry_name(&shown);
         let svg = format!("{destination}/{route}-{name}.svg");
-        let wire = match preview::wire_of(config, &shown).await {
-            Ok((wire, _)) => preview::printed_wire(&shown, &wire),
-            Err(reason) => vec![preview::unrendered(&shown, reason)],
-        };
+        let wire = preview::wire_lines(config, &shown).await;
         let json = preview::as_json(config, &shown).await;
         let all = command(destination, &shown);
         let _ = write!(

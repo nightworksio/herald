@@ -206,10 +206,7 @@ async fn shown_as(
         }
         PreviewFormat::Wire => {
             for shown in &shown {
-                match preview::wire_of(config, shown).await {
-                    Ok((wire, _)) => said(preview::printed_wire(shown, &wire), out),
-                    Err(reason) => say(out, &preview::unrendered(shown, reason)),
-                }
+                said(preview::wire_lines(config, shown).await, out);
             }
         }
         PreviewFormat::Json => {

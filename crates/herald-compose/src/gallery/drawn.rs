@@ -181,11 +181,11 @@ fn discord(body: &Value) -> Look {
         ..Look::default()
     };
     for embed in body["embeds"].as_array().into_iter().flatten() {
-        if let Some(title) = embed["title"].as_str() {
-            look.title.get_or_insert_with(|| title.to_owned());
+        if look.title.is_none() {
+            look.title = embed["title"].as_str().map(str::to_owned);
         }
-        if let Some(colour) = embed["color"].as_u64() {
-            look.accent.get_or_insert_with(|| format!("#{colour:06x}"));
+        if look.accent.is_none() {
+            look.accent = embed["color"].as_u64().map(hex);
         }
         look.lines.extend(text_lines(text(&embed["description"])));
         for field in embed["fields"].as_array().into_iter().flatten() {
@@ -204,6 +204,11 @@ fn discord(body: &Value) -> Look {
         .map(|button| text(&button["label"]).to_owned())
         .collect();
     look
+}
+
+/// `colour` as a CSS hex colour.
+fn hex(colour: u64) -> String {
+    format!("#{colour:06x}")
 }
 
 /// A Teams message: each Adaptive Card's first bold text block as the
@@ -359,11 +364,10 @@ fn wrapped(line: &str) -> Vec<String> {
             current.push(' ');
         }
         current.push_str(word);
-        while current.chars().count() > WRAP {
-            let cut: String = current.chars().take(WRAP).collect();
-            current = current.chars().skip(WRAP).collect();
-            out.push(cut);
-        }
+        let characters: Vec<char> = current.chars().collect();
+        let mut pieces: Vec<String> = characters.chunks(WRAP).map(String::from_iter).collect();
+        current = pieces.pop().unwrap_or_default();
+        out.extend(pieces);
     }
     out.push(current);
     out

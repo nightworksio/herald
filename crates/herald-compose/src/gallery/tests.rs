@@ -98,6 +98,15 @@ fn an_entry_without_a_sample_is_named_by_its_report_group_or_event() {
 }
 
 #[test]
+fn a_gallery_config_reads_no_file_and_says_each_mistake() {
+    assert_eq!(super::unread("a.md"), Err("a.md is not read".to_owned()));
+    let mistaken = super::loaded("version = 1\nbogus = 1\n", &crate::kinds())
+        .err()
+        .unwrap_or_default();
+    assert!(mistaken.contains("herald.toml:2:1 bogus: "), "{mistaken}");
+}
+
+#[test]
 fn a_destination_that_renders_no_template_has_no_gallery_config() {
     assert_eq!(
         super::previewed_config("herald").err().as_deref(),

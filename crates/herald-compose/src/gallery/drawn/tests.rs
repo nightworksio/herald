@@ -193,6 +193,12 @@ fn a_line_wraps_at_a_space_or_mid_word_where_a_word_is_too_long() {
         wrapped(&format!("{word}yz")),
         [word.clone(), "yz".to_owned()]
     );
+    let over = "x".repeat(WRAP - 1);
+    assert_eq!(
+        wrapped(&format!("{over} y")),
+        [over.clone(), "y".to_owned()]
+    );
+    assert_eq!(wrapped(&"z".repeat(WRAP * 2 + 1)).len(), 3);
     let filled = format!("{} y", "x".repeat(WRAP - 2));
     assert_eq!(wrapped(&filled), std::slice::from_ref(&filled));
     let short = "a ".repeat(WRAP / 2);

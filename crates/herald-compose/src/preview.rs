@@ -28,8 +28,7 @@ pub fn head(shown: &Previewed) -> String {
 }
 
 /// The line saying why the templates cannot render `shown`'s event.
-#[must_use]
-pub fn unrendered(shown: &Previewed, reason: &str) -> String {
+fn unrendered(shown: &Previewed, reason: &str) -> String {
     format!(
         "{}: the templates cannot render this event: {reason}",
         head(shown)
@@ -70,7 +69,7 @@ pub fn rendered(shown: &Previewed) -> Vec<String> {
 ///
 /// Why `shown` shows no request: it renders no event, or its templates
 /// cannot render it.
-pub async fn wire_of<'a>(
+async fn wire_of<'a>(
     config: &Config,
     shown: &'a Previewed,
 ) -> Result<(Wire, Option<&'a Announcement>), &'a str> {
@@ -103,8 +102,7 @@ fn served_as(served: &Served) -> String {
 /// The lines of `shown` as the requests `wire` holds, each step named and
 /// each request as it is sent, its secrets by name; or of the document it
 /// serves; or of why it shows none.
-#[must_use]
-pub fn printed_wire(shown: &Previewed, wire: &Wire) -> Vec<String> {
+fn printed_wire(shown: &Previewed, wire: &Wire) -> Vec<String> {
     let steps = match wire {
         Wire::Unsent(why) => return vec![format!("{}: {why}", head(shown))],
         Wire::Served(served) => {
@@ -137,6 +135,15 @@ pub fn printed_wire(shown: &Previewed, wire: &Wire) -> Vec<String> {
         }
     }
     lines
+}
+
+/// The lines of `shown` as `herald preview --format wire` prints it: the
+/// requests it sends or the document it serves, or why it shows none.
+pub async fn wire_lines(config: &Config, shown: &Previewed) -> Vec<String> {
+    match wire_of(config, shown).await {
+        Ok((wire, _)) => printed_wire(shown, &wire),
+        Err(reason) => vec![unrendered(shown, reason)],
+    }
 }
 
 /// `shown` as JSON: what it renders against, its text, and the requests its
