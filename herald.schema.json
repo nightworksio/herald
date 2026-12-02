@@ -703,7 +703,7 @@
           "$ref": "#/$defs/Permission"
         },
         "token": {
-          "description": "The bot's token: a project or group access token, or a bot user's\npersonal access token, with the `api` scope, of an account holding\nthe Developer role or above on the project. Never the source's\n`token` or `write`.",
+          "description": "The bot's token: a project or group access token, or a bot user's\npersonal access token, with the `api` scope, of an account holding\nthe Developer role or above on the project, the least herald\napproves with as its bot, where GitLab lets the Planner role and\nabove approve, Planner and Reporter only where the project allows\nit. Never the source's `token` or `write`.",
           "$ref": "#/$defs/SecretRef"
         }
       },
@@ -3276,6 +3276,10 @@
               "description": "Its quiet hours, for every route to it that gives none of its own:\none window, or a list of them. What comes in them is held and\nannounced when they end; an alert, or a kind `urgent` names, never\nwaits (ADR-0096).",
               "$ref": "#/$defs/QuietHours"
             },
+            "registration": {
+              "description": "The tenants the bot's app registration is for: `single-tenant`\nwhere unset, as Microsoft creates new bots, signing in under\n`tenant`; `multi-tenant` for a bot registered for every tenant,\nsigning in under its cloud's Bot Framework tenant,\n`botframework.com` in the public cloud and\n`MicrosoftServices.onmicrosoft.us` in `gcc-high` and `dod`.",
+              "$ref": "#/$defs/Registration"
+            },
             "scope": {
               "description": "The resource the bot's token is for, in place of its cloud's, such\nas `https://api.botframework.com`.",
               "type": "string"
@@ -3289,7 +3293,7 @@
               "$ref": "#/$defs/Symbols"
             },
             "tenant": {
-              "description": "The id of the Microsoft Entra tenant the bot's app is registered in,\nfor a bot registered for one tenant; where unset, the cloud's own\ntenant for bots registered for every tenant: `botframework.com` in\nthe public cloud.",
+              "description": "The id or domain of the Microsoft Entra tenant the bot's app is\nregistered in. A single-tenant bot signs in under it and needs it; a\nbutton that acts is pressed only in it.",
               "type": "string"
             },
             "waits": {
@@ -7287,6 +7291,21 @@
           "description": "The keys inbound activities are checked with, under\n`[server.keys] cache = \"store\"`.",
           "type": "string",
           "const": "keys"
+        }
+      ]
+    },
+    "Registration": {
+      "description": "The tenants a bot's app registration is for, which names the tenant it\nsigns in under, as\n<https://learn.microsoft.com/en-us/azure/bot-service/bot-service-quickstart-registration?view=azure-bot-service-4.0>\ngives them: Microsoft creates new bots single-tenant, and bots\nregistered for every tenant made before 31 July 2025 keep working.",
+      "oneOf": [
+        {
+          "description": "Registered for its own tenant, which it signs in under.",
+          "type": "string",
+          "const": "single-tenant"
+        },
+        {
+          "description": "Registered for every tenant: it signs in under its cloud's\nBot Framework tenant.",
+          "type": "string",
+          "const": "multi-tenant"
         }
       ]
     },

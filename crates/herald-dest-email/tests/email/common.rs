@@ -4,7 +4,9 @@
 
 use herald_core::{Announcement, Delivery, Entry, Sent, Step, Text};
 use herald_dest_email::{Addressing, Carrier, Email, EmailKind, Mailbox, Recipients};
-use herald_kinds::{DestinationKind, Permit, Probe, Probing, Reach, Recorded, Signing, declares};
+use herald_kinds::{
+    DestinationKind, Permit, Probe, Probing, Reach, Recorded, Setting, Signing, declares,
+};
 use herald_ports::{Dial, Opening, Request, Response};
 use herald_testing::{FakeSigner, ScriptedHttp, path_of, sample, undeclared};
 use jiff::Timestamp;
@@ -153,7 +155,7 @@ pub fn undeclared_by(requests: &[Request], keys: &[(&str, &str)]) -> Vec<String>
     let read = |key: &str| {
         keys.iter()
             .find(|(named, _)| *named == key)
-            .map(|(_, value)| (*value).to_owned())
+            .map(|(_, value)| Setting::Text((*value).to_owned()))
     };
     let permits: Vec<Permit> = EmailKind::PERMITS
         .iter()

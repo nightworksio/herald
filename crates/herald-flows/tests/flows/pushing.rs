@@ -249,7 +249,7 @@ fn undeclared_where(seen: &[String], set: &[(&str, &str)]) -> Vec<String> {
     let read = |key: &str| {
         set.iter()
             .find(|(named, _)| *named == key)
-            .map(|(_, value)| (*value).to_owned())
+            .map(|(_, value)| herald_kinds::Setting::Text((*value).to_owned()))
     };
     let needed: Vec<Permit> = PushKind::PERMITS
         .iter()

@@ -114,7 +114,10 @@ fn cursor(seen: &[&str], newest: Option<Timestamp>) -> Cursor {
 }
 
 fn undeclared_where(http: &ScriptedHttp, set: &[&str]) -> Vec<String> {
-    let read = |key: &str| set.contains(&key).then(|| "true".to_owned());
+    let read = |key: &str| {
+        set.contains(&key)
+            .then(|| herald_kinds::Setting::Text("true".to_owned()))
+    };
     let needed: Vec<Permit> = crate::OciKind::PERMITS
         .iter()
         .filter(|permit| permit.when.holds(&read) && permit.when != When::Always)

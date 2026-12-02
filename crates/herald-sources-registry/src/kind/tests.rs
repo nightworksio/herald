@@ -170,7 +170,10 @@ fn called(source: &RegistrySource, token: Option<&str>) -> Vec<(&'static str, St
 }
 
 fn needed(permits: &'static [Permit], set: &[&str]) -> Vec<Permit> {
-    let read = |key: &str| set.contains(&key).then(|| "true".to_owned());
+    let read = |key: &str| {
+        set.contains(&key)
+            .then(|| herald_kinds::Setting::Text("true".to_owned()))
+    };
     permits
         .iter()
         .filter(|permit| permit.when.holds(&read))
