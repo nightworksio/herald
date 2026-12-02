@@ -15,7 +15,10 @@ fn paths(permits: &'static [Permit]) -> impl Iterator<Item = &'static str> {
 fn every_path_each_forge_declares_is_in_its_code() {
     let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     for permits in [github::PERMITS, gitlab::PERMITS, forgejo::PERMITS] {
-        assert_eq!(unwritten(paths(permits), &[&src]).unwrap(), Vec::<String>::new());
+        assert_eq!(
+            unwritten(paths(permits), &[&src]).unwrap(),
+            Vec::<String>::new()
+        );
     }
 }
 
@@ -26,24 +29,43 @@ fn a_request_is_read_as_at_the_forge_s_default_api() {
         undeclared(
             Forge::GitHub,
             "https://ghe.example/api/v3",
-            &[get("/api/v3/repos/o/r/releases"), ("POST", "/api/graphql".to_owned()), get("/api/v3/nothing")]
+            &[
+                get("/api/v3/repos/o/r/releases"),
+                ("POST", "/api/graphql".to_owned()),
+                get("/api/v3/nothing")
+            ]
         ),
         ["GET /nothing"]
     );
     assert_eq!(
-        undeclared(Forge::GitHub, "https://api.github.com", &[get("/repos/o/r/tags"), get("/api/v3/repos/o/r/tags")]),
+        undeclared(
+            Forge::GitHub,
+            "https://api.github.com",
+            &[get("/repos/o/r/tags"), get("/api/v3/repos/o/r/tags")]
+        ),
         ["GET /api/v3/repos/o/r/tags"]
     );
     assert_eq!(
         undeclared(
             Forge::GitLab,
             "https://git.example/gitlab/api/v4/",
-            &[get("/gitlab/api/v4/projects/o%2Fr/releases"), get("/gitlab/api/v4x/projects"), get("/oauth/token/info")]
+            &[
+                get("/gitlab/api/v4/projects/o%2Fr/releases"),
+                get("/gitlab/api/v4x/projects"),
+                get("/oauth/token/info")
+            ]
         ),
         ["GET /gitlab/api/v4x/projects"]
     );
     assert_eq!(
-        undeclared(Forge::Forgejo, "https://code.example/api/v1", &[get("/api/v1/repos/o/r/pulls"), ("POST", "/api/graphql".to_owned())]),
+        undeclared(
+            Forge::Forgejo,
+            "https://code.example/api/v1",
+            &[
+                get("/api/v1/repos/o/r/pulls"),
+                ("POST", "/api/graphql".to_owned())
+            ]
+        ),
         ["POST /api/graphql"]
     );
 }
@@ -81,10 +103,22 @@ fn each_github_write_permit_names_what_herald_mints_its_token_with() {
         other => panic!("{other} is named by no write permit"),
     };
     for (minted, feature) in [
-        (herald_wire::github_app::rerunning("r"), "re-run a failed job"),
-        (herald_wire::github_app::handing_off("r"), "hand a pull request to GitHub's merge queue"),
-        (herald_wire::github_app::updating("r"), "update a pull request's branch"),
-        (herald_wire::github_app::merging("r"), "merge a pull request, for herald's own queue"),
+        (
+            herald_wire::github_app::rerunning("r"),
+            "re-run a failed job",
+        ),
+        (
+            herald_wire::github_app::handing_off("r"),
+            "hand a pull request to GitHub's merge queue",
+        ),
+        (
+            herald_wire::github_app::updating("r"),
+            "update a pull request's branch",
+        ),
+        (
+            herald_wire::github_app::merging("r"),
+            "merge a pull request, for herald's own queue",
+        ),
     ] {
         let permit = github::PERMITS
             .iter()

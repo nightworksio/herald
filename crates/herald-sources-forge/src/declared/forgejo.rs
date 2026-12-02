@@ -169,17 +169,29 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "read the role of each person a merge queue meets",
-        platform_permission: &["`read:repository`, of a repository administrator, on a token for every repository"],
+        platform_permission: &[
+            "`read:repository`, of a repository administrator, on a token for every repository",
+        ],
         why: "Forgejo's token scope page says reading another user's permission needs a repository or site administrator, which a token for some repositories alone or for public ones alone loses",
-        documented: &["https://forgejo.org/docs/latest/user/authentication/token-scope/#administrator-capabilities", ROUTES],
+        documented: &[
+            "https://forgejo.org/docs/latest/user/authentication/token-scope/#administrator-capabilities",
+            ROUTES,
+        ],
         when: MERGE_QUEUE,
-        calls: &[call(Method::Get, "/api/v1/repos/{}/{}/collaborators/{}/permission")],
+        calls: &[call(
+            Method::Get,
+            "/api/v1/repos/{}/{}/collaborators/{}/permission",
+        )],
     },
     Permit {
         feature: "update a pull request from its base and merge it, for herald's own queue",
         platform_permission: &["`write:repository`, with the Write role or above to merge"],
         why: "Forgejo's token scope page maps POST routes under /repos to `write:repository`; its collaborator table lets the Write role merge and has no row for updating a pull request",
-        documented: &[SCOPES, ROUTES, "https://forgejo.org/docs/latest/user/collaboration/repo-permissions/#collaborators"],
+        documented: &[
+            SCOPES,
+            ROUTES,
+            "https://forgejo.org/docs/latest/user/collaboration/repo-permissions/#collaborators",
+        ],
         when: HERALD_RUNS,
         calls: &[
             call(Method::Post, "/api/v1/repos/{}/{}/pulls/{}/update"),

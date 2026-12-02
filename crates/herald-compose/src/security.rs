@@ -2,6 +2,8 @@
 //! payload each kind declares, each record a store keeps, and what herald
 //! never does, each line held by a named test (ADR-0100).
 
+use std::fmt::Write as _;
+
 use herald_kinds::{Declared, Permit, UNDOCUMENTED};
 use herald_records::{RECORDS, Record};
 
@@ -69,7 +71,7 @@ pub fn security() -> String {
     }
     page.push_str("\n## What herald never does\n\nEach line is held by the named test.\n\n");
     for (claim, test, file) in NEVER {
-        page.push_str(&format!("- {claim} (`{test}`, {file})\n"));
+        let _ = writeln!(page, "- {claim} (`{test}`, {file})");
     }
     page
 }
@@ -80,18 +82,19 @@ fn kind(declared: &Declared) -> String {
     if declared.permits.is_empty() {
         section.push_str("\nIt uses no permission at a platform.\n");
     } else {
-        section.push_str("\n| What | Permission | When | Why |\n|------|------------|------|-----|\n");
+        section
+            .push_str("\n| What | Permission | When | Why |\n|------|------------|------|-----|\n");
         for permit in declared.permits {
             section.push_str(&row(permit));
         }
     }
     section.push_str("\nIt calls:\n\n");
     for host in declared.hosts {
-        section.push_str(&format!("- `{}`, {}\n", host.origin, host.when));
+        let _ = writeln!(section, "- `{}`, {}", host.origin, host.when);
     }
     section.push_str("\nIts requests carry:\n\n");
     for carried in declared.carries {
-        section.push_str(&format!("- {carried}\n"));
+        let _ = writeln!(section, "- {carried}");
     }
     section
 }
@@ -137,18 +140,22 @@ fn cell(text: &str) -> String {
 fn kept(record: &Record) -> String {
     let mut section = format!("\n### {}\n\n", record.held.what());
     for fields in record.records {
-        section.push_str(&format!("- `{}`: {}\n", fields.name, fields.fields.join(", ")));
+        let _ = writeln!(section, "- `{}`: {}", fields.name, fields.fields.join(", "));
     }
-    section.push_str(&match record.switch() {
-        Some(switch) => format!("\nKept only where `[store] keeps` names \"{}\".\n", switch.name()),
-        None => "\nKept by every store that keeps records.\n".to_owned(),
-    });
-    section.push_str(&match record.kept {
-        [] => "No setting bounds how long it is kept.\n".to_owned(),
-        bounds => format!("Kept for: {}.\n", bounds.join("; ")),
-    });
+    let _ = match record.switch() {
+        Some(switch) => writeln!(
+            section,
+            "\nKept only where `[store] keeps` names \"{}\".",
+            switch.name()
+        ),
+        None => writeln!(section, "\nKept by every store that keeps records."),
+    };
+    let _ = match record.kept {
+        [] => writeln!(section, "No setting bounds how long it is kept."),
+        bounds => writeln!(section, "Kept for: {}.", bounds.join("; ")),
+    };
     if !record.encrypted.is_empty() {
-        section.push_str(&format!("Encrypted beyond the seal: {}.\n", record.encrypted));
+        let _ = writeln!(section, "Encrypted beyond the seal: {}.", record.encrypted);
     }
     section
 }

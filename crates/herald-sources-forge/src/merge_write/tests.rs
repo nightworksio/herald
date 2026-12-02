@@ -454,14 +454,21 @@ fn gitlab_from_19_5_cancels_by_cancel_auto_merge_and_reads_the_merge_request_it_
         "https://gitlab.example/api/v4/projects/o%2Fr/merge_requests/7/cancel_auto_merge"
     );
     assert_eq!(
-        crate::declared::undeclared(Forge::GitLab, "https://gitlab.example/api/v4", &http.called()),
+        crate::declared::undeclared(
+            Forge::GitLab,
+            "https://gitlab.example/api/v4",
+            &http.called()
+        ),
         Vec::<String>::new()
     );
     let (_, unset) = took_out(
         &writer,
         vec![
             versioned("20.0.1"),
-            answer(409, &json!({ "message": "Can't cancel the automatic merge" })),
+            answer(
+                409,
+                &json!({ "message": "Can't cancel the automatic merge" }),
+            ),
         ],
     );
     assert_eq!(
@@ -514,7 +521,10 @@ fn the_cancel_gitlab_takes_follows_its_major_and_minor_version() {
         })),
         older
     );
-    assert_eq!(cancelling(&Ok(answer(500, &json!({ "version": "19.5.0" })))), older);
+    assert_eq!(
+        cancelling(&Ok(answer(500, &json!({ "version": "19.5.0" })))),
+        older
+    );
 }
 
 #[test]
@@ -561,7 +571,10 @@ fn a_gitlab_naming_19_5_that_does_not_route_cancel_auto_merge_is_asked_the_older
 #[test]
 fn github_asks_its_dequeue_once_whatever_it_answers() {
     let writer = writer(Forge::GitHub, None);
-    let (http, _) = took_out(&writer, vec![answer(404, &json!({})), answer(200, &json!({}))]);
+    let (http, _) = took_out(
+        &writer,
+        vec![answer(404, &json!({})), answer(200, &json!({}))],
+    );
     assert_eq!(http.requests().len(), 1);
 }
 

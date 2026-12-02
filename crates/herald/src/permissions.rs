@@ -1,6 +1,7 @@
 //! `herald doctor --permissions`: what this config needs at each platform,
 //! read from what each kind declares (ADR-0100).
 
+use std::fmt::Write as _;
 use std::io::Write;
 
 use herald_config::{Need, Needs, Role};
@@ -23,12 +24,12 @@ pub(crate) fn print(needs: &[Needs], out: &mut dyn Write) {
             Role::Destination => "destination",
             Role::Source => "source",
         };
-        text.push_str(&format!("\nThe {role} {} ({}):\n", needed.name, needed.kind));
+        let _ = writeln!(text, "\nThe {role} {} ({}):", needed.name, needed.kind);
         for need in &needed.needs {
             text.push_str(&said(need));
         }
         for host in &needed.hosts {
-            text.push_str(&format!("  calls {host}\n"));
+            let _ = writeln!(text, "  calls {host}");
         }
     }
     crate::say(out, text.trim_end());
@@ -45,12 +46,12 @@ fn said(need: &Need) -> String {
     let mut lines = format!("  - {}: {permission}\n", permit.feature);
     if !need.by.is_empty() {
         let by: Vec<String> = need.by.iter().map(ToString::to_string).collect();
-        lines.push_str(&format!("    for {}\n", by.join(", ")));
+        let _ = writeln!(lines, "    for {}", by.join(", "));
     }
     if !need.depends.is_empty() {
-        lines.push_str(&format!("    {DEPENDS} {}\n", need.depends.join(" and ")));
+        let _ = writeln!(lines, "    {DEPENDS} {}", need.depends.join(" and "));
     }
-    lines.push_str(&format!("    why: {}\n", permit.why));
+    let _ = writeln!(lines, "    why: {}", permit.why);
     lines
 }
 

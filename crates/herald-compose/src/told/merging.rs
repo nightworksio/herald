@@ -266,9 +266,7 @@ pub fn queue_lines(read: &MergeQueueRead, hint: &str) -> Vec<String> {
     }];
     match &read.found {
         Found::Entries(entries) => {
-            lines.extend(
-                read.idle.iter().map(|why| idle_line(why)),
-            );
+            lines.extend(read.idle.iter().map(|why| idle_line(why)));
             if entries.is_empty() {
                 lines.push("  no pull request is queued".to_owned());
             }

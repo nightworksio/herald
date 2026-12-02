@@ -357,11 +357,7 @@ impl ForgeMergeWriter {
 
     /// The request taking `taken` out of the forge's queue, GitLab's by the
     /// call its version `cancels` takes, or why none can be made.
-    fn taking(
-        &self,
-        taken: &TakenBack,
-        cancels: &str,
-    ) -> Result<herald_ports::Request, Unpolled> {
+    fn taking(&self, taken: &TakenBack, cancels: &str) -> Result<herald_ports::Request, Unpolled> {
         match self.origin.forge() {
             Forge::GitHub => {
                 let id = Self::node(taken.id.as_deref(), "taken out of the merge queue")?;

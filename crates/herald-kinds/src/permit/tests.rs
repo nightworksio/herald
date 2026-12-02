@@ -109,14 +109,29 @@ fn a_condition_no_config_decides_is_needed_and_said_to_depend_on_it() {
     assert_eq!(When::Set("forum").decide(&read), Decision::No);
     assert_eq!(
         When::All(&[When::Set("pin"), OWNER, TEAM]).decide(&read),
-        Decision::Depends(vec!["an organization owning the repository", "a team owning a path"])
+        Decision::Depends(vec![
+            "an organization owning the repository",
+            "a team owning a path"
+        ])
     );
-    assert_eq!(When::All(&[OWNER, When::Set("forum")]).decide(&read), Decision::No);
-    assert_eq!(When::All(&[OWNER, When::Set("forum"), TEAM]).decide(&read), Decision::No);
-    assert_eq!(When::Any(&[OWNER, When::Set("pin")]).decide(&read), Decision::Yes);
+    assert_eq!(
+        When::All(&[OWNER, When::Set("forum")]).decide(&read),
+        Decision::No
+    );
+    assert_eq!(
+        When::All(&[OWNER, When::Set("forum"), TEAM]).decide(&read),
+        Decision::No
+    );
+    assert_eq!(
+        When::Any(&[OWNER, When::Set("pin")]).decide(&read),
+        Decision::Yes
+    );
     assert_eq!(
         When::Any(&[When::Set("forum"), OWNER, TEAM]).decide(&read),
-        Decision::Depends(vec!["an organization owning the repository", "a team owning a path"])
+        Decision::Depends(vec![
+            "an organization owning the repository",
+            "a team owning a path"
+        ])
     );
     assert_eq!(When::Any(&[When::Set("forum")]).decide(&read), Decision::No);
     assert!(!When::Any(&[When::Set("forum")]).holds(&read));

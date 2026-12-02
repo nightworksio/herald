@@ -149,7 +149,10 @@ branch = "main"
 write = { app = "herald" }
 "#;
 
-fn features(needs: &[herald_config::Needs], name: &str) -> Vec<(String, Vec<String>, Vec<&'static str>)> {
+fn features(
+    needs: &[herald_config::Needs],
+    name: &str,
+) -> Vec<(String, Vec<String>, Vec<&'static str>)> {
     needs
         .iter()
         .filter(|needs| needs.name == name)
@@ -175,32 +178,80 @@ fn needed<'a>(
 fn a_source_needs_what_each_watched_view_rule_and_merge_queue_naming_it_asks_for() {
     let read = tables("herald.toml", FORGE, &nothing).unwrap();
     assert_eq!(read.views.len(), 2);
-    assert_eq!((read.reports.len(), read.rules.len(), read.merge_queues.len()), (1, 1, 1));
+    assert_eq!(
+        (
+            read.reports.len(),
+            read.rules.len(),
+            read.merge_queues.len()
+        ),
+        (1, 1, 1)
+    );
     let found = needs(&read, &crate::common::kinds());
     let app = features(&found, "app");
     let by = |feature: &str| needed(&app, feature).map(|(_, by, _)| by.clone());
     assert_eq!(by("read the repository, each member's"), Some(vec![]));
     assert_eq!(by("read its releases"), Some(vec![]));
     assert_eq!(by("read its workflow runs"), None);
-    assert_eq!(by("read the workflow runs a view's capacity overview counts"), Some(vec!["view `board`".to_owned()]));
-    assert_eq!(by("read its code scanning alerts"), Some(vec!["view `board`".to_owned()]));
-    assert_eq!(by("read the files a view's pull requests change"), Some(vec!["view `board`".to_owned()]));
-    assert_eq!(by("read the check runs on a pull request's head"), Some(vec!["view `board`".to_owned(), "merge queue `main`".to_owned()]));
-    assert_eq!(by("read the failed runs and their jobs a rule plans"), Some(vec!["rule `flaky`".to_owned()]));
-    assert_eq!(by("read its milestones, and a view release's milestone header"), Some(vec!["view `board`".to_owned()]));
-    assert_eq!(by("hand a pull request to GitHub's merge queue"), Some(vec!["merge queue `main`".to_owned()]));
+    assert_eq!(
+        by("read the workflow runs a view's capacity overview counts"),
+        Some(vec!["view `board`".to_owned()])
+    );
+    assert_eq!(
+        by("read its code scanning alerts"),
+        Some(vec!["view `board`".to_owned()])
+    );
+    assert_eq!(
+        by("read the files a view's pull requests change"),
+        Some(vec!["view `board`".to_owned()])
+    );
+    assert_eq!(
+        by("read the check runs on a pull request's head"),
+        Some(vec![
+            "view `board`".to_owned(),
+            "merge queue `main`".to_owned()
+        ])
+    );
+    assert_eq!(
+        by("read the failed runs and their jobs a rule plans"),
+        Some(vec!["rule `flaky`".to_owned()])
+    );
+    assert_eq!(
+        by("read its milestones, and a view release's milestone header"),
+        Some(vec!["view `board`".to_owned()])
+    );
+    assert_eq!(
+        by("hand a pull request to GitHub's merge queue"),
+        Some(vec!["merge queue `main`".to_owned()])
+    );
     assert_eq!(by("merge a pull request, for herald's own queue"), None);
-    assert_eq!(by("revoke a minted App token"), Some(vec!["merge queue `main`".to_owned()]));
-    assert_eq!(by("find a GitHub App's installation"), Some(vec!["merge queue `main`".to_owned()]));
+    assert_eq!(
+        by("revoke a minted App token"),
+        Some(vec!["merge queue `main`".to_owned()])
+    );
+    assert_eq!(
+        by("find a GitHub App's installation"),
+        Some(vec!["merge queue `main`".to_owned()])
+    );
     assert_eq!(by("read an organization's code scanning"), None);
     let org = features(&found, "org");
     let organization = needed(&org, "read an organization's code scanning").unwrap();
     assert_eq!(organization.1, ["view `board`"]);
     assert_eq!(organization.2, ["the owner being an organization"]);
-    assert_eq!(needed(&org, "search the owner's open pull requests").unwrap().1, ["view `board`"]);
-    assert_eq!(needed(&org, "list the owner's repositories").unwrap().1, Vec::<String>::new());
+    assert_eq!(
+        needed(&org, "search the owner's open pull requests")
+            .unwrap()
+            .1,
+        ["view `board`"]
+    );
+    assert_eq!(
+        needed(&org, "list the owner's repositories").unwrap().1,
+        Vec::<String>::new()
+    );
     let lab = features(&found, "lab");
-    assert_eq!(needed(&lab, "read its pipelines").unwrap().1, Vec::<String>::new());
+    assert_eq!(
+        needed(&lab, "read its pipelines").unwrap().1,
+        Vec::<String>::new()
+    );
     assert!(needed(&lab, "read its releases").is_some());
     assert!(needed(&lab, "list its tags").is_none());
     let quiet = features(&found, "quiet");
@@ -213,7 +264,10 @@ fn the_built_in_queue_view_names_every_source_a_report_watches_it_for() {
     let read = tables("herald.toml", &config, &nothing).unwrap();
     let found = needs(&read, &crate::common::kinds());
     let quiet = features(&found, "quiet");
-    assert_eq!(needed(&quiet, "list its pull requests").unwrap().1, ["view `queue`"]);
+    assert_eq!(
+        needed(&quiet, "list its pull requests").unwrap().1,
+        ["view `queue`"]
+    );
     let replaced = format!("{config}\n[views.queue]\nsources = [\"app\"]\n");
     let read = tables("herald.toml", &replaced, &nothing).unwrap();
     let found = needs(&read, &crate::common::kinds());

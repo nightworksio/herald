@@ -31,9 +31,13 @@ fn the_supply_chain_bans_every_telemetry_crate() {
     let deny = include_str!("../../../../deny.toml");
     let lock = include_str!("../../../../Cargo.lock");
     for name in TELEMETRY {
-        let banned = format!("{{ crate = \"{name}\", reason = \"reports on the person running it\" }}");
+        let banned =
+            format!("{{ crate = \"{name}\", reason = \"reports on the person running it\" }}");
         assert!(deny.contains(&banned), "{name} is not banned");
-        assert!(!lock.contains(&format!("name = \"{name}\"")), "{name} is linked");
+        assert!(
+            !lock.contains(&format!("name = \"{name}\"")),
+            "{name} is linked"
+        );
     }
 }
 
@@ -46,7 +50,10 @@ fn each_thing_herald_never_does_is_held_by_the_test_it_names() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for (claim, test, file) in NEVER {
         let text = std::fs::read_to_string(root.join(file)).unwrap();
-        assert!(text.contains(&format!("fn {test}(")), "{claim}: {test} is not in {file}");
+        assert!(
+            text.contains(&format!("fn {test}(")),
+            "{claim}: {test} is not in {file}"
+        );
     }
 }
 

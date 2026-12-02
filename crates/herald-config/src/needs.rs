@@ -4,6 +4,7 @@
 
 use std::fmt;
 
+use herald_core::Address;
 use herald_kinds::{Decision, Declared, Permit, Setting};
 
 use crate::kinds::Kinds;
@@ -89,7 +90,13 @@ pub fn needs(tables: &Tables, kinds: &Kinds) -> Vec<Needs> {
         let reaches = routed(tables, table, &|route| {
             text_of(route, "destination").as_deref() == Some(name)
         });
-        all.extend(needed(Role::Destination, name, table, &reaches, &destinations));
+        all.extend(needed(
+            Role::Destination,
+            name,
+            table,
+            &reaches,
+            &destinations,
+        ));
     }
     for (name, table) in &tables.sources {
         let Some(table) = table.as_table() else {
@@ -299,9 +306,11 @@ fn need(permit: Permit, table: &toml::Table, reaches: &[Reach<'_>]) -> Option<Ne
     }
     let mut by = Vec::new();
     let mut depends = Vec::new();
-    for (reached, decision) in std::iter::once((None, alone))
-        .chain(decided.into_iter().map(|(by, decision)| (Some(by), decision)))
-    {
+    for (reached, decision) in std::iter::once((None, alone)).chain(
+        decided
+            .into_iter()
+            .map(|(by, decision)| (Some(by), decision)),
+    ) {
         if let Decision::Depends(on) = decision {
             by.extend(reached.cloned());
             for what in on {
@@ -415,25 +424,55 @@ fn written(origin: &str, table: &toml::Table) -> String {
     let mut rest = origin;
     while let Some((before, after)) = rest.split_once('{') {
         out.push_str(before);
-        let Some((key, tail)) = after.split_once('}') else {
+        let Some(end) = closing(after) else {
             out.push('{');
             rest = after;
             continue;
         };
-        let (key, default) = key.split_once('=').unwrap_or((key, ""));
+        let (key, default) = after[..end].split_once('=').unwrap_or((&after[..end], ""));
         match text_of(table, key) {
-            Some(value) => out.push_str(&value),
-            None if !default.is_empty() => out.push_str(default),
+            Some(value) => out.push_str(&shown(&value)),
+            None if !default.is_empty() => out.push_str(&written(default, table)),
             None => {
                 out.push('{');
                 out.push_str(key);
                 out.push('}');
             }
         }
-        rest = tail;
+        rest = &after[end + 1..];
     }
     out.push_str(rest);
     out
+}
+
+/// Where in `text` the `}` closing a `{` just before it stands, past any
+/// pair nested in it.
+fn closing(text: &str) -> Option<usize> {
+    let mut depth = 0_usize;
+    for (at, character) in text.char_indices() {
+        match character {
+            '{' => depth += 1,
+            '}' if depth == 0 => return Some(at),
+            '}' => depth -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `value` as an origin shows it: a URL by its scheme, host, port and path
+/// alone, never a user, password, query or fragment it carries.
+fn shown(value: &str) -> String {
+    Address::parse(value).map_or_else(
+        || value.to_owned(),
+        |address| {
+            format!(
+                "{}{}",
+                address.origin(),
+                address.path().trim_end_matches('/')
+            )
+        },
+    )
 }
 
 #[cfg(test)]

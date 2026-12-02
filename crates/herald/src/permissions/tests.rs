@@ -49,7 +49,10 @@ fn each_permission_is_said_with_the_tables_needing_it_what_it_depends_on_and_why
             needs: vec![
                 Need {
                     permit: PERMIT,
-                    by: vec![By::View("board".to_owned()), By::MergeQueue("main".to_owned())],
+                    by: vec![
+                        By::View("board".to_owned()),
+                        By::MergeQueue("main".to_owned()),
+                    ],
                     depends: Vec::new(),
                 },
                 Need {

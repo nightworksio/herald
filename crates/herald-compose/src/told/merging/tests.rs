@@ -310,7 +310,11 @@ fn the_server_says_each_step_it_took_and_nothing_of_a_queue_it_took_none_in() {
         "  takes no step: the forge merges only through its queue",
     ];
     assert_eq!(stepped(&refused), warned);
-    assert!(stepped(&refused).iter().all(|told| told.level == herald_config::Level::Warn));
+    assert!(
+        stepped(&refused)
+            .iter()
+            .all(|told| told.level == herald_config::Level::Warn)
+    );
     let mut emptied = refused.clone();
     emptied.found = Found::Entries(Vec::new());
     assert_eq!(stepped(&emptied), Vec::<String>::new());

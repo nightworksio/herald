@@ -164,7 +164,9 @@ pub(crate) fn undeclared(forge: crate::Forge, api: &str, called: &[(&str, String
                 Some(rest) if !base.is_empty() && (rest.is_empty() || rest.starts_with('/')) => {
                     format!("{default}{rest}")
                 }
-                _ if forge == crate::Forge::GitHub && path == "/api/graphql" => "/graphql".to_owned(),
+                _ if forge == crate::Forge::GitHub && path == "/api/graphql" => {
+                    "/graphql".to_owned()
+                }
                 _ => path.clone(),
             };
             (*method, at)
@@ -184,14 +186,18 @@ pub(crate) fn unknown(urls: &[String]) -> Vec<String> {
         .filter(|url| {
             let path = herald_testing::path_of(url);
             !path.match_indices('/').any(|(at, _)| {
-                [(github::PERMITS, ""), (gitlab::PERMITS, "/api/v4"), (forgejo::PERMITS, "/api/v1")]
-                    .iter()
-                    .any(|(permits, default)| {
-                        let at_default = format!("{default}{}", &path[at..]);
-                        ["GET", "POST", "PUT", "DELETE"]
-                            .iter()
-                            .any(|method| herald_kinds::declares(permits, method, &at_default))
-                    })
+                [
+                    (github::PERMITS, ""),
+                    (gitlab::PERMITS, "/api/v4"),
+                    (forgejo::PERMITS, "/api/v1"),
+                ]
+                .iter()
+                .any(|(permits, default)| {
+                    let at_default = format!("{default}{}", &path[at..]);
+                    ["GET", "POST", "PUT", "DELETE"]
+                        .iter()
+                        .any(|method| herald_kinds::declares(permits, method, &at_default))
+                })
             })
         })
         .cloned()

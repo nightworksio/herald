@@ -4,28 +4,44 @@ use herald_kinds::{Host, Permit, UNDOCUMENTED, When};
 use herald_ports::Method;
 
 use super::{
-    ADVISORIES, ALERTS, APP, APPROVE_SIGN_IN, BASE, CAPACITY, CODEOWNERS, FILES, FLAKY,
-    FORGE_RUNS, HEADER, HERALD_RUNS, ISSUE_ROWS, ISSUES, MERGE_QUEUE, MILESTONES, OWNER,
-    OWNER_VIEW, PACKAGES, PULLS, RELEASES, RETRIES, RUN, RUNS, SIGN_IN, TAGS, TEAMS, VIEW, WRITE_APP, call,
+    ADVISORIES, ALERTS, APP, APPROVE_SIGN_IN, BASE, CAPACITY, CODEOWNERS, FILES, FLAKY, FORGE_RUNS,
+    HEADER, HERALD_RUNS, ISSUE_ROWS, ISSUES, MERGE_QUEUE, MILESTONES, OWNER, OWNER_VIEW, PACKAGES,
+    PULLS, RELEASES, RETRIES, RUN, RUNS, SIGN_IN, TAGS, TEAMS, VIEW, WRITE_APP, call,
 };
 
-const RELEASE_DOCS: &str = "https://docs.github.com/en/rest/releases/releases#list-releases--fine-grained-access-tokens";
+const RELEASE_DOCS: &str =
+    "https://docs.github.com/en/rest/releases/releases#list-releases--fine-grained-access-tokens";
 const GRAPHQL_DOCS: &str = "https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-graphql";
 const CLASSIC: &str = "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps#available-scopes";
 const CONTENTS_READ: &[&str] = &["Contents: read"];
 const METADATA_READ: &[&str] = &["Metadata: read"];
 const PULLS_READ: &[&str] = &["Pull requests: read"];
-const ACTIONS_READ: &[&str] = &["Actions: read", "a classic token's `repo`, for a private repository"];
-const CHECKS_READ: &[&str] = &["Checks: read, on a GitHub App token", "a classic token's `repo`, for a private repository"];
+const ACTIONS_READ: &[&str] = &[
+    "Actions: read",
+    "a classic token's `repo`, for a private repository",
+];
+const CHECKS_READ: &[&str] = &[
+    "Checks: read, on a GitHub App token",
+    "a classic token's `repo`, for a private repository",
+];
 const STATUSES_READ: &[&str] = &["Commit statuses: read"];
 const ISSUES_OR_PULLS: &[&str] = &["Issues: read", "Pull requests: read"];
 const PUBLIC_WHY: &str = "GitHub's endpoint boxes name it for private repositories; a public repository's reads need none";
 const JWT: &[&str] = &["the App's JWT, signed with its private key"];
 const CHECKS: When = When::All(&[RUN, When::Has("runs.from", "checks")]);
 const EVERY_TOOL: When = When::Unset("alerts.tools");
-const CODE_SCANNING: When = When::All(&[ALERTS, When::Any(&[EVERY_TOOL, When::Has("alerts.tools", "code-scanning")])]);
-const DEPENDABOT: When = When::All(&[ALERTS, When::Any(&[EVERY_TOOL, When::Has("alerts.tools", "dependency-scanning")])]);
-const SECRET_SCANNING: When = When::All(&[ALERTS, When::Any(&[EVERY_TOOL, When::Has("alerts.tools", "secret-scanning")])]);
+const CODE_SCANNING: When = When::All(&[
+    ALERTS,
+    When::Any(&[EVERY_TOOL, When::Has("alerts.tools", "code-scanning")]),
+]);
+const DEPENDABOT: When = When::All(&[
+    ALERTS,
+    When::Any(&[EVERY_TOOL, When::Has("alerts.tools", "dependency-scanning")]),
+]);
+const SECRET_SCANNING: When = When::All(&[
+    ALERTS,
+    When::Any(&[EVERY_TOOL, When::Has("alerts.tools", "secret-scanning")]),
+]);
 
 /// What a GitHub source may do.
 pub(crate) const PERMITS: &[Permit] = &[
@@ -95,7 +111,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "read its workflow runs",
         platform_permission: ACTIONS_READ,
         why: PUBLIC_WHY,
-        documented: &["https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens",
+        ],
         when: RUNS,
         calls: &[call(Method::Get, "/repos/{}/{}/actions/runs")],
     },
@@ -103,7 +121,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "read the check suites on its default branch's head",
         platform_permission: CHECKS_READ,
         why: "GitHub's check-suite box lists GitHub App tokens alone, so a fine-grained token cannot read them",
-        documented: &["https://docs.github.com/en/rest/checks/suites#list-check-suites-for-a-git-reference--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/checks/suites#list-check-suites-for-a-git-reference--fine-grained-access-tokens",
+        ],
         when: CHECKS,
         calls: &[call(Method::Get, "/repos/{}/{}/commits/{}/check-suites")],
     },
@@ -111,37 +131,60 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "read the commit statuses on its default branch's head",
         platform_permission: STATUSES_READ,
         why: PUBLIC_WHY,
-        documented: &["https://docs.github.com/en/rest/commits/statuses#list-commit-statuses-for-a-reference--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/commits/statuses#list-commit-statuses-for-a-reference--fine-grained-access-tokens",
+        ],
         when: CHECKS,
         calls: &[call(Method::Get, "/repos/{}/{}/commits/{}/statuses")],
     },
     Permit {
         feature: "read its code scanning alerts",
-        platform_permission: &["Code scanning alerts: read", "a classic token's `security_events`", "a classic token's `public_repo`, for a public repository"],
+        platform_permission: &[
+            "Code scanning alerts: read",
+            "a classic token's `security_events`",
+            "a classic token's `public_repo`, for a public repository",
+        ],
         why: "GitHub's box documents no read without authentication",
-        documented: &["https://docs.github.com/en/rest/code-scanning/code-scanning#list-code-scanning-alerts-for-a-repository--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/code-scanning/code-scanning#list-code-scanning-alerts-for-a-repository--fine-grained-access-tokens",
+        ],
         when: When::Any(&[CODE_SCANNING, ADVISORIES]),
         calls: &[call(Method::Get, "/repos/{}/{}/code-scanning/alerts")],
     },
     Permit {
         feature: "read its Dependabot alerts",
-        platform_permission: &["Dependabot alerts: read", "a classic token's `security_events`", "a classic token's `public_repo`, for a public repository"],
+        platform_permission: &[
+            "Dependabot alerts: read",
+            "a classic token's `security_events`",
+            "a classic token's `public_repo`, for a public repository",
+        ],
         why: "GitHub's box documents no read without authentication",
-        documented: &["https://docs.github.com/en/rest/dependabot/alerts#list-dependabot-alerts-for-a-repository--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/dependabot/alerts#list-dependabot-alerts-for-a-repository--fine-grained-access-tokens",
+        ],
         when: When::Any(&[DEPENDABOT, ADVISORIES]),
         calls: &[call(Method::Get, "/repos/{}/{}/dependabot/alerts")],
     },
     Permit {
         feature: "read its secret scanning alerts",
-        platform_permission: &["Secret scanning alerts: read, of an administrator of the repository or its organization", "a classic token's `repo` or `security_events`", "a classic token's `public_repo`, for a public repository"],
+        platform_permission: &[
+            "Secret scanning alerts: read, of an administrator of the repository or its organization",
+            "a classic token's `repo` or `security_events`",
+            "a classic token's `public_repo`, for a public repository",
+        ],
         why: "GitHub's box documents no read without authentication and names the administrator",
-        documented: &["https://docs.github.com/en/rest/secret-scanning/secret-scanning#list-secret-scanning-alerts-for-a-repository--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/secret-scanning/secret-scanning#list-secret-scanning-alerts-for-a-repository--fine-grained-access-tokens",
+        ],
         when: When::Any(&[SECRET_SCANNING, ADVISORIES]),
         calls: &[call(Method::Get, "/repos/{}/{}/secret-scanning/alerts")],
     },
     Permit {
         feature: "read an organization's code scanning, Dependabot and secret scanning alerts at once for a view's advisories overview, and each further page GitHub's `Link` header names",
-        platform_permission: &["Code scanning alerts, Dependabot alerts and Secret scanning alerts: read, of an organization owner or security manager", "a classic token's `security_events`"],
+        platform_permission: &[
+            "Code scanning alerts, Dependabot alerts and Secret scanning alerts: read, of an organization owner or security manager",
+            "a classic token's `security_events`",
+        ],
         why: "GitHub's organization alert boxes name the organization owner or security manager; GitHub's pagination guide names no credential for the pages its `Link` header names",
         documented: &[
             "https://docs.github.com/en/rest/code-scanning/code-scanning#list-code-scanning-alerts-for-an-organization--fine-grained-access-tokens",
@@ -149,7 +192,15 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/secret-scanning/secret-scanning#list-secret-scanning-alerts-for-an-organization--fine-grained-access-tokens",
             "https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api#using-link-headers",
         ],
-        when: When::All(&[ADVISORIES, OWNER, When::Any(&[When::Unset("view.advisories_from"), When::Is("view.advisories_from", "owner")]), When::Depends("the owner being an organization")]),
+        when: When::All(&[
+            ADVISORIES,
+            OWNER,
+            When::Any(&[
+                When::Unset("view.advisories_from"),
+                When::Is("view.advisories_from", "owner"),
+            ]),
+            When::Depends("the owner being an organization"),
+        ]),
         calls: &[
             call(Method::Get, "/orgs/{}/code-scanning/alerts"),
             call(Method::Get, "/orgs/{}/dependabot/alerts"),
@@ -160,7 +211,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "list its pull requests",
         platform_permission: PULLS_READ,
         why: PUBLIC_WHY,
-        documented: &["https://docs.github.com/en/rest/pulls/pulls#list-pull-requests--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/pulls/pulls#list-pull-requests--fine-grained-access-tokens",
+        ],
         when: When::Any(&[PULLS, VIEW, MERGE_QUEUE]),
         calls: &[call(Method::Get, "/repos/{}/{}/pulls")],
     },
@@ -168,7 +221,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "list its issues, and a view release's milestone issues",
         platform_permission: &["Issues: read"],
         why: PUBLIC_WHY,
-        documented: &["https://docs.github.com/en/rest/issues/issues#list-repository-issues--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/issues/issues#list-repository-issues--fine-grained-access-tokens",
+        ],
         when: When::Any(&[ISSUES, ISSUE_ROWS]),
         calls: &[call(Method::Get, "/repos/{}/{}/issues")],
     },
@@ -220,7 +275,20 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "GitHub's GraphQL guide says only that the data a query asks for decides the permissions it needs, and names `public_repo` for public repositories",
         documented: &[GRAPHQL_DOCS],
         when: When::Any(&[
-            When::All(&[OWNER, When::Any(&[When::Is("transport", "graphql"), When::All(&[When::Any(&[When::Unset("transport"), When::Is("transport", "auto"), When::Is("transport", "events")]), When::Any(&[When::Set("token"), When::Set("app")])])])]),
+            When::All(&[
+                OWNER,
+                When::Any(&[
+                    When::Is("transport", "graphql"),
+                    When::All(&[
+                        When::Any(&[
+                            When::Unset("transport"),
+                            When::Is("transport", "auto"),
+                            When::Is("transport", "events"),
+                        ]),
+                        When::Any(&[When::Set("token"), When::Set("app")]),
+                    ]),
+                ]),
+            ]),
             When::All(&[VIEW, When::Any(&[When::Set("token"), When::Set("app")])]),
             MERGE_QUEUE,
         ]),
@@ -230,7 +298,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "read a member file naming the owner's members, and a CODEOWNERS file",
         platform_permission: CONTENTS_READ,
         why: PUBLIC_WHY,
-        documented: &["https://docs.github.com/en/rest/repos/contents#get-repository-content--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/repos/contents#get-repository-content--fine-grained-access-tokens",
+        ],
         when: When::Any(&[When::Set("members"), CODEOWNERS]),
         calls: &[call(Method::Get, "/repos/{}/{}/contents/*")],
     },
@@ -238,7 +308,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "read a view's pull requests' reviews",
         platform_permission: PULLS_READ,
         why: PUBLIC_WHY,
-        documented: &["https://docs.github.com/en/rest/pulls/reviews#list-reviews-for-a-pull-request--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/pulls/reviews#list-reviews-for-a-pull-request--fine-grained-access-tokens",
+        ],
         when: When::Any(&[VIEW, MERGE_QUEUE]),
         calls: &[call(Method::Get, "/repos/{}/{}/pulls/{}/reviews")],
     },
@@ -246,7 +318,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "read the check runs on a pull request's head, on a view release's base branch and on a merge queue's heads",
         platform_permission: CHECKS_READ,
         why: "GitHub's check-run box lists GitHub App tokens alone, so a fine-grained token cannot read them",
-        documented: &["https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference--fine-grained-access-tokens",
+        ],
         when: When::Any(&[VIEW, BASE, MERGE_QUEUE]),
         calls: &[call(Method::Get, "/repos/{}/{}/commits/{}/check-runs")],
     },
@@ -254,7 +328,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "read the combined commit status on a pull request's head, on a view release's base branch and on a merge queue's heads",
         platform_permission: STATUSES_READ,
         why: PUBLIC_WHY,
-        documented: &["https://docs.github.com/en/rest/commits/statuses#get-the-combined-status-for-a-specific-reference--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/commits/statuses#get-the-combined-status-for-a-specific-reference--fine-grained-access-tokens",
+        ],
         when: When::Any(&[VIEW, BASE, MERGE_QUEUE]),
         calls: &[call(Method::Get, "/repos/{}/{}/commits/{}/status")],
     },
@@ -262,7 +338,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "read the files a view's pull requests change, for conflicts and areas",
         platform_permission: PULLS_READ,
         why: PUBLIC_WHY,
-        documented: &["https://docs.github.com/en/rest/pulls/pulls#list-pull-requests-files--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/pulls/pulls#list-pull-requests-files--fine-grained-access-tokens",
+        ],
         when: FILES,
         calls: &[call(Method::Get, "/repos/{}/{}/pulls/{}/files")],
     },
@@ -270,7 +348,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "read one pull request, for an owner view, a merge queue, a re-run and an approval",
         platform_permission: &["Pull requests: read", "Contents: read"],
         why: PUBLIC_WHY,
-        documented: &["https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request--fine-grained-access-tokens",
+        ],
         when: When::Any(&[OWNER_VIEW, MERGE_QUEUE, SIGN_IN, APPROVE_SIGN_IN]),
         calls: &[call(Method::Get, "/repos/{}/{}/pulls/{}")],
     },
@@ -278,7 +358,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "search the owner's open pull requests for an owner view",
         platform_permission: &[],
         why: "GitHub's search box names no permission",
-        documented: &["https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests--fine-grained-access-tokens",
+        ],
         when: OWNER_VIEW,
         calls: &[call(Method::Get, "/search/issues")],
     },
@@ -286,7 +368,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "read the workflow runs a view's capacity overview counts",
         platform_permission: ACTIONS_READ,
         why: PUBLIC_WHY,
-        documented: &["https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens",
+        ],
         when: CAPACITY,
         calls: &[call(Method::Get, "/repos/{}/{}/actions/runs")],
     },
@@ -306,7 +390,10 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "read the organization's teams and their members, for `teams = \"forge\"`",
-        platform_permission: &["Members: read, on the organization", "a classic token's `read:org`"],
+        platform_permission: &[
+            "Members: read, on the organization",
+            "a classic token's `read:org`",
+        ],
         why: "GitHub's team pages say these need an authenticated member of the organization",
         documented: &[
             "https://docs.github.com/en/rest/teams/teams#list-teams--fine-grained-access-tokens",
@@ -391,9 +478,13 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "update a pull request's branch from its base, for herald's own queue",
-        platform_permission: &["Pull requests: write, and for a GitHub App also Contents: write on the head repository"],
+        platform_permission: &[
+            "Pull requests: write, and for a GitHub App also Contents: write on the head repository",
+        ],
         why: "GitHub's box names Pull requests: write, and its description adds write on the head repository's contents for an App",
-        documented: &["https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch--fine-grained-access-tokens",
+        ],
         when: HERALD_RUNS,
         calls: &[call(Method::Put, "/repos/{}/{}/pulls/{}/update-branch")],
     },
@@ -401,7 +492,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "merge a pull request, for herald's own queue",
         platform_permission: &["Contents: write"],
         why: "GitHub's box names Contents: write; GitHub says the call merges no pull request into a branch only its merge queue merges into, where herald's queue takes no step",
-        documented: &["https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request--fine-grained-access-tokens",
+        ],
         when: HERALD_RUNS,
         calls: &[call(Method::Put, "/repos/{}/{}/pulls/{}/merge")],
     },
@@ -409,7 +502,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "re-run a failed job, for a merge queue's retries and `herald rerun --apply`",
         platform_permission: &["Actions: write", "a classic token's `repo`"],
         why: "GitHub's box names Actions: write",
-        documented: &["https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run--fine-grained-access-tokens",
+        ],
         when: When::Any(&[RETRIES, When::All(&[SIGN_IN, When::Set("write")])]),
         calls: &[call(Method::Post, "/repos/{}/{}/actions/jobs/{}/rerun")],
     },
@@ -434,7 +529,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "revoke a minted App token that holds more than herald asked for",
         platform_permission: &[],
         why: "GitHub's box names no permission; the token revokes itself",
-        documented: &["https://docs.github.com/en/rest/apps/installations#revoke-an-installation-access-token--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/apps/installations#revoke-an-installation-access-token--fine-grained-access-tokens",
+        ],
         when: WRITE_APP,
         calls: &[call(Method::Delete, "/installation/token")],
     },
@@ -487,7 +584,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "approve a pull request as the person who pressed Review",
         platform_permission: &["Pull requests: write"],
         why: "GitHub's review box names Pull requests: write and does not tell the approving event apart",
-        documented: &["https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request--fine-grained-access-tokens"],
+        documented: &[
+            "https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request--fine-grained-access-tokens",
+        ],
         when: APPROVE_SIGN_IN,
         calls: &[call(Method::Post, "/repos/{}/{}/pulls/{}/reviews")],
     },

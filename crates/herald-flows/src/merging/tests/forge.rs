@@ -153,7 +153,9 @@ fn herald_s_own_queue_takes_no_step_where_the_forge_merges_only_through_its_queu
     let idled = idle(&own, (&only(true), None, AppliedBy::Command), Some(&store));
     assert_eq!(idled.len(), 1);
     assert!(
-        idled[0].starts_with("the forge lets a pull request merge into the branch only through its own merge queue"),
+        idled[0].starts_with(
+            "the forge lets a pull request merge into the branch only through its own merge queue"
+        ),
         "{idled:?}"
     );
     assert!(idled[0].ends_with("give runs = \"forge\" to hand each pull request to it"));

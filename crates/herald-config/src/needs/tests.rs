@@ -45,16 +45,30 @@ fn a_key_reads_as_its_text_its_toml_a_list_or_a_table() {
         "[repositories.a]\nsignals = [\"run\"]\n[repositories.b]\nsignals = [\"tag\", \"run\"]\nareas = \"codeowners\"\n[repositories.c]\nareas = { docs = [\"docs/**\"] }\n[repositories.d]\n",
     )
     .unwrap();
-    let list = |items: &[&str]| Some(Setting::List(items.iter().map(|item| (*item).to_owned()).collect()));
-    assert_eq!(read(&members, "repositories.*.signals"), list(&["run", "tag", "run"]));
-    assert_eq!(read(&members, "repositories.*.areas"), list(&["codeowners"]));
-    assert_eq!(read(&members, "repositories.*.areas.docs"), list(&["docs/**"]));
+    let list = |items: &[&str]| {
+        Some(Setting::List(
+            items.iter().map(|item| (*item).to_owned()).collect(),
+        ))
+    };
+    assert_eq!(
+        read(&members, "repositories.*.signals"),
+        list(&["run", "tag", "run"])
+    );
+    assert_eq!(
+        read(&members, "repositories.*.areas"),
+        list(&["codeowners"])
+    );
+    assert_eq!(
+        read(&members, "repositories.*.areas.docs"),
+        list(&["docs/**"])
+    );
     assert_eq!(read(&members, "repositories.*.topics"), None);
     assert_eq!(read(&members, "repositories.a.*"), list(&["run"]));
     assert_eq!(read(&members, "*.b.areas"), list(&["codeowners"]));
     assert_eq!(read(&members, "signals.*"), None);
     assert_eq!(read(&members, "repositories.*.signals.*"), None);
-    let tables_only: toml::Table = toml::from_str("[repositories.c]\nareas = { docs = [] }\n").unwrap();
+    let tables_only: toml::Table =
+        toml::from_str("[repositories.c]\nareas = { docs = [] }\n").unwrap();
     assert_eq!(read(&tables_only, "repositories.*.areas"), list(&[]));
     assert_eq!(text_of(&table, "pin").as_deref(), Some("markers"));
     assert_eq!(text_of(&table, "kinds"), None);
@@ -93,6 +107,38 @@ fn an_origin_names_each_key_as_the_table_sets_it_else_its_default() {
 }
 
 #[test]
+fn a_default_names_the_keys_nested_in_it_and_a_set_url_shows_no_user_query_or_fragment() {
+    let table: toml::Table = toml::from_str(
+        r#"
+region = "eu-west-1"
+api = "https://bot:pass@forge.example:8443/api/v4/?q=1#top"
+homeserver = "https://matrix.example/"
+host = "smtp.example"
+"#,
+    )
+    .unwrap();
+    let ses = "{endpoint=https://email.{region}.amazonaws.com}, `email-fips` where `fips`";
+    assert_eq!(
+        written(ses, &table),
+        "https://email.eu-west-1.amazonaws.com, `email-fips` where `fips`"
+    );
+    assert_eq!(
+        written(ses, &toml::Table::new()),
+        "https://email.{region}.amazonaws.com, `email-fips` where `fips`"
+    );
+    assert_eq!(written("{a={b}{c}}-{region}", &table), "{b}{c}-eu-west-1");
+    assert_eq!(
+        written("{api}", &table),
+        "https://forge.example:8443/api/v4"
+    );
+    assert_eq!(
+        written("{homeserver}/_matrix", &table),
+        "https://matrix.example/_matrix"
+    );
+    assert_eq!(written("{host}:{port=587}", &table), "smtp.example:587");
+}
+
+#[test]
 fn a_permit_is_needed_surely_where_any_table_decides_it_else_where_it_depends() {
     use herald_kinds::{Permit, When};
     const DEPENDS: When = When::Depends("an organization");
@@ -118,7 +164,10 @@ fn a_permit_is_needed_surely_where_any_table_decides_it_else_where_it_depends() 
     let depending = need(permit(VIEWED), &empty, &reaches).unwrap();
     assert_eq!(
         (depending.by, depending.depends),
-        (vec![By::View("a".to_owned()), By::View("b".to_owned())], vec!["an organization"])
+        (
+            vec![By::View("a".to_owned()), By::View("b".to_owned())],
+            vec!["an organization"]
+        )
     );
     let sure = need(permit(VIEWED), &pinned, &reaches).unwrap();
     assert_eq!((sure.by, sure.depends), (vec![], vec![]));
@@ -128,7 +177,10 @@ fn a_permit_is_needed_surely_where_any_table_decides_it_else_where_it_depends() 
         within: None,
     };
     let mixed = need(permit(VIEWED), &empty, &[viewing("a"), routed]).unwrap();
-    assert_eq!((mixed.by, mixed.depends), (vec![By::Route("r".to_owned())], vec![]));
+    assert_eq!(
+        (mixed.by, mixed.depends),
+        (vec![By::Route("r".to_owned())], vec![])
+    );
     assert!(need(permit(When::Set("pin")), &empty, &reaches).is_none());
     let ruling = |name: &str, view: &str, rule_key: bool| Reach {
         by: By::Rule(name.to_owned()),
@@ -140,13 +192,15 @@ fn a_permit_is_needed_surely_where_any_table_decides_it_else_where_it_depends() 
     let ruled = need(
         permit(VIEWED),
         &empty,
-        &[viewing("a"), ruling("same", "a", false), ruling("own", "a", true), ruling("other", "z", false)],
+        &[
+            viewing("a"),
+            ruling("same", "a", false),
+            ruling("own", "a", true),
+            ruling("other", "z", false),
+        ],
     )
     .unwrap();
-    assert_eq!(
-        ruled.by,
-        [By::Rule("own".to_owned())]
-    );
+    assert_eq!(ruled.by, [By::Rule("own".to_owned())]);
     let twice = need(permit(When::All(&[DEPENDS, DEPENDS])), &empty, &[]).unwrap();
     assert_eq!(twice.depends, ["an organization"]);
 }
