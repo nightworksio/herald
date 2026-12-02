@@ -109,12 +109,13 @@ fn branches_and_discussions_have_no_equivalent_and_workflows_filtered_by_no_acto
 #[test]
 fn braces_and_spaces_inside_quotes_stay_in_their_word() {
     let imported = pasted(&[
-        "/github subscribe o/r +label:\"a{b\" workflows:{name:\"c} d\"}",
+        "/github subscribe o/r +label:\"a{b\" workflows:{name:\"c} d\" branch:\"main\"}",
         "/github unsubscribe o/r commits releases deployments",
     ])
     .unwrap();
     assert_eq!(imported.feeds[0].wants.labels, ["a{b"]);
     assert_eq!(imported.feeds[0].wants.runs.workflows, ["c} d"]);
+    assert_eq!(imported.feeds[0].wants.runs.branches, ["main"]);
 }
 
 #[test]

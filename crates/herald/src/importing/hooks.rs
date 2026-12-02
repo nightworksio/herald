@@ -429,6 +429,26 @@ async fn listed<T: DeserializeOwned>(
     reading: &Reading<'_>,
     (url, what): (&str, &str),
 ) -> Result<Vec<T>, String> {
+    paged(connect, reading, (url, what))
+        .await?
+        .into_iter()
+        .map(|item| {
+            serde_json::from_value(item)
+                .map_err(|error| format!("{what} could not be read: {error}"))
+        })
+        .collect()
+}
+
+/// Every item of the paged listing at `url` through `reading`.
+///
+/// # Errors
+///
+/// As [`listed`].
+async fn paged(
+    connect: Connect<'_>,
+    reading: &Reading<'_>,
+    (url, what): (&str, &str),
+) -> Result<Vec<serde_json::Value>, String> {
     let http = connect.reach(reading.api)?;
     let joiner = if url.contains('?') { '&' } else { '?' };
     let size = match reading.forge {
@@ -445,7 +465,7 @@ async fn listed<T: DeserializeOwned>(
         if !answer.succeeded() {
             return Err(refused(reading.forge, what, answer.status));
         }
-        let items: Vec<T> =
+        let items: Vec<serde_json::Value> =
             herald_wire::read(super::ANSWER, herald_wire::PARSE_LIMIT, &answer.body)
                 .map_err(|error| format!("{what} could not be read: {error}"))?;
         let ended = items.len() < PAGE as usize;
@@ -554,7 +574,7 @@ impl Found<'_> {
     /// `hook` of GitHub's `scope`.
     fn github(&mut self, hook: &GithubHook, scope: Scope<'_>) {
         let origin = format!("hook {} of {}", hook.id, named(scope));
-        let Some(place) = self.place(&origin, hook.active, hook.config.url.as_deref(), |_| None)
+        let Some(place) = self.place(&origin, hook.active, hook.config.url.as_deref(), &|_| None)
         else {
             return;
         };
@@ -609,7 +629,7 @@ impl Found<'_> {
             };
             Some((place, Err("GitLab's documentation does not say an integration's settings are read back with its webhook".to_owned())))
         } else {
-            self.place(&origin, hook.active, hook.url.as_deref(), |host| {
+            self.place(&origin, hook.active, hook.url.as_deref(), &|host| {
                 (!hook.url_variables.is_empty()).then(|| {
                     format!("its URL holds masked variables, so the one GitLab shows for {host} is not what it posts to")
                 })
@@ -670,7 +690,7 @@ impl Found<'_> {
                     }
                 }
             }
-            "slack" | "discord" | "msteams" => self.place(&origin, hook.active, url, |_| None),
+            "slack" | "discord" | "msteams" => self.place(&origin, hook.active, url, &|_| None),
             other => {
                 self.imported.tell(Told::of(
                     &origin,
@@ -705,7 +725,7 @@ impl Found<'_> {
         origin: &str,
         active: bool,
         url: Option<&str>,
-        masked: impl Fn(&str) -> Option<String>,
+        masked: &dyn Fn(&str) -> Option<String>,
     ) -> Option<(Place, Result<String, String>)> {
         let classified = classified(url.unwrap_or_default());
         let Some(chat) = classified.chat else {

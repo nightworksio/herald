@@ -167,6 +167,27 @@ fn a_run_read_from_actions_alone_names_no_source_of_runs() {
 }
 
 #[test]
+fn a_run_reads_from_actions_beside_checks_and_another_signal_does_not() {
+    for (events, from) in [
+        (["workflow_run", "check_run"], vec!["actions", "checks"]),
+        (["release", "check_run"], vec!["checks"]),
+    ] {
+        let fake = listing(
+            &format!("{GITHUB}/repos/o/r/hooks?per_page=50&page=1"),
+            json!([{"id": 1, "active": true, "events": events, "config": {"url": CANARY}}]),
+        );
+        let (imported, _) = read_at(
+            &fake,
+            (Forge::GitHub, GITHUB),
+            Scope::Repository("o/r"),
+            false,
+        )
+        .unwrap();
+        assert_eq!(imported.feeds[0].wants.runs.from, from, "{events:?}");
+    }
+}
+
+#[test]
 fn a_hook_that_is_off_or_posts_elsewhere_is_told_and_not_written() {
     let fake = listing(
         &format!("{GITHUB}/orgs/o/hooks?per_page=50&page=1"),
@@ -500,6 +521,20 @@ fn a_forgejo_organization_s_hook_is_held_as_unstorable() {
 
 #[test]
 fn each_forge_s_refusal_names_what_it_documents_its_hooks_need() {
+    let misshapen = listing(
+        &format!("{GITHUB}/repos/o/r/hooks?per_page=50&page=1"),
+        json!([{"id": "seven"}]),
+    );
+    assert!(
+        read_at(
+            &misshapen,
+            (Forge::GitHub, GITHUB),
+            Scope::Repository("o/r"),
+            false
+        )
+        .unwrap_err()
+        .starts_with("the hooks could not be read: ")
+    );
     for (forge, documented) in [
         (
             Forge::GitHub,
