@@ -11,6 +11,7 @@
 //! the `Kv` port, which the key-value stores share. [`RecordStore`] is also a
 //! `Keyring`, and [`MemoryKeyring`] keeps keys in memory alone.
 
+mod catalog;
 mod keyring;
 mod kv;
 mod memory;
@@ -20,10 +21,11 @@ mod records;
 mod seal;
 mod sql;
 
+pub use catalog::{Fields, RECORDS, Record};
 pub use keyring::MemoryKeyring;
 pub use kv::{KvRecords, KvStore};
 pub use memory::Memory;
-pub use record_store::RecordStore;
+pub use record_store::{RecordStore, switched};
 pub use records::{Blob, RecordBackend, Wrote};
 pub use seal::Seal;
 pub use sql::{Dialect, LAYOUT, SqlRecords, SqlStore};
