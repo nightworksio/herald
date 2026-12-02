@@ -889,6 +889,61 @@ pub fn expansion(
     Ok(written)
 }
 
+/// The tables a config names its destinations, sources and routes with,
+/// each route its `[presets]` adopt among its routes.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Tables {
+    /// Each destination's table, by name.
+    pub destinations: toml::Table,
+    /// Each source's table, by name.
+    pub sources: toml::Table,
+    /// Each route's table.
+    pub routes: Vec<toml::Table>,
+}
+
+/// The tables the config `text`, read from the file named `file`, names its
+/// destinations, sources and routes with, a local preset read through
+/// `files`.
+///
+/// # Errors
+///
+/// Where the config holds a mistake.
+pub fn tables(file: &str, text: &str, files: &dyn Files) -> Result<Tables, Errors> {
+    let kinds = Kinds::new();
+    let mut loader = Loader::new(file, text, &kinds);
+    let (root, syntax) = DeTable::parse_recoverable(text);
+    let mut adopting = Vec::new();
+    let (sections, expanded) = loader.expanding((root.into_inner(), &syntax), files, &mut adopting);
+    if !loader.errors.is_empty() {
+        return Err(loader.failed());
+    }
+    let table = |value: Option<Value<'_>>| {
+        value
+            .and_then(plain)
+            .and_then(|value| value.try_into::<toml::Table>().ok())
+            .unwrap_or_default()
+    };
+    let routes = sections
+        .routes
+        .and_then(plain)
+        .and_then(|value| value.try_into::<Vec<toml::Value>>().ok())
+        .unwrap_or_default()
+        .into_iter()
+        .chain(
+            expanded
+                .routes
+                .into_iter()
+                .filter_map(|(_, route)| plain(route)),
+        )
+        .filter_map(|route| route.try_into::<toml::Table>().ok())
+        .collect();
+    Ok(Tables {
+        destinations: table(sections.destinations),
+        sources: table(sections.sources),
+        routes,
+    })
+}
+
 /// `value` as a plain TOML value.
 fn plain(value: Value<'_>) -> Option<toml::Value> {
     serde::Deserialize::deserialize(ValueDeserializer::from(value)).ok()

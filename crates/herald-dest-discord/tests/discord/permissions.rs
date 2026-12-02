@@ -2,7 +2,7 @@
 //! its route's channel, against what the route's delivery needs
 //! (ADR-0002, ADR-0004).
 
-use herald_core::{Delivery, Edits, Mentions, Pinning, RoleId, Thread};
+use herald_core::{ActLine, Acting, Delivery, Edits, Mentions, Pinning, RoleId, Thread};
 use herald_dest_discord::{Credential, Discord, RouteOptions, Subscribe};
 use herald_kinds::{Probe, Probing, Reach, Recorded};
 use herald_ports::{Response, Secret};
@@ -192,6 +192,47 @@ fn doctor_names_each_permission_a_route_needs_that_the_bot_lacks_and_what_herald
             },
         ]
     );
+}
+
+fn acting(line: ActLine) -> Delivery {
+    Delivery {
+        act: Some(Acting {
+            acts: Vec::new(),
+            lasts: SignedDuration::from_hours(1),
+            confirm: herald_core::Confirm::default(),
+            snooze: Vec::new(),
+            says_login: false,
+            line,
+        }),
+        ..Delivery::default()
+    }
+}
+
+#[test]
+fn an_action_s_line_needs_what_telling_it_in_a_thread_or_as_a_reply_needs() {
+    let probes = |line: ActLine| {
+        checked(
+            &discord(false, None),
+            (&acting(line), Recorded::Kept),
+            (
+                channel(0, &[overwrite(HERALD, ROLE, (VIEW | SEND, 0))]),
+                server("1", &roles()),
+                held(&[HERALD]),
+            ),
+        )
+    };
+    assert_eq!(
+        probes(ActLine::Thread),
+        [
+            lacks("Send Messages in Threads", "tell an action's line in the announcement's thread"),
+            lacks("Create Public Threads", "open the announcement's thread for an action's line"),
+        ]
+    );
+    assert_eq!(
+        probes(ActLine::Reply),
+        [lacks("Read Message History", "reply to an announcement with an action's line")]
+    );
+    assert_eq!(probes(ActLine::Channel), []);
 }
 
 #[test]

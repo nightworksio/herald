@@ -5,6 +5,7 @@ use herald_core::{
     SecretRef, Signed, Symbols, Text, WaitOptions,
 };
 use herald_kinds::{
+    Host, Permit,
     Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Interacted, Interacts,
     Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session, Setup, UNREAD,
 };
@@ -211,6 +212,9 @@ impl DestinationKind for DiscordKind {
     const LABEL: &str = DISCORD;
     const ROUTE: &str = "DiscordRoute";
     const ROUTE_DESCRIPTION: &str = "A route to a Discord destination.";
+    const PERMITS: &[Permit] = crate::declared::PERMITS;
+    const HOSTS: &[Host] = crate::declared::HOSTS;
+    const CARRIES: &[&str] = crate::declared::CARRIES;
     const PRESET_WRITES: &[&str] = &["channel", "forum", "subscribe"];
     const ADDRESSING: &[&str] = &["channel", "forum"];
     const PRESET_REFUSES: &[&str] = &["viewers"];

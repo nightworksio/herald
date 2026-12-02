@@ -4,8 +4,8 @@ use herald_core::{
     Attribute, Cursor, Event, Identity, PACKAGE, PACKAGE_TYPE, Polled, Problem, RELEASE_LINK,
     Visibility,
 };
-use herald_kinds::{Poll, Probed, Unpolled};
-use herald_testing::ScriptedHttp;
+use herald_kinds::{Permit, Poll, Probed, SourceKind as _, Unpolled, When, declares};
+use herald_testing::{ScriptedHttp, undeclared};
 use jiff::Timestamp;
 
 use super::super::image::{Image, invalid};
@@ -113,6 +113,16 @@ fn cursor(seen: &[&str], newest: Option<Timestamp>) -> Cursor {
     }
 }
 
+fn undeclared_where(http: &ScriptedHttp, set: &[&str]) -> Vec<String> {
+    let read = |key: &str| set.contains(&key).then(|| "true".to_owned());
+    let needed: Vec<Permit> = crate::OciKind::PERMITS
+        .iter()
+        .filter(|permit| permit.when.holds(&read) && permit.when != When::Always)
+        .copied()
+        .collect();
+    undeclared(&http.called(), |method, path| declares(&needed, method, path))
+}
+
 fn urls(http: &ScriptedHttp) -> Vec<String> {
     http.asked().into_iter().map(|(url, _)| url).collect()
 }
@@ -211,6 +221,7 @@ fn a_first_poll_with_a_backfill_reads_the_last_page_of_tags_newest_first() {
     assert_eq!(origin.owner, "acme");
     assert_eq!(origin.repository, "acme/app");
     assert_eq!(origin.visibility, Visibility::Public);
+    assert_eq!(undeclared_where(&http, &["repository"]), Vec::<String>::new());
 }
 
 #[test]

@@ -437,7 +437,7 @@ mod peers;
 mod people;
 mod presets;
 
-pub use presets::expansion;
+pub use presets::{Tables, expansion, tables};
 mod pushes;
 mod quiet;
 mod route;

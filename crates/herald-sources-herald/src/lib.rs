@@ -18,13 +18,18 @@ use std::sync::Arc;
 
 use herald_core::{Grant, Kind, SecretRef};
 use herald_kinds::{
-    Bound, Credential, Fault, Peering, Polling, Receive, Remembers, Source, SourceConfig,
-    SourceKind,
+    Bound, Call, Credential, Fault, Host, Peering, Permit, Polling, Receive, Remembers, Source,
+    SourceConfig, SourceKind, When,
 };
 use herald_peers::feed::{IDENTITY_MOST, PAGE_MOST, PROJECT_MOST};
+use herald_ports::Method;
 
 use crate::pull::Pulled;
 use crate::push::Inbox;
+
+/// Why a feed is read with no permission.
+const UNCREDENTIALED: &str =
+    "herald sends no credential; it checks each answer against the keys it trusts";
 
 /// The kind of another herald's feed, as the config spells it.
 pub const HERALD: &str = "herald";
@@ -51,6 +56,58 @@ impl SourceKind for HeraldKind {
     const NAME: &str = HERALD;
     const DESCRIPTION: &str =
         "Another herald's feed, each answer and envelope checked against the keys trusted for it.";
+    const PERMITS: &[Permit] = &[
+        Permit {
+            feature: "read a peer's feed, page by page",
+            platform_permission: &[],
+            why: UNCREDENTIALED,
+            documented: &[],
+            when: When::Set("peer"),
+            calls: &[Call {
+                method: Method::Get,
+                path: "/herald/v1/feeds/{}",
+            }],
+        },
+        Permit {
+            feature: "read the feed `url` names, page by page",
+            platform_permission: &[],
+            why: UNCREDENTIALED,
+            documented: &[],
+            when: When::Set("url"),
+            calls: &[Call {
+                method: Method::Get,
+                path: "/*",
+            }],
+        },
+        Permit {
+            feature: "read a static log's signed discovery document, its signature and its pages",
+            platform_permission: &[],
+            why: UNCREDENTIALED,
+            documented: &[],
+            when: When::Set("static"),
+            calls: &[Call {
+                method: Method::Get,
+                path: "/.well-known/{}",
+            }, Call {
+                method: Method::Get,
+                path: "/herald/v1/pages/{}/{}",
+            }],
+        },
+    ];
+    const HOSTS: &[Host] = &[
+        Host {
+            origin: "{peers.<peer>.url}",
+            when: When::Set("peer"),
+        },
+        Host {
+            origin: "{url}",
+            when: When::Set("url"),
+        },
+    ];
+    const CARRIES: &[&str] = &[
+        "`Accept: application/json` and herald's `User-Agent`",
+        "`If-None-Match` on a feed's first page",
+    ];
 
     type File = HeraldFile;
     type Options = HeraldOptions;

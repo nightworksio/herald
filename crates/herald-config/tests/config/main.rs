@@ -45,6 +45,7 @@ mod load;
 mod matching;
 #[cfg(test)]
 mod models;
+mod needs;
 #[cfg(test)]
 mod oidc;
 #[cfg(test)]

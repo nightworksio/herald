@@ -40,7 +40,7 @@ pub use fixture::{Answer, Exchange, Fixture, Recorded, Recorder, Replay};
 pub use http::ScriptedHttp;
 pub use kv::FakeKv;
 pub use markers::FakeMarkers;
-pub use requested::{Requested, path_of, requested, unwritten};
+pub use requested::{Requested, path_of, requested, undeclared, unwritten};
 pub use scrub::{Ids, Scrub};
 pub use secrets::FakeSecrets;
 pub use socket::{ScriptedSocket, ScriptedSockets};

@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use herald_core::{Cursor, Kind, Polled, SecretRef, Visibility};
-use herald_kinds::{Credential, Fault, Poll, Polling, SourceConfig, SourceKind, Unpolled};
+use herald_kinds::{
+    Credential, Fault, Host, Permit, Poll, Polling, SourceConfig, SourceKind, Unpolled,
+};
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Secret};
 
 use crate::namespace::Namespaced;
@@ -36,7 +38,7 @@ impl RegistrySource {
 }
 
 macro_rules! registry_kind {
-    ($kind:ident, $registry:expr, $what:literal, $description:literal) => {
+    ($kind:ident, $registry:expr, $what:literal, $description:literal, $declared:ident) => {
         #[doc = concat!($what, ", as a kind of source.")]
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub enum $kind {}
@@ -44,6 +46,9 @@ macro_rules! registry_kind {
         impl SourceKind for $kind {
             const NAME: &str = $registry.kind();
             const DESCRIPTION: &str = $description;
+            const PERMITS: &[Permit] = crate::$declared::PERMITS;
+            const HOSTS: &[Host] = crate::$declared::HOSTS;
+            const CARRIES: &[&str] = crate::$declared::CARRIES;
 
             type File = RegistryOptions;
             type Options = RegistrySource;
@@ -59,25 +64,29 @@ registry_kind!(
     PackagistKind,
     Registry::Packagist,
     "Packagist",
-    "A package's versions on Packagist."
+    "A package's versions on Packagist.",
+    packagist
 );
 registry_kind!(
     CratesIoKind,
     Registry::CratesIo,
     "crates.io",
-    "A crate's versions on crates.io."
+    "A crate's versions on crates.io.",
+    crates_io
 );
 registry_kind!(
     NpmKind,
     Registry::Npm,
     "The npm registry",
-    "A package's versions on the npm registry."
+    "A package's versions on the npm registry.",
+    npm
 );
 registry_kind!(
     DockerHubKind,
     Registry::DockerHub,
     "Docker Hub",
-    "A repository's tags on Docker Hub."
+    "A repository's tags on Docker Hub.",
+    docker_hub
 );
 
 impl SourceConfig for RegistrySource {

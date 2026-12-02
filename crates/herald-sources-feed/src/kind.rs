@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use herald_core::{Cursor, Kind, Polled, SecretRef};
-use herald_kinds::{Fault, Poll, Polling, SourceConfig, SourceKind, Unpolled};
-use herald_ports::{Boxed, DynHttp, Erased, Http as _};
+use herald_kinds::{
+    Call, Fault, Host, Permit, Poll, Polling, SourceConfig, SourceKind, Unpolled, When,
+};
+use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method};
 
 use crate::feed::untitled;
 use crate::{Feed, FeedOptions};
@@ -14,6 +16,25 @@ pub enum FeedKind {}
 impl SourceKind for FeedKind {
     const NAME: &str = "feed";
     const DESCRIPTION: &str = "An RSS or Atom feed's entries.";
+    const PERMITS: &[Permit] = &[Permit {
+        feature: "read the feed's entries",
+        platform_permission: &[],
+        why: "herald reads the feed as anyone may, with no credential",
+        documented: &[],
+        when: When::Always,
+        calls: &[Call {
+            method: Method::Get,
+            path: "/*",
+        }],
+    }];
+    const HOSTS: &[Host] = &[Host {
+        origin: "{url}",
+        when: When::Always,
+    }];
+    const CARRIES: &[&str] = &[
+        "an `Accept` header naming Atom, RSS and XML, and herald's `User-Agent`",
+        "`If-None-Match` and `If-Modified-Since` from the feed's last answer",
+    ];
 
     type File = FeedOptions;
     type Options = FeedOptions;

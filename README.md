@@ -972,17 +972,17 @@ every action pinned by SHA
 
 ## Security
 
-Secrets are named in the config and never written in it. They are redacted
-in every log, error and dry run, and every inbound request is verified
-before it is parsed
-([ADR-0007](.docs/decisions/0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md)).
+Secrets are named in the config and never written in it, redacted in every
+log, error and dry run, and every inbound request is verified before it is
+parsed ([ADR-0007](.docs/decisions/0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md)).
+[`.docs/security.md`](.docs/security.md) names every permission, host and
+record herald uses, and `herald doctor --permissions` those a config needs.
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Contributing
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says what a contribution needs and how to
-check one locally. Everyone here keeps the
-[code of conduct](CODE_OF_CONDUCT.md).
+check one locally; everyone here keeps the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Licence
 

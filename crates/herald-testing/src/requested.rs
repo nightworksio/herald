@@ -97,11 +97,22 @@ fn walked(value: &Value, file: &str, found: &mut Vec<Requested>) {
 
 /// The path of `url`, its query aside; `url` itself where it is a redacted
 /// secret.
+/// Each of `called`, a method and a path, that `declared` does not name,
+/// written `METHOD path`.
+#[must_use]
+pub fn undeclared(called: &[(&str, String)], declared: impl Fn(&str, &str) -> bool) -> Vec<String> {
+    called
+        .iter()
+        .filter(|(method, path)| !declared(method, path))
+        .map(|(method, path)| format!("{method} {path}"))
+        .collect()
+}
+
 /// Where a file's inline test module starts.
 const INLINE_TESTS: &str = "#[cfg(test)]\nmod tests {";
 
-/// Each of `paths` with a literal segment that no file of the crate's code
-/// under `src` writes, test files (`tests.rs` and `tests/`) and inline test
+/// Each of `paths` with a literal segment that no file of the code under
+/// any of `srcs` writes, test files (`tests.rs` and `tests/`) and inline test
 /// modules left out; a
 /// `{}` or `*` segment, or a path that is a secret's redacted form, names
 /// no literal.
@@ -115,10 +126,12 @@ const INLINE_TESTS: &str = "#[cfg(test)]\nmod tests {";
 )]
 pub fn unwritten<'a>(
     paths: impl IntoIterator<Item = &'a str>,
-    src: &Path,
+    srcs: &[&Path],
 ) -> Result<Vec<String>, String> {
     let mut files = Vec::new();
-    sources(src, &mut files)?;
+    for src in srcs {
+        sources(src, &mut files)?;
+    }
     let mut code = String::new();
     for file in files {
         let text = std::fs::read_to_string(&file)

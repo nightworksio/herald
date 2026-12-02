@@ -85,9 +85,13 @@ fn a_path_is_unwritten_where_a_literal_segment_is_in_no_code_file() {
             "«secret:WEBHOOK»",
             "/",
         ],
-        &dir,
+        &[&dir],
     );
-    let unread = unwritten(["/x"], &dir.join("gone"));
+    let beside = unwritten(
+        ["/channels/crosspost", "/channels/archived"],
+        &[&dir, &tests],
+    );
+    let unread = unwritten(["/x"], &[&dir, &dir.join("gone")]);
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(
         missing.unwrap(),
@@ -98,6 +102,7 @@ fn a_path_is_unwritten_where_a_literal_segment_is_in_no_code_file() {
             "/channels/inline"
         ]
     );
+    assert_eq!(beside.unwrap(), ["/channels/archived"]);
     assert!(
         unread
             .unwrap_err()
@@ -123,8 +128,17 @@ fn a_file_that_is_not_text_is_an_error() {
     std::fs::write(dir.join("a.json"), [0xff, 0xfe]).unwrap();
     std::fs::write(dir.join("b.rs"), [0xff, 0xfe]).unwrap();
     let fixtures = requested(&dir).unwrap_err();
-    let code = unwritten(["/x"], &dir).unwrap_err();
+    let code = unwritten(["/x"], &[&dir]).unwrap_err();
     std::fs::remove_dir_all(&dir).unwrap();
     assert!(fixtures.starts_with("a.json: "), "{fixtures}");
     assert!(code.contains("b.rs: "), "{code}");
+}
+
+#[test]
+fn a_call_is_undeclared_where_the_declaration_does_not_name_it() {
+    let called = [("GET", "/a".to_owned()), ("POST", "/b".to_owned())];
+    assert_eq!(
+        undeclared(&called, |method, path| method == "GET" && path == "/a"),
+        ["POST /b"]
+    );
 }

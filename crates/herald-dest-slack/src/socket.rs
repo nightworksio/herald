@@ -9,6 +9,7 @@ use herald_ports::{Method, Request, Response, Secret, SecretText};
 use serde_json::{Value, json};
 
 use crate::interact::{Interacting, Received};
+use crate::web_api::APPS_CONNECTIONS_OPEN;
 
 /// What a driver does with one envelope Slack sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,7 +43,7 @@ impl Interacting {
     pub fn opening(&self, app: &Secret) -> Request {
         Request::new(
             Method::Post,
-            SecretText::plain(format!("{}/apps.connections.open", self.api())),
+            SecretText::plain(format!("{}/{}", self.api(), APPS_CONNECTIONS_OPEN.name())),
         )
         .header(
             "Content-Type",

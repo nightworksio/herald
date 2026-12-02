@@ -48,6 +48,21 @@ impl ScriptedHttp {
         lock(&self.requests).clone()
     }
 
+    /// Each request's method and path, read as [`crate::path_of`] reads
+    /// its URL, in order.
+    #[must_use]
+    pub fn called(&self) -> Vec<(&'static str, String)> {
+        lock(&self.requests)
+            .iter()
+            .map(|request| {
+                (
+                    request.method.as_str(),
+                    crate::path_of(&request.url.redacted()),
+                )
+            })
+            .collect()
+    }
+
     /// Each request's body, read as JSON, in order; one that is not JSON
     /// reads as `null`.
     #[must_use]
@@ -101,6 +116,10 @@ mod tests {
                 ("https://a.example/x".to_owned(), Some("\"e\"".to_owned())),
                 ("https://a.example/y".to_owned(), None)
             ]
+        );
+        assert_eq!(
+            http.called(),
+            [("POST", "/x".to_owned()), ("GET", "/y".to_owned())]
         );
         assert_eq!(http.requests().len(), 2);
         assert_eq!(http.requests()[1].url.expose(), "https://a.example/y");

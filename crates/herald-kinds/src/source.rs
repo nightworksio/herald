@@ -14,7 +14,9 @@ use jiff::{SignedDuration, Timestamp};
 
 pub use herald_core::Installation;
 
-use crate::{Credential, Fault, Itself, Most, Peering, Pull, Queue, QueueCost, Receive};
+use crate::{
+    Credential, Fault, Host, Itself, Most, Peering, Permit, Pull, Queue, QueueCost, Receive,
+};
 
 /// A GitHub App a source reads as: the App's name, the REST API the source
 /// reads, and the installation its tokens are minted for.
@@ -853,6 +855,13 @@ pub trait SourceKind: 'static {
     const NAME: &str;
     /// What the kind is, as the schema describes a source of it.
     const DESCRIPTION: &str;
+
+    /// Each permission, scope or role it uses at its platform (ADR-0100).
+    const PERMITS: &[Permit];
+    /// Each host it calls.
+    const HOSTS: &[Host];
+    /// What its requests carry.
+    const CARRIES: &[&str];
 
     /// The table it reads.
     type File;

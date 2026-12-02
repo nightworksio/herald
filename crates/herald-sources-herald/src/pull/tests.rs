@@ -2,12 +2,13 @@ use std::num::NonZeroUsize;
 
 use herald_core::{Cursor, Identity, KindSpecs, Size};
 use herald_kinds::{Origin as Trusted, Pull, Pulling, Trust, Unpulled};
+use herald_kinds::{Permit, declares};
 use herald_peers::answer::{CONTENT_TYPE, ETAG, demanded, demanded_unchanged};
 use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::keys::method;
 use herald_peers::message::{Component, Covered, Message};
 use herald_ports::Response;
-use herald_testing::{FakeVerifier, ScriptedHttp, fake_ed25519};
+use herald_testing::{FakeVerifier, ScriptedHttp, fake_ed25519, undeclared, unwritten};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
@@ -176,6 +177,32 @@ fn pulled_trusting(
     (read, http)
 }
 
+fn undeclared_where(http: &ScriptedHttp, set: &[&str]) -> Vec<String> {
+    let read = |key: &str| set.contains(&key).then(|| "true".to_owned());
+    let needed: Vec<Permit> = HeraldKind::PERMITS
+        .iter()
+        .filter(|permit| permit.when.holds(&read))
+        .copied()
+        .collect();
+    undeclared(&http.called(), |method, path| {
+        declares(&needed, method, path)
+    })
+}
+
+#[test]
+fn every_path_a_source_declares_is_written_in_its_code_or_its_peers() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let peers = src.join("../../herald-peers/src");
+    let paths = HeraldKind::PERMITS
+        .iter()
+        .flat_map(|permit| permit.calls)
+        .map(|call| call.path);
+    assert_eq!(
+        unwritten(paths, &[&src, &peers]).unwrap(),
+        Vec::<String>::new()
+    );
+}
+
 fn identities(polled: &Polled) -> Vec<&str> {
     polled
         .events
@@ -278,6 +305,7 @@ fn a_later_pull_reads_down_to_its_sequence_asking_the_first_page_for_a_change() 
             (before, None)
         ]
     );
+    assert_eq!(undeclared_where(&http, &["peer"]), Vec::<String>::new());
     let quiet = pulled(
         &source,
         vec![page(FEED, &[(5, envelope("a/5"))], true)],
