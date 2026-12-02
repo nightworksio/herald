@@ -5,6 +5,11 @@ const PINS: Call = Call {
     path: "/api/v10/channels/{}/messages/pins/{}",
 };
 
+const SECRET: Call = Call {
+    method: "POST",
+    path: SECRET_URL,
+};
+
 #[test]
 fn a_call_takes_its_method_and_each_segment_its_shape_names() {
     assert!(PINS.matches("PUT", "/api/v10/channels/1/messages/pins/2"));
@@ -22,11 +27,24 @@ fn a_call_takes_its_method_and_each_segment_its_shape_names() {
         "/_matrix/client/v3/rooms/r/state/m.room.power_levels/"
     ));
     assert!(!rest.matches("GET", "/_matrix/client/v3/rooms/r"));
-    let secret = Call {
-        method: "POST",
-        path: SECRET_URL,
-    };
-    assert!(secret.matches("POST", SECRET_URL));
+    assert!(SECRET.matches("POST", "«secret:WEBHOOK»"));
+    assert!(!SECRET.matches("POST", "/api/webhooks/1/x"));
+    assert!(!PINS.matches("PUT", "«secret:WEBHOOK»"));
+    let permits = [Permit {
+        feature: "pin each announcement",
+        platform_permission: &["Pin Messages"],
+        why: "Discord asks it to pin a message",
+        when: When::Set("pin"),
+        calls: &[PINS, SECRET],
+    }];
+    assert!(declares(
+        &permits,
+        "PUT",
+        "/api/v10/channels/1/messages/pins/2"
+    ));
+    assert!(declares(&permits, "POST", "«secret:W»"));
+    assert!(!declares(&permits, "GET", "/api/v10/channels/1"));
+    assert!(!declares(&[], "POST", "«secret:W»"));
 }
 
 #[test]

@@ -7,9 +7,9 @@
 pub struct Permit {
     /// What herald does with it.
     pub feature: &'static str,
-    /// The permission, scope or role, as the platform names it; empty where
-    /// the credential alone is enough.
-    pub platform_permission: &'static str,
+    /// The permissions, scopes or roles, as the platform names them, any
+    /// one of which grants it; none where the credential alone is enough.
+    pub platform_permission: &'static [&'static str],
     /// Why the platform asks for it.
     pub why: &'static str,
     /// When a config needs it.
@@ -41,15 +41,31 @@ pub struct Call {
     pub path: &'static str,
 }
 
-/// The path of a request whose whole URL is a secret, such as a webhook's.
-pub const SECRET_URL: &str = "«secret»";
+/// The path of a request whose whole URL is a secret, such as a webhook's:
+/// the start of the secret's redacted form.
+pub const SECRET_URL: &str = herald_ports::REDACTED;
 
 impl Call {
-    /// Whether a request of `method` to `path` is this call.
+    /// Whether a request of `method` to `path` is this call; `path` is the
+    /// redacted URL where the whole URL is a secret.
     #[must_use]
     pub fn matches(&self, method: &str, path: &str) -> bool {
-        self.method == method && shaped(self.path, path)
+        self.method == method
+            && if self.path == SECRET_URL {
+                path.starts_with(SECRET_URL)
+            } else {
+                shaped(self.path, path)
+            }
     }
+}
+
+/// Whether one of `permits` names a request of `method` to `path`.
+#[must_use]
+pub fn declares(permits: &[Permit], method: &str, path: &str) -> bool {
+    permits
+        .iter()
+        .flat_map(|permit| permit.calls)
+        .any(|call| call.matches(method, path))
 }
 
 /// Whether `path` takes the shape of `pattern`.
