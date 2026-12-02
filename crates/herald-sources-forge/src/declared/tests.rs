@@ -1,5 +1,6 @@
 use herald_kinds::Permit;
 use herald_testing::unwritten;
+use herald_wire::github_app;
 
 use super::*;
 use crate::Forge;
@@ -102,30 +103,36 @@ fn each_github_write_permit_names_what_herald_mints_its_token_with() {
         "actions" => "Actions",
         other => panic!("{other} is named by no write permit"),
     };
-    for (minted, feature) in [
+    for (mint, minted, feature) in [
         (
-            herald_wire::github_app::rerunning("r"),
+            github_app::RERUN_PERMISSIONS,
+            github_app::rerunning("r"),
             "re-run a failed job",
         ),
         (
-            herald_wire::github_app::handing_off("r"),
+            github_app::HAND_OFF_PERMISSIONS,
+            github_app::handing_off("r"),
             "hand a pull request to GitHub's merge queue",
         ),
         (
-            herald_wire::github_app::updating("r"),
+            github_app::UPDATE_PERMISSIONS,
+            github_app::updating("r"),
             "update a pull request's branch",
         ),
         (
-            herald_wire::github_app::merging("r"),
+            github_app::MERGE_PERMISSIONS,
+            github_app::merging("r"),
             "merge a pull request, for herald's own queue",
         ),
     ] {
+        assert_eq!(minted.permissions(), mint.permissions, "{feature}");
         let permit = github::PERMITS
             .iter()
             .find(|permit| permit.feature.starts_with(feature))
             .unwrap();
         let said = format!("{} {}", permit.platform_permission.join(" "), permit.why);
-        for (name, level) in minted.permissions() {
+        assert!(said.contains(mint.titled), "{feature}: {}", mint.titled);
+        for (name, level) in mint.permissions {
             let wanted = format!("{}: {level}", named(name));
             assert!(said.contains(&wanted), "{feature}: {wanted}");
         }

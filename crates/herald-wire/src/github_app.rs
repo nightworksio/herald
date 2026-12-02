@@ -92,16 +92,40 @@ fn read<T: serde::de::DeserializeOwned>(what: &'static str, bytes: &[u8]) -> Res
 }
 
 /// The permissions a narrowed token is minted with, each with its level.
-type Permissions = &'static [(&'static str, &'static str)];
+pub type Permissions = &'static [(&'static str, &'static str)];
+
+/// The permissions a narrowed token for one call is minted with, and what
+/// GitHub's pages say the call needs (ADR-0100).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Mint {
+    /// Each permission, GitHub's name with its level.
+    pub permissions: Permissions,
+    /// The permissions the call needs, as GitHub's pages name them.
+    pub titled: &'static str,
+}
 
 /// The one permission a re-run's token is minted with.
-const RERUN_PERMISSIONS: Permissions = &[("actions", "write")];
+pub const RERUN_PERMISSIONS: Mint = Mint {
+    permissions: &[("actions", "write")],
+    titled: "Actions: write",
+};
 /// The permissions a token that hands a pull request to the merge queue is
 /// minted with (ADR-0087).
-const HAND_OFF_PERMISSIONS: Permissions = &[("contents", "write"), ("pull_requests", "write")];
-
+pub const HAND_OFF_PERMISSIONS: Mint = Mint {
+    permissions: &[("contents", "write"), ("pull_requests", "write")],
+    titled: "Contents: write and Pull requests: write",
+};
+/// What a merge queue's update of a pull request's branch asks of a write
+/// App: the pull request, and the head repository's contents (ADR-0087).
+pub const UPDATE_PERMISSIONS: Mint = Mint {
+    permissions: HAND_OFF_PERMISSIONS.permissions,
+    titled: "Pull requests: write, and for a GitHub App also Contents: write on the head repository",
+};
 /// What a merge queue's merge asks of a write App: its contents alone.
-const MERGE_PERMISSIONS: Permissions = &[("contents", "write")];
+pub const MERGE_PERMISSIONS: Mint = Mint {
+    permissions: &[("contents", "write")],
+    titled: "Contents: write",
+};
 /// What an import storing a hook's URL as an Actions secret asks: the
 /// hook's configuration read, and the secret written (ADR-0097).
 const STORE_PERMISSIONS: Permissions = &[
@@ -329,7 +353,7 @@ pub async fn app_of(
 /// (ADR-0068).
 #[must_use]
 pub fn rerunning(name: &str) -> Narrowed {
-    Narrowed::of(RERUN_PERMISSIONS, name)
+    Narrowed::of(RERUN_PERMISSIONS.permissions, name)
 }
 
 /// A mint narrowed to handing pull requests of the repository named
@@ -337,7 +361,7 @@ pub fn rerunning(name: &str) -> Narrowed {
 /// and `pull_requests: write` and nothing else (ADR-0087).
 #[must_use]
 pub fn handing_off(name: &str) -> Narrowed {
-    Narrowed::of(HAND_OFF_PERMISSIONS, name)
+    Narrowed::of(HAND_OFF_PERMISSIONS.permissions, name)
 }
 
 /// A token for a merge queue's update of a pull request's branch in
@@ -345,14 +369,14 @@ pub fn handing_off(name: &str) -> Narrowed {
 /// and nothing else (ADR-0087).
 #[must_use]
 pub fn updating(name: &str) -> Narrowed {
-    Narrowed::of(HAND_OFF_PERMISSIONS, name)
+    Narrowed::of(UPDATE_PERMISSIONS.permissions, name)
 }
 
 /// A token for a merge queue's merge of a pull request in `name`, without
 /// its owner: `contents: write` and nothing else (ADR-0087).
 #[must_use]
 pub fn merging(name: &str) -> Narrowed {
-    Narrowed::of(MERGE_PERMISSIONS, name)
+    Narrowed::of(MERGE_PERMISSIONS.permissions, name)
 }
 
 /// A token for an import's storing of hook URLs as Actions secrets of

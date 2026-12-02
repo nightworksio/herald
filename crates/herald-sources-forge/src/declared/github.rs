@@ -2,6 +2,7 @@
 
 use herald_kinds::{Host, Permit, UNDOCUMENTED, When};
 use herald_ports::Method;
+use herald_wire::github_app::{MERGE_PERMISSIONS, RERUN_PERMISSIONS, UPDATE_PERMISSIONS};
 
 use super::{
     ADVISORIES, ALERTS, APP, APPROVE_SIGN_IN, BASE, CAPACITY, CODEOWNERS, FILES, FLAKY, FORGE_RUNS,
@@ -478,9 +479,7 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "update a pull request's branch from its base, for herald's own queue",
-        platform_permission: &[
-            "Pull requests: write, and for a GitHub App also Contents: write on the head repository",
-        ],
+        platform_permission: &[UPDATE_PERMISSIONS.titled],
         why: "GitHub's box names Pull requests: write, and its description adds write on the head repository's contents for an App",
         documented: &[
             "https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch--fine-grained-access-tokens",
@@ -490,7 +489,7 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "merge a pull request, for herald's own queue",
-        platform_permission: &["Contents: write"],
+        platform_permission: &[MERGE_PERMISSIONS.titled],
         why: "GitHub's box names Contents: write; GitHub says the call merges no pull request into a branch only its merge queue merges into, where herald's queue takes no step",
         documented: &[
             "https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request--fine-grained-access-tokens",
@@ -500,7 +499,7 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "re-run a failed job, for a merge queue's retries and `herald rerun --apply`",
-        platform_permission: &["Actions: write", "a classic token's `repo`"],
+        platform_permission: &[RERUN_PERMISSIONS.titled, "a classic token's `repo`"],
         why: "GitHub's box names Actions: write",
         documented: &[
             "https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run--fine-grained-access-tokens",

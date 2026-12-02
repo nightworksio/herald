@@ -30,7 +30,7 @@ It calls:
 
 - `{api=https://discord.com/api/v10}`, (`token` set or `interactions` set)
 - `the webhook's URL`, `webhook` set
-- `wss://gateway.discord.gg, and a resume URL under discord.gg or `interactions.domains``, `interactions.via = "gateway"`
+- wss://gateway.discord.gg, and a resume URL under discord.gg or `interactions.domains`, `interactions.via = "gateway"`
 
 Its requests carry:
 
@@ -126,7 +126,7 @@ It calls:
 - `{service=https://smba.trafficmanager.net/teams/}`, `app_id` set and (`cloud` unset or `cloud = "public"`)
 - `{service=https://smba.infra.gov.teams.microsoft.us/teams}`, `app_id` set and `cloud = "gcc-high"`
 - `{service=https://smba.infra.dod.teams.microsoft.us/teams}`, `app_id` set and `cloud = "dod"`
-- `the service URL each activity names, on the origin of `service``, `interactions` set
+- the service URL each activity names, on the origin of `service`, `interactions` set
 - `{openid=https://login.botframework.com/v1/.well-known/openidconfiguration}, and the key set it names on its origin`, `interactions` set and (`cloud` unset or `cloud = "public"`)
 - `{openid=https://login.botframework.azure.us/v1/.well-known/openidconfiguration}, and the key set it names on its origin`, `interactions` set and (`cloud = "gcc-high"` or `cloud = "dod"`)
 
@@ -155,8 +155,8 @@ Its requests carry:
 
 It calls:
 
-- `{endpoint=https://email.{region}.amazonaws.com}, `email-fips` where `fips`, the dual-stack name where `dual_stack``, `transport = "ses"`
-- `{endpoint=https://api.mailgun.net}, `https://api.eu.mailgun.net` or `https://api.au.mailgun.net` by `region``, `transport = "mailgun"`
+- {endpoint=https://email.{region}.amazonaws.com}, `email-fips` where `fips`, the dual-stack name where `dual_stack`, `transport = "ses"`
+- {endpoint=https://api.mailgun.net}, `https://api.eu.mailgun.net` or `https://api.au.mailgun.net` by `region`, `transport = "mailgun"`
 - `https://oauth2.googleapis.com`, (`transport = "gmail"` or `transport = "smtp"` and `oauth = "google"`)
 - `https://gmail.googleapis.com`, `transport = "gmail"`
 - `the cloud's sign-in service: https://login.microsoftonline.com, https://login.microsoftonline.us in GCC High and DoD, https://login.chinacloudapi.cn in China`, (`transport = "graph"` or `transport = "smtp"` and `oauth = "microsoft"`)
@@ -207,7 +207,7 @@ Its requests carry:
 It calls:
 
 - `{peers.<peer>.url}`, always
-- `the origin of the run's `ACTIONS_ID_TOKEN_REQUEST_URL``, `credential = "id-token"` and (`id_token = "actions"` or `id_token` unset)
+- the origin of the run's `ACTIONS_ID_TOKEN_REQUEST_URL`, `credential = "id-token"` and (`id_token = "actions"` or `id_token` unset)
 
 Its requests carry:
 

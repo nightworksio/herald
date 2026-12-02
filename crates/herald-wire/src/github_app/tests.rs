@@ -247,7 +247,7 @@ fn a_token_is_revoked_with_itself_and_a_failed_revocation_is_said() {
     for (status, revoked_now) in [(204, true), (500, false)] {
         let wide = Wide(
             Secret::new("github_apps.rerun", "ghs_minted"),
-            RERUN_PERMISSIONS,
+            RERUN_PERMISSIONS.permissions,
         );
         let scripted = ScriptedHttp::new(vec![answer(status, &json!({}))]);
         let answered = pollster::block_on(wide.revoked(&scripted, API));
