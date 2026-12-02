@@ -6,8 +6,8 @@
 use herald_config::{Config, Uses, load};
 use herald_core::{Audited, Entry, Event, Identity, Key, RouteId, SourceName, Step, Visibility};
 use herald_dest_herald::{PushKind, PushOptions};
-use herald_kinds::{DestinationKind as _, Permit, declares};
 use herald_flows::{Connected, Outcome, Ports, Stop, announce, prepare, trial};
+use herald_kinds::{DestinationKind as _, Permit, declares};
 use herald_peers::digest::content_digest;
 use herald_peers::keys::method;
 use herald_peers::multibase::ed25519_public;
@@ -318,7 +318,10 @@ fn a_public_event_is_pushed_once_proved_and_signed_by_the_instance_s_newest_key(
     );
     assert_eq!(sender.announced(&event("v1")), Outcome::AlreadyAnnounced);
     assert_eq!(sender.script.seen().len(), 1);
-    assert_eq!(undeclared_where(&sender.script.seen(), &[]), Vec::<String>::new());
+    assert_eq!(
+        undeclared_where(&sender.script.seen(), &[]),
+        Vec::<String>::new()
+    );
 }
 
 /// A run's ID token meant for `audience`.

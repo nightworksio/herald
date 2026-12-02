@@ -11,7 +11,9 @@ use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
 use serde_json::json;
 
-use crate::common::{answer, body, email_named, field, header, json, probed, sent, token};
+use crate::common::{
+    answer, body, email_named, field, header, json, probed, sent, token, undeclared_by,
+};
 
 fn app(cloud: Cloud, tenant: &str) -> Registered {
     Registered {
@@ -46,6 +48,10 @@ fn an_app_signs_in_once_and_each_part_is_sent_whole_in_base64_from_its_user_s_ma
         Sent::Landed(Facts::default())
     );
     let requests = http.requests();
+    assert_eq!(
+        undeclared_by(&requests, &[("transport", "graph")]),
+        Vec::<String>::new()
+    );
     assert_eq!(requests.len(), 3, "one sign-in for both parts");
     assert_eq!(
         requests[0].url.redacted(),

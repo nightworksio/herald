@@ -29,6 +29,7 @@ mod address;
 mod body;
 mod config;
 mod copies;
+mod declared;
 mod email;
 mod first_run;
 mod gmail;

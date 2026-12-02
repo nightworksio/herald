@@ -93,6 +93,7 @@ kind = "sqlite"
 [destinations.teams]
 kind = "teams"
 app_id = "{APP}"
+tenant = "contoso.onmicrosoft.com"
 app_password = {{ secret = "HERALD_TEAMS_APP_PASSWORD" }}
 service = "https://smba.example/teams/"
 openid = "{METADATA}"

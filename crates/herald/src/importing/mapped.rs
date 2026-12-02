@@ -205,11 +205,20 @@ pub(crate) struct Needed {
     pub(crate) webhook: bool,
 }
 
-/// What a bot needs that no old setup names: the Teams bot's App ID.
+/// A Teams bot's app registration, which no old setup names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TeamsBot {
+    /// Its Microsoft App ID.
+    pub(crate) app_id: String,
+    /// The id or domain of the Microsoft Entra tenant it is registered in.
+    pub(crate) tenant: String,
+}
+
+/// What a bot needs that no old setup names.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Bots<'a> {
-    /// A Teams bot's Microsoft App ID.
-    pub(crate) teams_app_id: Option<&'a str>,
+    /// A Teams bot's app registration.
+    pub(crate) teams: Option<&'a TeamsBot>,
 }
 
 /// The tables `imported` writes into `document`, and each secret they name.
@@ -452,8 +461,9 @@ fn destination(place: &Place, name: &str, bots: Bots<'_>) -> (Table, Vec<Needed>
         }
         (Chat::Teams, true) => {
             let password = named("APP_PASSWORD");
-            if let Some(app_id) = bots.teams_app_id {
-                table.insert("app_id", value(app_id));
+            if let Some(bot) = bots.teams {
+                table.insert("app_id", value(bot.app_id.as_str()));
+                table.insert("tenant", value(bot.tenant.as_str()));
             }
             table.insert("app_password", value(secret(&password)));
             secrets.push(needed(&password, false));

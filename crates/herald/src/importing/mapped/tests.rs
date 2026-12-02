@@ -163,7 +163,7 @@ template = "herald:pull-request"
 const BOT_PARTS: [&str; 16] = [
     "[destinations.slack-2]\nkind = \"slack\"\ntoken = { secret = \"HERALD_SLACK_2_TOKEN\" }\n",
     "[destinations.slack-3]\nkind = \"slack\"\ndomain = \"slack-gov.com\"\nwebhook = { secret = \"HERALD_SLACK_3_WEBHOOK\" }\n",
-    "[destinations.teams]\nkind = \"teams\"\napp_id = \"app\"\napp_password = { secret = \"HERALD_TEAMS_APP_PASSWORD\" }\n",
+    "[destinations.teams]\nkind = \"teams\"\napp_id = \"app\"\ntenant = \"contoso.onmicrosoft.com\"\napp_password = { secret = \"HERALD_TEAMS_APP_PASSWORD\" }\n",
     "[destinations.matrix]\nkind = \"matrix\"\nhomeserver = \"https://matrix.example\"\ntoken = { secret = \"HERALD_MATRIX_TOKEN\" }\n",
     "[destinations.slack-4]\nkind = \"slack\"\ndomain = \"slack-gov.com\"\ntoken = { secret = \"SLACK_BOT\" }\n",
     "[destinations.teams-2]\nkind = \"teams\"\nwebhook = { secret = \"TEAMS_URL\" }\n",
@@ -273,7 +273,10 @@ fn bots_name_their_place_and_credential_and_filters_make_a_source_of_their_own()
             ),
         ],
         Bots {
-            teams_app_id: Some("app"),
+            teams: Some(&TeamsBot {
+                app_id: "app".to_owned(),
+                tenant: "contoso.onmicrosoft.com".to_owned(),
+            }),
         },
     );
     for part in BOT_PARTS {

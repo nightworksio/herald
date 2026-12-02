@@ -145,7 +145,12 @@ page shows the "Microsoft App ID" and "App Tenant ID" the first run asks,
 and "Manage", next to the app id, leads to "Certificates + secrets", where
 a new client secret is made and its value shown once
 (<https://learn.microsoft.com/en-us/azure/bot-service/bot-service-quickstart-registration?view=azure-bot-service-4.0>).
-The secret is the value herald's secret holds. In GCC High and DoD the bot
+The secret is the value herald's secret holds. The bot signs in under its
+tenant; a bot registered for every tenant, which Microsoft created until
+31 July 2025 and which keeps working (the same page), writes
+`registration = "multi-tenant"` and signs in under its cloud's Bot
+Framework tenant
+(<https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-authentication?view=azure-bot-service-4.0>). In GCC High and DoD the bot
 is registered on Azure Government and `cloud` names it
 (<https://learn.microsoft.com/en-us/azure/bot-service/how-to-deploy-gov-cloud-high?view=azure-bot-service-4.0>).
 

@@ -3,7 +3,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use crate::cloud::{Cloud, Hosts};
+use crate::cloud::{Cloud, Hosts, Registration};
 use crate::interactions::Interactions;
 use crate::teams::TEAMS;
 
@@ -24,11 +24,17 @@ pub struct DestinationOptions {
     /// The secret holding the bot's client secret, which its app
     /// registration made.
     pub app_password: Option<SecretRef>,
-    /// The id of the Microsoft Entra tenant the bot's app is registered in,
-    /// for a bot registered for one tenant; where unset, the cloud's own
-    /// tenant for bots registered for every tenant: `botframework.com` in
-    /// the public cloud.
+    /// The id or domain of the Microsoft Entra tenant the bot's app is
+    /// registered in. A single-tenant bot signs in under it and needs it; a
+    /// button that acts is pressed only in it.
     pub tenant: Option<String>,
+    /// The tenants the bot's app registration is for: `single-tenant`
+    /// where unset, as Microsoft creates new bots, signing in under
+    /// `tenant`; `multi-tenant` for a bot registered for every tenant,
+    /// signing in under its cloud's Bot Framework tenant,
+    /// `botframework.com` in the public cloud and
+    /// `MicrosoftServices.onmicrosoft.us` in `gcc-high` and `dod`.
+    pub registration: Option<Registration>,
     /// The Microsoft cloud the bot is registered in: `public` where unset,
     /// `gcc-high` or `dod`. It names the hosts below where they are unset.
     pub cloud: Option<Cloud>,
@@ -103,6 +109,7 @@ impl DestinationOptions {
         let bot = [self.app_id.is_some(), self.app_password.is_some()];
         let hosts = [
             ("tenant", self.tenant.is_some()),
+            ("registration", self.registration.is_some()),
             ("cloud", self.cloud.is_some()),
             ("login", self.login.is_some()),
             ("scope", self.scope.is_some()),
@@ -153,13 +160,23 @@ impl DestinationOptions {
             ));
         }
         let cloud = self.cloud.unwrap_or_default().hosts();
-        let tenant = self.tenant.as_deref().unwrap_or(cloud.tenant);
-        if !tenant_name(tenant) {
+        if self
+            .tenant
+            .as_deref()
+            .is_some_and(|tenant| !tenant_name(tenant))
+        {
             return Err((
                 "tenant",
                 "it is not a tenant; give the tenant's id or its domain, such as \"contoso.onmicrosoft.com\"".to_owned(),
             ));
         }
+        let tenant = match self.registration.unwrap_or_default() {
+            Registration::SingleTenant => self.tenant.as_deref().ok_or((
+                "tenant",
+                "a single-tenant bot signs in under its own tenant; give tenant, its id or its domain, such as \"contoso.onmicrosoft.com\", or registration = \"multi-tenant\" for a bot registered for every tenant".to_owned(),
+            ))?,
+            Registration::MultiTenant => cloud.tenant,
+        };
         Ok(Some(Registered {
             app_id,
             hosts: Hosts {
@@ -263,6 +280,59 @@ mod tests {
         for written in ["", ".com", "a/b", "a b", "a?b"] {
             assert!(!tenant_name(written), "{written}");
         }
+    }
+
+    #[test]
+    fn a_single_tenant_bot_signs_in_under_its_tenant_and_a_multi_tenant_one_under_its_cloud_s() {
+        let table = |registration: Option<&str>, tenant: Option<&str>, cloud: &str| {
+            serde_json::from_value::<DestinationOptions>(serde_json::json!({
+                "app_id": "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9",
+                "app_password": { "secret": "HERALD_TEAMS_APP_PASSWORD" },
+                "registration": registration,
+                "tenant": tenant,
+                "cloud": cloud,
+            }))
+            .unwrap()
+        };
+        let signs_in = |options: &DestinationOptions| {
+            options
+                .registered()
+                .map(|registered| registered.map(|registered| registered.hosts.tenant.to_owned()))
+        };
+        for registration in [None, Some("single-tenant")] {
+            assert_eq!(
+                signs_in(&table(
+                    registration,
+                    Some("contoso.onmicrosoft.com"),
+                    "public"
+                )),
+                Ok(Some("contoso.onmicrosoft.com".to_owned()))
+            );
+            assert_eq!(
+                signs_in(&table(registration, None, "gcc-high")),
+                Err((
+                    "tenant",
+                    "a single-tenant bot signs in under its own tenant; give tenant, its id or its domain, such as \"contoso.onmicrosoft.com\", or registration = \"multi-tenant\" for a bot registered for every tenant".to_owned()
+                ))
+            );
+        }
+        for (cloud, tenant) in [
+            ("public", "botframework.com"),
+            ("gcc-high", "MicrosoftServices.onmicrosoft.us"),
+            ("dod", "MicrosoftServices.onmicrosoft.us"),
+        ] {
+            for given in [None, Some("72f988bf-86f1-41af-91ab-2d7cd011db47")] {
+                assert_eq!(
+                    signs_in(&table(Some("multi-tenant"), given, cloud)),
+                    Ok(Some(tenant.to_owned())),
+                    "{cloud}"
+                );
+            }
+        }
+        assert_eq!(
+            signs_in(&table(Some("multi-tenant"), Some("a/b"), "public")).map_err(|(key, _)| key),
+            Err("tenant")
+        );
     }
 
     #[test]

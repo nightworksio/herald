@@ -2,8 +2,8 @@ use herald_core::{
     ActLine, Answering, Delivery, Profile, SecretRef, Symbols, WaitOptions, Wording,
 };
 use herald_kinds::{
-    Carried, Checking, DestinationConfig, DestinationKind, Fault, Interacted, Placed, Placement,
-    Placing, Reached,
+    Carried, Checking, DestinationConfig, DestinationKind, Fault, Host, Interacted, Permit, Placed,
+    Placement, Placing, Reached,
 };
 use herald_ports::{Boxed, DynSecrets, Secret, SecretError};
 
@@ -169,6 +169,9 @@ impl DestinationKind for TeamsKind {
     const LABEL: &str = TEAMS;
     const ROUTE: &str = "TeamsRoute";
     const ROUTE_DESCRIPTION: &str = "A route to a Microsoft Teams destination.";
+    const PERMITS: &[Permit] = crate::declared::PERMITS;
+    const HOSTS: &[Host] = crate::declared::HOSTS;
+    const CARRIES: &[&str] = crate::declared::CARRIES;
     const PRESET_WRITES: &[&str] = &["conversation", "subscribe", "threads"];
     const ADDRESSING: &[&str] = &["conversation"];
 

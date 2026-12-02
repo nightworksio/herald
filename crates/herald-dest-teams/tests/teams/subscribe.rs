@@ -238,6 +238,7 @@ fn placed(options: &DestinationOptions, route: &RouteOptions, subscribers: bool)
 fn a_bot_s_route_offers_subscribing_where_it_mentions_and_answers_and_a_webhook_s_never() {
     let interacting: DestinationOptions = serde_json::from_value(json!({
         "app_id": "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9",
+        "tenant": "contoso.onmicrosoft.com",
         "app_password": { "secret": "HERALD_TEAMS_APP_PASSWORD" },
         "interactions": {},
     }))
@@ -253,6 +254,7 @@ fn a_bot_s_route_offers_subscribing_where_it_mentions_and_answers_and_a_webhook_
     );
     let silent: DestinationOptions = serde_json::from_value(json!({
         "app_id": "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9",
+        "tenant": "contoso.onmicrosoft.com",
         "app_password": { "secret": "HERALD_TEAMS_APP_PASSWORD" },
     }))
     .unwrap();

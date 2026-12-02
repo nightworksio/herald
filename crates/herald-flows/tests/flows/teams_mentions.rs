@@ -21,6 +21,7 @@ kind = "sqlite"
 [destinations.chat]
 kind = "teams"
 app_id = "{APP}"
+tenant = "contoso.onmicrosoft.com"
 app_password = {{ secret = "HERALD_TEAMS_APP_PASSWORD" }}
 login = "https://signin.example"
 service = "https://smba.example/teams/"
@@ -211,6 +212,7 @@ fn a_route_offers_the_button_only_where_it_mentions_subscribers_and_the_bot_answ
 [destinations.chat]
 kind = "teams"
 app_id = "{APP}"
+tenant = "contoso.onmicrosoft.com"
 app_password = {{ secret = "HERALD_TEAMS_APP_PASSWORD" }}
 [sources.gate]
 kind = "github"

@@ -95,8 +95,6 @@ fn walked(value: &Value, file: &str, found: &mut Vec<Requested>) {
     }
 }
 
-/// The path of `url`, its query aside; `url` itself where it is a redacted
-/// secret.
 /// Each of `called`, a method and a path, that `declared` does not name,
 /// written `METHOD path`.
 #[must_use]

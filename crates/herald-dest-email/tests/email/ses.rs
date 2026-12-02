@@ -16,6 +16,8 @@ use herald_testing::{FakeSigner, ScriptedHttp, sample};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
+use crate::common::undeclared_by;
+
 const NOW: &str = "2026-11-28T12:00:00Z";
 
 fn now() -> Timestamp {
@@ -281,6 +283,10 @@ fn a_request_is_signed_for_the_region_s_ses_with_the_key_s_id_alone_shown() {
     );
     sent(&tokened, &http, &Step::Post, &announcement);
     let requests = http.requests();
+    assert_eq!(
+        undeclared_by(&requests, &[("transport", "ses")]),
+        Vec::<String>::new()
+    );
     let (plain, signed) = (&requests[0], &requests[1]);
     assert_eq!(
         header(plain, "Content-Type").as_deref(),
@@ -608,4 +614,14 @@ fn shows_no_secret(shown: &impl Debug) {
     for secret in ["kkkk", "tttt", "id-for-tests"] {
         assert!(!shown.contains(secret), "{shown}");
     }
+}
+
+#[test]
+fn the_doctor_s_read_is_declared() {
+    let (_, requests) = probed(Vec::new());
+    assert_eq!(requests.len(), 1);
+    assert_eq!(
+        undeclared_by(&requests, &[("transport", "ses")]),
+        Vec::<String>::new()
+    );
 }

@@ -698,12 +698,14 @@ fn subscriptions_pasted_from_slack_or_teams_are_written_for_the_channel_asked() 
             ],
             &[],
         ),
-        "/github subscribe o/r issues\n\n00000000-0000-0000-0000-000000000001\ny\n",
+        "/github subscribe o/r issues\n\n00000000-0000-0000-0000-000000000001\ncontoso.onmicrosoft.com\ny\n",
     );
     assert_eq!(ran.result, Ok(DONE), "{}", ran.out);
     let written = std::fs::read_to_string(directory.path().join("teams.toml")).unwrap();
     assert!(
-        written.contains("00000000-0000-0000-0000-000000000001"),
+        written.contains(
+            "app_id = \"00000000-0000-0000-0000-000000000001\"\ntenant = \"contoso.onmicrosoft.com\"\n"
+        ),
         "{written}"
     );
     let ran = import(
