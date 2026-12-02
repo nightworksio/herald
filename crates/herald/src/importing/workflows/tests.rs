@@ -1,0 +1,183 @@
+use super::*;
+
+fn target() -> Target {
+    Target {
+        forge: "github",
+        repository: Some("o/r".to_owned()),
+        owner: None,
+        api: None,
+    }
+}
+
+fn read(files: &[(&str, &str)]) -> Imported {
+    let files = files
+        .iter()
+        .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()))
+        .collect::<Vec<_>>();
+    imported(&files, &target())
+}
+
+fn told(imported: &Imported) -> Vec<String> {
+    imported.told.iter().map(ToString::to_string).collect()
+}
+
+const RELEASED: &str = r#"
+name: release
+on:
+  release:
+    types: [published]
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  merge_group:
+env:
+  DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASES }}
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: echo hi
+      - uses: actions/checkout@v6
+      - uses: Ilshidur/action-discord@0.4.0
+      - uses: slackapi/slack-github-action@v2
+        if: success()
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          channel: C0123
+      - uses: aliencube/microsoft-teams-actions/sub@v1
+        with:
+          webhook_uri: ${{ vars.TEAMS }}
+      - uses: sarisia/actions-status-discord@v1
+        with:
+          username: herald
+"#;
+
+#[test]
+fn each_known_announcing_step_keeps_its_secret_s_name_and_takes_what_its_workflow_runs_on() {
+    let imported = read(&[("release.yml", RELEASED)]);
+    assert_eq!(
+        told(&imported),
+        [
+            "release.yml: on release: mapped",
+            "release.yml: on push: mapped",
+            format!("release.yml: on workflow_dispatch: no equivalent: {STARTED}").as_str(),
+            "release.yml: on merge_group: not read",
+            format!("release.yml: actions/checkout@v6: no equivalent: {UNKNOWN}").as_str(),
+            "release.yml job announce step 4: Ilshidur/action-discord@0.4.0: mapped",
+            "release.yml job announce step 5: slackapi/slack-github-action@v2: mapped partly: its if: condition is not read",
+            "release.yml job announce step 6: aliencube/microsoft-teams-actions/sub@v1: mapped partly: its webhook_uri is not read from a secret, so the destination names one of its own; store the value there",
+            "release.yml job announce step 7: sarisia/actions-status-discord@v1: mapped",
+        ]
+    );
+    let [discord, slack, teams, sarisia] = imported.feeds.as_slice() else {
+        panic!("four feeds: {:?}", imported.feeds);
+    };
+    assert_eq!(sarisia.place, discord.place);
+    assert_eq!(discord.place.chat, Chat::Discord);
+    assert_eq!(discord.place.secret.as_deref(), Some("DISCORD_RELEASES"));
+    assert_eq!(discord.place.key, "DISCORD_RELEASES");
+    assert_eq!(
+        discord.wants.signals,
+        [Signal::Release, Signal::Tag].into_iter().collect()
+    );
+    assert_eq!(slack.place.bot.as_deref(), Some("C0123"));
+    assert_eq!(slack.place.secret.as_deref(), Some("SLACK_BOT_TOKEN"));
+    assert_eq!(slack.place.key, "bot slack");
+    assert_eq!(teams.place.secret, None);
+    assert_eq!(teams.place.key, "release.yml job announce step 6");
+    assert_eq!(teams.target, target());
+}
+
+#[test]
+fn triggers_map_by_their_filters_and_a_workflow_with_nothing_mapped_writes_no_step() {
+    let imported = read(&[
+        (
+            "a.yaml",
+            "on: [pull_request, issues, registry_package, schedule]\njobs:\n  j:\n    if: always()\n    steps:\n      - uses: tsickert/discord-webhook@v7\n        with:\n          webhook-url: ${{ secrets.HOOK }}\n",
+        ),
+        (
+            "b.yml",
+            "on:\n  push:\n    branches: [main]\n  workflow_run:\n    workflows: [CI]\n    branches: [main]\njobs:\n  j:\n    steps:\n      - uses: rtCamp/action-slack-notify@v2\n        env:\n          SLACK_WEBHOOK: ${{ secrets.SLACK }}\n",
+        ),
+        (
+            "c.yml",
+            "on: push\njobs:\n  j:\n    steps:\n      - uses: skitionek/notify-microsoft-teams@master\n        with:\n          webhook_url: ${{ secrets.TEAMS }}\n",
+        ),
+        (
+            "d.yml",
+            "on: schedule\njobs:\n  j:\n    steps:\n      - uses: appleboy/discord-action@v1\n        with:\n          webhook_id: ${{ secrets.ID }}\n",
+        ),
+        (
+            "e.yml",
+            "on: pull_request_target\njobs:\n  j:\n    steps:\n      - uses: sarisia/actions-status-discord@v1\n        with:\n          username: herald\n      - uses: slackapi/slack-github-action@v2\n        with:\n          token: ${{ secrets.T }}\n",
+        ),
+    ]);
+    assert_eq!(
+        told(&imported),
+        [
+            "a.yaml: on pull_request: mapped",
+            "a.yaml: on issues: mapped",
+            "a.yaml: on registry_package: mapped",
+            format!("a.yaml: on schedule: no equivalent: {STARTED}").as_str(),
+            "a.yaml job j step 1: tsickert/discord-webhook@v7: mapped partly: its if: condition is not read",
+            "b.yml: on push: no equivalent: herald announces no pushes",
+            "b.yml: on workflow_run: mapped",
+            "b.yml job j step 1: rtCamp/action-slack-notify@v2: mapped",
+            "c.yml: on push: mapped partly: a tag's push is announced; a branch's push has no equivalent",
+            "c.yml job j step 1: skitionek/notify-microsoft-teams@master: mapped",
+            format!("d.yml: on schedule: no equivalent: {STARTED}").as_str(),
+            "d.yml job j step 1: appleboy/discord-action@v1: no equivalent: nothing its workflow runs on has an equivalent",
+            "e.yml: on pull_request_target: mapped",
+            "e.yml job j step 1: sarisia/actions-status-discord@v1: no equivalent: it names neither a webhook nor a bot token with a channel's id",
+            "e.yml job j step 2: slackapi/slack-github-action@v2: no equivalent: it names neither a webhook nor a bot token with a channel's id",
+        ]
+    );
+    assert_eq!(imported.feeds[1].wants.runs.workflows, ["CI"]);
+    assert_eq!(imported.feeds[1].wants.runs.branches, ["main"]);
+    assert_eq!(
+        imported.feeds[2].wants.signals,
+        [Signal::Tag].into_iter().collect()
+    );
+}
+
+#[test]
+fn a_file_that_is_not_yaml_or_is_empty_is_told_unread() {
+    let imported = read(&[
+        ("bad.yml", "on: [unclosed\n"),
+        ("empty.yml", ""),
+        ("odd.yml", "true: push\njobs: 1\n"),
+    ]);
+    let told = told(&imported);
+    assert!(
+        told[0].starts_with("bad.yml: the file, which is not YAML ("),
+        "{told:?}"
+    );
+    assert!(told[0].ends_with("): not read"), "{told:?}");
+    assert_eq!(told[1], "empty.yml: the file, which is empty: not read");
+    assert_eq!(
+        told[2],
+        "odd.yml: on push: mapped partly: a tag's push is announced; a branch's push has no equivalent"
+    );
+    assert_eq!(told.len(), 3);
+    assert_eq!(imported.feeds, Vec::new());
+}
+
+#[test]
+fn a_secret_is_read_from_its_expression_alone_and_an_announcer_by_its_owner_and_name() {
+    let secret = |text: &str| secret_of(&Yaml::String(text.to_owned()));
+    assert_eq!(secret("${{ secrets.A_1 }}").as_deref(), Some("A_1"));
+    assert_eq!(secret("${{secrets.B}}").as_deref(), Some("B"));
+    assert_eq!(secret("${{ secrets.A-1 }}"), None);
+    assert_eq!(secret("${{ vars.A }}"), None);
+    assert_eq!(secret("https://hooks.slack.com/x"), None);
+    assert_eq!(secret_of(&Yaml::Integer(1)), None);
+    assert_eq!(
+        announcer("SlackAPI/slack-github-action@abc"),
+        Some(Chat::Slack)
+    );
+    assert_eq!(announcer("slackapi/slack-github-action-fork@v1"), None);
+    assert_eq!(strings(Some(&Yaml::Integer(1))), Vec::<String>::new());
+    assert_eq!(triggers(Some(&Yaml::Integer(1))).len(), 0);
+}

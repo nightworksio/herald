@@ -65,6 +65,11 @@ pub(crate) enum Command {
     /// Commands on herald's ActivityPub actors.
     #[command(subcommand)]
     Activitypub(Activitypub),
+    /// Read an old announcing setup, map what has an equivalent, name what
+    /// has none, and write it into the config once confirmed, naming each
+    /// secret and never removing the old setup (ADR-0097).
+    #[command(subcommand)]
+    Import(crate::importing::Importing),
     #[command(flatten)]
     Read(Reading),
 }

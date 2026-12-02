@@ -1,3 +1,7 @@
 [[IgnoredVulns]]
 id = "RUSTSEC-2024-0384"
 reason = "deny.toml ignores it and states why"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0620"
+reason = "deny.toml ignores it and states why"

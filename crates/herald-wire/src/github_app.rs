@@ -102,6 +102,13 @@ const HAND_OFF_PERMISSIONS: Permissions = &[("contents", "write"), ("pull_reques
 
 /// What a merge queue's merge asks of a write App: its contents alone.
 const MERGE_PERMISSIONS: Permissions = &[("contents", "write")];
+/// What an import storing a hook's URL as an Actions secret asks: the
+/// hook's configuration read, and the secret written (ADR-0097).
+const STORE_PERMISSIONS: Permissions = &[
+    ("secrets", "write"),
+    ("repository_hooks", "read"),
+    METADATA_PERMISSION,
+];
 /// The one permission GitHub adds to every token it mints, which a narrowed
 /// token may hold beside those it was minted with.
 const METADATA_PERMISSION: (&str, &str) = ("metadata", "read");
@@ -339,6 +346,24 @@ pub fn updating(name: &str) -> Narrowed {
 #[must_use]
 pub fn merging(name: &str) -> Narrowed {
     Narrowed::of(MERGE_PERMISSIONS, name)
+}
+
+/// A token for an import's storing of hook URLs as Actions secrets of
+/// `name`, without its owner: `secrets: write`, `repository_hooks: read`
+/// and `metadata: read`, and nothing else (ADR-0097).
+#[must_use]
+pub fn storing(name: &str) -> Narrowed {
+    Narrowed::of(STORE_PERMISSIONS, name)
+}
+
+/// `token`, an installation token minted at `api`, revoked through `http`
+/// with itself, once whatever it was minted for is done.
+///
+/// # Errors
+///
+/// Where GitHub could not be asked or did not revoke it.
+pub async fn dropped(http: &dyn DynHttp, api: &str, token: &Secret) -> Result<(), Unminted> {
+    revoked(http, api, token).await
 }
 
 /// `token`, an installation token minted at `api`, revoked through `http`

@@ -23,10 +23,10 @@ use crate::asking::{Asking, NONE, Question};
 use crate::cli::CONFIG;
 use crate::{DONE, STOPPED};
 
-mod remote;
+pub(crate) mod remote;
 mod tested;
 mod workflow;
-mod written;
+pub(crate) mod written;
 
 /// herald's page on making each credential a first run names.
 const GUIDE: &str = concat!(herald_core::repository!(), "/blob/main/.docs/first-run.md");
