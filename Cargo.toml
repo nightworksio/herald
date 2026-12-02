@@ -73,6 +73,7 @@ jsonschema = { version = "0.63", default-features = false }
 jiff = { version = "1.0", default-features = false, features = ["std", "serde"] }
 pollster = "1"
 ring = "0.17"
+crypto_box = { version = "0.9.1", default-features = false, features = ["getrandom", "salsa20", "seal"] }
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
@@ -96,6 +97,7 @@ tokio-postgres = { version = "0.7", default-features = false, features = ["runti
 tokio-postgres-rustls = "0.14"
 webpki-roots = "1"
 zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
+yaml-rust2 = { version = "0.13.2", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

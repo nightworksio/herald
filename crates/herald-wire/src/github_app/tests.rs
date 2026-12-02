@@ -358,3 +358,35 @@ fn a_hand_off_s_token_holds_contents_and_pull_requests_write_on_the_one_reposito
         );
     }
 }
+
+#[test]
+fn an_import_s_token_holds_secrets_write_and_hooks_read_on_the_one_repository_and_is_dropped() {
+    let narrowed = storing("r");
+    assert_eq!(
+        serde_json::from_str::<Value>(narrowed.body()).unwrap(),
+        json!({ "permissions": { "secrets": "write", "repository_hooks": "read", "metadata": "read" }, "repositories": ["r"] })
+    );
+    let one = json!([{ "name": "r" }]);
+    let asked = json!({ "secrets": "write", "repository_hooks": "read", "metadata": "read" });
+    let held = |permissions: &Value| {
+        let scripted = ScriptedHttp::new(vec![answer(201, &narrowed_token(permissions, &one))]);
+        pollster::block_on(minted_narrowed(
+            &scripted,
+            (API, Installation::Fixed(9), None),
+            ("herald", &jwt_of()),
+            &narrowed,
+        ))
+    };
+    assert!(matches!(held(&asked), Ok(Ok(_))));
+    for permissions in [
+        json!({ "secrets": "write", "metadata": "read" }),
+        json!({ "secrets": "write", "repository_hooks": "write", "metadata": "read" }),
+        json!({ "secrets": "write", "repository_hooks": "read", "metadata": "read", "contents": "read" }),
+    ] {
+        assert!(matches!(held(&permissions), Ok(Err(_))), "{permissions}");
+    }
+    let scripted = ScriptedHttp::new(vec![answer(204, &json!({}))]);
+    let token = Secret::new("github_apps.import", "ghs_minted");
+    assert_eq!(pollster::block_on(dropped(&scripted, API, &token)), Ok(()));
+    assert_eq!(scripted.requests()[0].method, Method::Delete);
+}

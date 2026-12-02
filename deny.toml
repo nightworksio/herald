@@ -7,6 +7,7 @@ unmaintained = "all"
 yanked = "deny"
 ignore = [
   { id = "RUSTSEC-2024-0384", reason = "instant is unmaintained, with no flaw reported; wstd 0.6.8, the newest, holds it through futures-lite 1 and fastrand 1, in herald-wasi's wasm32-wasip2 build alone" },
+  { id = "RUSTSEC-2026-0620", reason = "the AVX-512 backend of curve25519-dalek 4.1.3, which crypto_box 0.9.1 alone holds and no crypto_box release moves past, is compiled only under cfg(nightly): src/backend/mod.rs gates BackendKind::Avx512 and its selection on all(curve25519_dalek_backend = \"simd\", nightly), src/backend/vector/mod.rs gates the ifma module on nightly, and build.rs sets nightly only on a nightly rustc; rust-toolchain.toml pins stable 1.99.1, and fuzz/Cargo.lock, the one nightly build, holds neither crate. The sealed box also multiplies only the fixed base point and a Montgomery point, x-only, which the advisory states is unaffected" },
 ]
 
 [bans]
@@ -33,6 +34,10 @@ skip = [
   { crate = "wit-bindgen@0.61", reason = "fastly-sys 0.13 builds on wit-bindgen 0.61" },
   { crate = "wasip2@1", reason = "wstd 0.6 builds on wasip2 1, and fastly-sys on wasip2 2" },
   { crate = "wit-bindgen@0.57", reason = "wasip2 1, under wstd 0.6, builds on wit-bindgen 0.57" },
+  { crate = "digest@0.10", reason = "crypto_box 0.9, the libsodium sealed box herald-crypto's sealed-box feature seals GitHub Actions secrets with, builds on blake2 0.10 and digest 0.10" },
+  { crate = "crypto-common@0.1", reason = "crypto_box 0.9 builds on aead 0.5 and digest 0.10, each on crypto-common 0.1" },
+  { crate = "block-buffer@0.10", reason = "digest 0.10, under crypto_box 0.9's blake2, builds on block-buffer 0.10" },
+  { crate = "rand_core@0.6", reason = "crypto_box 0.9 draws its ephemeral key through aead 0.5 on rand_core 0.6" },
 ]
 deny = [
   { crate = "amplitude", reason = "reports on the person running it" },

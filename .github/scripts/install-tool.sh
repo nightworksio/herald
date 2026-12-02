@@ -32,15 +32,15 @@ case "$tool" in
     member="cargo-audit-x86_64-unknown-linux-gnu-v${version}/cargo-audit"
     ;;
   cargo-auditable)
-    version="0.7.7"
+    version="0.7.8"
     ext="tar.xz"
     case "${RUNNER_OS:-Linux}/${RUNNER_ARCH:-X64}" in
-      Linux/X64) platform="x86_64-unknown-linux-gnu" sha256="4c8d3b08c3c34e9f2333367224dbbfb4aab68067698b43de59fe19aded3416dd" ;;
-      Linux/ARM64) platform="aarch64-unknown-linux-gnu" sha256="bcb2d46002a8dd8e94d0d669cb39d38c9651db2ae5d1f3f1f1bab516ee1e212c" ;;
-      macOS/X64) platform="x86_64-apple-darwin" sha256="4b87f06ea13d32466bbc68b1f5715ac11753a052d9935245380bddce8a3f0e50" ;;
-      macOS/ARM64) platform="aarch64-apple-darwin" sha256="a66ad6392861ca1abfe0b02b522622d91edf63e5d7b60f4d3088b5c23d240c72" ;;
-      Windows/X64) platform="x86_64-pc-windows-msvc" ext="zip" sha256="717ba2d3ed7997c501e9987ee7c94bebf9d7219b18b185a03009420ec7029c7d" ;;
-      Windows/ARM64) platform="aarch64-pc-windows-msvc" ext="zip" sha256="ad827b9c8e94de85930ba32a52d5ab5873e7b54148b4e415279b8d5f3f9eb917" ;;
+      Linux/X64) platform="x86_64-unknown-linux-gnu" sha256="b45933cd4e6ad7be0b70bf62de81efd7ff33c6d254bfba059137aa0a6a9b6783" ;;
+      Linux/ARM64) platform="aarch64-unknown-linux-gnu" sha256="a5c316bafde3585b85c55c568dbb9153f144f7dbbaa6c663c2a9037e3df66fe9" ;;
+      macOS/X64) platform="x86_64-apple-darwin" sha256="51d3ff6d196438347c7e74a08290cf5113eac788146183a80a24918f29cfc468" ;;
+      macOS/ARM64) platform="aarch64-apple-darwin" sha256="1bbebe331e6e3f97e9dbfdf9394b2604c725b80aafa66c5c991b89478f92f3c7" ;;
+      Windows/X64) platform="x86_64-pc-windows-msvc" ext="zip" sha256="c6c104a0f9d9ca84d907eff894a07ac8d21072fd30b243b989849548da46904f" ;;
+      Windows/ARM64) platform="aarch64-pc-windows-msvc" ext="zip" sha256="ad556313642a13e4f883b86f137299873f304fbd0bcfe25daee3860c25b3193d" ;;
       *) echo "no ${tool} pin for ${RUNNER_OS}/${RUNNER_ARCH}" >&2; exit 2 ;;
     esac
     url="https://github.com/rust-secure-code/cargo-auditable/releases/download/v${version}/cargo-auditable-${platform}.${ext}"

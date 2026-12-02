@@ -14,3 +14,10 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''\.docs/gallery/[^/]+\.md''']
 regexes = ['''Idempotency-Key: [0-9a-f]{64}(\.[0-9]+)?$''']
+
+[[allowlists]]
+description = "Cargo.lock lists curve25519-dalek after crypto_secretbox among crypto_box's dependencies; a crate's name is not a credential."
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^Cargo\.lock$''']
+regexes = ['''^curve25519-dalek$''']

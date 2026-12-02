@@ -36,6 +36,7 @@ mod dry_run;
 mod edited;
 mod followers;
 mod health;
+mod importing;
 mod init;
 mod keygen;
 mod lambda;
@@ -126,21 +127,10 @@ async fn stopping(
     };
     let reading = match cli.command {
         Command::Init(asked) => {
-            let answers = &mut tokio::io::BufReader::new(tokio::io::stdin());
-            let trying = init::Trying {
-                vars,
-                connect,
-                unechoed: std::io::stdin()
-                    .is_terminal()
-                    .then_some(&rpassword::read_password),
-            };
-            let done = init::initialising(
-                &cli.config,
-                &asked,
-                (answers, out),
-                (random_secret, &trying),
-            );
-            return finished(done.await, err);
+            return initialised(&cli.config, &asked, (vars, connect), (out, err)).await;
+        }
+        Command::Import(asked) => {
+            return imported(&cli.config, &asked, (vars, connect), (out, err)).await;
         }
         Command::Token(Tokens::Marker) => return marker(random_secret(), out, err),
         Command::Token(Tokens::New { app }) => return apps::token(&app, random_secret(), out, err),
@@ -217,6 +207,41 @@ async fn stopping(
     let _ = out.flush();
     let _ = err.flush();
     code
+}
+
+/// `herald init` as `asked`, writing the config at `path`, answered on
+/// standard input.
+async fn initialised(
+    path: &str,
+    asked: &init::Answers,
+    (vars, connect): (&BTreeMap<String, String>, Connect<'_>),
+    (out, err): (&mut dyn Write, &mut dyn Write),
+) -> u8 {
+    let answers = &mut tokio::io::BufReader::new(tokio::io::stdin());
+    let trying = init::Trying {
+        vars,
+        connect,
+        unechoed: std::io::stdin()
+            .is_terminal()
+            .then_some(&rpassword::read_password),
+    };
+    let done = init::initialising(path, asked, (answers, out), (random_secret, &trying));
+    finished(done.await, err)
+}
+
+/// `herald import` as `asked`, into the config at `path`, answered on
+/// standard input.
+async fn imported(
+    path: &str,
+    asked: &importing::Importing,
+    (vars, connect): (&BTreeMap<String, String>, Connect<'_>),
+    (out, err): (&mut dyn Write, &mut dyn Write),
+) -> u8 {
+    let answers = &mut tokio::io::BufReader::new(tokio::io::stdin());
+    finished(
+        importing::importing(path, asked, (vars, connect), answers, out).await,
+        err,
+    )
 }
 
 /// `connect` within `config`'s outbound bounds, and the scrubber it and

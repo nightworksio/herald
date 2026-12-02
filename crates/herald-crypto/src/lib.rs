@@ -1,10 +1,13 @@
 //! herald's signing and verifying on ring (ADR-0007), for each driver that
 //! compiles it: the native binary, the WASI component and Fastly Compute;
 //! and, where the `keygen` feature is on, as the native CLI builds it, new
-//! RSA keys on AWS-LC.
+//! RSA keys on AWS-LC; and, where the `sealed-box` feature is on, a value
+//! sealed in a libsodium sealed box.
 
 #[cfg(feature = "keygen")]
 pub mod keygen;
+#[cfg(feature = "sealed-box")]
+pub mod sealed;
 
 use std::collections::BTreeMap;
 use std::future::{Future, ready};

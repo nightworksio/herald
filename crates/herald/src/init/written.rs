@@ -9,7 +9,7 @@ use herald_sources_forge::Forge;
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, Value, value};
 
 /// The line that names the schema the config is checked against.
-const SCHEMA: &str =
+pub(crate) const SCHEMA: &str =
     "#:schema https://raw.githubusercontent.com/nightworksio/herald/main/herald.schema.json";
 
 /// The secret a records store is sealed with.
@@ -64,6 +64,19 @@ impl Kept {
         }
     }
 
+    /// The `[store]` table that keeps the records here.
+    pub(crate) fn table(&self) -> Table {
+        let mut store = Table::new();
+        store.insert("kind", value(self.kind()));
+        if self.sealed() {
+            store.insert("key", value(secret(STORE_KEY)));
+        }
+        if let Self::Branch { token, .. } = self {
+            store.insert("token", value(secret(token)));
+        }
+        store
+    }
+
     /// Whether it is sealed with [`STORE_KEY`].
     pub(crate) const fn sealed(&self) -> bool {
         !matches!(self, Self::Markers)
@@ -91,18 +104,7 @@ pub(crate) struct First<'a> {
 impl First<'_> {
     /// The source's name: the repository's own, as a name herald takes.
     pub(crate) fn source(&self) -> String {
-        let last = self.repository.rsplit('/').next().unwrap_or_default();
-        let named = last
-            .to_ascii_lowercase()
-            .split(|one: char| !one.is_ascii_alphanumeric())
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join("-");
-        if named.is_empty() {
-            "repository".to_owned()
-        } else {
-            named
-        }
+        named_after(self.repository)
     }
 
     /// The secrets the config names, each once, in order of name.
@@ -214,15 +216,25 @@ impl First<'_> {
 
     /// The `[store]` table.
     fn stored(&self) -> Table {
-        let mut store = Table::new();
-        store.insert("kind", value(self.store.kind()));
-        if self.store.sealed() {
-            store.insert("key", value(secret(STORE_KEY)));
-        }
-        if let Kept::Branch { token, .. } = self.store {
-            store.insert("token", value(secret(token)));
-        }
-        store
+        self.store.table()
+    }
+}
+
+/// The last segment of `path`, as a name herald takes: lowercase, each run
+/// of other characters than letters and digits a `-`; `repository` where
+/// none is left.
+pub(crate) fn named_after(path: &str) -> String {
+    let last = path.rsplit('/').next().unwrap_or_default();
+    let named = last
+        .to_ascii_lowercase()
+        .split(|one: char| !one.is_ascii_alphanumeric())
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    if named.is_empty() {
+        "repository".to_owned()
+    } else {
+        named
     }
 }
 

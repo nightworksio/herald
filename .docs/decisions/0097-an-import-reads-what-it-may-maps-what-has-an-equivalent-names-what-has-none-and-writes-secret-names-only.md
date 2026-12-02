@@ -75,8 +75,24 @@ writes a secret to a file, prints one or takes one from argv (ADR-0007).
      checks only the permissions GitHub names in a mint's answer;
    - a secret of that name that exists is not replaced unless
      `--replace` is given;
-   - the App's id and key are secrets named in `--app-secret`, read from
-     the environment.
+   - the App's id and key are secrets named in `--app-secret ID KEY`, read
+     from the environment.
+   On GitLab the write is a masked, unprotected, raw CI/CD variable, made
+   with a token GitLab answers (`GET /personal_access_tokens/self`) as
+   active, holding the `api` scope alone and no granular scopes, of a user
+   holding the Maintainer role on the project (`GET
+   /projects/:id/members/all/:user_id`): GitLab documents the role and no
+   scope for the variables API, and `api` is the one scope it documents as
+   granting write access. On Forgejo the write is an Actions secret, made
+   with a token whose user the repository's answer names an admin of it;
+   Forgejo's API writes a secret for the owner or a site administrator, and
+   its documentation names no scope. The variables API echoes a value, so
+   each answer is read for its status alone. A secret is stored into one
+   repository, so an organization's or group's hook is named, not stored,
+   as are a GitLab integration's webhook (GitLab does not document reading
+   it back), a GitLab hook whose URL holds masked variables, an Office 365
+   connector's URL and a Forgejo Matrix hook's token. A Discord URL is
+   stored without the `/github` or `/slack` its payload path ends in.
 5. **Coexistence.** The import never removes the old setup, and ends with
    "your old setup still posts; switch it off after `herald doctor
    --online --post` passes, or each event posts twice". A route from a
@@ -91,7 +107,6 @@ writes a secret to a file, prints one or takes one from argv (ADR-0007).
 |--------|---------|
 | **Read-only always** | The user copies each URL from the forge's settings page into a secret by hand; the flag does it without the value ever being shown. |
 | **`--store-secrets` on by default** | A token that can write secrets is a different trust from one that reads; it is asked for by name. |
-| **Writing the URL into GitLab or Forgejo's secret stores** | Not decided here; the flag is GitHub's. |
 | **Remove the old setup** | An import that deletes can leave a team with nothing posting. |
 
 ## Consequences
