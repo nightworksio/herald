@@ -434,20 +434,23 @@ async fn flowed(flowing: &Flowing, asking: &mut Asking<'_>) -> Result<Read, Stri
         FlowForge::Forgejo => (Forge::Forgejo, "forgejo", ".forgejo/workflows"),
     };
     let dir = flowing.dir.as_deref().unwrap_or(dir);
-    let mut names = std::fs::read_dir(dir)
-        .map_err(|error| format!("{dir} could not be read: {error}"))?
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "yml" || extension == "yaml")
-        })
-        .collect::<Vec<_>>();
+    let unread = |error: std::io::Error| format!("{dir} could not be read: {error}");
+    let mut entries = tokio::fs::read_dir(dir).await.map_err(unread)?;
+    let mut names = Vec::new();
+    while let Some(entry) = entries.next_entry().await.map_err(unread)? {
+        let path = entry.path();
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "yml" || extension == "yaml")
+        {
+            names.push(path);
+        }
+    }
     names.sort();
-    let files = names
-        .iter()
-        .map(|path| crate::text(&path.display().to_string()).map(|text| (file_name(path), text)))
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut files = Vec::new();
+    for path in &names {
+        files.push((file_name(path), workflows::read(path).await?));
+    }
     let remote = crate::init::remote::of(Path::new(dir));
     let shaped = |answer: &str| {
         herald_core::path_of_names(answer, forge.names())
@@ -511,7 +514,7 @@ async fn finish(
         asking.say("Nothing maps to what herald announces; nothing was written.");
         return Ok(STOPPED);
     }
-    let existing = match std::fs::read_to_string(path) {
+    let existing = match tokio::fs::read_to_string(path).await {
         Ok(text) => Some(text),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(format!("{path} could not be read: {error}")),

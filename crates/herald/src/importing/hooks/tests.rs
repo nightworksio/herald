@@ -231,6 +231,29 @@ fn a_listing_that_fails_says_why_and_names_what_the_forge_documents() {
             crate::importing::permits::reading(Forge::GitHub)
         )
     );
+    for (forge, base, url, scope) in [
+        (
+            Forge::GitLab,
+            GITLAB,
+            format!("{GITLAB}/projects/g%2Fp/hooks?per_page=50&page=1"),
+            Scope::Repository("g/p"),
+        ),
+        (
+            Forge::Forgejo,
+            FORGEJO,
+            format!("{FORGEJO}/repos/o/r/hooks?limit=50&page=1"),
+            Scope::Repository("o/r"),
+        ),
+    ] {
+        let refused = Fake::answering(&[(&format!("GET {url}"), 401, json!({}))]);
+        assert_eq!(
+            read_at(&refused, (forge, base), scope, false).unwrap_err(),
+            format!(
+                "the hooks were refused with 401: {}",
+                crate::importing::permits::reading(forge)
+            )
+        );
+    }
     let unreadable = Fake::answering(&[(&format!("GET {url}"), 200, json!({"not": "a list"}))]);
     assert!(
         read_at(

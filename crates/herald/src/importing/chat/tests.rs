@@ -81,6 +81,32 @@ fn pasted_commands_leave_each_subscription_with_its_defaults_features_label_and_
 }
 
 #[test]
+fn branches_and_discussions_have_no_equivalent_and_workflows_filtered_by_no_actor_map_whole() {
+    let imported = pasted(&[
+        "/github subscribe o/r branches discussions workflows:{name:\"CI\" event:\"push\" branch:\"main\"}",
+        "/github unsubscribe o/r issues pulls commits releases deployments",
+    ])
+    .unwrap();
+    assert_eq!(
+        told(&imported),
+        [
+            "/github subscribe o/r: branches: no equivalent: herald announces no branches",
+            "/github subscribe o/r: discussions: no equivalent: herald announces no discussions",
+            "/github subscribe o/r: workflows: mapped",
+        ]
+    );
+    let runs = &imported.feeds[0].wants.runs;
+    assert_eq!(
+        (&runs.workflows, &runs.triggers, &runs.branches),
+        (
+            &vec!["CI".to_owned()],
+            &vec!["push".to_owned()],
+            &vec!["main".to_owned()]
+        )
+    );
+}
+
+#[test]
 fn a_label_is_dropped_by_its_unsubscribe_and_workflows_unfiltered_take_runs_of_pull_requests() {
     let imported = pasted(&[
         "/github subscribe o/r workflows +label:\"bug\"",

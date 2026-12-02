@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use super::*;
 
 fn target() -> Target {
@@ -12,7 +14,7 @@ fn target() -> Target {
 fn read(files: &[(&str, &str)]) -> Imported {
     let files = files
         .iter()
-        .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()))
+        .map(|(name, text)| ((*name).to_owned(), Ok((*text).to_owned())))
         .collect::<Vec<_>>();
     imported(&files, &target())
 }
@@ -99,7 +101,7 @@ fn triggers_map_by_their_filters_and_a_workflow_with_nothing_mapped_writes_no_st
         ),
         (
             "b.yml",
-            "on:\n  push:\n    branches: [main]\n  workflow_run:\n    workflows: [CI]\n    branches: [main]\njobs:\n  j:\n    steps:\n      - uses: rtCamp/action-slack-notify@v2\n        env:\n          SLACK_WEBHOOK: ${{ secrets.SLACK }}\n",
+            "on:\n  push:\n    branches: [main]\n  workflow_run:\n    workflows: CI\n    branches: [main]\njobs:\n  j:\n    steps:\n      - uses: rtCamp/action-slack-notify@v2\n        env:\n          SLACK_WEBHOOK: ${{ secrets.SLACK }}\n",
         ),
         (
             "c.yml",
@@ -180,4 +182,130 @@ fn a_secret_is_read_from_its_expression_alone_and_an_announcer_by_its_owner_and_
     assert_eq!(announcer("slackapi/slack-github-action-fork@v1"), None);
     assert_eq!(strings(Some(&Yaml::Integer(1))), Vec::<String>::new());
     assert_eq!(triggers(Some(&Yaml::Integer(1))).len(), 0);
+}
+
+/// A workflow holding `values` values once its alias is expanded.
+fn holding(values: usize) -> String {
+    let inner = vec!["x"; 99].join(",");
+    let mut items = vec!["*a"; (values - 105) / 100];
+    items.resize(items.len() + (values - 105) % 100, "y");
+    format!("on: release\nx: [&a [{inner}], {}]\n", items.join(","))
+}
+
+/// A workflow whose alias, naming a list `levels` deep, is used `under`
+/// lists deep.
+fn nesting(levels: usize, under: usize) -> String {
+    format!(
+        "a: &a {}{}\nb: {}*a{}\n",
+        "[".repeat(levels),
+        "]".repeat(levels),
+        "[".repeat(under),
+        "]".repeat(under)
+    )
+}
+
+const ANCHORED: &str = r"
+on: release
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - &discord
+        uses: Ilshidur/action-discord@0.4.0
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASES }}
+  again:
+    runs-on: ubuntu-latest
+    steps:
+      - *discord
+";
+
+const EXPANDED: &str = r"
+on: release
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Ilshidur/action-discord@0.4.0
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASES }}
+  again:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Ilshidur/action-discord@0.4.0
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASES }}
+";
+
+#[test]
+fn an_alias_is_read_as_the_node_it_names() {
+    let anchored = read(&[("release.yml", ANCHORED)]);
+    let expanded = read(&[("release.yml", EXPANDED)]);
+    assert_eq!(anchored.feeds.len(), 2);
+    assert!(
+        anchored
+            .feeds
+            .iter()
+            .all(|feed| feed.place.secret.as_deref() == Some("DISCORD_RELEASES"))
+    );
+    assert_eq!(anchored.feeds, expanded.feeds);
+    assert_eq!(told(&anchored), told(&expanded));
+}
+
+#[test]
+fn a_file_holding_too_many_values_or_nesting_too_deep_is_told_and_not_loaded() {
+    let mut bomb = String::from(
+        "a: &a [\"lol\",\"lol\",\"lol\",\"lol\",\"lol\",\"lol\",\"lol\",\"lol\",\"lol\"]\n",
+    );
+    for level in 1..=9_u8 {
+        let alias = char::from(b'a' + level - 1);
+        let name = char::from(b'a' + level);
+        writeln!(
+            bomb,
+            "{name}: &{name} [*{alias},*{alias},*{alias},*{alias},*{alias},*{alias},*{alias},*{alias},*{alias}]"
+        )
+        .unwrap();
+    }
+    let started = std::time::Instant::now();
+    let imported = read(&[
+        ("bomb.yml", &bomb),
+        ("many.yml", &holding(MOST_VALUES + 1)),
+        ("held.yml", &holding(MOST_VALUES)),
+        ("deep.yml", &format!("{}{}", "[".repeat(65), "]".repeat(65))),
+        (
+            "shallow.yml",
+            &format!("on: release\nx: {}{}\n", "[".repeat(63), "]".repeat(63)),
+        ),
+        ("aliased-deep.yml", &nesting(60, 4)),
+        ("aliased-shallow.yml", &nesting(60, 3)),
+        ("flat-deep.yml", &nesting(1, 63)),
+        ("flat-shallow.yml", &nesting(1, 62)),
+    ]);
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    let told = told(&imported);
+    let values = "holds more than 100000 values once its aliases are expanded";
+    let levels = "nests deeper than 64 levels once its aliases are expanded";
+    for (name, why) in [
+        ("bomb.yml", values),
+        ("many.yml", values),
+        ("deep.yml", levels),
+        ("aliased-deep.yml", levels),
+        ("flat-deep.yml", levels),
+    ] {
+        let line = format!("{name}: the file, which {why}: not read");
+        assert!(told.contains(&line), "{line} in {told:?}");
+    }
+    for name in [
+        "held.yml",
+        "shallow.yml",
+        "aliased-shallow.yml",
+        "flat-shallow.yml",
+    ] {
+        assert!(
+            !told
+                .iter()
+                .any(|line| line.starts_with(&format!("{name}: the file"))),
+            "{name} in {told:?}"
+        );
+    }
 }

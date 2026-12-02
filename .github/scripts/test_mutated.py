@@ -251,7 +251,7 @@ class Asked(unittest.TestCase):
             mutated.asked(self.WHOLE, "", "a\nb")
 
 
-FORGE_PLACES = frozenset({".github/CODEOWNERS", ".github/workflows/herald.yml"})
+FORGE_PLACES = frozenset({".github/CODEOWNERS", ".github/workflows", ".github/workflows/herald.yml"})
 
 
 class Repository(unittest.TestCase):

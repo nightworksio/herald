@@ -1,12 +1,154 @@
 //! `herald import workflows`: the release-announcing steps of a forge's
 //! workflow files, each known announcing action recognised by its `uses:`
 //! at any ref, the secret its webhook or token is read from kept by its
-//! name, and what the workflow runs on mapped (ADR-0097 decision 1).
+//! name, and what the workflow runs on mapped (ADR-0097 decision 1). A
+//! file is read no further than [`MOST_BYTES`], and told as not read where
+//! it is larger or not UTF-8; its events are counted
+//! before it is loaded, each alias as the node it names, and one holding
+//! more than [`MOST_VALUES`] values or nesting deeper than [`MOST_DEPTH`]
+//! levels once its aliases are expanded is told as not read.
+
+use std::collections::HashMap;
 
 use herald_core::Signal;
-use yaml_rust2::{Yaml, YamlLoader};
+use yaml_rust2::parser::{MarkedEventReceiver, Parser};
+use yaml_rust2::scanner::Marker;
+use yaml_rust2::{Event, Yaml, YamlLoader};
 
 use super::mapped::{Chat, Feed, Imported, Place, Target, Told, Verdict, Wants};
+
+/// The most bytes of a workflow file read.
+pub(super) const MOST_BYTES: u64 = 1_048_576;
+
+/// The most values a workflow file holds once its aliases are expanded.
+const MOST_VALUES: usize = 100_000;
+
+/// The deepest a workflow file's tables and lists nest once its aliases are
+/// expanded.
+const MOST_DEPTH: usize = 64;
+
+/// How many values a node holds once its aliases are expanded, and how many
+/// levels of tables and lists it spans.
+#[derive(Clone, Copy, Default)]
+struct Spread {
+    values: usize,
+    levels: usize,
+}
+
+/// A table or a list open while a workflow file is scanned: its anchor, the
+/// values held before it, and the deepest level reached inside it.
+struct Open {
+    anchor: usize,
+    before: usize,
+    deepest: usize,
+}
+
+/// What a workflow file's events say before it is loaded: the values held
+/// so far, the tables and lists open, each anchor's spread, and why the
+/// file is not loaded, where it is not.
+#[derive(Default)]
+struct Scanned {
+    values: usize,
+    open: Vec<Open>,
+    anchors: HashMap<usize, Spread>,
+    refused: Option<String>,
+}
+
+impl Scanned {
+    /// Takes in a node of `spread` where the scan stands.
+    fn reach(&mut self, spread: Spread) {
+        self.values += spread.values;
+        let deepest = self.open.len() + spread.levels;
+        if let Some(open) = self.open.last_mut() {
+            open.deepest = open.deepest.max(deepest);
+        }
+        if self.values > MOST_VALUES {
+            self.refused = Some(format!(
+                "which holds more than {MOST_VALUES} values once its aliases are expanded"
+            ));
+        } else if deepest > MOST_DEPTH {
+            self.refused = Some(format!(
+                "which nests deeper than {MOST_DEPTH} levels once its aliases are expanded"
+            ));
+        }
+    }
+}
+
+impl MarkedEventReceiver for Scanned {
+    fn on_event(&mut self, event: Event, _: Marker) {
+        if self.refused.is_some() {
+            return;
+        }
+        match event {
+            Event::Alias(anchor) => {
+                let spread = self.anchors.get(&anchor).copied().unwrap_or_default();
+                self.reach(spread);
+            }
+            Event::Scalar(_, _, anchor, _) => {
+                let spread = Spread {
+                    values: 1,
+                    levels: 0,
+                };
+                self.reach(spread);
+                self.anchors.insert(anchor, spread);
+            }
+            Event::SequenceStart(anchor, _) | Event::MappingStart(anchor, _) => {
+                self.reach(Spread {
+                    values: 1,
+                    levels: 1,
+                });
+                self.open.push(Open {
+                    anchor,
+                    before: self.values - 1,
+                    deepest: self.open.len() + 1,
+                });
+            }
+            Event::SequenceEnd | Event::MappingEnd => {
+                if let Some(closed) = self.open.pop() {
+                    if let Some(parent) = self.open.last_mut() {
+                        parent.deepest = parent.deepest.max(closed.deepest);
+                    }
+                    let spread = Spread {
+                        values: self.values - closed.before,
+                        levels: closed.deepest - self.open.len(),
+                    };
+                    self.anchors.insert(closed.anchor, spread);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The text of the workflow file at `path`, or why it is not read: larger
+/// than [`MOST_BYTES`], read no further than one byte past it, or not
+/// UTF-8.
+pub(super) async fn read(path: &std::path::Path) -> Result<Result<String, String>, String> {
+    use tokio::io::AsyncReadExt as _;
+    let unread = |error: std::io::Error| format!("{} could not be read: {error}", path.display());
+    let mut bytes = Vec::new();
+    tokio::fs::File::open(path)
+        .await
+        .map_err(unread)?
+        .take(MOST_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(unread)?;
+    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MOST_BYTES {
+        return Ok(Err(format!("which is larger than {MOST_BYTES} bytes")));
+    }
+    Ok(String::from_utf8(bytes).map_err(|_| "which is not UTF-8".to_owned()))
+}
+
+/// Why `text` is not loaded, where it is not: not YAML, or holding too many
+/// values or nesting too deep once its aliases are expanded.
+fn refused(text: &str) -> Option<String> {
+    let mut scanned = Scanned::default();
+    if let Err(error) = Parser::new_from_str(text).load(&mut scanned, true) {
+        return Some(format!("which is not YAML ({error})"));
+    }
+    scanned.refused
+}
 
 /// The announcing actions herald knows, by `owner/repo` in lowercase, and
 /// the chat each posts to.
@@ -142,17 +284,11 @@ fn announcer(uses: &str) -> Option<Chat> {
 
 /// What the file `name`, whose text is `text`, announced, for `target`.
 fn file(name: &str, text: &str, target: &Target, imported: &mut Imported) {
-    let documents = match YamlLoader::load_from_str(text) {
-        Ok(documents) => documents,
-        Err(error) => {
-            imported.tell(Told::of(
-                name,
-                &format!("the file, which is not YAML ({error})"),
-                Verdict::Unread,
-            ));
-            return;
-        }
-    };
+    if let Some(why) = refused(text) {
+        unread(name, &why, imported);
+        return;
+    }
+    let documents = YamlLoader::load_from_str(text).unwrap_or_default();
     let Some(workflow) = documents.first() else {
         imported.tell(Told::of(name, "the file, which is empty", Verdict::Unread));
         return;
@@ -303,12 +439,20 @@ fn step_feed(step: &Step<'_>, (target, wants): (&Target, &Wants), imported: &mut
 
 /// What the workflow `files`, each by name and text, announced for
 /// `target`.
-pub(super) fn imported(files: &[(String, String)], target: &Target) -> Imported {
+pub(super) fn imported(files: &[(String, Result<String, String>)], target: &Target) -> Imported {
     let mut imported = Imported::default();
-    for (name, text) in files {
-        file(name, text, target, &mut imported);
+    for (name, read) in files {
+        match read {
+            Ok(text) => file(name, text, target, &mut imported),
+            Err(why) => unread(name, why, &mut imported),
+        }
     }
     imported
+}
+
+/// Tells the file `name` as not read, for `why`.
+fn unread(name: &str, why: &str, imported: &mut Imported) {
+    imported.tell(Told::of(name, &format!("the file, {why}"), Verdict::Unread));
 }
 
 #[cfg(test)]

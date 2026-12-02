@@ -145,7 +145,11 @@ API does, is read for its status alone.
 | `--repo` | The repository, `owner/name`; asked, its default the checkout's remote. |
 | `--api` | The forge's API base, where it is not the public instance's. |
 
-Each `.yml` and `.yaml` file is read. The known announcing actions are
+Each `.yml` and `.yaml` file is read, no further than 1 MiB. One larger,
+one not UTF-8 or not YAML, and one holding more than 100,000 values or
+nesting deeper than 64 levels once its anchors' aliases are expanded,
+counted before it is loaded, is listed as not read; a file that cannot be
+opened or read stops the import. The known announcing actions are
 recognised by `uses:` at any ref, their trigger read as the kinds they
 announce, and each `${{ secrets.X }}` they take becomes `{ secret = "X" }`,
 so the secret keeps its name; an unknown `uses:` is listed as having no

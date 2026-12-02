@@ -98,9 +98,13 @@ pub(super) fn reached<T>(fake: &Fake, run: impl FnOnce(Connect<'_>) -> T) -> T {
     run(&connector)
 }
 
-/// `future` run to its end.
+/// `future` run to its end on a runtime like the binary's own.
 pub(super) fn ended<F: std::future::Future>(future: F) -> F::Output {
-    pollster::block_on(future)
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(future)
 }
 
 /// A GitHub App's private key, made once.
@@ -415,6 +419,21 @@ fn an_import_into_an_existing_config_adds_to_it_once_confirmed() {
     assert!(second.contains("[destinations.discord-2]\n"), "{second}");
     assert!(second.len() > first.len());
     assert!(second.contains("HERALD_DISCORD_2_WEBHOOK"), "{second}");
+    std::fs::write(directory.path().join("herald.toml"), "destinations = 1\n").unwrap();
+    let ran = import(
+        (directory.path(), "herald.toml"),
+        &fake,
+        (args, &app_vars()),
+        "y\n",
+    );
+    assert_eq!(
+        ran.result,
+        Err("destinations is not written as a table; edit it by hand".to_owned())
+    );
+    assert_eq!(
+        std::fs::read_to_string(directory.path().join("herald.toml")).unwrap(),
+        "destinations = 1\n"
+    );
 }
 
 #[test]
@@ -681,6 +700,14 @@ fn workflow_files_are_read_from_the_directory_for_the_repository_asked() {
     )
     .unwrap();
     std::fs::write(flows.join("notes.txt"), "not a workflow").unwrap();
+    let most = usize::try_from(workflows::MOST_BYTES).unwrap();
+    std::fs::write(flows.join("large.yml"), vec![0xff; most + 1]).unwrap();
+    std::fs::write(flows.join("binary.yml"), vec![0xff; most]).unwrap();
+    std::fs::write(
+        flows.join("edge.yml"),
+        format!("on: release\n#{}", "x".repeat(most - 13)),
+    )
+    .unwrap();
     let fake = Fake::default();
     let dir = flows.display().to_string();
     let ran = import(
@@ -690,8 +717,41 @@ fn workflow_files_are_read_from_the_directory_for_the_repository_asked() {
         "",
     );
     assert_eq!(ran.result, Ok(DONE), "{}", ran.out);
+    for line in [
+        "large.yml: the file, which is larger than 1048576 bytes: not read",
+        "binary.yml: the file, which is not UTF-8: not read",
+    ] {
+        assert!(ran.out.contains(line), "{}", ran.out);
+    }
+    assert!(!ran.out.contains("edge.yml: the file"), "{}", ran.out);
     let written = std::fs::read_to_string(directory.path().join("herald.toml")).unwrap();
     assert!(written.contains("repository = \"o/r\""), "{written}");
+    for (name, why) in [
+        ("dir", "Is a directory"),
+        ("dead", "No such file or directory"),
+    ] {
+        let odd = directory.path().join(name);
+        std::fs::create_dir(&odd).unwrap();
+        let file = odd.join(format!("{name}.yml"));
+        if name == "dir" {
+            std::fs::create_dir(&file).unwrap();
+        } else {
+            std::os::unix::fs::symlink(odd.join("missing"), &file).unwrap();
+        }
+        let dir = odd.display().to_string();
+        let ran = import(
+            (directory.path(), "odd.toml"),
+            &fake,
+            (&["workflows", "--dir", &dir, "--repo", "o/r", "--yes"], &[]),
+            "",
+        );
+        let refused = ran.result.unwrap_err();
+        assert!(
+            refused.starts_with(&format!("{} could not be read: ", file.display()))
+                && refused.contains(why),
+            "{refused}"
+        );
+    }
     let ran = import(
         (directory.path(), "other.toml"),
         &fake,
