@@ -90,7 +90,12 @@ fn kind(declared: &Declared) -> String {
     }
     section.push_str("\nIt calls:\n\n");
     for host in declared.hosts {
-        let _ = writeln!(section, "- `{}`, {}", host.origin, host.when);
+        let origin = if host.origin.contains('`') {
+            host.origin.to_owned()
+        } else {
+            format!("`{}`", host.origin)
+        };
+        let _ = writeln!(section, "- {origin}, {}", host.when);
     }
     section.push_str("\nIts requests carry:\n\n");
     for carried in declared.carries {
