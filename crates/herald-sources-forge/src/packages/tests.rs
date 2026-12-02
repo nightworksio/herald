@@ -96,7 +96,9 @@ fn identities(polled: &Polled) -> Vec<&str> {
 }
 
 fn urls(http: &ScriptedHttp) -> Vec<String> {
-    http.asked().into_iter().map(|(url, _)| url).collect()
+    let urls: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
+    assert_eq!(crate::declared::unknown(&urls), Vec::<String>::new());
+    urls
 }
 
 fn text(value: &str) -> Attribute {

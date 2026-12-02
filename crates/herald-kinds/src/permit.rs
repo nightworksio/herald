@@ -25,7 +25,10 @@ pub struct Permit {
 }
 
 /// When a config needs a permission, read from the table of the
-/// destination or source, and of each route to it.
+/// destination or source and of each route to it, and for a source from
+/// each view naming it as `view.<key>`, each merge queue merging in it as
+/// `merge_queue.<key>` and each rule watching a view naming it as
+/// `rule.<key>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum When {
     /// Always.
@@ -36,10 +39,38 @@ pub enum When {
     Is(&'static str, &'static str),
     /// Where the key, dotted through tables, is not set.
     Unset(&'static str),
+    /// Where the key, dotted through tables, is a list holding this string.
+    Has(&'static str, &'static str),
+    /// Where what this names holds, which no config decides: needed, and
+    /// said to depend on it.
+    Depends(&'static str),
     /// Where each of these holds.
     All(&'static [When]),
     /// Where one of these holds.
     Any(&'static [When]),
+}
+
+/// How a config sets a key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Setting {
+    /// A string as it is written, anything else but a list or a table as
+    /// TOML writes it.
+    Text(String),
+    /// A list, each string of it as it is written.
+    List(Vec<String>),
+    /// A table.
+    Table,
+}
+
+/// Whether a config needs a permission.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Decision {
+    /// It does not.
+    No,
+    /// It does.
+    Yes,
+    /// It does where each of these holds, which no config decides.
+    Depends(Vec<&'static str>),
 }
 
 /// A host a kind calls, and when a config has it call there.
@@ -132,18 +163,67 @@ fn fits(want: &[&str], parts: &[&str]) -> bool {
 
 impl When {
     /// Whether a config whose keys read as `read` says needs it: `read`
-    /// answers a dotted key's value, `Some("true")` for a table, `None`
-    /// where it is not set.
+    /// answers how the config sets a dotted key, `None` where it does not.
     #[must_use]
-    pub fn holds(&self, read: &dyn Fn(&str) -> Option<String>) -> bool {
+    pub fn holds(&self, read: &dyn Fn(&str) -> Option<Setting>) -> bool {
+        self.decide(read) != Decision::No
+    }
+
+    /// Whether a config whose keys read as `read` needs it, and what it
+    /// depends on where no config decides it.
+    #[must_use]
+    pub fn decide(&self, read: &dyn Fn(&str) -> Option<Setting>) -> Decision {
+        let known = |held: bool| if held { Decision::Yes } else { Decision::No };
         match self {
-            Self::Always => true,
-            Self::Set(key) => read(key).is_some_and(|value| value != "false"),
-            Self::Is(key, wanted) => read(key).is_some_and(|value| value == *wanted),
-            Self::Unset(key) => read(key).is_none(),
-            Self::All(each) => each.iter().all(|when| when.holds(read)),
-            Self::Any(each) => each.iter().any(|when| when.holds(read)),
+            Self::Always => Decision::Yes,
+            Self::Set(key) => {
+                known(read(key).is_some_and(|value| value != Setting::Text("false".to_owned())))
+            }
+            Self::Is(key, wanted) => {
+                known(read(key).is_some_and(|value| value == Setting::Text((*wanted).to_owned())))
+            }
+            Self::Unset(key) => known(read(key).is_none()),
+            Self::Has(key, item) => known(
+                matches!(read(key), Some(Setting::List(items)) if items.iter().any(|held| held == item)),
+            ),
+            Self::Depends(what) => Decision::Depends(vec![what]),
+            Self::All(each) => all(each.iter().map(|when| when.decide(read))),
+            Self::Any(each) => any(each.iter().map(|when| when.decide(read))),
         }
+    }
+}
+
+/// What a config decides where each of `decided` must hold.
+fn all(decided: impl Iterator<Item = Decision>) -> Decision {
+    let mut depends = Vec::new();
+    for decision in decided {
+        match decision {
+            Decision::No => return Decision::No,
+            Decision::Yes => {}
+            Decision::Depends(on) => depends.extend(on),
+        }
+    }
+    if depends.is_empty() {
+        Decision::Yes
+    } else {
+        Decision::Depends(depends)
+    }
+}
+
+/// What a config decides where one of `decided` must hold.
+fn any(decided: impl Iterator<Item = Decision>) -> Decision {
+    let mut depends = Vec::new();
+    for decision in decided {
+        match decision {
+            Decision::No => {}
+            Decision::Yes => return Decision::Yes,
+            Decision::Depends(on) => depends.extend(on),
+        }
+    }
+    if depends.is_empty() {
+        Decision::No
+    } else {
+        Decision::Depends(depends)
     }
 }
 
@@ -154,6 +234,8 @@ impl fmt::Display for When {
             Self::Set(key) => write!(f, "`{key}` set"),
             Self::Is(key, wanted) => write!(f, "`{key} = \"{wanted}\"`"),
             Self::Unset(key) => write!(f, "`{key}` unset"),
+            Self::Has(key, item) => write!(f, "`{key}` has \"{item}\""),
+            Self::Depends(what) => write!(f, "depends on {what}"),
             Self::All(each) => joined(f, each, " and "),
             Self::Any(each) => {
                 f.write_str("(")?;

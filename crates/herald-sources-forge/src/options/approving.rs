@@ -90,8 +90,10 @@ pub enum Approving {
 pub struct ApproveBot {
     /// The bot's token: a project or group access token, or a bot user's
     /// personal access token, with the `api` scope, of an account holding
-    /// the Developer role or above on the project. Never the source's
-    /// `token` or `write`.
+    /// the Developer role or above on the project, the least herald
+    /// approves with as its bot, where GitLab lets the Planner role and
+    /// above approve, Planner and Reporter only where the project allows
+    /// it. Never the source's `token` or `write`.
     pub token: SecretRef,
     /// The least the presser must be allowed on the project: "write"
     /// (GitLab's Developer role), "maintain" (Maintainer) or "admin";

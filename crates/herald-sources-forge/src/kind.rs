@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use herald_core::{Event, Kind, Polled, Scheme, SecretRef, Selection, Signal};
 use herald_kinds::{
-    Credential, Fault, Hooked, Installed, Polling, Registering, SourceConfig, SourceKind, Unpolled,
+    Credential, Fault, Hooked, Host, Installed, Permit, Polling, Registering, SourceConfig,
+    SourceKind, Unpolled,
 };
 
 use herald_wire::SourceError;
@@ -122,6 +123,9 @@ pub enum GitHubKind {}
 impl SourceKind for GitHubKind {
     const NAME: &str = Forge::GitHub.kind();
     const DESCRIPTION: &str = "A GitHub repository's releases, tags and packages.";
+    const PERMITS: &[Permit] = crate::declared::github::PERMITS;
+    const HOSTS: &[Host] = crate::declared::github::HOSTS;
+    const CARRIES: &[&str] = crate::declared::github::CARRIES;
 
     type File = SourceOptions;
     type Options = ForgeSource;
@@ -145,6 +149,9 @@ pub enum GitLabKind {}
 impl SourceKind for GitLabKind {
     const NAME: &str = Forge::GitLab.kind();
     const DESCRIPTION: &str = "A GitLab project's releases, tags and packages.";
+    const PERMITS: &[Permit] = crate::declared::gitlab::PERMITS;
+    const HOSTS: &[Host] = crate::declared::gitlab::HOSTS;
+    const CARRIES: &[&str] = crate::declared::gitlab::CARRIES;
 
     type File = SourceOptions;
     type Options = ForgeSource;
@@ -168,6 +175,9 @@ pub enum ForgejoKind {}
 impl SourceKind for ForgejoKind {
     const NAME: &str = Forge::Forgejo.kind();
     const DESCRIPTION: &str = "A Forgejo or Gitea repository's releases, tags and packages.";
+    const PERMITS: &[Permit] = crate::declared::forgejo::PERMITS;
+    const HOSTS: &[Host] = crate::declared::forgejo::HOSTS;
+    const CARRIES: &[&str] = crate::declared::forgejo::CARRIES;
 
     type File = SourceOptions;
     type Options = ForgeSource;

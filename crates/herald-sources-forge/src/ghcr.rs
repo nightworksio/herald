@@ -15,7 +15,6 @@ use herald_kinds::{
     Call, Credential, Expand, Expanded, Fault, Host, Permit, Poll, Polling, SourceConfig,
     SourceKind, Unlisted, Unpolled, When,
 };
-use herald_ports::Method;
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method, Request, Response, SecretText};
 use herald_wire::{PARSE_LIMIT, Reading, SourceError};
 use jiff::{SignedDuration, Timestamp};

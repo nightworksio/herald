@@ -374,16 +374,23 @@ fn github_s_answer_to_a_dequeue_takes_out_refuses_or_is_lost_without_the_credent
 #[test]
 fn gitlab_cancels_the_merge_request_s_auto_merge_which_takes_it_off_the_train() {
     let writer = writer(Forge::GitLab, Some("https://gitlab.example/api/v4"));
+    let took_out = |writer: &ForgeMergeWriter, answers: Vec<Response>| {
+        took_out(writer, [vec![versioned("19.4.2-ee")], answers].concat())
+    };
     let (http, took) = took_out(&writer, vec![answer(201, &json!({ "status": "success" }))]);
     assert_eq!(took.unwrap(), Answered::Done);
-    let request = &http.requests()[0];
+    let asked = &http.requests()[0];
+    assert_eq!(asked.method, Method::Get);
+    assert_eq!(asked.url.expose(), "https://gitlab.example/api/v4/version");
+    assert_eq!(bearer(asked), [format!("Bearer {}", write_value())]);
+    let request = &http.requests()[1];
     assert_eq!(request.method, Method::Post);
     assert_eq!(
         request.url.expose(),
         "https://gitlab.example/api/v4/projects/o%2Fr/merge_requests/7/cancel_merge_when_pipeline_succeeds"
     );
     assert_eq!(bearer(request), [format!("Bearer {}", write_value())]);
-    assert_eq!(http.bodies()[0], json!({}));
+    assert_eq!(http.bodies()[1], json!({}));
     let (_, error) = took_out(
         &writer,
         vec![answer(
@@ -425,6 +432,87 @@ fn gitlab_cancels_the_merge_request_s_auto_merge_which_takes_it_off_the_train() 
     }
     let (_, unanswered) = took_out(&writer, Vec::new());
     assert_eq!(unanswered.unwrap(), Answered::Lost);
+}
+
+fn versioned(version: &str) -> Response {
+    answer(200, &json!({ "version": version, "revision": "abc" }))
+}
+
+#[test]
+fn gitlab_from_19_5_cancels_by_cancel_auto_merge_and_reads_the_merge_request_it_answers() {
+    let writer = writer(Forge::GitLab, Some("https://gitlab.example/api/v4"));
+    let (http, took) = took_out(
+        &writer,
+        vec![
+            versioned("19.5.0-ee"),
+            answer(201, &json!({ "iid": 7, "state": "opened" })),
+        ],
+    );
+    assert_eq!(took.unwrap(), Answered::Done);
+    assert_eq!(
+        http.requests()[1].url.expose(),
+        "https://gitlab.example/api/v4/projects/o%2Fr/merge_requests/7/cancel_auto_merge"
+    );
+    assert_eq!(
+        crate::declared::undeclared(Forge::GitLab, "https://gitlab.example/api/v4", &http.called()),
+        Vec::<String>::new()
+    );
+    let (_, unset) = took_out(
+        &writer,
+        vec![
+            versioned("20.0.1"),
+            answer(409, &json!({ "message": "Can't cancel the automatic merge" })),
+        ],
+    );
+    assert_eq!(
+        unset.unwrap(),
+        Answered::Refused("the forge answered 409: Can't cancel the automatic merge".to_owned())
+    );
+}
+
+#[test]
+fn a_gitlab_whose_version_herald_cannot_read_is_asked_by_the_call_every_version_takes() {
+    let writer = writer(Forge::GitLab, Some("https://gitlab.example/api/v4"));
+    for unread in [
+        answer(404, &json!({ "message": "404 Not Found" })),
+        answer(200, &json!({ "version": "nineteen" })),
+        answer(200, &json!({ "version": "19" })),
+        answer(200, &json!({ "version": "19.x" })),
+        answer(200, &json!({ "revision": "abc" })),
+    ] {
+        let status = unread.status;
+        let (http, _) = took_out(&writer, vec![unread]);
+        assert!(
+            http.requests()[1]
+                .url
+                .expose()
+                .ends_with("/merge_requests/7/cancel_merge_when_pipeline_succeeds"),
+            "{status}"
+        );
+    }
+}
+
+#[test]
+fn the_cancel_gitlab_takes_follows_its_major_and_minor_version() {
+    let cancels = |version: &str| cancelling(&Ok(versioned(version)));
+    for (version, call) in [
+        ("19.5.0-ee", AUTO_MERGE_CANCEL),
+        ("19.10.1", AUTO_MERGE_CANCEL),
+        ("20.0.0", AUTO_MERGE_CANCEL),
+        ("19.6-pre", AUTO_MERGE_CANCEL),
+        ("19.4.9-ee", PIPELINE_CANCEL),
+        ("18.11.0", PIPELINE_CANCEL),
+        ("17.7.0-ee", PIPELINE_CANCEL),
+    ] {
+        assert_eq!(cancels(version), call, "{version}");
+    }
+    assert_eq!(
+        cancelling(&Err(HttpError::Unreachable {
+            reason: "down".to_owned()
+        })),
+        PIPELINE_CANCEL
+    );
+    assert_eq!(cancelling(&Ok(answer(500, &json!({ "version": "19.5.0" })))), PIPELINE_CANCEL);
 }
 
 #[test]

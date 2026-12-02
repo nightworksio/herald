@@ -110,8 +110,9 @@ pub fn undeclared(called: &[(&str, String)], declared: impl Fn(&str, &str) -> bo
 const INLINE_TESTS: &str = "#[cfg(test)]\nmod tests {";
 
 /// Each of `paths` with a literal segment that no file of the code under
-/// any of `srcs` writes, test files (`tests.rs` and `tests/`) and inline test
-/// modules left out; a
+/// any of `srcs` writes, test files (`tests.rs` and `tests/`), inline test
+/// modules and the lines declaring a call (`call(Method::…` or `path: "…`)
+/// left out; a
 /// `{}` or `*` segment, or a path that is a secret's redacted form, names
 /// no literal.
 ///
@@ -134,7 +135,12 @@ pub fn unwritten<'a>(
     for file in files {
         let text = std::fs::read_to_string(&file)
             .map_err(|error| format!("{}: {error}", file.display()))?;
-        code.push_str(text.split(INLINE_TESTS).next().unwrap_or_default());
+        for line in text.split(INLINE_TESTS).next().unwrap_or_default().lines() {
+            if !declaring(line) {
+                code.push_str(line);
+                code.push('\n');
+            }
+        }
     }
     Ok(paths
         .into_iter()
@@ -146,6 +152,12 @@ pub fn unwritten<'a>(
         })
         .map(str::to_owned)
         .collect())
+}
+
+/// Whether `line` declares a call rather than makes one.
+fn declaring(line: &str) -> bool {
+    let line = line.trim_start();
+    line.starts_with("call(Method::") || line.starts_with("path: \"")
 }
 
 #[expect(

@@ -53,6 +53,11 @@ pub(crate) struct DoctorArgs {
     /// from every record a real announcement reads.
     #[arg(long, requires = "online")]
     pub(crate) post: bool,
+    /// Print instead each permission each destination and source of the
+    /// config needs at its platform, the routes, views, rules and merge
+    /// queues that need it, and each host it calls, as lines (ADR-0100).
+    #[arg(long, conflicts_with_all = ["online", "post"])]
+    pub(crate) permissions: bool,
 }
 
 /// The test messages `herald doctor --post` posts, kept in a store of their

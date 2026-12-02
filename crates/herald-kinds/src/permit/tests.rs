@@ -61,9 +61,11 @@ fn a_call_takes_its_method_and_each_segment_its_shape_names() {
 #[test]
 fn when_reads_the_config_s_keys() {
     let read = |key: &str| match key {
-        "pin" => Some("markers".to_owned()),
-        "thread" => Some("true".to_owned()),
-        "crosspost" => Some("false".to_owned()),
+        "pin" => Some(Setting::Text("markers".to_owned())),
+        "thread" => Some(Setting::Text("true".to_owned())),
+        "crosspost" => Some(Setting::Text("false".to_owned())),
+        "kinds" => Some(Setting::List(vec!["release".to_owned(), "push".to_owned()])),
+        "subscribe" => Some(Setting::Table),
         _ => None,
     };
     assert!(When::Always.holds(&read));
@@ -83,6 +85,41 @@ fn when_reads_the_config_s_keys() {
     assert!(!When::Any(&[]).holds(&read));
     assert!(When::Unset("forum").holds(&read));
     assert!(!When::Unset("pin").holds(&read));
+    assert!(When::Set("kinds").holds(&read));
+    assert!(When::Set("subscribe").holds(&read));
+    assert!(When::Has("kinds", "push").holds(&read));
+    assert!(!When::Has("kinds", "issue").holds(&read));
+    assert!(!When::Has("pin", "markers").holds(&read));
+    assert!(!When::Has("forum", "push").holds(&read));
+    assert!(!When::Is("kinds", "true").holds(&read));
+    assert!(!When::Is("subscribe", "true").holds(&read));
+}
+
+#[test]
+fn a_condition_no_config_decides_is_needed_and_said_to_depend_on_it() {
+    const OWNER: When = When::Depends("an organization owning the repository");
+    const TEAM: When = When::Depends("a team owning a path");
+    let read = |key: &str| (key == "pin").then(|| Setting::Text("markers".to_owned()));
+    assert!(OWNER.holds(&read));
+    assert_eq!(
+        OWNER.decide(&read),
+        Decision::Depends(vec!["an organization owning the repository"])
+    );
+    assert_eq!(When::Set("pin").decide(&read), Decision::Yes);
+    assert_eq!(When::Set("forum").decide(&read), Decision::No);
+    assert_eq!(
+        When::All(&[When::Set("pin"), OWNER, TEAM]).decide(&read),
+        Decision::Depends(vec!["an organization owning the repository", "a team owning a path"])
+    );
+    assert_eq!(When::All(&[OWNER, When::Set("forum")]).decide(&read), Decision::No);
+    assert_eq!(When::All(&[OWNER, When::Set("forum"), TEAM]).decide(&read), Decision::No);
+    assert_eq!(When::Any(&[OWNER, When::Set("pin")]).decide(&read), Decision::Yes);
+    assert_eq!(
+        When::Any(&[When::Set("forum"), OWNER, TEAM]).decide(&read),
+        Decision::Depends(vec!["an organization owning the repository", "a team owning a path"])
+    );
+    assert_eq!(When::Any(&[When::Set("forum")]).decide(&read), Decision::No);
+    assert!(!When::Any(&[When::Set("forum")]).holds(&read));
 }
 
 #[test]
@@ -99,6 +136,14 @@ fn when_reads_as_the_page_writes_it() {
         "`token` set and `withdraw = \"delete\"`"
     );
     assert_eq!(When::All(&[]).to_string(), "");
+    assert_eq!(
+        When::Has("view.overviews", "capacity").to_string(),
+        "`view.overviews` has \"capacity\""
+    );
+    assert_eq!(
+        When::Depends("an organization owning the repository").to_string(),
+        "depends on an organization owning the repository"
+    );
     assert_eq!(
         When::All(&[
             When::Set("token"),

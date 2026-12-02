@@ -1,11 +1,14 @@
 //! What a config needs at each platform: each permission its destinations
-//! and sources use, and the routes that need it, and each host they call
-//! (ADR-0100).
+//! and sources use, the routes, views, rules and merge queues that need
+//! it, and each host they call (ADR-0100).
 
-use herald_kinds::{Declared, Permit};
+use std::fmt;
+
+use herald_kinds::{Decision, Declared, Permit, Setting};
 
 use crate::kinds::Kinds;
 use crate::load::Tables;
+use crate::views::BUILT_IN_VIEW;
 
 /// Whether a table is a destination's or a source's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,13 +19,31 @@ pub enum Role {
     Source,
 }
 
+/// A table of the config that has a destination or source need a
+/// permission beyond its own table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum By {
+    /// A route to it, by its id.
+    Route(String),
+    /// A view naming it that a report or a rule watches, by its name.
+    View(String),
+    /// A rule watching a view naming it, by its name.
+    Rule(String),
+    /// A merge queue merging in it, by its name.
+    MergeQueue(String),
+}
+
 /// A permission a config needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Need {
     /// The permission.
     pub permit: Permit,
-    /// The id of each route that needs it; none where the table alone does.
-    pub routes: Vec<String>,
+    /// Each table that has it needed; none where the destination's or
+    /// source's own table does.
+    pub by: Vec<By>,
+    /// What it depends on, which no config decides; none where the config
+    /// decides it.
+    pub depends: Vec<&'static str>,
 }
 
 /// What one destination or source of a config needs at its platform.
@@ -41,112 +62,350 @@ pub struct Needs {
     pub hosts: Vec<String>,
 }
 
+/// A table that reaches a destination or source, how a condition reads its
+/// keys there, and the reach it sits within, as a rule within the view it
+/// watches.
+struct Reach<'a> {
+    by: By,
+    read: Reader<'a>,
+    within: Option<By>,
+}
+
+/// How a condition reads a dotted key's setting.
+type Reader<'a> = Box<dyn Fn(&str) -> Option<Setting> + 'a>;
+
 /// What each destination and then each source of the config `tables`
 /// needs at its platform, read through the kinds `kinds` declares; a table
 /// of a kind none declares names nothing.
 #[must_use]
 pub fn needs(tables: &Tables, kinds: &Kinds) -> Vec<Needs> {
-    let destinations = tables.destinations.iter().filter_map(|(name, table)| {
-        let routes = tables
-            .routes
-            .iter()
-            .filter(|route| route.get("destination").and_then(toml::Value::as_str) == Some(name));
-        needed(
-            Role::Destination,
-            name,
-            table,
-            routes,
-            &kinds.destinations_declared(),
-        )
-    });
-    let sources = tables.sources.iter().filter_map(|(name, table)| {
-        let routes = tables.routes.iter().filter(|route| {
-            route
-                .get("sources")
-                .and_then(toml::Value::as_array)
-                .is_some_and(|sources| sources.iter().any(|source| source.as_str() == Some(name)))
+    let destinations = kinds.destinations_declared();
+    let sources = kinds.sources_declared();
+    let mut all = Vec::new();
+    for (name, table) in &tables.destinations {
+        let Some(table) = table.as_table() else {
+            continue;
+        };
+        let reaches = routed(tables, table, &|route| {
+            text_of(route, "destination").as_deref() == Some(name)
         });
-        needed(Role::Source, name, table, routes, &kinds.sources_declared())
-    });
-    destinations.chain(sources).collect()
+        all.extend(needed(Role::Destination, name, table, &reaches, &destinations));
+    }
+    for (name, table) in &tables.sources {
+        let Some(table) = table.as_table() else {
+            continue;
+        };
+        let mut reaches = routed(tables, table, &|route| names(route, "sources", name));
+        reaches.extend(watched(tables, name, table));
+        reaches.extend(merged(tables, name, table));
+        all.extend(needed(Role::Source, name, table, &reaches, &sources));
+    }
+    all
 }
 
-/// What the table `table` named `name` needs, routed by `routes`, where a
-/// kind of `declared` is its kind.
-fn needed<'a>(
+/// Each route of `tables` that `routes` picks, reading its keys and else
+/// those of `table`.
+fn routed<'a>(
+    tables: &'a Tables,
+    table: &'a toml::Table,
+    routes: &dyn Fn(&toml::Table) -> bool,
+) -> Vec<Reach<'a>> {
+    tables
+        .routes
+        .iter()
+        .filter(|route| routes(route))
+        .map(|route| Reach {
+            by: By::Route(text_of(route, "id").unwrap_or_default()),
+            read: Box::new(move |key: &str| read(route, key).or_else(|| read(table, key))),
+            within: None,
+        })
+        .collect()
+}
+
+/// Each view of `tables` naming the source `name` that a report or a rule
+/// watches, reading `view.<key>` from the view, and each such rule,
+/// reading `rule.<key>` from the rule as well; each other key is read from
+/// the source's `table`.
+fn watched<'a>(tables: &'a Tables, name: &str, table: &'a toml::Table) -> Vec<Reach<'a>> {
+    let built_in = toml::Table::new();
+    let viewing = |view: &str| -> Option<toml::Table> {
+        match tables.views.get(view) {
+            Some(written) => written
+                .as_table()
+                .filter(|written| names(written, "sources", name))
+                .cloned(),
+            None => (view == BUILT_IN_VIEW).then(|| built_in.clone()),
+        }
+    };
+    let watching = |watcher: &toml::Value| {
+        watcher
+            .as_table()
+            .and_then(|watcher| text_of(watcher, "view"))
+            .unwrap_or_else(|| BUILT_IN_VIEW.to_owned())
+    };
+    let mut reaches = Vec::new();
+    let mut seen = Vec::new();
+    for watcher in tables.reports.values().chain(tables.rules.values()) {
+        let view = watching(watcher);
+        if seen.contains(&view) {
+            continue;
+        }
+        if let Some(read_view) = viewing(&view) {
+            reaches.push(Reach {
+                by: By::View(view.clone()),
+                read: Box::new(move |key: &str| match key.strip_prefix("view.") {
+                    Some(key) => read(&read_view, key),
+                    None if key == "view" => Some(Setting::Table),
+                    None => read(table, key),
+                }),
+                within: None,
+            });
+        }
+        seen.push(view);
+    }
+    for (rule, watcher) in &tables.rules {
+        let view = watching(watcher);
+        let (Some(read_view), Some(read_rule)) = (viewing(&view), watcher.as_table()) else {
+            continue;
+        };
+        reaches.push(Reach {
+            by: By::Rule(rule.clone()),
+            read: Box::new(move |key: &str| {
+                if let Some(key) = key.strip_prefix("rule.") {
+                    read(read_rule, key)
+                } else if let Some(key) = key.strip_prefix("view.") {
+                    read(&read_view, key)
+                } else if key == "rule" || key == "view" {
+                    Some(Setting::Table)
+                } else {
+                    read(table, key)
+                }
+            }),
+            within: Some(By::View(view)),
+        });
+    }
+    reaches
+}
+
+/// Each merge queue of `tables` merging in the source `name`, reading
+/// `merge_queue.<key>` from the queue and each other key from the
+/// source's `table`.
+fn merged<'a>(tables: &'a Tables, name: &str, table: &'a toml::Table) -> Vec<Reach<'a>> {
+    tables
+        .merge_queues
+        .iter()
+        .filter_map(|(queue, written)| {
+            let written = written.as_table()?;
+            (text_of(written, "source").as_deref() == Some(name)).then(|| Reach {
+                by: By::MergeQueue(queue.clone()),
+                read: Box::new(move |key: &str| match key.strip_prefix("merge_queue.") {
+                    Some(key) => read(written, key),
+                    None if key == "merge_queue" => Some(Setting::Table),
+                    None => read(table, key),
+                }),
+                within: None,
+            })
+        })
+        .collect()
+}
+
+/// Whether the list `key` of `table` holds `name`.
+fn names(table: &toml::Table, key: &str, name: &str) -> bool {
+    table
+        .get(key)
+        .and_then(toml::Value::as_array)
+        .is_some_and(|listed| listed.iter().any(|listed| listed.as_str() == Some(name)))
+}
+
+/// What the table `table` named `name` needs, reached by `reaches`, where
+/// a kind of `declared` is its kind.
+fn needed(
     role: Role,
     name: &str,
-    table: &toml::Value,
-    routes: impl Iterator<Item = &'a toml::Table>,
+    table: &toml::Table,
+    reaches: &[Reach<'_>],
     declared: &[Declared],
 ) -> Option<Needs> {
-    let table = table.as_table()?;
     let kind = table.get("kind").and_then(toml::Value::as_str)?;
     let declared = declared.iter().find(|declared| declared.kind == kind)?;
-    let alone = |key: &str| read(table, key);
-    let routes: Vec<(String, &toml::Table)> = routes
-        .map(|route| (read(route, "id").unwrap_or_default(), route))
-        .collect();
     let needs = declared
         .permits
         .iter()
-        .filter_map(|permit| {
-            if permit.when.holds(&alone) {
-                return Some(Need {
-                    permit: *permit,
-                    routes: Vec::new(),
-                });
-            }
-            let routed: Vec<String> = routes
-                .iter()
-                .filter(|(_, route)| {
-                    permit
-                        .when
-                        .holds(&|key: &str| read(route, key).or_else(|| read(table, key)))
-                })
-                .map(|(id, _)| id.clone())
-                .collect();
-            (!routed.is_empty()).then_some(Need {
-                permit: *permit,
-                routes: routed,
-            })
-        })
+        .filter_map(|permit| need(*permit, table, reaches))
         .collect();
     let hosts = declared
         .hosts
         .iter()
         .filter(|host| {
-            host.when.holds(&alone)
-                || routes.iter().any(|(_, route)| {
-                    host.when
-                        .holds(&|key: &str| read(route, key).or_else(|| read(table, key)))
-                })
+            host.when.holds(&|key: &str| read(table, key))
+                || reaches.iter().any(|reach| host.when.holds(&reach.read))
         })
         .map(|host| written(host.origin, table))
         .collect();
     Some(Needs {
         role,
         name: name.to_owned(),
-        kind,
+        kind: declared.kind,
         needs,
         hosts,
     })
 }
 
-/// The value the dotted `key` has in `table`: a string as it is written,
-/// a table or a list as `true`, anything else as TOML writes it; `None`
-/// where it is not set.
-fn read(table: &toml::Table, key: &str) -> Option<String> {
+/// Whether `table`, reached by `reaches`, needs `permit`: needed by the
+/// table alone or by each reach that decides it is, else by each reach
+/// whose need depends on what no config decides; a reach within another
+/// that decides the same is left to that one.
+fn need(permit: Permit, table: &toml::Table, reaches: &[Reach<'_>]) -> Option<Need> {
+    let alone = permit.when.decide(&|key: &str| read(table, key));
+    if alone == Decision::Yes {
+        return Some(Need {
+            permit,
+            by: Vec::new(),
+            depends: Vec::new(),
+        });
+    }
+    let decided: Vec<(&By, Decision)> = reaches
+        .iter()
+        .map(|reach| (&reach.by, permit.when.decide(&reach.read)))
+        .collect();
+    let decision_of = |by: &By| {
+        decided
+            .iter()
+            .find(|(reached, _)| *reached == by)
+            .map(|(_, decision)| decision.clone())
+    };
+    let decided: Vec<(&By, Decision)> = reaches
+        .iter()
+        .zip(decided.iter())
+        .filter(|(reach, (_, decision))| {
+            reach
+                .within
+                .as_ref()
+                .is_none_or(|within| decision_of(within).as_ref() != Some(decision))
+        })
+        .map(|(_, (by, decision))| (*by, decision.clone()))
+        .collect();
+    let sure: Vec<By> = decided
+        .iter()
+        .filter(|(_, decision)| *decision == Decision::Yes)
+        .map(|(by, _)| (*by).clone())
+        .collect();
+    if !sure.is_empty() {
+        return Some(Need {
+            permit,
+            by: sure,
+            depends: Vec::new(),
+        });
+    }
+    let mut by = Vec::new();
+    let mut depends = Vec::new();
+    for (reached, decision) in std::iter::once((None, alone))
+        .chain(decided.into_iter().map(|(by, decision)| (Some(by), decision)))
+    {
+        if let Decision::Depends(on) = decision {
+            by.extend(reached.cloned());
+            for what in on {
+                if !depends.contains(&what) {
+                    depends.push(what);
+                }
+            }
+        }
+    }
+    (!depends.is_empty()).then_some(Need {
+        permit,
+        by,
+        depends,
+    })
+}
+
+/// How `table` sets the dotted `key`, a `*` part standing for each key of
+/// a table: each value it reaches gathered into one list, a string as an
+/// item, a list's items as items; `None` where it sets none.
+fn read(table: &toml::Table, key: &str) -> Option<Setting> {
+    if key.split('.').any(|part| part == "*") {
+        let mut reached = Vec::new();
+        gathered(table, &key.split('.').collect::<Vec<_>>(), &mut reached);
+        if reached.is_empty() {
+            return None;
+        }
+        let mut items = Vec::new();
+        for value in reached {
+            match setting(value) {
+                Setting::Text(text) => items.push(text),
+                Setting::List(more) => items.extend(more),
+                Setting::Table => {}
+            }
+        }
+        return Some(Setting::List(items));
+    }
     let mut parts = key.split('.');
     let mut value = table.get(parts.next()?)?;
     for part in parts {
         value = value.as_table()?.get(part)?;
     }
-    Some(match value {
+    Some(setting(value))
+}
+
+/// Each value of `table` that `parts` reach, a `*` part each key's.
+fn gathered<'a>(table: &'a toml::Table, parts: &[&str], reached: &mut Vec<&'a toml::Value>) {
+    let Some((part, rest)) = parts.split_first() else {
+        return;
+    };
+    let values: Vec<&toml::Value> = if *part == "*" {
+        table.values().collect()
+    } else {
+        table.get(*part).into_iter().collect()
+    };
+    for value in values {
+        match (rest.is_empty(), value.as_table()) {
+            (true, _) => reached.push(value),
+            (false, Some(inner)) => gathered(inner, rest, reached),
+            (false, None) => {}
+        }
+    }
+}
+
+/// How `value` is set.
+fn setting(value: &toml::Value) -> Setting {
+    match value {
+        toml::Value::String(text) => Setting::Text(text.clone()),
+        toml::Value::Table(_) => Setting::Table,
+        toml::Value::Array(items) => Setting::List(items.iter().map(scalar).collect()),
+        other => Setting::Text(scalar(other)),
+    }
+}
+
+/// `value` as text: a string as it is written, anything else as TOML
+/// writes it.
+fn scalar(value: &toml::Value) -> String {
+    match value {
         toml::Value::String(text) => text.clone(),
-        toml::Value::Table(_) | toml::Value::Array(_) => "true".to_owned(),
-        other => other.to_string(),
-    })
+        toml::Value::Integer(number) => number.to_string(),
+        toml::Value::Float(number) => number.to_string(),
+        toml::Value::Boolean(flag) => flag.to_string(),
+        toml::Value::Datetime(when) => when.to_string(),
+        toml::Value::Array(_) | toml::Value::Table(_) => String::new(),
+    }
+}
+
+/// The text the dotted `key` of `table` is set to; `None` where it is not
+/// set to text.
+fn text_of(table: &toml::Table, key: &str) -> Option<String> {
+    match read(table, key)? {
+        Setting::Text(text) => Some(text),
+        Setting::List(_) | Setting::Table => None,
+    }
+}
+
+impl fmt::Display for By {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Route(id) => write!(f, "route `{id}`"),
+            Self::View(name) => write!(f, "view `{name}`"),
+            Self::Rule(name) => write!(f, "rule `{name}`"),
+            Self::MergeQueue(name) => write!(f, "merge queue `{name}`"),
+        }
+    }
 }
 
 /// `origin` with each `{key}` or `{key=default}` written as `table` sets
@@ -162,7 +421,7 @@ fn written(origin: &str, table: &toml::Table) -> String {
             continue;
         };
         let (key, default) = key.split_once('=').unwrap_or((key, ""));
-        match read(table, key) {
+        match text_of(table, key) {
             Some(value) => out.push_str(&value),
             None if !default.is_empty() => out.push_str(default),
             None => {

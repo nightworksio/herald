@@ -16,17 +16,61 @@ interactions = { via = "socket" }
 }
 
 #[test]
-fn a_key_reads_as_its_text_its_toml_or_true_for_a_table_or_a_list() {
+fn a_key_reads_as_its_text_its_toml_a_list_or_a_table() {
     let table = table();
-    assert_eq!(read(&table, "pin").as_deref(), Some("markers"));
-    assert_eq!(read(&table, "crosspost").as_deref(), Some("false"));
-    assert_eq!(read(&table, "limit").as_deref(), Some("3"));
-    assert_eq!(read(&table, "subscribe").as_deref(), Some("true"));
-    assert_eq!(read(&table, "kinds").as_deref(), Some("true"));
-    assert_eq!(read(&table, "interactions.via").as_deref(), Some("socket"));
+    let text = |value: &str| Some(Setting::Text(value.to_owned()));
+    assert_eq!(read(&table, "pin"), text("markers"));
+    assert_eq!(read(&table, "crosspost"), text("false"));
+    assert_eq!(read(&table, "limit"), text("3"));
+    assert_eq!(read(&table, "subscribe"), Some(Setting::Table));
+    assert_eq!(
+        read(&table, "kinds"),
+        Some(Setting::List(vec!["release".to_owned()]))
+    );
+    assert_eq!(read(&table, "interactions.via"), text("socket"));
     assert_eq!(read(&table, "interactions.app"), None);
     assert_eq!(read(&table, "pin.lookup"), None);
     assert_eq!(read(&table, "thread"), None);
+    let mixed: toml::Table =
+        toml::from_str("most = [3, \"all\", true, 1.5, 1979-05-27, [1], { a = 1 }]").unwrap();
+    assert_eq!(
+        read(&mixed, "most"),
+        Some(Setting::List(
+            ["3", "all", "true", "1.5", "1979-05-27", "", ""]
+                .map(str::to_owned)
+                .to_vec()
+        ))
+    );
+    let members: toml::Table = toml::from_str(
+        "[repositories.a]\nsignals = [\"run\"]\n[repositories.b]\nsignals = [\"tag\", \"run\"]\nareas = \"codeowners\"\n[repositories.c]\nareas = { docs = [\"docs/**\"] }\n[repositories.d]\n",
+    )
+    .unwrap();
+    let list = |items: &[&str]| Some(Setting::List(items.iter().map(|item| (*item).to_owned()).collect()));
+    assert_eq!(read(&members, "repositories.*.signals"), list(&["run", "tag", "run"]));
+    assert_eq!(read(&members, "repositories.*.areas"), list(&["codeowners"]));
+    assert_eq!(read(&members, "repositories.*.areas.docs"), list(&["docs/**"]));
+    assert_eq!(read(&members, "repositories.*.topics"), None);
+    assert_eq!(read(&members, "repositories.a.*"), list(&["run"]));
+    assert_eq!(read(&members, "*.b.areas"), list(&["codeowners"]));
+    assert_eq!(read(&members, "signals.*"), None);
+    assert_eq!(read(&members, "repositories.*.signals.*"), None);
+    let tables_only: toml::Table = toml::from_str("[repositories.c]\nareas = { docs = [] }\n").unwrap();
+    assert_eq!(read(&tables_only, "repositories.*.areas"), list(&[]));
+    assert_eq!(text_of(&table, "pin").as_deref(), Some("markers"));
+    assert_eq!(text_of(&table, "kinds"), None);
+    assert_eq!(text_of(&table, "subscribe"), None);
+    assert_eq!(text_of(&table, "thread"), None);
+}
+
+#[test]
+fn each_table_reaching_it_reads_as_the_page_writes_it() {
+    assert_eq!(By::Route("news".to_owned()).to_string(), "route `news`");
+    assert_eq!(By::View("queue".to_owned()).to_string(), "view `queue`");
+    assert_eq!(By::Rule("flaky".to_owned()).to_string(), "rule `flaky`");
+    assert_eq!(
+        By::MergeQueue("main".to_owned()).to_string(),
+        "merge queue `main`"
+    );
 }
 
 #[test]
@@ -46,4 +90,63 @@ fn an_origin_names_each_key_as_the_table_sets_it_else_its_default() {
     );
     assert_eq!(written("https://{domain", &table), "https://{domain");
     assert_eq!(written("https://x.example", &table), "https://x.example");
+}
+
+#[test]
+fn a_permit_is_needed_surely_where_any_table_decides_it_else_where_it_depends() {
+    use herald_kinds::{Permit, When};
+    const DEPENDS: When = When::Depends("an organization");
+    const VIEWED: When = When::Any(&[When::Set("pin"), When::All(&[When::Set("view"), DEPENDS])]);
+    let permit = |when| Permit {
+        feature: "f",
+        platform_permission: &[],
+        why: "w",
+        documented: &[],
+        when,
+        calls: &[],
+    };
+    let empty = toml::Table::new();
+    let pinned: toml::Table = toml::from_str("pin = \"markers\"").unwrap();
+    let viewing = |name: &str| Reach {
+        by: By::View(name.to_owned()),
+        read: Box::new(|key: &str| (key == "view").then_some(Setting::Table)),
+        within: None,
+    };
+    let reaches = [viewing("a"), viewing("b")];
+    let alone = need(permit(DEPENDS), &empty, &[]).unwrap();
+    assert_eq!((alone.by, alone.depends), (vec![], vec!["an organization"]));
+    let depending = need(permit(VIEWED), &empty, &reaches).unwrap();
+    assert_eq!(
+        (depending.by, depending.depends),
+        (vec![By::View("a".to_owned()), By::View("b".to_owned())], vec!["an organization"])
+    );
+    let sure = need(permit(VIEWED), &pinned, &reaches).unwrap();
+    assert_eq!((sure.by, sure.depends), (vec![], vec![]));
+    let routed = Reach {
+        by: By::Route("r".to_owned()),
+        read: Box::new(|key: &str| (key == "pin").then(|| Setting::Text("x".to_owned()))),
+        within: None,
+    };
+    let mixed = need(permit(VIEWED), &empty, &[viewing("a"), routed]).unwrap();
+    assert_eq!((mixed.by, mixed.depends), (vec![By::Route("r".to_owned())], vec![]));
+    assert!(need(permit(When::Set("pin")), &empty, &reaches).is_none());
+    let ruling = |name: &str, view: &str, rule_key: bool| Reach {
+        by: By::Rule(name.to_owned()),
+        read: Box::new(move |key: &str| {
+            (key == "view" || rule_key && key == "pin").then_some(Setting::Table)
+        }),
+        within: Some(By::View(view.to_owned())),
+    };
+    let ruled = need(
+        permit(VIEWED),
+        &empty,
+        &[viewing("a"), ruling("same", "a", false), ruling("own", "a", true), ruling("other", "z", false)],
+    )
+    .unwrap();
+    assert_eq!(
+        ruled.by,
+        [By::Rule("own".to_owned())]
+    );
+    let twice = need(permit(When::All(&[DEPENDS, DEPENDS])), &empty, &[]).unwrap();
+    assert_eq!(twice.depends, ["an organization"]);
 }

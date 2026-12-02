@@ -72,6 +72,11 @@ fn a_path_is_unwritten_where_a_literal_segment_is_in_no_code_file() {
     )
     .unwrap();
     std::fs::write(nested.join("pins.rs"), r#"["pins", id]"#).unwrap();
+    std::fs::write(
+        nested.join("declared.rs"),
+        "    call(Method::Get, \"/declared/only\"),\n        path: \"/declared/also\",\n",
+    )
+    .unwrap();
     std::fs::write(nested.join("tests.rs"), r#""threads""#).unwrap();
     std::fs::write(tests.join("more.rs"), r#""crosspost""#).unwrap();
     std::fs::write(dir.join("notes.txt"), "archived").unwrap();
@@ -84,6 +89,9 @@ fn a_path_is_unwritten_where_a_literal_segment_is_in_no_code_file() {
             "/channels/inline",
             "«secret:WEBHOOK»",
             "/",
+            "/declared/{}",
+            "/only",
+            "/also",
         ],
         &[&dir],
     );
@@ -99,7 +107,10 @@ fn a_path_is_unwritten_where_a_literal_segment_is_in_no_code_file() {
             "/channels/{}/threads",
             "/channels/crosspost",
             "/channels/archived",
-            "/channels/inline"
+            "/channels/inline",
+            "/declared/{}",
+            "/only",
+            "/also"
         ]
     );
     assert_eq!(beside.unwrap(), ["/channels/archived"]);

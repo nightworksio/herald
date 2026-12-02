@@ -173,6 +173,13 @@ pub struct Narrowed {
 }
 
 impl Narrowed {
+    /// The permissions the mint asks for, each GitHub's name with its
+    /// level.
+    #[must_use]
+    pub const fn permissions(&self) -> &'static [(&'static str, &'static str)] {
+        self.permissions
+    }
+
     /// The JSON body the mint is asked with.
     #[must_use]
     pub fn body(&self) -> &str {

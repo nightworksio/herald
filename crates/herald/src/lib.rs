@@ -45,6 +45,7 @@ mod orphaning;
 mod output;
 mod pages;
 mod peers;
+mod permissions;
 mod presetting;
 mod preview;
 mod queue_setup;
@@ -405,6 +406,7 @@ async fn answered(
     err: &mut dyn Write,
 ) -> ControlFlow<u8, Running> {
     ControlFlow::Break(match reading {
+        Reading::Doctor(asked) if asked.permissions => needed(path, vars, out, err),
         Reading::Doctor(asked) => {
             doctoring::doctoring(config, path, asked, vars, connect, out).await
         }
@@ -541,6 +543,32 @@ fn rewrite(path: &str, text: String) -> Result<(), String> {
         std::fs::write(path, text),
         &format!("{path} could not be written"),
     )
+}
+
+/// `herald doctor --permissions` on the config at `path`, read on a host
+/// whose environment is `vars`.
+fn needed(
+    path: &str,
+    vars: &BTreeMap<String, String>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
+    let tables = text(path).and_then(|text| {
+        let directory = Path::new(path).parent().unwrap_or(Path::new(""));
+        let beside = Beside::new(directory, vars)?;
+        herald_config::tables(path, &text, &beside).map_err(|errors| errors.to_string())
+    });
+    match tables {
+        Ok(tables) => {
+            let kinds = herald_compose::kinds();
+            permissions::print(&herald_config::needs(&tables, &kinds), out);
+            DONE
+        }
+        Err(message) => {
+            say(err, &message);
+            MISTAKEN
+        }
+    }
 }
 
 fn read(path: &str, vars: &BTreeMap<String, String>) -> Result<Config, String> {

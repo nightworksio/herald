@@ -1,0 +1,86 @@
+use herald_config::By;
+use herald_kinds::{Permit, When};
+
+use super::*;
+
+const PERMIT: Permit = Permit {
+    feature: "read the check runs",
+    platform_permission: &["Checks: read", "a classic token's `repo`"],
+    why: "GitHub's box names it",
+    documented: &[],
+    when: When::Always,
+    calls: &[],
+};
+
+fn printed(needs: &[Needs]) -> String {
+    let mut out = Vec::new();
+    print(needs, &mut out);
+    String::from_utf8(out).unwrap()
+}
+
+#[test]
+fn each_permission_is_said_with_the_tables_needing_it_what_it_depends_on_and_why() {
+    let bare = Permit {
+        feature: "post",
+        platform_permission: &[],
+        ..PERMIT
+    };
+    let unnamed = Permit {
+        feature: "enqueue",
+        platform_permission: &[UNDOCUMENTED],
+        ..PERMIT
+    };
+    let needs = [
+        Needs {
+            role: Role::Destination,
+            name: "chat".to_owned(),
+            kind: "slack",
+            needs: vec![Need {
+                permit: bare,
+                by: Vec::new(),
+                depends: Vec::new(),
+            }],
+            hosts: vec!["https://slack.com/api".to_owned()],
+        },
+        Needs {
+            role: Role::Source,
+            name: "app".to_owned(),
+            kind: "github",
+            needs: vec![
+                Need {
+                    permit: PERMIT,
+                    by: vec![By::View("board".to_owned()), By::MergeQueue("main".to_owned())],
+                    depends: Vec::new(),
+                },
+                Need {
+                    permit: unnamed,
+                    by: vec![By::View("board".to_owned())],
+                    depends: vec!["the owner being an organization", "a second"],
+                },
+            ],
+            hosts: Vec::new(),
+        },
+    ];
+    assert_eq!(
+        printed(&needs),
+        "What this config needs at each platform (ADR-0100):\n\
+         \n\
+         The destination chat (slack):\n\
+         \x20 - post: no permission beyond the credential\n\
+         \x20   why: GitHub's box names it\n\
+         \x20 calls https://slack.com/api\n\
+         \n\
+         The source app (github):\n\
+         \x20 - read the check runs: Checks: read, or a classic token's `repo`\n\
+         \x20   for view `board`, merge queue `main`\n\
+         \x20   why: GitHub's box names it\n\
+         \x20 - enqueue: not documented by the platform, so it may need a permission herald cannot name\n\
+         \x20   for view `board`\n\
+         \x20   needed only where the owner being an organization and a second\n\
+         \x20   why: GitHub's box names it\n"
+    );
+    assert_eq!(
+        printed(&[]),
+        "What this config needs at each platform (ADR-0100):\n\nNo destination or source.\n"
+    );
+}

@@ -22,6 +22,7 @@ mod public;
 mod reach;
 mod reaching;
 mod records;
+pub mod security;
 pub mod told;
 
 pub use answer::{Answer, Left};

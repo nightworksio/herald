@@ -7,6 +7,7 @@
 //! hands back.
 
 mod alerts;
+mod declared;
 mod delivered;
 mod events;
 mod folding;

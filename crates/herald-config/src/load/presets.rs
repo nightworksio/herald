@@ -388,7 +388,7 @@ impl Loader<'_> {
 
     /// The tables `adopted`'s preset writes, read as a region past
     /// `herald.toml`'s text, a local preset's checked.
-    fn tables<'a>(&mut self, adopted: &'a Adopting<'a>, path: &str) -> Tables<'a> {
+    fn tables<'a>(&mut self, adopted: &'a Adopting<'a>, path: &str) -> Split<'a> {
         let (text, file) = match &adopted.preset {
             Adopted::Shipped(preset) => (preset.tables, None),
             Adopted::Local { file, text } => (text.as_str(), Some(file.clone())),
@@ -516,8 +516,8 @@ impl Loader<'_> {
     }
 
     /// `root`'s routes, and the tables of its other sections by name.
-    fn split<'a>(&mut self, root: DeTable<'a>, path: &str) -> Tables<'a> {
-        let mut tables = Tables::default();
+    fn split<'a>(&mut self, root: DeTable<'a>, path: &str) -> Split<'a> {
+        let mut tables = Split::default();
         for (section, value) in root {
             let section = section.get_ref().to_string();
             let span = value.span();
@@ -563,7 +563,7 @@ impl Loader<'_> {
     /// `tables` given each key `adopted` gives its preset: where a key is
     /// a parameter, written into the tables it lands in; else into each
     /// table that writes it; else into each route.
-    fn given<'a>(&mut self, adopted: &'a Adopting<'a>, tables: &mut Tables<'a>, path: &str) {
+    fn given<'a>(&mut self, adopted: &'a Adopting<'a>, tables: &mut Split<'a>, path: &str) {
         let parameters = match adopted.preset {
             Adopted::Shipped(preset) => preset.parameters,
             Adopted::Local { .. } => &[],
@@ -636,12 +636,12 @@ impl Writable {
 /// A preset's tables: its routes, and its other tables with their section
 /// and name.
 #[derive(Default)]
-struct Tables<'i> {
+struct Split<'i> {
     routes: Vec<DeTable<'i>>,
     named: Vec<(&'static str, String, DeTable<'i>)>,
 }
 
-impl<'i> Tables<'i> {
+impl<'i> Split<'i> {
     /// Each table named `<table>-<name>`, each route's id likewise, and
     /// every key naming another of them named so too.
     fn renamed(&mut self, table: &str) {
@@ -889,8 +889,9 @@ pub fn expansion(
     Ok(written)
 }
 
-/// The tables a config names its destinations, sources and routes with,
-/// each route its `[presets]` adopt among its routes.
+/// The tables a config names its destinations, sources, routes, views,
+/// reports, rules and merge queues with, each its `[presets]` adopt among
+/// them.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Tables {
     /// Each destination's table, by name.
@@ -899,10 +900,19 @@ pub struct Tables {
     pub sources: toml::Table,
     /// Each route's table.
     pub routes: Vec<toml::Table>,
+    /// Each view's table, by name.
+    pub views: toml::Table,
+    /// Each report's table, by name.
+    pub reports: toml::Table,
+    /// Each rule's table, by name.
+    pub rules: toml::Table,
+    /// Each merge queue's table, by name.
+    pub merge_queues: toml::Table,
 }
 
 /// The tables the config `text`, read from the file named `file`, names its
-/// destinations, sources and routes with, a local preset read through
+/// destinations, sources, routes, views, reports, rules and merge queues
+/// with, a local preset read through
 /// `files`.
 ///
 /// # Errors
@@ -937,10 +947,23 @@ pub fn tables(file: &str, text: &str, files: &dyn Files) -> Result<Tables, Error
         )
         .filter_map(|route| route.try_into::<toml::Table>().ok())
         .collect();
+    let section = |value: Option<Value<'_>>, parts: Vec<Part<'_>>| {
+        let mut written = table(value);
+        for (_, name, part) in parts {
+            if let Some(part) = plain(part) {
+                written.insert(name, part);
+            }
+        }
+        written
+    };
     Ok(Tables {
         destinations: table(sections.destinations),
         sources: table(sections.sources),
         routes,
+        views: section(sections.views, expanded.views),
+        reports: section(sections.reports, expanded.reports),
+        rules: section(sections.rules, expanded.rules),
+        merge_queues: section(sections.merge_queues, expanded.merge_queues),
     })
 }
 

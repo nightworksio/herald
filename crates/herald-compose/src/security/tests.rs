@@ -1,0 +1,77 @@
+use super::*;
+
+const TELEMETRY: [&str; 14] = [
+    "amplitude",
+    "aptabase",
+    "bugsnag",
+    "countly",
+    "datadog",
+    "google-analytics",
+    "libhoney",
+    "mixpanel",
+    "opentelemetry",
+    "posthog",
+    "rollbar",
+    "segment",
+    "sentry",
+    "snowplow",
+];
+
+#[test]
+fn the_committed_security_page_is_the_one_herald_generates() {
+    assert_eq!(
+        security(),
+        include_str!("../../../../.docs/security.md"),
+        "regenerate it: cargo run -p herald-compose --example security > .docs/security.md"
+    );
+}
+
+#[test]
+fn the_supply_chain_bans_every_telemetry_crate() {
+    let deny = include_str!("../../../../deny.toml");
+    let lock = include_str!("../../../../Cargo.lock");
+    for name in TELEMETRY {
+        let banned = format!("{{ crate = \"{name}\", reason = \"reports on the person running it\" }}");
+        assert!(deny.contains(&banned), "{name} is not banned");
+        assert!(!lock.contains(&format!("name = \"{name}\"")), "{name} is linked");
+    }
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the page's claims name tests in files across the workspace"
+)]
+#[test]
+fn each_thing_herald_never_does_is_held_by_the_test_it_names() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for (claim, test, file) in NEVER {
+        let text = std::fs::read_to_string(root.join(file)).unwrap();
+        assert!(text.contains(&format!("fn {test}(")), "{claim}: {test} is not in {file}");
+    }
+}
+
+#[test]
+fn a_permit_the_platform_documents_none_for_is_said_so_and_a_pipe_is_escaped() {
+    let permit = Permit {
+        feature: "enqueue | jump",
+        platform_permission: &[UNDOCUMENTED],
+        why: "no page names one",
+        documented: &["https://example.test/a", "https://example.test/b"],
+        when: herald_kinds::When::Set("merge_queue"),
+        calls: &[],
+    };
+    assert_eq!(
+        row(&permit),
+        "| enqueue \\| jump | not documented by the platform | `merge_queue` set | no page names one [1](https://example.test/a) [2](https://example.test/b) The platform documents none, so it may need a permission herald cannot name. |\n"
+    );
+    let bare = Permit {
+        platform_permission: &[],
+        documented: &[],
+        feature: "post",
+        ..permit
+    };
+    assert_eq!(
+        row(&bare),
+        "| post | none beyond the credential | `merge_queue` set | no page names one |\n"
+    );
+}

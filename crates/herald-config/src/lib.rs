@@ -43,7 +43,7 @@ pub use kinds::{Kinds, PresetOptions};
 pub use load::{Tables, expansion, load, load_with, tables};
 pub use merging::MergeQueue;
 pub use models::{MOST_ASKED, ModelConfig, Task};
-pub use needs::{Need, Needs, Role, needs};
+pub use needs::{By, Need, Needs, Role, needs};
 pub use oidc::{Oidc, Replay, Taking};
 pub use peers::{Peer, Rotation};
 pub use people::{MOST_PEOPLE, People, Person};

@@ -25,7 +25,7 @@ kind = "github"
 repository = "nightworksio/app"
 
 [presets.releases]
-use = "releases"
+use = "herald:releases"
 destination = "gov"
 sources = ["app"]
 
@@ -49,15 +49,17 @@ fn nothing(_: &str) -> Result<String, String> {
 
 #[test]
 fn a_config_s_tables_hold_its_routes_and_the_routes_its_presets_adopt() {
-    let tables = tables("herald.toml", CONFIG, &nothing).unwrap();
-    let ids: Vec<&str> = tables
+    let read = tables("herald.toml", CONFIG, &nothing).unwrap();
+    let ids: Vec<&str> = read
         .routes
         .iter()
         .filter_map(|route| route.get("id").and_then(toml::Value::as_str))
         .collect();
     assert_eq!(ids, ["news", "quiet", "releases-releases"]);
-    assert_eq!(tables.destinations.len(), 4);
-    assert_eq!(tables.sources.len(), 1);
+    assert_eq!(read.destinations.len(), 4);
+    assert_eq!(read.sources.len(), 1);
+    assert!(read.views.is_empty() && read.reports.is_empty());
+    assert!(read.rules.is_empty() && read.merge_queues.is_empty());
     assert!(tables("herald.toml", "version = [", &nothing).is_err());
     assert_eq!(
         tables("herald.toml", "version = 1\n", &nothing).unwrap(),
@@ -67,17 +69,17 @@ fn a_config_s_tables_hold_its_routes_and_the_routes_its_presets_adopt() {
 
 #[test]
 fn each_destination_needs_what_its_table_and_its_routes_ask_for_and_calls_its_hosts() {
-    let tables = tables("herald.toml", CONFIG, &nothing).unwrap();
-    let needs = needs(&tables, &crate::common::kinds());
-    let chat = needs.iter().find(|needs| needs.name == "chat").unwrap();
+    let read = tables("herald.toml", CONFIG, &nothing).unwrap();
+    let found = needs(&read, &crate::common::kinds());
+    let chat = found.iter().find(|needs| needs.name == "chat").unwrap();
     assert_eq!((chat.role, chat.kind), (Role::Destination, "slack"));
-    let said: Vec<(Vec<&str>, Vec<&str>)> = chat
+    let said: Vec<(Vec<&str>, Vec<String>)> = chat
         .needs
         .iter()
         .map(|need| {
             (
                 need.permit.platform_permission.to_vec(),
-                need.routes.iter().map(String::as_str).collect(),
+                need.by.iter().map(ToString::to_string).collect(),
             )
         })
         .collect();
@@ -88,16 +90,132 @@ fn each_destination_needs_what_its_table_and_its_routes_ask_for_and_calls_its_ho
             (vec![], vec![]),
             (vec!["users:read"], vec![]),
             (vec!["channels:history", "groups:history"], vec![]),
-            (vec!["pins:write"], vec!["news"]),
-            (vec!["pins:read"], vec!["news"]),
+            (vec!["pins:write"], vec!["route `news`".to_owned()]),
+            (vec!["pins:read"], vec!["route `news`".to_owned()]),
         ]
     );
     assert_eq!(chat.hosts, ["https://slack.com/api"]);
-    let gov = needs.iter().find(|needs| needs.name == "gov").unwrap();
+    let gov = found.iter().find(|needs| needs.name == "gov").unwrap();
     assert_eq!(gov.needs.len(), 1);
     assert_eq!(gov.needs[0].permit.platform_permission, &[] as &[&str]);
     assert_eq!(gov.hosts, ["https://hooks.slack-gov.com"]);
-    assert!(needs.iter().all(|needs| !needs.name.starts_with("unk")));
-    let app = needs.iter().find(|needs| needs.name == "app").unwrap();
+    assert!(found.iter().all(|needs| !needs.name.starts_with("unk")));
+    let app = found.iter().find(|needs| needs.name == "app").unwrap();
     assert_eq!((app.role, app.kind), (Role::Source, "github"));
+}
+
+const FORGE: &str = r#"version = 1
+[sources.app]
+kind = "github"
+repository = "nightworksio/app"
+token = { secret = "READ" }
+
+[sources.lab]
+kind = "gitlab"
+repository = "nightworksio/lab"
+signals = ["release"]
+
+[sources.lab.repositories.sub]
+signals = ["run"]
+
+[sources.org]
+kind = "github"
+owner = "nightworksio"
+token = { secret = "READ" }
+
+[sources.quiet]
+kind = "forgejo"
+repository = "nightworksio/quiet"
+
+[views.board]
+sources = ["app", "org"]
+overviews = ["capacity", "advisories"]
+conflicts = true
+release = { milestone = "v2.*", blocked_by = ["label"] }
+
+[views.unwatched]
+sources = ["quiet"]
+
+[reports.daily]
+view = "board"
+
+[rules.flaky]
+view = "board"
+flaky = { rerun = true }
+
+[merge_queues.main]
+source = "app"
+branch = "main"
+write = { app = "herald" }
+"#;
+
+fn features(needs: &[herald_config::Needs], name: &str) -> Vec<(String, Vec<String>, Vec<&'static str>)> {
+    needs
+        .iter()
+        .filter(|needs| needs.name == name)
+        .flat_map(|needs| &needs.needs)
+        .map(|need| {
+            (
+                need.permit.feature.to_owned(),
+                need.by.iter().map(ToString::to_string).collect(),
+                need.depends.clone(),
+            )
+        })
+        .collect()
+}
+
+fn needed<'a>(
+    said: &'a [(String, Vec<String>, Vec<&'static str>)],
+    feature: &str,
+) -> Option<&'a (String, Vec<String>, Vec<&'static str>)> {
+    said.iter().find(|(named, _, _)| named.starts_with(feature))
+}
+
+#[test]
+fn a_source_needs_what_each_watched_view_rule_and_merge_queue_naming_it_asks_for() {
+    let read = tables("herald.toml", FORGE, &nothing).unwrap();
+    assert_eq!(read.views.len(), 2);
+    assert_eq!((read.reports.len(), read.rules.len(), read.merge_queues.len()), (1, 1, 1));
+    let found = needs(&read, &crate::common::kinds());
+    let app = features(&found, "app");
+    let by = |feature: &str| needed(&app, feature).map(|(_, by, _)| by.clone());
+    assert_eq!(by("read the repository, each member's"), Some(vec![]));
+    assert_eq!(by("read its releases"), Some(vec![]));
+    assert_eq!(by("read its workflow runs"), None);
+    assert_eq!(by("read the workflow runs a view's capacity overview counts"), Some(vec!["view `board`".to_owned()]));
+    assert_eq!(by("read its code scanning alerts"), Some(vec!["view `board`".to_owned()]));
+    assert_eq!(by("read the files a view's pull requests change"), Some(vec!["view `board`".to_owned()]));
+    assert_eq!(by("read the check runs on a pull request's head"), Some(vec!["view `board`".to_owned(), "merge queue `main`".to_owned()]));
+    assert_eq!(by("read the failed runs and their jobs a rule plans"), Some(vec!["rule `flaky`".to_owned()]));
+    assert_eq!(by("read its milestones, and a view release's milestone header"), Some(vec!["view `board`".to_owned()]));
+    assert_eq!(by("hand a pull request to GitHub's merge queue"), Some(vec!["merge queue `main`".to_owned()]));
+    assert_eq!(by("merge a pull request, for herald's own queue"), None);
+    assert_eq!(by("revoke a minted App token"), Some(vec!["merge queue `main`".to_owned()]));
+    assert_eq!(by("find a GitHub App's installation"), Some(vec!["merge queue `main`".to_owned()]));
+    assert_eq!(by("read an organization's code scanning"), None);
+    let org = features(&found, "org");
+    let organization = needed(&org, "read an organization's code scanning").unwrap();
+    assert_eq!(organization.1, ["view `board`"]);
+    assert_eq!(organization.2, ["the owner being an organization"]);
+    assert_eq!(needed(&org, "search the owner's open pull requests").unwrap().1, ["view `board`"]);
+    assert_eq!(needed(&org, "list the owner's repositories").unwrap().1, Vec::<String>::new());
+    let lab = features(&found, "lab");
+    assert_eq!(needed(&lab, "read its pipelines").unwrap().1, Vec::<String>::new());
+    assert!(needed(&lab, "read its releases").is_some());
+    assert!(needed(&lab, "list its tags").is_none());
+    let quiet = features(&found, "quiet");
+    assert!(needed(&quiet, "list its pull requests").is_none());
+}
+
+#[test]
+fn the_built_in_queue_view_names_every_source_a_report_watches_it_for() {
+    let config = format!("{FORGE}\n[reports.queue]\n");
+    let read = tables("herald.toml", &config, &nothing).unwrap();
+    let found = needs(&read, &crate::common::kinds());
+    let quiet = features(&found, "quiet");
+    assert_eq!(needed(&quiet, "list its pull requests").unwrap().1, ["view `queue`"]);
+    let replaced = format!("{config}\n[views.queue]\nsources = [\"app\"]\n");
+    let read = tables("herald.toml", &replaced, &nothing).unwrap();
+    let found = needs(&read, &crate::common::kinds());
+    assert!(needed(&features(&found, "quiet"), "list its pull requests").is_none());
 }

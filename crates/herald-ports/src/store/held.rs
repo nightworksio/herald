@@ -69,8 +69,9 @@ impl Held {
         Self::Activity,
     ];
 
-    /// The kind as an error names it.
-    const fn what(self) -> &'static str {
+    /// The kind as an error and the security page name it.
+    #[must_use]
+    pub const fn what(self) -> &'static str {
         match self {
             Self::Ledger => "ledger",
             Self::Cursors => "cursors",

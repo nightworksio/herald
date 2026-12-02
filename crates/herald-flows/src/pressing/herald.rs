@@ -178,7 +178,7 @@ async fn bot_holds(
         return Ok(bot);
     }
     Err(format!(
-        "herald's bot {bot} holds less than GitLab's Developer role on {repository}, so it approves nothing; ask the operator to give it that role"
+        "herald's bot {bot} holds less than the Developer role on {repository}, the least herald approves with as its bot, so it approves nothing; ask the operator to give it that role"
     ))
 }
 

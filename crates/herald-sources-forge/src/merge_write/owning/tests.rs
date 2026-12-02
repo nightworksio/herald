@@ -66,8 +66,16 @@ fn each_forge_is_asked_to_update_the_branch_and_github_alone_with_the_head_it_mu
             json!({ "expected_head_sha": "h7" })
         )
     );
+    assert_eq!(
+        crate::declared::undeclared(Forge::GitHub, "https://api.github.com", &http.called()),
+        Vec::<String>::new()
+    );
     let (http, done) = updated(Forge::GitLab, Update::Rebase, vec![answer(202, &json!({}))]);
     assert_eq!(done, Done::Took);
+    assert_eq!(
+        crate::declared::undeclared(Forge::GitLab, "https://gitlab.com/api/v4", &http.called()),
+        Vec::<String>::new()
+    );
     let (verb, url, _) = sent(&http);
     assert_eq!(verb, Verb::Put);
     assert_eq!(
