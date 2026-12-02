@@ -2,8 +2,8 @@ use herald_core::{
     ActorName, KeyForm, Profile, Scheme, SecretRef, Signed, Symbols, WaitOptions, Waits,
 };
 use herald_kinds::{
-    Checking, DestinationConfig, DestinationKind, Fault, Inherited, Placed, Placement, Placing,
-    Reached,
+    Checking, DestinationConfig, DestinationKind, Fault, Host, Inherited, Permit, Placed,
+    Placement, Placing, Reached,
 };
 use herald_ports::Secret;
 
@@ -178,6 +178,9 @@ impl DestinationKind for MastodonKind {
     const LABEL: &str = PLATFORM;
     const ROUTE: &str = "MastodonRoute";
     const ROUTE_DESCRIPTION: &str = "A route to a Mastodon destination.";
+    const PERMITS: &[Permit] = crate::declared::MASTODON_PERMITS;
+    const HOSTS: &[Host] = crate::declared::MASTODON_HOSTS;
+    const CARRIES: &[&str] = crate::declared::MASTODON_CARRIES;
     const PRESET_WRITES: &[&str] = &[
         "content_warning",
         "language",
@@ -212,6 +215,9 @@ impl DestinationKind for ActorKind {
     const LABEL: &str = ACTOR;
     const ROUTE: &str = "ActivityPubRoute";
     const ROUTE_DESCRIPTION: &str = "A route announcing as one of herald's own ActivityPub actors.";
+    const PERMITS: &[Permit] = crate::declared::ACTOR_PERMITS;
+    const HOSTS: &[Host] = crate::declared::ACTOR_HOSTS;
+    const CARRIES: &[&str] = crate::declared::ACTOR_CARRIES;
     const PRESET_WRITES: &[&str] = &["actor", "content_warning", "language", "visibility"];
     const ADDRESSING: &[&str] = &["actor", "visibility"];
 

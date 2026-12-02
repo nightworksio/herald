@@ -224,13 +224,22 @@ fn an_action_s_line_needs_what_telling_it_in_a_thread_or_as_a_reply_needs() {
     assert_eq!(
         probes(ActLine::Thread),
         [
-            lacks("Send Messages in Threads", "tell an action's line in the announcement's thread"),
-            lacks("Create Public Threads", "open the announcement's thread for an action's line"),
+            lacks(
+                "Send Messages in Threads",
+                "tell an action's line in the announcement's thread"
+            ),
+            lacks(
+                "Create Public Threads",
+                "open the announcement's thread for an action's line"
+            ),
         ]
     );
     assert_eq!(
         probes(ActLine::Reply),
-        [lacks("Read Message History", "reply to an announcement with an action's line")]
+        [lacks(
+            "Read Message History",
+            "reply to an announcement with an action's line"
+        )]
     );
     assert_eq!(probes(ActLine::Channel), []);
 }

@@ -3104,7 +3104,7 @@
               "$ref": "#/$defs/Symbols"
             },
             "token": {
-              "description": "The secret holding the account's access token, granted\n`write:statuses` and `read:statuses`.",
+              "description": "The secret holding the account's access token, granted\n`write:statuses`, `read:statuses`, and `profile` or `read:accounts`.",
               "$ref": "#/$defs/SecretRef"
             },
             "waits": {

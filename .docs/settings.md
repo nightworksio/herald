@@ -748,7 +748,7 @@ An account on a server speaking the Mastodon client API.
 | `destinations.<name>.symbols.done` | [OneCharacter](#onecharacter) | A task done; `☑` where unset. |
 | `destinations.<name>.symbols.rule` | [OneCharacter](#onecharacter) | A rule's character, drawn three wide; `─` where unset. |
 | `destinations.<name>.symbols.todo` | [OneCharacter](#onecharacter) | A task to do; `☐` where unset. |
-| `destinations.<name>.token` | table | The secret holding the account's access token, granted `write:statuses` and `read:statuses`. |
+| `destinations.<name>.token` | table | The secret holding the account's access token, granted `write:statuses`, `read:statuses`, and `profile` or `read:accounts`. |
 | `destinations.<name>.token.secret` | string | The secret's name. |
 | `destinations.<name>.waits` | table | How long it waits before sending again where the server answers that it is unwell or limited and names no wait. |
 | `destinations.<name>.waits.limited` | [Duration](#duration) | After the platform answers that herald sends too often; the platform's own window where unset: "5m" on Mastodon, "5s" elsewhere. |

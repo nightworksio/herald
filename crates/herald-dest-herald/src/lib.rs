@@ -15,7 +15,7 @@ pub use push::{
 };
 pub use reach::Feed;
 
-use herald_kinds::{DestinationKind, Fault, Placing};
+use herald_kinds::{DestinationKind, Fault, Host, Permit, Placing};
 
 /// The kind of herald's own feed, as the config spells it.
 pub const HERALD: &str = "herald";
@@ -31,6 +31,9 @@ impl DestinationKind for HeraldKind {
     const RENDERS: bool = false;
     const ROUTE: &str = "HeraldRoute";
     const ROUTE_DESCRIPTION: &str = "A route publishing its events to a feed of herald's own.";
+    const PERMITS: &[Permit] = &[];
+    const HOSTS: &[Host] = &[];
+    const CARRIES: &[&str] = &[];
 
     type Options = FeedOptions;
     type Route = FeedRouteOptions;

@@ -5,13 +5,13 @@ use herald_core::{
     WaitOptions, Waits,
 };
 use herald_kinds::{
-    Audience, Checking, Destination, DestinationConfig, DestinationKind, Fault, IdTokens, Peered,
-    Placed, Placement, Placing, Proving, Pushed, Pushing, Reach, Reached, Signing, UNADVISED,
-    UnreadPosts,
+    Audience, Call, Checking, Destination, DestinationConfig, DestinationKind, Fault, Host,
+    IdTokens, Peered, Permit, Placed, Placement, Placing, Proving, Pushed, Pushing, Reach, Reached,
+    Signing, UNADVISED, UnreadPosts, When,
 };
 use herald_peers::discovery::inbox_of;
 use herald_peers::feed;
-use herald_ports::{Base, Boxed, DynHttp, DynMarkers, HttpError, Response, Secret};
+use herald_ports::{Base, Boxed, DynHttp, DynMarkers, HttpError, Method, Response, Secret};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -28,6 +28,12 @@ const UNREAD: &str = "a push to a peer reads no posts back; herald pushes its en
 /// itself.
 const UNSENT: &str = "a push to a peer is pushed to by herald itself, not sent to";
 
+/// When a push asks GitHub Actions for the run's ID token.
+const ACTIONS_ID_TOKEN: When = When::All(&[
+    When::Is("credential", "id-token"),
+    When::Any(&[When::Is("id_token", "actions"), When::Unset("id_token")]),
+]);
+
 /// A push of each event to a peer's herald source, as a kind of
 /// destination.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,6 +46,48 @@ impl DestinationKind for PushKind {
     const RENDERS: bool = false;
     const ROUTE: &str = "HeraldPushRoute";
     const ROUTE_DESCRIPTION: &str = "A route pushing its events to a peer's herald source.";
+    const PERMITS: &[Permit] = &[
+        Permit {
+            feature: "push each event, and a tombstone where it is withdrawn, to the peer's source",
+            platform_permission: &["push"],
+            why: "the peer's source takes an event only from an instance, or an app's ID token, it granted `push`",
+            documented: &["https://github.com/nightworksio/herald/blob/main/.docs/federation.md"],
+            when: When::Always,
+            calls: &[Call {
+                method: Method::Post,
+                path: "/herald/v1/inbox/{}",
+            }],
+        },
+        Permit {
+            feature: "ask GitHub Actions for the run's ID token",
+            platform_permission: &["id-token: write"],
+            why: "GitHub Actions issues an ID token only to a job granted it",
+            documented: &[
+                "https://docs.github.com/en/actions/reference/security/oidc#required-permission",
+                "https://docs.github.com/en/actions/reference/security/oidc#methods-for-requesting-the-oidc-token",
+            ],
+            when: ACTIONS_ID_TOKEN,
+            calls: &[Call {
+                method: Method::Get,
+                path: "/*",
+            }],
+        },
+    ];
+    const HOSTS: &[Host] = &[
+        Host {
+            origin: "{peers.<peer>.url}",
+            when: When::Always,
+        },
+        Host {
+            origin: "the origin of the run's `ACTIONS_ID_TOKEN_REQUEST_URL`",
+            when: ACTIONS_ID_TOKEN,
+        },
+    ];
+    const CARRIES: &[&str] = &[
+        "each event's envelope; with `credential = \"key\"` proved by `[federation]`'s newest key, in a request it signs with a `Content-Digest`",
+        "with `credential = \"id-token\"`, the run's ID token as `Authorization: Bearer`",
+        "`ACTIONS_ID_TOKEN_REQUEST_TOKEN` as `Authorization: Bearer` to GitHub Actions' token URL",
+    ];
 
     type Options = PushOptions;
     type Route = PushRouteOptions;

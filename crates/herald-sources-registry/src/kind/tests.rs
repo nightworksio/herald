@@ -178,7 +178,7 @@ fn needed(permits: &'static [Permit], set: &[&str]) -> Vec<Permit> {
         .collect()
 }
 
-fn undeclared_of<K: SourceKind<Options = RegistrySource>>(
+fn undeclared_of<K: SourceKind<File = RegistryOptions, Options = RegistrySource>>(
     file: RegistryOptions,
     token: Option<&str>,
     set: &[&str],
@@ -207,23 +207,50 @@ fn every_request_a_registry_source_makes_is_declared_where_its_config_needs_it()
         }
         file
     };
-    assert_eq!(undeclared_of::<CratesIoKind>(named("serde", None), None, &["package"]), none);
-    assert_eq!(undeclared_of::<CratesIoKind>(owned("owner", "dtolnay"), None, &["owner"]), none);
-    assert_eq!(undeclared_of::<NpmKind>(options(None), None, &["package"]), none);
+    assert_eq!(
+        undeclared_of::<CratesIoKind>(named("serde", None), None, &["package"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<CratesIoKind>(owned("owner", "user:dtolnay"), None, &["owner"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<NpmKind>(options(None), None, &["package"]),
+        none
+    );
     assert_eq!(
         undeclared_of::<NpmKind>(options(Some("NPM_TOKEN")), Some("t"), &["package", "token"]),
         none
     );
-    assert_eq!(undeclared_of::<NpmKind>(owned("scope", "@acme"), None, &["scope"]), none);
-    assert_eq!(undeclared_of::<PackagistKind>(named("vendor/name", None), None, &["package"]), none);
-    assert_eq!(undeclared_of::<PackagistKind>(owned("vendor", "acme"), None, &["vendor"]), none);
-    assert_eq!(undeclared_of::<DockerHubKind>(named("library/nginx", None), None, &["package"]), none);
+    assert_eq!(
+        undeclared_of::<NpmKind>(owned("scope", "@acme"), None, &["scope"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<PackagistKind>(named("vendor/name", None), None, &["package"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<PackagistKind>(owned("vendor", "acme"), None, &["vendor"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<DockerHubKind>(named("library/nginx", None), None, &["package"]),
+        none
+    );
     let hub = RegistryOptions {
         username: Some("someone".to_owned()),
         ..named("someone/app", Some("HUB_TOKEN"))
     };
-    assert_eq!(undeclared_of::<DockerHubKind>(hub, Some("t"), &["package", "token"]), none);
-    assert_eq!(undeclared_of::<DockerHubKind>(owned("namespace", "acme"), None, &["namespace"]), none);
+    assert_eq!(
+        undeclared_of::<DockerHubKind>(hub, Some("t"), &["package", "token"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<DockerHubKind>(owned("namespace", "acme"), None, &["namespace"]),
+        none
+    );
 }
 
 #[test]

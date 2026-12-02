@@ -5,9 +5,9 @@ use herald_core::{
     SecretRef, Signed, Symbols, Text, WaitOptions,
 };
 use herald_kinds::{
-    Host, Permit,
-    Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Interacted, Interacts,
-    Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session, Setup, UNREAD,
+    Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Host, Interacted,
+    Interacts, Permit, Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session,
+    Setup, UNREAD,
 };
 use herald_ports::{Boxed, DynSecrets, Request, Response, Secret, SecretError};
 

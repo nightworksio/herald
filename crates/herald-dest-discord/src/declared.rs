@@ -46,7 +46,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "see the route's channel",
         platform_permission: &[names::VIEW_CHANNEL],
         why: "Discord denies a bot every permission in a channel it may not view",
-        documented: &["https://discord.com/developers/docs/topics/permissions#implicit-permissions"],
+        documented: &[
+            "https://discord.com/developers/docs/topics/permissions#implicit-permissions",
+        ],
         when: TOKEN,
         calls: &[],
     },
@@ -70,7 +72,9 @@ pub(crate) const PERMITS: &[Permit] = &[
         feature: "post the further parts of a long announcement, and an action's line, in the announcement's thread",
         platform_permission: &[names::SEND_MESSAGES_IN_THREADS],
         why: "Discord asks it to post in a thread",
-        documented: &["https://discord.com/developers/docs/topics/permissions#permissions-bitwise-permission-flags"],
+        documented: &[
+            "https://discord.com/developers/docs/topics/permissions#permissions-bitwise-permission-flags",
+        ],
         when: When::All(&[
             TOKEN,
             When::Any(&[When::Set("thread"), When::Set("forum"), ACT_IN_THREAD]),
@@ -85,11 +89,11 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/topics/permissions#permissions-bitwise-permission-flags",
             "https://discord.com/developers/docs/resources/channel#start-thread-from-message",
         ],
-        when: When::All(&[
-            TOKEN,
-            When::Any(&[When::Set("thread"), ACT_IN_THREAD]),
-        ]),
-        calls: &[call(Method::Post, "/api/v10/channels/{}/messages/{}/threads")],
+        when: When::All(&[TOKEN, When::Any(&[When::Set("thread"), ACT_IN_THREAD])]),
+        calls: &[call(
+            Method::Post,
+            "/api/v10/channels/{}/messages/{}/threads",
+        )],
     },
     Permit {
         feature: "rename, archive and lock the threads it opened, and pin a forum's post",
@@ -101,7 +105,10 @@ pub(crate) const PERMITS: &[Permit] = &[
         ],
         when: When::All(&[
             TOKEN,
-            When::Any(&[When::Set("thread"), When::All(&[When::Set("forum"), When::Set("pin")])]),
+            When::Any(&[
+                When::Set("thread"),
+                When::All(&[When::Set("forum"), When::Set("pin")]),
+            ]),
         ]),
         calls: &[call(Method::Patch, CHANNEL)],
     },
@@ -140,7 +147,10 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Discord lets a message's author edit or delete it",
         documented: &[MESSAGE_DOCS],
         when: TOKEN,
-        calls: &[call(Method::Patch, MESSAGE_PATH), call(Method::Delete, MESSAGE_PATH)],
+        calls: &[
+            call(Method::Patch, MESSAGE_PATH),
+            call(Method::Delete, MESSAGE_PATH),
+        ],
     },
     Permit {
         feature: "read the bot's own user, the route's channel and server, the server's onboarding and active threads, and the bot's roles there",
@@ -176,7 +186,11 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/resources/guild#create-guild-role",
         ],
         when: When::All(&[TOKEN, When::Set("subscribe")]),
-        calls: &[call(Method::Put, ROLE), call(Method::Delete, ROLE), call(Method::Post, ROLES)],
+        calls: &[
+            call(Method::Put, ROLE),
+            call(Method::Delete, ROLE),
+            call(Method::Post, ROLES),
+        ],
     },
     Permit {
         feature: "register its slash commands",

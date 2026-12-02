@@ -12,7 +12,7 @@ const TOKEN: Ask = Ask::secret(
 /// server.
 pub(crate) const VARIANTS: &[Variant] = &[Variant {
     name: "token",
-    described: "an account's access token, granted write:statuses and read:statuses",
+    described: "an account's access token, granted write:statuses, read:statuses, and profile or read:accounts",
     reads_back: true,
     asks: &[
         Ask::text(

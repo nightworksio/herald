@@ -389,3 +389,18 @@ fn a_push_is_public_unless_its_peer_takes_private_events_and_declines_nothing() 
     ));
     assert_eq!(http.asked(), Vec::new());
 }
+
+#[test]
+fn every_path_a_push_declares_is_written_in_its_code_or_its_peers() {
+    use herald_kinds::DestinationKind as _;
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let peers = src.join("../../herald-peers/src");
+    let paths = PushKind::PERMITS
+        .iter()
+        .flat_map(|permit| permit.calls)
+        .map(|call| call.path);
+    assert_eq!(
+        herald_testing::unwritten(paths, &[&src, &peers]).unwrap(),
+        Vec::<String>::new()
+    );
+}

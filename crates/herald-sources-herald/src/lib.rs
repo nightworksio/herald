@@ -85,13 +85,16 @@ impl SourceKind for HeraldKind {
             why: UNCREDENTIALED,
             documented: &[],
             when: When::Set("static"),
-            calls: &[Call {
-                method: Method::Get,
-                path: "/.well-known/{}",
-            }, Call {
-                method: Method::Get,
-                path: "/herald/v1/pages/{}/{}",
-            }],
+            calls: &[
+                Call {
+                    method: Method::Get,
+                    path: "/.well-known/{}",
+                },
+                Call {
+                    method: Method::Get,
+                    path: "/herald/v1/pages/{}/{}",
+                },
+            ],
         },
     ];
     const HOSTS: &[Host] = &[
