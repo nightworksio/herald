@@ -41,6 +41,7 @@ fn each_permission_is_said_with_the_tables_needing_it_what_it_depends_on_and_why
                 depends: Vec::new(),
             }],
             hosts: vec!["https://slack.com/api".to_owned()],
+            credentials: vec!["token".to_owned(), "socket.token".to_owned()],
         },
         Needs {
             role: Role::Source,
@@ -62,6 +63,7 @@ fn each_permission_is_said_with_the_tables_needing_it_what_it_depends_on_and_why
                 },
             ],
             hosts: Vec::new(),
+            credentials: Vec::new(),
         },
     ];
     assert_eq!(
@@ -71,6 +73,8 @@ fn each_permission_is_said_with_the_tables_needing_it_what_it_depends_on_and_why
          The destination chat (slack):\n\
          \x20 - post: no permission beyond the credential\n\
          \x20   why: GitHub's box names it\n\
+         \x20 holds the credential `token`\n\
+         \x20 holds the credential `socket.token`\n\
          \x20 calls https://slack.com/api\n\
          \n\
          The source app (github):\n\

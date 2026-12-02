@@ -13,7 +13,8 @@ const DEPENDS: &str = "needed only where";
 
 /// Writes to `out` each permission each destination and source of the
 /// config `needs` lists uses, the tables that need it, what it depends on
-/// where no config decides it, and each host each one calls.
+/// where no config decides it, each key naming its credentials, and each
+/// host each one calls.
 pub(crate) fn print(needs: &[Needs], out: &mut dyn Write) {
     let mut text = String::from("What this config needs at each platform (ADR-0100):\n");
     if needs.is_empty() {
@@ -27,6 +28,9 @@ pub(crate) fn print(needs: &[Needs], out: &mut dyn Write) {
         let _ = writeln!(text, "\nThe {role} {} ({}):", needed.name, needed.kind);
         for need in &needed.needs {
             text.push_str(&said(need));
+        }
+        for credential in &needed.credentials {
+            let _ = writeln!(text, "  holds the credential `{credential}`");
         }
         for host in &needed.hosts {
             let _ = writeln!(text, "  calls {host}");

@@ -204,3 +204,18 @@ fn a_permit_is_needed_surely_where_any_table_decides_it_else_where_it_depends() 
     let twice = need(permit(When::All(&[DEPENDS, DEPENDS])), &empty, &[]).unwrap();
     assert_eq!(twice.depends, ["an organization"]);
 }
+
+#[test]
+fn each_key_naming_a_secret_is_a_credential_by_its_dotted_path() {
+    let table: toml::Table = toml::from_str(
+        r#"
+kind = "gitlab"
+token = { secret = "READ" }
+api = "https://forge.example"
+write = { token = { secret = "WRITE" }, apply = true }
+approve_bot = { token = { secret = 3 } }
+"#,
+    )
+    .unwrap();
+    assert_eq!(credentials(&table, ""), ["token", "write.token"]);
+}

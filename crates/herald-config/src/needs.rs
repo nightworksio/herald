@@ -61,6 +61,8 @@ pub struct Needs {
     /// Each host it calls, each `{key=default}` written as its table sets
     /// the key, else as its default.
     pub hosts: Vec<String>,
+    /// Each key of its table naming a secret, as a dotted path.
+    pub credentials: Vec<String>,
 }
 
 /// A table that reaches a destination or source, how a condition reads its
@@ -255,7 +257,26 @@ fn needed(
         kind: declared.kind,
         needs,
         hosts,
+        credentials: credentials(table, ""),
     })
+}
+
+/// Each key under `table`, written after `prefix`, whose value names a
+/// secret as `{ secret = "NAME" }`.
+fn credentials(table: &toml::Table, prefix: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for (key, value) in table {
+        let Some(inner) = value.as_table() else {
+            continue;
+        };
+        let path = format!("{prefix}{key}");
+        if inner.get("secret").is_some_and(toml::Value::is_str) {
+            found.push(path);
+        } else {
+            found.extend(credentials(inner, &format!("{path}.")));
+        }
+    }
+    found
 }
 
 /// Whether `table`, reached by `reaches`, needs `permit`: needed by the

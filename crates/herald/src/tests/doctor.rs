@@ -233,6 +233,11 @@ fn doctor_permissions_prints_what_the_config_needs_and_no_value_of_its_environme
         "{}",
         run.out
     );
+    assert!(
+        run.out.contains("  holds the credential `token`\n"),
+        "{}",
+        run.out
+    );
     for held in ["GITHUB_TOKEN", "HERALD_DISCORD_TOKEN", "HERALD_STORE_KEY"] {
         assert!(!run.out.contains(config.vars[held].as_str()));
     }
