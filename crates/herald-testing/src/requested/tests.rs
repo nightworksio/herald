@@ -54,3 +54,77 @@ fn a_directory_that_is_missing_or_a_fixture_that_is_not_json_is_an_error() {
     std::fs::remove_dir_all(&dir).unwrap();
     assert!(error.starts_with("bad.json: "), "{error}");
 }
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test writes the code it reads"
+)]
+fn a_path_is_unwritten_where_a_literal_segment_is_in_no_code_file() {
+    let dir = std::env::temp_dir().join(format!("herald-unwritten-{}", std::process::id()));
+    let nested = dir.join("nested");
+    let tests = dir.join("tests");
+    std::fs::create_dir_all(&nested).unwrap();
+    std::fs::create_dir_all(&tests).unwrap();
+    std::fs::write(
+        dir.join("lib.rs"),
+        "const A: &str = \"channels\";\n#[cfg(test)]\nmod tests {\n    \"inline\"\n}\n",
+    )
+    .unwrap();
+    std::fs::write(nested.join("pins.rs"), r#"["pins", id]"#).unwrap();
+    std::fs::write(nested.join("tests.rs"), r#""threads""#).unwrap();
+    std::fs::write(tests.join("more.rs"), r#""crosspost""#).unwrap();
+    std::fs::write(dir.join("notes.txt"), "archived").unwrap();
+    let missing = unwritten(
+        [
+            "/channels/{}/pins/*",
+            "/channels/{}/threads",
+            "/channels/crosspost",
+            "/channels/archived",
+            "/channels/inline",
+            "«secret:WEBHOOK»",
+            "/",
+        ],
+        &dir,
+    );
+    let unread = unwritten(["/x"], &dir.join("gone"));
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(
+        missing.unwrap(),
+        [
+            "/channels/{}/threads",
+            "/channels/crosspost",
+            "/channels/archived",
+            "/channels/inline"
+        ]
+    );
+    assert!(
+        unread
+            .unwrap_err()
+            .ends_with("gone: No such file or directory (os error 2)")
+    );
+}
+
+#[test]
+fn a_path_is_read_without_its_origin_or_query() {
+    assert_eq!(path_of("https://x.example/a/b?c=d"), "/a/b");
+    assert_eq!(path_of("https://x.example"), "/");
+    assert_eq!(path_of("«secret:W»"), "«secret:W»");
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test writes the files it reads"
+)]
+fn a_file_that_is_not_text_is_an_error() {
+    let dir = std::env::temp_dir().join(format!("herald-binary-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.json"), [0xff, 0xfe]).unwrap();
+    std::fs::write(dir.join("b.rs"), [0xff, 0xfe]).unwrap();
+    let fixtures = requested(&dir).unwrap_err();
+    let code = unwritten(["/x"], &dir).unwrap_err();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(fixtures.starts_with("a.json: "), "{fixtures}");
+    assert!(code.contains("b.rs: "), "{code}");
+}

@@ -97,7 +97,71 @@ fn walked(value: &Value, file: &str, found: &mut Vec<Requested>) {
 
 /// The path of `url`, its query aside; `url` itself where it is a redacted
 /// secret.
-fn path_of(url: &str) -> String {
+/// Where a file's inline test module starts.
+const INLINE_TESTS: &str = "#[cfg(test)]\nmod tests {";
+
+/// Each of `paths` with a literal segment that no file of the crate's code
+/// under `src` writes, test files (`tests.rs` and `tests/`) and inline test
+/// modules left out; a
+/// `{}` or `*` segment, or a path that is a secret's redacted form, names
+/// no literal.
+///
+/// # Errors
+///
+/// The file or directory that could not be read.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a kind's test reads the code its calls are written in"
+)]
+pub fn unwritten<'a>(
+    paths: impl IntoIterator<Item = &'a str>,
+    src: &Path,
+) -> Result<Vec<String>, String> {
+    let mut files = Vec::new();
+    sources(src, &mut files)?;
+    let mut code = String::new();
+    for file in files {
+        let text = std::fs::read_to_string(&file)
+            .map_err(|error| format!("{}: {error}", file.display()))?;
+        code.push_str(text.split(INLINE_TESTS).next().unwrap_or_default());
+    }
+    Ok(paths
+        .into_iter()
+        .filter(|path| {
+            !path.starts_with(REDACTED)
+                && path
+                    .split('/')
+                    .any(|segment| !matches!(segment, "" | "{}" | "*") && !code.contains(segment))
+        })
+        .map(str::to_owned)
+        .collect())
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a kind's test reads the code its calls are written in"
+)]
+fn sources(dir: &Path, files: &mut Vec<std::path::PathBuf>) -> Result<(), String> {
+    let unread = |error: std::io::Error| format!("{}: {error}", dir.display());
+    for entry in std::fs::read_dir(dir).map_err(unread)? {
+        let path = entry.map_err(unread)?.path();
+        let tests = path.file_stem().is_some_and(|stem| stem == "tests");
+        if tests {
+            continue;
+        }
+        if path.is_dir() {
+            sources(&path, files)?;
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            files.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// The path of `url`, its query left out; `url` itself where it is a
+/// secret's redacted form.
+#[must_use]
+pub fn path_of(url: &str) -> String {
     if url.starts_with(REDACTED) {
         return url.to_owned();
     }
