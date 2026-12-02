@@ -225,7 +225,13 @@ fn a_channel_herald_cannot_read_is_never_taken_as_private() {
         (Audience::Unread(UNCHECKED.to_owned()), Vec::<String>::new())
     );
     unread(&bot("..", &[]), Vec::new());
-    unread(&bot(CHANNEL, &[]), vec![answer(403, &json!({}))]);
+    assert_eq!(
+        audience(&bot(CHANNEL, &[]), vec![answer(403, &json!({}))]).0,
+        Audience::Unread(
+            "Discord would not say who may view the channel, as it answered 403; Discord's documentation names no permission for reading a channel, its server or the server's onboarding, so herald names none to give the bot"
+                .to_owned()
+        )
+    );
     unread(
         &bot(CHANNEL, &[]),
         vec![answer(200, &json!({ "type": "x" }))],
