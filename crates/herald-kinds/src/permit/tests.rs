@@ -63,4 +63,8 @@ fn when_reads_the_config_s_keys() {
     assert!(When::Is("pin", "markers").holds(&read));
     assert!(!When::Is("pin", "posts").holds(&read));
     assert!(!When::Is("forum", "true").holds(&read));
+    assert!(When::All(&[When::Set("pin"), When::Is("pin", "markers")]).holds(&read));
+    assert!(!When::All(&[When::Set("pin"), When::Set("forum")]).holds(&read));
+    assert!(!When::All(&[When::Set("forum"), When::Set("pin")]).holds(&read));
+    assert!(When::All(&[]).holds(&read));
 }

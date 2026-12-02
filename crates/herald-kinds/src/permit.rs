@@ -28,6 +28,8 @@ pub enum When {
     Set(&'static str),
     /// Where the key, dotted through tables, is set to this string.
     Is(&'static str, &'static str),
+    /// Where each of these holds.
+    All(&'static [When]),
 }
 
 /// A request a kind makes: its method, and its path with each `{}` one
@@ -94,6 +96,7 @@ impl When {
             Self::Always => true,
             Self::Set(key) => read(key).is_some_and(|value| value != "false"),
             Self::Is(key, wanted) => read(key).is_some_and(|value| value == *wanted),
+            Self::All(each) => each.iter().all(|when| when.holds(read)),
         }
     }
 }
