@@ -29,9 +29,13 @@ const VERSION: &str = "/version";
 /// GitLab's call cancelling a merge request's auto-merge, from 19.5.
 const AUTO_MERGE_CANCEL: &str = "cancel_auto_merge";
 
-/// GitLab's call cancelling a merge request's auto-merge before 19.5, and
-/// on a GitLab whose version herald cannot read.
+/// GitLab's call cancelling a merge request's auto-merge before 19.5, on a
+/// GitLab whose version herald cannot read, and where [`AUTO_MERGE_CANCEL`]
+/// answers one of [`UNROUTED`].
 const PIPELINE_CANCEL: &str = "cancel_merge_when_pipeline_succeeds";
+
+/// The statuses a GitLab answers a call it does not route with.
+const UNROUTED: [u16; 2] = [404, 405];
 
 /// The first GitLab version, as its major and minor, that takes
 /// [`AUTO_MERGE_CANCEL`].
@@ -216,13 +220,12 @@ fn dequeued(body: &[u8]) -> Option<(Vec<Said>, bool)> {
     Some((dequeued.errors, entry.is_some()))
 }
 
-/// What GitLab's answer to cancelling the auto-merge says: a 201 whose
-/// status is not `success` is a refusal, saying its message.
 /// The call cancelling an auto-merge that the GitLab whose answer to
-/// [`VERSION`] is `answer` takes: [`AUTO_MERGE_CANCEL`] from
-/// [`AUTO_MERGE_CANCELS_FROM`], else [`PIPELINE_CANCEL`], which every GitLab
-/// whose version herald cannot read takes too.
-fn cancelling(answer: &Result<Response, HttpError>) -> &'static str {
+/// [`VERSION`] is `answer` takes, and the call made where it answers one of
+/// [`UNROUTED`]: [`AUTO_MERGE_CANCEL`] falling back to [`PIPELINE_CANCEL`]
+/// from [`AUTO_MERGE_CANCELS_FROM`], else [`PIPELINE_CANCEL`] alone, which a
+/// GitLab whose version herald cannot read is asked too.
+fn cancelling(answer: &Result<Response, HttpError>) -> (&'static str, Option<&'static str>) {
     let version = answer
         .as_ref()
         .ok()
@@ -239,11 +242,22 @@ fn cancelling(answer: &Result<Response, HttpError>) -> &'static str {
             Some((major, minor.parse::<u32>().ok()?))
         });
     match version {
-        Some(version) if version >= AUTO_MERGE_CANCELS_FROM => AUTO_MERGE_CANCEL,
-        _ => PIPELINE_CANCEL,
+        Some(version) if version >= AUTO_MERGE_CANCELS_FROM => {
+            (AUTO_MERGE_CANCEL, Some(PIPELINE_CANCEL))
+        }
+        _ => (PIPELINE_CANCEL, None),
     }
 }
 
+/// Whether `answer` is one of [`UNROUTED`].
+fn unrouted(answer: &Result<Response, HttpError>) -> bool {
+    answer
+        .as_ref()
+        .is_ok_and(|answer| UNROUTED.contains(&answer.status))
+}
+
+/// What GitLab's answer to cancelling the auto-merge says: a 201 whose
+/// status is not `success` is a refusal, saying its message.
 fn gitlab_cancelled(answer: &Response, held: Option<&str>) -> Answered {
     if refusing(answer.status) {
         return refusal(answer, held);
@@ -408,14 +422,18 @@ impl MergeWriter for ForgeMergeWriter {
         taken: &'a TakenBack,
     ) -> Boxed<'a, Result<Answered, Unpolled>> {
         Box::pin(async move {
-            let cancels = if self.origin.forge() == Forge::GitLab {
+            let (cancels, unrouted_by) = if self.origin.forge() == Forge::GitLab {
                 let asked = self.origin.rooted(VERSION, Some(&self.token));
                 cancelling(&Erased(write).send(asked).await)
             } else {
-                AUTO_MERGE_CANCEL
+                (AUTO_MERGE_CANCEL, None)
             };
-            let request = self.taking(taken, cancels)?;
-            let answer = Erased(write).send(request).await;
+            let mut answer = Erased(write).send(self.taking(taken, cancels)?).await;
+            if let Some(fallback) = unrouted_by
+                && unrouted(&answer)
+            {
+                answer = Erased(write).send(self.taking(taken, fallback)?).await;
+            }
             Ok(self.answered(&answer, (dequeued, gitlab_cancelled)))
         })
     }

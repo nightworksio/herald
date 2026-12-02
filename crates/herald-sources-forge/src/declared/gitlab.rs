@@ -296,7 +296,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         calls: &[call(Method::Post, "/api/v4/projects/{}/merge_trains/merge_requests/{}")],
     },
     Permit {
-        feature: "read GitLab's version, then cancel a merge request's auto-merge with the merge queue's write credential, taking it off the train: `cancel_auto_merge` from GitLab 19.5, `cancel_merge_when_pipeline_succeeds` before it and where the version cannot be read",
+        feature: "read GitLab's version, then cancel a merge request's auto-merge with the merge queue's write credential, taking it off the train: `cancel_auto_merge` from GitLab 19.5, `cancel_merge_when_pipeline_succeeds` before it, where the version cannot be read and where `cancel_auto_merge` answers 404 or 405",
         platform_permission: &["`api`, of the merge request's author or the Developer, Maintainer or Owner role"],
         why: "GitLab's auto-merge page names the author and those roles; its merge trains page says a merge request leaves a train by cancelling its auto-merge; its version page names no scope",
         documented: &[

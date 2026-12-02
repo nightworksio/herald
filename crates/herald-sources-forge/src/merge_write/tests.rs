@@ -495,24 +495,74 @@ fn a_gitlab_whose_version_herald_cannot_read_is_asked_by_the_call_every_version_
 #[test]
 fn the_cancel_gitlab_takes_follows_its_major_and_minor_version() {
     let cancels = |version: &str| cancelling(&Ok(versioned(version)));
-    for (version, call) in [
-        ("19.5.0-ee", AUTO_MERGE_CANCEL),
-        ("19.10.1", AUTO_MERGE_CANCEL),
-        ("20.0.0", AUTO_MERGE_CANCEL),
-        ("19.6-pre", AUTO_MERGE_CANCEL),
-        ("19.4.9-ee", PIPELINE_CANCEL),
-        ("18.11.0", PIPELINE_CANCEL),
-        ("17.7.0-ee", PIPELINE_CANCEL),
+    let newer = (AUTO_MERGE_CANCEL, Some(PIPELINE_CANCEL));
+    let older = (PIPELINE_CANCEL, None);
+    for (version, calls) in [
+        ("19.5.0-ee", newer),
+        ("19.10.1", newer),
+        ("20.0.0", newer),
+        ("19.6-pre", newer),
+        ("19.4.9-ee", older),
+        ("18.11.0", older),
+        ("17.7.0-ee", older),
     ] {
-        assert_eq!(cancels(version), call, "{version}");
+        assert_eq!(cancels(version), calls, "{version}");
     }
     assert_eq!(
         cancelling(&Err(HttpError::Unreachable {
             reason: "down".to_owned()
         })),
-        PIPELINE_CANCEL
+        older
     );
-    assert_eq!(cancelling(&Ok(answer(500, &json!({ "version": "19.5.0" })))), PIPELINE_CANCEL);
+    assert_eq!(cancelling(&Ok(answer(500, &json!({ "version": "19.5.0" })))), older);
+}
+
+#[test]
+fn a_gitlab_naming_19_5_that_does_not_route_cancel_auto_merge_is_asked_the_older_call() {
+    let writer = writer(Forge::GitLab, Some("https://gitlab.example/api/v4"));
+    for status in UNROUTED {
+        let (http, took) = took_out(
+            &writer,
+            vec![
+                versioned("19.5.0-ee"),
+                answer(status, &json!({ "error": "404 Not Found" })),
+                answer(201, &json!({ "status": "success" })),
+            ],
+        );
+        assert_eq!(took.unwrap(), Answered::Done, "{status}");
+        let urls: Vec<String> = http
+            .requests()
+            .iter()
+            .map(|request| request.url.expose().clone())
+            .collect();
+        assert_eq!(
+            urls[1..],
+            [
+                "https://gitlab.example/api/v4/projects/o%2Fr/merge_requests/7/cancel_auto_merge",
+                "https://gitlab.example/api/v4/projects/o%2Fr/merge_requests/7/cancel_merge_when_pipeline_succeeds",
+            ],
+            "{status}"
+        );
+    }
+    for (version, status) in [("19.5.0-ee", 403), ("19.4.0", 404)] {
+        let (http, took) = took_out(
+            &writer,
+            vec![
+                versioned(version),
+                answer(status, &json!({ "message": "403 Forbidden" })),
+                answer(201, &json!({ "status": "success" })),
+            ],
+        );
+        assert_eq!(http.requests().len(), 2, "{version} {status}");
+        assert_ne!(took.unwrap(), Answered::Done, "{version} {status}");
+    }
+}
+
+#[test]
+fn github_asks_its_dequeue_once_whatever_it_answers() {
+    let writer = writer(Forge::GitHub, None);
+    let (http, _) = took_out(&writer, vec![answer(404, &json!({})), answer(200, &json!({}))]);
+    assert_eq!(http.requests().len(), 1);
 }
 
 #[test]

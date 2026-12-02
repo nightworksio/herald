@@ -364,7 +364,7 @@ out.
 | Forge | The call |
 |-------|----------|
 | GitHub, GHE.com, GitHub Enterprise Server | GraphQL `dequeuePullRequest(input: { id })`, the pull request named by its node id |
-| GitLab.com, Self-Managed, Dedicated | From GitLab 19.5, `POST /projects/:id/merge_requests/:iid/cancel_auto_merge`; before 19.5, and where `GET /version` names no version herald reads, `POST /projects/:id/merge_requests/:iid/cancel_merge_when_pipeline_succeeds`, which GitLab deprecated in 19.5. herald reads the version with the write credential before each take-out. Either call takes the merge request off the merge train, or stops it joining once its pipeline succeeds |
+| GitLab.com, Self-Managed, Dedicated | From GitLab 19.5, `POST /projects/:id/merge_requests/:iid/cancel_auto_merge`; before 19.5, where `GET /version` names no version herald reads, and where `cancel_auto_merge` answers 404 or 405, `POST /projects/:id/merge_requests/:iid/cancel_merge_when_pipeline_succeeds`, which GitLab deprecated in 19.5. herald reads the version with the write credential before each take-out. Either call takes the merge request off the merge train, or stops it joining once its pipeline succeeds |
 
 The take-out is kept in the gesture's record as the hand-off is: written
 with compare-and-set before the call, keyed by the cancel's id, who made

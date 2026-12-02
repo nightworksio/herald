@@ -1,6 +1,6 @@
 # ADR-0087: a pull request a writer queues goes to its forge's merge queue, or herald's own proves it on its base and merges it
 
-**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md)
+**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02
 **Date:** 2026-11-24
 
 ## Context
@@ -132,10 +132,16 @@ once.
    handed over or written. The forge's queue decides the rest; its
    entries and reasons for leaving are read as ADR-0078 reads them. A
    pull request herald handed over is taken out of the forge's queue
-   again, with GitHub's `dequeuePullRequest`, or GitLab's `POST
+   again, with GitHub's `dequeuePullRequest`, or on GitLab, whose version
+   herald reads first from `GET /version` with the write credential, with
+   `POST /projects/:id/merge_requests/:iid/cancel_auto_merge` from GitLab
+   19.5 ("Introduced in GitLab 19.5"), and with `POST
    /projects/:id/merge_requests/:iid/cancel_merge_when_pipeline_succeeds`
-   on every GitLab version, which takes it off the train or stops it
-   joining. The take-out is anchored on herald's record of what it
+   ("This endpoint was deprecated in GitLab 19.5. Use the
+   `cancel_auto_merge` endpoint instead.") before 19.5, where the version
+   cannot be read, and where `cancel_auto_merge` answers 404 or 405
+   ([Merge requests API](https://docs.gitlab.com/api/merge_requests/#cancel-auto-merge)).
+   Either call takes it off the train or stops it joining. The take-out is anchored on herald's record of what it
    handed over, never on which marks count now: the anchor is the newest
    gesture on the pull request with a reached hand-off record (queued,
    calling, unsettled or found already queued); a pull request queued on
