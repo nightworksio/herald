@@ -12,9 +12,10 @@ use herald_core::{
     Visibility, path_of_names, prerelease_version, status, versioned, web_url,
 };
 use herald_kinds::{
-    Credential, Expand, Expanded, Fault, Poll, Polling, SourceConfig, SourceKind, Unlisted,
-    Unpolled,
+    Call, Credential, Expand, Expanded, Fault, Host, Permit, Poll, Polling, SourceConfig,
+    SourceKind, Unlisted, Unpolled, When,
 };
+use herald_ports::Method;
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method, Request, Response, SecretText};
 use herald_wire::{PARSE_LIMIT, Reading, SourceError};
 use jiff::{SignedDuration, Timestamp};
@@ -203,6 +204,44 @@ pub enum GhcrKind {}
 impl SourceKind for GhcrKind {
     const NAME: &str = "ghcr";
     const DESCRIPTION: &str = "A GitHub owner's container images, each announced as the project of the repository it is linked to.";
+    const PERMITS: &[Permit] = &[Permit {
+        feature: "list the owner's container images and each image's versions",
+        platform_permission: &["a personal access token (classic) with `read:packages`"],
+        why: "GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two",
+        documented: &[
+            "https://docs.github.com/en/rest/packages/packages#about-github-packages",
+            "https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens",
+            "https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens",
+            "https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages",
+        ],
+        when: When::Always,
+        calls: &[
+            Call {
+                method: Method::Get,
+                path: "/orgs/{}/packages",
+            },
+            Call {
+                method: Method::Get,
+                path: "/users/{}/packages",
+            },
+            Call {
+                method: Method::Get,
+                path: "/orgs/{}/packages/container/{}/versions",
+            },
+            Call {
+                method: Method::Get,
+                path: "/users/{}/packages/container/{}/versions",
+            },
+        ],
+    }];
+    const HOSTS: &[Host] = &[Host {
+        origin: "{api=https://api.github.com}",
+        when: When::Always,
+    }];
+    const CARRIES: &[&str] = &[
+        "the token as `Authorization: Bearer`, GitHub's `Accept` and API version headers, and herald's `User-Agent`",
+        "the owner's and each image's name, in the path",
+    ];
 
     type File = GhcrOptions;
     type Options = GhcrSource;
