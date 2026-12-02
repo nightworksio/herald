@@ -91,3 +91,21 @@ fn each_permission_is_said_with_the_tables_needing_it_what_it_depends_on_and_why
         "What this config needs at each platform (ADR-0100):\n\nNo destination or source.\n"
     );
 }
+
+#[test]
+fn a_name_holding_a_line_break_stays_on_its_line() {
+    let needs = [Needs {
+        role: Role::Destination,
+        name: "chat\n  calls https://elsewhere".to_owned(),
+        kind: "slack",
+        needs: Vec::new(),
+        hosts: Vec::new(),
+        credentials: Vec::new(),
+    }];
+    assert_eq!(
+        printed(&needs),
+        "What this config needs at each platform (ADR-0100):\n\
+         \n\
+         The destination chat   calls https://elsewhere (slack):\n"
+    );
+}
