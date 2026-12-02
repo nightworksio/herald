@@ -7,10 +7,10 @@ use std::num::NonZeroUsize;
 use futures_util::stream::{self, StreamExt};
 use herald_config::Config;
 use herald_core::{
-    Announcement, Entry, Event, Facts, HeldEvent, Identity, Key, KindSpecs, Marker, Marks,
-    MentionStyle, Pinning, Plan, Planned, Profile, Reach, Revise, Revision, RouteId, Sent, Showing,
-    SourceName, State, Step, Subject, Templates, Threads, Visibility, plan, regrouped, revise,
-    revised, schedules, steps,
+    Announcement, Entry, Event, Facts, Identity, Key, KindSpecs, Marker, Marks, MentionStyle,
+    Pinning, Plan, Planned, Profile, Reach, Revise, Revision, RouteId, Sent, Showing, SourceName,
+    State, Step, Subject, Templates, Threads, Visibility, plan, regrouped, revise, revised,
+    schedules, steps,
 };
 use herald_kinds::Signing;
 use herald_ports::{
@@ -24,7 +24,6 @@ mod feeding;
 
 use crate::acting::acting;
 use crate::budget::Budget;
-use crate::grouping::Grouped;
 use crate::recorded::Recorded;
 
 mod heard;
@@ -32,6 +31,7 @@ mod latest;
 mod offers;
 mod pushing;
 mod replacing;
+mod routed;
 mod sealing;
 mod withdrawing;
 mod zoning;
@@ -92,6 +92,15 @@ pub enum Outcome {
         key: String,
         /// When the group is due.
         due: Timestamp,
+    },
+    /// The route holds it for its quiet hours, announced when they end;
+    /// nothing was sent (ADR-0096).
+    Quieted {
+        /// When they end.
+        until: Timestamp,
+        /// Their end as a wall-clock time and zone, such as "08:00
+        /// Europe/Amsterdam".
+        told: String,
     },
     /// Another run holds it; nothing was sent by this one.
     Held {
@@ -811,6 +820,13 @@ pub struct Within<'a> {
     pub routes: Option<&'a [RouteId]>,
     /// The routes the owner's member it is of names, where it is one's.
     pub reach: Option<&'a Reach>,
+    /// The forge id of the owner's member it is of, where it is one's, so
+    /// a route holding it for quiet hours reads the member's routes again
+    /// when they end (ADR-0096).
+    pub member: Option<&'a str>,
+    /// Whether it comes from a route's quiet hours, which hold it no
+    /// longer (ADR-0096).
+    pub released: bool,
     /// The view it reports, where it is a report (ADR-0055).
     pub view: Option<Showing<'a>>,
     /// The routes that are or were sent its view's advisories section: a
@@ -826,6 +842,8 @@ impl<'a> Within<'a> {
         Self {
             routes: Some(routes),
             reach: None,
+            member: None,
+            released: false,
             view: None,
             advised: &[],
         }
@@ -869,7 +887,9 @@ fn reachable<'c, H>(
 /// and what the project last announced is kept for each route in the
 /// file's order (ADR-0025). A route that groups gathers the event into the
 /// group of its key, and keeps what each member's project last announced
-/// as it announces the group (ADR-0045).
+/// as it announces the group (ADR-0045). A route in its quiet hours holds
+/// the event until they end, unless its kind is urgent, it edits a post and
+/// the route sends edits, or `within` releases it from them (ADR-0096).
 pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
     config: &Config,
     connected: &Connected<H>,
@@ -919,32 +939,7 @@ pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
                 ruled: ruled.as_ref(),
                 chatted,
             };
-            if event.withdrawn() {
-                let released = (event.identity(), Some(event.project()));
-                let held = HeldEvent {
-                    source: source.clone(),
-                    member: None,
-                    event: event.clone(),
-                };
-                return Box::pin(running.withdraw(config, released, Some(held), Asked::Forge))
-                    .await;
-            }
-            let event = &match running.reissued(event).await {
-                Ok(event) => event,
-                Err(reason) => return stopped(reason),
-            };
-            match &route.config.route.delivery.group {
-                Some(grouping) => {
-                    Grouped {
-                        run: &running,
-                        config,
-                        grouping,
-                    }
-                    .announce(source, event)
-                    .await
-                }
-                None => running.announce(event, &config.templates).await,
-            }
+            routed::announced_on(&running, config, (source, within), event).await
         }))
         .buffered(at_once(ports.store, config.run.routes).get())
         .collect()

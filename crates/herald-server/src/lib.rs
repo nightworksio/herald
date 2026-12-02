@@ -23,13 +23,14 @@ use std::pin::{Pin, pin};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use futures_util::future::OptionFuture;
 use futures_util::stream::{FuturesUnordered, StreamExt};
 use herald_core::DestinationName;
 use herald_core::{media, status};
 use herald_flows::{
     Answered, Housekept, Inbound, Job, MergeQueueRead, Round, Running, Serving, Sessions, Stop,
-    Swept, Worked, answer, housekeep, merge_served, poll, refusal, report, round, unplaced,
-    unworked, work,
+    Swept, Worked, answer, housekeep, merge_served, next_due, poll, refusal, release_due, report,
+    round, unplaced, unworked, work,
 };
 use herald_native::TokioTimer as Waiting;
 use herald_ports::{Clock, Http, Keyring, Secret, Signer, Sockets, Store, Verifier};
@@ -43,7 +44,7 @@ use hyper_util::rt::{TokioIo, TokioTimer};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Notify;
-use tokio::time::{Instant, Interval, MissedTickBehavior, interval_at};
+use tokio::time::{Instant, Interval, MissedTickBehavior, interval_at, sleep_until};
 
 use crate::sessions::Queued;
 
@@ -470,6 +471,20 @@ impl<'a> Rounds<'a> {
         .await
     }
 
+    /// Every held record due now released, where no poll is running: what
+    /// the server does when it wakes at the earliest due (ADR-0096).
+    async fn released<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+        &self,
+        serving: &Serving<'_, S, C, G, V, H, P, K>,
+    ) -> Option<Heard> {
+        once(&self.polling, async {
+            Some(Heard::Polled(
+                release_due(serving.config, serving.connected, serving.ports, &named()).await,
+            ))
+        })
+        .await
+    }
+
     /// Every report due announced, where no poll is running (ADR-0055).
     async fn reported<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
         &self,
@@ -577,6 +592,15 @@ fn rounds(period: Option<Duration>) -> Option<Interval> {
     })
 }
 
+/// A read of when the next held record falls due.
+type DueRead<'a> = Option<Pin<Box<dyn Future<Output = Option<jiff::Timestamp>> + 'a>>>;
+
+/// The instant the server's clock, reading `now`, reaches `due`.
+fn instant_of(due: jiff::Timestamp, now: jiff::Timestamp) -> Instant {
+    let after = due.duration_since(now);
+    Instant::now() + Duration::try_from(after).unwrap_or_default()
+}
+
 /// The next of `rounds`, or never where there are none.
 async fn round(rounds: &mut Option<Interval>) {
     match rounds {
@@ -630,6 +654,8 @@ pub async fn serve<S, C, G, V, H, P, K, L, So>(
     let holding = Sessions::new(serving, &queued, &Waiting);
     let mut sessions = pin!(holding.held(sockets));
     let mut held = true;
+    let mut due: Option<Instant> = None;
+    let mut reading: DueRead<'_> = Some(Box::pin(next_due(serving.ports)));
     loop {
         tokio::task::coop::consume_budget().await;
         started(serving, &queue, &mut running, limits.jobs);
@@ -649,6 +675,15 @@ pub async fn serve<S, C, G, V, H, P, K, L, So>(
                 if let Some(said) = done {
                     heard(said);
                 }
+                reading = Some(Box::pin(next_due(serving.ports)));
+            }
+            Some(next) = OptionFuture::from(reading.as_mut()), if reading.is_some() => {
+                reading = None;
+                due = next.map(|next| instant_of(next, serving.ports.clock.now()));
+            }
+            () = sleep_until(due.unwrap_or_else(Instant::now)), if due.is_some() && !rounding.polling.load(Ordering::Acquire) => {
+                due = None;
+                running.push(Box::pin(rounding.released(serving)));
             }
             () = round(&mut polls), if !rounding.polling.load(Ordering::Acquire) => {
                 running.push(Box::pin(rounding.polled(serving)));

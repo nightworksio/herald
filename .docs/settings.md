@@ -59,12 +59,13 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.every` | [Duration](#duration) | How long each window lasts within a day, from "1m" to "1d": "1d" where absent. |
 | `boards.<name>.forum` | boolean | Whether the channel is a forum, where each announcement is a post of its own. |
 | `boards.<name>.group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `boards.<name>.group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `boards.<name>.group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `boards.<name>.group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `boards.<name>.group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `boards.<name>.group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `boards.<name>.group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `boards.<name>.group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `boards.<name>.kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
 | `boards.<name>.late_release` | [LateRelease](#laterelease) | What it does with a Release whose tag it already announced: edits the tag's post to it, or posts it anew where the destination cannot edit (`edit`); posts it anew (`post`); or leaves the tag's post (`skip`). |
@@ -87,6 +88,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.subscribe` | table | The opt-in role members subscribe to, where the route offers one. |
 | `boards.<name>.subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
@@ -123,12 +125,13 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `boards.<name>.every` | [Duration](#duration) | How long each window lasts within a day, from "1m" to "1d": "1d" where absent. |
 | `boards.<name>.group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `boards.<name>.group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `boards.<name>.group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `boards.<name>.group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `boards.<name>.group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `boards.<name>.group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `boards.<name>.group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `boards.<name>.group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `boards.<name>.kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
 | `boards.<name>.language` | string | The language each status is written in, as an ISO 639 code. |
@@ -154,6 +157,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -187,12 +191,13 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `boards.<name>.every` | [Duration](#duration) | How long each window lasts within a day, from "1m" to "1d": "1d" where absent. |
 | `boards.<name>.group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `boards.<name>.group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `boards.<name>.group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `boards.<name>.group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `boards.<name>.group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `boards.<name>.group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `boards.<name>.group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `boards.<name>.group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `boards.<name>.kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
 | `boards.<name>.late_release` | [LateRelease](#laterelease) | What it does with a Release whose tag it already announced: edits the tag's post to it, or posts it anew where the destination cannot edit (`edit`); posts it anew (`post`); or leaves the tag's post (`skip`). |
@@ -215,6 +220,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `boards.<name>.room` | string | The room's id, such as `!abcdefg:matrix.org`, which the bot has joined. |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
@@ -248,12 +254,13 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `boards.<name>.every` | [Duration](#duration) | How long each window lasts within a day, from "1m" to "1d": "1d" where absent. |
 | `boards.<name>.group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `boards.<name>.group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `boards.<name>.group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `boards.<name>.group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `boards.<name>.group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `boards.<name>.group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `boards.<name>.group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `boards.<name>.group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `boards.<name>.kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
 | `boards.<name>.late_release` | [LateRelease](#laterelease) | What it does with a Release whose tag it already announced: edits the tag's post to it, or posts it anew where the destination cannot edit (`edit`); posts it anew (`post`); or leaves the tag's post (`skip`). |
@@ -276,6 +283,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.subscribe` | table | How the route offers subscribing, where it mentions its subscribers. |
 | `boards.<name>.subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
@@ -310,12 +318,13 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `boards.<name>.every` | [Duration](#duration) | How long each window lasts within a day, from "1m" to "1d": "1d" where absent. |
 | `boards.<name>.group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `boards.<name>.group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `boards.<name>.group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `boards.<name>.group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `boards.<name>.group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `boards.<name>.group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `boards.<name>.group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `boards.<name>.group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `boards.<name>.kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
 | `boards.<name>.late_release` | [LateRelease](#laterelease) | What it does with a Release whose tag it already announced: edits the tag's post to it, or posts it anew where the destination cannot edit (`edit`); posts it anew (`post`); or leaves the tag's post (`skip`). |
@@ -338,6 +347,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.subscribe` | table | How the bot's route offers subscribing, where it mentions its subscribers: each member subscribed is mentioned by their Microsoft Entra object id. |
 | `boards.<name>.subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
@@ -374,12 +384,13 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `boards.<name>.every` | [Duration](#duration) | How long each window lasts within a day, from "1m" to "1d": "1d" where absent. |
 | `boards.<name>.group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `boards.<name>.group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `boards.<name>.group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `boards.<name>.group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `boards.<name>.group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `boards.<name>.group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `boards.<name>.group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `boards.<name>.group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `boards.<name>.kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
 | `boards.<name>.late_release` | [LateRelease](#laterelease) | What it does with a Release whose tag it already announced: edits the tag's post to it, or posts it anew where the destination cannot edit (`edit`); posts it anew (`post`); or leaves the tag's post (`skip`). |
@@ -402,6 +413,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `boards.<name>.separately` | boolean | Whether each recipient is sent a message of its own, naming it alone; one message goes to them all where unset. |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
@@ -437,12 +449,13 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `boards.<name>.every` | [Duration](#duration) | How long each window lasts within a day, from "1m" to "1d": "1d" where absent. |
 | `boards.<name>.group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `boards.<name>.group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `boards.<name>.group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `boards.<name>.group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `boards.<name>.group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `boards.<name>.group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `boards.<name>.group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `boards.<name>.group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `boards.<name>.kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
 | `boards.<name>.language` | string | The language each Note is written in, as an ISO 639 code. |
@@ -466,6 +479,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -498,12 +512,13 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `boards.<name>.every` | [Duration](#duration) | How long each window lasts within a day, from "1m" to "1d": "1d" where absent. |
 | `boards.<name>.group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `boards.<name>.group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `boards.<name>.group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `boards.<name>.group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `boards.<name>.group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `boards.<name>.group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `boards.<name>.group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `boards.<name>.group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `boards.<name>.kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
 | `boards.<name>.late_release` | [LateRelease](#laterelease) | What it does with a Release whose tag it already announced: edits the tag's post to it, or posts it anew where the destination cannot edit (`edit`); posts it anew (`post`); or leaves the tag's post (`skip`). |
@@ -526,6 +541,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -557,12 +573,13 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `boards.<name>.every` | [Duration](#duration) | How long each window lasts within a day, from "1m" to "1d": "1d" where absent. |
 | `boards.<name>.group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `boards.<name>.group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `boards.<name>.group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `boards.<name>.group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `boards.<name>.group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `boards.<name>.group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `boards.<name>.group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `boards.<name>.group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `boards.<name>.group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `boards.<name>.kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
 | `boards.<name>.late_release` | [LateRelease](#laterelease) | What it does with a Release whose tag it already announced: edits the tag's post to it, or posts it anew where the destination cannot edit (`edit`); posts it anew (`post`); or leaves the tag's post (`skip`). |
@@ -585,6 +602,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -639,6 +657,37 @@ Discord, by bot token or webhook.
 | `destinations.<name>.interactions.wording.<name>` | string |  |
 | `destinations.<name>.kind` | string |  |
 | `destinations.<name>.pin_lookups` | [PinLookups](#pinlookups) | How many pins it looks up, one request each, as it finds a route's earlier pins in a forum, from 1 to 100; 25 where unset. |
+
+### `destinations.<name>.quiet` of kind `discord`: One window
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | table | One window. |
+| `destinations.<name>.quiet.between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet.days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+### `destinations.<name>.quiet` of kind `discord`: Several windows
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | array of tables | Several windows. |
+| `destinations.<name>.quiet[].between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet[].days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.read_back` | [ReadBack](#readback) | How many pages of its own posts it reads back for their markers, from 1 to 20; 5 where unset. |
 | `destinations.<name>.symbols` | table | The characters its posts write where its markup has none: a task done and to do, a rule and a text list's bullet. |
 | `destinations.<name>.symbols.bullet` | [OneCharacter](#onecharacter) | A list's bullet where a list is written as text: `•` in Slack and `-` in plain text where unset. |
@@ -661,6 +710,37 @@ An account on a server speaking the Mastodon client API.
 |---------|------|--------------|
 | `destinations.<name>` | table | An account on a server speaking the Mastodon client API. |
 | `destinations.<name>.kind` | string |  |
+
+### `destinations.<name>.quiet` of kind `mastodon`: One window
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | table | One window. |
+| `destinations.<name>.quiet.between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet.days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+### `destinations.<name>.quiet` of kind `mastodon`: Several windows
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | array of tables | Several windows. |
+| `destinations.<name>.quiet[].between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet[].days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.read_back` | [ReadBack](#readback) | How many pages of its own posts it reads back for their markers, from 1 to 20; 5 where unset. |
 | `destinations.<name>.server` | string | The server's base URL, such as `https://mastodon.social`. |
 | `destinations.<name>.symbols` | table | The characters its posts write where its markup has none: a task done and to do, a rule and a text list's bullet. |
@@ -701,6 +781,37 @@ A bot account on a Matrix homeserver.
 | `destinations.<name>.interactions.wording.<name>` | string |  |
 | `destinations.<name>.kind` | string |  |
 | `destinations.<name>.pin_lookups` | [PinLookups](#pinlookups) | How many of the room's pins it looks up, one request each, as it finds a route's earlier pins, from 1 to 100; 25 where unset. |
+
+### `destinations.<name>.quiet` of kind `matrix`: One window
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | table | One window. |
+| `destinations.<name>.quiet.between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet.days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+### `destinations.<name>.quiet` of kind `matrix`: Several windows
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | array of tables | Several windows. |
+| `destinations.<name>.quiet[].between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet[].days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.read_back` | [ReadBack](#readback) | How many pages of its own posts it reads back for their markers, from 1 to 20; 5 where unset. |
 | `destinations.<name>.symbols` | table | The characters its posts write where its markup has none: a task done and to do, a rule and a text list's bullet. |
 | `destinations.<name>.symbols.bullet` | [OneCharacter](#onecharacter) | A list's bullet where a list is written as text: `•` in Slack and `-` in plain text where unset. |
@@ -741,6 +852,37 @@ Slack, by bot token or webhook.
 | `destinations.<name>.kind` | string |  |
 | `destinations.<name>.org_shared` | [OrgShared](#orgshared) | How a private channel an Enterprise Grid organization shares with its other workspaces counts before an advisories section is sent there: as public, since members of every workspace of the organization may be in it (`public`, where unset), or as private (`private`), where the operator accepts that whole organization as its audience. |
 | `destinations.<name>.pin_lookups` | [PinLookups](#pinlookups) | How many of its own pins it looks up, one request each, as it finds a route's earlier pins, from 1 to 100; 25 where unset. |
+
+### `destinations.<name>.quiet` of kind `slack`: One window
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | table | One window. |
+| `destinations.<name>.quiet.between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet.days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+### `destinations.<name>.quiet` of kind `slack`: Several windows
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | array of tables | Several windows. |
+| `destinations.<name>.quiet[].between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet[].days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.read_back` | [ReadBack](#readback) | How many pages of its own posts it reads back for their markers, from 1 to 20; 5 where unset. |
 | `destinations.<name>.symbols` | table | The characters its posts write where its markup has none: a task done and to do, a rule and a text list's bullet. |
 | `destinations.<name>.symbols.bullet` | [OneCharacter](#onecharacter) | A list's bullet where a list is written as text: `•` in Slack and `-` in plain text where unset. |
@@ -778,6 +920,37 @@ Microsoft Teams, by Workflows webhook or as a bot.
 | `destinations.<name>.kind` | string |  |
 | `destinations.<name>.login` | string | The base URL of the sign-in service the bot asks for its token, in place of its cloud's, such as `https://login.microsoftonline.com`. |
 | `destinations.<name>.openid` | string | The address of the Bot Framework's metadata document, in place of its cloud's, such as `https://login.botframework.com/v1/.well-known/openidconfiguration`: it names the keys that sign each token vouching for an activity Teams posts to the bot. |
+
+### `destinations.<name>.quiet` of kind `teams`: One window
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | table | One window. |
+| `destinations.<name>.quiet.between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet.days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+### `destinations.<name>.quiet` of kind `teams`: Several windows
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | array of tables | Several windows. |
+| `destinations.<name>.quiet[].between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet[].days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.scope` | string | The resource the bot's token is for, in place of its cloud's, such as `https://api.botframework.com`. |
 | `destinations.<name>.service` | string | The service URL the bot posts through, in place of its cloud's, such as `https://smba.trafficmanager.net/teams/`. An activity Teams posts to the bot is taken only where the service URL it names is on this URL's origin. |
 | `destinations.<name>.symbols` | table | The characters its posts write where its markup has none: a task done and to do, a rule and a text list's bullet. |
@@ -826,6 +999,37 @@ Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microso
 | `destinations.<name>.port` | integer | The SMTP server's port: 465 where `tls` is `implicit`, 587 where it is `starttls`, and 25 where it is `none`, where unset. |
 | `destinations.<name>.private_key` | table | The secret holding the service account's private key, the PEM its key file's `private_key` holds. |
 | `destinations.<name>.private_key.secret` | string | The secret's name. |
+
+### `destinations.<name>.quiet` of kind `email`: One window
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | table | One window. |
+| `destinations.<name>.quiet.between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet.days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+### `destinations.<name>.quiet` of kind `email`: Several windows
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | array of tables | Several windows. |
+| `destinations.<name>.quiet[].between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet[].days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.refresh_token` | table | The secret holding a refresh token the sending Google user granted the client: with the `gmail.send` scope on Gmail, with `https://mail.google.com/` by SMTP. |
 | `destinations.<name>.refresh_token.secret` | string | The secret's name. |
 | `destinations.<name>.region` | string | The region it sends from: on Amazon SES an AWS region, such as `eu-west-1` or `us-gov-west-1`; on Mailgun `us`, `eu` or `au`, the region its domain was made in. |
@@ -878,6 +1082,37 @@ herald's own ActivityPub actors, on its domain.
 | `destinations.<name>.lists[].sha256` | string | The SHA-256 of the file's text, in hex: a list that changes is not read until its new digest is pinned. |
 | `destinations.<name>.mode` | [Mode](#mode) | Whom its actors federate with: `open`, everyone `block` does not name, or `allowlist`, only those `allow` names; `[federation]`'s where unset. |
 | `destinations.<name>.outbox_page` | integer | How many Notes one page of each actor's outbox holds, from 1 to 80; 20 where unset. |
+
+### `destinations.<name>.quiet` of kind `activitypub`: One window
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | table | One window. |
+| `destinations.<name>.quiet.between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet.days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+### `destinations.<name>.quiet` of kind `activitypub`: Several windows
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | array of tables | Several windows. |
+| `destinations.<name>.quiet[].between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet[].days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.symbols` | table | The characters its posts write where its markup has none: a task done and to do, a rule and a text list's bullet. |
 | `destinations.<name>.symbols.bullet` | [OneCharacter](#onecharacter) | A list's bullet where a list is written as text: `•` in Slack and `-` in plain text where unset. |
 | `destinations.<name>.symbols.done` | [OneCharacter](#onecharacter) | A task done; `☑` where unset. |
@@ -899,6 +1134,34 @@ A feed of herald's own, served on the [federation] domain: each event as an enve
 | `destinations.<name>.kind` | string |  |
 | `destinations.<name>.page` | integer | The most envelopes a page lists: 20 where unset, and at most 80. |
 
+### `destinations.<name>.quiet` of kind `herald`: One window
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | table | One window. |
+| `destinations.<name>.quiet.between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet.days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+### `destinations.<name>.quiet` of kind `herald`: Several windows
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | array of tables | Several windows. |
+| `destinations.<name>.quiet[].between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet[].days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
 ### `destinations.<name>` of kind `herald-push`
 
 A peer's herald source each event is pushed to: an envelope proved by the instance's newest key, in a request signed by it.
@@ -915,6 +1178,37 @@ A peer's herald source each event is pushed to: an envelope proved by the instan
 | `destinations.<name>.inbox` | string | The peer's herald source taking the pushes, whose inbox is `/herald/v1/inbox/<inbox>` under the peer's URL. |
 | `destinations.<name>.kind` | string |  |
 | `destinations.<name>.peer` | string | The peer of `[peers]` each event is pushed to. |
+
+### `destinations.<name>.quiet` of kind `herald-push`: One window
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | table | One window. |
+| `destinations.<name>.quiet.between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet.days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+### `destinations.<name>.quiet` of kind `herald-push`: Several windows
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet` | array of tables | Several windows. |
+| `destinations.<name>.quiet[].between` | array of string | When it begins and ends, each "HH:MM"; it may cross midnight, and its ends differ. |
+| `destinations.<name>.quiet[].days` | array of [Day](#day) | The days it begins on, every day where empty. |
+| `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
+| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
+| `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.waits` | table | How long it waits before pushing again where the peer's inbox answers that it is unwell or limited and names no wait. |
 | `destinations.<name>.waits.limited` | [Duration](#duration) | After the platform answers that herald sends too often; the platform's own window where unset: "5m" on Mastodon, "5s" elsewhere. |
 | `destinations.<name>.waits.outage` | [Duration](#duration) | After the platform answers that it is unwell; "5s" where unset. |
@@ -1292,12 +1586,13 @@ Which events go where, rendered how.
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `routes[].forum` | boolean | Whether the channel is a forum, where each announcement is a post of its own. |
 | `routes[].group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `routes[].group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `routes[].group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `routes[].group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `routes[].group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `routes[].group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `routes[].group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `routes[].group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `routes[].id` | string | The route's stable id, part of every announcement's key. |
 | `routes[].kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
@@ -1322,6 +1617,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].subscribe` | table | The opt-in role members subscribe to, where the route offers one. |
@@ -1353,12 +1649,13 @@ Which events go where, rendered how.
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `routes[].group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `routes[].group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `routes[].group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `routes[].group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `routes[].group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `routes[].group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `routes[].group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `routes[].group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `routes[].id` | string | The route's stable id, part of every announcement's key. |
 | `routes[].kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
@@ -1386,6 +1683,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
@@ -1414,12 +1712,13 @@ Which events go where, rendered how.
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `routes[].group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `routes[].group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `routes[].group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `routes[].group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `routes[].group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `routes[].group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `routes[].group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `routes[].group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `routes[].id` | string | The route's stable id, part of every announcement's key. |
 | `routes[].kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
@@ -1444,6 +1743,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `routes[].room` | string | The room's id, such as `!abcdefg:matrix.org`, which the bot has joined. |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
@@ -1472,12 +1772,13 @@ Which events go where, rendered how.
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `routes[].group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `routes[].group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `routes[].group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `routes[].group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `routes[].group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `routes[].group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `routes[].group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `routes[].group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `routes[].id` | string | The route's stable id, part of every announcement's key. |
 | `routes[].kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
@@ -1502,6 +1803,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].subscribe` | table | How the route offers subscribing, where it mentions its subscribers. |
@@ -1531,12 +1833,13 @@ Which events go where, rendered how.
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `routes[].group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `routes[].group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `routes[].group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `routes[].group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `routes[].group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `routes[].group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `routes[].group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `routes[].group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `routes[].id` | string | The route's stable id, part of every announcement's key. |
 | `routes[].kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
@@ -1561,6 +1864,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].subscribe` | table | How the bot's route offers subscribing, where it mentions its subscribers: each member subscribed is mentioned by their Microsoft Entra object id. |
@@ -1592,12 +1896,13 @@ Which events go where, rendered how.
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `routes[].group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `routes[].group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `routes[].group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `routes[].group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `routes[].group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `routes[].group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `routes[].group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `routes[].group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `routes[].id` | string | The route's stable id, part of every announcement's key. |
 | `routes[].kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
@@ -1622,6 +1927,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `routes[].separately` | boolean | Whether each recipient is sent a message of its own, naming it alone; one message goes to them all where unset. |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
@@ -1652,12 +1958,13 @@ Which events go where, rendered how.
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `routes[].group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `routes[].group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `routes[].group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `routes[].group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `routes[].group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `routes[].group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `routes[].group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `routes[].group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `routes[].id` | string | The route's stable id, part of every announcement's key. |
 | `routes[].kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
@@ -1683,6 +1990,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
@@ -1710,12 +2018,13 @@ Which events go where, rendered how.
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `routes[].group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `routes[].group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `routes[].group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `routes[].group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `routes[].group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `routes[].group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `routes[].group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `routes[].group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `routes[].id` | string | The route's stable id, part of every announcement's key. |
 | `routes[].kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
@@ -1740,6 +2049,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
@@ -1766,12 +2076,13 @@ Which events go where, rendered how.
 | `routes[].destination` | string | The destination it announces to. |
 | `routes[].edits` | [Edits](#edits) | Which changed announcements it edits the post of: none, or a Release whose name or notes the forge says were edited (`release`). |
 | `routes[].group` | table | How it gathers the events that share a key into one announcement; each event is announced alone where absent. |
+| `routes[].group.calm` | [Duration](#duration) | How long a group whose `until` is "calm" waits for another member before it is due: "2m" where absent, and no longer than its window. |
 | `routes[].group.key` | string | The template of the key events are grouped by, on one line; an event whose key renders empty, or longer than 256 bytes, is announced alone. |
 | `routes[].group.late` | [GroupLate](#grouplate) | What becomes of a member that comes after its group was announced: announced alone (`post`), edited into the group's post where the destination edits one and announced alone otherwise (`edit`), or left unannounced (`skip`). |
 | `routes[].group.lead` | array of string | The projects whose event leads a group, as globs ignoring case, the first that matches a member first; the first member leads where none does. |
 | `routes[].group.mode` | [GroupMode](#groupmode) | How the group is announced: held until it is due, then announced as one (`hold`), or the first member announced at once and its post edited as each other comes within the window (`edit`), where the destination edits a post. |
 | `routes[].group.most` | integer | How many members a group takes, each member more announced alone; 25 where absent, and at most 100. |
-| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), or as soon as the member that leads it comes (`lead`). |
+| `routes[].group.until` | [GroupUntil](#groupuntil) | When a held group is due: when its window passes (`window`), as soon as the member that leads it comes (`lead`), or once no member came for `calm` (`calm`), each never later than its window. |
 | `routes[].group.window` | [Duration](#duration) | How long a group gathers its members, from when herald sees the first; "30m" where absent, and at most "7d". |
 | `routes[].id` | string | The route's stable id, part of every announcement's key. |
 | `routes[].kinds` | array of [Kind](#kind) | The kinds of event it takes; every kind where absent. |
@@ -1796,6 +2107,7 @@ Which events go where, rendered how.
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; none on a route to a herald feed or push, which carries each event as an envelope. |
@@ -3431,6 +3743,14 @@ What a pull request did that is announced.
 
 What proves who pushes to a peer.
 
+### QuietDeliver
+
+How what a route held in its quiet hours is announced when they end.
+
+### QuietEdits
+
+Whether a route's quiet hours hold an edit of a post it made before.
+
 ### Rate
 
 How many in a length of time: a number, a slash and s, m, h or d, as "120/m".
@@ -3478,6 +3798,10 @@ What becomes of a pull request herald handed to the forge's queue once the perso
 ### Rotation
 
 Whether a peer's own signed statement may replace the keys pinned for it.
+
+### RouteQuietHours
+
+A route's quiet hours, in place of its destination's: one window, several, or `false` to keep none.
 
 ### RuleDequeued
 

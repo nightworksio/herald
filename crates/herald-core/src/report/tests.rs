@@ -253,3 +253,30 @@ fn a_report_s_event_is_the_same_whatever_advisories_its_view_found_on_every_surf
         }
     }
 }
+
+#[test]
+fn the_windows_from_a_day_on_are_each_named_day_s_earliest_first() {
+    let weekdays = ReportSchedule {
+        every: SignedDuration::from_hours(12),
+        days: vec![
+            jiff::civil::Weekday::Monday,
+            jiff::civil::Weekday::Wednesday,
+        ],
+        ..ReportSchedule::default()
+    };
+    let starts: Vec<String> = weekdays
+        .starts_from(date(2026, 11, 16), 3)
+        .into_iter()
+        .map(|start| start.to_string())
+        .collect();
+    assert_eq!(
+        starts,
+        [
+            "2026-11-16T09:00:00Z",
+            "2026-11-16T21:00:00Z",
+            "2026-11-18T09:00:00Z",
+            "2026-11-18T21:00:00Z"
+        ]
+    );
+    assert_eq!(weekdays.starts_from(date(2026, 11, 16), 0), Vec::new());
+}

@@ -15,7 +15,12 @@ const PAGE: &str = r#"{"id":1,"name":"php-mutation-gate","visibility":"public","
 const TAGGED: &str = r#"[{"name":"v1"}]"#;
 
 fn tagged(prefer: Option<herald_core::Prefer>) -> Config {
-    let mut config = config("");
+    tagging(config(""), prefer)
+}
+
+/// `config`, its source announcing tags as well as releases as `prefer`
+/// says.
+fn tagging(mut config: Config, prefer: Option<herald_core::Prefer>) -> Config {
     if let Some(source) = config.sources.values_mut().next()
         && let Some(mut forged) = source.of::<ForgeSource>().cloned()
     {
@@ -414,6 +419,26 @@ fn a_held_tag_of_a_member_still_listed_is_announced_as_its_and_one_of_a_member_t
         pollster::block_on(gone.inner.pending(&hold())).unwrap(),
         None
     );
+}
+
+#[test]
+fn a_held_tag_of_a_member_released_in_quiet_hours_is_held_for_them_as_the_member_s() {
+    let config = tagging(config("quiet = { between = [\"11:00\", \"13:00\"] }"), None);
+    let listed = held_of_member(None);
+    let answers = [
+        (RELEASES, 200, "[]"),
+        (TAGS, 200, "[]"),
+        (REPOSITORY, 200, PAGE),
+    ];
+    round(&config, &listed, &Script::answering(&answers), NOON);
+    let quieted = Hold::Quiet {
+        route: herald_core::RouteId::new("releases"),
+        identity: Identity::new("github.com/1/v1"),
+    };
+    let held = pollster::block_on(listed.inner.pending(&quieted))
+        .unwrap()
+        .unwrap();
+    assert_eq!(held.value.events[0].member.as_deref(), Some("9"));
 }
 
 #[test]

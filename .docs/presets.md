@@ -37,11 +37,13 @@ it. It declares `version = 1`, writes `routes`, `templates`, `views`,
 `reports` and `rules` only, names no secret, and writes only the keys that
 pick and shape what herald announces: a route's `id`, `sources`, `kinds`,
 `prereleases`, `versions`, `match`, `area_paths`, `template`, `templates`,
-`group`, `thread`, `pin`, `edits`, `withdraw`, `late_release` and
-`mentions` and the route options its destination kind lists for a local
+`group`, `quiet`, `thread`, `pin`, `edits`, `withdraw`, `late_release`
+and `mentions` and the route options its destination kind lists for a local
 preset, such as `channel` or `room` (not Discord's `viewers`, and none
 that says where a post goes on a route its adopting table states is
-`private`, `vouch_unchecked` or seen by `viewers`); a template's `title` and `body`; and of
+`private`, `vouch_unchecked` or seen by `viewers`, and quiet hours that take a
+kind out of `urgent`: they keep urgent each kind the destination's quiet
+hours do, or `alert` where it keeps none); a template's `title` and `body`; and of
 views, reports and rules what they read and when. Every other key is
 refused with why: which destination a route posts to, what herald trusts
 of its place, acting on the forge, a view's overviews and models and a

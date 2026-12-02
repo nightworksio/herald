@@ -11,7 +11,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::de::DeserializeOwned;
 
 use crate::load::{Loader, Value};
-use crate::schema::{routed, store, tagged};
+use crate::schema::{Destined, routed, store, tagged};
 
 /// Every kind of destination, source and store a herald reads its config
 /// with: the one list each host composes, which the loader parses through
@@ -326,7 +326,7 @@ where
 
     fn destination_schema(&self, generator: &mut SchemaGenerator) -> Schema {
         uninherited(
-            tagged::<K::Options>(generator, K::NAME, K::DESCRIPTION),
+            tagged::<Destined<K::Options>>(generator, K::NAME, K::DESCRIPTION),
             K::INHERITS,
         )
     }

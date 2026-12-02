@@ -20,7 +20,7 @@ pub(crate) struct Holding<'a> {
 }
 
 /// Why a held tag of an owner's member is let go unannounced.
-const UNLISTED: &str = "the owner's last membership record no longer holds the member";
+pub(crate) const UNLISTED: &str = "the owner's last membership record no longer holds the member";
 
 /// When `event`, found fresh by `source` holding as `holding` says, is
 /// announced, where it waits: a tag waits for its Release, held from now on
@@ -119,7 +119,8 @@ pub async fn held_or_announced<S: Store, C: Clock, G: Signer, H: Http>(
 /// Every held event whose window has passed announced, each to the routes
 /// that take it, as its source's under `run`, and its record dropped once
 /// every route has it; a tag of an owner's member the owner's last
-/// membership record no longer holds is let go unannounced. A store that
+/// membership record no longer holds is let go unannounced; and what each
+/// route held for quiet hours that ended announced (ADR-0096). A store that
 /// keeps no held events holds none to announce.
 ///
 /// # Errors
@@ -137,6 +138,7 @@ pub async fn announce_held<S: Store, C: Clock, G: Signer, H: Http>(
     let every = waiting.every_pending().await.map_err(stored)?;
     let now = ports.clock.now();
     let mut swept = Vec::new();
+    let mut quiet = Vec::new();
     for kept in every {
         let source = match &kept.value.hold {
             Hold::Tag { source, .. } => source.clone(),
@@ -153,6 +155,10 @@ pub async fn announce_held<S: Store, C: Clock, G: Signer, H: Http>(
                     crate::grouping::round(config, connected, ports, run, (&route, &key), kept)
                         .await,
                 );
+                continue;
+            }
+            Hold::Quiet { .. } => {
+                quiet.push(kept);
                 continue;
             }
         };
@@ -182,7 +188,50 @@ pub async fn announce_held<S: Store, C: Clock, G: Signer, H: Http>(
             });
         }
     }
+    swept.extend(
+        Box::pin(crate::quieting::released(
+            config, connected, ports, run, quiet,
+        ))
+        .await,
+    );
     Ok(swept)
+}
+
+/// `held` as the routes that take it read it now: from its owner's member
+/// as the member's last membership record names it, with the routes the
+/// member names, where it is one's; none where that record no longer holds
+/// the member.
+///
+/// # Errors
+///
+/// Where the member's record cannot be read.
+pub(crate) async fn as_now<S: Store, C, G, H>(
+    connected: &Connected<H>,
+    ports: &Ports<'_, S, C, G>,
+    held: &HeldEvent,
+) -> Result<Option<(Event, Option<Reach>, Option<String>)>, Stop> {
+    let source = &held.source;
+    let Some(id) = &held.member else {
+        return Ok(Some((held.event.clone(), None, None)));
+    };
+    match ports.store.cursors().member(source, id).await {
+        Err(error) => Err(stored(error)),
+        Ok(Some(kept)) if kept.value.left.is_none() => {
+            let repository = &kept.value.repository;
+            let (event, reach) = match expanded(connected, source) {
+                Some(expand) => (
+                    held.event.clone().from_origin(expand.origin(repository)),
+                    expand.reach(repository),
+                ),
+                None => (
+                    held.event.clone().seen_as(repository.visibility),
+                    Reach::default(),
+                ),
+            };
+            Ok(Some((event, Some(reach), Some(repository.path.clone()))))
+        }
+        Ok(_) => Ok(None),
+    }
 }
 
 /// `held` announced to the routes that take it, from its owner's member as
@@ -200,34 +249,18 @@ async fn announced<S: Store, C: Clock, G: Signer, H: Http>(
         member,
         outcome,
     };
-    let (path, event, reach) = match &held.member {
-        None => (None, held.event.clone(), None),
-        Some(id) => match ports.store.cursors().member(source, id).await {
-            Err(error) => return swept(None, Sweep::Stopped(stored(error))),
-            Ok(Some(kept)) if kept.value.left.is_none() => {
-                let repository = &kept.value.repository;
-                let (event, reach) = match expanded(connected, source) {
-                    Some(expand) => (
-                        held.event.clone().from_origin(expand.origin(repository)),
-                        expand.reach(repository),
-                    ),
-                    None => (
-                        held.event.clone().seen_as(repository.visibility),
-                        Reach::default(),
-                    ),
-                };
-                (Some(repository.path.clone()), event, Some(reach))
-            }
-            Ok(_) => {
-                return swept(
-                    None,
-                    Sweep::Released {
-                        announced: Vec::new(),
-                        withheld: Some(UNLISTED.to_owned()),
-                    },
-                );
-            }
-        },
+    let (event, reach, path) = match as_now(connected, ports, held).await {
+        Err(stop) => return swept(None, Sweep::Stopped(stop)),
+        Ok(Some(now)) => now,
+        Ok(None) => {
+            return swept(
+                None,
+                Sweep::Released {
+                    announced: Vec::new(),
+                    withheld: Some(UNLISTED.to_owned()),
+                },
+            );
+        }
     };
     let holder = format!("{run}/{}", source.as_str());
     let outcomes = announce_within(
@@ -237,10 +270,9 @@ async fn announced<S: Store, C: Clock, G: Signer, H: Http>(
         source,
         &event,
         Within {
-            routes: None,
             reach: reach.as_ref(),
-            view: None,
-            advised: &[],
+            member: held.member.as_deref(),
+            ..Within::default()
         },
         &holder,
     )

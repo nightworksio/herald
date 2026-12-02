@@ -612,12 +612,7 @@ impl Loader<'_> {
 
     /// The time `at`, at `path`, writes as "HH:MM".
     fn report_at(&mut self, at: &Spanned<String>, path: &str) -> Option<Time> {
-        let read = at
-            .get_ref()
-            .split_once(':')
-            .filter(|(hours, minutes)| hours.len() == 2 && minutes.len() == 2)
-            .and_then(|(hours, minutes)| Some((hours.parse().ok()?, minutes.parse().ok()?)))
-            .and_then(|(hours, minutes)| Time::new(hours, minutes, 0, 0).ok());
+        let read = super::quiet::clock(at.get_ref());
         if read.is_none() {
             self.error(
                 &at.span(),
@@ -657,11 +652,7 @@ impl Loader<'_> {
                     self.error(
                         &named.span(),
                         &format!("{path}.zone"),
-                        format!(
-                            "there is no time zone \"{}\"; name one as the IANA database does, such as zone = \"{}\", or \"UTC\"",
-                            named.get_ref(),
-                            ReportFile::ZONE
-                        ),
+                        super::quiet::unzoned(named.get_ref(), ReportFile::ZONE),
                     );
                 })
                 .ok()

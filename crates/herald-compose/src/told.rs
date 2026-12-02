@@ -369,6 +369,9 @@ fn reported_as(route: &str, outcome: &Outcome) -> String {
         Outcome::Gathered { key, due } => {
             format!("{route}: gathered into the group {key}, announced at {due}; nothing sent yet")
         }
+        Outcome::Quieted { told, .. } => {
+            format!("{route}: held for quiet hours until {told}; nothing sent yet")
+        }
         Outcome::Held { by, until } => {
             format!("{route}: run {by} holds it until {until}; nothing sent by this run")
         }

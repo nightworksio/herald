@@ -33,6 +33,10 @@ const MOST_WINDOWS: i32 = 24 * 60;
 /// The zone a report's times are read in where it names none.
 pub const UTC: &str = "UTC";
 
+/// Whether this build bundles the IANA time zone database (the `tzdb`
+/// feature), so a zone other than UTC can be read.
+pub const ZONES_BUNDLED: bool = cfg!(feature = "tzdb");
+
 /// What an event's identity begins with where it is a report.
 pub const REPORT_PREFIX: &str = "report";
 
@@ -76,6 +80,16 @@ impl ReportSchedule {
                     .rev()
                     .find(|start| *start <= now)
             })
+    }
+
+    /// The windows that begin on each of the `days` days from `from` on,
+    /// earliest first.
+    #[must_use]
+    pub fn starts_from(&self, from: Date, days: usize) -> Vec<Timestamp> {
+        std::iter::successors(Some(from), |date| date.tomorrow().ok())
+            .take(days)
+            .flat_map(|date| self.starts(date))
+            .collect()
     }
 
     /// The windows that begin on `date`, earliest first: none on a day it

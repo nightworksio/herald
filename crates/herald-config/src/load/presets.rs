@@ -86,6 +86,7 @@ const WRITABLE: [Writable; 5] = [
             "template",
             "templates",
             "group",
+            "quiet",
             "thread",
             "pin",
             "edits",

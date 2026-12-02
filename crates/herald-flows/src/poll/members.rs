@@ -208,10 +208,9 @@ async fn member<S: Store, C: Clock, G: Signer, H: Http>(
                 (
                     &source.name,
                     Within {
-                        routes: None,
                         reach: Some(&reach),
-                        view: None,
-                        advised: &[],
+                        member: Some(&repository.id),
+                        ..Within::default()
                     },
                     holding,
                 ),

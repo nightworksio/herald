@@ -19,6 +19,7 @@ fn grouping(lead: &[&str]) -> Grouping {
         lead: lead.iter().map(|glob| Glob::new(glob).unwrap()).collect(),
         mode: GroupMode::default(),
         until: GroupUntil::default(),
+        calm: crate::GROUP_CALM,
         late: GroupLate::default(),
         most: GROUP_MOST,
     }

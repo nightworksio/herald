@@ -19,7 +19,7 @@ use std::time::Duration;
 use clap::Parser as _;
 use herald_config::{Config, FILES_ALLOWED, Reach, Unread, Uses, Within, load_with};
 use herald_core::Printed;
-use herald_flows::{Chored, Remembered, Sweep};
+use herald_flows::{Announced, Chored, Outcome, Remembered, Sweep, Swept};
 use herald_native::random_secret;
 use herald_ports::{Scrubber, Secret};
 use herald_sources_forge::Forge;
@@ -728,9 +728,33 @@ async fn polling(
     if swept.is_empty() {
         out.info("The config names no source to poll.");
     }
+    let code = swept_as(&swept, printed, out);
+    Ok(code.max(pages::logged(&composed, out).await))
+}
+
+/// The code a round of `swept` ends a run with, each told as a poll tells
+/// it, its events named as `printed` says.
+fn swept_as(swept: &[Swept], printed: Printed, out: &mut Logged<'_>) -> u8 {
     let mut code = DONE;
-    for swept in &swept {
-        if let Sweep::Stopped(_)
+    for swept in swept {
+        if halted(&swept.outcome) {
+            code = STOPPED;
+        }
+        out.all(polled_as(swept, printed));
+    }
+    code
+}
+
+/// Whether `outcome` stopped: the sweep itself, the cursor of what it
+/// polled or reported, or a route it released or withdrew through.
+fn halted(outcome: &Sweep) -> bool {
+    let routed = |announced: &[Announced]| {
+        announced
+            .iter()
+            .any(|announced| matches!(announced.outcome, Outcome::Stopped { .. }))
+    };
+    match outcome {
+        Sweep::Stopped(_)
         | Sweep::Polled {
             cursor: Remembered::Kept | Remembered::Failed(_),
             ..
@@ -738,13 +762,11 @@ async fn polling(
         | Sweep::Reported {
             cursor: Remembered::Kept | Remembered::Failed(_),
             ..
-        } = swept.outcome
-        {
-            code = STOPPED;
-        }
-        out.all(polled_as(swept, printed));
+        } => true,
+        Sweep::Released { announced, .. } => announced.iter().any(|fresh| routed(&fresh.announced)),
+        Sweep::Withdrawn { announced, .. } => routed(announced),
+        _ => false,
     }
-    Ok(code.max(pages::logged(&composed, out).await))
 }
 
 async fn housekeeping(

@@ -175,6 +175,7 @@ fn routed(announced: &Announced) -> Routed {
         ),
         Outcome::Gathered { due, .. } => (Routing::Gathered { due: *due }, 0),
         Outcome::Held { until, .. } => (Routing::Held { until: *until }, 0),
+        Outcome::Quieted { until, .. } => (Routing::Quieted { until: *until }, 0),
         Outcome::Sealed { stopped } => (Routing::Sealed { stopped: *stopped }, 0),
         Outcome::Stopped { landed, reason, .. } => (
             Routing::Stopped {

@@ -36,6 +36,14 @@ pub enum Hold {
         /// The key they share.
         key: String,
     },
+    /// An event a route holds in its quiet hours, announced when they end
+    /// with every other it holds until then (ADR-0096).
+    Quiet {
+        /// The route.
+        route: RouteId,
+        /// The event's identity.
+        identity: Identity,
+    },
 }
 
 impl Hold {
@@ -52,6 +60,9 @@ impl Hold {
                 identity.as_str()
             )),
             Self::Group { route, key } => digest(&format!("group\n{}\n{key}", route.as_str())),
+            Self::Quiet { route, identity } => {
+                digest(&format!("quiet\n{}\n{}", route.as_str(), identity.as_str()))
+            }
         }
     }
 }
@@ -159,6 +170,18 @@ mod tests {
         assert_ne!(withdrawn("train").digest(), withdrawn("other").digest());
         assert_ne!(withdrawn("train").digest(), one.digest());
         assert_ne!(withdrawn("train").digest(), tag("train", "v1").digest());
+        let quiet = |route: &str| Hold::Quiet {
+            route: RouteId::new(route),
+            identity: Identity::new("v1"),
+        };
+        assert_eq!(quiet("train").digest(), quiet("train").digest());
+        assert_ne!(quiet("train").digest(), quiet("other").digest());
+        assert_ne!(quiet("train").digest(), withdrawn("train").digest());
+        assert_ne!(quiet("train").digest(), one.digest());
+        assert_eq!(
+            serde_json::to_value(quiet("train")).unwrap(),
+            serde_json::json!({"hold": "quiet", "route": "train", "identity": "v1"})
+        );
         assert_eq!(
             serde_json::to_value(&one).unwrap(),
             serde_json::json!({"hold": "group", "route": "train", "key": "v1"})

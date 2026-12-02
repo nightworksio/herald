@@ -291,6 +291,7 @@ fn every_name_status_matches_is_the_name_the_record_writes() {
         Routing::Skipped { why: String::new() },
         Routing::Gathered { due: at() },
         Routing::Held { until: at() },
+        Routing::Quieted { until: at() },
         Routing::Sealed { stopped: false },
         Routing::Stopped {
             reason: Halted::Proof,

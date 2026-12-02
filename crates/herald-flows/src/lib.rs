@@ -49,6 +49,7 @@ mod pressing;
 mod preview;
 mod published;
 mod publishing;
+mod quieting;
 mod readying;
 mod recall;
 mod recorded;
@@ -100,7 +101,9 @@ pub use merging::{
     merge_served, served,
 };
 pub use orphans::{Orphaned, orphans, orphans_cleared};
-pub use poll::{Fresh, Remembered, Sweep, Swept, announce_held, held_or_announced, poll};
+pub use poll::{
+    Fresh, Remembered, Sweep, Swept, announce_held, held_or_announced, next_due, poll, release_due,
+};
 pub use prepare::{
     Asking, Connected, PrepareError, Prepared, PreparedPages, UnreadSecret, prepare,
 };

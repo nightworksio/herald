@@ -90,6 +90,8 @@ mod pulls;
 #[cfg(test)]
 mod pushing;
 #[cfg(test)]
+mod quiet;
+#[cfg(test)]
 mod readiness;
 #[cfg(test)]
 mod recalled;

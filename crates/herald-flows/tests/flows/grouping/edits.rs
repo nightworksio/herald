@@ -59,6 +59,29 @@ fn a_group_that_edits_posts_its_first_member_at_once_and_edits_in_each_other_wit
 }
 
 #[test]
+fn an_edit_of_a_member_of_a_group_that_edits_until_calm_does_not_put_its_end_off() {
+    let (config, store) = (
+        grouped(", mode = \"edit\", until = \"calm\"", "edits = \"release\""),
+        healthy(),
+    );
+    let script = Script::answering(&[POSTED, EDITED, SECOND]);
+    assert_eq!(
+        sent(&config, (&store, NOON), &script, &release("cli", 2)),
+        posted()
+    );
+    let fixed = member("cli", 2, Signal::Release, "fixed").marked_edited();
+    assert_eq!(
+        unrevised(sent(&config, (&store, at(1)), &script, &fixed)),
+        edited()
+    );
+    assert_eq!(
+        sent(&config, (&store, at(2)), &script, &release("web", 3)),
+        posted()
+    );
+    assert!(body(&script, 2).contains("web alone"));
+}
+
+#[test]
 fn a_member_after_its_group_was_announced_is_posted_alone_skipped_or_edited_in_as_its_route_says() {
     let (config, store, script) = announced("", "", &[POSTED, SECOND]);
     assert_eq!(

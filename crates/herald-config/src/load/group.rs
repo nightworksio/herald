@@ -1,7 +1,10 @@
 //! A route's `group`: the key its events are gathered by, how long, led by
 //! which projects, and how the group is announced.
 
-use herald_core::{GROUP_MOST, GROUP_MOST_ALLOWED, GROUP_WINDOW, Glob, Grouping, LONGEST_HOLD};
+use herald_core::{
+    GROUP_CALM, GROUP_MOST, GROUP_MOST_ALLOWED, GROUP_WINDOW, Glob, GroupUntil, Grouping,
+    LONGEST_HOLD,
+};
 use herald_kinds::Placed;
 use toml::Spanned;
 
@@ -45,6 +48,28 @@ impl Loader<'_> {
             }
             window.get_ref().0
         });
+        let calm = match (&file.calm, file.until) {
+            (None, _) => GROUP_CALM,
+            (Some(calm), GroupUntil::Calm) if calm.get_ref().0 <= window => calm.get_ref().0,
+            (Some(calm), GroupUntil::Calm) => {
+                self.error(
+                    &calm.span(),
+                    &format!("{at}.calm"),
+                    "a group is due once its window passes, so a calm longer than the window never ends it; give a calm within the window",
+                );
+                clean = false;
+                GROUP_CALM
+            }
+            (Some(calm), _) => {
+                self.error(
+                    &calm.span(),
+                    &format!("{at}.calm"),
+                    "calm is read only where until = \"calm\"; give until = \"calm\", or remove calm",
+                );
+                clean = false;
+                GROUP_CALM
+            }
+        };
         let most = file.most.map_or(GROUP_MOST, |most| {
             if !(1..=GROUP_MOST_ALLOWED).contains(most.get_ref()) {
                 self.error(
@@ -78,6 +103,7 @@ impl Loader<'_> {
                     lead,
                     mode: file.mode,
                     until: file.until,
+                    calm,
                     late: file.late,
                     most,
                 },
