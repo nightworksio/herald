@@ -107,6 +107,31 @@ fn branches_and_discussions_have_no_equivalent_and_workflows_filtered_by_no_acto
 }
 
 #[test]
+fn braces_and_spaces_inside_quotes_stay_in_their_word() {
+    let imported = pasted(&[
+        "/github subscribe o/r +label:\"a{b\" workflows:{name:\"c} d\"}",
+        "/github unsubscribe o/r commits releases deployments",
+    ])
+    .unwrap();
+    assert_eq!(imported.feeds[0].wants.labels, ["a{b"]);
+    assert_eq!(imported.feeds[0].wants.runs.workflows, ["c} d"]);
+}
+
+#[test]
+fn a_label_narrows_pull_requests_alone_where_issues_are_unsubscribed() {
+    let imported = pasted(&[
+        "/github subscribe o/r pulls +label:\"bug\"",
+        "/github unsubscribe o/r issues commits releases deployments",
+    ])
+    .unwrap();
+    assert_eq!(
+        told(&imported).last().unwrap(),
+        "/github subscribe o/r: +label:\"bug\": mapped"
+    );
+    assert_eq!(imported.feeds[0].wants.labels, ["bug"]);
+}
+
+#[test]
 fn a_label_is_dropped_by_its_unsubscribe_and_workflows_unfiltered_take_runs_of_pull_requests() {
     let imported = pasted(&[
         "/github subscribe o/r workflows +label:\"bug\"",
@@ -137,6 +162,10 @@ fn a_label_is_dropped_by_its_unsubscribe_and_workflows_unfiltered_take_runs_of_p
 
 #[test]
 fn a_command_that_cannot_be_read_refuses_the_whole_paste() {
+    assert_eq!(
+        pasted(&["/github subscribe o/r", "/gitlab subscribe o/r"]).unwrap_err(),
+        "\"/gitlab subscribe o/r\" is not read: it is not /github subscribe or unsubscribe with a repository; nothing was written"
+    );
     for (line, why) in [
         (
             "/github list",
@@ -186,6 +215,7 @@ fn a_listing_is_read_as_far_as_it_can_be_and_each_line_it_cannot_is_told() {
         "Subscribed to the following repositories:",
         "o/r: issues, pulls, workflows",
         "  releases label:\"bug\"",
+        "  deployments",
         "https://github.com/o/x (commits)",
         "a line of nothing",
     ])
@@ -198,6 +228,7 @@ fn a_listing_is_read_as_far_as_it_can_be_and_each_line_it_cannot_is_told() {
             "/github subscribe o/r: issues: mapped",
             "/github subscribe o/r: pulls: mapped",
             "/github subscribe o/r: releases: mapped",
+            "/github subscribe o/r: deployments: no equivalent: herald announces no deployments",
             format!("/github subscribe o/r: workflows: mapped partly: {WORKFLOW_DEFAULT}").as_str(),
             "/github subscribe o/r: +label:\"bug\": mapped",
             "/github subscribe o/x: commits: no equivalent: herald announces no commits",

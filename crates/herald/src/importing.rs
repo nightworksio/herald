@@ -484,6 +484,15 @@ async fn flowed(flowing: &Flowing, asking: &mut Asking<'_>) -> Result<Read, Stri
     })
 }
 
+/// Whether `need` is a webhook's URL that `held` holds for its place, so
+/// `--store-secrets` stores it.
+fn storable(need: &Needed, held: &[Held]) -> bool {
+    need.webhook
+        && held
+            .iter()
+            .any(|held| held.key == need.place && !matches!(held.holding, Holding::Unstorable(_)))
+}
+
 /// The name of the file at `path`.
 fn file_name(path: &Path) -> String {
     path.file_name()
@@ -537,13 +546,7 @@ async fn finish(
     crate::loaded(path, &text, vars).map_err(|why| format!("{why}\nNothing was written."))?;
     asking.say("");
     let _ = write!(asking.out, "{text}");
-    let storable = |need: &Needed| {
-        storing.is_some()
-            && need.webhook
-            && held.iter().any(|held| {
-                held.key == need.place && !matches!(held.holding, Holding::Unstorable(_))
-            })
-    };
+    let storable = |need: &Needed| storable(need, &held);
     if writing.print {
         if let Some(storing) = &storing {
             let kept = match storing.forge {

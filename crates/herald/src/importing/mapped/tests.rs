@@ -344,3 +344,25 @@ fn a_teams_bot_without_an_app_id_and_tables_written_otherwise_are_left_to_the_op
         Err("presets is not written as a table; edit it by hand".to_owned())
     );
 }
+
+#[test]
+fn labels_on_pull_requests_alone_narrow_no_issues() {
+    let (written, _) = written_into(
+        "",
+        vec![feed(
+            "hook 1 of o/r",
+            target("o/r"),
+            webhook(Chat::Discord, "HERALD_DISCORD_WEBHOOK"),
+            Wants {
+                labels: vec!["bug".to_owned()],
+                ..wants(&[Signal::PullRequest])
+            },
+        )],
+        Bots::default(),
+    );
+    assert!(
+        written.contains("signals = [\"pull-request\"]\npulls = { labels = [\"bug\"] }\n"),
+        "{written}"
+    );
+    assert!(!written.contains("issues ="), "{written}");
+}

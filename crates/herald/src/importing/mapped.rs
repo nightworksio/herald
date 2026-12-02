@@ -378,12 +378,10 @@ impl Naming {
 
     /// `stem`, or `stem-2`, `stem-3` and on, the first not taken, taken.
     fn free(&mut self, stem: &str) -> String {
-        let name = std::iter::once(stem.to_owned())
+        std::iter::once(stem.to_owned())
             .chain((2..=usize::MAX).map(|n| format!("{stem}-{n}")))
-            .find(|name| !self.taken.contains(name))
-            .unwrap_or_default();
-        self.taken.insert(name.clone());
-        name
+            .find(|name| self.taken.insert(name.clone()))
+            .unwrap_or_default()
     }
 }
 

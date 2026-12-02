@@ -231,29 +231,6 @@ fn a_listing_that_fails_says_why_and_names_what_the_forge_documents() {
             crate::importing::permits::reading(Forge::GitHub)
         )
     );
-    for (forge, base, url, scope) in [
-        (
-            Forge::GitLab,
-            GITLAB,
-            format!("{GITLAB}/projects/g%2Fp/hooks?per_page=50&page=1"),
-            Scope::Repository("g/p"),
-        ),
-        (
-            Forge::Forgejo,
-            FORGEJO,
-            format!("{FORGEJO}/repos/o/r/hooks?limit=50&page=1"),
-            Scope::Repository("o/r"),
-        ),
-    ] {
-        let refused = Fake::answering(&[(&format!("GET {url}"), 401, json!({}))]);
-        assert_eq!(
-            read_at(&refused, (forge, base), scope, false).unwrap_err(),
-            format!(
-                "the hooks were refused with 401: {}",
-                crate::importing::permits::reading(forge)
-            )
-        );
-    }
     let unreadable = Fake::answering(&[(&format!("GET {url}"), 200, json!({"not": "a list"}))]);
     assert!(
         read_at(
@@ -386,6 +363,7 @@ fn gitlab_hooks_and_integrations_are_read_flag_by_flag() {
     assert!(imported.feeds[0].wants.confidential);
     assert_eq!(imported.feeds[0].wants.runs.from, Vec::<String>::new());
     assert_eq!(imported.feeds[2].place.chat, Chat::Teams);
+    assert!(!imported.feeds[2].wants.confidential);
     let holdings: Vec<String> = held
         .iter()
         .map(|held| match &held.holding {
@@ -451,6 +429,19 @@ fn forgejo_hooks_are_read_by_type_and_each_ended_run_told() {
         ]
     );
     assert!(told.contains(&"hook 1 of o/r: something_new: not read".to_owned()));
+    for line in [
+        format!("hook 1 of o/r: push: mapped partly: {TAG_PART}"),
+        "hook 1 of o/r: delete: no equivalent: herald announces no deleted branch or tag"
+            .to_owned(),
+        format!("hook 1 of o/r: issue_comment: no equivalent: {COMMENTS}"),
+        "hook 1 of o/r: issues: mapped".to_owned(),
+        "hook 1 of o/r: pull_request: mapped".to_owned(),
+        "hook 1 of o/r: package: mapped".to_owned(),
+        "hook 1 of o/r: fork: no equivalent: herald announces no forks".to_owned(),
+        format!("hook 1 of o/r: pull_request_review_approved: no equivalent: {REVIEWS}"),
+    ] {
+        assert!(told.contains(&line), "{line} in {told:?}");
+    }
     assert!(told.contains(&"hook 1 of o/r: repository: no equivalent: herald announces no repository's creation or deletion".to_owned()));
     assert!(told.contains(&"hook 3 of o/r: matrix: not read".to_owned()));
     assert!(told.contains(&"hook 4 of o/r: matrix: no equivalent: it is not active".to_owned()));
@@ -461,6 +452,15 @@ fn forgejo_hooks_are_read_by_type_and_each_ended_run_told() {
         imported.feeds[0].wants.runs.conclusions,
         ["failure", "success", "cancelled", "skipped"]
     );
+    assert_eq!(imported.feeds[1].wants.runs.from, Vec::<String>::new());
+    let (_, unheld) = read_at(
+        &fake,
+        (Forge::Forgejo, FORGEJO),
+        Scope::Repository("o/r"),
+        false,
+    )
+    .unwrap();
+    assert!(unheld.is_empty());
     assert_eq!(
         imported.feeds[1].place.chat,
         Chat::Matrix("https://matrix.example".to_owned())
@@ -496,4 +496,47 @@ fn a_forgejo_organization_s_hook_is_held_as_unstorable() {
     assert!(
         matches!(held.as_slice(), [Held { holding: Holding::Unstorable(why), .. }] if why == "an organization's hook is stored into no repository's secrets")
     );
+}
+
+#[test]
+fn each_forge_s_refusal_names_what_it_documents_its_hooks_need() {
+    for (forge, documented) in [
+        (
+            Forge::GitHub,
+            "GitHub documents the Webhooks permission (read)",
+        ),
+        (
+            Forge::GitLab,
+            "GitLab documents the Maintainer or Owner role",
+        ),
+        (
+            Forge::Forgejo,
+            "Forgejo's documentation names no role or scope for hooks",
+        ),
+    ] {
+        assert!(crate::importing::permits::reading(forge).starts_with(documented));
+    }
+    for (forge, base, url, scope) in [
+        (
+            Forge::GitLab,
+            GITLAB,
+            format!("{GITLAB}/projects/g%2Fp/hooks?per_page=50&page=1"),
+            Scope::Repository("g/p"),
+        ),
+        (
+            Forge::Forgejo,
+            FORGEJO,
+            format!("{FORGEJO}/repos/o/r/hooks?limit=50&page=1"),
+            Scope::Repository("o/r"),
+        ),
+    ] {
+        let refused = Fake::answering(&[(&format!("GET {url}"), 401, json!({}))]);
+        assert_eq!(
+            read_at(&refused, (forge, base), scope, false).unwrap_err(),
+            format!(
+                "the hooks were refused with 401: {}",
+                crate::importing::permits::reading(forge)
+            )
+        );
+    }
 }

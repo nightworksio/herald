@@ -465,6 +465,29 @@ fn each_flag_that_does_not_fit_is_refused_before_anything_is_read() {
             "--app-secret, --write-token-secret and --replace hold for --store-secrets; give it, or leave them out",
         ),
         (
+            vec![
+                "--forge",
+                "github",
+                "--repo",
+                "o/r",
+                "--app-secret",
+                "ID",
+                "KEY",
+            ],
+            "--app-secret, --write-token-secret and --replace hold for --store-secrets; give it, or leave them out",
+        ),
+        (
+            vec![
+                "--forge",
+                "gitlab",
+                "--repo",
+                "g/p",
+                "--write-token-secret",
+                "WRITE",
+            ],
+            "--app-secret, --write-token-secret and --replace hold for --store-secrets; give it, or leave them out",
+        ),
+        (
             vec!["--forge", "forgejo", "--org", "o", "--store-secrets"],
             "--store-secrets writes into one repository's secrets; give --repo",
         ),
@@ -506,25 +529,41 @@ fn each_flag_that_does_not_fit_is_refused_before_anything_is_read() {
             "--write-token-secret names a variable the environment does not set",
         ),
     ] {
-        let directory = tempfile::tempdir().unwrap();
-        let fake = Fake::default();
-        let all = [&base[..], &args].concat();
-        let ran = import(
-            (directory.path(), "herald.toml"),
-            &fake,
-            (&all, &app_vars()),
-            "",
-        );
-        let refused = ran.result.unwrap_err();
+        let refused = refused_unread(&[&base[..], &args].concat());
         assert!(refused.starts_with(why), "{refused}");
-        assert_eq!(fake.seen(), Vec::<String>::new());
     }
+}
+
+/// What an import with `args` is refused with, no request made.
+fn refused_unread(args: &[&str]) -> String {
+    let directory = tempfile::tempdir().unwrap();
+    let fake = Fake::default();
+    let ran = import(
+        (directory.path(), "herald.toml"),
+        &fake,
+        (args, &app_vars()),
+        "",
+    );
+    assert_eq!(fake.seen(), Vec::<String>::new());
+    ran.result.unwrap_err()
+}
+
+#[test]
+fn a_read_token_the_environment_does_not_set_is_refused() {
     let directory = tempfile::tempdir().unwrap();
     let ran = import(
         (directory.path(), "herald.toml"),
         &Fake::default(),
         (
-            &[&base[..], &["--forge", "forgejo", "--repo", "o/r"]].concat(),
+            &[
+                "webhooks",
+                "--token-secret",
+                "READ",
+                "--forge",
+                "forgejo",
+                "--repo",
+                "o/r",
+            ],
             &[],
         ),
         "",
@@ -700,6 +739,7 @@ fn workflow_files_are_read_from_the_directory_for_the_repository_asked() {
     )
     .unwrap();
     std::fs::write(flows.join("notes.txt"), "not a workflow").unwrap();
+    std::fs::write(flows.join("other.yaml"), "on: [fork]\n").unwrap();
     let most = usize::try_from(workflows::MOST_BYTES).unwrap();
     std::fs::write(flows.join("large.yml"), vec![0xff; most + 1]).unwrap();
     std::fs::write(flows.join("binary.yml"), vec![0xff; most]).unwrap();
@@ -724,6 +764,7 @@ fn workflow_files_are_read_from_the_directory_for_the_repository_asked() {
         assert!(ran.out.contains(line), "{}", ran.out);
     }
     assert!(!ran.out.contains("edge.yml: the file"), "{}", ran.out);
+    assert!(ran.out.contains("other.yaml: on fork: "), "{}", ran.out);
     let written = std::fs::read_to_string(directory.path().join("herald.toml")).unwrap();
     assert!(written.contains("repository = \"o/r\""), "{written}");
     for (name, why) in [
@@ -793,4 +834,26 @@ fn a_first_letter_is_capitalised_and_nothing_stays_nothing() {
     assert_eq!(capitalised("your setup"), "Your setup");
     assert_eq!(capitalised(""), "");
     assert_eq!(file_name(Path::new("/")), "");
+}
+
+#[test]
+fn a_secret_is_stored_where_it_is_a_webhook_s_url_held_storable_for_its_place() {
+    let need = |place: &str, webhook: bool| Needed {
+        secret: "S".to_owned(),
+        place: place.to_owned(),
+        webhook,
+    };
+    let held = |key: &str, holding: Holding| Held {
+        key: key.to_owned(),
+        origin: key.to_owned(),
+        holding,
+    };
+    let holds = [
+        held("a", Holding::GithubHook(1)),
+        held("b", Holding::Unstorable("no".to_owned())),
+    ];
+    assert!(storable(&need("a", true), &holds));
+    assert!(!storable(&need("a", false), &holds));
+    assert!(!storable(&need("b", true), &holds));
+    assert!(!storable(&need("c", true), &holds));
 }

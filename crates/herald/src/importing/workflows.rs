@@ -37,6 +37,7 @@ struct Spread {
 
 /// A table or a list open while a workflow file is scanned: its anchor, the
 /// values held before it, and the deepest level reached inside it.
+#[derive(Default)]
 struct Open {
     anchor: usize,
     before: usize,
@@ -104,16 +105,15 @@ impl MarkedEventReceiver for Scanned {
                 });
             }
             Event::SequenceEnd | Event::MappingEnd => {
-                if let Some(closed) = self.open.pop() {
-                    if let Some(parent) = self.open.last_mut() {
-                        parent.deepest = parent.deepest.max(closed.deepest);
-                    }
-                    let spread = Spread {
-                        values: self.values - closed.before,
-                        levels: closed.deepest - self.open.len(),
-                    };
-                    self.anchors.insert(closed.anchor, spread);
+                let closed = self.open.pop().unwrap_or_default();
+                if let Some(parent) = self.open.last_mut() {
+                    parent.deepest = parent.deepest.max(closed.deepest);
                 }
+                let spread = Spread {
+                    values: self.values - closed.before,
+                    levels: closed.deepest - self.open.len(),
+                };
+                self.anchors.insert(closed.anchor, spread);
             }
             _ => {}
         }
