@@ -25,7 +25,7 @@ kind = "github"
 repository = "nightworksio/app"
 
 [presets.releases]
-use = "herald:releases"
+use = "herald:announce-releases"
 destination = "gov"
 sources = ["app"]
 
