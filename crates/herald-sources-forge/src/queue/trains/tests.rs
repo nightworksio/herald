@@ -41,11 +41,16 @@ fn pulled(number: u64) -> Pull {
 
 fn trains(http: &ScriptedHttp, pulls: &mut [Pull]) -> Result<(), Unpolled> {
     let token = Token::Named(Secret::new("TOKEN", "t"));
-    pollster::block_on(trained(
+    let trained = pollster::block_on(trained(
         &Erased(http),
         (&origin(), Some(&token)),
         pulls.iter_mut(),
-    ))
+    ));
+    assert_eq!(
+        crate::declared::undeclared(Forge::GitLab, origin().api(), &http.called()),
+        Vec::<String>::new()
+    );
+    trained
 }
 
 #[test]

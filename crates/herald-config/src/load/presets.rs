@@ -388,7 +388,7 @@ impl Loader<'_> {
 
     /// The tables `adopted`'s preset writes, read as a region past
     /// `herald.toml`'s text, a local preset's checked.
-    fn tables<'a>(&mut self, adopted: &'a Adopting<'a>, path: &str) -> Tables<'a> {
+    fn tables<'a>(&mut self, adopted: &'a Adopting<'a>, path: &str) -> Split<'a> {
         let (text, file) = match &adopted.preset {
             Adopted::Shipped(preset) => (preset.tables, None),
             Adopted::Local { file, text } => (text.as_str(), Some(file.clone())),
@@ -516,8 +516,8 @@ impl Loader<'_> {
     }
 
     /// `root`'s routes, and the tables of its other sections by name.
-    fn split<'a>(&mut self, root: DeTable<'a>, path: &str) -> Tables<'a> {
-        let mut tables = Tables::default();
+    fn split<'a>(&mut self, root: DeTable<'a>, path: &str) -> Split<'a> {
+        let mut tables = Split::default();
         for (section, value) in root {
             let section = section.get_ref().to_string();
             let span = value.span();
@@ -563,7 +563,7 @@ impl Loader<'_> {
     /// `tables` given each key `adopted` gives its preset: where a key is
     /// a parameter, written into the tables it lands in; else into each
     /// table that writes it; else into each route.
-    fn given<'a>(&mut self, adopted: &'a Adopting<'a>, tables: &mut Tables<'a>, path: &str) {
+    fn given<'a>(&mut self, adopted: &'a Adopting<'a>, tables: &mut Split<'a>, path: &str) {
         let parameters = match adopted.preset {
             Adopted::Shipped(preset) => preset.parameters,
             Adopted::Local { .. } => &[],
@@ -636,12 +636,12 @@ impl Writable {
 /// A preset's tables: its routes, and its other tables with their section
 /// and name.
 #[derive(Default)]
-struct Tables<'i> {
+struct Split<'i> {
     routes: Vec<DeTable<'i>>,
     named: Vec<(&'static str, String, DeTable<'i>)>,
 }
 
-impl<'i> Tables<'i> {
+impl<'i> Split<'i> {
     /// Each table named `<table>-<name>`, each route's id likewise, and
     /// every key naming another of them named so too.
     fn renamed(&mut self, table: &str) {
@@ -889,58 +889,88 @@ pub fn expansion(
     Ok(written)
 }
 
+/// The tables a config names its destinations, sources, routes, views,
+/// reports, rules and merge queues with, each its `[presets]` adopt among
+/// them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Tables {
+    /// Each destination's table, by name.
+    pub destinations: toml::Table,
+    /// Each source's table, by name.
+    pub sources: toml::Table,
+    /// Each route's table.
+    pub routes: Vec<toml::Table>,
+    /// Each view's table, by name.
+    pub views: toml::Table,
+    /// Each report's table, by name.
+    pub reports: toml::Table,
+    /// Each rule's table, by name.
+    pub rules: toml::Table,
+    /// Each merge queue's table, by name.
+    pub merge_queues: toml::Table,
+}
+
+/// The tables the config `text`, read from the file named `file`, names its
+/// destinations, sources, routes, views, reports, rules and merge queues
+/// with, a local preset read through
+/// `files`.
+///
+/// # Errors
+///
+/// Where the config holds a mistake.
+pub fn tables(file: &str, text: &str, files: &dyn Files) -> Result<Tables, Errors> {
+    let kinds = Kinds::new();
+    let mut loader = Loader::new(file, text, &kinds);
+    let (root, syntax) = DeTable::parse_recoverable(text);
+    let mut adopting = Vec::new();
+    let (sections, expanded) = loader.expanding((root.into_inner(), &syntax), files, &mut adopting);
+    if !loader.errors.is_empty() {
+        return Err(loader.failed());
+    }
+    let table = |value: Option<Value<'_>>| {
+        value
+            .and_then(plain)
+            .and_then(|value| value.try_into::<toml::Table>().ok())
+            .unwrap_or_default()
+    };
+    let routes = sections
+        .routes
+        .and_then(plain)
+        .and_then(|value| value.try_into::<Vec<toml::Value>>().ok())
+        .unwrap_or_default()
+        .into_iter()
+        .chain(
+            expanded
+                .routes
+                .into_iter()
+                .filter_map(|(_, route)| plain(route)),
+        )
+        .filter_map(|route| route.try_into::<toml::Table>().ok())
+        .collect();
+    let section = |value: Option<Value<'_>>, parts: Vec<Part<'_>>| {
+        let mut written = table(value);
+        for (_, name, part) in parts {
+            if let Some(part) = plain(part) {
+                written.insert(name, part);
+            }
+        }
+        written
+    };
+    Ok(Tables {
+        destinations: table(sections.destinations),
+        sources: table(sections.sources),
+        routes,
+        views: section(sections.views, expanded.views),
+        reports: section(sections.reports, expanded.reports),
+        rules: section(sections.rules, expanded.rules),
+        merge_queues: section(sections.merge_queues, expanded.merge_queues),
+    })
+}
+
 /// `value` as a plain TOML value.
 fn plain(value: Value<'_>) -> Option<toml::Value> {
     serde::Deserialize::deserialize(ValueDeserializer::from(value)).ok()
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::BTreeSet;
-
-    use schemars::JsonSchema;
-
-    use super::WRITABLE;
-
-    fn keys<T: JsonSchema>() -> BTreeSet<String> {
-        let schema = schemars::schema_for!(T);
-        schema
-            .get("properties")
-            .and_then(serde_json::Value::as_object)
-            .map(|properties| properties.keys().cloned().collect())
-            .unwrap_or_default()
-    }
-
-    #[test]
-    fn every_key_of_a_table_a_local_preset_holds_is_allowed_or_refused_with_why_once() {
-        for (section, written) in [
-            ("routes", keys::<crate::file::RouteFile>()),
-            ("templates", keys::<crate::file::TemplateFile>()),
-            ("views", keys::<crate::views::ViewFile>()),
-            ("reports", keys::<crate::views::ReportFile>()),
-            ("rules", keys::<crate::views::RuleSchema>()),
-        ] {
-            let writable = WRITABLE
-                .iter()
-                .find(|writable| writable.section == section)
-                .unwrap();
-            let mut stated: Vec<&str> = writable.allowed.to_vec();
-            stated.extend(writable.refused.iter().flat_map(|(keys, _)| keys.iter()));
-            let once: BTreeSet<&str> = stated.iter().copied().collect();
-            assert_eq!(once.len(), stated.len(), "{section}: a key is stated twice");
-            let unstated: Vec<&String> = written
-                .iter()
-                .filter(|key| !once.contains(key.as_str()))
-                .collect();
-            assert!(
-                unstated.is_empty(),
-                "{section}: allow or refuse {unstated:?} for a local preset, saying why"
-            );
-            let unknown: Vec<&&str> = once
-                .iter()
-                .filter(|key| !written.contains(**key) && !["act", "viewers"].contains(*key))
-                .collect();
-            assert!(unknown.is_empty(), "{section}: no such key {unknown:?}");
-        }
-    }
-}
+mod tests;

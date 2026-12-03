@@ -182,6 +182,7 @@ kind = "sqlite"
 kind = "teams"
 app_id = "{APP}"
 app_password = {{ secret = "HERALD_TEAMS_APP_PASSWORD" }}
+registration = "multi-tenant"
 login = "https://signin.example"
 service = "https://smba.example/teams/"
 openid = "{METADATA}"

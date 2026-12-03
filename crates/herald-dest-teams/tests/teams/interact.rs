@@ -637,6 +637,7 @@ fn a_bot_takes_activities_where_its_table_says_so_and_a_layer_serves_an_endpoint
     let table = |extra: Value| {
         let mut table = json!({
             "app_id": APP,
+            "tenant": "contoso.onmicrosoft.com",
             "app_password": { "secret": "HERALD_TEAMS_APP_PASSWORD" },
             "service": "https://smba.example/teams/",
             "openid": "https://login.example/v1/.well-known/openidconfiguration",
@@ -731,6 +732,7 @@ fn a_sign_in_that_asks_herald_to_wait_leaves_the_answer_unsent_for_the_table_s_w
     let table = serde_json::from_value::<DestinationOptions>(json!({
         "app_id": APP,
         "app_password": { "secret": "HERALD_TEAMS_APP_PASSWORD" },
+        "tenant": "contoso.onmicrosoft.com",
         "interactions": {},
         "waits": { "limited": "13s" },
     }))

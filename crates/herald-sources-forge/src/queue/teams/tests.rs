@@ -35,11 +35,18 @@ fn origin(forge: Forge, api: Option<&str>, repository: &str) -> Origin {
 
 fn read(http: &ScriptedHttp, origin: &Origin, owner: &str) -> Result<Teamed, Unpolled> {
     let token = Token::Named(Secret::new("TOKEN", "t"));
-    pollster::block_on(teams(&Erased(http), (origin, Some(&token)), owner))
+    let read = pollster::block_on(teams(&Erased(http), (origin, Some(&token)), owner));
+    assert_eq!(
+        crate::declared::undeclared(origin.forge(), origin.api(), &http.called()),
+        Vec::<String>::new()
+    );
+    read
 }
 
 fn urls(http: &ScriptedHttp) -> Vec<String> {
-    http.asked().into_iter().map(|(url, _)| url).collect()
+    let urls: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
+    assert_eq!(crate::declared::unknown(&urls), Vec::<String>::new());
+    urls
 }
 
 fn team(name: &str, members: &[&str]) -> (String, Team) {

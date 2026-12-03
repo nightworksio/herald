@@ -5,13 +5,14 @@
 
 use herald_config::{Config, Uses, load};
 use herald_core::{Audited, Entry, Event, Identity, Key, RouteId, SourceName, Step, Visibility};
-use herald_dest_herald::PushOptions;
+use herald_dest_herald::{PushKind, PushOptions};
 use herald_flows::{Connected, Outcome, Ports, Stop, announce, prepare, trial};
+use herald_kinds::{DestinationKind as _, Permit, declares};
 use herald_peers::digest::content_digest;
 use herald_peers::keys::method;
 use herald_peers::multibase::ed25519_public;
 use herald_ports::{Algorithm, CryptoError, Ledger, Secret, Signer};
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner, fake_ed25519};
+use herald_testing::{FakeClock, FakeSecrets, FakeSigner, fake_ed25519, path_of};
 use jiff::SignedDuration;
 use serde_json::Value;
 
@@ -244,6 +245,26 @@ impl Sender {
     }
 }
 
+fn undeclared_where(seen: &[String], set: &[(&str, &str)]) -> Vec<String> {
+    let read = |key: &str| {
+        set.iter()
+            .find(|(named, _)| *named == key)
+            .map(|(_, value)| herald_kinds::Setting::Text((*value).to_owned()))
+    };
+    let needed: Vec<Permit> = PushKind::PERMITS
+        .iter()
+        .filter(|permit| permit.when.holds(&read))
+        .copied()
+        .collect();
+    seen.iter()
+        .filter(|request| {
+            let (method, url) = request.split_once(' ').unwrap();
+            !declares(&needed, method, &path_of(url))
+        })
+        .cloned()
+        .collect()
+}
+
 fn sent() -> Outcome {
     Outcome::Sent {
         steps: vec![Step::Post],
@@ -297,6 +318,10 @@ fn a_public_event_is_pushed_once_proved_and_signed_by_the_instance_s_newest_key(
     );
     assert_eq!(sender.announced(&event("v1")), Outcome::AlreadyAnnounced);
     assert_eq!(sender.script.seen().len(), 1);
+    assert_eq!(
+        undeclared_where(&sender.script.seen(), &[]),
+        Vec::<String>::new()
+    );
 }
 
 /// A run's ID token meant for `audience`.
@@ -387,6 +412,10 @@ fn a_run_on_github_actions_asks_for_a_fresh_id_token_for_each_push() {
     assert_eq!(sender.announced(&event("v1")), sent());
     assert_eq!(sender.announced(&event("v2")), sent());
     assert_eq!(sender.script.seen(), [ASKED, PUSHED_TO, ASKED, PUSHED_TO]);
+    assert_eq!(
+        undeclared_where(&sender.script.seen(), &[("credential", "id-token")]),
+        Vec::<String>::new()
+    );
     let asked = sender.script.asked();
     assert_eq!(header(&asked[0], "Authorization"), "Bearer asking");
     assert_eq!(

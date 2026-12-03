@@ -103,7 +103,7 @@ async fn read<T: DeserializeOwned, H: Http>(
         .map_err(|error| format!("Discord could not be asked who may view the channel: {error}"))?;
     if !answer.succeeded() {
         return Err(format!(
-            "Discord would not say who may view the channel, as it answered {}; give the bot View Channel there, and Manage Server for its onboarding",
+            "Discord would not say who may view the channel, as it answered {}; Discord's documentation names no permission for reading a channel, its server or the server's onboarding, so herald names none to give the bot",
             answer.status
         ));
     }

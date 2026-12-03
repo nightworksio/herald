@@ -10,6 +10,7 @@ mod activitypub;
 mod actor;
 mod audience;
 mod config;
+mod declared;
 mod first_run;
 mod markers;
 mod mastodon;

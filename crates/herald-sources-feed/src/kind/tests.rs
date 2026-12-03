@@ -1,4 +1,6 @@
-use herald_kinds::{Fault, SourceConfig, SourceKind};
+use herald_kinds::{Fault, SourceConfig, SourceKind, declares};
+use herald_ports::Response;
+use herald_testing::{ScriptedHttp, undeclared, unwritten};
 
 use super::*;
 
@@ -32,4 +34,33 @@ fn a_feed_that_is_no_web_address_keeps_the_source_out() {
         FeedKind::checked(refused.clone()).unwrap_err(),
         Fault::here(refused.check().unwrap_err())
     );
+}
+
+#[test]
+fn every_request_a_poll_makes_is_declared_and_every_declared_path_is_in_its_code() {
+    let feed = FeedKind::checked(options("https://blog.example/feed.xml")).unwrap();
+    let herald_kinds::Polling::One(poll) = feed.poller(None, false) else {
+        panic!("a source of one is polled as one");
+    };
+    let http = ScriptedHttp::new(vec![Response {
+        status: 304,
+        headers: Vec::new(),
+        body: Vec::new(),
+    }]);
+    pollster::block_on(poll.polled(&http, None, jiff::Timestamp::UNIX_EPOCH)).unwrap();
+    assert_eq!(http.called().len(), 1);
+    assert_eq!(
+        undeclared(&http.called(), |method, path| declares(
+            FeedKind::PERMITS,
+            method,
+            path
+        )),
+        Vec::<String>::new()
+    );
+    let paths = FeedKind::PERMITS
+        .iter()
+        .flat_map(|permit| permit.calls)
+        .map(|call| call.path);
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    assert_eq!(unwritten(paths, &[&src]).unwrap(), Vec::<String>::new());
 }

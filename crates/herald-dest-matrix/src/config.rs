@@ -4,8 +4,9 @@ use herald_core::{
     SecretRef, Signed, Symbols, Text, WaitOptions,
 };
 use herald_kinds::{
-    Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Interacted, Interacts,
-    Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session, Setup, optional,
+    Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Host, Interacted,
+    Interacts, Permit, Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session,
+    Setup, optional,
 };
 use herald_ports::{Boxed, DynSecrets, Request, Response, Secret, SecretError};
 use jiff::SignedDuration;
@@ -185,6 +186,9 @@ impl DestinationKind for MatrixKind {
     const LABEL: &str = MATRIX;
     const ROUTE: &str = "MatrixRoute";
     const ROUTE_DESCRIPTION: &str = "A route to a Matrix destination.";
+    const PERMITS: &[Permit] = crate::declared::PERMITS;
+    const HOSTS: &[Host] = crate::declared::HOSTS;
+    const CARRIES: &[&str] = crate::declared::CARRIES;
     const PRESET_WRITES: &[&str] = &["room"];
     const ADDRESSING: &[&str] = &["room"];
 

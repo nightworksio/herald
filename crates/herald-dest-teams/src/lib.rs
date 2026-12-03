@@ -17,6 +17,7 @@ mod bot;
 mod card;
 mod cloud;
 mod config;
+mod declared;
 mod first_run;
 mod interact;
 mod interactions;
@@ -26,7 +27,7 @@ mod request;
 mod teams;
 
 pub use bot::{BOT_MESSAGE, Bot};
-pub use cloud::{Cloud, Hosts};
+pub use cloud::{Cloud, Hosts, Registration};
 pub use config::{KIND, TeamsKind};
 pub use interact::{ACTIVITY, CHANNEL, Interacting, Reply, SUBSCRIBE};
 pub use interactions::{Interactions, Via};

@@ -136,3 +136,31 @@ fn a_repository_method_is_held_to_the_forge_queue_s_own_where_the_methods_are_re
         );
     }
 }
+
+#[test]
+fn herald_s_own_queue_takes_no_step_where_the_forge_merges_only_through_its_queue() {
+    let store = FakeStore::default();
+    let mut own = started();
+    own.runs = Runs::Herald;
+    let only = |only| Branched {
+        queue: Some(true),
+        queued: herald_kinds::Queued {
+            only,
+            ..herald_kinds::Queued::default()
+        },
+        ..base()
+    };
+    let idled = idle(&own, (&only(true), None, AppliedBy::Command), Some(&store));
+    assert_eq!(idled.len(), 1);
+    assert!(
+        idled[0].starts_with(
+            "the forge lets a pull request merge into the branch only through its own merge queue"
+        ),
+        "{idled:?}"
+    );
+    assert!(idled[0].ends_with("give runs = \"forge\" to hand each pull request to it"));
+    assert_eq!(
+        idle(&own, (&only(false), None, AppliedBy::Command), Some(&store)),
+        Vec::<String>::new()
+    );
+}

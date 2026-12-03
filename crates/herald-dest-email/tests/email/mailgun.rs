@@ -12,6 +12,8 @@ use herald_testing::{FakeSigner, ScriptedHttp, sample};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
+use crate::common::undeclared_by;
+
 const NOW: &str = "2026-11-28T12:00:00Z";
 
 const FORM: &str = "=_herald_form";
@@ -480,5 +482,21 @@ fn the_doctor_says_a_key_that_may_not_read_the_domain_may_still_send() {
             "Mailgun could not be asked: {}",
             HttpError::TimedOut
         ))]
+    );
+}
+
+#[test]
+fn its_send_and_the_doctor_s_read_are_declared() {
+    let http = ScriptedHttp::new(vec![ok(&json!({ "id": "<1@mg.example.org>" }))]);
+    assert!(matches!(
+        sent(&email(), &http, &Step::Post),
+        Sent::Landed(_)
+    ));
+    let (_, read) = probed(Vec::new());
+    let requests = [http.requests(), read].concat();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(
+        undeclared_by(&requests, &[("transport", "mailgun")]),
+        Vec::<String>::new()
     );
 }

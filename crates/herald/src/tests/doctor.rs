@@ -211,3 +211,56 @@ fn doctor_names_what_the_markers_store_cannot_serve() {
         ]
     );
 }
+
+#[test]
+fn doctor_permissions_prints_what_the_config_needs_and_no_value_of_its_environment() {
+    let config = setup(CONFIG);
+    let run = herald(&config, &World::default(), &["doctor", "--permissions"]);
+    assert_eq!(run.code, DONE, "{}", run.err);
+    assert!(
+        run.out
+            .starts_with("What this config needs at each platform (ADR-0100):"),
+        "{}",
+        run.out
+    );
+    assert!(
+        run.out.contains("\nThe destination discord (discord):\n"),
+        "{}",
+        run.out
+    );
+    assert!(
+        run.out.contains("\nThe source cli (github):\n"),
+        "{}",
+        run.out
+    );
+    assert!(
+        run.out.contains("  holds the credential `token`\n"),
+        "{}",
+        run.out
+    );
+    for held in ["GITHUB_TOKEN", "HERALD_DISCORD_TOKEN", "HERALD_STORE_KEY"] {
+        assert!(!run.out.contains(config.vars[held].as_str()));
+    }
+    let mistaken = herald(
+        &setup("version = 2\n"),
+        &World::default(),
+        &["doctor", "--permissions"],
+    );
+    assert_eq!(mistaken.code, MISTAKEN);
+    assert!(mistaken.out.is_empty(), "{}", mistaken.out);
+    assert!(
+        mistaken
+            .err
+            .contains("version: this herald reads version 1"),
+        "{}",
+        mistaken.err
+    );
+    let unparsed = herald(
+        &setup("version = [\n"),
+        &World::default(),
+        &["doctor", "--permissions"],
+    );
+    assert_eq!(unparsed.code, MISTAKEN);
+    assert!(unparsed.out.is_empty(), "{}", unparsed.out);
+    assert!(unparsed.err.contains("herald.toml"), "{}", unparsed.err);
+}

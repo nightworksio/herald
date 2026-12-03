@@ -1,6 +1,7 @@
 use herald_core::{Delivery, Profile, SecretRef, Symbols, WaitOptions};
 use herald_kinds::{
-    Checking, DestinationConfig, DestinationKind, Fault, Placed, Placement, Placing, Reached,
+    Checking, DestinationConfig, DestinationKind, Fault, Host, Permit, Placed, Placement, Placing,
+    Reached,
 };
 use herald_ports::{Dial, Secret};
 use url::Url;
@@ -878,6 +879,9 @@ impl DestinationKind for EmailKind {
     const LABEL: &str = EMAIL;
     const ROUTE: &str = "EmailRoute";
     const ROUTE_DESCRIPTION: &str = "A route to an email destination: whom its messages go to.";
+    const PERMITS: &[Permit] = crate::declared::PERMITS;
+    const HOSTS: &[Host] = crate::declared::HOSTS;
+    const CARRIES: &[&str] = crate::declared::CARRIES;
     const PRESET_WRITES: &[&str] = &["separately"];
     const PRESET_REFUSES: &[&str] = &["to", "cc", "bcc"];
 

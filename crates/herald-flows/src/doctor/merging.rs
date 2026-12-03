@@ -74,16 +74,6 @@ fn branch_said(
 ) {
     let (name, branch) = (reading.name.as_str(), reading.branch.as_str());
     let what = format!("reading the merge queue \"{name}\"");
-    if reading.runs == Runs::Herald {
-        if branched.queued.only {
-            findings.gaps.push(gap(
-                &what,
-                format!("merge_queues.{name}.runs"),
-                format!("the forge lets a pull request merge into {branch} only through its own merge queue or merge train, so it refuses herald's own merge; give runs = \"forge\" to hand each pull request to it"),
-            ));
-        }
-        return;
-    }
     let asked = (reading.runs, reading.method, reading.forge);
     let unhanded = crate::merging::unhanded(asked, branched, methods);
     let handed = unhanded.is_empty();
@@ -92,7 +82,7 @@ fn branch_said(
             .gaps
             .push(gap(&what, format!("merge_queues.{name}.{key}"), why));
     }
-    if !handed {
+    if !handed || reading.runs == Runs::Herald {
         return;
     }
     findings.notes.push(match (branched.queue, branched.queued.method) {

@@ -48,6 +48,7 @@ empty line.
 | `--from slack\|teams` | The chat the GitHub app is in. |
 | `--channel` | The channel's id: `C0123456789` on Slack, `19:…@thread.tacv2` on Teams; asked where not given. |
 | `--app-id` | The Teams bot's Microsoft App ID; asked on Teams where not given. |
+| `--tenant` | The id or domain of the Microsoft Entra tenant the Teams bot's app is registered in; asked on Teams where not given. |
 | `--api` | The GitHub Enterprise Server's or GHE.com tenant's API base, where the repositories are there. |
 
 The subscriptions are written to the chat's bot destination, each with

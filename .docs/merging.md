@@ -272,7 +272,8 @@ as passed. herald never bypasses a protection. On a branch whose forge
 lets a pull request merge only through its own queue (a GitHub ruleset's
 merge queue rule, or GitLab's merge train enforcement at
 `enforce_for_all_users` or `enforce_with_owner_override`), the forge
-refuses herald's own merge, and `herald doctor` says so first.
+refuses herald's own merge, so a queue with `runs = "herald"` there takes
+no step and says why, and `herald doctor` says so first.
 
 A pull request leaves at once, with its reason, when a check fails
 (`checks-failed`), its checks outlast `wait` (`checks-timed-out`), its
@@ -363,7 +364,7 @@ out.
 | Forge | The call |
 |-------|----------|
 | GitHub, GHE.com, GitHub Enterprise Server | GraphQL `dequeuePullRequest(input: { id })`, the pull request named by its node id |
-| GitLab.com, Self-Managed, Dedicated | `POST /projects/:id/merge_requests/:iid/cancel_merge_when_pipeline_succeeds`, on every GitLab version: it takes the merge request off the merge train, or stops it joining once its pipeline succeeds |
+| GitLab.com, Self-Managed, Dedicated | From GitLab 19.5, `POST /projects/:id/merge_requests/:iid/cancel_auto_merge`; before 19.5, where `GET /version` names no version herald reads, and where `cancel_auto_merge` answers 404 or 405, `POST /projects/:id/merge_requests/:iid/cancel_merge_when_pipeline_succeeds`, which GitLab deprecated in 19.5. herald reads the version with the write credential before each take-out. Either call takes the merge request off the merge train, or stops it joining once its pipeline succeeds |
 
 The take-out is kept in the gesture's record as the hand-off is: written
 with compare-and-set before the call, keyed by the cancel's id, who made

@@ -1,7 +1,7 @@
 use herald_core::{Answering, Command};
 use jiff::SignedDuration;
 
-use crate::{DestinationConfig, Placement, Variant};
+use crate::{DestinationConfig, Host, Permit, Placement, Variant};
 
 /// A mistake in a destination's table or a route's options: what to write
 /// instead, and the key under the table it is at, where it is at one.
@@ -103,6 +103,13 @@ pub trait DestinationKind: 'static {
     const ROUTE: &str;
     /// What the schema says of a route to it.
     const ROUTE_DESCRIPTION: &str;
+
+    /// Each permission, scope or role it uses at its platform (ADR-0100).
+    const PERMITS: &[Permit];
+    /// Each host it calls.
+    const HOSTS: &[Host];
+    /// What its requests carry.
+    const CARRIES: &[&str];
 
     /// The options its table reads into.
     type Options: DestinationConfig + Clone;

@@ -48,7 +48,7 @@ fn authorised(request: Request, slack: &Slack) -> Request {
 
 /// A call of the Web API method `method`, with `query` already encoded.
 pub(crate) fn get(slack: &Slack, method: WebMethod, query: &str) -> Request {
-    let name = method.name;
+    let name = method.name();
     let team = slack
         .team
         .as_deref()
@@ -64,11 +64,15 @@ pub(crate) fn get(slack: &Slack, method: WebMethod, query: &str) -> Request {
     } else {
         format!("{}/{name}?{query}", slack.api)
     };
-    sent(Method::Get, SecretText::plain(url), slack)
+    sent(method.call.method, SecretText::plain(url), slack)
 }
 
 pub(crate) fn posted_json(slack: &Slack, url: SecretText, body: &Value) -> Request {
-    sent(Method::Post, url, slack)
+    json_sent(Method::Post, url, slack, body)
+}
+
+fn json_sent(method: Method, url: SecretText, slack: &Slack, body: &Value) -> Request {
+    sent(method, url, slack)
         .header(
             "Content-Type",
             SecretText::plain("application/json; charset=utf-8"),
@@ -82,9 +86,10 @@ pub(crate) fn call(slack: &Slack, method: WebMethod, body: &Value) -> Request {
     if let (Some(team), Value::Object(fields)) = (&slack.team, &mut body) {
         fields.insert("team_id".to_owned(), Value::String(team.clone()));
     }
-    posted_json(
+    json_sent(
+        method.call.method,
+        SecretText::plain(format!("{}/{}", slack.api, method.name())),
         slack,
-        SecretText::plain(format!("{}/{}", slack.api, method.name)),
         &body,
     )
 }

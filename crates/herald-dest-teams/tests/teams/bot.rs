@@ -322,6 +322,7 @@ fn a_bot_s_table_names_its_cloud_s_hosts_where_it_names_none() {
     let written = serde_json::from_value::<DestinationOptions>(json!({
         "app_id": "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9",
         "app_password": { "secret": PASSWORD },
+        "registration": "multi-tenant",
     }))
     .unwrap()
     .reach(&Placed::new(route(None)), "", password())
@@ -331,6 +332,7 @@ fn a_bot_s_table_names_its_cloud_s_hosts_where_it_names_none() {
         "app_id": "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9",
         "app_password": { "secret": PASSWORD },
         "cloud": "gcc-high",
+        "tenant": "contoso.onmicrosoft.us",
     }))
     .unwrap()
     .reach(&Placed::new(route(None)), "", password())
@@ -394,6 +396,13 @@ fn a_bot_s_table_takes_a_bot_or_a_webhook_whole_and_each_key_as_written() {
         bot(json!({ "webhook": { "secret": "W" }, "interactions": {} })),
         Err(
             "a Workflows webhook signs in nowhere, so interactions is a bot's alone; drop it"
+                .to_owned()
+        )
+    );
+    assert_eq!(
+        bot(json!({ "webhook": { "secret": "W" }, "registration": "multi-tenant" })),
+        Err(
+            "a Workflows webhook signs in nowhere, so registration is a bot's alone; drop it"
                 .to_owned()
         )
     );

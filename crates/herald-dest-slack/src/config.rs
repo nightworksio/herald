@@ -3,8 +3,9 @@ use herald_core::{
     Scheme, SecretRef, Signed, Symbols, Text, WaitOptions,
 };
 use herald_kinds::{
-    Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Interacted, Interacts,
-    Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session, Setup, optional,
+    Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Host, Interacted,
+    Interacts, Permit, Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session,
+    Setup, optional,
 };
 use herald_ports::{Boxed, DynSecrets, Request, Response, Secret, SecretError};
 
@@ -208,6 +209,9 @@ impl DestinationKind for SlackKind {
     const LABEL: &str = SLACK;
     const ROUTE: &str = "SlackRoute";
     const ROUTE_DESCRIPTION: &str = "A route to a Slack destination.";
+    const PERMITS: &[Permit] = crate::web_api::PERMITS;
+    const HOSTS: &[Host] = crate::web_api::HOSTS;
+    const CARRIES: &[&str] = crate::web_api::CARRIES;
     const PRESET_WRITES: &[&str] = &["channel", "subscribe"];
     const ADDRESSING: &[&str] = &["channel"];
 

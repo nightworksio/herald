@@ -3,8 +3,8 @@ use std::marker::PhantomData;
 use std::ops::Range;
 
 use herald_kinds::{
-    ConfiguredStore, Destination, DestinationKind, Fault, FirstRun, Inherited, Offer, Placed,
-    Placing, Source, SourceKind, StoreKind, Variant,
+    ConfiguredStore, Declared, Destination, DestinationKind, Fault, FirstRun, Inherited, Offer,
+    Placed, Placing, Source, SourceKind, StoreKind, Variant,
 };
 use jiff::SignedDuration;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
@@ -111,6 +111,23 @@ impl Kinds {
             .collect()
     }
 
+    /// What each destination kind declares it may do at its platform, in
+    /// the order they are given.
+    #[must_use]
+    pub fn destinations_declared(&self) -> Vec<Declared> {
+        self.destinations
+            .iter()
+            .map(|kind| kind.declared())
+            .collect()
+    }
+
+    /// What each source kind declares it may do at its platform, in the
+    /// order they are given.
+    #[must_use]
+    pub fn sources_declared(&self) -> Vec<Declared> {
+        self.sources.iter().map(|kind| kind.declared()).collect()
+    }
+
     pub(crate) fn destinations(&self) -> impl Iterator<Item = &dyn Kinded> {
         self.destinations.iter().map(AsRef::as_ref)
     }
@@ -204,6 +221,8 @@ pub(crate) struct At<'a> {
 pub(crate) trait Kinded: Send + Sync {
     fn name(&self) -> &'static str;
 
+    fn declared(&self) -> Declared;
+
     fn inherits(&self) -> &'static [Inherited];
 
     fn first_run(&self) -> Option<FirstRun>;
@@ -269,6 +288,15 @@ where
 {
     fn name(&self) -> &'static str {
         K::NAME
+    }
+
+    fn declared(&self) -> Declared {
+        Declared {
+            kind: K::NAME,
+            permits: K::PERMITS,
+            hosts: K::HOSTS,
+            carries: K::CARRIES,
+        }
     }
 
     fn inherits(&self) -> &'static [Inherited] {
@@ -425,6 +453,8 @@ fn clean(loader: &mut Loader<'_>, at: At<'_>, faults: &[Fault]) -> bool {
 pub(crate) trait SourceKinded: Send + Sync {
     fn name(&self) -> &'static str;
 
+    fn declared(&self) -> Declared;
+
     fn parse(
         &self,
         loader: &mut Loader<'_>,
@@ -443,6 +473,15 @@ where
 {
     fn name(&self) -> &'static str {
         K::NAME
+    }
+
+    fn declared(&self) -> Declared {
+        Declared {
+            kind: K::NAME,
+            permits: K::PERMITS,
+            hosts: K::HOSTS,
+            carries: K::CARRIES,
+        }
     }
 
     fn parse(

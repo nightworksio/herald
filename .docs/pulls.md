@@ -304,8 +304,11 @@ not the post's, the presser opened it, the presser holds less than
 request names the presser's GitLab name as its author or committer (where
 `approve_bot.committers`, true where absent; a merge request of 100
 commits or more is refused too), the bot holds less than the
-Developer role, the presser approved it already in their own name, or the
-bot approved it already. It then approves at the post's head with the
+Developer role (GitLab lets the Planner role and above approve, Planner
+and Reporter only where the project allows it, per its
+[permissions page](https://docs.gitlab.com/user/permissions/#project-merge-requests);
+herald asks Developer of its bot, ADR-0111), the presser approved it
+already in their own name, or the bot approved it already. It then approves at the post's head with the
 bot's token and refuses where GitLab's answer does not name the bot among
 the approvers; the activity record names the person each approval was made
 for. With no `approve_bot`,

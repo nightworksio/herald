@@ -130,6 +130,10 @@ fn a_static_log_is_read_page_by_page_once_its_signature_and_each_digest_hold() {
             (OLDER.to_owned(), None),
         ]
     );
+    assert_eq!(
+        undeclared_where(&http, &["peer", "static"]),
+        Vec::<String>::new()
+    );
     assert!(
         http.requests()
             .iter()

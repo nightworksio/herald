@@ -831,27 +831,34 @@ impl<R: RecordBackend> herald_ports::Published for RecordStore<R> {
     }
 }
 
+/// The kind of record `[store] keeps` names that a record store keeps
+/// records of `kind` only for; none where it keeps them always.
+#[must_use]
+pub fn switched(kind: Held) -> Option<RecordKind> {
+    match kind {
+        Held::Subscriptions | Held::Inboxes => Some(RecordKind::Subscriptions),
+        Held::Pins => Some(RecordKind::Pins),
+        Held::Notes => Some(RecordKind::Notes),
+        Held::Latest => Some(RecordKind::Latest),
+        Held::Ledger
+        | Held::Cursors
+        | Held::Schedules
+        | Held::Deliveries
+        | Held::Positions
+        | Held::Decisions
+        | Held::Pulls
+        | Held::Recalls
+        | Held::Actions
+        | Held::Activity
+        | Held::Pending
+        | Held::Tokens
+        | Held::Published => None,
+    }
+}
+
 impl<R: RecordBackend> Keeper for RecordStore<R> {
     fn holds(&self, kind: Held) -> bool {
-        match kind {
-            Held::Ledger
-            | Held::Cursors
-            | Held::Schedules
-            | Held::Deliveries
-            | Held::Positions
-            | Held::Decisions
-            | Held::Pulls
-            | Held::Recalls
-            | Held::Actions
-            | Held::Activity
-            | Held::Pending
-            | Held::Tokens
-            | Held::Published => true,
-            Held::Subscriptions | Held::Inboxes => self.keeps.contains(&RecordKind::Subscriptions),
-            Held::Pins => self.keeps.contains(&RecordKind::Pins),
-            Held::Notes => self.keeps.contains(&RecordKind::Notes),
-            Held::Latest => self.keeps.contains(&RecordKind::Latest),
-        }
+        switched(kind).is_none_or(|switch| self.keeps.contains(&switch))
     }
 
     fn writes_one_at_a_time(&self) -> bool {

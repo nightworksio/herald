@@ -14,6 +14,7 @@ mod itself;
 mod kind;
 mod merging;
 mod opening;
+mod permit;
 mod placement;
 mod pulling;
 mod pushing;
@@ -44,6 +45,9 @@ pub use merging::{
 };
 pub use opening::{
     GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN, KvAt, Local, Opened, Opening, SqlAt, unopened,
+};
+pub use permit::{
+    Call, Decision, Declared, Host, Permit, SECRET_URL, Setting, UNDOCUMENTED, When, call, declares,
 };
 pub use placement::{Placed, Placement};
 pub use pulling::{Instance, Origin, Peering, PublicKey, Pull, Pulling, Receive, Trust, Unpulled};

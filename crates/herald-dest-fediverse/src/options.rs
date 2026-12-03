@@ -12,7 +12,7 @@ pub struct DestinationOptions {
     #[schemars(example = "https://mastodon.social")]
     pub server: String,
     /// The secret holding the account's access token, granted
-    /// `write:statuses` and `read:statuses`.
+    /// `write:statuses`, `read:statuses`, and `profile` or `read:accounts`.
     pub token: SecretRef,
     /// How many pages of its own posts it reads back for their markers,
     /// from 1 to 20; 5 where unset.

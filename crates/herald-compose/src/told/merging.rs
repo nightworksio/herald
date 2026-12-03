@@ -14,8 +14,9 @@ const SERVER_HINT: &str = "herald merge-queue --private prints";
 
 /// What `herald server` says of `read`, where this run stepped it: the
 /// queue and each entry it took a step for, each pull request it took out
-/// of the forge's queue, or why the queue was not read; nothing where it
-/// took no step.
+/// of the forge's queue, why the queue was not read, or why it takes no
+/// step while a pull request or a cancel waits on it; nothing where it took
+/// no step and none waits.
 #[must_use]
 pub fn stepped(read: &MergeQueueRead) -> Vec<Told> {
     let entries = match &read.found {
@@ -28,6 +29,13 @@ pub fn stepped(read: &MergeQueueRead) -> Vec<Told> {
         }
         Found::Withheld(_) => return Vec::new(),
     };
+    let cancelled = matches!(&read.cancels, Cancels::Read(cancels) if !cancels.is_empty());
+    if !read.idle.is_empty() && (!entries.is_empty() || cancelled) {
+        return std::iter::once(heading(read))
+            .chain(read.idle.iter().map(|why| idle_line(why)))
+            .map(Told::warn)
+            .collect();
+    }
     let mut said: Vec<String> = entries
         .iter()
         .filter(|judged| matches!(judged.next, Next::Took(_) | Next::Acted(_)))
@@ -48,6 +56,11 @@ pub fn stepped(read: &MergeQueueRead) -> Vec<Told> {
         .chain(said)
         .map(Told::info)
         .collect()
+}
+
+/// The line saying `why` a queue takes no step.
+fn idle_line(why: &str) -> String {
+    format!("  takes no step: {why}")
 }
 
 /// The line naming `read`'s queue, its repository, branch and who runs it.
@@ -253,11 +266,7 @@ pub fn queue_lines(read: &MergeQueueRead, hint: &str) -> Vec<String> {
     }];
     match &read.found {
         Found::Entries(entries) => {
-            lines.extend(
-                read.idle
-                    .iter()
-                    .map(|why| format!("  takes no step: {why}")),
-            );
+            lines.extend(read.idle.iter().map(|why| idle_line(why)));
             if entries.is_empty() {
                 lines.push("  no pull request is queued".to_owned());
             }

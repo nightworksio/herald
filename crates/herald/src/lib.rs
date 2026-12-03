@@ -45,6 +45,7 @@ mod orphaning;
 mod output;
 mod pages;
 mod peers;
+mod permissions;
 mod presetting;
 mod preview;
 mod queue_setup;
@@ -153,6 +154,9 @@ async fn stopping(
         Reading::Doctor(asked) => Some(asked),
         _ => None,
     };
+    if doctored.is_some_and(|asked| asked.permissions) {
+        return needed(&cli.config, vars, out, err);
+    }
     let destined = match &reading {
         Reading::Preview(flags) => flags.destination.as_deref(),
         _ => None,
@@ -541,6 +545,36 @@ fn rewrite(path: &str, text: String) -> Result<(), String> {
         std::fs::write(path, text),
         &format!("{path} could not be written"),
     )
+}
+
+/// `herald doctor --permissions` on the config at `path`, read on a host
+/// whose environment is `vars`; a config holding a mistake is refused as
+/// every command refuses it.
+fn needed(
+    path: &str,
+    vars: &BTreeMap<String, String>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
+    let tables = text(path).and_then(|text| {
+        let directory = Path::new(path).parent().unwrap_or(Path::new(""));
+        let beside = Beside::new(directory, vars)?;
+        let tables =
+            herald_config::tables(path, &text, &beside).map_err(|errors| errors.to_string())?;
+        loaded(path, &text, vars)?;
+        Ok(tables)
+    });
+    match tables {
+        Ok(tables) => {
+            let kinds = herald_compose::kinds();
+            permissions::print(&herald_config::needs(&tables, &kinds), out);
+            DONE
+        }
+        Err(message) => {
+            say(err, &message);
+            MISTAKEN
+        }
+    }
 }
 
 fn read(path: &str, vars: &BTreeMap<String, String>) -> Result<Config, String> {

@@ -161,6 +161,15 @@ fn each_forge_lists_an_organization_and_a_user_at_its_own_api() {
         url(Forge::Forgejo, Owner::User),
         "https://forge.example/api/users/lemonfiber/repos?limit=7&page=2"
     );
+    for forge in [Forge::GitHub, Forge::GitLab, Forge::Forgejo] {
+        for owner in [Owner::Organization, Owner::User] {
+            let called = [("GET", herald_testing::path_of(&url(forge, owner)))];
+            assert_eq!(
+                crate::declared::undeclared(forge, "https://forge.example/api/", &called),
+                Vec::<String>::new()
+            );
+        }
+    }
     let defaults = |forge| {
         owned(forge, &SourceOptions::default())
             .page_request(Owner::Organization, 1, Some("\"e\""))

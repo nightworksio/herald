@@ -13,7 +13,7 @@ use jiff::SignedDuration;
 use serde_json::{Value, json};
 
 use crate::common::{
-    answer, body, email_named, field, header, json, minted, now, probed, sent, token,
+    answer, body, email_named, field, header, json, minted, now, probed, sent, token, undeclared_by,
 };
 
 const SEND: &str =
@@ -56,6 +56,10 @@ fn a_refresh_token_is_exchanged_once_and_its_token_carries_each_part_whole() {
         Sent::Landed(_)
     ));
     let requests = http.requests();
+    assert_eq!(
+        undeclared_by(&requests, &[("transport", "gmail")]),
+        Vec::<String>::new()
+    );
     assert_eq!(requests.len(), 3, "one sign-in for both parts");
     let signing_in = &requests[0];
     assert_eq!(

@@ -9,6 +9,7 @@
 
 mod audience;
 mod config;
+mod declared;
 mod discord;
 mod first_run;
 mod gateway;

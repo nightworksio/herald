@@ -33,7 +33,7 @@ pub(crate) const VARIANTS: &[Variant] = &[
             ),
             Ask::text(
                 "tenant",
-                "The id of the Microsoft Entra tenant the app is registered in",
+                "The id or domain of the Microsoft Entra tenant the app is registered in",
                 "contoso.onmicrosoft.com",
                 Lands::Destination,
             ),

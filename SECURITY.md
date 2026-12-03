@@ -131,6 +131,10 @@ herald's Action verifies the archive it downloads before it runs it.
 
 ## Scope
 
+What herald may do at each platform, the hosts it calls and the records it
+keeps are listed in [`.docs/security.md`](.docs/security.md), generated from
+the code; `herald doctor --permissions` lists what one config needs.
+
 In scope is what this repository ships:
 
 - the `herald` CLI and every crate in this workspace;

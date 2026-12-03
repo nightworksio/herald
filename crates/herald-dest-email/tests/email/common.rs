@@ -3,10 +3,12 @@
 //! and the answers it scripts.
 
 use herald_core::{Announcement, Delivery, Entry, Sent, Step, Text};
-use herald_dest_email::{Addressing, Carrier, Email, Mailbox, Recipients};
-use herald_kinds::{Probe, Probing, Reach, Recorded, Signing};
+use herald_dest_email::{Addressing, Carrier, Email, EmailKind, Mailbox, Recipients};
+use herald_kinds::{
+    DestinationKind, Permit, Probe, Probing, Reach, Recorded, Setting, Signing, declares,
+};
 use herald_ports::{Dial, Opening, Request, Response};
-use herald_testing::{FakeSigner, ScriptedHttp, sample};
+use herald_testing::{FakeSigner, ScriptedHttp, path_of, sample, undeclared};
 use jiff::Timestamp;
 use serde_json::Value;
 
@@ -145,6 +147,26 @@ pub fn probed(email: &Email, answers: Vec<Response>) -> (Vec<Probe>, Vec<Request
         },
     ));
     (probes, http.requests())
+}
+
+/// Each of `requests` that no permit of the email kind declares, of those
+/// whose condition holds where the config's keys are `keys`.
+pub fn undeclared_by(requests: &[Request], keys: &[(&str, &str)]) -> Vec<String> {
+    let read = |key: &str| {
+        keys.iter()
+            .find(|(named, _)| *named == key)
+            .map(|(_, value)| Setting::Text((*value).to_owned()))
+    };
+    let permits: Vec<Permit> = EmailKind::PERMITS
+        .iter()
+        .filter(|permit| permit.when.holds(&read))
+        .copied()
+        .collect();
+    let called: Vec<(&str, String)> = requests
+        .iter()
+        .map(|request| (request.method.as_str(), path_of(&request.url.redacted())))
+        .collect();
+    undeclared(&called, |method, path| declares(&permits, method, path))
 }
 
 pub fn header(request: &Request, name: &str) -> Option<String> {

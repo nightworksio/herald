@@ -6,6 +6,8 @@ use serde::Deserialize;
 use crate::namespace::Page;
 use crate::options::TagOrdering;
 use crate::package::{Api, RegistryVersion};
+use herald_kinds::{Call, Host, Permit, When};
+use herald_ports::Method;
 
 pub(crate) const API: Api = Api {
     url: "https://hub.docker.com/v2",
@@ -174,3 +176,59 @@ pub(crate) fn repositories(
         more: repositories.next.is_some(),
     })
 }
+
+/// What a Docker Hub source may do (ADR-0100).
+pub(crate) const PERMITS: &[Permit] = &[
+    Permit {
+        feature: "exchange `username` and `token` for a bearer token",
+        platform_permission: &[],
+        why: "Docker Hub issues a bearer token to a valid personal access token",
+        documented: &["https://docs.docker.com/reference/api/hub/latest/"],
+        when: When::Set("token"),
+        calls: &[Call {
+            method: Method::Post,
+            path: "/v2/auth/token",
+        }],
+    },
+    Permit {
+        feature: "read a repository's tags",
+        platform_permission: &["Repo Public Read-only", "Repo Read-only"],
+        why: "Docker Hub reads a public repository's tags to a token that may read public repositories, and a private one's to a token that may read it",
+        documented: &[
+            "https://docs.docker.com/security/access-tokens/reference/#personal-access-token-permissions",
+            "https://docs.docker.com/reference/api/hub/latest/",
+        ],
+        when: When::Set("package"),
+        calls: &[Call {
+            method: Method::Get,
+            path: "/v2/namespaces/{}/repositories/{}/tags",
+        }],
+    },
+    Permit {
+        feature: "list a namespace's repositories",
+        platform_permission: &["Repo Read-only"],
+        why: "Docker Hub lists public repositories with no credential, and private ones to a token that may read them",
+        documented: &[
+            "https://docs.docker.com/reference/api/hub/latest/",
+            "https://docs.docker.com/security/access-tokens/reference/#personal-access-token-permissions",
+        ],
+        when: When::Set("namespace"),
+        calls: &[Call {
+            method: Method::Get,
+            path: "/v2/namespaces/{}/repositories",
+        }],
+    },
+];
+
+/// The hosts a Docker Hub source calls.
+pub(crate) const HOSTS: &[Host] = &[Host {
+    origin: "{api=https://hub.docker.com/v2}",
+    when: When::Always,
+}];
+
+/// What a Docker Hub source's requests carry.
+pub(crate) const CARRIES: &[&str] = &[
+    "`username` and `token` in the sealed body of the exchange, then the bearer token it issued",
+    "`Accept: application/json` and herald's `User-Agent`",
+    "`If-None-Match` and `If-Modified-Since` from the last answer",
+];

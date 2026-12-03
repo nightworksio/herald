@@ -17,6 +17,22 @@ pub enum Cloud {
     Dod,
 }
 
+/// The tenants a bot's app registration is for, which names the tenant it
+/// signs in under, as
+/// <https://learn.microsoft.com/en-us/azure/bot-service/bot-service-quickstart-registration?view=azure-bot-service-4.0>
+/// gives them: Microsoft creates new bots single-tenant, and bots
+/// registered for every tenant made before 31 July 2025 keep working.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Registration {
+    /// Registered for its own tenant, which it signs in under.
+    #[default]
+    SingleTenant,
+    /// Registered for every tenant: it signs in under its cloud's
+    /// Bot Framework tenant.
+    MultiTenant,
+}
+
 /// The hosts a bot signs in at and posts through, and those that vouch for
 /// what Teams posts to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

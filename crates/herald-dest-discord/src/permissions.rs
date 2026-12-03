@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use herald_core::{Delivery, Edits, Pinning};
+use herald_core::{ActLine, Delivery, Edits, Pinning};
 use herald_kinds::{Probe, Recorded};
 use herald_ports::Http;
 use serde::Deserialize;
@@ -35,16 +35,36 @@ const MENTION_EVERYONE: u64 = 1 << 17;
 /// The permission to give and take a server's roles.
 const MANAGE_ROLES: u64 = 1 << 28;
 
+/// Discord's names of the permissions herald uses.
+pub(crate) mod names {
+    /// View Channel.
+    pub(crate) const VIEW_CHANNEL: &str = "View Channel";
+    /// Send Messages.
+    pub(crate) const SEND_MESSAGES: &str = "Send Messages";
+    /// Send Messages in Threads.
+    pub(crate) const SEND_MESSAGES_IN_THREADS: &str = "Send Messages in Threads";
+    /// Create Public Threads.
+    pub(crate) const CREATE_PUBLIC_THREADS: &str = "Create Public Threads";
+    /// Manage Threads.
+    pub(crate) const MANAGE_THREADS: &str = "Manage Threads";
+    /// Pin Messages.
+    pub(crate) const PIN_MESSAGES: &str = "Pin Messages";
+    /// Read Message History.
+    pub(crate) const READ_MESSAGE_HISTORY: &str = "Read Message History";
+    /// Manage Roles.
+    pub(crate) const MANAGE_ROLES: &str = "Manage Roles";
+}
+
 /// The channel permissions a route may need, as Discord names them, in
 /// the order doctor says them.
 const NAMED: [(u64, &str); 7] = [
-    (VIEW_CHANNEL, "View Channel"),
-    (SEND_MESSAGES, "Send Messages"),
-    (SEND_MESSAGES_IN_THREADS, "Send Messages in Threads"),
-    (CREATE_PUBLIC_THREADS, "Create Public Threads"),
-    (MANAGE_THREADS, "Manage Threads"),
-    (PIN_MESSAGES, "Pin Messages"),
-    (READ_MESSAGE_HISTORY, "Read Message History"),
+    (VIEW_CHANNEL, names::VIEW_CHANNEL),
+    (SEND_MESSAGES, names::SEND_MESSAGES),
+    (SEND_MESSAGES_IN_THREADS, names::SEND_MESSAGES_IN_THREADS),
+    (CREATE_PUBLIC_THREADS, names::CREATE_PUBLIC_THREADS),
+    (MANAGE_THREADS, names::MANAGE_THREADS),
+    (PIN_MESSAGES, names::PIN_MESSAGES),
+    (READ_MESSAGE_HISTORY, names::READ_MESSAGE_HISTORY),
 ];
 
 /// The bot as a member of the channel's server.
@@ -238,6 +258,23 @@ fn needed(
         if thread.archive_after.is_some() || thread.lock_after.is_some() {
             need(MANAGE_THREADS, "archive and lock the threads it opened");
         }
+    }
+    match delivery.act.as_ref().map(|act| act.line) {
+        Some(ActLine::Reply) => need(
+            READ_MESSAGE_HISTORY,
+            "reply to an announcement with an action's line",
+        ),
+        Some(ActLine::Thread) if !forum => {
+            need(
+                SEND_MESSAGES_IN_THREADS,
+                "tell an action's line in the announcement's thread",
+            );
+            need(
+                CREATE_PUBLIC_THREADS,
+                "open the announcement's thread for an action's line",
+            );
+        }
+        _ => {}
     }
     match (&delivery.pin, forum) {
         (None, _) => {}

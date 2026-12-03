@@ -192,7 +192,11 @@ fn a_presser_or_bot_short_of_its_role_or_unknown_to_gitlab_approves_nothing() {
     )];
     for (answers, said, approves) in [
         (read_through(30, 30), "which you do not hold", false),
-        (read_through(40, 20), "holds less than GitLab", false),
+        (
+            read_through(40, 20),
+            "holds less than the Developer role",
+            false,
+        ),
         (
             approved_already(&["ADA"]),
             "already in your own name",

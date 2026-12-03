@@ -15,7 +15,7 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt as _};
 use toml_edit::{DocumentMut, Item, value};
 
 use self::hooks::{Held, Holding, Reading, Scope};
-use self::mapped::{Bots, Chat, Imported, Needed, Place, Target};
+use self::mapped::{Bots, Chat, Imported, Needed, Place, Target, TeamsBot};
 use self::stored::{Credential, Storing};
 use crate::asking::{Asking, Question};
 use crate::cli::RunForge;
@@ -85,6 +85,10 @@ pub(crate) struct Chatting {
     /// The Teams bot's Microsoft App ID.
     #[arg(long)]
     pub(crate) app_id: Option<String>,
+    /// The id or domain of the Microsoft Entra tenant the Teams bot's app
+    /// is registered in.
+    #[arg(long)]
+    pub(crate) tenant: Option<String>,
     /// The GitHub Enterprise Server's or GHE.com tenant's API base URL,
     /// where the subscriptions are of repositories there.
     #[arg(long)]
@@ -176,7 +180,7 @@ pub(crate) struct Flowing {
 struct Read {
     imported: Imported,
     held: Vec<Held>,
-    bots: (Option<String>, Forge),
+    bots: (Option<TeamsBot>, Forge),
     storing: Option<Storing>,
     writing: Writing,
 }
@@ -257,19 +261,28 @@ async fn chatted(chatting: &Chatting, asking: &mut Asking<'_>) -> Result<Read, S
             nonempty,
         )
         .await?;
-    let app_id = if chat == Chat::Teams {
-        Some(
-            asking
-                .answer(
-                    question(
-                        "The Teams bot's Microsoft App ID",
-                        "app-id",
-                        chatting.app_id.as_deref(),
-                    ),
-                    nonempty,
-                )
-                .await?,
-        )
+    let teams = if chat == Chat::Teams {
+        let app_id = asking
+            .answer(
+                question(
+                    "The Teams bot's Microsoft App ID",
+                    "app-id",
+                    chatting.app_id.as_deref(),
+                ),
+                nonempty,
+            )
+            .await?;
+        let tenant = asking
+            .answer(
+                question(
+                    "The id or domain of the Microsoft Entra tenant the Teams bot's app is registered in",
+                    "tenant",
+                    chatting.tenant.as_deref(),
+                ),
+                nonempty,
+            )
+            .await?;
+        Some(TeamsBot { app_id, tenant })
     } else {
         None
     };
@@ -283,7 +296,7 @@ async fn chatted(chatting: &Chatting, asking: &mut Asking<'_>) -> Result<Read, S
     Ok(Read {
         imported,
         held: Vec::new(),
-        bots: (app_id, Forge::GitHub),
+        bots: (teams, Forge::GitHub),
         storing: None,
         writing: chatting.writing,
     })
@@ -512,7 +525,7 @@ async fn finish(
     let Read {
         imported,
         held,
-        bots: (app_id, forge),
+        bots: (teams, forge),
         storing,
         writing,
     } = read;
@@ -536,7 +549,7 @@ async fn finish(
         &mut document,
         &imported,
         Bots {
-            teams_app_id: app_id.as_deref(),
+            teams: teams.as_ref(),
         },
     )?;
     let text = match existing {

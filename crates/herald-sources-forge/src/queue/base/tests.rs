@@ -31,8 +31,17 @@ fn read(
         ..SourceOptions::default()
     };
     let origin = Origin::new(forge, &options, "o/r");
-    let http = Erased(http as &dyn DynHttp);
-    pollster::block_on(based(&http, (&origin, None), branch, kept))
+    let found = pollster::block_on(based(
+        &Erased(http as &dyn DynHttp),
+        (&origin, None),
+        branch,
+        kept,
+    ));
+    assert_eq!(
+        crate::declared::undeclared(forge, origin.api(), &http.called()),
+        Vec::<String>::new()
+    );
+    found
 }
 
 fn kept(parts: Vec<KeptCheck>) -> KeptBase {

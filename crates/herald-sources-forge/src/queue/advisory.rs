@@ -33,7 +33,7 @@ pub const GITHUB_ORGANIZATION_REFUSED: &str = "the token may not read the organi
 pub const GITHUB_UNSEEN: &str = "the forge found no such listing: the token may not see the repository or organization, or the scanner is not set up for it";
 
 /// Why a GitLab project's or group's vulnerabilities could not be read.
-pub const GITLAB_REFUSED: &str = "the token may not read its vulnerabilities: it needs read_api and the Developer role or higher, on GitLab Ultimate";
+pub const GITLAB_REFUSED: &str = "the token may not read its vulnerabilities: it needs read_api and the Security Manager, Developer, Maintainer or Owner role, on GitLab Ultimate";
 
 /// Why a Forgejo repository's or owner's advisories are unread.
 pub const FORGEJO_UNRAISED: &str = "Forgejo raises no security alerts";

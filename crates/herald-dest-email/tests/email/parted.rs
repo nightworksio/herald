@@ -10,7 +10,9 @@ use herald_ports::{Base, HttpError, Method, Request, Secret};
 use herald_testing::{FakeSigner, ScriptedHttp};
 use serde_json::{Value, json};
 
-use crate::common::{announced, answer, body, email_through, header, json, now, probed, sent};
+use crate::common::{
+    announced, answer, body, email_through, header, json, now, probed, sent, undeclared_by,
+};
 
 fn postmark() -> Postmark {
     Postmark::new(
@@ -534,4 +536,44 @@ fn resend_s_probe_says_where_the_sending_domain_tracks_opens_or_clicks() {
         )],
     );
     assert_eq!(unlisted, [Probe::Taken]);
+}
+
+#[test]
+fn postmark_s_and_resend_s_sends_reads_and_doctor_s_reads_are_declared() {
+    for (transport, email, answers) in [
+        (
+            "postmark",
+            email_through(postmark()),
+            vec![json(200, &json!({ "MessageID": "m-1", "ErrorCode": 0 }))],
+        ),
+        (
+            "resend",
+            email_through(resend()),
+            vec![
+                json(200, &json!({ "id": "e-1" })),
+                json(
+                    200,
+                    &json!({ "id": "e-1", "message_id": "<a1@example.org>" }),
+                ),
+            ],
+        ),
+    ] {
+        let http = ScriptedHttp::new(answers);
+        assert!(
+            matches!(sent(&email, &http, &Step::Post), Sent::Landed(_)),
+            "{transport}"
+        );
+        let (_, read) = probed(&email, Vec::new());
+        let requests = [http.requests(), read].concat();
+        assert_eq!(
+            requests.len(),
+            if transport == "resend" { 3 } else { 2 },
+            "{transport}"
+        );
+        assert_eq!(
+            undeclared_by(&requests, &[("transport", transport)]),
+            Vec::<String>::new(),
+            "{transport}"
+        );
+    }
 }

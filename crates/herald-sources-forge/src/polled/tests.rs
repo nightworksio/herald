@@ -207,6 +207,10 @@ fn a_tag_with_a_release_is_the_release_s_and_a_tag_without_one_is_read_in_full()
     );
     let found = polled(&source, &http, Some(&seen(&[]))).unwrap().unwrap();
     assert_eq!(
+        crate::declared::undeclared(Forge::GitHub, "https://forge.example/api", &http.called()),
+        Vec::<String>::new()
+    );
+    assert_eq!(
         identities(&found),
         [
             ("forge.example/7/v2-rc.1", Some(Signal::Tag)),

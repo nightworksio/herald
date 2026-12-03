@@ -21,7 +21,7 @@ use crate::{Forge, Origin, Token};
 pub const GITHUB_REFUSED: &str = "the token may not read its milestones: a GitHub App or fine-grained token needs Issues: read or Pull requests: read, a classic token repo (public_repo for a public repository)";
 
 /// Why a GitLab project's milestones could not be read where it refused.
-pub const GITLAB_REFUSED: &str = "the token may not read its milestones or issue statistics: it needs read_api and the Guest role or higher";
+pub const GITLAB_REFUSED: &str = "the token may not read its milestones or issue statistics: it needs read_api, and GitLab's documentation names no role for reading them";
 
 /// Why a Forgejo repository's milestones could not be read where it
 /// refused.

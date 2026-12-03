@@ -1,4 +1,6 @@
-use herald_kinds::{Fault, SourceConfig, SourceKind};
+use herald_kinds::{Credential, Fault, Permit, SourceConfig, SourceKind, declares};
+use herald_ports::Secret;
+use herald_testing::{ScriptedHttp, undeclared, unwritten};
 
 use crate::Declared;
 
@@ -149,4 +151,124 @@ fn a_namespace_source_is_polled_as_its_packages_and_names_no_project() {
             .unwrap()
             .unlisted()
     );
+}
+
+fn called(source: &RegistrySource, token: Option<&str>) -> Vec<(&'static str, String)> {
+    let http = ScriptedHttp::new(Vec::new());
+    let credential = token.map(|value| Credential::Named(Secret::new("REGISTRY_TOKEN", value)));
+    match source.poller(credential, false) {
+        herald_kinds::Polling::One(poll) => {
+            let read = pollster::block_on(poll.polled(&http, None, jiff::Timestamp::UNIX_EPOCH));
+            assert!(read.is_err());
+        }
+        herald_kinds::Polling::Many(expand) => {
+            assert!(pollster::block_on(expand.listed(&http, None)).is_err());
+        }
+        _ => panic!("a registry source is polled as one or as its packages"),
+    }
+    http.called()
+}
+
+fn needed(permits: &'static [Permit], set: &[&str]) -> Vec<Permit> {
+    let read = |key: &str| {
+        set.contains(&key)
+            .then(|| herald_kinds::Setting::Text("true".to_owned()))
+    };
+    permits
+        .iter()
+        .filter(|permit| permit.when.holds(&read))
+        .copied()
+        .collect()
+}
+
+fn undeclared_of<K: SourceKind<File = RegistryOptions, Options = RegistrySource>>(
+    file: RegistryOptions,
+    token: Option<&str>,
+    set: &[&str],
+) -> Vec<String> {
+    let source = K::checked(file).unwrap();
+    let permits = needed(K::PERMITS, set);
+    let called = called(&source, token);
+    assert_ne!(called.len(), 0, "{}", K::NAME);
+    undeclared(&called, |method, path| declares(&permits, method, path))
+}
+
+#[test]
+fn every_request_a_registry_source_makes_is_declared_where_its_config_needs_it() {
+    let none = Vec::<String>::new();
+    let owned = |key: &str, value: &str| {
+        let mut file = RegistryOptions {
+            package: None,
+            ..options(None)
+        };
+        let value = Some(value.to_owned());
+        match key {
+            "scope" => file.scope = value,
+            "vendor" => file.vendor = value,
+            "owner" => file.owner = value,
+            _ => file.namespace = value,
+        }
+        file
+    };
+    assert_eq!(
+        undeclared_of::<CratesIoKind>(named("serde", None), None, &["package"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<CratesIoKind>(owned("owner", "user:dtolnay"), None, &["owner"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<NpmKind>(options(None), None, &["package"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<NpmKind>(options(Some("NPM_TOKEN")), Some("t"), &["package", "token"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<NpmKind>(owned("scope", "@acme"), None, &["scope"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<PackagistKind>(named("vendor/name", None), None, &["package"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<PackagistKind>(owned("vendor", "acme"), None, &["vendor"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<DockerHubKind>(named("library/nginx", None), None, &["package"]),
+        none
+    );
+    let hub = RegistryOptions {
+        username: Some("someone".to_owned()),
+        ..named("someone/app", Some("HUB_TOKEN"))
+    };
+    assert_eq!(
+        undeclared_of::<DockerHubKind>(hub, Some("t"), &["package", "token"]),
+        none
+    );
+    assert_eq!(
+        undeclared_of::<DockerHubKind>(owned("namespace", "acme"), None, &["namespace"]),
+        none
+    );
+}
+
+#[test]
+fn every_path_a_registry_source_declares_is_written_in_its_code() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let paths = [
+        PackagistKind::PERMITS,
+        CratesIoKind::PERMITS,
+        NpmKind::PERMITS,
+        DockerHubKind::PERMITS,
+        crate::OciKind::PERMITS,
+    ]
+    .into_iter()
+    .flatten()
+    .flat_map(|permit| permit.calls)
+    .map(|call| call.path);
+    assert_eq!(unwritten(paths, &[&src]).unwrap(), Vec::<String>::new());
 }

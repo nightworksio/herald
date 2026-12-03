@@ -1,6 +1,6 @@
 # ADR-0093: A Teams destination posts by workflow webhook or as a bot, in every cloud, and the bot takes commands
 
-**Status:** Accepted
+**Status:** Accepted; the `tenant` default of decision 3 superseded by [ADR-0112](0112-a-teams-bot-signs-in-under-its-own-tenant-unless-its-registration-is-for-every-tenant.md)
 **Date:** 2026-11-27
 
 ## Context
@@ -176,3 +176,4 @@ preformatted text, block quotes or HTML
 - [ADR-0016](0016-commands-are-carried-every-way-a-destination-offers-and-answered-from-what-herald-keeps.md): commands
 - [ADR-0067](0067-a-view-shows-its-repositories-advisories-to-private-routes-alone.md): private places
 - [ADR-0091](0091-herald-init-writes-a-first-config-and-its-workflow-and-posts-one-test-message.md): the store `herald init` picks
+- [ADR-0112](0112-a-teams-bot-signs-in-under-its-own-tenant-unless-its-registration-is-for-every-tenant.md): the sign-in tenant; decision 3 superseded in part there

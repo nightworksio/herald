@@ -18,6 +18,10 @@ pub(crate) const TRAINS_UNSAID: &str = "GitLab does not say the project has merg
 /// The forge whose merge trains must be said to be on before a hand-off.
 const GITLAB: &str = "gitlab";
 
+/// Why a queue run by herald takes no step where the forge merges into the
+/// branch only through its own queue.
+const OWN_REFUSED: &str = "the forge lets a pull request merge into the branch only through its own merge queue or merge train, so it refuses herald's own merge; give runs = \"forge\" to hand each pull request to it";
+
 /// Why a queue run by the forge takes no step where the forge says it has
 /// no merge queue on the branch and names no reason.
 const NO_FORGE_QUEUE: &str = "the forge says the branch has no merge queue or merge train";
@@ -85,18 +89,23 @@ pub(crate) fn resolved(method: Option<Method>, methods: Option<&Methods>) -> Opt
 }
 
 /// Why a queue run as `runs` says, merging by `method`, on the forge
-/// `forge` as a source's kind names it, hands nothing to the forge's queue
-/// on `branched`, each with the key at fault and the fix: the forge has
-/// none there, GitLab does not say it has, its API takes no hand-off, or
-/// its queue merges by another method, `"repository"` taken as `methods`
-/// allow.
+/// `forge` as a source's kind names it, cannot start on `branched`, each
+/// with the key at fault and the fix: run by herald where the forge merges
+/// only through its own queue; else the forge has none there, GitLab does
+/// not say it has, its API takes no hand-off, or its queue merges by
+/// another method, `"repository"` taken as `methods` allow.
 pub(crate) fn unhanded(
     (runs, method, forge): (Runs, Option<Method>, &str),
     branched: &Branched,
     methods: Option<&Methods>,
 ) -> Vec<(&'static str, String)> {
-    if runs != Runs::Forge {
-        return Vec::new();
+    if runs == Runs::Herald {
+        return branched
+            .queued
+            .only
+            .then(|| ("runs", OWN_REFUSED.to_owned()))
+            .into_iter()
+            .collect();
     }
     let unqueued = match (branched.queue, branched.queued.unhanded.as_deref()) {
         (Some(true) | None, None) => None,

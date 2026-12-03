@@ -1,4 +1,5 @@
-use herald_testing::ScriptedHttp;
+use herald_kinds::declares;
+use herald_testing::{ScriptedHttp, undeclared, unwritten};
 use serde_json::{Value, json};
 
 use super::*;
@@ -265,6 +266,14 @@ fn an_owner_s_images_are_listed_page_by_page_an_organization_first_then_a_user()
             .map(|(_, value)| value.redacted()),
         Some("Bearer «secret:GITHUB_TOKEN»".to_owned())
     );
+    assert_eq!(
+        undeclared(&http.called(), |method, path| declares(
+            GhcrKind::PERMITS,
+            method,
+            path
+        )),
+        Vec::<String>::new()
+    );
 }
 
 #[test]
@@ -416,6 +425,14 @@ fn an_image_polled_before_its_owner_is_listed_asks_an_organization_then_a_user()
         ..Cursor::default()
     };
     assert_eq!(polled(&poll, &http, Some(&cursor)), Ok(None));
+    assert_eq!(
+        undeclared(&http.called(), |method, path| declares(
+            GhcrKind::PERMITS,
+            method,
+            path
+        )),
+        Vec::<String>::new()
+    );
     let asked = http.asked();
     assert_eq!(
         asked[1],
@@ -659,4 +676,14 @@ fn an_owner_or_image_named_by_a_dot_segment_is_never_asked_for() {
         Err(Unpolled::Unreadable(_))
     ));
     assert_eq!(none.asked().len(), 0);
+}
+
+#[test]
+fn every_path_ghcr_declares_is_in_its_code() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let paths = GhcrKind::PERMITS
+        .iter()
+        .flat_map(|permit| permit.calls)
+        .map(|call| call.path);
+    assert_eq!(unwritten(paths, &[&src]).unwrap(), Vec::<String>::new());
 }

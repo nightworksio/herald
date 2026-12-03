@@ -748,7 +748,7 @@ An account on a server speaking the Mastodon client API.
 | `destinations.<name>.symbols.done` | [OneCharacter](#onecharacter) | A task done; `☑` where unset. |
 | `destinations.<name>.symbols.rule` | [OneCharacter](#onecharacter) | A rule's character, drawn three wide; `─` where unset. |
 | `destinations.<name>.symbols.todo` | [OneCharacter](#onecharacter) | A task to do; `☐` where unset. |
-| `destinations.<name>.token` | table | The secret holding the account's access token, granted `write:statuses` and `read:statuses`. |
+| `destinations.<name>.token` | table | The secret holding the account's access token, granted `write:statuses`, `read:statuses`, and `profile` or `read:accounts`. |
 | `destinations.<name>.token.secret` | string | The secret's name. |
 | `destinations.<name>.waits` | table | How long it waits before sending again where the server answers that it is unwell or limited and names no wait. |
 | `destinations.<name>.waits.limited` | [Duration](#duration) | After the platform answers that herald sends too often; the platform's own window where unset: "5m" on Mastodon, "5s" elsewhere. |
@@ -951,6 +951,7 @@ Microsoft Teams, by Workflows webhook or as a bot.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `destinations.<name>.registration` | [Registration](#registration) | The tenants the bot's app registration is for: `single-tenant` where unset, as Microsoft creates new bots, signing in under `tenant`; `multi-tenant` for a bot registered for every tenant, signing in under its cloud's Bot Framework tenant, `botframework.com` in the public cloud and `MicrosoftServices.onmicrosoft.us` in `gcc-high` and `dod`. |
 | `destinations.<name>.scope` | string | The resource the bot's token is for, in place of its cloud's, such as `https://api.botframework.com`. |
 | `destinations.<name>.service` | string | The service URL the bot posts through, in place of its cloud's, such as `https://smba.trafficmanager.net/teams/`. An activity Teams posts to the bot is taken only where the service URL it names is on this URL's origin. |
 | `destinations.<name>.symbols` | table | The characters its posts write where its markup has none: a task done and to do, a rule and a text list's bullet. |
@@ -958,7 +959,7 @@ Microsoft Teams, by Workflows webhook or as a bot.
 | `destinations.<name>.symbols.done` | [OneCharacter](#onecharacter) | A task done; `☑` where unset. |
 | `destinations.<name>.symbols.rule` | [OneCharacter](#onecharacter) | A rule's character, drawn three wide; `─` where unset. |
 | `destinations.<name>.symbols.todo` | [OneCharacter](#onecharacter) | A task to do; `☐` where unset. |
-| `destinations.<name>.tenant` | string | The id of the Microsoft Entra tenant the bot's app is registered in, for a bot registered for one tenant; where unset, the cloud's own tenant for bots registered for every tenant: `botframework.com` in the public cloud. |
+| `destinations.<name>.tenant` | string | The id or domain of the Microsoft Entra tenant the bot's app is registered in. A single-tenant bot signs in under it and needs it; a button that acts is pressed only in it. |
 | `destinations.<name>.waits` | table | How long it waits before sending again where Teams answers that it is unwell or limited and names no wait. |
 | `destinations.<name>.waits.limited` | [Duration](#duration) | After the platform answers that herald sends too often; the platform's own window where unset: "5m" on Mastodon, "5s" elsewhere. |
 | `destinations.<name>.waits.outage` | [Duration](#duration) | After the platform answers that it is unwell; "5s" where unset. |
@@ -2223,7 +2224,7 @@ A GitHub repository's releases, tags and packages.
 | `sources.<name>.approve_bot` | table | On GitLab, where Approve acts as herald: the bot account herald approves as, for a press by a person whose verified chat identity and role on the project allow it (ADR-0111). Whether GitLab counts the bot's approval towards a project's approval rules is not known until tried; the operator checks it on one merge request and decides whether the bot counts. |
 | `sources.<name>.approve_bot.committers` | boolean | Whether a press is refused where a commit of the merge request names the presser's GitLab name as its author or committer; true where absent. Commits name people by name and email alone, not by account, so a commit under another name is not caught. |
 | `sources.<name>.approve_bot.least` | [Permission](#permission) | The least the presser must be allowed on the project: "write" (GitLab's Developer role), "maintain" (Maintainer) or "admin"; "maintain" where absent. |
-| `sources.<name>.approve_bot.token` | table | The bot's token: a project or group access token, or a bot user's personal access token, with the `api` scope, of an account holding the Developer role or above on the project. Never the source's `token` or `write`. |
+| `sources.<name>.approve_bot.token` | table | The bot's token: a project or group access token, or a bot user's personal access token, with the `api` scope, of an account holding the Developer role or above on the project, the least herald approves with as its bot, where GitLab lets the Planner role and above approve, Planner and Reporter only where the project allows it. Never the source's `token` or `write`. |
 | `sources.<name>.approve_bot.token.secret` | string | The secret's name. |
 | `sources.<name>.approve_sign_in` | table | The GitHub App or GitLab application a person signs in through where `approve = "as-person"`. |
 | `sources.<name>.approve_sign_in.client_id` | string | The client id of a GitHub App with the device flow and user token expiry turned on, holding `pull_requests: write` and `metadata: read` and no other permission, installed on the repository's account; or of a GitLab application with the device flow turned on and the `api` scope alone. Never the one `sign_in` or a `write` names. |
@@ -2370,7 +2371,7 @@ A GitLab project's releases, tags and packages.
 | `sources.<name>.approve_bot` | table | On GitLab, where Approve acts as herald: the bot account herald approves as, for a press by a person whose verified chat identity and role on the project allow it (ADR-0111). Whether GitLab counts the bot's approval towards a project's approval rules is not known until tried; the operator checks it on one merge request and decides whether the bot counts. |
 | `sources.<name>.approve_bot.committers` | boolean | Whether a press is refused where a commit of the merge request names the presser's GitLab name as its author or committer; true where absent. Commits name people by name and email alone, not by account, so a commit under another name is not caught. |
 | `sources.<name>.approve_bot.least` | [Permission](#permission) | The least the presser must be allowed on the project: "write" (GitLab's Developer role), "maintain" (Maintainer) or "admin"; "maintain" where absent. |
-| `sources.<name>.approve_bot.token` | table | The bot's token: a project or group access token, or a bot user's personal access token, with the `api` scope, of an account holding the Developer role or above on the project. Never the source's `token` or `write`. |
+| `sources.<name>.approve_bot.token` | table | The bot's token: a project or group access token, or a bot user's personal access token, with the `api` scope, of an account holding the Developer role or above on the project, the least herald approves with as its bot, where GitLab lets the Planner role and above approve, Planner and Reporter only where the project allows it. Never the source's `token` or `write`. |
 | `sources.<name>.approve_bot.token.secret` | string | The secret's name. |
 | `sources.<name>.approve_sign_in` | table | The GitHub App or GitLab application a person signs in through where `approve = "as-person"`. |
 | `sources.<name>.approve_sign_in.client_id` | string | The client id of a GitHub App with the device flow and user token expiry turned on, holding `pull_requests: write` and `metadata: read` and no other permission, installed on the repository's account; or of a GitLab application with the device flow turned on and the `api` scope alone. Never the one `sign_in` or a `write` names. |
@@ -2517,7 +2518,7 @@ A Forgejo or Gitea repository's releases, tags and packages.
 | `sources.<name>.approve_bot` | table | On GitLab, where Approve acts as herald: the bot account herald approves as, for a press by a person whose verified chat identity and role on the project allow it (ADR-0111). Whether GitLab counts the bot's approval towards a project's approval rules is not known until tried; the operator checks it on one merge request and decides whether the bot counts. |
 | `sources.<name>.approve_bot.committers` | boolean | Whether a press is refused where a commit of the merge request names the presser's GitLab name as its author or committer; true where absent. Commits name people by name and email alone, not by account, so a commit under another name is not caught. |
 | `sources.<name>.approve_bot.least` | [Permission](#permission) | The least the presser must be allowed on the project: "write" (GitLab's Developer role), "maintain" (Maintainer) or "admin"; "maintain" where absent. |
-| `sources.<name>.approve_bot.token` | table | The bot's token: a project or group access token, or a bot user's personal access token, with the `api` scope, of an account holding the Developer role or above on the project. Never the source's `token` or `write`. |
+| `sources.<name>.approve_bot.token` | table | The bot's token: a project or group access token, or a bot user's personal access token, with the `api` scope, of an account holding the Developer role or above on the project, the least herald approves with as its bot, where GitLab lets the Planner role and above approve, Planner and Reporter only where the project allows it. Never the source's `token` or `write`. |
 | `sources.<name>.approve_bot.token.secret` | string | The secret's name. |
 | `sources.<name>.approve_sign_in` | table | The GitHub App or GitLab application a person signs in through where `approve = "as-person"`. |
 | `sources.<name>.approve_sign_in.client_id` | string | The client id of a GitHub App with the device flow and user token expiry turned on, holding `pull_requests: write` and `metadata: read` and no other permission, installed on the repository's account; or of a GitLab application with the device flow turned on and the `api` scope alone. Never the one `sign_in` or a `write` names. |
@@ -3762,6 +3763,10 @@ How many pages of its own posts the destination reads back, 5 by default.
 ### RecordKind
 
 A kind of record a store may keep beside its ledger, cursors, schedules and deliveries, which every store that keeps records keeps.
+
+### Registration
+
+The tenants a bot's app registration is for, which names the tenant it signs in under, as <https://learn.microsoft.com/en-us/azure/bot-service/bot-service-quickstart-registration?view=azure-bot-service-4.0> gives them: Microsoft creates new bots single-tenant, and bots registered for every tenant made before 31 July 2025 keep working.
 
 ### ReleaseRows
 

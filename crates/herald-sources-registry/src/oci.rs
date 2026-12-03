@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use herald_core::{Kind, SecretRef};
 use herald_kinds::{
-    Bound, Credential, Fault, Polling, Remembers, Source, SourceConfig, SourceKind,
+    Bound, Call, Credential, Fault, Host, Permit, Polling, Remembers, Source, SourceConfig,
+    SourceKind, UNDOCUMENTED, When,
 };
-use herald_ports::Secret;
+use herald_ports::{Method, Secret};
 
 mod catalog;
 mod image;
@@ -39,6 +40,76 @@ impl SourceKind for OciKind {
     const NAME: &str = KIND;
     const DESCRIPTION: &str =
         "A container image's tags on any registry serving the OCI Distribution API.";
+    const PERMITS: &[Permit] = &[
+        Permit {
+            feature: "read a repository's tags, its tags' manifests and their config blobs",
+            platform_permission: &["repository:{repository}:pull"],
+            why: "a registry that challenges a request issues a token of this scope to read a repository",
+            documented: &[
+                "https://distribution.github.io/distribution/spec/auth/scope/#resource-actions",
+                "https://docs.docker.com/reference/api/registry/auth/",
+            ],
+            when: When::Set("repository"),
+            calls: &[
+                Call {
+                    method: Method::Get,
+                    path: "/v2/*/tags/list",
+                },
+                Call {
+                    method: Method::Get,
+                    path: "/v2/*/manifests/{}",
+                },
+                Call {
+                    method: Method::Get,
+                    path: "/v2/*/blobs/{}",
+                },
+            ],
+        },
+        Permit {
+            feature: "list the registry's repositories",
+            platform_permission: &[UNDOCUMENTED],
+            why: "no registry's documentation names the scope that reads the catalog; herald asks for `registry:catalog:*`",
+            documented: &[
+                "https://distribution.github.io/distribution/spec/auth/scope/#example-resource-types",
+                "https://distribution.github.io/distribution/spec/api/#catalog",
+            ],
+            when: When::Set("catalog"),
+            calls: &[Call {
+                method: Method::Get,
+                path: "/v2/_catalog",
+            }],
+        },
+        Permit {
+            feature: "exchange `username` and `token` for a token of the scope a challenge names",
+            platform_permission: &[],
+            why: "the token service the registry's challenge names issues it to the credential the registry takes",
+            documented: &["https://docs.docker.com/reference/api/registry/auth/"],
+            when: When::Always,
+            calls: &[Call {
+                method: Method::Get,
+                path: "/*",
+            }],
+        },
+    ];
+    const HOSTS: &[Host] = &[
+        Host {
+            origin: "{registry}",
+            when: When::Always,
+        },
+        Host {
+            origin: "the token service a challenge names, on the registry's own origin or on {auth}, https://auth.docker.io for Docker Hub where unset",
+            when: When::Always,
+        },
+        Host {
+            origin: "{blobs}, where the registry redirects a config blob; Docker Hub's and GitHub's blob hosts for their registries where unset",
+            when: When::Always,
+        },
+    ];
+    const CARRIES: &[&str] = &[
+        "herald's `User-Agent`",
+        "`username` and `token`, where set, as Basic auth to the registry and its token service; then the bearer token the service issued",
+        "nothing of herald's on a blob's redirect",
+    ];
 
     type File = OciOptions;
     type Options = OciSource;

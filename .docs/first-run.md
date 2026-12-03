@@ -97,7 +97,7 @@ bot posts to the channel whose id the first run asks.
 ### `mastodon-token`
 
 An access token of the account herald posts as, on its server, granted
-`write:statuses` and `read:statuses`. Mastodon's documentation describes
+`write:statuses`, `read:statuses`, and `profile` or `read:accounts`. Mastodon's documentation describes
 obtaining one at <https://docs.joinmastodon.org/client/authorized/>.
 
 ### `matrix-bot`
@@ -145,7 +145,12 @@ page shows the "Microsoft App ID" and "App Tenant ID" the first run asks,
 and "Manage", next to the app id, leads to "Certificates + secrets", where
 a new client secret is made and its value shown once
 (<https://learn.microsoft.com/en-us/azure/bot-service/bot-service-quickstart-registration?view=azure-bot-service-4.0>).
-The secret is the value herald's secret holds. In GCC High and DoD the bot
+The secret is the value herald's secret holds. The bot signs in under its
+tenant; a bot registered for every tenant, which Microsoft created until
+31 July 2025 and which keeps working (the same page), writes
+`registration = "multi-tenant"` and signs in under its cloud's Bot
+Framework tenant
+(<https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-authentication?view=azure-bot-service-4.0>). In GCC High and DoD the bot
 is registered on Azure Government and `cloud` names it
 (<https://learn.microsoft.com/en-us/azure/bot-service/how-to-deploy-gov-cloud-high?view=azure-bot-service-4.0>).
 
@@ -358,7 +363,10 @@ Resend, as an address of a domain it verified, with an API key, which the
 secret holds and herald sends as a bearer token to `https://api.resend.com`
 alone, or to `endpoint` where the table names one
 (<https://resend.com/docs/api-reference/emails/send-email>). A key with
-sending access alone is enough to send. `herald doctor --online` lists the
+sending access alone is enough to send. Resend answers a sent email's
+Message-ID (`GET /emails/{id}`), which herald names a later part's parent
+by, only to a key with full access
+(<https://resend.com/docs/api-reference/errors>). `herald doctor --online` lists the
 account's domains (`GET /domains`), which sends nothing; a key with sending
 access alone may not list them, so with one doctor says that whether it
 sends is not asked (<https://resend.com/docs/api-reference/errors>).

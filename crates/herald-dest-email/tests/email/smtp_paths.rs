@@ -14,7 +14,7 @@ use herald_testing::{FakeSigner, ScriptedHttp, ScriptedStreams};
 use serde_json::json;
 
 use crate::common::{
-    addressed, body, dial, email_through, field, mailbox, minted, named, now, token,
+    addressed, body, dial, email_through, field, mailbox, minted, named, now, token, undeclared_by,
 };
 use crate::smtp::{
     GREETED, OFFERS, OK, decoded, microsoft, password, plain, sent_through, server, session,
@@ -94,6 +94,13 @@ fn xoauth2_answers_a_refusal_challenge_with_an_empty_line_and_reads_the_refusal(
     assert_eq!(
         sent_through(&email, &streams, &http),
         refused("the SMTP server refused herald's sign-in, answering 535 5.7.3")
+    );
+    assert_eq!(
+        undeclared_by(
+            &http.requests(),
+            &[("transport", "smtp"), ("oauth", "microsoft")]
+        ),
+        Vec::<String>::new()
     );
     let kept = streams.kept();
     assert_eq!(kept[6], "C: \r\n");
@@ -295,6 +302,10 @@ fn a_table_reaches_its_server_signing_in_by_login_or_by_google_s_token() {
         streams.kept()
     );
     let requests = http.requests();
+    assert_eq!(
+        undeclared_by(&requests, &[("transport", "smtp"), ("oauth", "google")]),
+        Vec::<String>::new()
+    );
     assert_eq!(
         field(&body(&requests[0]), "refresh_token").as_deref(),
         Some("refresh")
