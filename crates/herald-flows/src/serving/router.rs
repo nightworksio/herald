@@ -2,7 +2,7 @@
 //! part of the server that answers each.
 
 use herald_core::Escaping;
-use herald_core::status;
+use herald_core::{allowed, status};
 use herald_kinds::Endpoint;
 use herald_peers::discovery::{API, NODEINFO, NODEINFO_LINKS};
 use herald_peers::keys::WELL_KNOWN;
@@ -82,8 +82,9 @@ pub async fn answer<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http
             Some(audience) => inboxed(serving, inbound, audience).await,
             None => missing("actor on this host"),
         },
-        (_, HEALTH | WEBFINGER | SHARED_INBOX | WELL_KNOWN | NODEINFO_LINKS | NODEINFO) => {
-            unmethodical()
+        (_, SHARED_INBOX) => unmethodical(allowed::POST),
+        (_, HEALTH | WEBFINGER | WELL_KNOWN | NODEINFO_LINKS | NODEINFO) => {
+            unmethodical(allowed::GET)
         }
         (method, path) => prefixed(serving, method, path, inbound).await,
     }
@@ -110,7 +111,7 @@ async fn prefixed<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http, 
         return if method == "POST" {
             commanded(serving, Endpoint::Posted, destination, "", inbound).await
         } else {
-            unmethodical()
+            unmethodical(allowed::POST)
         };
     }
     if let Some((destination, rest)) = path
@@ -123,14 +124,14 @@ async fn prefixed<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http, 
         return if method == "POST" {
             app_hooked(serving, app, inbound).await
         } else {
-            unmethodical()
+            unmethodical(allowed::POST)
         };
     }
     if let Some(source) = path.strip_prefix(HOOKS) {
         return if method == "POST" {
             hooked(serving, source, inbound).await
         } else {
-            unmethodical()
+            unmethodical(allowed::POST)
         };
     }
     if let Some(rest) = path.strip_prefix(HAND_OVER) {
@@ -161,7 +162,8 @@ async fn projects<S: Store, C: Clock, G, V: Verifier, H: Http, P, K>(
     match (method, segments.as_slice()) {
         ("POST", [project, "events"]) => posted(serving, project, inbound).await,
         ("GET", [project, "events", id]) => standing(serving, project, id, inbound).await,
-        (_, [_, "events"] | [_, "events", _]) => unmethodical(),
+        (_, [_, "events"]) => unmethodical(allowed::POST),
+        (_, [_, "events", _]) => unmethodical(allowed::GET),
         _ => missing("such path"),
     }
 }
@@ -190,7 +192,8 @@ async fn users<S: Store, C: Clock, G: Signer, V: Verifier, H, P: Http, K: Keyrin
         ("GET", [_, "notes", key]) => noted(serving, served, key).await,
         ("GET", [_, "outbox"]) => outboxed(serving, served, inbound.query).await,
         ("GET", [_, "followers"]) => counted(serving, served, acting.destination()).await,
-        (_, [_] | [_, "inbox" | "outbox" | "followers"] | [_, "notes", _]) => unmethodical(),
+        (_, [_, "inbox"]) => unmethodical(allowed::POST),
+        (_, [_] | [_, "outbox" | "followers"] | [_, "notes", _]) => unmethodical(allowed::GET),
         _ => missing("such path"),
     }
 }

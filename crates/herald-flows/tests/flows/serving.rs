@@ -8,7 +8,7 @@ use herald_ports::{Admitted, Algorithm, CryptoError, Deliveries, Ledger, Sealing
 use herald_records::MemoryKeyring;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier, fake_ed25519};
 
-use crate::harness::{Failing, Fault, Script, broken, healthy, keys_in};
+use crate::harness::{Failing, Fault, Script, allowed, broken, healthy, keys_in};
 use crate::inbound::{ANA, ANA_KEY, FOLLOW, activity, at, borrowed, document};
 
 pub(crate) const EVENT: &str =
@@ -305,7 +305,7 @@ fn health_is_answered_and_every_path_herald_does_not_serve_is_not_found() {
         method: "POST",
         ..get("/healthz")
     };
-    assert_eq!(world.answer(&posted).reply.status, 405);
+    assert_eq!(allowed(&world.answer(&posted)), Some("GET"));
     for path in [
         "/",
         "/users/nobody",
@@ -318,18 +318,18 @@ fn health_is_answered_and_every_path_herald_does_not_serve_is_not_found() {
         said(&world.answer(&get("/hand-over/nothing/here"))),
         (404, TEXT, "herald serves no such page here".to_owned())
     );
-    for (method, path) in [
-        ("PUT", "/users/php-mutation-gate"),
-        ("GET", "/users/php-mutation-gate/inbox"),
-        ("POST", "/users/php-mutation-gate/notes/0"),
-        ("GET", "/hooks/gate"),
-        ("DELETE", "/inbox"),
+    for (method, path, takes) in [
+        ("PUT", "/users/php-mutation-gate", "GET"),
+        ("GET", "/users/php-mutation-gate/inbox", "POST"),
+        ("POST", "/users/php-mutation-gate/notes/0", "GET"),
+        ("GET", "/hooks/gate", "POST"),
+        ("DELETE", "/inbox", "POST"),
     ] {
         let asked = Inbound {
             method,
             ..get(path)
         };
-        assert_eq!(world.answer(&asked).reply.status, 405, "{method} {path}");
+        assert_eq!(allowed(&world.answer(&asked)), Some(takes));
     }
 }
 

@@ -4,7 +4,7 @@
 
 use std::iter::once;
 
-use herald_core::{DestinationName, Escaping, Feed, media, status};
+use herald_core::{DestinationName, Escaping, Feed, allowed, media, status};
 use herald_peers::answer::{CONTENT_TYPE, ETAG};
 use herald_peers::digest::{CONTENT_DIGEST, content_digest};
 use herald_peers::feed::{BEFORE, FEEDS, Listed, Page, tag};
@@ -35,7 +35,7 @@ pub(super) async fn api<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: 
         return if inbound.method == "POST" {
             pushed(serving, inbound, &name).await
         } else {
-            unmethodical()
+            unmethodical(allowed::POST)
         };
     }
     let named = rest
@@ -44,7 +44,7 @@ pub(super) async fn api<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: 
     let answered = match (inbound.method, named) {
         ("GET", Some(Some(name))) => feed(serving, inbound, &name).await,
         (_, Some(None) | None) => missing("such path"),
-        (_, Some(Some(_))) => unmethodical(),
+        (_, Some(Some(_))) => unmethodical(allowed::GET),
     };
     signed(serving, inbound, answered).await
 }

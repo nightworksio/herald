@@ -488,7 +488,7 @@ fn a_push_to_a_source_that_is_no_inbox_is_forbidden_and_off_the_domain_not_found
         method: "GET",
         ..get(INBOX)
     });
-    assert_eq!(got.reply.status, 405);
+    assert_eq!(crate::harness::allowed(&got), Some("POST"));
     assert_eq!(world.answer(&get("/herald/v1/inbox/%zz")).reply.status, 404);
 }
 

@@ -225,7 +225,7 @@ async fn answered<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
         Read::Refused(reason) => refusal(status::BAD_REQUEST, reason),
         Read::Unvouched(reason) => refusal(status::UNAUTHORIZED, reason),
         Read::Unread(reason) => unread(serving.ports.store, namespace, verified, reason).await,
-        Read::Unmethodical => unmethodical(),
+        Read::Unmethodical(allowed) => unmethodical(allowed),
         Read::Missing(what) => missing(what),
     }
 }

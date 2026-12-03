@@ -225,7 +225,7 @@ fn a_page_no_feed_or_host_serves_is_missing_and_still_signed() {
         method: "POST",
         ..get("/herald/v1/feeds/releases")
     };
-    assert_eq!(world.answer(&posted).reply.status, 405);
+    assert_eq!(crate::harness::allowed(&world.answer(&posted)), Some("GET"));
 }
 
 #[test]

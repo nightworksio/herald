@@ -321,8 +321,8 @@ pub enum Read {
     Unvouched(String),
     /// A request that could not be read, why; its delivery is released.
     Unread(String),
-    /// A method the path does not take.
-    Unmethodical,
+    /// A method the path does not take, with the methods it takes.
+    Unmethodical(&'static str),
     /// A path the endpoint does not serve, named as missing.
     Missing(&'static str),
 }

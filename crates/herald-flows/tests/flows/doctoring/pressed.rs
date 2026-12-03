@@ -232,6 +232,11 @@ approve_token = { key = { secret = "HERALD_APPROVE_KEY" } }
 /// `acting`'s source `gate` read from GitLab, its Approve as `approve`
 /// says.
 fn on_gitlab(approve: &str) -> Config {
+    loaded(&gitlab_text(approve))
+}
+
+/// The text of [`on_gitlab`]'s config.
+fn gitlab_text(approve: &str) -> String {
     let text = r#"version = 1
 [store]
 kind = "sqlite"
@@ -262,7 +267,7 @@ destination = "posted"
 channel = "C0123456789"
 template = "herald:pull-request"
 "#;
-    loaded(&text.replace("APPROVE", approve))
+    text.replace("APPROVE", approve)
 }
 
 #[test]
@@ -298,4 +303,23 @@ fn a_gitlab_source_approving_as_herald_names_its_bot_or_is_a_mistake_where_revie
             && notes[0].contains("not known until tried")
     );
     assert_eq!(found("approve = \"page\""), (Vec::new(), Vec::new()));
+}
+
+#[test]
+fn a_gitlab_source_naming_a_route_that_offers_review_is_a_mistake_with_no_bot() {
+    let named = loaded(&format!(
+        "{}[sources.quiet.repositories.\"quiet\"]\nroutes = [\"posted\"]\n",
+        gitlab_text("approve = \"page\"")
+            .replace("repository = \"acme/quiet\"", "owner = \"acme\"")
+    ));
+    let mistakes: Vec<String> = on(&named, &server(), &Here::default())
+        .mistakes
+        .into_iter()
+        .filter(|mistake| mistake.contains("approve_bot"))
+        .collect();
+    assert_eq!(mistakes.len(), 1, "{mistakes:?}");
+    assert!(
+        mistakes[0].starts_with("The source quiet: Approve acts as herald"),
+        "{mistakes:?}"
+    );
 }

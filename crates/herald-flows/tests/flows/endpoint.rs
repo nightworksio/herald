@@ -244,7 +244,7 @@ fn commands_for_a_destination_taking_none_over_http_are_not_served() {
         headers: &[],
         body: b"",
     });
-    assert_eq!(got.reply.status, 405);
+    assert_eq!(crate::harness::allowed(&got), Some("POST"));
 }
 
 fn matrix(world: &World, method: &str, path: &str, token: &str, body: &[u8]) -> Answered {
@@ -393,10 +393,8 @@ fn a_homeserver_asking_after_users_rooms_and_its_ping_is_answered() {
         200
     );
     assert_eq!(
-        matrix(&world, "DELETE", &at("ping"), "hs-token", b"")
-            .reply
-            .status,
-        405
+        crate::harness::allowed(&matrix(&world, "DELETE", &at("ping"), "hs-token", b"")),
+        Some("POST")
     );
     assert_eq!(
         matrix(&world, "GET", &at("thirdparty/protocol"), "hs-token", b"")

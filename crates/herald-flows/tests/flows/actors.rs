@@ -214,7 +214,7 @@ fn an_actor_s_outbox_counts_its_notes_and_pages_them_newest_first_as_creates() {
         method: "POST",
         ..get(outbox)
     };
-    assert_eq!(world.answer(&posted).reply.status, 405);
+    assert_eq!(crate::harness::allowed(&world.answer(&posted)), Some("GET"));
     let unread = World::failing(Fault::ReadsNotes);
     assert_eq!(unread.answer(&get(outbox)).reply.status, 503);
 }
@@ -256,7 +256,7 @@ fn an_actor_s_followers_are_counted_and_never_listed() {
         method: "POST",
         ..get(followers)
     };
-    assert_eq!(world.answer(&posted).reply.status, 405);
+    assert_eq!(crate::harness::allowed(&world.answer(&posted)), Some("GET"));
     let unread = World::failing(Fault::Subscribers);
     assert_eq!(unread.answer(&get(followers)).reply.status, 503);
     let text = config_text().replace(

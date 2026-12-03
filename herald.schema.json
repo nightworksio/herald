@@ -8560,7 +8560,7 @@
               "$ref": "#/$defs/Approving"
             },
             "approve_bot": {
-              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111). Whether GitLab counts the\nbot's approval towards a project's approval rules is not known until\ntried; the operator checks it on one merge request and decides\nwhether the bot counts.",
+              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111). Whether GitLab counts the\nbot's approval towards a project's approval rules is not known until\ntried; the operator checks it on one merge request and decides\nwhether the bot counts. herald does not read whether the presser is\nan eligible approver under the project's approval rules.",
               "$ref": "#/$defs/ApproveBot"
             },
             "approve_sign_in": {
@@ -8933,7 +8933,7 @@
               "$ref": "#/$defs/Approving"
             },
             "approve_bot": {
-              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111). Whether GitLab counts the\nbot's approval towards a project's approval rules is not known until\ntried; the operator checks it on one merge request and decides\nwhether the bot counts.",
+              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111). Whether GitLab counts the\nbot's approval towards a project's approval rules is not known until\ntried; the operator checks it on one merge request and decides\nwhether the bot counts. herald does not read whether the presser is\nan eligible approver under the project's approval rules.",
               "$ref": "#/$defs/ApproveBot"
             },
             "approve_sign_in": {
@@ -9306,7 +9306,7 @@
               "$ref": "#/$defs/Approving"
             },
             "approve_bot": {
-              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111). Whether GitLab counts the\nbot's approval towards a project's approval rules is not known until\ntried; the operator checks it on one merge request and decides\nwhether the bot counts.",
+              "description": "On GitLab, where Approve acts as herald: the bot account herald\napproves as, for a press by a person whose verified chat identity and\nrole on the project allow it (ADR-0111). Whether GitLab counts the\nbot's approval towards a project's approval rules is not known until\ntried; the operator checks it on one merge request and decides\nwhether the bot counts. herald does not read whether the presser is\nan eligible approver under the project's approval rules.",
               "$ref": "#/$defs/ApproveBot"
             },
             "approve_sign_in": {

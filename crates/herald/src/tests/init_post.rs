@@ -42,6 +42,14 @@ fn credential() -> String {
     "t".repeat(68)
 }
 
+/// A terminal a credential is typed on unseen, where one is there.
+type Terminal<'a> = Option<&'a dyn Fn() -> std::io::Result<String>>;
+
+/// A terminal no credential is asked on.
+fn unasked() -> std::io::Result<String> {
+    panic!("the terminal was read")
+}
+
 /// What a first run in `directory` does with `extra` flags past [`FLAGS`]
 /// and, where they name no preset, [`ANNOUNCED`], the operator answering
 /// `answer`, in an environment of `vars`, reaching `world` where one is
@@ -52,7 +60,7 @@ fn first_run(
     (extra, answer): (&[&str], &str),
     vars: &BTreeMap<String, String>,
     world: Option<&World>,
-    unechoed: Option<&dyn Fn() -> std::io::Result<String>>,
+    unechoed: Terminal<'_>,
 ) -> (Result<u8, String>, String) {
     git(directory, "git@github.com:owner/app.git");
     let reaching = |base: herald_ports::Base<'_>, _: &herald_ports::Outbound| {
@@ -105,7 +113,6 @@ fn seen(world: &World) -> Vec<String> {
 fn a_first_run_shows_its_test_message_and_posts_it_once_with_the_credential_the_environment_sets() {
     let directory = tempfile::tempdir().unwrap();
     let world = answering(200, r#"{"id":"1"}"#);
-    let unasked = || -> std::io::Result<String> { panic!("the terminal was read") };
     let (done, out) = first_run(
         directory.path(),
         (
@@ -174,26 +181,25 @@ fn without_a_terminal_or_with_nothing_typed_nothing_is_posted_and_the_command_to
  {
     let typed_nothing = || Ok(String::new());
     let unread = || Err(std::io::Error::other("no terminal"));
-    let unechoed: [Option<&dyn Fn() -> std::io::Result<String>>; 3] =
-        [None, Some(&typed_nothing), Some(&unread)];
-    for (index, unechoed) in unechoed.into_iter().enumerate() {
+    let unterminal = "No terminal is there to ask on, so nothing was posted; ".to_owned();
+    let untyped = format!("Nothing was typed for {NAMED}, so nothing was posted; ");
+    let cases: [(Terminal<'_>, BTreeMap<String, String>, &str); 4] = [
+        (None, BTreeMap::new(), &unterminal),
+        (None, setting(webhook()), &unterminal),
+        (Some(&typed_nothing), BTreeMap::new(), &untyped),
+        (Some(&unread), BTreeMap::new(), &untyped),
+    ];
+    for (unechoed, vars, why) in cases {
         let directory = tempfile::tempdir().unwrap();
         let world = World::default();
         let (done, out) = first_run(
             directory.path(),
             (&[], "y\ny\n"),
-            &BTreeMap::new(),
+            &vars,
             Some(&world),
             unechoed,
         );
         assert_eq!(done, Ok(crate::DONE), "{out}");
-        let why = if index == 0 {
-            format!(
-                "{NAMED} is not set, and no terminal is there to type it on unseen, so nothing was posted; "
-            )
-        } else {
-            format!("Nothing was typed for {NAMED}, so nothing was posted; ")
-        };
         assert!(
             out.contains(&format!("{why}{}\n", later(directory.path()))),
             "{out}"
@@ -214,7 +220,7 @@ fn under_yes_or_where_the_operator_declines_nothing_is_posted_and_the_command_to
             (extra, answer),
             &setting(webhook()),
             Some(&world),
-            None,
+            Some(&unasked),
         );
         assert_eq!(done, Ok(crate::DONE), "{out}");
         assert!(out.contains("  title: herald test message\n"), "{out}");
@@ -242,7 +248,7 @@ fn a_test_message_the_chat_refuses_says_what_it_answered_without_the_credential_
         (&[], "y\ny\n"),
         &setting(webhook()),
         Some(&world),
-        None,
+        Some(&unasked),
     );
     assert_eq!(done, Ok(crate::STOPPED), "{out}");
     assert!(out.contains("Unknown Webhook"), "{out}");
@@ -265,7 +271,7 @@ fn a_chat_that_cannot_be_reached_is_said_and_the_files_stay_written() {
         (&[], "y\ny\n"),
         &setting(webhook()),
         None,
-        None,
+        Some(&unasked),
     );
     assert_eq!(done, Ok(crate::STOPPED), "{out}");
     assert!(

@@ -239,7 +239,7 @@ fn an_activity_of_another_channel_type_or_shape_is_refused() {
             },
         )
     };
-    assert_eq!(post("GET", &[]), Read::Unmethodical);
+    assert_eq!(post("GET", &[]), Read::Unmethodical("POST"));
     assert_eq!(post("POST", &["x"]), Read::Missing("such path"));
 }
 

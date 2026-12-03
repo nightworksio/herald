@@ -10,7 +10,7 @@
 
 use herald_config::Config;
 use herald_core::{Act, ActLine, SourceName};
-use herald_kinds::Carried;
+use herald_kinds::{Carried, Source};
 
 use super::{Findings, Gap, Layer, gap};
 
@@ -65,7 +65,7 @@ pub(super) fn approving(config: &Config, findings: &mut Findings) {
                     "Approve on the post of a pull request the source {} reads approves it as herald: {told}",
                     name.as_str(),
                 ));
-            } else if reviewed(config, name) {
+            } else if reviewed(config, (name, source)) {
                 findings
                     .mistakes
                     .push(format!("The source {}: {told}", name.as_str()));
@@ -85,10 +85,11 @@ pub(super) fn approving(config: &Config, findings: &mut Findings) {
 }
 
 /// Whether a route of `config` offers Review on the posts of the source
-/// `name`.
-fn reviewed(config: &Config, name: &SourceName) -> bool {
+/// `name`, whether the route names the source or the source names the
+/// route.
+fn reviewed(config: &Config, (name, source): (&SourceName, &Source)) -> bool {
     config.routes.iter().any(|route| {
-        route.route.filter.sources.contains(name)
+        (route.route.filter.sources.contains(name) || source.names_route(&route.route.id))
             && route
                 .route
                 .delivery

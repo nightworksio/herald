@@ -322,6 +322,33 @@ pub(super) fn answered_as(store: &Failing, answer: PressAnswer) -> bool {
 }
 
 #[test]
+fn a_hand_over_post_spends_its_address_before_its_token_is_read() {
+    let config = paged();
+    let store = held(&review_offer());
+    let none = scripted(&[]);
+    let handing = answered_with(&config, &store, &none, Stage::Pressed);
+    let path = page_of(&handing.said);
+    let unshaped = served(
+        (&config, &store),
+        &none,
+        &page_request("POST", &path, &[("origin", SERVER)], b"token=two+words"),
+        (NOON, true),
+    );
+    assert_eq!(unshaped.reply.status, 400);
+    headed(&unshaped);
+    assert!(kept(&store).handing.is_empty());
+    let again = served(
+        (&config, &store),
+        &none,
+        &page_request("POST", &path, &[("origin", SERVER)], b"token=glpat-approve"),
+        (NOON, true),
+    );
+    assert_eq!(again.reply.status, 404);
+    assert!(kept_token(&store).is_none());
+    assert_eq!(none.seen().len(), 0);
+}
+
+#[test]
 fn a_review_press_with_no_token_kept_gives_a_one_time_page_that_stores_one_token_sealed() {
     let config = paged();
     let store = held(&review_offer());
@@ -373,14 +400,6 @@ fn a_review_press_with_no_token_kept_gives_a_one_time_page_that_stores_one_token
     );
     assert_eq!(elsewhere.reply.status, 403);
     headed(&elsewhere);
-    let unshaped = served(
-        (&config, &store),
-        &none,
-        &page_request("POST", &path, &[("origin", SERVER)], b"token=two+words"),
-        (NOON, true),
-    );
-    assert_eq!(unshaped.reply.status, 400);
-    headed(&unshaped);
     assert!(kept(&store).handing.contains_key(ADA));
 
     let own = scripted(&[vec![user_is(42, "Ada")]]);
@@ -453,6 +472,11 @@ fn a_hand_over_page_answers_nothing_for_another_capability_an_ended_offer_or_ano
             (at, takes),
         );
         assert_eq!(answered.reply.status, status, "{method} {asked}");
+        assert_eq!(
+            crate::harness::allowed(&answered),
+            (status == 405).then_some("GET, POST"),
+            "{method} {asked}"
+        );
         headed(&answered);
     }
     assert!(kept_token(&store).is_none());

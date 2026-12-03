@@ -404,7 +404,8 @@ pub struct SourceOptions {
     /// role on the project allow it (ADR-0111). Whether GitLab counts the
     /// bot's approval towards a project's approval rules is not known until
     /// tried; the operator checks it on one merge request and decides
-    /// whether the bot counts.
+    /// whether the bot counts. herald does not read whether the presser is
+    /// an eligible approver under the project's approval rules.
     pub approve_bot: Option<ApproveBot>,
     /// How a merge queue brings a pull request's branch up to date with
     /// its base through the forge: "merge" merges the base in, keeping the

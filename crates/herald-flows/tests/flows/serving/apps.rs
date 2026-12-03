@@ -119,7 +119,7 @@ fn an_app_s_event_its_token_or_scope_does_not_let_through_is_refused_unread() {
         method: "GET",
         ..get("/api/projects/herald/events")
     };
-    assert_eq!(world.answer(&asked).reply.status, 405);
+    assert_eq!(crate::harness::allowed(&world.answer(&asked)), Some("POST"));
 }
 
 #[test]
@@ -231,7 +231,7 @@ fn where_an_app_s_event_stands_is_read_route_by_route_from_the_ledger() {
         method: "PUT",
         ..asked
     };
-    assert_eq!(world.answer(&put).reply.status, 405);
+    assert_eq!(crate::harness::allowed(&world.answer(&put)), Some("GET"));
 }
 
 #[test]
