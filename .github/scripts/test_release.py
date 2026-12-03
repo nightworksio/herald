@@ -86,6 +86,13 @@ class Changelog(unittest.TestCase):
         written = release.prepend("# Changelog\n\nEvery release.\n", "## [0.1.0] - 2026-10-31\n\n- One\n")
         self.assertEqual(written, "# Changelog\n\nEvery release.\n\n## [0.1.0] - 2026-10-31\n\n- One\n")
 
+    def test_starts_a_changelog_with_the_header(self):
+        section = "## [0.1.0] - 2026-10-31\n\n- One\n"
+        for missing in ("", "\n"):
+            self.assertEqual(release.prepend(missing, section), release.HEADER + "\n" + section)
+        second = release.prepend(release.prepend("", section), "## [0.2.0] - 2026-11-02\n\n- Two\n")
+        self.assertEqual(second, release.HEADER + "\n## [0.2.0] - 2026-11-02\n\n- Two\n\n" + section)
+
     def test_the_notes_are_the_tags_section_without_its_heading(self):
         self.assertEqual(release.notes(CHANGELOG, "v0.2.0"), "### Added\n\n- **store:** Something (#70)\n")
         self.assertEqual(release.notes(CHANGELOG, "v0.2.0-rc.1"), "### Added\n\n- A candidate (#69)\n")

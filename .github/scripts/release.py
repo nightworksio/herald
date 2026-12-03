@@ -40,6 +40,12 @@ SUBJECT = re.compile(r"^(?P<type>[a-z]+)(\([^)]*\))?(?P<breaking>!)?: ")
 BREAKING_FOOTER = re.compile(r"^BREAKING[ -]CHANGE: ", re.MULTILINE)
 
 CHANGELOG = "CHANGELOG.md"
+HEADER = """# Changelog
+
+Every release of nightworksio/herald. The layout is
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+"""
 
 LEVELS = ("patch", "minor", "major")
 DEPLOY = "deploy"
@@ -119,8 +125,11 @@ def next_version(last: str | None, messages: list[str], given: str) -> str:
 
 
 def prepend(changelog: str, section: str) -> str:
-    """The changelog with a version's section above every earlier one, below the header."""
-    lines = changelog.splitlines(keepends=True)
+    """The changelog with a version's section above every earlier one, below the header.
+
+    A changelog with no text takes the header first.
+    """
+    lines = (changelog if changelog.strip() else HEADER).splitlines(keepends=True)
     first = next((index for index, line in enumerate(lines) if line.startswith("## ")), len(lines))
     head = "".join(lines[:first]).rstrip("\n") + "\n\n"
     rest = "".join(lines[first:])
