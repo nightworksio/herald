@@ -6,19 +6,31 @@
 
 use herald_config::StatusAccess;
 use herald_core::{allowed, digest, media, same, status};
-use herald_pages::{CSS, HEADERS, JSON, LINKED, PAGE, Page, STYLE, STYLESHEET, proxied};
-use herald_ports::{Activity as _, Clock, Store};
+use herald_pages::{CSS, HEADERS, JSON, LINKED, Link, PAGE, Page, STYLE, STYLESHEET, proxied};
+use herald_ports::{Activity as _, Clock, LinkKeys as _, Store, Verifier};
 
 use super::replies::{Answered, headed, refusal, replied, unmethodical};
 use super::{Inbound, Serving};
+use crate::status_link::{opens, unread};
 
-/// What a page or its JSON is refused with where the page is served with an
-/// access herald does not serve.
-const UNSERVED: &str = "herald serves the status page with access = \"proxy\" alone";
+/// What a page is refused with where the page is served with an access
+/// herald does not serve.
+const UNSERVED: &str = "herald serves the status page with access = \"link\" or \"proxy\"";
+
+/// What a page is refused with where its address carries no link.
+const UNLINKED: &str =
+    "the status page was asked for with no link; herald status --link prints one";
+
+/// What a page is refused with where its link is not good.
+const UNOPENED: &str = "the status page's link has ended, or is not signed under the key the store keeps; herald status --link prints a new one";
+
+/// What a page is refused with where the store keeps no key.
+const KEYLESS: &str =
+    "the status page was asked for by link where the store keeps no key for links";
 
 /// The reply to `inbound` at `path`, where it is one of the page's and the
 /// config serves the page.
-pub(super) async fn served<S: Store, C: Clock, G, V, H, P, K>(
+pub(super) async fn served<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     path: &str,
     inbound: &Inbound<'_>,
@@ -32,9 +44,9 @@ pub(super) async fn served<S: Store, C: Clock, G, V, H, P, K>(
             read(serving, (media::JSON, Page::json)).await
         }
         ("GET", JSON) => unpresented(),
-        ("GET", _) => match viewed(serving, inbound) {
-            Ok(()) => read(serving, (media::HTML, |page: &Page| page.html(LINKED))).await,
-            Err(why) => refusal(status::FORBIDDEN, why),
+        ("GET", _) => match unviewed(serving, inbound).await {
+            None => read(serving, (media::HTML, |page: &Page| page.html(LINKED))).await,
+            Some(refused) => refused,
         },
         _ => unmethodical(allowed::GET),
     };
@@ -73,18 +85,39 @@ fn unpresented() -> Answered {
     refused
 }
 
-/// Whether `inbound` comes from a viewer the page's access names, or why
-/// not.
-fn viewed<S, C, G, V, H, P, K>(
+/// The refusal of `inbound` where it comes from no viewer the page's
+/// access names.
+async fn unviewed<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
-) -> Result<(), &'static str> {
-    let StatusAccess::Proxy(proxy) = &serving.config.status.access else {
-        return Err(UNSERVED);
-    };
-    proxied(inbound.peer, &proxy.from, inbound.header(&proxy.header))
-        .map(drop)
-        .map_err(herald_pages::Unproxied::why)
+) -> Option<Answered> {
+    let forbidden = |why: &str| Some(refusal(status::FORBIDDEN, why));
+    match &serving.config.status.access {
+        StatusAccess::Proxy(proxy) => {
+            proxied(inbound.peer, &proxy.from, inbound.header(&proxy.header))
+                .err()
+                .and_then(|unproxied| forbidden(unproxied.why()))
+        }
+        StatusAccess::Link => {
+            let Some(link) = inbound.query.and_then(Link::parse) else {
+                return forbidden(UNLINKED);
+            };
+            let Some(keys) = serving.ports.store.link_keys() else {
+                return forbidden(KEYLESS);
+            };
+            let kept = match keys.link_key().await {
+                Ok(kept) => kept,
+                Err(error) => return Some(refusal(status::UNAVAILABLE, unread(&error))),
+            };
+            let now = serving.ports.clock.now();
+            match kept {
+                Some(key) if opens(serving.verifier, &key.value, &link, now).await => None,
+                Some(_) => forbidden(UNOPENED),
+                None => forbidden(KEYLESS),
+            }
+        }
+        StatusAccess::SignIn => forbidden(UNSERVED),
+    }
 }
 
 /// The page of the activity record the store keeps, as `shown` writes it,

@@ -14,7 +14,7 @@ use herald_core::{
 use super::*;
 use crate::erased::Erased;
 use crate::store::Keeper;
-use crate::store::{Actions as _, Pulls as _, Recalls as _};
+use crate::store::{Actions as _, LinkKeys as _, Pulls as _, Recalls as _};
 
 const NAMESPACE: &str = "namespace";
 
@@ -230,6 +230,20 @@ impl crate::Recalls for Refusing {
         _: Option<Version>,
     ) -> Result<Written, StoreError> {
         Err(refused("put_advised"))
+    }
+}
+
+impl crate::LinkKeys for Refusing {
+    async fn link_key(&self) -> Result<Option<Versioned<herald_core::LinkKey>>, StoreError> {
+        Err(refused("link_key"))
+    }
+
+    async fn put_link_key(
+        &self,
+        _: &herald_core::LinkKey,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        Err(refused("put_link_key"))
     }
 }
 
@@ -502,7 +516,7 @@ fn an_erased_store_holds_and_skips_what_the_store_it_erases_does() {
         let erased = Erased(&store as &dyn DynStore);
         assert_eq!(
             Held::ALL.map(|held| Keeper::holds(&erased, held)),
-            [holding; 18]
+            [holding; 19]
         );
         assert_eq!(Keeper::skipped(&erased), ["corrupt.json"]);
         assert_eq!(Keeper::writes_one_at_a_time(&erased), holding);

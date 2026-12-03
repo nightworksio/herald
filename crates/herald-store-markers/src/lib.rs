@@ -199,6 +199,7 @@ impl<M: Markers, G: Signer> Store for MarkersStore<M, G> {
     type Recalls = Unkept;
     type Actions = Unkept;
     type Activity = Unkept;
+    type LinkKeys = Unkept;
     type Waiting = Unkept;
     type Tokens = Unkept;
     type Published = Unkept;
@@ -260,6 +261,10 @@ impl<M: Markers, G: Signer> Store for MarkersStore<M, G> {
     }
 
     fn activity(&self) -> Option<&Unkept> {
+        None
+    }
+
+    fn link_keys(&self) -> Option<&Unkept> {
         None
     }
 

@@ -245,3 +245,112 @@ fn a_run_s_output_says_once_where_an_activity_entry_was_not_kept() {
         format!("{warned}\npolled\npolled\n{warned}\n")
     );
 }
+
+/// [`CONFIG`] serving the status page by link at `https://herald.example`.
+fn linking() -> String {
+    format!("{CONFIG}[server]\nurl = \"https://herald.example\"\n[status]\nserve = true\n")
+}
+
+/// The link the first line of `out` prints, where it prints one.
+fn printed_link(out: &str) -> herald_pages::Link {
+    let printed = out.lines().next().unwrap();
+    let query = printed
+        .strip_prefix("https://herald.example/herald/status?")
+        .unwrap();
+    herald_pages::Link::parse(query).unwrap()
+}
+
+/// Whether `link` opens the page under the key the store keeps.
+fn opens(world: &World, link: &herald_pages::Link) -> bool {
+    use herald_ports::{LinkKeys as _, Store as _};
+    let store = kept(world);
+    let key = pollster::block_on(store.link_keys().unwrap().link_key())
+        .unwrap()
+        .unwrap()
+        .value;
+    pollster::block_on(herald_flows::opens(
+        &herald_crypto::RingVerifier,
+        &key,
+        link,
+        jiff::Timestamp::now(),
+    ))
+}
+
+#[test]
+fn a_link_is_signed_under_the_key_made_once_and_a_new_key_ends_every_older_link() {
+    let setup = setup(&linking());
+    let world = World::default();
+    let first = herald(&setup, &world, &["status", "--link"]);
+    assert_eq!((first.code, first.err.as_str()), (DONE, ""));
+    let lines: Vec<&str> = first.out.lines().collect();
+    assert_eq!(lines.len(), 2, "{}", first.out);
+    let link = printed_link(&first.out);
+    assert_eq!(
+        lines[1],
+        format!(
+            "It opens the status page until {}, to whoever holds it; herald status --new-key ends it sooner.",
+            link.until
+        )
+    );
+    assert!(opens(&world, &link));
+    let again = printed_link(&herald(&setup, &world, &["status", "--link"]).out);
+    assert!(opens(&world, &again));
+    let replaced = herald(&setup, &world, &["status", "--new-key"]);
+    assert_eq!(
+        (replaced.code, replaced.out.as_str()),
+        (
+            DONE,
+            "The status page's link key is replaced: no link signed under the key it replaces opens the page.\n"
+        )
+    );
+    assert!(!opens(&world, &link) && !opens(&world, &again));
+    let both = herald(&setup, &world, &["status", "--new-key", "--link"]);
+    assert_eq!(both.code, DONE);
+    let after = both.out.lines().nth(1).unwrap();
+    let fresh = herald_pages::Link::parse(
+        after
+            .strip_prefix("https://herald.example/herald/status?")
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(opens(&world, &fresh));
+}
+
+#[test]
+fn a_link_is_refused_where_the_page_is_not_served_by_link_has_no_address_or_no_store_keeps_its_key()
+{
+    let world = World::default();
+    let refused = |config: &str, args: &[&str]| {
+        let run = herald(&setup(config), &world, args);
+        (run.code, run.err)
+    };
+    let unlinked = "the status page is not served by link; set [status] serve = true, and access = \"link\" or leave access out\n";
+    assert_eq!(
+        refused(CONFIG, &["status", "--link"]),
+        (STOPPED, unlinked.to_owned())
+    );
+    let unaddressed = format!("{CONFIG}[status]\nserve = true\n");
+    assert_eq!(
+        refused(&unaddressed, &["status", "--link"]),
+        (
+            STOPPED,
+            "a link to the status page starts with [server] url; set it to herald's public address\n"
+                .to_owned()
+        )
+    );
+    let markers = linking().replace(
+        "kind = \"git-branch\"\nkey = { secret = \"HERALD_STORE_KEY\" }\n",
+        "kind = \"markers\"\n",
+    );
+    assert_eq!(
+        refused(&markers, &["status", "--new-key"]),
+        (
+            STOPPED,
+            "the markers store keeps no records, so it holds no key for the status page's links; choose a store that keeps records\n"
+                .to_owned()
+        )
+    );
+    let (code, said) = refused(&linking(), &["status", "--link", "--since", "7d"]);
+    assert_ne!(code, DONE);
+    assert!(said.contains("cannot be used with"), "{said}");
+}

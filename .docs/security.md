@@ -649,6 +649,14 @@ Encrypted beyond the seal: an `ApproveToken`'s `sealed` and each sign-in an `Off
 Kept by every store that keeps records.
 Kept for: `store.keep_activity`, "14d", at most "365d"; `store.activity.most` entries a day, 2000.
 
+### status page link key
+
+- `LinkKey`: key
+
+Kept by every store that keeps records.
+No setting bounds how long it is kept.
+Not encrypted beyond the seal: `key`, what the status page's links are signed under: whoever reads the store can sign a link, and can already read everything the page shows; `herald status --new-key` replaces it.
+
 ## What herald never does
 
 Each line is held by the named test.

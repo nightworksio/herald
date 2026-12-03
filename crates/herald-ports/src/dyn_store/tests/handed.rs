@@ -1,6 +1,22 @@
-//! What an erased store hands to the one it erases: advised reports, re-runs, gestures, offers and Approve tokens.
+//! What an erased store hands to the one it erases: the status page's link key, advised reports, re-runs, gestures, offers and Approve tokens.
 
 use super::*;
+
+#[test]
+fn an_erased_store_hands_the_status_page_s_link_key_to_the_one_it_erases() {
+    let store = Refusing { holding: true };
+    let erased = Erased(&store as &dyn DynStore);
+    let key = herald_core::LinkKey {
+        key: "k".to_owned(),
+    };
+    assert_eq!(
+        [
+            answered(erased.link_key()),
+            answered(erased.put_link_key(&key, None)),
+        ],
+        [Some(refused("link_key")), Some(refused("put_link_key"))]
+    );
+}
 
 #[test]
 fn an_erased_store_hands_the_names_of_advised_reports_to_the_one_it_erases() {

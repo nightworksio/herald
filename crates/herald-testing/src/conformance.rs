@@ -16,6 +16,7 @@ use jiff::Timestamp;
 mod actions;
 mod activity;
 mod kv;
+mod link_keys;
 mod members;
 mod pending;
 mod published;
@@ -91,11 +92,7 @@ pub async fn store_conformance<S: Store>(store: &S) -> Result<(), Failure> {
         pulls::bases(kept, &mut checks).await?;
         checks.done()?;
     }
-    if let Some(kept) = store.recalls() {
-        let mut checks = Checks::default();
-        recalls::recalls(kept, &mut checks).await?;
-        checks.done()?;
-    }
+    single(store).await?;
     if let Some(kept) = store.actions() {
         let mut checks = Checks::default();
         actions::actions(kept, &mut checks).await?;
@@ -142,6 +139,20 @@ pub async fn store_conformance<S: Store>(store: &S) -> Result<(), Failure> {
         latest(kept).await?;
     }
     Ok(())
+}
+
+/// Whether each kind `store` keeps as one record, the names of the reports
+/// whose living posts were sent advisories and the status page's link key,
+/// is written with compare-and-set and read back as last written.
+async fn single<S: Store>(store: &S) -> Result<(), Failure> {
+    let mut checks = Checks::default();
+    if let Some(kept) = store.recalls() {
+        recalls::recalls(kept, &mut checks).await?;
+    }
+    if let Some(kept) = store.link_keys() {
+        link_keys::link_keys(kept, &mut checks).await?;
+    }
+    checks.done()
 }
 
 /// Whether `keyring`, empty, keeps each key by its id, the one known last,

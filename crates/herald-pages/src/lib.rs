@@ -12,7 +12,7 @@ mod link;
 mod proxy;
 
 pub use html::escaped;
-pub use link::{LINK_PURPOSE, Link};
+pub use link::{LINK_LASTS, LINK_PURPOSE, Link};
 pub use proxy::{Unproxied, proxied};
 
 /// Where the page is served, under the server's base.

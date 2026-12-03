@@ -18,6 +18,7 @@ use jiff::Timestamp;
 
 mod actions;
 mod activity;
+mod link_keys;
 mod pending;
 mod pulls;
 mod recalls;
@@ -323,6 +324,10 @@ pub(crate) enum Fault {
     ReadsRecalls,
     WritesRecalls,
     RecallsConflict,
+    KeepsNoLinkKey,
+    ReadsLinkKey,
+    WritesLinkKey,
+    LinkKeyConflict,
     KeepsNoActions,
     KeepsNoActivity,
     ReadsActivity,
@@ -815,6 +820,7 @@ impl Keeper for Failing {
             Held::Recalls => self.fault != Fault::KeepsNoRecalls,
             Held::Actions => self.fault != Fault::KeepsNoActions,
             Held::Activity => self.fault != Fault::KeepsNoActivity,
+            Held::LinkKey => self.fault != Fault::KeepsNoLinkKey,
             Held::Pending => self.fault != Fault::KeepsNoPending,
             Held::Published => self.fault != Fault::KeepsNoPublished,
             _ => true,

@@ -7,12 +7,15 @@ use std::collections::BTreeMap;
 use std::io::Write;
 
 use herald_compose::{Host, Hosting, ServingOn, Through};
-use herald_config::{Config, Uses};
+use herald_config::{Config, StatusAccess, Uses};
 use herald_core::{
     ActivityDay, Happened, Happening, OUTCOMES, Printed, RefusedRequests, Routed, UNROUTED, digest,
     escaped, utc_day,
 };
 use herald_environment::SystemClock;
+use herald_flows::{kept_key, replaced_key, signed_link};
+use herald_native::random_secret;
+use herald_pages::{Link, PAGE};
 use herald_ports::{Activity as _, Clock as _, Keyring, Store};
 use jiff::Timestamp;
 use serde::Serialize;
@@ -29,6 +32,10 @@ const STEP_SUMMARY: &str = "GITHUB_STEP_SUMMARY";
 
 /// The flags `herald status` takes.
 #[derive(Debug, clap::Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each switch herald status takes is a flag of its own"
+)]
 pub(crate) struct Flags {
     /// Only what happened since this day, as YYYY-MM-DD, this time, in
     /// RFC 3339, or this long ago, such as "7d".
@@ -59,7 +66,21 @@ pub(crate) struct Flags {
     /// `$GITHUB_STEP_SUMMARY`, as a table, the private ones counted.
     #[arg(long)]
     pub(crate) summary: bool,
+    /// Print a link to the status page in place of the entries, lasting 15
+    /// minutes and signed under the key herald keeps in its store, made
+    /// where it keeps none.
+    #[arg(long, conflicts_with_all = UNKEYED)]
+    pub(crate) link: bool,
+    /// Replace the key the status page's links are signed under, so every
+    /// link signed under the key it replaces no longer opens the page.
+    #[arg(long, conflicts_with_all = UNKEYED)]
+    pub(crate) new_key: bool,
 }
+
+/// The flags `--link` and `--new-key` take none of.
+const UNKEYED: [&str; 7] = [
+    "since", "route", "source", "outcome", "format", "private", "summary",
+];
 
 /// What `herald status` is asked.
 pub(crate) struct Asked<'a> {
@@ -168,6 +189,14 @@ pub(crate) async fn flagged(
     flags: &Flags,
     out: &mut dyn Write,
 ) -> Result<u8, String> {
+    if flags.link || flags.new_key {
+        let keyed = Keyed {
+            made: random_secret(),
+            replace: flags.new_key,
+            link: flags.link,
+        };
+        return linked(config, reach, keyed, out).await;
+    }
     let asked = Asked {
         since: flags.since.as_deref(),
         route: flags.route.as_deref(),
@@ -418,6 +447,108 @@ pub(crate) fn token(token: Option<String>, out: &mut dyn Write, err: &mut dyn Wr
         "It reads the status page's JSON and nothing else. herald prints it only this once, and keeps nothing but its hash.",
     );
     DONE
+}
+
+/// What `--link` and `--new-key` ask of the status page's link key: a key
+/// made from `made` where one is needed, the kept one replaced where
+/// `replace` says, and a link signed under it where `link` says.
+struct Keyed {
+    /// A new key, where the system's random generator made one.
+    made: Option<String>,
+    /// Whether the kept key is replaced.
+    replace: bool,
+    /// Whether a link is printed.
+    link: bool,
+}
+
+/// What `keyed` asks, done in the store `vars` names through `connect`,
+/// and said on `out`.
+///
+/// # Errors
+///
+/// A link is asked for where the config serves no page by link or names
+/// no public address, the store keeps no records or cannot be read or
+/// written, or no key could be made or signed with.
+async fn linked(
+    config: &Config,
+    (vars, connect): (&BTreeMap<String, String>, Connect<'_>),
+    keyed: Keyed,
+    out: &mut dyn Write,
+) -> Result<u8, String> {
+    let url = if keyed.link {
+        if !config.status.serve || config.status.access != StatusAccess::Link {
+            return Err(UNLINKED.to_owned());
+        }
+        Some(config.server.url.as_deref().ok_or(UNADDRESSED)?)
+    } else {
+        None
+    };
+    let replace = keyed.replace;
+    let composed = composed(
+        config,
+        vars,
+        connect,
+        Hosting::Actions,
+        Uses::Polls,
+        place(vars),
+    )
+    .await?;
+    let link = composed.run(keyed).await?;
+    if replace {
+        say(
+            out,
+            "The status page's link key is replaced: no link signed under the key it replaces opens the page.",
+        );
+    }
+    if let (Some(url), Some(link)) = (url, link) {
+        say(
+            out,
+            &format!("{}{PAGE}?{}", url.trim_end_matches('/'), link.query()),
+        );
+        say(
+            out,
+            &format!(
+                "It opens the status page until {}, to whoever holds it; herald status --new-key ends it sooner.",
+                link.until
+            ),
+        );
+    }
+    Ok(DONE)
+}
+
+/// Why no link is printed where the config serves no page by link.
+const UNLINKED: &str = "the status page is not served by link; set [status] serve = true, and access = \"link\" or leave access out";
+
+/// Why no link is printed where the config names no public address.
+const UNADDRESSED: &str =
+    "a link to the status page starts with [server] url; set it to herald's public address";
+
+impl<H: Host> Through<H> for Keyed {
+    type Done = Result<Option<Link>, String>;
+
+    async fn through<S: Store, K: Keyring>(
+        self,
+        serving: &ServingOn<'_, H, S, K>,
+        _: &str,
+    ) -> Self::Done {
+        let keys = serving.ports.store.link_keys().ok_or_else(|| {
+            format!(
+                "the {} store keeps no records, so it holds no key for the status page's links; choose a store that keeps records",
+                serving.config.store.kind()
+            )
+        })?;
+        let key = if self.replace {
+            replaced_key(keys, self.made).await?
+        } else {
+            kept_key(keys, self.made).await?
+        };
+        if !self.link {
+            return Ok(None);
+        }
+        signed_link(serving.ports.signer, &key, serving.ports.clock.now())
+            .await
+            .map(Some)
+    }
 }
 
 /// Every day the store's activity record keeps.

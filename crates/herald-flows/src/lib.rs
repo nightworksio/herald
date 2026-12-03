@@ -61,6 +61,7 @@ mod rules;
 mod scope;
 mod serving;
 mod sessions;
+mod status_link;
 mod trial;
 mod verification;
 mod vouching;
@@ -124,6 +125,7 @@ pub use serving::{
     Withheld, Worked, answer, busy, refusal, uncomposed, unplaced, unworked, work,
 };
 pub use sessions::{Sessions, Taker};
+pub use status_link::{kept_key, opens, replaced_key, signed_link};
 pub use trial::{trial, trial_previewed};
 pub use verification::{
     Admission, Checking, Keys, Rejected, Verified, activity_verified, admitted, released, verified,

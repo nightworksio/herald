@@ -93,19 +93,20 @@ fn a_page_served_through_a_proxy_reads_its_header_addresses_tokens_and_bound() {
 }
 
 #[test]
-fn a_page_served_with_an_access_herald_does_not_serve_does_not_load() {
+fn a_page_served_by_sign_in_does_not_load_and_one_served_by_link_does() {
+    let said = loaded("[status]\nserve = true\naccess = \"sign-in\"\n").unwrap_err();
+    assert!(
+        said.contains(
+            "status.access: herald serves the status page with access = \"link\" or \"proxy\"; set access to one of them, or set serve to false"
+        ),
+        "{said}"
+    );
     for status in [
         "[status]\nserve = true\n",
         "[status]\nserve = true\naccess = \"link\"\n",
-        "[status]\nserve = true\naccess = \"sign-in\"\n",
     ] {
-        let said = loaded(status).unwrap_err();
-        assert!(
-            said.contains(
-                "status.access: herald serves the status page with access = \"proxy\" alone"
-            ),
-            "{said}"
-        );
+        let linked = loaded(status).unwrap();
+        assert_eq!((linked.serve, linked.access), (true, StatusAccess::Link));
     }
 }
 

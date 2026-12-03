@@ -20,6 +20,9 @@ pub struct Record {
     /// What of it is encrypted beyond the seal every record of a store with
     /// a `key` carries; empty where nothing is.
     pub encrypted: &'static str,
+    /// A secret of it kept with no encryption beyond that seal, and why;
+    /// empty where it holds none.
+    pub unencrypted: &'static str,
 }
 
 /// A record and its fields.
@@ -64,6 +67,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &["`store.keep_ledger`, \"90d\" after a run last claimed it"],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Cursors,
@@ -119,6 +123,7 @@ pub const RECORDS: &[Record] = &[
         ],
         kept: &["a departed member's `Membership`: `sources.<name>.keep_members`, \"30d\""],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Schedules,
@@ -128,6 +133,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &[],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Subscriptions,
@@ -137,6 +143,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &[],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Pins,
@@ -146,6 +153,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &[],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Deliveries,
@@ -155,6 +163,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &["`store.keep_deliveries`, \"7d\", at least \"3d\""],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Notes,
@@ -164,6 +173,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &["`store.keep_notes`, \"forever\""],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Latest,
@@ -173,6 +183,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &[],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Inboxes,
@@ -182,6 +193,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &["with its ledger entry: `store.keep_ledger`, \"90d\""],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Positions,
@@ -191,6 +203,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &[],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Pending,
@@ -200,6 +213,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &[],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Tokens,
@@ -209,6 +223,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &[],
         encrypted: "`sealed`: the token, AES-256-GCM under a key HKDF-SHA256 derives from a secret",
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Published,
@@ -240,6 +255,7 @@ pub const RECORDS: &[Record] = &[
         ],
         kept: &["an `AuditDay`: `federation.keep_audit`, \"90d\", at most \"365d\""],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Decisions,
@@ -249,6 +265,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &["`store.keep_decisions`, \"30d\""],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Pulls,
@@ -274,6 +291,7 @@ pub const RECORDS: &[Record] = &[
         ],
         kept: &["`store.keep_pulls`, \"30d\" after a pull request closes"],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Recalls,
@@ -283,6 +301,7 @@ pub const RECORDS: &[Record] = &[
         }],
         kept: &[],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Actions,
@@ -343,6 +362,7 @@ pub const RECORDS: &[Record] = &[
         ],
         kept: &[],
         encrypted: "an `ApproveToken`'s `sealed` and each sign-in an `Offer`'s `signing` holds, AES-256-GCM under a key HKDF-SHA256 derives from a secret",
+        unencrypted: NOTHING,
     },
     Record {
         held: Held::Activity,
@@ -365,6 +385,17 @@ pub const RECORDS: &[Record] = &[
             "`store.activity.most` entries a day, 2000",
         ],
         encrypted: NOTHING,
+        unencrypted: NOTHING,
+    },
+    Record {
+        held: Held::LinkKey,
+        records: &[Fields {
+            name: "LinkKey",
+            fields: &["key"],
+        }],
+        kept: &[],
+        encrypted: NOTHING,
+        unencrypted: "`key`, what the status page's links are signed under: whoever reads the store can sign a link, and can already read everything the page shows; `herald status --new-key` replaces it",
     },
 ];
 

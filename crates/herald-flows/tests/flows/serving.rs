@@ -942,6 +942,7 @@ pub(crate) mod oidc;
 mod owned;
 mod peered;
 mod pushes;
+mod status_link;
 mod status_page;
 mod stepped;
 mod tagged;

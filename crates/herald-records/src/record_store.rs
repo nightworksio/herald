@@ -850,6 +850,7 @@ pub fn switched(kind: Held) -> Option<RecordKind> {
         | Held::Recalls
         | Held::Actions
         | Held::Activity
+        | Held::LinkKey
         | Held::Pending
         | Held::Tokens
         | Held::Published => None,
@@ -906,6 +907,7 @@ impl<R: RecordBackend> Keyring for RecordStore<R> {
 
 mod actions;
 mod activity;
+mod link_key;
 mod pulls;
 mod recalls;
 

@@ -91,6 +91,9 @@ an event:
 - `--summary` also appends the public entries to `$GITHUB_STEP_SUMMARY`
   as a table, each shown literally, the rest counted.
 - It exits 1 where a route stopped in what it printed or withheld.
+- `--link` prints a link to the status page in place of the entries, and
+  `--new-key` replaces the key links are signed under first; either takes
+  no other flag (see below).
 
 ## The status page
 
@@ -112,6 +115,19 @@ Every host answering herald's requests serves the record as a page where
   `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
   `X-Frame-Options: DENY` and `Cross-Origin-Resource-Policy: same-origin`.
   The page names no third-party font, image, script or analytics.
+- The page is read by link where `access` is `"link"` or absent:
+  `herald status --link` prints `[server] url`, the page's path and a
+  query naming when the link ends, 15 minutes on, and its HMAC-SHA256
+  signature under the status page's link key. herald makes that key the
+  first time it is asked for and keeps it in its store, so nothing is set
+  up: whoever can read the store can sign a link, but can already read
+  everything the page shows. `herald status --new-key` replaces the key,
+  and every link signed under the key it replaces no longer opens the
+  page. A request whose link has ended, ends more than 15 minutes on, or
+  is not signed under the key the store keeps is refused with 403 before
+  the record is read. A store that keeps no records holds no key, and
+  serves no page by link; `herald doctor` names that gap under
+  `status.access` on the markers store.
 - The page is read with `access = "proxy"`: an authenticating proxy, such
   as oauth2-proxy, names the signed-in viewer in `[status.proxy] header`,
   and herald reads that header only from a request whose peer address is
@@ -120,9 +136,8 @@ Every host answering herald's requests serves the record as a page where
   names each request's peer address; a host that names none refuses the
   page and serves the JSON alone, and `herald doctor` names that gap
   under `status.access` on every layer `herald server` does not run on.
-  herald serves the
-  page with `"proxy"` alone; `"link"` and `"sign-in"` are read and refused
-  where `serve = true`.
+- herald serves the page with `"link"` or `"proxy"`; `"sign-in"` is read
+  and refused where `serve = true`.
 - The JSON is read with a token scoped to `status:read`: `herald token
   status` prints one with the line `[status] tokens` keeps, its SHA-256
   alone, and the reader sends it as `Authorization: Bearer <token>`. A

@@ -644,6 +644,7 @@ fn stored(config: &Config, layer: &Layer, findings: &mut Findings) {
 
 /// What the markers store, reading the routes' own posts, cannot serve.
 fn marked(config: &Config, findings: &mut Findings) {
+    status::keyless(config, &mut findings.gaps);
     for (index, route) in config.routes.iter().enumerate() {
         unkept(config, index, route, &mut findings.gaps);
     }

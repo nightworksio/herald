@@ -316,7 +316,8 @@ fn a_link_carries_its_end_and_signature_and_is_good_only_within_its_life() {
     let query = link.query();
     assert_eq!(query, format!("until={}&signature=-_8B", until.as_second()));
     assert_eq!(Link::parse(&query), Some(link.clone()));
-    let lasts = SignedDuration::from_mins(15);
+    assert_eq!(LINK_LASTS, SignedDuration::from_mins(15));
+    let lasts = LINK_LASTS;
     assert!(link.fresh(at(NOW), lasts));
     assert!(!link.fresh(at("2027-01-15T11:59:59Z"), lasts));
     assert!(!link.fresh(until, lasts));

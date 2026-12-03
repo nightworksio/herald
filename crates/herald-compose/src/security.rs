@@ -168,6 +168,13 @@ fn kept(record: &Record) -> String {
     if !record.encrypted.is_empty() {
         let _ = writeln!(section, "Encrypted beyond the seal: {}.", record.encrypted);
     }
+    if !record.unencrypted.is_empty() {
+        let _ = writeln!(
+            section,
+            "Not encrypted beyond the seal: {}.",
+            record.unencrypted
+        );
+    }
     section
 }
 

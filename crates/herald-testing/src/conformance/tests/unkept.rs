@@ -90,6 +90,28 @@ fn a_store_answering_a_kind_it_keeps_none_of_is_refused() {
 }
 
 #[test]
+fn every_method_of_the_status_page_s_link_key_a_store_keeps_none_of_is_probed() {
+    let mut checks = Checks::default();
+    pollster::block_on(crate::conformance::unkept::link_keys(
+        &Option::<&FakeStore>::None,
+        &mut checks,
+    ));
+    assert_eq!(checks.done(), Ok(()));
+    let mut checks = Checks::default();
+    pollster::block_on(crate::conformance::unkept::link_keys(
+        &FakeStore::default(),
+        &mut checks,
+    ));
+    assert_eq!(
+        checks.0,
+        [
+            "link_key was not refused as unsupported by a store keeping none of its kind",
+            "put_link_key was not refused as unsupported by a store keeping none of its kind",
+        ]
+    );
+}
+
+#[test]
 fn every_method_of_recalls_a_store_keeps_none_of_is_probed() {
     let mut checks = Checks::default();
     pollster::block_on(crate::conformance::unkept::recalls(

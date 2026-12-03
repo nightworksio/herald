@@ -923,6 +923,38 @@ fn a_status_page_through_a_proxy_is_a_gap_on_every_layer_herald_server_does_not_
     assert!(off.gaps.iter().all(|gap| gap.key != "status.access"));
 }
 
+#[test]
+fn a_status_page_by_link_is_served_on_every_layer_and_a_gap_on_a_store_that_keeps_no_records() {
+    let layers = ranked(&STORES);
+    let [_, lambda, _, _] = layers.clone();
+    let linked = config("[status]\nserve = true\n");
+    let found = doctor(&linked, &lambda, &layers, &Here::default());
+    assert!(found.gaps.iter().all(|gap| gap.key != "status.access"));
+    let marked = on("markers", "[status]\nserve = true\n");
+    let gaps: Vec<Gap> = doctored(&marked, &layer(&STORES))
+        .gaps
+        .into_iter()
+        .filter(|gap| gap.key == "status.access")
+        .collect();
+    assert_eq!(gaps.len(), 1);
+    assert_eq!(gaps[0].feature, "the status page by link");
+    assert_eq!(
+        gaps[0].why,
+        "the markers store keeps no records, so it holds no key to sign a link under; set access = \"proxy\", or choose a store that keeps records"
+    );
+    let proxied = on(
+        "markers",
+        "[status]\nserve = true\naccess = \"proxy\"\n[status.proxy]\nheader = \"X-Forwarded-User\"\nfrom = [\"10.0.0.2\"]\n",
+    );
+    let found = doctored(&proxied, &layer(&STORES));
+    assert!(
+        found
+            .gaps
+            .iter()
+            .all(|gap| gap.feature != "the status page by link")
+    );
+}
+
 /// A config whose status page is proxied, `serve` as `serving` says.
 fn proxied_status(serving: &str) -> herald_config::Config {
     config(&format!(

@@ -17,13 +17,15 @@ pub(crate) struct StatusFile {
     /// those paths are answered as no page.
     #[schemars(with = "Option<bool>")]
     pub(crate) serve: Option<Spanned<bool>>,
-    /// Who may read the page: `"link"` where absent, a link signed under a
-    /// key of the page's own and lasting 15 minutes; `"proxy"`, the viewer
-    /// an authenticating proxy names in `proxy.header`, taken only from a
-    /// request whose peer address `proxy.from` names; or `"sign-in"`, the
-    /// forge's sign-in, showing rows only of repositories where the viewer
-    /// holds `admin`. herald serves the page with `"proxy"` alone: a config
-    /// serving it with `"link"` or `"sign-in"` does not load.
+    /// Who may read the page: `"link"` where absent, a link `herald status
+    /// --link` prints, signed under a key herald makes once and keeps in its
+    /// store and lasting 15 minutes, `herald status --new-key` replacing the
+    /// key and ending every link signed under the one it replaces; `"proxy"`,
+    /// the viewer an authenticating proxy names in `proxy.header`, taken
+    /// only from a request whose peer address `proxy.from` names; or
+    /// `"sign-in"`, the forge's sign-in, showing rows only of repositories
+    /// where the viewer holds `admin`. herald serves the page with `"link"`
+    /// or `"proxy"`: a config serving it with `"sign-in"` does not load.
     #[schemars(with = "Option<AccessFile>")]
     pub(crate) access: Option<Spanned<AccessFile>>,
     /// The authenticating proxy, where `access` is `"proxy"`.

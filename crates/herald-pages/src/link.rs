@@ -8,6 +8,9 @@ use jiff::{SignedDuration, Timestamp};
 /// What a link's signature is made for, before the second it ends.
 pub const LINK_PURPOSE: &str = "herald status page until ";
 
+/// How long a link lasts from when it is made.
+pub const LINK_LASTS: SignedDuration = SignedDuration::from_mins(15);
+
 /// The query key naming when a link ends.
 const UNTIL: &str = "until";
 

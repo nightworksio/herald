@@ -39,6 +39,7 @@ mod key;
 mod kind;
 mod latest;
 mod ledger;
+mod link_key;
 mod marker;
 mod markup;
 mod matching;
@@ -142,6 +143,7 @@ pub use latest::{Latest, Shown};
 pub use ledger::{
     Entry, Facts, Lease, Plan, Planned, Record, Sent, Standing, State, Step, plan, steps,
 };
+pub use link_key::LinkKey;
 pub use marker::{Marker, Marks};
 pub use markup::{LINK_SCHEMES, Text, convert, escaped, literal};
 pub use matching::Match;

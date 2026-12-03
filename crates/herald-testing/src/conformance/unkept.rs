@@ -1,7 +1,7 @@
 use herald_core::{
     Cursor, DestinationName, Entry, RouteId, Schedule, SourceName, State, Subscription,
 };
-use herald_ports::{Actions, Decisions, Pulls, Recalls};
+use herald_ports::{Actions, Decisions, LinkKeys, Pulls, Recalls};
 use herald_ports::{
     Announcements, Cursors, Deliveries, Held, Inboxes, Ledger, Notes, Pins, Positions, Schedules,
     Store, StoreError, Subscriptions, Waiting,
@@ -67,6 +67,9 @@ pub(super) async fn unkept<S: Store>(store: &S, checks: &mut Checks) {
     if store.activity().is_none() {
         activity(&store.activity(), checks).await;
     }
+    if store.link_keys().is_none() {
+        link_keys(&store.link_keys(), checks).await;
+    }
 }
 
 pub(super) async fn activity(store: &impl herald_ports::Activity, checks: &mut Checks) {
@@ -94,6 +97,17 @@ pub(super) async fn activity(store: &impl herald_ports::Activity, checks: &mut C
         store.expire_activity("2027-01-02").await,
         Held::Activity,
         "expire_activity",
+    );
+}
+
+pub(super) async fn link_keys(store: &impl LinkKeys, checks: &mut Checks) {
+    refused(checks, store.link_key().await, Held::LinkKey, "link_key");
+    let key = super::link_keys::keyed("unkept");
+    refused(
+        checks,
+        store.put_link_key(&key, None).await,
+        Held::LinkKey,
+        "put_link_key",
     );
 }
 

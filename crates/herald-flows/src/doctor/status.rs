@@ -20,3 +20,16 @@ pub(super) fn proxied(config: &Config, layer: &Layer, gaps: &mut Vec<Gap>) {
         ));
     }
 }
+
+/// The gap of a page served by link where the store keeps no records, so
+/// it holds no key to sign a link under (ADR-0099 decision 6).
+pub(super) fn keyless(config: &Config, gaps: &mut Vec<Gap>) {
+    let status = &config.status;
+    if status.serve && status.access == StatusAccess::Link {
+        gaps.push(gap(
+            "the status page by link",
+            "status.access".to_owned(),
+            "the markers store keeps no records, so it holds no key to sign a link under; set access = \"proxy\", or choose a store that keeps records".to_owned(),
+        ));
+    }
+}

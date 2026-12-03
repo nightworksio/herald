@@ -89,7 +89,7 @@ fn a_keeper_answers_each_kind_it_holds_itself_and_none_it_does_not() {
     assert!(held(holding.inboxes()) && held(holding.positions()));
     assert!(held(holding.waiting()) && held(holding.decisions()));
     assert!(held(holding.pulls()) && held(holding.recalls()));
-    assert!(held(holding.actions()));
+    assert!(held(holding.actions()) && held(holding.link_keys()));
     assert_eq!(Store::skipped(&holding), ["corrupt.json"]);
     assert!(!Store::writes_one_at_a_time(&holding));
     let none = None::<&Unkept>;
@@ -100,7 +100,7 @@ fn a_keeper_answers_each_kind_it_holds_itself_and_none_it_does_not() {
     assert!(none.inboxes().is_none() && none.positions().is_none());
     assert!(none.waiting().is_none() && none.decisions().is_none());
     assert!(none.pulls().is_none() && none.recalls().is_none());
-    assert!(none.actions().is_none());
+    assert!(none.actions().is_none() && none.link_keys().is_none());
 }
 
 #[test]

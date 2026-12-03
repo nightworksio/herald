@@ -33,6 +33,7 @@ herald-kinds.workspace = true
 herald-crypto = { workspace = true, features = ["keygen", "sealed-box"] }
 herald-environment.workspace = true
 herald-native.workspace = true
+herald-pages.workspace = true
 herald-peers.workspace = true
 herald-ports.workspace = true
 herald-server.workspace = true
