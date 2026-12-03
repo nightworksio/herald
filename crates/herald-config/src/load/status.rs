@@ -7,8 +7,9 @@ use std::net::IpAddr;
 use toml::Spanned;
 
 use super::{Loader, Value};
-use crate::config::{App, Status, StatusAccess, StatusProxy};
+use crate::config::App;
 use crate::file::{AccessFile, AppFile, ProxyFile, StatusFile};
+use crate::status::{Status, StatusAccess, StatusProxy};
 
 /// Why a page served with an access herald does not serve is refused.
 const UNSERVED: &str = "herald serves the status page with access = \"proxy\" alone; set access to \"proxy\" and name the proxy in [status.proxy], or set serve to false";

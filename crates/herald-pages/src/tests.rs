@@ -328,7 +328,7 @@ fn a_link_carries_its_end_and_signature_and_is_good_only_within_its_life() {
         "until=x&signature=AA",
         "until=1&signature=*",
         "until=1&until=2&signature=AA",
-        "until=1&signature=AA&signature=AB",
+        "until=1&signature=AA&signature=AQ",
         "until=1&signature=AA&more=1",
         "until=99999999999999999&signature=AA",
     ] {
