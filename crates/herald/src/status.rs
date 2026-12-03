@@ -531,12 +531,13 @@ impl<H: Host> Through<H> for Keyed {
         serving: &ServingOn<'_, H, S, K>,
         _: &str,
     ) -> Self::Done {
-        let keys = serving.ports.store.link_keys().ok_or_else(|| {
+        let keyless = || {
             format!(
                 "the {} store keeps no records, so it holds no key for the status page's links; choose a store that keeps records",
                 serving.config.store.kind()
             )
-        })?;
+        };
+        let keys = serving.ports.store.link_keys().ok_or_else(keyless)?;
         let key = if self.replace {
             replaced_key(keys, self.made).await?
         } else {
