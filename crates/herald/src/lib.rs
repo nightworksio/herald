@@ -135,6 +135,7 @@ async fn stopping(
         }
         Command::Token(Tokens::Marker) => return marker(random_secret(), out, err),
         Command::Token(Tokens::New { app }) => return apps::token(&app, random_secret(), out, err),
+        Command::Token(Tokens::Status) => return status::token(random_secret(), out, err),
         Command::Health { url, timeout } => {
             let listen = vars.get(LISTEN).map(String::as_str);
             let configured = || {

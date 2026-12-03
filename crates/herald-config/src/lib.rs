@@ -33,7 +33,8 @@ pub const CONFIG: &str = "herald.toml";
 
 pub use config::{
     Announce, App, Cli, Config, Doctor, Federation, GithubApp, Guard, HeldSessions, KeyCache,
-    Level, Log, LogFormat, Pages, RouteConfig, Run, Schedule, Server, Uses, Work,
+    Level, Log, LogFormat, Pages, RouteConfig, Run, Schedule, Server, Status, StatusAccess,
+    StatusProxy, Uses, Work,
 };
 pub use destined::{ANNOUNCING, announcing, destined};
 pub use error::{ConfigError, Errors};

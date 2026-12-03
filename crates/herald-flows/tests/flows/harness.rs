@@ -325,6 +325,7 @@ pub(crate) enum Fault {
     RecallsConflict,
     KeepsNoActions,
     KeepsNoActivity,
+    ReadsActivity,
     WritesActivity,
     ActivityConflict,
     ExpiresActivity,

@@ -113,6 +113,16 @@ pub(crate) fn replied(status: u16, kind: &'static str, body: impl Into<Vec<u8>>)
     }
 }
 
+/// `answered` carrying `headers` beside its own.
+pub(crate) fn headed(mut answered: Answered, headers: &[(&str, &str)]) -> Answered {
+    answered.reply.headers.extend(
+        headers
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
+    );
+    answered
+}
+
 pub(crate) fn missing(what: &str) -> Answered {
     text_reply(status::NOT_FOUND, &format!("herald serves no {what} here"))
 }

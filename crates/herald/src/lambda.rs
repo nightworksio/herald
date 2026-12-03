@@ -177,6 +177,7 @@ impl Carried {
             query: self.query.as_deref(),
             headers,
             body: &self.body,
+            peer: None,
         }
     }
 }

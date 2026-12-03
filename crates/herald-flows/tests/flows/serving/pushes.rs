@@ -139,6 +139,7 @@ fn push_asking(
         query,
         headers: &headers,
         body,
+        peer: None,
     })
 }
 
@@ -460,6 +461,7 @@ fn a_push_to_a_source_that_is_no_inbox_is_forbidden_and_off_the_domain_not_found
         query: None,
         headers: &elsewhere,
         body: &body,
+        peer: None,
     });
     assert_eq!(off.reply.status, 404);
     let other = signed_at(
@@ -478,6 +480,7 @@ fn a_push_to_a_source_that_is_no_inbox_is_forbidden_and_off_the_domain_not_found
         query: None,
         headers: &named,
         body: &body,
+        peer: None,
     });
     assert_eq!(missing.reply.status, 403);
     assert_eq!(
@@ -650,6 +653,7 @@ fn a_push_handed_on_to_be_worked_leaves_its_work_again_uncounted_and_unaudited()
         query: None,
         headers: &borrowed,
         body: &body,
+        peer: None,
     };
     assert_eq!(world.answer(&inbound).reply.status, 202);
     let again = world.answer_again(&inbound);

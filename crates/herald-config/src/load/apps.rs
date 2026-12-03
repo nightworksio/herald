@@ -12,7 +12,7 @@ use toml::Spanned;
 use super::oidc::Written;
 use super::route::Read;
 use super::{Loader, Value};
-use crate::config::App;
+use crate::config::{App, Federation, Server};
 use crate::file::AppFile;
 use crate::oidc::{Replay, Taking};
 use crate::peers::Peer;
@@ -162,13 +162,16 @@ impl Loader<'_> {
     /// Each app of `named`, announcing to the routes it names or, where it
     /// names none, to every route of `routes` that takes its events; an app
     /// announcing no project names no route and needs none. Each ID token
-    /// it takes names `audience` where its entry names none.
+    /// it takes names the audience `server` and `federation` give where its
+    /// entry names none.
     pub(super) fn app_routes(
         &mut self,
         named: BTreeMap<String, Named>,
         routes: &[Read],
-        (audience, peers): (Option<&str>, &BTreeMap<String, Peer>),
+        (server, federation, peers): (&Server, &Federation, &BTreeMap<String, Peer>),
     ) -> BTreeMap<String, App> {
+        let audience = super::oidc::audience(server, federation);
+        let audience = audience.as_deref();
         let mut apps = BTreeMap::new();
         for (name, app) in named {
             let source = SourceName::new(&name);

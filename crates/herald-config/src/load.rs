@@ -341,9 +341,8 @@ pub fn load_with(
     let makers = loader.credentials(&listed, (&peers, &federation), (&sources, &source_spans));
     loader.remembering((store.as_ref(), makers), (&mut sources, &source_spans));
     let templates = loader.templates(sections.templates, expanded.templates, read);
-    let models = loader.models(sections.models);
+    let (models, teams) = (loader.models(sections.models), loader.teams(sections.teams));
     let tasks = loader.tasks(sections.tasks, &models);
-    let teams = loader.teams(sections.teams);
     let people = loader.people(sections.people, &destinations);
     let views = loader.views(sections.views, expanded.views, &sources, &tasks);
     let (merge_queues, queue_spans) =
@@ -370,13 +369,13 @@ pub fn load_with(
     let render = loader.render(sections.render);
     let compiled = loader.compiled(&templates, &routes, render);
     let server = loader.server_section(sections.server, store.as_ref());
-    let audience = oidc::audience(&server, &federation);
-    let apps = loader.app_routes(listed, &routes, (audience.as_deref(), &peers));
+    let apps = loader.app_routes(listed, &routes, (&server, &federation, &peers));
     let schedule = loader.schedule(sections.schedule);
     let http = loader.http_section(sections.http, read);
     loader.waits(&destinations, &http);
     let (announce, run) = (loader.announce(sections.announce), loader.run(sections.run));
     let doctor = loader.doctor(sections.doctor);
+    let status = loader.status(sections.status, &apps);
     let (cli, log) = (loader.cli(sections.cli), loader.log(sections.log));
     loader.guarded((&sources, &source_spans), &destinations, &routes, doctor);
     let (true, Some(store), Some(templates)) = (loader.errors.is_empty(), store, compiled) else {
@@ -412,6 +411,7 @@ pub fn load_with(
             run,
             doctor,
             cli,
+            status,
             log,
             kinds: std::mem::take(&mut loader.specs),
             secret_keys,
@@ -445,6 +445,7 @@ mod secrets;
 mod sections;
 mod settings;
 mod sources;
+mod status;
 mod store;
 mod templates;
 mod views;

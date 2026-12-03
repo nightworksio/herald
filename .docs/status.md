@@ -91,3 +91,48 @@ an event:
 - `--summary` also appends the public entries to `$GITHUB_STEP_SUMMARY`
   as a table, each shown literally, the rest counted.
 - It exits 1 where a route stopped in what it printed or withheld.
+
+## The status page
+
+Every host answering herald's requests serves the record as a page where
+`[status] serve = true`, off where absent
+([ADR-0099](decisions/0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md)):
+
+- `GET /herald/status` is the page, server-rendered HTML with no script;
+  `GET /herald/status.json` its JSON, `{"version": 1, "at": ..., "entries": [...], "unshown": N, "uncounted": N, "refused": [...]}`;
+  `GET /herald/status.css` its stylesheet. Each lies under `[server] base`,
+  takes `GET` alone, and answers as no page where `serve` is off.
+- It shows the newest `[status] most` entries (200 where absent), private
+  ones among them, one row for each route of an event. A press is shown by
+  its verb, destination, pull request and answer; the presser's chat id,
+  workspace and logins are on neither the page nor the JSON.
+- Every reply carries `Content-Security-Policy: default-src 'none';
+  style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri
+  'none'; form-action 'none'`, `Referrer-Policy: no-referrer`,
+  `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY` and `Cross-Origin-Resource-Policy: same-origin`.
+  The page names no third-party font, image, script or analytics.
+- The page is read with `access = "proxy"`: an authenticating proxy, such
+  as oauth2-proxy, names the signed-in viewer in `[status.proxy] header`,
+  and herald reads that header only from a request whose peer address is
+  one of `[status.proxy] from`. A request from elsewhere, or naming no
+  viewer, is refused with 403 before the record is read. `herald server`
+  names each request's peer address; a host that names none refuses the
+  page and serves the JSON alone. herald serves the
+  page with `"proxy"` alone; `"link"` and `"sign-in"` are read and refused
+  where `serve = true`.
+- The JSON is read with a token scoped to `status:read`: `herald token
+  status` prints one with the line `[status] tokens` keeps, its SHA-256
+  alone, and the reader sends it as `Authorization: Bearer <token>`. A
+  request with no such token is refused with 401 before the record is read.
+
+```toml
+[status]
+serve = true
+access = "proxy"
+tokens = ["sha256:..."]
+
+[status.proxy]
+header = "X-Forwarded-User"
+from = ["10.0.0.2"]
+```

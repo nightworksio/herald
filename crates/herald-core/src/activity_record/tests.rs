@@ -347,3 +347,44 @@ fn refusals_are_counted_apart_from_the_entries_by_where_they_were_sent_and_why()
     full.refusing(("inbox", Unadmitted::Replay), 1, at());
     assert_eq!(full.refused[0].count, u64::MAX);
 }
+
+#[test]
+fn each_outcome_is_said_with_when_why_and_how_many_steps_landed() {
+    let due: Timestamp = "2027-01-15T12:00:00Z".parse().unwrap();
+    let unlanded = |outcome| Routed {
+        steps: 0,
+        ..routed(outcome)
+    };
+    for (outcome, said) in [
+        (
+            Routing::Skipped {
+                why: "a reason".to_owned(),
+            },
+            "skipped: a reason",
+        ),
+        (
+            Routing::Gathered { due },
+            "gathered, due 2027-01-15T12:00:00Z",
+        ),
+        (
+            Routing::Held { until: due },
+            "held until 2027-01-15T12:00:00Z",
+        ),
+        (
+            Routing::Quieted { until: due },
+            "held for quiet hours until 2027-01-15T12:00:00Z",
+        ),
+        (Routing::Sealed { stopped: true }, "sealed, stopped"),
+        (Routing::Sealed { stopped: false }, "sealed"),
+        (Routing::Unedited, "unedited"),
+    ] {
+        assert_eq!(unlanded(outcome).said(), said);
+    }
+    let landed = Routed {
+        steps: 2,
+        ..routed(Routing::Stopped {
+            reason: Halted::Store,
+        })
+    };
+    assert_eq!(landed.said(), "stopped: store (2 landed)");
+}

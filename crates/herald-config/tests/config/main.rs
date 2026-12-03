@@ -79,6 +79,8 @@ mod shipped;
 #[cfg(test)]
 mod slack_team;
 #[cfg(test)]
+mod status;
+#[cfg(test)]
 mod stores;
 #[cfg(test)]
 mod teams;

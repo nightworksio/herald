@@ -9,8 +9,8 @@ pub enum Layer {
     Testing,
     /// What siblings of a later layer share: records kept one per path and
     /// the SQL the SQL stores run, the kinds' registry, keys' encodings,
-    /// AWS signing, OAuth sign-ins, what every source reads its answers with, and what
-    /// instances say to each other.
+    /// AWS signing, OAuth sign-ins, the status page, what every source reads
+    /// its answers with, and what instances say to each other.
     Kits,
     /// One crate per source family.
     Sources,
@@ -44,7 +44,9 @@ impl Layer {
             "herald-ports" => Some(Self::Ports),
             "herald-testing" => Some(Self::Testing),
             "herald-aws" | "herald-keys" | "herald-kinds" | "herald-models" | "herald-oauth"
-            | "herald-peers" | "herald-records" | "herald-wire" => Some(Self::Kits),
+            | "herald-pages" | "herald-peers" | "herald-records" | "herald-wire" => {
+                Some(Self::Kits)
+            }
             "herald-config" => Some(Self::Config),
             "herald-flows" => Some(Self::Flows),
             "herald-compose" => Some(Self::Composition),
@@ -148,6 +150,7 @@ mod tests {
             ("herald-peers", Layer::Kits),
             ("herald-aws", Layer::Kits),
             ("herald-oauth", Layer::Kits),
+            ("herald-pages", Layer::Kits),
             ("herald-kinds", Layer::Kits),
             ("herald-environment", Layer::Native),
             ("herald-spin", Layer::Native),

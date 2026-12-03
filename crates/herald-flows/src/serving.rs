@@ -18,6 +18,7 @@ mod inbox;
 mod jobs;
 mod replies;
 mod router;
+mod status_page;
 mod webhooks;
 
 pub use jobs::{
@@ -42,6 +43,8 @@ pub struct Inbound<'a> {
     pub headers: &'a [(&'a str, &'a str)],
     /// The raw body.
     pub body: &'a [u8],
+    /// The address the request came from, where the host names it.
+    pub peer: Option<std::net::IpAddr>,
 }
 
 impl Inbound<'_> {

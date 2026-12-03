@@ -9,8 +9,8 @@ use std::io::Write;
 use herald_compose::{Host, Hosting, ServingOn, Through};
 use herald_config::{Config, Uses};
 use herald_core::{
-    ActivityDay, Happened, Happening, OUTCOMES, Printed, RefusedRequests, Routed, Routing,
-    UNROUTED, escaped, utc_day,
+    ActivityDay, Happened, Happening, OUTCOMES, Printed, RefusedRequests, Routed, UNROUTED, digest,
+    escaped, utc_day,
 };
 use herald_environment::SystemClock;
 use herald_ports::{Activity as _, Clock as _, Keyring, Store};
@@ -317,7 +317,7 @@ pub(crate) fn lines(entry: &Happened) -> Vec<String> {
             }
             routes
                 .iter()
-                .map(|routed| format!("{event}: {} {}", routed.route, routing(routed)))
+                .map(|routed| format!("{event}: {} {}", routed.route, routed.said()))
                 .collect()
         }
         Happening::Press {
@@ -349,23 +349,6 @@ pub(crate) fn refusal_line(refusals: &RefusedRequests) -> String {
         refusals.why.name(),
         refusals.last
     )
-}
-
-/// What a route did, in words.
-fn routing(routed: &Routed) -> String {
-    let said = match &routed.outcome {
-        Routing::Skipped { why } => format!("skipped: {why}"),
-        Routing::Gathered { due } => format!("gathered, due {due}"),
-        Routing::Held { until } => format!("held until {until}"),
-        Routing::Quieted { until } => format!("held for quiet hours until {until}"),
-        Routing::Sealed { stopped: true } => "sealed, stopped".to_owned(),
-        Routing::Stopped { reason } => format!("stopped: {}", reason.name()),
-        outcome => outcome.name().to_owned(),
-    };
-    match routed.steps {
-        0 => said,
-        steps => format!("{said} ({steps} landed)"),
-    }
 }
 
 /// The lines that count what `listed` does not show.
@@ -411,6 +394,30 @@ pub(crate) fn summarised(window: &Window) -> String {
     });
     summary.extend(withheld);
     summary
+}
+
+/// A new token reading the status page's JSON, `token`, printed to `out`
+/// once with the hash herald.toml keeps; said on `err` where the system's
+/// random generator made none.
+pub(crate) fn token(token: Option<String>, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+    let Some(token) = token else {
+        say(
+            err,
+            "the system's random generator failed, so no token was made",
+        );
+        return STOPPED;
+    };
+    say(out, &format!("The status page's token: {token}"));
+    say(
+        out,
+        "Give it to the reader of /herald/status.json as its bearer token, and keep its hash in herald.toml under [status]:",
+    );
+    say(out, &format!("tokens = [\"sha256:{}\"]", digest(&token)));
+    say(
+        out,
+        "It reads the status page's JSON and nothing else. herald prints it only this once, and keeps nothing but its hash.",
+    );
+    DONE
 }
 
 /// Every day the store's activity record keeps.

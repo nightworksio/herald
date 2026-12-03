@@ -18,6 +18,7 @@ herald-dest-fediverse.workspace = true
 herald-keys.workspace = true
 herald-kinds.workspace = true
 herald-models.workspace = true
+herald-pages.workspace = true
 herald-peers.workspace = true
 herald-ports.workspace = true
 herald-sources-app.workspace = true

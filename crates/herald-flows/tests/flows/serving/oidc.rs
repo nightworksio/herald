@@ -128,6 +128,7 @@ fn post(world: &World, token: &str, id: &str) -> Answered {
         query: None,
         headers: &[("Authorization", &authorization)],
         body: body.as_bytes(),
+        peer: None,
     })
 }
 
@@ -268,6 +269,7 @@ fn a_token_whose_signature_or_claims_do_not_hold_is_refused() {
         query: None,
         headers: &[("Authorization", &format!("Bearer {wide}"))],
         body: DEPLOYED,
+        peer: None,
     });
     assert_eq!(said(&answered).0, 403);
 }
@@ -439,6 +441,7 @@ fn posted(world: &World, token: &str, (id, again): (&str, bool)) -> Answered {
         query: None,
         headers: &[("Authorization", &authorization)],
         body: body.as_bytes(),
+        peer: None,
     };
     if again {
         world.answer_again(&inbound)

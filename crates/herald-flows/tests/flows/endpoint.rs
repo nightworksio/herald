@@ -43,6 +43,7 @@ fn posted<'a>(path: &'a str, headers: &'a [(&'a str, &'a str)], body: &'a [u8]) 
         query: None,
         headers,
         body,
+        peer: None,
     }
 }
 
@@ -243,6 +244,7 @@ fn commands_for_a_destination_taking_none_over_http_are_not_served() {
         query: None,
         headers: &[],
         body: b"",
+        peer: None,
     });
     assert_eq!(crate::harness::allowed(&got), Some("POST"));
 }
@@ -255,6 +257,7 @@ fn matrix(world: &World, method: &str, path: &str, token: &str, body: &[u8]) -> 
         query: None,
         headers: &[("Authorization", &header)],
         body,
+        peer: None,
     })
 }
 

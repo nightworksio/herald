@@ -277,6 +277,7 @@ pub(crate) fn get(path: &str) -> Inbound<'_> {
         query: None,
         headers: &[("Host", "herald.example")],
         body: &[],
+        peer: None,
     }
 }
 
@@ -471,6 +472,7 @@ pub(crate) fn hooked<'a>(
         query: None,
         headers,
         body,
+        peer: None,
     }
 }
 
@@ -618,6 +620,7 @@ fn inboxed<'a>(
         query,
         headers,
         body: FOLLOW,
+        peer: None,
     }
 }
 
@@ -939,6 +942,7 @@ pub(crate) mod oidc;
 mod owned;
 mod peered;
 mod pushes;
+mod status_page;
 mod stepped;
 mod tagged;
 
@@ -956,6 +960,7 @@ fn commands_on_a_destination_herald_has_none_of_and_work_of_no_delivery_are_answ
             query: None,
             headers: &[],
             body: b"{}",
+            peer: None,
         });
         assert!(said(&answered).0 >= 400, "{method} {path}");
         assert_eq!(answered.job, None);

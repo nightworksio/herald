@@ -17,7 +17,7 @@ use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::future::Future;
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::ops::ControlFlow;
 use std::pin::{Pin, pin};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -167,8 +167,9 @@ pub trait Listener {
     /// A connection.
     type Stream: AsyncRead + AsyncWrite + Unpin;
 
-    /// The next connection.
-    fn take(&self) -> impl Future<Output = io::Result<Self::Stream>>;
+    /// The next connection, and the address it came from where the
+    /// listener names one.
+    fn take(&self) -> impl Future<Output = io::Result<(Self::Stream, Option<IpAddr>)>>;
 
     /// Where it listens.
     ///
@@ -181,8 +182,10 @@ pub trait Listener {
 impl Listener for TcpListener {
     type Stream = TcpStream;
 
-    async fn take(&self) -> io::Result<TcpStream> {
-        self.accept().await.map(|(stream, _)| stream)
+    async fn take(&self) -> io::Result<(TcpStream, Option<IpAddr>)> {
+        self.accept()
+            .await
+            .map(|(stream, peer)| (stream, Some(peer.ip())))
     }
 
     fn address(&self) -> io::Result<SocketAddr> {
@@ -278,11 +281,12 @@ fn sent(rounds: &Rounds<'_>, answered: Answered) -> hyper::Response<Full<Bytes>>
     response
 }
 
-/// The reply to `request`, its work left waiting in `queue`: a request
-/// that may leave work is answered 503 where the queue has no place for it.
+/// The reply to `request` from `peer`, its work left waiting in `queue`: a
+/// request that may leave work is answered 503 where the queue has no place
+/// for it.
 async fn answered<S, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    request: hyper::Request<Incoming>,
+    (request, peer): (hyper::Request<Incoming>, Option<IpAddr>),
     queue: &Queue,
     limits: Limits<'_>,
     rounds: &Rounds<'_>,
@@ -316,6 +320,7 @@ where
         query: parts.uri.query(),
         headers: &borrowed,
         body: &body,
+        peer,
     };
     let mut answered = answer(serving, &inbound).await;
     if let Some(job) = answered.job.take() {
@@ -557,10 +562,11 @@ impl<'a> Rounds<'a> {
     }
 }
 
-/// The one request `stream` carries, answered, within `limits.held`.
+/// The one request `stream` from `peer` carries, answered, within
+/// `limits.held`.
 async fn connection<S, C, G, V, H, P, K, T>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    stream: T,
+    (stream, peer): (T, Option<IpAddr>),
     queue: &Queue,
     limits: Limits<'_>,
     rounds: &Rounds<'_>,
@@ -574,7 +580,8 @@ async fn connection<S, C, G, V, H, P, K, T>(
     P: Http,
     K: Keyring,
 {
-    let service = service_fn(move |request| answered(serving, request, queue, limits, rounds));
+    let service =
+        service_fn(move |request| answered(serving, (request, peer), queue, limits, rounds));
     let served = http1::Builder::new()
         .timer(TokioTimer::new())
         .header_read_timeout(limits.read)
@@ -662,7 +669,7 @@ pub async fn serve<S, C, G, V, H, P, K, L, So>(
         tokio::select! {
             () = &mut stop => break,
             accepted = listener.take(), if connections.len() < limits.connections => match accepted {
-                Ok(stream) => connections.push(connection(serving, stream, &queue, limits, &rounding)),
+                Ok((stream, peer)) => connections.push(connection(serving, (stream, peer), &queue, limits, &rounding)),
                 Err(error) => {
                     heard(Heard::Unaccepted(error.to_string()));
                     tokio::time::sleep(limits.accept_pause).await;
