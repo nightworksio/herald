@@ -37,6 +37,7 @@ herald-models = { path = "crates/herald-models" }
 herald-spin = { path = "crates/herald-spin" }
 herald-native = { path = "crates/herald-native" }
 herald-oauth = { path = "crates/herald-oauth" }
+herald-pages = { path = "crates/herald-pages" }
 herald-peers = { path = "crates/herald-peers" }
 herald-ports = { path = "crates/herald-ports" }
 herald-records = { path = "crates/herald-records" }

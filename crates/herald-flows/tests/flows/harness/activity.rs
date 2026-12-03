@@ -22,6 +22,9 @@ impl Activity for Failing {
     }
 
     async fn activity_days(&self) -> Result<Vec<ActivityDay>, StoreError> {
+        if self.fault == Fault::ReadsActivity {
+            return Err(broken());
+        }
         self.inner.activity_days().await
     }
 

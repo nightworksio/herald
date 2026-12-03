@@ -1,11 +1,14 @@
 use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_ports::{Secret, SecretError, Secrets};
 
-/// Secrets from a map.
-#[derive(Debug, Default)]
+/// Secrets from a map, keeping each name asked for, in order, in a list
+/// its clones share.
+#[derive(Debug, Clone, Default)]
 pub struct FakeSecrets {
     values: BTreeMap<String, String>,
+    asked: Arc<Mutex<Vec<String>>>,
 }
 
 impl FakeSecrets {
@@ -15,10 +18,23 @@ impl FakeSecrets {
         self.values.insert(name.to_owned(), value.to_owned());
         self
     }
+
+    /// Each name asked for, in order, set or not.
+    #[must_use]
+    pub fn asked(&self) -> Vec<String> {
+        self.asked
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
 }
 
 impl Secrets for FakeSecrets {
     async fn secret(&self, name: &str) -> Result<Secret, SecretError> {
+        self.asked
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(name.to_owned());
         self.values
             .get(name)
             .map(|value| Secret::new(name, value.clone()))
@@ -33,8 +49,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_secret_set_is_read_and_one_not_set_is_missing() {
+    fn a_secret_set_is_read_and_one_not_set_is_missing_and_each_name_asked_is_kept() {
         let secrets = FakeSecrets::default().with("TOKEN", "hunter2");
+        let seen = secrets.clone();
         let secret = pollster::block_on(secrets.secret("TOKEN")).unwrap();
         assert_eq!(secret.expose(), "hunter2");
         assert_eq!(
@@ -43,5 +60,6 @@ mod tests {
                 name: "OTHER".to_owned()
             })
         );
+        assert_eq!(seen.asked(), ["TOKEN", "OTHER"]);
     }
 }

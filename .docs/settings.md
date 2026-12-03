@@ -2877,6 +2877,20 @@ Another herald's feed, each answer and envelope checked against the keys trusted
 | `sources.<name>.url` | string | The full URL of a feed of an instance that is no peer, whose keys `keys` pins; in place of `peer` and `feed`. |
 | `sources.<name>.verify` | [Verify](#verify) | Which envelopes it takes: "origin" (where absent), those the peer proved itself, or "hop", also those it passes on from another peer. |
 
+## `status`
+
+The operator's status page on the server.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `status.access` | [StatusAccess](#statusaccess) | Who may read the page: `"link"` where absent, a link signed under a key of the page's own and lasting 15 minutes; `"proxy"`, the viewer an authenticating proxy names in `proxy.header`, taken only from a request whose peer address `proxy.from` names; or `"sign-in"`, the forge's sign-in, showing rows only of repositories where the viewer holds `admin`. herald serves the page with `"proxy"` alone: a config serving it with `"link"` or `"sign-in"` does not load. |
+| `status.most` | integer | How many entries the page and its JSON show, newest first: 200 where absent, at most 2000. |
+| `status.proxy` | table | The authenticating proxy, where `access` is `"proxy"`. |
+| `status.proxy.from` | array of string | The IP address of each proxy, such as `"10.0.0.2"` or `"::1"`; the header is read only from a request whose peer is one of them. |
+| `status.proxy.header` | string | The header the proxy names the signed-in viewer in, such as `"X-Forwarded-User"`, or `"X-Auth-Request-Email"` for oauth2-proxy. |
+| `status.serve` | boolean | Whether the server serves the status page at `/herald/status`, its JSON at `/herald/status.json` and its stylesheet at `/herald/status.css`, under `[server] base`: false where absent, so those paths are answered as no page. |
+| `status.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token that reads the page's JSON, written `sha256:` and 64 lowercase hex digits, as `herald token status` prints it. Each is scoped to `status:read`: it reads `/herald/status.json` and nothing else, sent as `Authorization: Bearer <token>`. A token is rotated by adding the new one before the old one is removed. With none, the JSON is read by no one. |
+
 ## `store`
 
 The store herald keeps its records in.
@@ -3847,6 +3861,10 @@ Where the token herald signs in to an SMTP server with by XOAUTH2 comes from.
 ### SmtpTls
 
 How a session with an SMTP server is secured.
+
+### StatusAccess
+
+Who may read the status page.
 
 ### TagOrdering
 

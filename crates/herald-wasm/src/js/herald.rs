@@ -155,6 +155,7 @@ impl Herald {
                 query: query.as_deref(),
                 headers: &headers,
                 body: &body,
+                peer: None,
             };
             let admission = if again {
                 Admission::Again

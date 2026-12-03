@@ -71,6 +71,34 @@ fn a_new_token_is_printed_once_with_the_hash_herald_toml_keeps_and_needs_no_conf
 }
 
 #[test]
+fn a_status_token_is_printed_once_with_the_hash_herald_toml_keeps_and_needs_no_config() {
+    let setup = setup("not toml");
+    let made = herald(&setup, &World::default(), &["token", "status"]);
+    assert_eq!(made.code, DONE, "{}", made.err);
+    let mut lines = made.out.lines();
+    let token = lines
+        .next()
+        .and_then(|line| line.strip_prefix("The status page's token: "))
+        .unwrap();
+    assert_eq!(token.len(), 64);
+    assert_eq!(
+        lines.nth(1).unwrap(),
+        format!("tokens = [\"sha256:{}\"]", herald_core::digest(token))
+    );
+    assert!(
+        made.out.ends_with("keeps nothing but its hash.\n"),
+        "{}",
+        made.out
+    );
+    let mut err = Vec::new();
+    assert_eq!(status::token(None, &mut Vec::new(), &mut err), STOPPED);
+    assert_eq!(
+        String::from_utf8(err).unwrap(),
+        "the system's random generator failed, so no token was made\n"
+    );
+}
+
+#[test]
 fn an_app_s_event_is_announced_to_the_routes_the_app_may_announce_to_only() {
     let setup = setup(&config());
     let world = World::default();

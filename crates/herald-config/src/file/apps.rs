@@ -162,8 +162,9 @@ impl OidcFile {
     }
 }
 
-/// A token's SHA-256, as `[apps.<name>] tokens` writes it.
-struct TokenHash;
+/// A token's SHA-256, as `[apps.<name>] tokens` and `[status] tokens`
+/// write it.
+pub(crate) struct TokenHash;
 
 impl JsonSchema for TokenHash {
     fn schema_name() -> std::borrow::Cow<'static, str> {

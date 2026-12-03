@@ -1435,6 +1435,7 @@ dependencies = [
  "herald-keys",
  "herald-kinds",
  "herald-models",
+ "herald-pages",
  "herald-peers",
  "herald-ports",
  "herald-records",
@@ -1536,6 +1537,17 @@ dependencies = [
  "herald-testing",
  "jiff",
  "pollster",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "herald-pages"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "herald-core",
+ "jiff",
  "serde",
  "serde_json",
 ]

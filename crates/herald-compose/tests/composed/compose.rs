@@ -431,6 +431,7 @@ fn a_composed_herald_answers_polls_and_keeps_house_with_keys_kept_either_way() {
             query: None,
             headers: &[],
             body: &[],
+            peer: None,
         };
         let answered = pollster::block_on(composed.answer(&health, Admission::Once));
         assert_eq!(answered.reply.status, 200);
@@ -578,6 +579,7 @@ fn a_composed_herald_works_over_every_store_with_keys_kept_either_way() {
                 query: None,
                 headers: &[],
                 body: &[],
+                peer: None,
             };
             let answered = pollster::block_on(composed.answer(&health, Admission::Once));
             assert_eq!(answered.reply.status, 200, "{store}");
@@ -785,6 +787,7 @@ body = "{{{{ event.body }}}}"
             query: None,
             headers: &headers,
             body: body.as_bytes(),
+            peer: None,
         };
         pollster::block_on(composed.answer(&inbound, Admission::Once))
     };

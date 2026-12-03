@@ -256,6 +256,7 @@ fn page_request<'a>(
         query: None,
         headers,
         body,
+        peer: None,
     }
 }
 

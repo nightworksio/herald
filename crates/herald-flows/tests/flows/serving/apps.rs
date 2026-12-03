@@ -9,6 +9,7 @@ fn posted<'a>(project: &'a str, headers: &'a [(&'a str, &'a str)], body: &'a [u8
         query: None,
         headers,
         body,
+        peer: None,
     }
 }
 

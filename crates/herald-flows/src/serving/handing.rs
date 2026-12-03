@@ -5,9 +5,10 @@
 //! (ADR-0110).
 
 use herald_core::{Offer, OfferId, allowed, digest, media, same, status};
+use herald_pages::escaped;
 use herald_ports::{Actions, Clock, Http, Keyring, Signer, Store, Verifier, Version, Written};
 
-use super::replies::{Answered, missing, refusal, replied, unmethodical};
+use super::replies::{Answered, headed, missing, refusal, replied, unmethodical};
 use super::{Inbound, Serving};
 use crate::approve_tokens::{Keeping, approver, login_of, shaped, store};
 
@@ -62,30 +63,6 @@ fn page(status: u16, html: impl Into<Vec<u8>>) -> Answered {
     replied(status, media::HTML, html)
 }
 
-/// `answered` carrying the headers every reply of the page carries.
-fn guarded(mut answered: Answered) -> Answered {
-    answered.reply.headers.extend(
-        GUARDED
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
-    );
-    answered
-}
-
-/// `text` with the characters HTML reads escaped.
-fn escaped(text: &str) -> String {
-    text.chars()
-        .map(|character| match character {
-            '&' => "&amp;".to_owned(),
-            '<' => "&lt;".to_owned(),
-            '>' => "&gt;".to_owned(),
-            '"' => "&quot;".to_owned(),
-            '\'' => "&#39;".to_owned(),
-            other => other.to_string(),
-        })
-        .collect()
-}
-
 /// A hand-over waiting at an address: its offer, as read at its version,
 /// and the id of the presser it waits for.
 struct Waiting {
@@ -137,7 +114,7 @@ where
     P: Http,
     K: Keyring,
 {
-    guarded(handing(serving, method, rest, inbound).await)
+    headed(handing(serving, method, rest, inbound).await, &GUARDED)
 }
 
 /// What the page answers `method` at `rest` with, before its headers.
@@ -283,17 +260,4 @@ where
 /// The page saying no token was kept, for `why`, answered `status`.
 fn unkept(status: u16, why: &str) -> Answered {
     page(status, format!("{UNKEPT}{}{UNKEPT_END}", escaped(why)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_reason_shown_on_the_page_reads_as_text_alone() {
-        assert_eq!(
-            escaped("a & <b> \"c\" 'd'"),
-            "a &amp; &lt;b&gt; &quot;c&quot; &#39;d&#39;"
-        );
-    }
 }

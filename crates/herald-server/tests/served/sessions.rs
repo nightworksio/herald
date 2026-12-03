@@ -185,7 +185,7 @@ struct Nobody;
 impl Listener for Nobody {
     type Stream = TcpStream;
 
-    async fn take(&self) -> io::Result<TcpStream> {
+    async fn take(&self) -> io::Result<(TcpStream, Option<std::net::IpAddr>)> {
         std::future::pending().await
     }
 

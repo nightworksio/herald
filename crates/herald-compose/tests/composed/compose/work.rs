@@ -49,6 +49,7 @@ body = "{{{{ event.body }}}}"
         query: None,
         headers: &headers,
         body: br#"{"id": "1", "project": "herald", "title": "Deployed"}"#,
+        peer: None,
     };
     let answered = pollster::block_on(composed.answer(&inbound, Admission::Once));
     let left = answered.left.expect("the event's work");

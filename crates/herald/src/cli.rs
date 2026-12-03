@@ -148,6 +148,9 @@ pub(crate) enum Orphaning {
 pub(crate) enum Tokens {
     /// Print a new marker secret, once, to store as `HERALD_MARKER_SECRET`.
     Marker,
+    /// Print a new token that reads the status page's JSON, once, with the
+    /// hash herald.toml keeps under `[status] tokens`.
+    Status,
     /// Print a new token for an app, once, with the hash herald.toml keeps.
     New {
         /// The app's name, as `[apps.<name>]` names it.

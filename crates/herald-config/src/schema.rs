@@ -9,7 +9,7 @@ use crate::kinds::Kinds;
 use crate::file::{
     AnnounceFile, AppFile, CliFile, DoctorFile, FederationFile, FilesFile, GithubAppFile, HttpFile,
     KindFile, LogFile, MarkersFile, PeerFile, RecordsFile, RenderFile, RouteFile, RunFile,
-    ScheduleFile, ServerFile, TemplateFile,
+    ScheduleFile, ServerFile, StatusFile, TemplateFile,
 };
 use crate::presets::SHIPPED;
 use crate::views::BOARD_KEYS;
@@ -453,6 +453,8 @@ struct FileSchema {
     doctor: Option<DoctorFile>,
     /// What herald's commands print.
     cli: Option<CliFile>,
+    /// The operator's status page on the server.
+    status: Option<StatusFile>,
     /// What herald's log writes, and the secrets kept out of everything
     /// herald writes.
     log: Option<LogFile>,

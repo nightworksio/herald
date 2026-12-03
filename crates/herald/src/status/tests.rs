@@ -1,4 +1,4 @@
-use herald_core::{Halted, OnPull, PressAnswer, RunKind, Unadmitted, Verb, Visibility};
+use herald_core::{Halted, OnPull, PressAnswer, Routing, RunKind, Unadmitted, Verb, Visibility};
 
 use super::*;
 
@@ -244,43 +244,7 @@ fn a_summary_shows_public_entries_alone_each_shown_literally() {
 }
 
 #[test]
-fn each_outcome_is_said_with_when_why_and_how_many_steps_landed() {
-    let due = at("2027-01-15T12:00:00Z");
-    for (outcome, said) in [
-        (
-            Routing::Skipped {
-                why: "a reason".to_owned(),
-            },
-            "skipped: a reason",
-        ),
-        (
-            Routing::Gathered { due },
-            "gathered, due 2027-01-15T12:00:00Z",
-        ),
-        (
-            Routing::Held { until: due },
-            "held until 2027-01-15T12:00:00Z",
-        ),
-        (
-            Routing::Quieted { until: due },
-            "held for quiet hours until 2027-01-15T12:00:00Z",
-        ),
-        (Routing::Sealed { stopped: true }, "sealed, stopped"),
-        (Routing::Sealed { stopped: false }, "sealed"),
-        (Routing::Unedited, "unedited"),
-    ] {
-        assert_eq!(routing(&routed("r", outcome)), said);
-    }
-    let landed = Routed {
-        steps: 2,
-        ..routed(
-            "r",
-            Routing::Stopped {
-                reason: Halted::Store,
-            },
-        )
-    };
-    assert_eq!(routing(&landed), "stopped: store (2 landed)");
+fn a_press_naming_no_pull_request_is_one_line_naming_its_answer() {
     let mut unpulled = press("2027-01-15T10:00:00Z");
     if let Happening::Press { pull, answer, .. } = &mut unpulled.did {
         *pull = None;

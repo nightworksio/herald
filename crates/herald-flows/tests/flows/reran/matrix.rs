@@ -158,6 +158,7 @@ fn pushed(store: &Failing, script: &Script, transaction: &str, event: &Value) ->
             query: None,
             headers: &[("Authorization", "Bearer hs-value")],
             body: &body,
+            peer: None,
         },
     ));
     assert_eq!(answered.reply.status, 200);

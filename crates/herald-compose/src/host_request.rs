@@ -74,6 +74,7 @@ impl<H: Host> Composed<'_, H> {
             query: query.as_deref(),
             headers: &headers,
             body: &asked.body,
+            peer: None,
         };
         self.answer(&inbound, Admission::Once).await
     }

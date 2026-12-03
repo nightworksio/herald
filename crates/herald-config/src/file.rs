@@ -15,11 +15,13 @@ mod apps;
 mod federation;
 mod quiet;
 mod records;
+mod status;
 
 pub(crate) use apps::{AppFile, OidcFile};
 pub(crate) use federation::{FederationFile, PagesFile};
 pub(crate) use quiet::{QuietFile, QuietsFile, RouteQuietFile};
 pub(crate) use records::{ActivityFile, Keep, RecordsFile};
+pub(crate) use status::{AccessFile, ProxyFile, StatusFile};
 
 /// `[markers]`: the installation's marker key (ADR-0011).
 #[derive(Debug, Deserialize, JsonSchema)]

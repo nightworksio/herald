@@ -246,6 +246,7 @@ impl Bot {
             query: None,
             headers,
             body,
+            peer: None,
         })
     }
 
@@ -568,6 +569,7 @@ fn a_bot_takes_nothing_pushed_to_it_as_an_application_service() {
         query: None,
         headers: &[("Authorization", &authorization)],
         body: &activity("message", "1", SERVICE),
+        peer: None,
     });
     assert_eq!(said(&pushed).0, 404);
     assert_eq!(bot.made(), 0);

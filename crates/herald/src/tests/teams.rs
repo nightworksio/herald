@@ -160,6 +160,7 @@ issuer = "{ISSUER}"
             query: None,
             headers: &[("Authorization", &authorization)],
             body: body.as_bytes(),
+            peer: None,
         },
     ))
 }

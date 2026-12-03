@@ -72,6 +72,9 @@ pub async fn answer<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http
     let Some(path) = under(&serving.config.server.base, inbound.path) else {
         return missing("such path");
     };
+    if let Some(answered) = super::status_page::served(serving, path, inbound).await {
+        return answered;
+    }
     match (inbound.method, path) {
         ("GET", HEALTH) => text_reply(status::OK, UP),
         ("GET", WEBFINGER) => fingered(serving, inbound).await,

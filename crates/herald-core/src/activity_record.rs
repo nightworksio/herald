@@ -128,6 +128,26 @@ pub struct Routed {
     pub steps: u32,
 }
 
+impl Routed {
+    /// What the route did, in words, with the steps it landed.
+    #[must_use]
+    pub fn said(&self) -> String {
+        let said = match &self.outcome {
+            Routing::Skipped { why } => format!("skipped: {why}"),
+            Routing::Gathered { due } => format!("gathered, due {due}"),
+            Routing::Held { until } => format!("held until {until}"),
+            Routing::Quieted { until } => format!("held for quiet hours until {until}"),
+            Routing::Sealed { stopped: true } => "sealed, stopped".to_owned(),
+            Routing::Stopped { reason } => format!("stopped: {}", reason.name()),
+            outcome => outcome.name().to_owned(),
+        };
+        match self.steps {
+            0 => said,
+            steps => format!("{said} ({steps} landed)"),
+        }
+    }
+}
+
 /// What a route did with an event.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "outcome", rename_all = "lowercase", deny_unknown_fields)]

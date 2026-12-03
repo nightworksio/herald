@@ -11,6 +11,7 @@ use jiff::SignedDuration;
 
 use crate::oidc::{Oidc, Replay};
 use crate::peers::Peer;
+use crate::status::Status;
 
 /// A config, read, resolved and with its templates compiled.
 #[derive(Debug, Clone)]
@@ -67,6 +68,8 @@ pub struct Config {
     pub doctor: Doctor,
     /// What herald's commands print.
     pub cli: Cli,
+    /// The operator's status page on the server (ADR-0099).
+    pub status: Status,
     /// What herald's log writes, and the secrets kept out of everything
     /// herald writes.
     pub log: Log,

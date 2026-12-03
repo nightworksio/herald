@@ -77,6 +77,7 @@ fn presented(world: &World, path: &str, token: &str, body: &[u8]) -> Answered {
             ("content-type", "application/json"),
         ],
         body,
+        peer: None,
     })
 }
 
@@ -349,6 +350,7 @@ fn a_run_s_token_does_only_what_its_entry_takes() {
             query: None,
             headers: &[("Authorization", &authorization)],
             body: br#"{"id": "7", "project": "herald", "title": "Deployed"}"#,
+            peer: None,
         })
     };
     let pushing = both("[\"push\"]");

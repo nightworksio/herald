@@ -911,7 +911,7 @@ struct Taking {
 impl Listener for Taking {
     type Stream = TcpStream;
 
-    async fn take(&self) -> io::Result<TcpStream> {
+    async fn take(&self) -> io::Result<(TcpStream, Option<std::net::IpAddr>)> {
         if self.failing.replace(false) {
             return Err(io::Error::other("too many open files"));
         }
@@ -981,3 +981,5 @@ async fn a_poll_round_steps_the_merge_queues_the_server_runs_after_the_poll() {
     assert!(at("polled") < at("stepped 1"), "{said:?}");
     assert!(at("polled").is_some(), "{said:?}");
 }
+
+mod status;
