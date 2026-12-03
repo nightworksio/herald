@@ -273,3 +273,63 @@ fn the_built_in_queue_view_names_every_source_a_report_watches_it_for() {
     let found = needs(&read, &crate::common::kinds());
     assert!(needed(&features(&found, "quiet"), "list its pull requests").is_none());
 }
+
+#[test]
+fn a_config_s_tables_hold_the_views_rules_and_merge_queues_its_presets_adopt() {
+    let config = r#"version = 1
+[destinations.chat]
+kind = "slack"
+token = { secret = "BOT" }
+
+[sources.app]
+kind = "github"
+repository = "nightworksio/app"
+
+[presets.reviews]
+use = "herald:review-reminders"
+destination = "chat"
+channel = "C0123456789"
+sources = ["app"]
+
+[presets.queue]
+use = "herald:merge-queue-small-team"
+source = "app"
+branch = "main"
+write = { token = { secret = "HERALD_MERGE_TOKEN" } }
+"#;
+    let read = tables("herald.toml", config, &nothing).unwrap();
+    let keys = |table: &toml::Table| table.keys().cloned().collect::<Vec<_>>();
+    assert_eq!(keys(&read.views), ["reviews-reviews"]);
+    assert_eq!(keys(&read.rules), ["reviews-reviews"]);
+    assert_eq!(keys(&read.merge_queues), ["queue-queue"]);
+    assert_eq!(
+        read.merge_queues["queue-queue"]["runs"].as_str(),
+        Some("herald")
+    );
+}
+
+#[test]
+fn a_destination_or_source_that_is_not_a_table_needs_nothing() {
+    let read = tables(
+        "herald.toml",
+        "version = 1\ndestinations.chat = 1\nsources.app = \"github\"\n",
+        &nothing,
+    )
+    .unwrap();
+    assert_eq!(needs(&read, &crate::common::kinds()), Vec::new());
+}
+
+#[test]
+fn a_destination_no_route_names_calls_the_hosts_its_own_table_asks_for() {
+    let read = tables(
+        "herald.toml",
+        "version = 1\n[destinations.chat]\nkind = \"slack\"\ntoken = { secret = \"BOT\" }\n",
+        &nothing,
+    )
+    .unwrap();
+    let found = needs(&read, &crate::common::kinds());
+    let [chat] = found.as_slice() else {
+        panic!("{found:?}");
+    };
+    assert_eq!(chat.hosts, ["https://slack.com/api"]);
+}

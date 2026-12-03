@@ -219,3 +219,27 @@ approve_bot = { token = { secret = 3 } }
     .unwrap();
     assert_eq!(credentials(&table, ""), ["token", "write.token"]);
 }
+
+#[test]
+fn a_rule_s_reach_sets_its_rule_and_its_view_and_reads_both() {
+    let tables = Tables {
+        views: toml::from_str("[board]\nsources = [\"app\"]\nconflicts = true\n").unwrap(),
+        rules: toml::from_str("[flaky]\nview = \"board\"\nflaky = { rerun = true }\n").unwrap(),
+        ..Tables::default()
+    };
+    let source = toml::Table::new();
+    let reaches = watched(&tables, "app", &source);
+    let rule = reaches
+        .iter()
+        .find(|reach| reach.by == By::Rule("flaky".to_owned()))
+        .unwrap();
+    for key in ["rule", "view"] {
+        assert_eq!((rule.read)(key), Some(Setting::Table), "{key}");
+    }
+    assert_eq!(
+        (rule.read)("view.conflicts"),
+        Some(Setting::Text("true".to_owned()))
+    );
+    assert_eq!((rule.read)("rule.flaky"), Some(Setting::Table));
+    assert_eq!((rule.read)("token"), None);
+}

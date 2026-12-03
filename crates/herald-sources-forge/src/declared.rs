@@ -2,17 +2,11 @@
 //! requests that use it, the hosts it calls and what its requests carry,
 //! and when a config needs each (ADR-0100).
 
-use herald_kinds::{Call, When};
-use herald_ports::Method;
+use herald_kinds::{When, call};
 
 pub(crate) mod forgejo;
 pub(crate) mod github;
 pub(crate) mod gitlab;
-
-/// A request of `method` to `path`.
-const fn call(method: Method, path: &'static str) -> Call {
-    Call { method, path }
-}
 
 /// Where the source, or a repository of its `[repositories]`, takes the
 /// `release` signal, which it takes where its signals are not set.

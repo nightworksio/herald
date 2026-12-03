@@ -353,8 +353,11 @@ fn need(permit: Permit, table: &toml::Table, reaches: &[Reach<'_>]) -> Option<Ne
 /// item, a list's items as items; `None` where it sets none.
 fn read(table: &toml::Table, key: &str) -> Option<Setting> {
     if key.split('.').any(|part| part == "*") {
+        let mut parts = key.split('.');
+        let first = parts.next()?;
+        let rest: Vec<&str> = parts.collect();
         let mut reached = Vec::new();
-        gathered(table, &key.split('.').collect::<Vec<_>>(), &mut reached);
+        gathered(table, first, &rest, &mut reached);
         if reached.is_empty() {
             return None;
         }
@@ -376,21 +379,24 @@ fn read(table: &toml::Table, key: &str) -> Option<Setting> {
     Some(setting(value))
 }
 
-/// Each value of `table` that `parts` reach, a `*` part each key's.
-fn gathered<'a>(table: &'a toml::Table, parts: &[&str], reached: &mut Vec<&'a toml::Value>) {
-    let Some((part, rest)) = parts.split_first() else {
-        return;
-    };
-    let values: Vec<&toml::Value> = if *part == "*" {
+/// Each value of `table` that `part` and then `rest` reach, a `*` part
+/// each key's.
+fn gathered<'a>(
+    table: &'a toml::Table,
+    part: &str,
+    rest: &[&str],
+    reached: &mut Vec<&'a toml::Value>,
+) {
+    let values: Vec<&toml::Value> = if part == "*" {
         table.values().collect()
     } else {
-        table.get(*part).into_iter().collect()
+        table.get(part).into_iter().collect()
     };
     for value in values {
-        match (rest.is_empty(), value.as_table()) {
-            (true, _) => reached.push(value),
-            (false, Some(inner)) => gathered(inner, rest, reached),
-            (false, None) => {}
+        match (rest.split_first(), value.as_table()) {
+            (None, _) => reached.push(value),
+            (Some((next, more)), Some(inner)) => gathered(inner, next, more, reached),
+            (Some(_), None) => {}
         }
     }
 }

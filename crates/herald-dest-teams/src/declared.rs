@@ -1,6 +1,6 @@
 //! What a Microsoft Teams destination may do (ADR-0100).
 
-use herald_kinds::{Call, Host, Permit, SECRET_URL, When};
+use herald_kinds::{Host, Permit, SECRET_URL, When, call};
 use herald_ports::Method;
 
 const BOT: When = When::Set("app_id");
@@ -11,11 +11,6 @@ const ACTIVITY: &str = "/teams/v3/conversations/{}/activities/{}";
 const AUTHENTICATION: &str = "https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-authentication?view=azure-bot-service-4.0";
 const REFERENCE: &str = "https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-api-reference#request-headers";
 const PROACTIVE: &str = "https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/conversations/send-proactive-messages";
-
-/// A request of `method` to `path`.
-const fn call(method: Method, path: &'static str) -> Call {
-    Call { method, path }
-}
 
 /// What a Microsoft Teams destination may do.
 pub(crate) const PERMITS: &[Permit] = &[

@@ -1,6 +1,6 @@
 //! What a Matrix destination may do in its rooms (ADR-0100).
 
-use herald_kinds::{Call, Host, Permit, When};
+use herald_kinds::{Call, Host, Permit, When, call};
 use herald_ports::Method;
 
 const SEND: Call = call(
@@ -10,11 +10,6 @@ const SEND: Call = call(
 const PINNED: &str = "/_matrix/client/v3/rooms/{}/state/m.room.pinned_events";
 const WHOAMI: Call = call(Method::Get, "/_matrix/client/v3/account/whoami");
 const EVENT: Call = call(Method::Get, "/_matrix/client/v3/rooms/{}/event/{}");
-
-/// A request of `method` to `path`.
-const fn call(method: Method, path: &'static str) -> Call {
-    Call { method, path }
-}
 
 /// What a Matrix destination may do.
 pub(crate) const PERMITS: &[Permit] = &[

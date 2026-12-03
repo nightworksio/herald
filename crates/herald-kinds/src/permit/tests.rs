@@ -13,6 +13,11 @@ const SECRET: Call = Call {
 };
 
 #[test]
+fn call_is_the_request_of_its_method_to_its_path() {
+    assert_eq!(call(Method::Put, PINS.path), PINS);
+}
+
+#[test]
 fn a_call_takes_its_method_and_each_segment_its_shape_names() {
     assert!(PINS.matches("PUT", "/api/v10/channels/1/messages/pins/2"));
     assert!(!PINS.matches("DELETE", "/api/v10/channels/1/messages/pins/2"));

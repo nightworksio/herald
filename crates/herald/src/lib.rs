@@ -154,6 +154,9 @@ async fn stopping(
         Reading::Doctor(asked) => Some(asked),
         _ => None,
     };
+    if doctored.is_some_and(|asked| asked.permissions) {
+        return needed(&cli.config, vars, out, err);
+    }
     let destined = match &reading {
         Reading::Preview(flags) => flags.destination.as_deref(),
         _ => None,
@@ -406,7 +409,6 @@ async fn answered(
     err: &mut dyn Write,
 ) -> ControlFlow<u8, Running> {
     ControlFlow::Break(match reading {
-        Reading::Doctor(asked) if asked.permissions => needed(path, vars, out, err),
         Reading::Doctor(asked) => {
             doctoring::doctoring(config, path, asked, vars, connect, out).await
         }
@@ -546,7 +548,8 @@ fn rewrite(path: &str, text: String) -> Result<(), String> {
 }
 
 /// `herald doctor --permissions` on the config at `path`, read on a host
-/// whose environment is `vars`.
+/// whose environment is `vars`; a config holding a mistake is refused as
+/// every command refuses it.
 fn needed(
     path: &str,
     vars: &BTreeMap<String, String>,
@@ -554,6 +557,7 @@ fn needed(
     err: &mut dyn Write,
 ) -> u8 {
     let tables = text(path).and_then(|text| {
+        loaded(path, &text, vars)?;
         let directory = Path::new(path).parent().unwrap_or(Path::new(""));
         let beside = Beside::new(directory, vars)?;
         herald_config::tables(path, &text, &beside).map_err(|errors| errors.to_string())

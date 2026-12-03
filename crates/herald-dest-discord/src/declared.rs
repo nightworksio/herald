@@ -1,6 +1,6 @@
 //! What a Discord destination may do at Discord (ADR-0100).
 
-use herald_kinds::{Call, Host, Permit, SECRET_URL, UNDOCUMENTED, When};
+use herald_kinds::{Call, Host, Permit, SECRET_URL, UNDOCUMENTED, When, call};
 use herald_ports::Method;
 
 use crate::permissions::names;
@@ -18,11 +18,6 @@ const PIN: &str = "/api/v10/channels/{}/messages/pins/{}";
 const ROLE: &str = "/api/v10/guilds/{}/members/{}/roles/{}";
 const ROLES: &str = "/api/v10/guilds/{}/roles";
 const MESSAGE_DOCS: &str = "https://discord.com/developers/docs/resources/message";
-
-/// A request of `method` to `path`.
-const fn call(method: Method, path: &'static str) -> Call {
-    Call { method, path }
-}
 
 /// What a Discord destination may do.
 pub(crate) const PERMITS: &[Permit] = &[

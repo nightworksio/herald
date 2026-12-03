@@ -242,6 +242,16 @@ fn an_action_s_line_needs_what_telling_it_in_a_thread_or_as_a_reply_needs() {
         )]
     );
     assert_eq!(probes(ActLine::Channel), []);
+    let forum = checked(
+        &discord(true, None),
+        (&acting(ActLine::Thread), Recorded::Kept),
+        (
+            channel(FORUM, &[overwrite(HERALD, ROLE, (VIEW | SEND, 0))]),
+            server("1", &roles()),
+            held(&[HERALD]),
+        ),
+    );
+    assert!(!format!("{forum:?}").contains("action's line"), "{forum:?}");
 }
 
 #[test]

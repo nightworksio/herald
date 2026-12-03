@@ -1,6 +1,6 @@
 //! What an email destination may do through each transport (ADR-0100).
 
-use herald_kinds::{Call, Host, Permit, When};
+use herald_kinds::{Call, Host, Permit, When, call};
 use herald_ports::Method;
 
 const SES: When = When::Is("transport", "ses");
@@ -17,11 +17,6 @@ const RESEND_KEYS: &str = "https://resend.com/docs/api-reference/api-keys/create
 const RESEND_ERRORS: &str = "https://resend.com/docs/api-reference/errors";
 const GOOGLE_TOKEN: Call = call(Method::Post, "/token");
 const MICROSOFT_TOKEN: Call = call(Method::Post, "/{}/oauth2/v2.0/token");
-
-/// A request of `method` to `path`.
-const fn call(method: Method, path: &'static str) -> Call {
-    Call { method, path }
-}
 
 /// What an email destination may do.
 pub(crate) const PERMITS: &[Permit] = &[

@@ -109,6 +109,12 @@ pub struct Call {
     pub path: &'static str,
 }
 
+/// A request of `method` to `path`.
+#[must_use]
+pub const fn call(method: Method, path: &'static str) -> Call {
+    Call { method, path }
+}
+
 /// What a permit names where the platform's documentation names no
 /// permission for its requests.
 pub const UNDOCUMENTED: &str = "not documented by the platform";
@@ -153,8 +159,9 @@ fn fits(want: &[&str], parts: &[&str]) -> bool {
     match want.split_first() {
         None => parts.is_empty(),
         Some((&"*", [])) => true,
-        Some((&"*", rest)) => std::iter::successors(rest_of(parts), |after| rest_of(after))
-            .any(|after| fits(rest, after)),
+        Some((&"*", rest)) => {
+            (1..=parts.len()).any(|skip| parts.get(skip..).is_some_and(|after| fits(rest, after)))
+        }
         Some((&segment, rest)) => parts.split_first().is_some_and(|(&part, more)| {
             (part == segment || segment == "{}" && !part.is_empty()) && fits(rest, more)
         }),
@@ -248,11 +255,6 @@ impl fmt::Display for When {
 
 #[cfg(test)]
 mod tests;
-
-/// What follows the first of `parts`, where there is one.
-fn rest_of<'a>(parts: &'a [&'a str]) -> Option<&'a [&'a str]> {
-    parts.split_first().map(|(_, rest)| rest)
-}
 
 /// Each of `each`, written with `between` between them.
 fn joined(f: &mut fmt::Formatter<'_>, each: &[When], between: &str) -> fmt::Result {
