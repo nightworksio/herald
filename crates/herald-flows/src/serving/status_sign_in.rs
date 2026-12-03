@@ -15,8 +15,8 @@ use herald_core::{
 use herald_kinds::Unpolled;
 use herald_kinds::{Authorizing, Device, Exchanging, Granted, Polled, Viewer, Viewing};
 use herald_pages::{
-    DEVICE, DONE, Held, Linked, MOST_COOKIE, PENDING_PURPOSE, Pending, REDIRECT, SIGNED_IN, Viewed,
-    carried, ended,
+    DEVICE, DONE, Held, Linked, PENDING_PURPOSE, Pending, REDIRECT, SIGNED_IN, Viewed, carried,
+    ended,
 };
 use herald_ports::{
     Activity as _, Base, Clock, DynSecrets, Http, LinkKeys as _, OperatorToken, Sealing, Secret,
@@ -94,7 +94,7 @@ const OVERFULL: &str =
 struct Reached<'s, H> {
     viewer: Arc<dyn Viewer>,
     web: H,
-    api: &'s H,
+    api: H,
     secrets: &'s dyn DynSecrets,
 }
 
@@ -363,10 +363,9 @@ async fn signed<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
         .map_err(|error| {
             unavailable(format!("the viewer's cookie could not be signed: {error}"))
         })?;
-    let cookie = Held::Viewed { held, signature }.cookie(sign_in.signed_in_for, true);
-    if cookie.len() > MOST_COOKIE {
+    let Some(cookie) = Held::Viewed { held, signature }.fitted(sign_in.signed_in_for, true) else {
         return Err(Box::new(cookied(*forbidden(OVERFULL), ended())));
-    }
+    };
     let html = linked(serving).signed_in();
     Ok(cookied(replied(status::OK, media::HTML, html), cookie))
 }
@@ -399,7 +398,7 @@ async fn administered<S: Store, C: Clock, G, V, H: Http, P, K>(
             Happening::Press { .. } | Happening::Event { .. } => None,
         })
         .collect();
-    let api = Budgeted::new(reached.api, serving.ports.budget, serving.ports.clock);
+    let api = Budgeted::new(&reached.api, serving.ports.budget, serving.ports.clock);
     let mut administered = BTreeSet::new();
     for repository in named {
         let granted = reached
@@ -427,14 +426,6 @@ fn reached<'s, S, C, G, V, H, P, K>(
         .get(&sign_in.source)
         .ok_or(UNSOURCED)
         .map_err(unavailable)?;
-    let api = serving
-        .connected
-        .sources
-        .iter()
-        .find(|(prepared, _)| prepared.name == sign_in.source)
-        .map(|(_, http)| http)
-        .ok_or(UNSOURCED)
-        .map_err(unavailable)?;
     let viewing = Viewing {
         client_id: &sign_in.client_id,
         web: sign_in.web.as_deref(),
@@ -442,6 +433,7 @@ fn reached<'s, S, C, G, V, H, P, K>(
     let viewer = source.viewer(&viewing).map_err(unavailable)?;
     let signing = viewer.signing().map_err(unavailable)?;
     let web = (pressing.connect)(Base::At(&signing.web)).map_err(unavailable)?;
+    let api = (pressing.connect)(Base::At(viewer.api())).map_err(unavailable)?;
     Ok(Reached {
         viewer,
         web,

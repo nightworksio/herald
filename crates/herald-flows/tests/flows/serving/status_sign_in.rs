@@ -58,7 +58,7 @@ fn signing_in(flows: &str, script: Script) -> World {
     let entries = vec![
         pressed("cli/cli", "github.com"),
         pressed("cli/other", "github.com"),
-        pressed("cli/cli", "gitlab.com"),
+        pressed("gl/only", "gitlab.com"),
         event,
     ];
     keeping(flows, script, entries)
@@ -753,6 +753,12 @@ fn each_sign_in_path_takes_its_own_method_and_only_where_its_flow_is_offered() {
     let redirect = signing_in("[\"redirect\"]", Script::default());
     let unoffered = redirect.answer(&posted("/herald/status/device", &[HOST, SAME], b""));
     assert_eq!(unoffered.reply.status, 404);
+    let done = redirect.answer(&posted("/herald/status/device/done", &[HOST, SAME], b""));
+    assert_eq!(done.reply.status, 404);
+    assert_eq!(
+        device.answer(&get("/herald/status/signed-in")).reply.status,
+        404
+    );
     assert_eq!(
         redirect.answer(&get("/herald/status.css")).reply.status,
         200

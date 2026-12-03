@@ -224,3 +224,25 @@ fn a_page_read_by_sign_in_lets_a_form_post_to_herald_alone() {
     assert_eq!(crate::headers(HEADERS[0].1), HEADERS);
     assert_eq!(crate::headers(SIGN_IN_HEADERS[0].1), SIGN_IN_HEADERS);
 }
+
+#[test]
+fn a_cookie_fits_where_its_set_cookie_value_holds_at_most_4096_bytes() {
+    let lasts = SignedDuration::from_hours(1);
+    let sized = |length: usize| {
+        (0..4096)
+            .flat_map(|held| {
+                [32, 33].map(|signed| Held::Viewed {
+                    held: vec![b'r'; held],
+                    signature: vec![1; signed],
+                })
+            })
+            .find(|viewed| viewed.cookie(lasts, true).len() == length)
+            .unwrap()
+    };
+    let at_most = sized(MOST_COOKIE);
+    assert_eq!(
+        at_most.fitted(lasts, true),
+        Some(at_most.cookie(lasts, true))
+    );
+    assert_eq!(sized(MOST_COOKIE + 1).fitted(lasts, true), None);
+}

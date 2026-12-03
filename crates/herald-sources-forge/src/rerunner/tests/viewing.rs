@@ -28,6 +28,7 @@ const ASKED: Authorizing<'static> = Authorizing {
 fn a_viewer_is_sent_to_the_forge_s_authorize_page_with_the_state_and_a_pkce_challenge() {
     let github = viewer(Forge::GitHub, None, None);
     assert_eq!(github.host(), "github.com");
+    assert_eq!(github.api(), "https://api.github.com");
     assert_eq!(
         github.authorize(ASKED).unwrap(),
         "https://github.com/login/oauth/authorize?client_id=Iv23liStatus&redirect_uri=https%3A%2F%2Fherald.example%2Fherald%2Fstatus%2Fsigned-in&state=st%26te&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256"
@@ -39,6 +40,7 @@ fn a_viewer_is_sent_to_the_forge_s_authorize_page_with_the_state_and_a_pkce_chal
     );
     let enterprise = viewer(Forge::GitHub, Some("https://ghe.example/api/v3"), None);
     assert_eq!(enterprise.host(), "ghe.example");
+    assert_eq!(enterprise.api(), "https://ghe.example/api/v3");
     assert!(
         enterprise
             .authorize(ASKED)

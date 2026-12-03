@@ -33,6 +33,10 @@ impl Viewer for ForgeRerunner {
         crate::forge::host_of(self.forge, &self.api)
     }
 
+    fn api(&self) -> &str {
+        &self.api
+    }
+
     fn authorize(&self, asked: Authorizing<'_>) -> Result<String, Unpolled> {
         let sign_in = self.sign_in()?;
         let scope = sign_in.scopes.join(" ");

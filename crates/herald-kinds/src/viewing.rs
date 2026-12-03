@@ -52,6 +52,9 @@ pub trait Viewer: SignsIn {
     /// The host the forge names its repositories on, such as `github.com`.
     fn host(&self) -> String;
 
+    /// The base URL of the forge's API, which a viewer's role is read at.
+    fn api(&self) -> &str;
+
     /// The forge's authorize page, asked as `asked` says.
     ///
     /// # Errors

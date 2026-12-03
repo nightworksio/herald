@@ -214,6 +214,13 @@ impl Held {
     pub fn cookie(&self, lasts: SignedDuration, strict: bool) -> String {
         cookie(&self.value(), lasts.as_secs().max(0), strict)
     }
+
+    /// The `Set-Cookie` value [`Held::cookie`] gives, where it holds no
+    /// more than [`MOST_COOKIE`] bytes.
+    #[must_use]
+    pub fn fitted(&self, lasts: SignedDuration, strict: bool) -> Option<String> {
+        Some(self.cookie(lasts, strict)).filter(|cookie| cookie.len() <= MOST_COOKIE)
+    }
 }
 
 /// The `Set-Cookie` value ending the cookie.
