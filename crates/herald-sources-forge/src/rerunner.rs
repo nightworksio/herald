@@ -205,25 +205,8 @@ struct ReachedApp {
 }
 
 #[derive(Deserialize)]
-struct GithubRepository {
-    permissions: Option<crate::roles::GithubPermissions>,
-}
-
-#[derive(Deserialize)]
 struct Access {
     access_level: u64,
-}
-
-#[derive(Deserialize, Default)]
-struct GitlabPermissions {
-    project_access: Option<Access>,
-    group_access: Option<Access>,
-}
-
-#[derive(Deserialize)]
-struct GitlabProject {
-    #[serde(default)]
-    permissions: GitlabPermissions,
 }
 
 #[derive(Deserialize)]
@@ -828,35 +811,8 @@ impl SignsIn for ForgeRerunner {
         (repository, least): (&'a str, Permission),
     ) -> Boxed<'a, Result<Granted, Unpolled>> {
         Box::pin(async move {
-            let request = self.operators(self.base(repository)?, token);
-            let what = ("the operator's role on the repository", self.parse);
-            if self.forge == Forge::GitLab {
-                let project: GitlabProject = succeeded((self.forge, api), request, what).await?;
-                let held = [
-                    project.permissions.project_access,
-                    project.permissions.group_access,
-                ]
-                .into_iter()
-                .flatten()
-                .map(|access| access.access_level)
-                .max()
-                .unwrap_or_default();
-                let enough = crate::roles::gitlab_role(held).is_some_and(|role| role >= least);
-                return Ok(if enough {
-                    Granted::Enough
-                } else {
-                    Granted::Short(format!("access level {held}"))
-                });
-            }
-            let repository: GithubRepository = succeeded((self.forge, api), request, what).await?;
-            let Some(named) = repository.permissions.unwrap_or_default().role() else {
-                return Ok(Granted::Short("read or none".to_owned()));
-            };
-            Ok(if named >= least {
-                Granted::Enough
-            } else {
-                Granted::Short(named.name().to_owned())
-            })
+            let answer = self.role_asked(api, token, repository).await?;
+            self.role(&answer, least)
         })
     }
 
@@ -976,6 +932,7 @@ impl Rerunner for ForgeRerunner {
 
 mod approving;
 mod herald;
+mod role;
 mod stored;
 mod viewing;
 

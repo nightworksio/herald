@@ -9,6 +9,7 @@ use std::fmt::Write as _;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use herald_core::{Happened, Happening};
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
@@ -93,11 +94,30 @@ impl Viewed {
                 .is_ok_and(|latest| self.until <= latest)
     }
 
-    /// Whether they administer the pull request's repository `repository`
-    /// on `host`.
+    /// Whether they administer the repository `repository` on `host`.
     #[must_use]
     pub fn administers(&self, host: &str, repository: &str) -> bool {
         self.host == host && self.repositories.contains(repository)
+    }
+}
+
+/// The host and the repository `happened` names, where a signed-in viewer
+/// may be shown it by them: a press's pull request, or the origin of an
+/// event that came through one of `forged`, the sources that read that
+/// forge themselves; an event's origin an app or a peer wrote names no
+/// repository here.
+#[must_use]
+pub fn named<'h>(happened: &'h Happened, forged: &BTreeSet<String>) -> Option<(&'h str, &'h str)> {
+    match &happened.did {
+        Happening::Press {
+            pull: Some(pull), ..
+        } => Some((&pull.host, &pull.repository)),
+        Happening::Event {
+            source,
+            origin: Some(origin),
+            ..
+        } if forged.contains(source) => Some((&origin.host, &origin.repository)),
+        Happening::Press { .. } | Happening::Event { .. } => None,
     }
 }
 

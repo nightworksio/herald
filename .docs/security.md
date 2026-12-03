@@ -650,10 +650,13 @@ Encrypted beyond the seal: an `ApproveToken`'s `sealed` and each sign-in an `Off
 
 - `ActivityDay`: day, entries, more, refused
 - `Happened`: at, run, did
+- `OfRepository`: host, repository
+- `OnPull`: host, repository, number, head
 - `RefusedRequests`: to, why, count, last
 
 Kept by every store that keeps records.
 Kept for: `store.keep_activity`, "14d", at most "365d"; `store.activity.most` entries a day, 2000.
+An event's entry names, in its `OfRepository`, the host and the full path of the repository it is of, or the package's name, where its source says, and a press's entry, in its `OnPull`, its pull request's repository, private repositories' too; they are kept as the rest of the day is, and the status page shows a viewer signed in at the forge only the entries of repositories they administer.
 
 ### status page link key
 

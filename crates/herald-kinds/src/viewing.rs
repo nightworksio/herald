@@ -73,4 +73,19 @@ pub trait Viewer: SignsIn {
         web: &'a dyn DynHttp,
         exchanging: Exchanging<'a>,
     ) -> Boxed<'a, Result<OperatorToken, Unpolled>>;
+
+    /// Whether the viewer holding `token` holds `admin` on `repository`,
+    /// asked through `api` with that token: not where the forge answers
+    /// that it finds no such repository for them.
+    ///
+    /// # Errors
+    ///
+    /// Where the forge could not be asked, or answered anything else that
+    /// is not their role.
+    fn administers<'a>(
+        &'a self,
+        api: &'a dyn DynHttp,
+        token: &'a OperatorToken,
+        repository: &'a str,
+    ) -> Boxed<'a, Result<bool, Unpolled>>;
 }

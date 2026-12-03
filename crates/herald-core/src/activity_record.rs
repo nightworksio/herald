@@ -66,6 +66,9 @@ pub enum Happening {
         /// Who may see it, where the event says.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         visibility: Option<Visibility>,
+        /// The repository or package it is of, where its source says.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        origin: Option<OfRepository>,
         /// What each route did with it; none where no route took it.
         routes: Vec<Routed>,
     },
@@ -275,6 +278,28 @@ pub struct OnPull {
     /// The head commit, where the offer names it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub head: Option<String>,
+}
+
+/// The repository an event is of, or the package: its forge's or
+/// registry's host and its full path or name; never its page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OfRepository {
+    /// The forge's or registry's host.
+    pub host: String,
+    /// The repository's full path, or the package's name.
+    pub repository: String,
+}
+
+impl OfRepository {
+    /// Where `origin` says an event is from.
+    #[must_use]
+    pub fn of(origin: &crate::Origin) -> Self {
+        Self {
+            host: origin.host.clone(),
+            repository: origin.repository.clone(),
+        }
+    }
 }
 
 /// How a press was answered.

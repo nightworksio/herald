@@ -1,4 +1,4 @@
-use herald_core::ActivityDay;
+use herald_core::{ActivityDay, Happening};
 use herald_ports::{Activity, StoreError, Version, Versioned, Written};
 
 use super::{Fault, Faulty, refused};
@@ -43,6 +43,15 @@ impl Activity for Faulty {
                 };
                 self.inner.put_activity_day(&kept, expected).await
             }
+            Fault::ForgetsOrigins => {
+                let mut kept = day.clone();
+                for entry in &mut kept.entries {
+                    if let Happening::Event { origin, .. } = &mut entry.did {
+                        *origin = None;
+                    }
+                }
+                self.inner.put_activity_day(&kept, expected).await
+            }
             _ => self.inner.put_activity_day(day, expected).await,
         }
     }
@@ -82,6 +91,10 @@ fn a_store_that_breaks_its_promises_on_activity_is_refused() {
         ),
         (
             Fault::KeepsNoEntries,
+            "a day of activity read back was not the one written last",
+        ),
+        (
+            Fault::ForgetsOrigins,
             "a day of activity read back was not the one written last",
         ),
         (

@@ -35,7 +35,8 @@ fn a_signed_in_viewer_sees_presses_on_repositories_they_administer_and_nothing_n
         pressed("2027-01-15T08:40:00Z", "github.com", Some("o/r")),
     ]);
     day.more = 4;
-    let page = Page::viewed(&[day.clone()], (at(NOW), 10), &viewed(&["o/r"]));
+    let forged = forged();
+    let page = Page::viewed(&[day.clone()], (at(NOW), 10), (&viewed(&["o/r"]), &forged));
     let shown: Vec<Timestamp> = page.entries.iter().map(|entry| entry.at).collect();
     assert_eq!(
         shown,
@@ -43,10 +44,70 @@ fn a_signed_in_viewer_sees_presses_on_repositories_they_administer_and_nothing_n
     );
     assert_eq!((page.unshown, page.uncounted), (0, 0));
     assert_eq!(page.refused, []);
-    let one = Page::viewed(&[day.clone()], (at(NOW), 1), &viewed(&["o/r"]));
+    let one = Page::viewed(&[day.clone()], (at(NOW), 1), (&viewed(&["o/r"]), &forged));
     assert_eq!((one.entries.len(), one.unshown), (1, 1));
-    let none = Page::viewed(&[day], (at(NOW), 10), &viewed(&[]));
+    let none = Page::viewed(&[day], (at(NOW), 10), (&viewed(&[]), &forged));
     assert_eq!(none.entries, []);
+}
+
+fn forged() -> BTreeSet<String> {
+    BTreeSet::from(["forge".to_owned()])
+}
+
+fn of(when: &str, source: &str, origin: Option<(&str, &str)>) -> Happened {
+    let mut happened = event(when, "github:o/r#2", Vec::new(), None);
+    if let Happening::Event {
+        source: named,
+        origin: of,
+        ..
+    } = &mut happened.did
+    {
+        source.clone_into(named);
+        *of = origin.map(|(host, repository)| OfRepository {
+            host: host.to_owned(),
+            repository: repository.to_owned(),
+        });
+    }
+    happened
+}
+
+#[test]
+fn a_signed_in_viewer_sees_the_events_of_repositories_they_administer_through_a_forge_source() {
+    let mut day = ActivityDay::of(at("2027-01-15T09:00:00Z"));
+    day.entries = vec![
+        of("2027-01-15T08:00:00Z", "forge", Some(("github.com", "o/r"))),
+        of("2027-01-15T08:10:00Z", "ci", Some(("github.com", "o/r"))),
+        of("2027-01-15T08:20:00Z", "forge", None),
+        of(
+            "2027-01-15T08:30:00Z",
+            "forge",
+            Some(("ghe.example", "o/r")),
+        ),
+        of(
+            "2027-01-15T08:40:00Z",
+            "forge",
+            Some(("github.com", "o/other")),
+        ),
+    ];
+    let page = Page::viewed(
+        &[day.clone()],
+        (at(NOW), 10),
+        (&viewed(&["o/r"]), &forged()),
+    );
+    let shown: Vec<Timestamp> = page.entries.iter().map(|entry| entry.at).collect();
+    assert_eq!(shown, [at("2027-01-15T08:00:00Z")]);
+    let unforged = Page::viewed(
+        &[day.clone()],
+        (at(NOW), 10),
+        (&viewed(&["o/r"]), &BTreeSet::new()),
+    );
+    assert_eq!(unforged.entries, []);
+    assert_eq!(
+        named(&day.entries[0], &forged()),
+        Some(("github.com", "o/r"))
+    );
+    assert_eq!(named(&day.entries[1], &forged()), None);
+    assert_eq!(named(&day.entries[2], &forged()), None);
 }
 
 #[test]

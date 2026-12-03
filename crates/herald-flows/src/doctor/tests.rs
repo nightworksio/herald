@@ -453,3 +453,36 @@ mod merge_queues {
         assert_eq!(findings.notes.len(), 3, "{:?}", findings.notes);
     }
 }
+
+#[test]
+fn an_event_s_entry_one_route_took_takes_no_more_than_the_room_an_entry_is_counted_at() {
+    use herald_core::{ActivityDay, Happened, Happening, OfRepository, Routed, Routing, RunKind};
+    let at: jiff::Timestamp = "2027-01-15T08:00:00Z".parse().unwrap();
+    let entry = Happened {
+        at,
+        run: RunKind::Poll,
+        did: Happening::Event {
+            source: "gate".to_owned(),
+            identity: "github.com/1/v1.2.0".to_owned(),
+            kind: "release".to_owned(),
+            project: "widget".to_owned(),
+            visibility: Some(herald_core::Visibility::Public),
+            origin: Some(OfRepository {
+                host: "github.com".to_owned(),
+                repository: "acme/widget".to_owned(),
+            }),
+            routes: vec![Routed {
+                route: "chat".to_owned(),
+                outcome: Routing::Sent,
+                steps: 1,
+            }],
+        },
+    };
+    let mut day = ActivityDay::of(at);
+    day.record(entry.clone(), 2, None);
+    let one = day.bytes();
+    day.record(entry, 2, None);
+    let grown = day.bytes() - one;
+    assert_eq!(grown, 357);
+    assert!(ENTRY_ROOM >= grown && ENTRY_ROOM - grown < 40, "{grown}");
+}

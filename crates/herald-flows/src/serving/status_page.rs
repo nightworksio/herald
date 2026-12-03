@@ -4,6 +4,8 @@
 //! record is read, and every reply uncached, unframed and unreferred
 //! (ADR-0099).
 
+use std::collections::BTreeSet;
+
 use herald_config::StatusAccess;
 use herald_core::{ActivityDay, allowed, digest, media, same, status};
 use herald_pages::{
@@ -14,7 +16,7 @@ use herald_ports::{Activity as _, Clock, Http, LinkKeys as _, Signer, Store, Ver
 use jiff::Timestamp;
 
 use super::replies::{Answered, headed, refusal, replied, unmethodical};
-use super::status_sign_in::{PATHS, offered, signing, viewer};
+use super::status_sign_in::{PATHS, forged, offered, signing, viewer};
 use super::{Inbound, Serving};
 use crate::status_link::{opens, unread};
 
@@ -63,9 +65,9 @@ pub(super) async fn served<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, 
                 let shown = |days: &[ActivityDay], at, most| Page::of(days, at, most).html(LINKED);
                 read(serving, (media::HTML, shown)).await
             }
-            Ok(Some(viewed)) => {
+            Ok(Some((viewed, forged))) => {
                 let shown = |days: &[ActivityDay], at, most| {
-                    Page::viewed(days, (at, most), &viewed).html(LINKED)
+                    Page::viewed(days, (at, most), (&viewed, &forged)).html(LINKED)
                 };
                 read(serving, (media::HTML, shown)).await
             }
@@ -116,7 +118,7 @@ fn unpresented() -> Answered {
 
 /// Whose rows `inbound` is shown: every row where it comes from a viewer a
 /// link or a proxy names, a signed-in viewer's where the page is read by
-/// sign-in.
+/// sign-in, with the sources that read their forge themselves.
 ///
 /// # Errors
 ///
@@ -125,7 +127,7 @@ fn unpresented() -> Answered {
 async fn viewing<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
-) -> Result<Option<Viewed>, Box<Answered>> {
+) -> Result<Option<(Viewed, BTreeSet<String>)>, Box<Answered>> {
     let forbidden = |why: &str| Err(Box::new(refusal(status::FORBIDDEN, why)));
     match &serving.config.status.access {
         StatusAccess::Proxy(proxy) => {
@@ -153,7 +155,10 @@ async fn viewing<S: Store, C: Clock, G, V: Verifier, H, P, K>(
             }
         }
         StatusAccess::SignIn(sign_in) => match viewer(serving, sign_in, inbound).await? {
-            Some(viewed) => Ok(Some(viewed)),
+            Some(viewed) => {
+                let forged = forged(serving, sign_in, &viewed.host);
+                Ok(Some((viewed, forged)))
+            }
             None => Err(Box::new(offered(serving, sign_in))),
         },
     }

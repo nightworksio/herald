@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_config::Config;
 use herald_core::{
-    ActivityDay, Audited, Event, Halted, Happened, Happening, Routed, Routing, RunKind, SourceName,
-    Unadmitted, Visibility,
+    ActivityDay, Audited, Event, Halted, Happened, Happening, OfRepository, Routed, Routing,
+    RunKind, SourceName, Unadmitted, Visibility,
 };
 use herald_ports::{Activity, Clock, Store, Versioned, Written};
 use jiff::{SignedDuration, Timestamp};
@@ -156,6 +156,7 @@ pub(crate) async fn announced<S: Store, C: Clock, G>(
         kind: event.kind().as_str().to_owned(),
         project: event.project().to_owned(),
         visibility,
+        origin: event.origin().map(OfRepository::of),
         routes: announced.iter().map(routed).collect(),
     };
     recorded(config, ports, did).await;

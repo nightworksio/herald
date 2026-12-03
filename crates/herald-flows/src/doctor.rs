@@ -805,7 +805,7 @@ fn crowded(config: &Config, notes: &mut Vec<String>) {
 
 /// The room an activity entry of an event one route took takes in a
 /// sealed day record (ADR-0099).
-const ENTRY_ROOM: usize = 320;
+const ENTRY_ROOM: usize = 390;
 
 /// The activity record's day bound, where a record of the store holds
 /// fewer entries than it keeps: each past what the record holds is

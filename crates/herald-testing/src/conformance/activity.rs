@@ -1,25 +1,32 @@
-use herald_core::{ActivityDay, Happened, Happening, RunKind, Unadmitted};
+use herald_core::{ActivityDay, Happened, Happening, OfRepository, RunKind, Unadmitted};
 use herald_ports::{Activity, StoreError, Version, Written};
 
 use super::Checks;
 
-/// A day holding one entry of an event from `source`, and a refused
-/// request to it.
+/// A day holding two entries of an event from `source`, one naming the
+/// repository it is of and one kept as an entry was before entries named
+/// it, and a refused request to it.
 fn day_of(day: &str, source: &str) -> ActivityDay {
+    let entry = |origin: Option<OfRepository>| Happened {
+        at: super::NOON,
+        run: RunKind::Server,
+        did: Happening::Event {
+            source: source.to_owned(),
+            identity: "github.com/1/v1".to_owned(),
+            kind: "release".to_owned(),
+            project: "widget".to_owned(),
+            visibility: None,
+            origin,
+            routes: Vec::new(),
+        },
+    };
+    let named = OfRepository {
+        host: "github.com".to_owned(),
+        repository: "acme/widget".to_owned(),
+    };
     let mut kept = ActivityDay {
         day: day.to_owned(),
-        entries: vec![Happened {
-            at: super::NOON,
-            run: RunKind::Server,
-            did: Happening::Event {
-                source: source.to_owned(),
-                identity: "github.com/1/v1".to_owned(),
-                kind: "release".to_owned(),
-                project: "widget".to_owned(),
-                visibility: None,
-                routes: Vec::new(),
-            },
-        }],
+        entries: vec![entry(None), entry(Some(named))],
         ..ActivityDay::default()
     };
     kept.refusing((source, Unadmitted::Unverified), 1, super::NOON);

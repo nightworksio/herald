@@ -1,7 +1,9 @@
 use std::collections::BTreeSet;
 use std::net::IpAddr;
 
-use herald_core::{Halted, OnPull, PressAnswer, Routing, RunKind, Unadmitted, Verb, Visibility};
+use herald_core::{
+    Halted, OfRepository, OnPull, PressAnswer, Routing, RunKind, Unadmitted, Verb, Visibility,
+};
 use jiff::SignedDuration;
 use serde_json::Value;
 
@@ -26,6 +28,7 @@ fn event(
             kind: "pull_request".to_owned(),
             project: "o/r".to_owned(),
             visibility,
+            origin: None,
             routes,
         },
     }

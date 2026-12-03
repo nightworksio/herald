@@ -1,9 +1,12 @@
 //! A viewer of the status page signed in at GitHub or GitLab by its web
 //! redirect: the authorize page asked with a state and a PKCE challenge,
 //! and the code it sends back exchanged with the client secret and the
-//! verifier (ADR-0099 decision 6).
+//! verifier; and whether they administer a repository, not where the forge
+//! finds no such repository for them (ADR-0099 decision 6).
 
-use herald_kinds::{Authorizing, Exchanging, Unpolled, Viewer};
+use herald_core::Permission;
+use herald_core::status::NOT_FOUND;
+use herald_kinds::{Authorizing, Exchanging, Granted, Unpolled, Viewer};
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, OperatorToken};
 
 use super::{ForgeRerunner, TokenAnswer, form};
@@ -93,6 +96,21 @@ impl Viewer for ForgeRerunner {
                     |error| format!("{UNTOKENED}: {error}"),
                 ))),
             }
+        })
+    }
+
+    fn administers<'a>(
+        &'a self,
+        api: &'a dyn DynHttp,
+        token: &'a OperatorToken,
+        repository: &'a str,
+    ) -> Boxed<'a, Result<bool, Unpolled>> {
+        Box::pin(async move {
+            let answer = self.role_asked(api, token, repository).await?;
+            if answer.status == NOT_FOUND {
+                return Ok(false);
+            }
+            Ok(self.role(&answer, Permission::Admin)? == Granted::Enough)
         })
     }
 }
