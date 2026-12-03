@@ -118,7 +118,9 @@ Every host answering herald's requests serves the record as a page where
   one of `[status.proxy] from`. A request from elsewhere, or naming no
   viewer, is refused with 403 before the record is read. `herald server`
   names each request's peer address; a host that names none refuses the
-  page and serves the JSON alone. herald serves the
+  page and serves the JSON alone, and `herald doctor` names that gap
+  under `status.access` on every layer `herald server` does not run on.
+  herald serves the
   page with `"proxy"` alone; `"link"` and `"sign-in"` are read and refused
   where `serve = true`.
 - The JSON is read with a token scoped to `status:read`: `herald token

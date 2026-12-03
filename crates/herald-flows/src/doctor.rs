@@ -23,6 +23,7 @@ mod peers;
 mod pressing;
 mod quiet;
 mod recalls;
+mod status;
 mod tasks;
 mod teams;
 mod views;
@@ -864,6 +865,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     stored(config, layer, &mut findings);
     mailing::mailed(config, layer, &mut findings);
     tasks::ran(config, layer, &mut findings.gaps);
+    status::proxied(config, layer, &mut findings.gaps);
     moving(config, &mut findings.notes);
     fitted(config, &mut findings.notes);
     crowded(config, &mut findings.notes);

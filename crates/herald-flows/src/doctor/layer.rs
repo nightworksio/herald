@@ -132,7 +132,8 @@ pub struct Layer {
     /// How long the keys it keeps in memory last.
     pub keyring: Memory,
     /// Whether `herald server` runs there, which alone takes the steps of
-    /// a merge queue with `applied_by = "server"` (ADR-0087).
+    /// a merge queue with `applied_by = "server"` (ADR-0087) and names each
+    /// request's peer address (ADR-0099).
     pub steps: bool,
     /// Whether it sends email by SMTP (ADR-0094).
     pub smtp: Smtp,
