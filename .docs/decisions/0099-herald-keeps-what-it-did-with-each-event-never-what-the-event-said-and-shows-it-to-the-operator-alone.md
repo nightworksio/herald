@@ -1,6 +1,6 @@
 # ADR-0099: herald keeps what it did with each event, never what the event said, and shows it to the operator alone
 
-**Status:** Accepted; decision 1's refused inbound requests superseded in part by [ADR-0104](0104-refused-inbound-requests-are-counted-for-each-place-and-reason-apart-from-the-day-s-entries.md), under which they are counted apart from the entries and written at most once each `[store] activity.refusals_every`
+**Status:** Accepted; decision 1's refused inbound requests superseded in part by [ADR-0104](0104-refused-inbound-requests-are-counted-for-each-place-and-reason-apart-from-the-day-s-entries.md), under which they are counted apart from the entries and written at most once each `[store] activity.refusals_every`; decision 6's link key amended in place on 2026-12-03
 **Date:** 2026-11-27
 
 ## Context
@@ -46,11 +46,16 @@ repositories' rows unless their output is said private (ADR-0069).
 6. **Who may read it.** `[status] access`:
    - `"link"`, the default: `herald status --link` prints a link signed
      under a key of its own, for the status page alone, expiring in 15
-     minutes;
+     minutes. herald makes the key once and keeps it in its store, so
+     nothing is set up: whoever can read the store can make links, but can
+     already read everything the page shows. A command replaces the key,
+     and every link signed under the key it replaces stops working. A store
+     that keeps no records holds no key, and serves no page by link;
    - `"proxy"`: an authenticating proxy's identity header, taken only from
      the proxy's address the config names;
    - `"sign-in"`: the forge's OAuth sign-in, showing rows only of
-     repositories where the viewer holds `admin`.
+     repositories where the viewer holds `admin`; herald remembers a
+     signed-in viewer by a cookie signed under the same key.
    A JSON reader uses a token hashed in the config as an app token is
    (ADR-0015), scoped to `status:read`.
 7. **This extends** ADR-0013 (refused inbound requests are recorded,
