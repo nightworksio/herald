@@ -15,6 +15,7 @@ mod decisions;
 mod forgets;
 mod keyring;
 mod latest;
+mod link_keys;
 mod pending;
 mod published;
 mod pulls;
@@ -154,6 +155,10 @@ enum Fault {
     OverwritesAnyRecallsVersion,
     OverwritesAStaleRecallsVersion,
     KeepsTheFirstRecalls,
+    HoldsAnUnwrittenLinkKey,
+    OverwritesAnyLinkKeyVersion,
+    OverwritesAStaleLinkKeyVersion,
+    KeepsTheFirstLinkKey,
     HoldsAnUnwrittenAction,
     OverwritesAnyActionVersion,
     OverwritesAStaleActionVersion,

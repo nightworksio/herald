@@ -23,6 +23,7 @@ mod peers;
 mod pressing;
 mod quiet;
 mod recalls;
+mod status;
 mod tasks;
 mod teams;
 mod views;
@@ -643,6 +644,7 @@ fn stored(config: &Config, layer: &Layer, findings: &mut Findings) {
 
 /// What the markers store, reading the routes' own posts, cannot serve.
 fn marked(config: &Config, findings: &mut Findings) {
+    status::keyless(config, &mut findings.gaps);
     for (index, route) in config.routes.iter().enumerate() {
         unkept(config, index, route, &mut findings.gaps);
     }
@@ -864,6 +866,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     stored(config, layer, &mut findings);
     mailing::mailed(config, layer, &mut findings);
     tasks::ran(config, layer, &mut findings.gaps);
+    status::proxied(config, layer, &mut findings.gaps);
     moving(config, &mut findings.notes);
     fitted(config, &mut findings.notes);
     crowded(config, &mut findings.notes);

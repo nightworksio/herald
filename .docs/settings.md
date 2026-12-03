@@ -2883,7 +2883,7 @@ The operator's status page on the server.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `status.access` | [StatusAccess](#statusaccess) | Who may read the page: `"link"` where absent, a link signed under a key of the page's own and lasting 15 minutes; `"proxy"`, the viewer an authenticating proxy names in `proxy.header`, taken only from a request whose peer address `proxy.from` names; or `"sign-in"`, the forge's sign-in, showing rows only of repositories where the viewer holds `admin`. herald serves the page with `"proxy"` alone: a config serving it with `"link"` or `"sign-in"` does not load. |
+| `status.access` | [StatusAccess](#statusaccess) | Who may read the page: `"link"` where absent, a link `herald status --link` prints, signed under a key herald makes once and keeps in its store and lasting 15 minutes, `herald status --new-key` replacing the key and ending every link signed under the one it replaces; `"proxy"`, the viewer an authenticating proxy names in `proxy.header`, taken only from a request whose peer address `proxy.from` names; or `"sign-in"`, the forge's sign-in, showing rows only of repositories where the viewer holds `admin`. herald serves the page with `"link"` or `"proxy"`: a config serving it with `"sign-in"` does not load. |
 | `status.most` | integer | How many entries the page and its JSON show, newest first: 200 where absent, at most 2000. |
 | `status.proxy` | table | The authenticating proxy, where `access` is `"proxy"`. |
 | `status.proxy.from` | array of string | The IP address of each proxy, such as `"10.0.0.2"` or `"::1"`; the header is read only from a request whose peer is one of them. |

@@ -270,6 +270,10 @@ pub(crate) fn reconciled(source: &SourceName) -> String {
 /// are kept (ADR-0067).
 pub(crate) const RECALLS: &str = "recalls.json";
 
+/// Where the key the status page's links are signed under is kept
+/// (ADR-0099).
+pub(crate) const LINK_KEY: &str = "link-key.json";
+
 /// Where the record of the re-run of the run `key` is kept: every re-run
 /// in one directory, its key written as one segment (ADR-0068).
 pub(crate) fn action(key: &herald_core::RunKey) -> String {
@@ -340,6 +344,7 @@ mod tests {
             assert_eq!(activity_day(other), None, "{other}");
         }
         assert_eq!(kind(RECALLS), "recalls");
+        assert_eq!(kind(LINK_KEY), "link-key");
         assert_eq!(kind(PUBLISHED_KEYS), "published");
     }
 

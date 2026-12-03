@@ -12,7 +12,7 @@ use crate::file::{AccessFile, AppFile, ProxyFile, StatusFile};
 use crate::status::{Status, StatusAccess, StatusProxy};
 
 /// Why a page served with an access herald does not serve is refused.
-const UNSERVED: &str = "herald serves the status page with access = \"proxy\" alone; set access to \"proxy\" and name the proxy in [status.proxy], or set serve to false";
+const UNSERVED: &str = "herald serves the status page with access = \"link\" or \"proxy\"; set access to one of them, or set serve to false";
 
 /// Whether `name` is a header's name: one or more of the characters a
 /// token holds (RFC 9110 §5.6.2).
@@ -74,13 +74,8 @@ impl Loader<'_> {
             }
             (unproxied, None) => Self::unproxied(unproxied),
         };
-        if serve && asked != AccessFile::Proxy {
-            let span = file
-                .access
-                .as_ref()
-                .map(Spanned::span)
-                .or_else(|| file.serve.as_ref().map(Spanned::span))
-                .unwrap_or_default();
+        if serve && asked == AccessFile::SignIn {
+            let span = file.access.as_ref().map(Spanned::span).unwrap_or_default();
             self.error(&span, "status.access", UNSERVED);
         }
         Status {

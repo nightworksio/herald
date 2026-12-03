@@ -894,3 +894,70 @@ fn a_destination_upgrading_in_place_is_noted_where_its_layer_s_upgrade_is_not_kn
     assert_eq!(keys(&unoffered.gaps), ["destinations.mail.transport"]);
     assert_eq!(unoffered.notes, [] as [&str; 0]);
 }
+
+#[test]
+fn a_status_page_through_a_proxy_is_a_gap_on_every_layer_herald_server_does_not_run_on() {
+    let config = proxied_status("serve = true");
+    let layers = ranked(&STORES);
+    let [_, lambda, _, server] = layers.clone();
+    let found = doctor(&config, &lambda, &layers, &Here::default());
+    let gaps: Vec<&Gap> = found
+        .gaps
+        .iter()
+        .filter(|gap| gap.key == "status.access")
+        .collect();
+    assert_eq!(gaps.len(), 1);
+    assert_eq!(
+        gaps[0].feature,
+        "the status page through an authenticating proxy"
+    );
+    assert_eq!(
+        gaps[0].why,
+        "access = \"proxy\" takes a viewer only from a request whose peer address [status.proxy] from names, and only herald server names one, which does not run on the lambda layer, so the page is refused here"
+    );
+    assert_eq!(gaps[0].first_layer, Some(server.tier));
+    let hosted = doctor(&config, &server, &layers, &Here::default());
+    assert!(hosted.gaps.iter().all(|gap| gap.key != "status.access"));
+    let unserved = proxied_status("serve = false");
+    let off = doctor(&unserved, &lambda, &layers, &Here::default());
+    assert!(off.gaps.iter().all(|gap| gap.key != "status.access"));
+}
+
+#[test]
+fn a_status_page_by_link_is_served_on_every_layer_and_a_gap_on_a_store_that_keeps_no_records() {
+    let layers = ranked(&STORES);
+    let [_, lambda, _, _] = layers.clone();
+    let linked = config("[status]\nserve = true\n");
+    let found = doctor(&linked, &lambda, &layers, &Here::default());
+    assert!(found.gaps.iter().all(|gap| gap.key != "status.access"));
+    let marked = on("markers", "[status]\nserve = true\n");
+    let gaps: Vec<Gap> = doctored(&marked, &layer(&STORES))
+        .gaps
+        .into_iter()
+        .filter(|gap| gap.key == "status.access")
+        .collect();
+    assert_eq!(gaps.len(), 1);
+    assert_eq!(gaps[0].feature, "the status page by link");
+    assert_eq!(
+        gaps[0].why,
+        "the markers store keeps no records, so it holds no key to sign a link under; set access = \"proxy\", or choose a store that keeps records"
+    );
+    let proxied = on(
+        "markers",
+        "[status]\nserve = true\naccess = \"proxy\"\n[status.proxy]\nheader = \"X-Forwarded-User\"\nfrom = [\"10.0.0.2\"]\n",
+    );
+    let found = doctored(&proxied, &layer(&STORES));
+    assert!(
+        found
+            .gaps
+            .iter()
+            .all(|gap| gap.feature != "the status page by link")
+    );
+}
+
+/// A config whose status page is proxied, `serve` as `serving` says.
+fn proxied_status(serving: &str) -> herald_config::Config {
+    config(&format!(
+        "[status]\n{serving}\naccess = \"proxy\"\n[status.proxy]\nheader = \"X-Forwarded-User\"\nfrom = [\"10.0.0.2\"]\n"
+    ))
+}

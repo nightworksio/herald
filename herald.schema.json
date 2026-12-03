@@ -10608,7 +10608,7 @@
       "type": "object",
       "properties": {
         "access": {
-          "description": "Who may read the page: `\"link\"` where absent, a link signed under a\nkey of the page's own and lasting 15 minutes; `\"proxy\"`, the viewer\nan authenticating proxy names in `proxy.header`, taken only from a\nrequest whose peer address `proxy.from` names; or `\"sign-in\"`, the\nforge's sign-in, showing rows only of repositories where the viewer\nholds `admin`. herald serves the page with `\"proxy\"` alone: a config\nserving it with `\"link\"` or `\"sign-in\"` does not load.",
+          "description": "Who may read the page: `\"link\"` where absent, a link `herald status\n--link` prints, signed under a key herald makes once and keeps in its\nstore and lasting 15 minutes, `herald status --new-key` replacing the\nkey and ending every link signed under the one it replaces; `\"proxy\"`,\nthe viewer an authenticating proxy names in `proxy.header`, taken\nonly from a request whose peer address `proxy.from` names; or\n`\"sign-in\"`, the forge's sign-in, showing rows only of repositories\nwhere the viewer holds `admin`. herald serves the page with `\"link\"`\nor `\"proxy\"`: a config serving it with `\"sign-in\"` does not load.",
           "$ref": "#/$defs/StatusAccess"
         },
         "most": {

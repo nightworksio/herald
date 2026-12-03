@@ -2,7 +2,7 @@ use herald_core::{
     AdvisedReports, BaseKey, CodeownersKey, Decided, KeptBase, KeptCodeowners, KeptPull, PullKey,
     Reconciled, RepositoryKey, RerunRecord, RunKey,
 };
-use herald_ports::{Actions, Decisions, Pulls, Recalls};
+use herald_ports::{Actions, Decisions, LinkKeys, Pulls, Recalls};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
@@ -57,6 +57,7 @@ struct FakeState {
     chats: BTreeMap<herald_core::merging::ChatKey, Versioned<herald_core::merging::ChatMarks>>,
     approve_tokens: BTreeMap<herald_core::ApproveTokenKey, Versioned<herald_core::ApproveToken>>,
     activity: BTreeMap<String, Versioned<herald_core::ActivityDay>>,
+    link_key: BTreeMap<(), Versioned<herald_core::LinkKey>>,
 }
 
 /// A store in memory, keeping everything a store can keep.
@@ -810,6 +811,21 @@ impl Recalls for FakeStore {
     }
 }
 
+impl LinkKeys for FakeStore {
+    async fn link_key(&self) -> Result<Option<Versioned<herald_core::LinkKey>>, StoreError> {
+        Ok(lock(&self.state).link_key.get(&()).cloned())
+    }
+
+    async fn put_link_key(
+        &self,
+        key: &herald_core::LinkKey,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        let mut state = lock(&self.state);
+        Ok(compare_and_set(&mut state.link_key, (), key, expected))
+    }
+}
+
 impl Pulls for FakeStore {
     async fn pull(&self, key: &PullKey) -> Result<Option<Versioned<KeptPull>>, StoreError> {
         Ok(lock(&self.state).pulls.get(key).cloned())
@@ -965,31 +981,4 @@ impl Keeper for FakeStore {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use herald_ports::Store;
-
-    #[test]
-    fn the_store_answers_every_kind_itself() {
-        let store = FakeStore::default();
-        let itself = |answered: Option<&FakeStore>| {
-            answered.is_some_and(|kept| std::ptr::eq(kept, &raw const store))
-        };
-        assert!(itself(store.ledger()));
-        assert!(itself(store.cursors()));
-        assert!(itself(store.schedules()));
-        assert!(itself(store.subscriptions()));
-        assert!(itself(store.pins()));
-        assert!(itself(store.deliveries()));
-        assert!(itself(store.notes()));
-        assert!(itself(store.announcements()));
-        assert!(itself(store.inboxes()));
-        assert!(itself(store.positions()));
-        assert!(itself(store.decisions()));
-        assert!(itself(store.pulls()));
-        assert!(itself(store.recalls()));
-        assert!(itself(store.actions()));
-        assert!(itself(store.activity()));
-        assert!(itself(store.waiting()));
-    }
-}
+mod tests;

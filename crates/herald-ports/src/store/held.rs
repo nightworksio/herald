@@ -44,11 +44,13 @@ pub enum Held {
     /// What herald did with each event, each press and each inbound
     /// request it refused, by day (ADR-0099).
     Activity,
+    /// The key the status page's links are signed under (ADR-0099).
+    LinkKey,
 }
 
 impl Held {
     /// Every kind, in the order a store's accessors list them.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Ledger,
         Self::Cursors,
         Self::Schedules,
@@ -67,6 +69,7 @@ impl Held {
         Self::Recalls,
         Self::Actions,
         Self::Activity,
+        Self::LinkKey,
     ];
 
     /// The kind as an error and the security page name it.
@@ -91,6 +94,7 @@ impl Held {
             Self::Recalls => "reports whose living posts were sent advisories",
             Self::Actions => "re-runs",
             Self::Activity => "activity",
+            Self::LinkKey => "status page link key",
         }
     }
 

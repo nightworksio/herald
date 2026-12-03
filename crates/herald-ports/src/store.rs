@@ -856,6 +856,8 @@ pub trait Store: Sync {
     type Actions: Actions;
     /// What herald did, by day.
     type Activity: Activity;
+    /// The key the status page's links are signed under.
+    type LinkKeys: LinkKeys;
 
     /// The ledger, where it keeps or derives one.
     fn ledger(&self) -> Option<&Self::Ledger>;
@@ -897,6 +899,10 @@ pub trait Store: Sync {
     /// What herald did, by day, where it keeps that (ADR-0099).
     fn activity(&self) -> Option<&Self::Activity>;
 
+    /// The key the status page's links are signed under, where it keeps
+    /// it (ADR-0099).
+    fn link_keys(&self) -> Option<&Self::LinkKeys>;
+
     /// The paths of the records a listing skipped as corrupt since this was
     /// last asked, each once, so one bad record stops no listing and is
     /// still reported.
@@ -913,6 +919,7 @@ mod activity;
 mod decisions;
 mod held;
 mod keeper;
+mod link_keys;
 mod optional;
 mod published;
 mod pulls;
@@ -924,6 +931,7 @@ pub use activity::Activity;
 pub use decisions::Decisions;
 pub use held::Held;
 pub use keeper::Keeper;
+pub use link_keys::LinkKeys;
 pub use published::Published;
 pub use pulls::Pulls;
 pub use recalls::Recalls;

@@ -202,14 +202,12 @@ fn a_page_with_no_record_to_read_or_an_access_herald_does_not_serve_shows_nothin
             .status,
         404
     );
-    for access in [StatusAccess::Link, StatusAccess::SignIn] {
-        let mut world = served();
-        world.config.status.access = access;
-        let refused = world.answer(&from("/herald/status", PROXY, &VIEWER));
-        assert_eq!(refused.reply.status, 403);
-        assert_eq!(
-            refused.refused.as_deref(),
-            Some("herald serves the status page with access = \"proxy\" alone")
-        );
-    }
+    let mut world = served();
+    world.config.status.access = StatusAccess::SignIn;
+    let refused = world.answer(&from("/herald/status", PROXY, &VIEWER));
+    assert_eq!(refused.reply.status, 403);
+    assert_eq!(
+        refused.refused.as_deref(),
+        Some("herald serves the status page with access = \"link\" or \"proxy\"")
+    );
 }

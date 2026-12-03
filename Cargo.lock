@@ -1100,6 +1100,7 @@ dependencies = [
  "herald-flows",
  "herald-kinds",
  "herald-native",
+ "herald-pages",
  "herald-peers",
  "herald-ports",
  "herald-records",
