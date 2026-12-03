@@ -53,7 +53,7 @@ pub use reference::reference;
 pub use samples::{SAMPLED, Sample, sample_boards, sample_origin, sampled, samples, samples_from};
 pub use schema::schema;
 pub use shipped::{KIND_TEMPLATES, KindTemplate, kind_template};
-pub use status::{Status, StatusAccess, StatusProxy};
+pub use status::{Status, StatusAccess, StatusProxy, StatusSignIn};
 pub use views::{
     BUILT_IN_VIEW, DEQUEUED_TEMPLATE, NUDGE_TEMPLATE, QUEUE_TEMPLATE, READINESS_TEMPLATE,
     RECALL_TEMPLATE, RERUN_TEMPLATE, Report, Rule, ViewConfig, ViewMode,

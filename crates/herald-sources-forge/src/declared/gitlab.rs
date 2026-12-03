@@ -49,6 +49,10 @@ const AS_HERALD: When = When::All(&[
 const APPROVING: When = When::Any(&[APPROVE_SIGN_IN, AS_TOKEN, AS_HERALD]);
 const SIGNED_IN: When = When::Any(&[SIGN_IN, APPROVE_SIGN_IN]);
 
+/// When the status page signs a viewer in through the source.
+const STATUS_SIGN_IN: When =
+    When::Depends("the source being the one `[status] sign_in.source` names");
+
 /// What a GitLab source may do.
 pub(crate) const PERMITS: &[Permit] = &[
     Permit {
@@ -505,6 +509,23 @@ pub(crate) const PERMITS: &[Permit] = &[
         ],
     },
     Permit {
+        feature: "sign a viewer in to the status page by GitLab's device authorization grant or authorization code flow, and read with their own token whether they own each project the record names",
+        platform_permission: &[
+            "an OAuth application asking `read_api`, its redirect URI the callback",
+        ],
+        why: "GitLab's OAuth page sends no token for either grant and gives the token the scopes the application asks",
+        documented: &[
+            "https://docs.gitlab.com/api/oauth2/",
+            "https://docs.gitlab.com/api/projects/#retrieve-a-project",
+        ],
+        when: STATUS_SIGN_IN,
+        calls: &[
+            call(Method::Post, "/oauth/authorize_device"),
+            call(Method::Post, "/oauth/token"),
+            call(Method::Get, "/api/v4/projects/{}"),
+        ],
+    },
+    Permit {
         feature: "read who signed in, whose approve token it is, and who herald's bot is",
         platform_permission: &["`read_user`, `read_api` or `api`"],
         why: "GitLab's scope page gives `read_user` the signed-in user and the read-only endpoints under /users",
@@ -570,6 +591,10 @@ pub(crate) const HOSTS: &[Host] = &[
         origin: "{approve_sign_in.web=https://gitlab.com}",
         when: APPROVE_SIGN_IN,
     },
+    Host {
+        origin: "the web root `[status] sign_in.web` names, else the API's",
+        when: STATUS_SIGN_IN,
+    },
 ];
 
 /// What a GitLab source's requests carry.
@@ -581,4 +606,5 @@ pub(crate) const CARRIES: &[&str] = &[
     "a webhook's URL and its secret token, sealed, where herald adds one",
     "a merge request's head commit, where herald adds it to a merge train, merges or approves it",
     "a device grant's client id and device code, and the token it revokes",
+    "a status page sign-in's client id and device code, or its client secret, code and PKCE verifier, sent to the web root alone",
 ];

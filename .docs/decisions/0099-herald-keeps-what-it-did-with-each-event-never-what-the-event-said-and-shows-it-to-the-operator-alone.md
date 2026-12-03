@@ -1,6 +1,6 @@
 # ADR-0099: herald keeps what it did with each event, never what the event said, and shows it to the operator alone
 
-**Status:** Accepted; decision 1's refused inbound requests superseded in part by [ADR-0104](0104-refused-inbound-requests-are-counted-for-each-place-and-reason-apart-from-the-day-s-entries.md), under which they are counted apart from the entries and written at most once each `[store] activity.refusals_every`; decision 6's link key amended in place on 2026-12-03
+**Status:** Accepted; decision 1's refused inbound requests superseded in part by [ADR-0104](0104-refused-inbound-requests-are-counted-for-each-place-and-reason-apart-from-the-day-s-entries.md), under which they are counted apart from the entries and written at most once each `[store] activity.refusals_every`; decision 6's link key and sign-in amended in place on 2026-12-03
 **Date:** 2026-11-27
 
 ## Context
@@ -53,9 +53,38 @@ repositories' rows unless their output is said private (ADR-0069).
      that keeps no records holds no key, and serves no page by link;
    - `"proxy"`: an authenticating proxy's identity header, taken only from
      the proxy's address the config names;
-   - `"sign-in"`: the forge's OAuth sign-in, showing rows only of
-     repositories where the viewer holds `admin`; herald remembers a
-     signed-in viewer by a cookie signed under the same key.
+   - `"sign-in"`: the forge's OAuth sign-in, through the one GitHub or
+     GitLab source `[status] sign_in = { source = "<name>", client_id =
+     "..." }` names, at that source's own forge: a GitHub Enterprise
+     Server, a GHE.com tenant or a self-managed GitLab is the source's
+     `api`, its web root `sign_in.web` where it is not the API's.
+     `sign_in.flows` lists the ways the page offers, `["device"]` where
+     absent: `"device"` shows a code to enter at the forge and a Done
+     button, each a POST form refused unless the browser says it is
+     posted from the page's own site (`Sec-Fetch-Site`, else `Origin`),
+     the Done form also carrying a token the pending sign-in holds, under
+     `form-action 'self'`; `"redirect"` sends the viewer to the forge's
+     authorize page with a `state` bound to the browser by the pending
+     sign-in and a PKCE S256 challenge, and takes them back at
+     `/herald/status/signed-in` under `[server] url`, which answers a page
+     that opens the status page alone; its code is exchanged with the
+     client secret, a herald secret reference, `sign_in.client_secret`.
+     A pending sign-in (the device code, or the state and the PKCE
+     verifier) waits between two requests in a cookie sealed under a key
+     derived from the link key, for at most 15 minutes, or 10 for the
+     redirect, and nothing of it is kept in the store. Once signed in,
+     herald reads with the viewer's own token, once, whether they hold
+     `admin` on each repository the record names, then drops the token;
+     any read that fails signs nobody in. The repositories they
+     administer are kept in a cookie signed under the link key for
+     `sign_in.signed_in_for` ("1h" where absent, from "5m" to "24h");
+     both cookies are one `__Host-` cookie, `HttpOnly`, `Secure`,
+     `SameSite=Strict` once signed in and `Lax` while pending, as the
+     forge's redirect back is a cross-site navigation. A signed-in viewer
+     sees no row that names no repository: an event's entry names a
+     project, so a signed-in viewer is shown the presses on pull requests
+     of repositories they administer. Replacing the key ends every such
+     cookie too.
    A JSON reader uses a token hashed in the config as an app token is
    (ADR-0015), scoped to `status:read`.
 7. **This extends** ADR-0013 (refused inbound requests are recorded,
@@ -69,6 +98,10 @@ repositories' rows unless their output is said private (ADR-0069).
 | **Logs only, as JSON** | An operator would need a log store of their own to look back. |
 | **Keep titles and bodies** | The record would hold what private repositories said. |
 | **The proxy or sign-in as default** | Each needs more set up; a signed link needs nothing. |
+| **The device flow alone** | Some operators want the forge's usual sign-in page; the redirect is offered beside it, at the cost of a client secret, and the device flow stays the default as it needs none. |
+| **Reading `admin` at each view** | It needs a credential reading every repository; read once with the viewer's own token, a short cookie life bounds how stale it gets. |
+| **A pending sign-in kept in the store** | A cookie sealed for its few minutes needs no write and leaves nothing behind. |
+| **Showing rows that name no repository** | No forge permission says who may see them; hidden fails closed. |
 
 ## Consequences
 

@@ -6,6 +6,9 @@ pub const OK: u16 = 200;
 pub const ACCEPTED: u16 = 202;
 /// The first status past the successes: a redirection.
 const REDIRECTION: u16 = 300;
+/// What was asked for is answered at the address `Location` names, asked
+/// for with `GET`.
+pub const SEE_OTHER: u16 = 303;
 /// What was asked for is unchanged since the copy the request names.
 pub const NOT_MODIFIED: u16 = 304;
 /// The request cannot be read.

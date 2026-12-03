@@ -86,7 +86,9 @@ pub use announce::{
     Announcement, Button, Title, announce, body_template, group_template, shortened,
     thread_template, title_template,
 };
-pub use approve_token::{ApproveToken, ApproveTokenKey, hand_over_capability, handed_token};
+pub use approve_token::{
+    ApproveToken, ApproveTokenKey, form_field, hand_over_capability, handed_token,
+};
 pub use audit::{AuditDay, Audited, Refusals, Refusing, Window, utc_day};
 pub use bounds::{
     Attempts, Count, Counted, Inbound, LookedUpPins, PinLookups, ReadBack, ReadBackPages, Sandbox,
@@ -126,7 +128,7 @@ pub use interact::{
     Subscribe, Unchosen, Worded, announced, chosen, completions, every_command, worded,
 };
 pub use kept::RecordKind;
-pub use key::{Identity, Key, NotAKey, RouteId, SHA256_HEX_DIGITS, digest, hex, unhex};
+pub use key::{Identity, Key, NotAKey, RouteId, SHA256_HEX_DIGITS, challenge, digest, hex, unhex};
 pub use kind::{
     ACTION, ACTOR, ALERT_LINK, ATTEMPT, AUTHOR, Attribute, AttributeSpec, AttributeType, BASE, BOT,
     BRANCH, CHANGELOG_LINK, COMMIT, CONCLUSION, DRAFT, DUE, ECOSYSTEM, ENTRY_LINK, FROM, HEAD,

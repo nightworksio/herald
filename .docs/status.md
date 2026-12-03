@@ -136,8 +136,50 @@ Every host answering herald's requests serves the record as a page where
   names each request's peer address; a host that names none refuses the
   page and serves the JSON alone, and `herald doctor` names that gap
   under `status.access` on every layer `herald server` does not run on.
-- herald serves the page with `"link"` or `"proxy"`; `"sign-in"` is read
-  and refused where `serve = true`.
+- The page is read with `access = "sign-in"`: the viewer signs in at the
+  forge of the one GitHub or GitLab source `[status.sign_in] source`
+  names, through the GitHub App, OAuth application or GitLab application
+  whose `client_id` it gives; a GitHub Enterprise Server, a GHE.com
+  tenant or a self-managed GitLab is the source's `api`, and `web` names
+  the forge's web root where it is not the API's. A private GitHub
+  repository needs a GitHub App: its user token reads what the App may
+  read. A request with no signed-in viewer is answered with a page
+  offering the ways to sign in `flows` lists, `["device"]` where absent:
+  - `"device"`: the forge's device flow, needing no client secret. The
+    page shows a code to enter at the forge and a Done button. Each is a
+    POST form, refused with 403 unless the browser says it is posted from
+    the page's own site (`Sec-Fetch-Site: same-origin`, else an `Origin`
+    naming the host asked); the Done form also carries a token the pending
+    sign-in holds.
+  - `"redirect"`: the forge's own sign-in page, asked with a `state` the
+    pending sign-in holds and a PKCE S256 challenge. The forge sends the
+    viewer back to `/herald/status/signed-in` under `[server] url`, the
+    callback URL the application names; herald checks the state, exchanges
+    the code with the verifier and the client secret `client_secret` names,
+    and answers a page that opens the status page alone. It needs `[server]
+    url` and `client_secret`.
+
+  A pending sign-in, the device code or the state and verifier, waits in a
+  cookie sealed under a key derived from the link key, for as long as the
+  forge's code lasts and at most 15 minutes, or 10 minutes for the
+  redirect; nothing of it is kept in the store. Once signed in, herald
+  reads with the viewer's own token, once, whether they hold `admin` on
+  each repository the record's presses name on the source's forge, then
+  drops the token; a read that fails signs nobody in. The repositories
+  they administer are kept in a cookie signed with HMAC-SHA256 under the
+  link key for `signed_in_for` ("1h" where absent, from "5m" to "24h");
+  `herald status --new-key` ends it too. herald makes the link key the
+  first time a viewer signs in where the store keeps none. The cookie is
+  `__Host-herald-status`, `HttpOnly`, `Secure`, `Path=/`,
+  `SameSite=Strict` once signed in and `SameSite=Lax` while pending, as
+  the forge's redirect back is a cross-site navigation. A signed-in viewer
+  sees no row that names no repository: an event's entry names a project,
+  not a repository, so the page shows them the presses on pull requests
+  of repositories they administer, and no refused request or count of
+  entries not kept. Every reply at the page's paths carries `form-action
+  'self'` in place of `'none'`. The host's secrets are read for the
+  sign-in as for a press; a store that keeps no records holds no key, and
+  `herald doctor` names that gap under `status.access`.
 - The JSON is read with a token scoped to `status:read`: `herald token
   status` prints one with the line `[status] tokens` keeps, its SHA-256
   alone, and the reader sends it as `Authorization: Bearer <token>`. A
@@ -152,4 +194,17 @@ tokens = ["sha256:..."]
 [status.proxy]
 header = "X-Forwarded-User"
 from = ["10.0.0.2"]
+```
+
+```toml
+[status]
+serve = true
+access = "sign-in"
+
+[status.sign_in]
+source = "gate"
+client_id = "Iv23li..."
+client_secret = { secret = "HERALD_STATUS_CLIENT_SECRET" }
+flows = ["device", "redirect"]
+signed_in_for = "1h"
 ```

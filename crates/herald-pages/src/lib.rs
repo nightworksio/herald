@@ -10,10 +10,15 @@ use serde::Serialize;
 mod html;
 mod link;
 mod proxy;
+mod sign_in;
 
 pub use html::escaped;
 pub use link::{LINK_LASTS, LINK_PURPOSE, Link};
 pub use proxy::{Unproxied, proxied};
+pub use sign_in::{
+    COOKIE, DEVICE, DONE, Held, Linked, MOST_COOKIE, PENDING_PURPOSE, Pending, REDIRECT, SIGNED_IN,
+    VIEWED_PURPOSE, Viewed, carried, ended,
+};
 
 /// Where the page is served, under the server's base.
 pub const PAGE: &str = "/herald/status";
@@ -33,18 +38,30 @@ pub const VERSION: u32 = 1;
 /// The media type of the stylesheet.
 pub const CSS: &str = "text/css; charset=utf-8";
 
-/// The headers every reply at the page's paths carries.
-pub const HEADERS: [(&str, &str); 6] = [
-    (
-        "content-security-policy",
-        "default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-    ),
-    ("referrer-policy", "no-referrer"),
-    ("cache-control", "no-store"),
-    ("x-content-type-options", "nosniff"),
-    ("x-frame-options", "DENY"),
-    ("cross-origin-resource-policy", "same-origin"),
-];
+/// The headers every reply at the page's paths carries where the page is
+/// read by link or through a proxy: no form posts anywhere.
+pub const HEADERS: [(&str, &str); 6] = headers(
+    "default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+);
+
+/// The headers every reply at the page's paths carries where the page is
+/// read by sign-in: a form posts to herald alone.
+pub const SIGN_IN_HEADERS: [(&str, &str); 6] = headers(
+    "default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+);
+
+/// The headers a reply at the page's paths carries, its content security
+/// policy `policy`.
+const fn headers(policy: &'static str) -> [(&'static str, &'static str); 6] {
+    [
+        ("content-security-policy", policy),
+        ("referrer-policy", "no-referrer"),
+        ("cache-control", "no-store"),
+        ("x-content-type-options", "nosniff"),
+        ("x-frame-options", "DENY"),
+        ("cross-origin-resource-policy", "same-origin"),
+    ]
+}
 
 /// The page's stylesheet.
 pub const STYLE: &str = include_str!("status.css");
@@ -164,20 +181,52 @@ impl Page {
     /// requests refused on them.
     #[must_use]
     pub fn of(days: &[ActivityDay], at: Timestamp, most: usize) -> Self {
-        let mut happened: Vec<&Happened> = days.iter().flat_map(|day| &day.entries).collect();
-        happened.sort_by_key(|entry| std::cmp::Reverse(entry.at));
-        let unshown = happened.len().saturating_sub(most);
         let mut refused = ActivityDay::default();
         for refusals in days.iter().flat_map(|day| &day.refused) {
             refused.refusing((&refusals.to, refusals.why), refusals.count, refusals.last);
         }
         Self {
+            uncounted: days.iter().map(|day| day.more).sum(),
+            refused: refused.refused.iter().map(refusal).collect(),
+            ..Self::shown(days, (at, most), |_| true)
+        }
+    }
+
+    /// The page of `days` at `at` a signed-in viewer is shown: their
+    /// newest `most` entries, each a press on a pull request of a
+    /// repository `viewed` administers, and nothing that names no
+    /// repository, so no refused request and no count of entries not kept.
+    #[must_use]
+    pub fn viewed(days: &[ActivityDay], (at, most): (Timestamp, usize), viewed: &Viewed) -> Self {
+        Self::shown(days, (at, most), |happened| match &happened.did {
+            Happening::Press {
+                pull: Some(pull), ..
+            } => viewed.administers(&pull.host, &pull.repository),
+            Happening::Press { pull: None, .. } | Happening::Event { .. } => false,
+        })
+    }
+
+    /// The page of the newest `most` entries of `days` that `shows` keeps,
+    /// at `at`, with no refused request and no count of entries not kept.
+    fn shown(
+        days: &[ActivityDay],
+        (at, most): (Timestamp, usize),
+        shows: impl Fn(&Happened) -> bool,
+    ) -> Self {
+        let mut happened: Vec<&Happened> = days
+            .iter()
+            .flat_map(|day| &day.entries)
+            .filter(|entry| shows(entry))
+            .collect();
+        happened.sort_by_key(|entry| std::cmp::Reverse(entry.at));
+        let unshown = happened.len().saturating_sub(most);
+        Self {
             version: VERSION,
             at,
             entries: happened.into_iter().take(most).map(entry).collect(),
             unshown,
-            uncounted: days.iter().map(|day| day.more).sum(),
-            refused: refused.refused.iter().map(refusal).collect(),
+            uncounted: 0,
+            refused: Vec::new(),
         }
     }
 

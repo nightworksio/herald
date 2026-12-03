@@ -44,6 +44,10 @@ const SECRET_SCANNING: When = When::All(&[
     When::Any(&[EVERY_TOOL, When::Has("alerts.tools", "secret-scanning")]),
 ]);
 
+/// When the status page signs a viewer in through the source.
+const STATUS_SIGN_IN: When =
+    When::Depends("the source being the one `[status] sign_in.source` names");
+
 /// What a GitHub source may do.
 pub(crate) const PERMITS: &[Permit] = &[
     Permit {
@@ -580,6 +584,24 @@ pub(crate) const PERMITS: &[Permit] = &[
         ],
     },
     Permit {
+        feature: "sign a viewer in to the status page by GitHub's device flow or web redirect, and read with their own token whether they administer each repository the record names",
+        platform_permission: &[
+            "the device flow enabled, or the callback URL set, in the App's or OAuth app's settings",
+        ],
+        why: "GitHub's sign-in sends no token and names no permission; a GitHub App's user token reads a private repository's `permissions` with the App's Metadata: read, and an OAuth app's token only a public one",
+        documented: &[
+            "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps",
+            "https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app",
+            "https://docs.github.com/en/rest/repos/repos#get-a-repository--fine-grained-access-tokens",
+        ],
+        when: STATUS_SIGN_IN,
+        calls: &[
+            call(Method::Post, "/login/device/code"),
+            call(Method::Post, "/login/oauth/access_token"),
+            call(Method::Get, "/repos/{}/{}"),
+        ],
+    },
+    Permit {
         feature: "approve a pull request as the person who pressed Review",
         platform_permission: &["Pull requests: write"],
         why: "GitHub's review box names Pull requests: write and does not tell the approving event apart",
@@ -605,6 +627,10 @@ pub(crate) const HOSTS: &[Host] = &[
         origin: "{approve_sign_in.web=https://github.com}",
         when: APPROVE_SIGN_IN,
     },
+    Host {
+        origin: "the web root `[status] sign_in.web` names, else the API's",
+        when: STATUS_SIGN_IN,
+    },
 ];
 
 /// What a GitHub source's requests carry.
@@ -614,4 +640,5 @@ pub(crate) const CARRIES: &[&str] = &[
     "a GraphQL query and its variables, naming the repository, a pull request's node id and its head",
     "the validators GitHub last answered, so an unchanged answer costs nothing",
     "a device flow's client id and device code, and a narrowed token's repository and permissions",
+    "a status page sign-in's client id and device code, or its client secret, code and PKCE verifier, sent to the web root alone",
 ];

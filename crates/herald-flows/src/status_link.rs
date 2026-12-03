@@ -8,7 +8,7 @@ use herald_ports::{LinkKeys, Secret, Signer, Verifier, Written};
 use jiff::Timestamp;
 
 /// The name the key goes by as a secret.
-const NAME: &str = "the status page's link key";
+pub(crate) const NAME: &str = "the status page's link key";
 
 /// Why no key is made where the host's random generator made none.
 const RANDOMLESS: &str =

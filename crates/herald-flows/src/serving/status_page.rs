@@ -5,17 +5,18 @@
 //! (ADR-0099).
 
 use herald_config::StatusAccess;
-use herald_core::{allowed, digest, media, same, status};
-use herald_pages::{CSS, HEADERS, JSON, LINKED, Link, PAGE, Page, STYLE, STYLESHEET, proxied};
-use herald_ports::{Activity as _, Clock, LinkKeys as _, Store, Verifier};
+use herald_core::{ActivityDay, allowed, digest, media, same, status};
+use herald_pages::{
+    CSS, HEADERS, JSON, LINKED, Link, PAGE, Page, SIGN_IN_HEADERS, STYLE, STYLESHEET, Viewed,
+    proxied,
+};
+use herald_ports::{Activity as _, Clock, Http, LinkKeys as _, Signer, Store, Verifier};
+use jiff::Timestamp;
 
 use super::replies::{Answered, headed, refusal, replied, unmethodical};
+use super::status_sign_in::{PATHS, offered, signing, viewer};
 use super::{Inbound, Serving};
 use crate::status_link::{opens, unread};
-
-/// What a page is refused with where the page is served with an access
-/// herald does not serve.
-const UNSERVED: &str = "herald serves the status page with access = \"link\" or \"proxy\"";
 
 /// What a page is refused with where its address carries no link.
 const UNLINKED: &str =
@@ -30,27 +31,55 @@ const KEYLESS: &str =
 
 /// The reply to `inbound` at `path`, where it is one of the page's and the
 /// config serves the page.
-pub(super) async fn served<S: Store, C: Clock, G, V: Verifier, H, P, K>(
+pub(super) async fn served<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     path: &str,
     inbound: &Inbound<'_>,
 ) -> Option<Answered> {
-    if !serving.config.status.serve || ![PAGE, JSON, STYLESHEET].contains(&path) {
+    let status = &serving.config.status;
+    if !status.serve {
         return None;
     }
-    let answered = match (inbound.method, path) {
-        ("GET", STYLESHEET) => replied(status::OK, CSS, STYLE),
-        ("GET", JSON) if presented(serving, inbound) => {
-            read(serving, (media::JSON, Page::json)).await
-        }
-        ("GET", JSON) => unpresented(),
-        ("GET", _) => match unviewed(serving, inbound).await {
-            None => read(serving, (media::HTML, |page: &Page| page.html(LINKED))).await,
-            Some(refused) => refused,
-        },
-        _ => unmethodical(allowed::GET),
+    let signing_in = match &status.access {
+        StatusAccess::SignIn(sign_in) => Some(sign_in),
+        StatusAccess::Link | StatusAccess::Proxy(_) => None,
     };
-    Some(headed(answered, &HEADERS))
+    let signing_path = signing_in.filter(|_| PATHS.contains(&path));
+    let answered = match (inbound.method, path, signing_path) {
+        (_, _, Some(sign_in)) => signing(serving, sign_in, path, inbound).await,
+        ("GET", STYLESHEET, None) => replied(status::OK, CSS, STYLE),
+        ("GET", JSON, None) if presented(serving, inbound) => {
+            read(
+                serving,
+                (media::JSON, |days, at, most| {
+                    Page::of(days, at, most).json()
+                }),
+            )
+            .await
+        }
+        ("GET", JSON, None) => unpresented(),
+        ("GET", PAGE, None) => match viewing(serving, inbound).await {
+            Ok(None) => {
+                let shown = |days: &[ActivityDay], at, most| Page::of(days, at, most).html(LINKED);
+                read(serving, (media::HTML, shown)).await
+            }
+            Ok(Some(viewed)) => {
+                let shown = |days: &[ActivityDay], at, most| {
+                    Page::viewed(days, (at, most), &viewed).html(LINKED)
+                };
+                read(serving, (media::HTML, shown)).await
+            }
+            Err(refused) => *refused,
+        },
+        (_, PAGE | STYLESHEET | JSON, None) => unmethodical(allowed::GET),
+        (_, _, None) => return None,
+    };
+    let headers = if signing_in.is_some() {
+        &SIGN_IN_HEADERS
+    } else {
+        &HEADERS
+    };
+    Some(headed(answered, headers))
 }
 
 /// Whether `inbound` presents a token the config scopes to `status:read`,
@@ -85,18 +114,25 @@ fn unpresented() -> Answered {
     refused
 }
 
-/// The refusal of `inbound` where it comes from no viewer the page's
-/// access names.
-async fn unviewed<S: Store, C: Clock, G, V: Verifier, H, P, K>(
+/// Whose rows `inbound` is shown: every row where it comes from a viewer a
+/// link or a proxy names, a signed-in viewer's where the page is read by
+/// sign-in.
+///
+/// # Errors
+///
+/// Its refusal, or the page offering to sign in where no viewer is signed
+/// in.
+async fn viewing<S: Store, C: Clock, G, V: Verifier, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
-) -> Option<Answered> {
-    let forbidden = |why: &str| Some(refusal(status::FORBIDDEN, why));
+) -> Result<Option<Viewed>, Box<Answered>> {
+    let forbidden = |why: &str| Err(Box::new(refusal(status::FORBIDDEN, why)));
     match &serving.config.status.access {
         StatusAccess::Proxy(proxy) => {
-            proxied(inbound.peer, &proxy.from, inbound.header(&proxy.header))
-                .err()
-                .and_then(|unproxied| forbidden(unproxied.why()))
+            match proxied(inbound.peer, &proxy.from, inbound.header(&proxy.header)) {
+                Ok(_) => Ok(None),
+                Err(unproxied) => forbidden(unproxied.why()),
+            }
         }
         StatusAccess::Link => {
             let Some(link) = inbound.query.and_then(Link::parse) else {
@@ -107,24 +143,31 @@ async fn unviewed<S: Store, C: Clock, G, V: Verifier, H, P, K>(
             };
             let kept = match keys.link_key().await {
                 Ok(kept) => kept,
-                Err(error) => return Some(refusal(status::UNAVAILABLE, unread(&error))),
+                Err(error) => return Err(Box::new(refusal(status::UNAVAILABLE, unread(&error)))),
             };
             let now = serving.ports.clock.now();
             match kept {
-                Some(key) if opens(serving.verifier, &key.value, &link, now).await => None,
+                Some(key) if opens(serving.verifier, &key.value, &link, now).await => Ok(None),
                 Some(_) => forbidden(UNOPENED),
                 None => forbidden(KEYLESS),
             }
         }
-        StatusAccess::SignIn => forbidden(UNSERVED),
+        StatusAccess::SignIn(sign_in) => match viewer(serving, sign_in, inbound).await? {
+            Some(viewed) => Ok(Some(viewed)),
+            None => Err(Box::new(offered(serving, sign_in))),
+        },
     }
 }
 
-/// The page of the activity record the store keeps, as `shown` writes it,
-/// answered as the media type `kind`.
+/// The page of the activity record the store keeps, as `shown` writes it
+/// from its days, the time and how many entries it shows, answered as the
+/// media type `kind`.
 async fn read<S: Store, C: Clock, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    (kind, shown): (&'static str, impl FnOnce(&Page) -> String),
+    (kind, shown): (
+        &'static str,
+        impl FnOnce(&[ActivityDay], Timestamp, usize) -> String,
+    ),
 ) -> Answered {
     let Some(activity) = serving
         .ports
@@ -140,8 +183,8 @@ async fn read<S: Store, C: Clock, G, V, H, P, K>(
     match activity.activity_days().await {
         Ok(days) => {
             let most = serving.config.status.most.get();
-            let page = Page::of(&days, serving.ports.clock.now(), most);
-            replied(status::OK, kind, shown(&page))
+            let body = shown(&days, serving.ports.clock.now(), most);
+            replied(status::OK, kind, body)
         }
         Err(error) => refusal(
             status::UNAVAILABLE,

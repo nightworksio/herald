@@ -19,6 +19,7 @@ mod jobs;
 mod replies;
 mod router;
 mod status_page;
+mod status_sign_in;
 mod webhooks;
 
 pub use jobs::{

@@ -257,6 +257,7 @@ Its requests carry:
 | sign an operator or a person in by GitHub's device flow, for `herald rerun --apply` and an approval | device flow enabled in the App's or OAuth app's settings | (`sign_in.client_id` set or `approve_sign_in` set) | GitHub's device flow sends no token; a GitHub App's user token holds what both the App and the user may do, and an OAuth app's the scopes it asks [1](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app#using-the-device-flow-to-generate-a-user-access-token) [2](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow) |
 | read who signed in and, for a GitHub App's user token, the App and its installations | none beyond the credential | (`sign_in.client_id` set or `approve_sign_in` set) | GitHub's boxes name no permission; a classic token's `read:user` or `user` is needed only for the private user response [1](https://docs.github.com/en/rest/users/users#get-the-authenticated-user--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/apps/installations#list-app-installations-accessible-to-the-user-access-token--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/apps/apps#get-an-app--fine-grained-access-tokens) [4](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps#available-scopes) |
 | read the job and run `herald rerun --apply` re-runs | Actions: read, or a classic token's `repo`, for a private repository | `sign_in.client_id` set | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/actions/workflow-jobs#get-a-job-for-a-workflow-run--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run--fine-grained-access-tokens) |
+| sign a viewer in to the status page by GitHub's device flow or web redirect, and read with their own token whether they administer each repository the record names | the device flow enabled, or the callback URL set, in the App's or OAuth app's settings | depends on the source being the one `[status] sign_in.source` names | GitHub's sign-in sends no token and names no permission; a GitHub App's user token reads a private repository's `permissions` with the App's Metadata: read, and an OAuth app's token only a public one [1](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) [2](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app) [3](https://docs.github.com/en/rest/repos/repos#get-a-repository--fine-grained-access-tokens) |
 | approve a pull request as the person who pressed Review | Pull requests: write | `approve_sign_in` set | GitHub's review box names Pull requests: write and does not tell the approving event apart [1](https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request--fine-grained-access-tokens) |
 
 It calls:
@@ -264,6 +265,7 @@ It calls:
 - `{api=https://api.github.com}`, always
 - `{sign_in.web=https://github.com}`, `sign_in.client_id` set
 - `{approve_sign_in.web=https://github.com}`, `approve_sign_in` set
+- the web root `[status] sign_in.web` names, else the API's, depends on the source being the one `[status] sign_in.source` names
 
 Its requests carry:
 
@@ -272,6 +274,7 @@ Its requests carry:
 - a GraphQL query and its variables, naming the repository, a pull request's node id and its head
 - the validators GitHub last answered, so an unchanged answer costs nothing
 - a device flow's client id and device code, and a narrowed token's repository and permissions
+- a status page sign-in's client id and device code, or its client secret, code and PKCE verifier, sent to the web root alone
 
 ### `gitlab`
 
@@ -306,6 +309,7 @@ Its requests carry:
 | merge a merge request, for herald's own queue | `api`, of an account the protected branch allows to merge | `merge_queue.runs = "herald"` | GitLab's merge page answers 401 without merge permission, and a protected branch's "Allowed to merge" decides who has it [1](https://docs.gitlab.com/api/merge_requests/#merge-a-merge-request) [2](https://docs.gitlab.com/user/project/repository/branches/protected/#push-and-merge-permissions) [3](https://docs.gitlab.com/security/tokens/access_token_scopes/) |
 | retry a failed job, for a merge queue's retries and `herald rerun --apply` | `api`, with the Developer, Maintainer or Owner role, allowed to merge or push to a protected branch | (`merge_queue.retries` set or `sign_in.client_id` set and `write` set) | GitLab's job pages and permissions page name those roles and the protected branch's rule [1](https://docs.gitlab.com/api/jobs/#retry-a-job) [2](https://docs.gitlab.com/user/permissions/#project-cicd) [3](https://docs.gitlab.com/security/tokens/access_token_scopes/) |
 | sign an operator or a person in by GitLab's device authorization grant, read the token's information, and revoke it after the one call | an OAuth application asking the scopes `sign_in.scopes` or `approve_sign_in` name | (`sign_in.client_id` set or `approve_sign_in` set) | GitLab's OAuth page sends no token for the grant and gives the token the scopes the application asks; it names no scope for reading a token's information or revoking it [1](https://docs.gitlab.com/api/oauth2/#device-authorization-grant-flow) [2](https://docs.gitlab.com/api/oauth2/#retrieve-the-token-information) [3](https://docs.gitlab.com/api/oauth2/#revoke-a-token) |
+| sign a viewer in to the status page by GitLab's device authorization grant or authorization code flow, and read with their own token whether they own each project the record names | an OAuth application asking `read_api`, its redirect URI the callback | depends on the source being the one `[status] sign_in.source` names | GitLab's OAuth page sends no token for either grant and gives the token the scopes the application asks [1](https://docs.gitlab.com/api/oauth2/) [2](https://docs.gitlab.com/api/projects/#retrieve-a-project) |
 | read who signed in, whose approve token it is, and who herald's bot is | `read_user`, `read_api` or `api` | ((`sign_in.client_id` set or `approve_sign_in` set) or `approve = "as-person"` and `approve_token` set or `approve_bot` set and (`approve` unset or `approve = "as-herald"`)) | GitLab's scope page gives `read_user` the signed-in user and the read-only endpoints under /users [1](https://docs.gitlab.com/api/users/#as-a-regular-user-1) [2](https://docs.gitlab.com/api/users/#retrieve-a-single-user-as-a-regular-user) [3](https://docs.gitlab.com/security/tokens/access_token_scopes/) |
 | read who approved a merge request and its commits, for herald's bot | `read_api` or `api` | `approve_bot` set and (`approve` unset or `approve = "as-herald"`) | GitLab's merge request pages name no role for these beyond viewing the merge request [1](https://docs.gitlab.com/api/merge_request_approvals/) [2](https://docs.gitlab.com/api/merge_requests/#retrieve-merge-request-commits) [3](https://docs.gitlab.com/security/tokens/access_token_scopes/) |
 | approve a merge request, as the person who pressed Review or as herald's bot | `api`, with the Planner role or above; Planner and Reporter only where the project allows them to approve | (`approve_sign_in` set or `approve = "as-person"` and `approve_token` set or `approve_bot` set and (`approve` unset or `approve = "as-herald"`)) | GitLab's permissions page lets the Planner role and above approve, Planner and Reporter only where enabled for the project and Planner not where merge requests are for project members only; herald asks the Developer role of its bot [1](https://docs.gitlab.com/api/merge_request_approvals/#approve-merge-request) [2](https://docs.gitlab.com/user/permissions/#project-merge-requests) [3](https://docs.gitlab.com/security/tokens/access_token_scopes/) |
@@ -315,6 +319,7 @@ It calls:
 - `{api=https://gitlab.com/api/v4}`, always
 - `{sign_in.web=https://gitlab.com}`, `sign_in.client_id` set
 - `{approve_sign_in.web=https://gitlab.com}`, `approve_sign_in` set
+- the web root `[status] sign_in.web` names, else the API's, depends on the source being the one `[status] sign_in.source` names
 
 Its requests carry:
 
@@ -325,6 +330,7 @@ Its requests carry:
 - a webhook's URL and its secret token, sealed, where herald adds one
 - a merge request's head commit, where herald adds it to a merge train, merges or approves it
 - a device grant's client id and device code, and the token it revokes
+- a status page sign-in's client id and device code, or its client secret, code and PKCE verifier, sent to the web root alone
 
 ### `forgejo`
 

@@ -25,6 +25,7 @@ mod session;
 mod setup;
 mod source;
 mod store;
+mod viewing;
 
 pub use approve_bot::{BotApprover, BotApproving, MOST_COMMITS};
 pub use approve_token::{HandOver, Lifetime, TokenApprover, TokenApproving, WARN};
@@ -72,3 +73,4 @@ pub use source::{
     Unlisted, Unpolled, each_polled,
 };
 pub use store::{ConfiguredStore, Offer, StoreConfig, StoreKind};
+pub use viewing::{Authorizing, Exchanging, UNVIEWED, Viewer, Viewing};
