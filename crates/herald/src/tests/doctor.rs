@@ -255,4 +255,12 @@ fn doctor_permissions_prints_what_the_config_needs_and_no_value_of_its_environme
         "{}",
         mistaken.err
     );
+    let unparsed = herald(
+        &setup("version = [\n"),
+        &World::default(),
+        &["doctor", "--permissions"],
+    );
+    assert_eq!(unparsed.code, MISTAKEN);
+    assert!(unparsed.out.is_empty(), "{}", unparsed.out);
+    assert!(unparsed.err.contains("herald.toml"), "{}", unparsed.err);
 }

@@ -557,10 +557,12 @@ fn needed(
     err: &mut dyn Write,
 ) -> u8 {
     let tables = text(path).and_then(|text| {
-        loaded(path, &text, vars)?;
         let directory = Path::new(path).parent().unwrap_or(Path::new(""));
         let beside = Beside::new(directory, vars)?;
-        herald_config::tables(path, &text, &beside).map_err(|errors| errors.to_string())
+        let tables =
+            herald_config::tables(path, &text, &beside).map_err(|errors| errors.to_string())?;
+        loaded(path, &text, vars)?;
+        Ok(tables)
     });
     match tables {
         Ok(tables) => {
