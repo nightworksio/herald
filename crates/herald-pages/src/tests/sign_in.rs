@@ -221,4 +221,6 @@ fn a_page_read_by_sign_in_lets_a_form_post_to_herald_alone() {
             .replace("form-action 'self'", "form-action ")
     );
     assert_eq!(HEADERS[1..], SIGN_IN_HEADERS[1..]);
+    assert_eq!(crate::headers(HEADERS[0].1), HEADERS);
+    assert_eq!(crate::headers(SIGN_IN_HEADERS[0].1), SIGN_IN_HEADERS);
 }
