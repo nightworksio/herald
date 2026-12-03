@@ -373,3 +373,5 @@ fn a_viewer_is_taken_only_from_the_proxy_the_config_names() {
         assert!(unproxied.why().starts_with("the "), "{unproxied:?}");
     }
 }
+
+mod sign_in;

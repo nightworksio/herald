@@ -93,8 +93,15 @@ pub fn hand_over_capability(bytes: &[u8]) -> String {
 /// URL-decoded; none where it names none.
 #[must_use]
 pub fn handed_token(body: &[u8]) -> Option<String> {
+    form_field(body, "token")
+}
+
+/// The first value a URL-encoded form or query `body` gives `named`,
+/// URL-decoded; none where it gives none.
+#[must_use]
+pub fn form_field(body: &[u8], named: &str) -> Option<String> {
     url::form_urlencoded::parse(body)
-        .find(|(name, _)| name == "token")
+        .find(|(name, _)| name == named)
         .map(|(_, value)| value.into_owned())
 }
 

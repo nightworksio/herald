@@ -977,6 +977,7 @@ impl Rerunner for ForgeRerunner {
 mod approving;
 mod herald;
 mod stored;
+mod viewing;
 
 pub use herald::HeraldApprover;
 pub use stored::StoredApprover;

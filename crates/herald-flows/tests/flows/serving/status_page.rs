@@ -3,7 +3,6 @@
 //! `status:read`, every reply uncached, unframed and unreferred
 //! (ADR-0099).
 
-use herald_config::StatusAccess;
 use herald_core::{ActivityDay, Happened, Happening, Routed, Routing, RunKind, Visibility};
 use herald_ports::Activity as _;
 
@@ -178,7 +177,7 @@ fn the_stylesheet_is_herald_s_own_and_every_path_takes_get_alone() {
 }
 
 #[test]
-fn a_page_with_no_record_to_read_or_an_access_herald_does_not_serve_shows_nothing() {
+fn a_page_with_no_record_to_read_shows_nothing() {
     let mut world = served();
     world.store.fault = Fault::ReadsActivity;
     let unread = world.answer(&from("/herald/status", PROXY, &VIEWER));
@@ -201,13 +200,5 @@ fn a_page_with_no_record_to_read_or_an_access_herald_does_not_serve_shows_nothin
             .reply
             .status,
         404
-    );
-    let mut world = served();
-    world.config.status.access = StatusAccess::SignIn;
-    let refused = world.answer(&from("/herald/status", PROXY, &VIEWER));
-    assert_eq!(refused.reply.status, 403);
-    assert_eq!(
-        refused.refused.as_deref(),
-        Some("herald serves the status page with access = \"link\" or \"proxy\"")
     );
 }

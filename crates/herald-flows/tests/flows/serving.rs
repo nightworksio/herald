@@ -87,6 +87,7 @@ fn secrets() -> FakeSecrets {
         .with("HERALD_KEY_OLD", OLD_KEY)
         .with("HERALD_KEY_RSA", "not an Ed25519 key")
         .with("BAD", "unreadable")
+        .with("HERALD_STATUS_SECRET", "client-secret-value")
 }
 
 pub(crate) struct World {
@@ -98,6 +99,8 @@ pub(crate) struct World {
     now: std::cell::Cell<jiff::Timestamp>,
     sized: bool,
     stepping: bool,
+    pressing: bool,
+    pub(crate) broken: Broken,
     pub(crate) missed: Option<herald_flows::Missed>,
     refusing: herald_flows::RefusalCounts,
 }
@@ -109,7 +112,16 @@ type Served<'a> =
 /// an Ed25519 key of 32 bytes signs as long as a real key's signature is,
 /// as a peer reading a proof demands.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Signing(bool);
+pub(crate) struct Signing(bool, Broken);
+
+/// What the world's signer fails at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Broken {
+    Nothing,
+    Random,
+    Seal,
+    Sign,
+}
 
 impl Signer for Signing {
     async fn sign(
@@ -118,6 +130,11 @@ impl Signer for Signing {
         key: &Secret,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
+        if self.1 == Broken::Sign {
+            return Err(CryptoError::BadKey {
+                name: key.name().to_owned(),
+            });
+        }
         let value = key.expose().as_bytes();
         if self.0 && algorithm == Algorithm::Ed25519 && value.len() == 32 {
             return Ok(fake_ed25519(value, message));
@@ -131,6 +148,11 @@ impl Signer for Signing {
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
+        if self.1 == Broken::Seal {
+            return Err(CryptoError::Unsealable {
+                name: key.name().to_owned(),
+            });
+        }
         FakeSigner.seal(key, sealing, plain).await
     }
 
@@ -145,6 +167,13 @@ impl Signer for Signing {
 
     async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
         FakeSigner.public(algorithm, key).await
+    }
+
+    async fn random(&self, length: usize) -> Option<Vec<u8>> {
+        FakeSigner
+            .random(length)
+            .await
+            .filter(|_| self.1 != Broken::Random)
     }
 }
 
@@ -166,6 +195,8 @@ impl World {
             now: std::cell::Cell::new(at()),
             sized: false,
             stepping: false,
+            pressing: false,
+            broken: Broken::Nothing,
             missed: None,
             refusing: herald_flows::RefusalCounts::default(),
         }
@@ -180,6 +211,13 @@ impl World {
     /// It stepping the merge queues whose steps the server takes.
     pub(crate) fn stepping(mut self) -> Self {
         self.stepping = true;
+        self
+    }
+
+    /// It reading the host's secrets and connecting for a press or a
+    /// sign-in.
+    pub(crate) fn pressing(mut self) -> Self {
+        self.pressing = true;
         self
     }
 
@@ -210,7 +248,7 @@ impl World {
         act: impl FnOnce(&Served<'_>) -> T,
     ) -> T {
         let clock = FakeClock::at(self.now.get());
-        let signer = Signing(self.sized);
+        let signer = Signing(self.sized, self.broken);
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
             recorded: self.missed.as_ref().map(|missed| herald_flows::Recorded {
@@ -233,6 +271,10 @@ impl World {
             connect: &connect,
             timer: &timer,
         };
+        let presses = herald_flows::Presses {
+            secrets: &held,
+            connect: &connect,
+        };
         act(&Serving {
             config: &self.config,
             connected: &self.connected,
@@ -243,7 +285,7 @@ impl World {
             webhooks: self.connected.webhooks(),
             admission,
             merging: self.stepping.then_some(&handing),
-            pressing: None,
+            pressing: self.pressing.then_some(&presses),
         })
     }
 
@@ -944,6 +986,7 @@ mod peered;
 mod pushes;
 mod status_link;
 mod status_page;
+mod status_sign_in;
 mod stepped;
 mod tagged;
 mod undestined;

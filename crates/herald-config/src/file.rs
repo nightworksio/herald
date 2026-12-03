@@ -21,7 +21,7 @@ pub(crate) use apps::{AppFile, OidcFile};
 pub(crate) use federation::{FederationFile, PagesFile};
 pub(crate) use quiet::{QuietFile, QuietsFile, RouteQuietFile};
 pub(crate) use records::{ActivityFile, Keep, RecordsFile};
-pub(crate) use status::{AccessFile, ProxyFile, StatusFile};
+pub(crate) use status::{AccessFile, FlowFile, ProxyFile, SignInFile, StatusFile};
 
 /// `[markers]`: the installation's marker key (ADR-0011).
 #[derive(Debug, Deserialize, JsonSchema)]

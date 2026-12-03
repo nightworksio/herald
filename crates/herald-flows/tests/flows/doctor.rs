@@ -953,6 +953,19 @@ fn a_status_page_by_link_is_served_on_every_layer_and_a_gap_on_a_store_that_keep
             .iter()
             .all(|gap| gap.feature != "the status page by link")
     );
+    let signing_in = on(
+        "markers",
+        "[status]\nserve = true\naccess = \"sign-in\"\n[status.sign_in]\nsource = \"gate\"\nclient_id = \"Iv23liStatus\"\n",
+    );
+    let found = doctored(&signing_in, &layer(&STORES));
+    let gap = found.gaps.iter().find(|gap| gap.key == "status.access");
+    assert_eq!(
+        gap.map(|gap| (gap.feature.as_str(), gap.why.as_str())),
+        Some((
+            "the status page by sign-in",
+            "the markers store keeps no records, so it holds no key to sign a viewer's cookie under; set access = \"proxy\", or choose a store that keeps records"
+        ))
+    );
 }
 
 /// A config whose status page is proxied, `serve` as `serving` says.

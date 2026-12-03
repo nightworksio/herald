@@ -10608,7 +10608,7 @@
       "type": "object",
       "properties": {
         "access": {
-          "description": "Who may read the page: `\"link\"` where absent, a link `herald status\n--link` prints, signed under a key herald makes once and keeps in its\nstore and lasting 15 minutes, `herald status --new-key` replacing the\nkey and ending every link signed under the one it replaces; `\"proxy\"`,\nthe viewer an authenticating proxy names in `proxy.header`, taken\nonly from a request whose peer address `proxy.from` names; or\n`\"sign-in\"`, the forge's sign-in, showing rows only of repositories\nwhere the viewer holds `admin`. herald serves the page with `\"link\"`\nor `\"proxy\"`: a config serving it with `\"sign-in\"` does not load.",
+          "description": "Who may read the page: `\"link\"` where absent, a link `herald status\n--link` prints, signed under a key herald makes once and keeps in its\nstore and lasting 15 minutes, `herald status --new-key` replacing the\nkey and ending every link signed under the one it replaces; `\"proxy\"`,\nthe viewer an authenticating proxy names in `proxy.header`, taken\nonly from a request whose peer address `proxy.from` names; or\n`\"sign-in\"`, the viewer signed in at the forge `sign_in` names,\nshown rows only of repositories where they hold `admin`.",
           "$ref": "#/$defs/StatusAccess"
         },
         "most": {
@@ -10625,6 +10625,10 @@
         "serve": {
           "description": "Whether the server serves the status page at `/herald/status`, its\nJSON at `/herald/status.json` and its stylesheet at\n`/herald/status.css`, under `[server] base`: false where absent, so\nthose paths are answered as no page.",
           "type": "boolean"
+        },
+        "sign_in": {
+          "description": "The forge's sign-in, where `access` is `\"sign-in\"`.",
+          "$ref": "#/$defs/StatusSignIn"
         },
         "tokens": {
           "description": "The SHA-256 of each token that reads the page's JSON, written\n`sha256:` and 64 lowercase hex digits, as `herald token status`\nprints it. Each is scoped to `status:read`: it reads\n`/herald/status.json` and nothing else, sent as\n`Authorization: Bearer <token>`. A token is rotated by adding the new\none before the old one is removed. With none, the JSON is read by no\none.",
@@ -10680,6 +10684,59 @@
       "required": [
         "header",
         "from"
+      ]
+    },
+    "StatusSignIn": {
+      "description": "`[status.sign_in]`: the forge's sign-in to the status page.",
+      "type": "object",
+      "properties": {
+        "client_id": {
+          "description": "The client id of the GitHub App, OAuth application or GitLab\napplication viewers sign in through. A private GitHub repository\nneeds a GitHub App's: its user token reads what the App may read.",
+          "type": "string"
+        },
+        "client_secret": {
+          "description": "The secret holding the client secret, which the web redirect\nexchanges a code with: needed where `flows` offers `\"redirect\"`, and\nread nowhere else.",
+          "$ref": "#/$defs/SecretRef"
+        },
+        "flows": {
+          "description": "The ways the page offers to sign in: `\"device\"`, a code shown on the\npage and entered at the forge, needing no client secret; and\n`\"redirect\"`, the forge's own sign-in page, which sends the viewer\nback to `/herald/status/signed-in` under `[server] url`, the\ncallback the forge's application names. `[\"device\"]` where absent.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StatusSignInFlow"
+          }
+        },
+        "signed_in_for": {
+          "description": "How long a viewer stays signed in before they sign in again, and so\nhow long the repositories they administer are read for: \"1h\" where\nabsent, from \"5m\" to \"24h\".",
+          "$ref": "#/$defs/Duration"
+        },
+        "source": {
+          "description": "The GitHub or GitLab source viewers sign in through, at its forge:\na GitHub Enterprise Server, a GHE.com tenant or a self-managed\nGitLab by the source's own `api`.",
+          "type": "string"
+        },
+        "web": {
+          "description": "The forge's web root viewers sign in at; where absent, the source's\nAPI's: `https://github.com` for `https://api.github.com`, a GHE.com\ntenant's `https://acme.ghe.com` for `https://api.acme.ghe.com`, and\na GitHub Enterprise Server's or a self-managed GitLab's host for an\nAPI ending in `/api/v3` or `/api/v4`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "client_id"
+      ]
+    },
+    "StatusSignInFlow": {
+      "description": "A way the status page offers to sign in.",
+      "oneOf": [
+        {
+          "description": "The forge's device flow.",
+          "type": "string",
+          "const": "device"
+        },
+        {
+          "description": "The forge's web redirect.",
+          "type": "string",
+          "const": "redirect"
+        }
       ]
     },
     "Store": {

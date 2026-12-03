@@ -281,6 +281,19 @@ pub trait SourceConfig: fmt::Debug + Send + Sync + Itself {
         Err(crate::UNWRITTEN)
     }
 
+    /// What signs a viewer in to the status page at its forge through the
+    /// client `viewing` names, or why nothing can (ADR-0099 decision 6).
+    ///
+    /// # Errors
+    ///
+    /// Where its platform signs no viewer in.
+    fn viewer(
+        &self,
+        _viewing: &crate::Viewing<'_>,
+    ) -> Result<Arc<dyn crate::Viewer>, &'static str> {
+        Err(crate::UNVIEWED)
+    }
+
     /// What approves its pull requests as the person who presses Approve,
     /// reading with `read` where it has one; none where Approve opens the
     /// review page (ADR-0098 decision 7).

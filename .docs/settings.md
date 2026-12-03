@@ -2883,12 +2883,20 @@ The operator's status page on the server.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `status.access` | [StatusAccess](#statusaccess) | Who may read the page: `"link"` where absent, a link `herald status --link` prints, signed under a key herald makes once and keeps in its store and lasting 15 minutes, `herald status --new-key` replacing the key and ending every link signed under the one it replaces; `"proxy"`, the viewer an authenticating proxy names in `proxy.header`, taken only from a request whose peer address `proxy.from` names; or `"sign-in"`, the forge's sign-in, showing rows only of repositories where the viewer holds `admin`. herald serves the page with `"link"` or `"proxy"`: a config serving it with `"sign-in"` does not load. |
+| `status.access` | [StatusAccess](#statusaccess) | Who may read the page: `"link"` where absent, a link `herald status --link` prints, signed under a key herald makes once and keeps in its store and lasting 15 minutes, `herald status --new-key` replacing the key and ending every link signed under the one it replaces; `"proxy"`, the viewer an authenticating proxy names in `proxy.header`, taken only from a request whose peer address `proxy.from` names; or `"sign-in"`, the viewer signed in at the forge `sign_in` names, shown rows only of repositories where they hold `admin`. |
 | `status.most` | integer | How many entries the page and its JSON show, newest first: 200 where absent, at most 2000. |
 | `status.proxy` | table | The authenticating proxy, where `access` is `"proxy"`. |
 | `status.proxy.from` | array of string | The IP address of each proxy, such as `"10.0.0.2"` or `"::1"`; the header is read only from a request whose peer is one of them. |
 | `status.proxy.header` | string | The header the proxy names the signed-in viewer in, such as `"X-Forwarded-User"`, or `"X-Auth-Request-Email"` for oauth2-proxy. |
 | `status.serve` | boolean | Whether the server serves the status page at `/herald/status`, its JSON at `/herald/status.json` and its stylesheet at `/herald/status.css`, under `[server] base`: false where absent, so those paths are answered as no page. |
+| `status.sign_in` | table | The forge's sign-in, where `access` is `"sign-in"`. |
+| `status.sign_in.client_id` | string | The client id of the GitHub App, OAuth application or GitLab application viewers sign in through. A private GitHub repository needs a GitHub App's: its user token reads what the App may read. |
+| `status.sign_in.client_secret` | table | The secret holding the client secret, which the web redirect exchanges a code with: needed where `flows` offers `"redirect"`, and read nowhere else. |
+| `status.sign_in.client_secret.secret` | string | The secret's name. |
+| `status.sign_in.flows` | array of [StatusSignInFlow](#statussigninflow) | The ways the page offers to sign in: `"device"`, a code shown on the page and entered at the forge, needing no client secret; and `"redirect"`, the forge's own sign-in page, which sends the viewer back to `/herald/status/signed-in` under `[server] url`, the callback the forge's application names. `["device"]` where absent. |
+| `status.sign_in.signed_in_for` | [Duration](#duration) | How long a viewer stays signed in before they sign in again, and so how long the repositories they administer are read for: "1h" where absent, from "5m" to "24h". |
+| `status.sign_in.source` | string | The GitHub or GitLab source viewers sign in through, at its forge: a GitHub Enterprise Server, a GHE.com tenant or a self-managed GitLab by the source's own `api`. |
+| `status.sign_in.web` | string | The forge's web root viewers sign in at; where absent, the source's API's: `https://github.com` for `https://api.github.com`, a GHE.com tenant's `https://acme.ghe.com` for `https://api.acme.ghe.com`, and a GitHub Enterprise Server's or a self-managed GitLab's host for an API ending in `/api/v3` or `/api/v4`. |
 | `status.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token that reads the page's JSON, written `sha256:` and 64 lowercase hex digits, as `herald token status` prints it. Each is scoped to `status:read`: it reads `/herald/status.json` and nothing else, sent as `Authorization: Bearer <token>`. A token is rotated by adding the new one before the old one is removed. With none, the JSON is read by no one. |
 
 ## `store`
@@ -3865,6 +3873,10 @@ How a session with an SMTP server is secured.
 ### StatusAccess
 
 Who may read the status page.
+
+### StatusSignInFlow
+
+A way the status page offers to sign in.
 
 ### TagOrdering
 

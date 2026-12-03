@@ -375,7 +375,7 @@ pub fn load_with(
     loader.waits(&destinations, &http);
     let (announce, run) = (loader.announce(sections.announce), loader.run(sections.run));
     let doctor = loader.doctor(sections.doctor);
-    let status = loader.status(sections.status, &apps);
+    let status = loader.status(sections.status, (&apps, &sources), &server);
     let (cli, log) = (loader.cli(sections.cli), loader.log(sections.log));
     loader.guarded((&sources, &source_spans), &destinations, &routes, doctor);
     let (true, Some(store), Some(templates)) = (loader.errors.is_empty(), store, compiled) else {

@@ -4,15 +4,20 @@
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 
+use herald_core::SourceName;
+use herald_kinds::{Source, Viewing};
 use toml::Spanned;
 
 use super::{Loader, Value};
-use crate::config::App;
-use crate::file::{AccessFile, AppFile, ProxyFile, StatusFile};
-use crate::status::{Status, StatusAccess, StatusProxy};
+use crate::config::{App, Server};
+use crate::file::{AccessFile, AppFile, FlowFile, ProxyFile, SignInFile, StatusFile};
+use crate::status::{Status, StatusAccess, StatusProxy, StatusSignIn};
 
-/// Why a page served with an access herald does not serve is refused.
-const UNSERVED: &str = "herald serves the status page with access = \"link\" or \"proxy\"; set access to one of them, or set serve to false";
+/// Why a page read by sign-in that names none is refused.
+const UNNAMED: &str = "a page read by sign-in names the forge source viewers sign in through; add [status.sign_in] with its source and client_id";
+
+/// Why a sign-in given where the page is not read by sign-in is refused.
+const UNASKED: &str = "a sign-in is read only where access is \"sign-in\"; set access to \"sign-in\", or remove [status.sign_in]";
 
 /// Whether `name` is a header's name: one or more of the characters a
 /// token holds (RFC 9110 §5.6.2).
@@ -28,7 +33,8 @@ impl Loader<'_> {
     pub(super) fn status(
         &mut self,
         value: Option<Value<'_>>,
-        apps: &BTreeMap<String, App>,
+        (apps, sources): (&BTreeMap<String, App>, &BTreeMap<SourceName, Source>),
+        server: &Server,
     ) -> Status {
         let Some(file) = value.and_then(|value| self.typed::<StatusFile>(value, "status")) else {
             return Status::default();
@@ -53,10 +59,24 @@ impl Loader<'_> {
             .as_ref()
             .map(|access| *access.get_ref())
             .unwrap_or_default();
-        let access = match (asked, file.proxy) {
-            (AccessFile::Proxy, Some(proxy)) => StatusAccess::Proxy(self.status_proxy(proxy)),
-            (AccessFile::Proxy, None) => {
-                let span = file.access.as_ref().map(Spanned::span).unwrap_or_default();
+        let span = file.access.as_ref().map(Spanned::span).unwrap_or_default();
+        if let Some(proxy) = file.proxy.as_ref().filter(|_| asked != AccessFile::Proxy) {
+            self.error(
+                &proxy.header.span(),
+                "status.proxy",
+                "a proxy is read only where access is \"proxy\"; set access to \"proxy\", or remove [status.proxy]",
+            );
+        }
+        if let Some(sign_in) = file
+            .sign_in
+            .as_ref()
+            .filter(|_| asked != AccessFile::SignIn)
+        {
+            self.error(&sign_in.source.span(), "status.sign_in", UNASKED);
+        }
+        let access = match (asked, file.proxy, file.sign_in) {
+            (AccessFile::Proxy, Some(proxy), _) => StatusAccess::Proxy(self.status_proxy(proxy)),
+            (AccessFile::Proxy, None, _) => {
                 self.error(
                     &span,
                     "status.access",
@@ -64,20 +84,13 @@ impl Loader<'_> {
                 );
                 StatusAccess::Link
             }
-            (unproxied, Some(proxy)) => {
-                self.error(
-                    &proxy.header.span(),
-                    "status.proxy",
-                    "a proxy is read only where access is \"proxy\"; set access to \"proxy\", or remove [status.proxy]",
-                );
-                Self::unproxied(unproxied)
+            (AccessFile::SignIn, _, Some(sign_in)) => self.status_sign_in(sign_in, sources, server),
+            (AccessFile::SignIn, _, None) => {
+                self.error(&span, "status.access", UNNAMED);
+                StatusAccess::Link
             }
-            (unproxied, None) => Self::unproxied(unproxied),
+            (AccessFile::Link, _, _) => StatusAccess::Link,
         };
-        if serve && asked == AccessFile::SignIn {
-            let span = file.access.as_ref().map(Spanned::span).unwrap_or_default();
-            self.error(&span, "status.access", UNSERVED);
-        }
         Status {
             serve,
             access,
@@ -86,11 +99,103 @@ impl Loader<'_> {
         }
     }
 
-    fn unproxied(access: AccessFile) -> StatusAccess {
-        match access {
-            AccessFile::SignIn => StatusAccess::SignIn,
-            AccessFile::Link | AccessFile::Proxy => StatusAccess::Link,
+    /// The sign-in `file` names, its source one of `sources` that signs a
+    /// viewer in, and its redirect offered only with a client secret and
+    /// `server`'s public address.
+    fn status_sign_in(
+        &mut self,
+        file: SignInFile,
+        sources: &BTreeMap<SourceName, Source>,
+        server: &Server,
+    ) -> StatusAccess {
+        let name = SourceName::new(file.source.get_ref());
+        let web = file.web.as_ref().map(|web| web.get_ref().as_str());
+        let viewing = Viewing {
+            client_id: file.client_id.get_ref(),
+            web,
+        };
+        match sources.get(&name).map(|source| source.viewer(&viewing)) {
+            None => self.error(
+                &file.source.span(),
+                "status.sign_in.source",
+                format!(
+                    "\"{}\" is no source of this config; name the GitHub or GitLab source viewers sign in through",
+                    file.source.get_ref()
+                ),
+            ),
+            Some(Err(why)) => self.error(&file.source.span(), "status.sign_in", why),
+            Some(Ok(_)) => {}
         }
+        if let Some(web) = &file.web
+            && !web.get_ref().starts_with("https://")
+        {
+            self.error(
+                &web.span(),
+                "status.sign_in.web",
+                "viewers sign in over https alone; give the forge's https:// web root",
+            );
+        }
+        let flows = file
+            .flows
+            .as_ref()
+            .map_or(&[FlowFile::Device][..], |flows| flows.get_ref());
+        let flows_span = file.flows.as_ref().map(Spanned::span).unwrap_or_default();
+        if flows.is_empty() {
+            self.error(
+                &flows_span,
+                "status.sign_in.flows",
+                "offer at least one way to sign in: \"device\", \"redirect\" or both",
+            );
+        }
+        let redirect = flows.contains(&FlowFile::Redirect);
+        if redirect && file.client_secret.is_none() {
+            self.error(
+                &flows_span,
+                "status.sign_in.client_secret",
+                "the redirect exchanges the forge's code with the client secret; name the secret holding it, or offer \"device\" alone",
+            );
+        }
+        if redirect && server.url.is_none() {
+            self.error(
+                &flows_span,
+                "status.sign_in.flows",
+                "the redirect sends the viewer back to /herald/status/signed-in under [server] url; give [server] url, or offer \"device\" alone",
+            );
+        }
+        if !redirect && file.client_secret.is_some() {
+            self.error(
+                &file.client_id.span(),
+                "status.sign_in.client_secret",
+                "the client secret is read only where flows offers \"redirect\"; offer it, or remove client_secret",
+            );
+        }
+        let signed_in_for = file
+            .signed_in_for
+            .as_ref()
+            .map_or(StatusSignIn::SIGNED_IN_FOR, |lasts| {
+                let allowed = StatusSignIn::SIGNED_IN_LEAST..=StatusSignIn::SIGNED_IN_MOST;
+                if !allowed.contains(&lasts.get_ref().0) {
+                    self.error(
+                        &lasts.span(),
+                        "status.sign_in.signed_in_for",
+                        format!(
+                            "a viewer stays signed in from \"{}m\" to \"{}h\"; give signed_in_for within them",
+                            StatusSignIn::SIGNED_IN_LEAST.as_mins(),
+                            StatusSignIn::SIGNED_IN_MOST.as_hours()
+                        ),
+                    );
+                }
+                lasts.get_ref().0
+            });
+        StatusAccess::SignIn(StatusSignIn {
+            source: name,
+            client_id: file.client_id.into_inner(),
+            client_secret: file.client_secret,
+            web: file.web.map(Spanned::into_inner),
+            device: flows.contains(&FlowFile::Device),
+            redirect,
+            signed_in_for,
+        })
     }
 
     /// The SHA-256 of each token `file` names, in lowercase hex.
@@ -180,12 +285,5 @@ mod tests {
         for name in ["", "X Forwarded", "X:User", "Ü", "a\r\nb"] {
             assert!(!header_name(name), "{name:?}");
         }
-    }
-
-    #[test]
-    fn link_and_proxy_read_as_a_link_and_sign_in_as_itself() {
-        assert_eq!(Loader::unproxied(AccessFile::Link), StatusAccess::Link);
-        assert_eq!(Loader::unproxied(AccessFile::Proxy), StatusAccess::Link);
-        assert_eq!(Loader::unproxied(AccessFile::SignIn), StatusAccess::SignIn);
     }
 }

@@ -46,6 +46,7 @@ pub use transport::{FEED_PAGE, FEED_PAGES, GRAPHQL_BATCH, GRAPHQL_BATCH_ALLOWED,
 pub use write::{
     FORGEJO_UNWRITTEN, GITHUB_APPS, GITHUB_SCOPES, GITLAB_SCOPES, SignIn, Write, read_only, unread,
 };
+pub(crate) use write::{client_id, web_of};
 
 /// What an owner source makes of the repositories one glob names.
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Deserialize, schemars::JsonSchema)]

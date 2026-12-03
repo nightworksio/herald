@@ -113,12 +113,16 @@ impl Config {
     /// The version of the config this herald reads, as `version` writes it.
     pub const VERSION: i64 = 1;
 
-    /// Whether a press may read the host's secrets: a route offers a button
-    /// that signs in at the forge, or a source approves as the person who
-    /// presses Review, signed in or with their stored token (ADR-0098,
-    /// ADR-0110).
+    /// Whether a press or a sign-in may read the host's secrets: a route
+    /// offers a button that signs in at the forge, a source approves as the
+    /// person who presses Review, signed in or with their stored token
+    /// (ADR-0098, ADR-0110), or the status page signs a viewer in at the
+    /// forge (ADR-0099).
     #[must_use]
     pub fn presses(&self) -> bool {
+        if matches!(self.status.access, crate::StatusAccess::SignIn(_)) {
+            return true;
+        }
         self.routes.iter().any(|route| {
             route
                 .route
@@ -273,12 +277,19 @@ impl Config {
             .values()
             .filter(|_| uses >= Uses::Polls)
             .flat_map(crate::ModelConfig::secret_refs);
+        let status = match &self.status.access {
+            crate::StatusAccess::SignIn(sign_in) if uses == Uses::Serves => {
+                sign_in.client_secret.as_ref()
+            }
+            _ => None,
+        };
         destinations
             .chain(models)
             .chain(sources)
             .chain(apps)
             .chain(instance)
             .chain(self.marker_key.as_ref())
+            .chain(status)
             .map(|named| named.secret.as_str())
             .chain(pages)
             .collect()

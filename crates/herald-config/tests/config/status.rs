@@ -1,10 +1,12 @@
-//! `[status]`: the operator's status page, off where absent, served with
-//! a proxy's identity alone, and its JSON read by tokens of its own
-//! (ADR-0099).
+//! `[status]`: the operator's status page, off where absent, served by
+//! link, with a proxy's identity or by the forge's sign-in, and its JSON
+//! read by tokens of its own (ADR-0099).
 
 use std::num::NonZeroUsize;
 
-use herald_config::{Status, StatusAccess, StatusProxy, load};
+use herald_config::{Status, StatusAccess, StatusProxy, StatusSignIn, load};
+use herald_core::{SecretRef, SourceName};
+use jiff::SignedDuration;
 
 const EXAMPLE: &str = r#"version = 1
 
@@ -88,19 +90,146 @@ fn a_page_served_through_a_proxy_reads_its_header_addresses_tokens_and_bound() {
             most: NonZeroUsize::new(50).unwrap(),
         }
     );
-    let off = loaded("[status]\naccess = \"sign-in\"\n").unwrap();
-    assert_eq!((off.serve, off.access), (false, StatusAccess::SignIn));
+}
+
+const SIGN_IN: &str = "[status]\nserve = true\naccess = \"sign-in\"\n[status.sign_in]\nsource = \"gate\"\nclient_id = \"Iv23liStatus\"\n";
+
+const URL: &str = "[server]\nurl = \"https://herald.example\"\n";
+
+#[test]
+fn a_page_served_by_sign_in_offers_the_device_flow_alone_for_an_hour_where_it_says_nothing() {
+    let status = loaded(SIGN_IN).unwrap();
+    assert_eq!(
+        status.access,
+        StatusAccess::SignIn(StatusSignIn {
+            source: SourceName::new("gate"),
+            client_id: "Iv23liStatus".to_owned(),
+            client_secret: None,
+            web: None,
+            device: true,
+            redirect: false,
+            signed_in_for: SignedDuration::from_hours(1),
+        })
+    );
+    assert!(status.serve);
 }
 
 #[test]
-fn a_page_served_by_sign_in_does_not_load_and_one_served_by_link_does() {
-    let said = loaded("[status]\nserve = true\naccess = \"sign-in\"\n").unwrap_err();
-    assert!(
-        said.contains(
-            "status.access: herald serves the status page with access = \"link\" or \"proxy\"; set access to one of them, or set serve to false"
-        ),
-        "{said}"
+fn a_page_served_by_sign_in_reads_its_redirect_secret_web_root_and_life() {
+    let status = loaded(&format!(
+        "{SIGN_IN}client_secret = {{ secret = \"HERALD_STATUS_SECRET\" }}\nweb = \"https://ghe.example/\"\nflows = [\"redirect\", \"device\"]\nsigned_in_for = \"24h\"\n{URL}"
+    ))
+    .unwrap();
+    assert_eq!(
+        status.access,
+        StatusAccess::SignIn(StatusSignIn {
+            source: SourceName::new("gate"),
+            client_id: "Iv23liStatus".to_owned(),
+            client_secret: Some(SecretRef {
+                secret: "HERALD_STATUS_SECRET".to_owned(),
+            }),
+            web: Some("https://ghe.example/".to_owned()),
+            device: true,
+            redirect: true,
+            signed_in_for: SignedDuration::from_hours(24),
+        })
     );
+    let config = load(
+        "herald.toml",
+        &format!(
+            "{EXAMPLE}\n{SIGN_IN}client_secret = {{ secret = \"HERALD_STATUS_SECRET\" }}\nflows = [\"redirect\"]\n{URL}"
+        ),
+        &nothing,
+        &crate::common::kinds(),
+    )
+    .unwrap();
+    assert!(config.presses());
+    assert!(config.secrets().contains("HERALD_STATUS_SECRET"));
+    assert!(
+        !config
+            .secrets_used(herald_config::Uses::Polls)
+            .contains("HERALD_STATUS_SECRET")
+    );
+    let redirected = loaded(&format!(
+        "{SIGN_IN}client_secret = {{ secret = \"HERALD_STATUS_SECRET\" }}\nflows = [\"redirect\"]\nsigned_in_for = \"5m\"\n{URL}"
+    ))
+    .unwrap();
+    let StatusAccess::SignIn(sign_in) = redirected.access else {
+        panic!("{:?}", redirected.access);
+    };
+    assert_eq!(
+        (sign_in.device, sign_in.redirect, sign_in.signed_in_for),
+        (false, true, SignedDuration::from_mins(5))
+    );
+}
+
+#[test]
+fn each_mistake_in_a_sign_in_is_named_by_its_key() {
+    let feed = "[sources.blog]\nkind = \"feed\"\nurl = \"https://blog.example/feed.xml\"\n";
+    for (status, said) in [
+        (
+            "[status]\naccess = \"sign-in\"\n".to_owned(),
+            "status.access: a page read by sign-in names the forge source viewers sign in through",
+        ),
+        (
+            "[status]\n[status.sign_in]\nsource = \"gate\"\nclient_id = \"Iv23liStatus\"\n"
+                .to_owned(),
+            "status.sign_in: a sign-in is read only where access is \"sign-in\"",
+        ),
+        (
+            format!("{SIGN_IN}{PROXY}"),
+            "status.proxy: a proxy is read only where access is \"proxy\"",
+        ),
+        (
+            SIGN_IN.replace("\"gate\"", "\"nowhere\""),
+            "status.sign_in.source: \"nowhere\" is no source of this config",
+        ),
+        (
+            format!("{}{feed}", SIGN_IN.replace("\"gate\"", "\"blog\"")),
+            "status.sign_in: the status page's sign-in is through a GitHub or GitLab source alone",
+        ),
+        (
+            SIGN_IN.replace("Iv23liStatus", "Iv23 li"),
+            "status.sign_in: [status] sign_in.client_id is no client id",
+        ),
+        (
+            format!("{SIGN_IN}web = \"http://ghe.example\"\n"),
+            "status.sign_in.web: viewers sign in over https alone",
+        ),
+        (
+            format!("{SIGN_IN}flows = []\n"),
+            "status.sign_in.flows: offer at least one way to sign in",
+        ),
+        (
+            format!("{SIGN_IN}flows = [\"redirect\"]\n{URL}"),
+            "status.sign_in.client_secret: the redirect exchanges the forge's code with the client secret",
+        ),
+        (
+            format!(
+                "{SIGN_IN}flows = [\"redirect\"]\nclient_secret = {{ secret = \"HERALD_STATUS_SECRET\" }}\n"
+            ),
+            "status.sign_in.flows: the redirect sends the viewer back to /herald/status/signed-in under [server] url",
+        ),
+        (
+            format!("{SIGN_IN}client_secret = {{ secret = \"HERALD_STATUS_SECRET\" }}\n"),
+            "status.sign_in.client_secret: the client secret is read only where flows offers \"redirect\"",
+        ),
+        (
+            format!("{SIGN_IN}signed_in_for = \"4m\"\n"),
+            "status.sign_in.signed_in_for: a viewer stays signed in from \"5m\" to \"24h\"",
+        ),
+        (
+            format!("{SIGN_IN}signed_in_for = \"25h\"\n"),
+            "status.sign_in.signed_in_for: a viewer stays signed in from \"5m\" to \"24h\"",
+        ),
+    ] {
+        let errors = loaded(&status).unwrap_err();
+        assert!(errors.contains(said), "{status}\n{errors}");
+    }
+}
+
+#[test]
+fn a_page_served_by_link_loads() {
     for status in [
         "[status]\nserve = true\n",
         "[status]\nserve = true\naccess = \"link\"\n",

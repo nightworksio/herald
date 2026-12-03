@@ -18,6 +18,10 @@ use crate::{
     Discovery, Forge, Members, MilestoneAction, Origin, RunFrom, SourceOptions, Token, Transport,
 };
 
+/// What a status page's sign-in whose client id is no client id refuses
+/// with.
+const UNNAMED_CLIENT: &str = "[status] sign_in.client_id is no client id: letters, digits, '.', '_' and '-' alone, as the forge shows it";
+
 /// A repository's releases, tags and packages on a forge: the forge, and the options
 /// its table reads into.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -465,6 +469,40 @@ impl SourceConfig for ForgeSource {
             credential,
             signing: self.options.signing(self.forge),
             holds: crate::rerunner::Holds::Reads,
+        }))
+    }
+
+    fn viewer(
+        &self,
+        viewing: &herald_kinds::Viewing<'_>,
+    ) -> Result<Arc<dyn herald_kinds::Viewer>, &'static str> {
+        if self.forge == Forge::Forgejo {
+            return Err(herald_kinds::UNVIEWED);
+        }
+        if !crate::options::client_id(viewing.client_id) {
+            return Err(UNNAMED_CLIENT);
+        }
+        let api = api_of(self.forge, &self.options);
+        let scopes: &[&str] = match self.forge {
+            Forge::GitLab => &crate::GITLAB_SCOPES,
+            Forge::GitHub | Forge::Forgejo => &crate::GITHUB_SCOPES,
+        };
+        Ok(Arc::new(crate::rerunner::ForgeRerunner {
+            forge: self.forge,
+            parse: self.options.reading().parse,
+            read: None,
+            credential: viewing.client_id.to_owned(),
+            signing: Ok(herald_kinds::SignIn {
+                web: viewing.web.map_or_else(
+                    || crate::options::web_of(self.forge, &api),
+                    |web| web.trim_end_matches('/').to_owned(),
+                ),
+                client_id: viewing.client_id.to_owned(),
+                scopes: scopes.iter().map(|scope| (*scope).to_owned()).collect(),
+                least: herald_core::Permission::Admin,
+            }),
+            holds: crate::rerunner::Holds::Reads,
+            api,
         }))
     }
 
