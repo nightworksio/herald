@@ -36,6 +36,7 @@ fn event(when: &str, routes: Vec<Routed>, visibility: Option<Visibility>) -> Hap
             kind: "release".to_owned(),
             project: "a|b".to_owned(),
             visibility,
+            origin: None,
             routes,
         },
     }

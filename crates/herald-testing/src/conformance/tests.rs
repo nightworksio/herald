@@ -189,6 +189,7 @@ enum Fault {
     OverwritesAnyDayVersion,
     OverwritesAStaleDayVersion,
     KeepsNoEntries,
+    ForgetsOrigins,
     ReadsTheFirstDay,
     ListsNoEarlierDay,
     ExpiresEveryDay,

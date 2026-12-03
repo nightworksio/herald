@@ -3,6 +3,8 @@
 //! versioned JSON and with its own stylesheet, each served with headers
 //! that keep it uncached, unframed and unreferred (ADR-0099).
 
+use std::collections::BTreeSet;
+
 use herald_core::{ActivityDay, Happened, Happening, RefusedRequests, Routed, UNROUTED};
 use jiff::Timestamp;
 use serde::Serialize;
@@ -17,7 +19,7 @@ pub use link::{LINK_LASTS, LINK_PURPOSE, Link};
 pub use proxy::{Unproxied, proxied};
 pub use sign_in::{
     COOKIE, DEVICE, DONE, Held, Linked, MOST_COOKIE, PENDING_PURPOSE, Pending, REDIRECT, SIGNED_IN,
-    VIEWED_PURPOSE, Viewed, carried, ended,
+    VIEWED_PURPOSE, Viewed, carried, ended, named,
 };
 
 /// Where the page is served, under the server's base.
@@ -193,16 +195,19 @@ impl Page {
     }
 
     /// The page of `days` at `at` a signed-in viewer is shown: their
-    /// newest `most` entries, each a press on a pull request of a
-    /// repository `viewed` administers, and nothing that names no
-    /// repository, so no refused request and no count of entries not kept.
+    /// newest `most` entries, each a press or an event that [`named`] by
+    /// `forged` says is of a repository `viewed` administers, and nothing
+    /// that names no repository, so no refused request and no count of
+    /// entries not kept.
     #[must_use]
-    pub fn viewed(days: &[ActivityDay], (at, most): (Timestamp, usize), viewed: &Viewed) -> Self {
-        Self::shown(days, (at, most), |happened| match &happened.did {
-            Happening::Press {
-                pull: Some(pull), ..
-            } => viewed.administers(&pull.host, &pull.repository),
-            Happening::Press { pull: None, .. } | Happening::Event { .. } => false,
+    pub fn viewed(
+        days: &[ActivityDay],
+        (at, most): (Timestamp, usize),
+        (viewed, forged): (&Viewed, &BTreeSet<String>),
+    ) -> Self {
+        Self::shown(days, (at, most), |happened| {
+            named(happened, forged)
+                .is_some_and(|(host, repository)| viewed.administers(host, repository))
         })
     }
 

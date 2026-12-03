@@ -34,6 +34,7 @@ fn linked() -> World {
             kind: "release".to_owned(),
             project: "cli/cli".to_owned(),
             visibility: Some(Visibility::Public),
+            origin: None,
             routes: Vec::new(),
         },
     }];

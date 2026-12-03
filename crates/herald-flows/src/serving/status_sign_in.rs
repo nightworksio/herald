@@ -9,14 +9,12 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use herald_config::StatusSignIn;
-use herald_core::{
-    Algorithm, Happening, Permission, allowed, challenge, form_field, hex, media, same, status,
-};
+use herald_core::{Algorithm, allowed, challenge, form_field, hex, media, same, status};
 use herald_kinds::Unpolled;
-use herald_kinds::{Authorizing, Device, Exchanging, Granted, Polled, Viewer, Viewing};
+use herald_kinds::{Authorizing, Device, Exchanging, Polled, Viewer, Viewing};
 use herald_pages::{
     DEVICE, DONE, Held, Linked, PENDING_PURPOSE, Pending, REDIRECT, SIGNED_IN, Viewed, carried,
-    ended,
+    ended, named,
 };
 use herald_ports::{
     Activity as _, Base, Clock, DynSecrets, Http, LinkKeys as _, OperatorToken, Sealing, Secret,
@@ -346,7 +344,7 @@ async fn signed<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
     token: &OperatorToken,
 ) -> Result<Answered, Box<Answered>> {
     let host = reached.viewer.host();
-    let repositories = administered(serving, (reached, &host), token).await?;
+    let repositories = administered(serving, (sign_in, reached, &host), token).await?;
     let viewed = Viewed {
         source: sign_in.source.as_str().to_owned(),
         host,
@@ -370,16 +368,18 @@ async fn signed<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
     Ok(cookied(replied(status::OK, media::HTML, html), cookie))
 }
 
-/// The repositories on `host` the presses the record keeps name that the
-/// viewer holding `token` administers, each read with it through the
-/// source's API.
+/// The repositories on `host` the record's entries name, as [`named`]
+/// reads them, that the viewer holding `token` administers, each read
+/// with it through the source's API.
 ///
 /// # Errors
 ///
-/// The record or any repository could not be read: nobody is signed in.
+/// The record could not be read, or a repository could not be read for
+/// any reason but the forge finding no such repository for the viewer:
+/// nobody is signed in.
 async fn administered<S: Store, C: Clock, G, V, H: Http, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
-    (reached, host): (&Reached<'_, H>, &str),
+    (sign_in, reached, host): (&StatusSignIn, &Reached<'_, H>, &str),
     token: &OperatorToken,
 ) -> Result<BTreeSet<String>, Box<Answered>> {
     let days = match serving.ports.store.activity() {
@@ -388,29 +388,57 @@ async fn administered<S: Store, C: Clock, G, V, H: Http, P, K>(
         })?,
         None => Vec::new(),
     };
-    let named: BTreeSet<&str> = days
+    let forged = forged(serving, sign_in, host);
+    let repositories: BTreeSet<&str> = days
         .iter()
         .flat_map(|day| &day.entries)
-        .filter_map(|happened| match &happened.did {
-            Happening::Press {
-                pull: Some(pull), ..
-            } if pull.host == host => Some(pull.repository.as_str()),
-            Happening::Press { .. } | Happening::Event { .. } => None,
-        })
+        .filter_map(|happened| named(happened, &forged))
+        .filter(|(on, _)| *on == host)
+        .map(|(_, repository)| repository)
         .collect();
     let api = Budgeted::new(&reached.api, serving.ports.budget, serving.ports.clock);
     let mut administered = BTreeSet::new();
-    for repository in named {
-        let granted = reached
+    for repository in repositories {
+        let administers = reached
             .viewer
-            .granted(&api, token, (repository, Permission::Admin))
+            .administers(&api, token, repository)
             .await
             .map_err(unpolled)?;
-        if granted == Granted::Enough {
+        if administers {
             administered.insert(repository.to_owned());
         }
     }
     Ok(administered)
+}
+
+/// The sources of the config that read the forge on `host` themselves, by
+/// name: each GitHub or GitLab source that `sign_in`'s client would sign a
+/// viewer in through at that forge.
+pub(super) fn forged<S, C, G, V, H, P, K>(
+    serving: &Serving<'_, S, C, G, V, H, P, K>,
+    sign_in: &StatusSignIn,
+    host: &str,
+) -> BTreeSet<String> {
+    let viewing = viewing(sign_in);
+    serving
+        .config
+        .sources
+        .iter()
+        .filter(|(_, source)| {
+            source
+                .viewer(&viewing)
+                .is_ok_and(|viewer| viewer.host() == host)
+        })
+        .map(|(name, _)| name.as_str().to_owned())
+        .collect()
+}
+
+/// The sign-in client `sign_in` names.
+fn viewing(sign_in: &StatusSignIn) -> Viewing<'_> {
+    Viewing {
+        client_id: &sign_in.client_id,
+        web: sign_in.web.as_deref(),
+    }
 }
 
 /// What signs a viewer in through `sign_in`'s source, and the connections
@@ -426,11 +454,7 @@ fn reached<'s, S, C, G, V, H, P, K>(
         .get(&sign_in.source)
         .ok_or(UNSOURCED)
         .map_err(unavailable)?;
-    let viewing = Viewing {
-        client_id: &sign_in.client_id,
-        web: sign_in.web.as_deref(),
-    };
-    let viewer = source.viewer(&viewing).map_err(unavailable)?;
+    let viewer = source.viewer(&viewing(sign_in)).map_err(unavailable)?;
     let signing = viewer.signing().map_err(unavailable)?;
     let web = (pressing.connect)(Base::At(&signing.web)).map_err(unavailable)?;
     let api = (pressing.connect)(Base::At(viewer.api())).map_err(unavailable)?;

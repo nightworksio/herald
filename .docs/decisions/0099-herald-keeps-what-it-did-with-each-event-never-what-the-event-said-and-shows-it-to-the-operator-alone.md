@@ -1,6 +1,6 @@
 # ADR-0099: herald keeps what it did with each event, never what the event said, and shows it to the operator alone
 
-**Status:** Accepted; decision 1's refused inbound requests superseded in part by [ADR-0104](0104-refused-inbound-requests-are-counted-for-each-place-and-reason-apart-from-the-day-s-entries.md), under which they are counted apart from the entries and written at most once each `[store] activity.refusals_every`; decision 6's link key and sign-in amended in place on 2026-12-03
+**Status:** Accepted; decision 1's refused inbound requests superseded in part by [ADR-0104](0104-refused-inbound-requests-are-counted-for-each-place-and-reason-apart-from-the-day-s-entries.md), under which they are counted apart from the entries and written at most once each `[store] activity.refusals_every`; decision 6's link key and sign-in, and decisions 1, 2 and 6 for the repository an event's entry names and a repository the forge finds none of at sign-in, amended in place on 2026-12-03
 **Date:** 2026-11-27
 
 ## Context
@@ -18,15 +18,19 @@ repositories' rows unless their output is said private (ADR-0069).
 1. **An activity record, on by default.** A new `Activity` store port in
    every store that keeps records keeps one record per UTC day: each entry
    holds the time, the run (`announce`, `poll`, `round`, `server`), the
-   source, the event's identity, kind, project and visibility, and per
-   route its id, its outcome (sent, already, held or gathered with when,
+   source, the event's identity, kind, project and visibility, the host
+   and the full path of the repository it is of, or the package's name,
+   where its source says, private repositories' too, and per route its
+   id, its outcome (sent, already, held or gathered with when,
    quiet with until, stopped with the reason, skipped with why, refused
    with the rule that refused it, unrouted) and the steps landed. Chat
    presses (ADR-0098) and refused inbound requests (an unverified
    signature, a replay) are entries too.
 2. **Never what the event said.** No title, body, private repository's
    URL, token or request body: the entry is a closed list of fields, and a
-   test pins its keys.
+   test pins its keys. The repository's host and path are kept as the rest
+   of the day is: sealed where the store has a `key`, and forgotten with
+   the day.
 3. **Bounds.** At most `activity.most` (2000 where absent) entries a day,
    the rest counted; `keep_activity` "14d" where absent, at most 365 days;
    `activity = false` turns it off. The markers store keeps none and says
@@ -74,17 +78,22 @@ repositories' rows unless their output is said private (ADR-0069).
      derived from the link key, for at most 15 minutes, or 10 for the
      redirect, and nothing of it is kept in the store. Once signed in,
      herald reads with the viewer's own token, once, whether they hold
-     `admin` on each repository the record names, then drops the token;
-     any read that fails signs nobody in. The repositories they
+     `admin` on each repository the record names, then drops the token; a
+     repository the forge answers 404 for is one they do not administer,
+     and any other read that fails signs nobody in. The repositories they
      administer are kept in a cookie signed under the link key for
      `sign_in.signed_in_for` ("1h" where absent, from "5m" to "24h");
      both cookies are one `__Host-` cookie, `HttpOnly`, `Secure`,
      `SameSite=Strict` once signed in and `Lax` while pending, as the
      forge's redirect back is a cross-site navigation. A signed-in viewer
-     sees no row that names no repository: an event's entry names a
-     project, so a signed-in viewer is shown the presses on pull requests
-     of repositories they administer. Replacing the key ends every such
-     cookie too.
+     is shown the presses on pull requests of repositories they
+     administer, and the events of such repositories that came through a
+     GitHub or GitLab source of the config at the sign-in's forge, which
+     reads the repository from the forge itself; an app or a peer writes
+     its event's origin itself, so its events are not shown. They see no
+     row that names no repository: no entry kept before entries named
+     their repository, no refused request and no count of entries not
+     kept. Replacing the key ends every such cookie too.
    A JSON reader uses a token hashed in the config as an app token is
    (ADR-0015), scoped to `status:read`.
 7. **This extends** ADR-0013 (refused inbound requests are recorded,
@@ -102,6 +111,9 @@ repositories' rows unless their output is said private (ADR-0069).
 | **Reading `admin` at each view** | It needs a credential reading every repository; read once with the viewer's own token, a short cookie life bounds how stale it gets. |
 | **A pending sign-in kept in the store** | A cookie sealed for its few minutes needs no write and leaves nothing behind. |
 | **Showing rows that name no repository** | No forge permission says who may see them; hidden fails closed. |
+| **Rewriting the entries kept before entries named their repository** | A project's name does not say its repository; they stay hidden from signed-in viewers until they expire. |
+| **Showing an app's or a peer's event by the repository its origin names** | The app or the peer writes that origin itself, so it could name any repository. |
+| **A 404 as a failed read that signs nobody in** | One repository the viewer cannot see, as one in another organization, would keep them from every other; the forge answers 404 to a viewer who may not see a repository. |
 
 ## Consequences
 

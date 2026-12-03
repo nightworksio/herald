@@ -3,8 +3,8 @@
 //! its signature or as a replay; never what an event said (ADR-0099).
 
 use herald_core::{
-    ActivityBounds, ActivityDay, Happened, Happening, Routed, Routing, RunKind, Unadmitted,
-    Visibility,
+    ActivityBounds, ActivityDay, Happened, Happening, OfRepository, Routed, Routing, RunKind,
+    Unadmitted, Visibility,
 };
 use herald_flows::{Announced, Job, Missed, Outcome, Ports, Recorded, announce, prepare};
 use herald_ports::Activity as _;
@@ -75,6 +75,7 @@ fn event_of(source: &str, version: &str, routes: Vec<Routed>) -> Happening {
         kind: "release".to_owned(),
         project: "php-mutation-gate".to_owned(),
         visibility: None,
+        origin: None,
         routes,
     }
 }
@@ -171,6 +172,39 @@ fn a_private_event_is_kept_as_private() {
         "{entries:?}"
     );
     assert!(!entries[0].public());
+    let origin = herald_core::Origin {
+        forge: "github".to_owned(),
+        host: "github.com".to_owned(),
+        owner: "acme".to_owned(),
+        repository: "acme/secret".to_owned(),
+        id: "42".to_owned(),
+        topics: vec!["internal-topic".to_owned()],
+        properties: std::collections::BTreeMap::new(),
+        visibility: Visibility::Private,
+        areas: None,
+        source: None,
+    };
+    pollster::block_on(announce(
+        &config,
+        &connected,
+        &ports,
+        &herald_core::SourceName::new("elsewhere"),
+        &event("v2").from_origin(origin),
+        "r1",
+    ));
+    let entries: Vec<Happened> = days(&store).remove(0).entries;
+    let Happening::Event { origin, .. } = &entries[1].did else {
+        panic!("{entries:?}");
+    };
+    assert_eq!(
+        origin,
+        &Some(OfRepository {
+            host: "github.com".to_owned(),
+            repository: "acme/secret".to_owned(),
+        })
+    );
+    let written = serde_json::to_string(&entries[1]).unwrap();
+    assert!(!written.contains("internal-topic"), "{written}");
 }
 
 #[test]

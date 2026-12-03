@@ -78,8 +78,8 @@ mod wording;
 
 pub use activity::{ACTIVITY_JSON, SIGNED, Signing, public_pem, signature_header, signing};
 pub use activity_record::{
-    ActivityBounds, ActivityDay, Halted, Happened, Happening, OUTCOMES, OnPull, PressAnswer,
-    RefusedRequests, Routed, Routing, RunKind, UNROUTED, Unadmitted,
+    ActivityBounds, ActivityDay, Halted, Happened, Happening, OUTCOMES, OfRepository, OnPull,
+    PressAnswer, RefusedRequests, Routed, Routing, RunKind, UNROUTED, Unadmitted,
 };
 pub use address::{Address, domain, path_of_names, socket_under, under_domain, web_url};
 pub use announce::{

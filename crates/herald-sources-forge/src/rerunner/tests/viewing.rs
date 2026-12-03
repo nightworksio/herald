@@ -160,3 +160,59 @@ fn a_code_is_exchanged_with_the_client_secret_and_the_verifier_for_the_viewer_s_
         assert_ne!(refused(&http), "");
     }
 }
+
+#[test]
+fn a_viewer_administers_a_repository_where_they_hold_admin_and_not_one_the_forge_finds_none_of() {
+    let token = OperatorToken::new("viewer-value");
+    for (forge, api, repository, url) in [
+        (
+            Forge::GitHub,
+            None,
+            "o/r",
+            "https://api.github.com/repos/o/r",
+        ),
+        (
+            Forge::GitLab,
+            Some("https://gitlab.example/api/v4"),
+            "g/p",
+            "https://gitlab.example/api/v4/projects/g%2Fp",
+        ),
+    ] {
+        let admin = match forge {
+            Forge::GitLab => json!({ "permissions": { "project_access": { "access_level": 50 } } }),
+            Forge::GitHub | Forge::Forgejo => json!({ "permissions": { "admin": true } }),
+        };
+        let push = match forge {
+            Forge::GitLab => json!({ "permissions": { "project_access": { "access_level": 30 } } }),
+            Forge::GitHub | Forge::Forgejo => json!({ "permissions": { "push": true } }),
+        };
+        let viewer = viewer(forge, api, None);
+        let http = ScriptedHttp::new(vec![
+            ok(&admin),
+            ok(&push),
+            answer(404, &json!({ "message": "Not Found" })),
+            answer(403, &json!({ "message": "Forbidden" })),
+            answer(500, &json!({})),
+            ok(&json!("not a repository")),
+        ]);
+        let administers = || pollster::block_on(viewer.administers(&http, &token, repository));
+        assert_eq!(administers(), Ok(true));
+        assert_eq!(administers(), Ok(false));
+        assert_eq!(administers(), Ok(false));
+        assert!(administers().is_err());
+        assert!(administers().is_err());
+        assert!(administers().is_err());
+        let requests = http.requests();
+        assert_eq!(requests[0].url.expose(), url);
+        assert!(bearer(&requests[0]).is_some_and(|value| value.ends_with(" viewer-value")));
+    }
+}
+
+#[test]
+fn a_press_still_reads_a_repository_the_forge_finds_none_of_as_a_failed_read() {
+    let token = OperatorToken::new("viewer-value");
+    let http = ScriptedHttp::new(vec![answer(404, &json!({ "message": "Not Found" }))]);
+    let rerunner = github();
+    let granted = rerunner.granted(&http, &token, ("o/r", Permission::Write));
+    assert!(pollster::block_on(granted).is_err());
+}

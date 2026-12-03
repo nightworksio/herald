@@ -18,6 +18,7 @@ fn event(routes: Vec<Routed>, visibility: Option<Visibility>) -> Happened {
             kind: "pull_request".to_owned(),
             project: "o/r".to_owned(),
             visibility,
+            origin: None,
             routes,
         },
     }
@@ -56,6 +57,51 @@ fn press() -> Happened {
 
 fn sent() -> Happened {
     event(vec![routed(Routing::Sent)], Some(Visibility::Public))
+}
+
+fn of_repository(mut happened: Happened) -> Happened {
+    if let Happening::Event { origin, .. } = &mut happened.did {
+        *origin = Some(OfRepository {
+            host: "github.com".to_owned(),
+            repository: "o/r".to_owned(),
+        });
+    }
+    happened
+}
+
+#[test]
+fn an_event_s_entry_names_its_origin_s_host_and_repository_and_one_kept_without_them_still_reads() {
+    let origin = crate::Origin {
+        forge: "github".to_owned(),
+        host: "github.com".to_owned(),
+        owner: "o".to_owned(),
+        repository: "o/r".to_owned(),
+        id: "1296269".to_owned(),
+        topics: vec!["cli".to_owned()],
+        properties: std::collections::BTreeMap::new(),
+        visibility: Visibility::Private,
+        areas: None,
+        source: None,
+    };
+    assert_eq!(
+        OfRepository::of(&origin),
+        OfRepository {
+            host: "github.com".to_owned(),
+            repository: "o/r".to_owned(),
+        }
+    );
+    let named = serde_json::to_value(of_repository(sent())).unwrap();
+    assert_eq!(
+        named["did"]["origin"],
+        json!({ "host": "github.com", "repository": "o/r" })
+    );
+    let earlier = r#"{"at":"2026-11-29T10:00:00Z","run":"poll","did":{"entry":"event","source":"forge","identity":"github:o/r#1","kind":"pull_request","project":"o/r","visibility":"public","routes":[{"route":"chat","outcome":{"outcome":"sent"},"steps":1}]}}"#;
+    let read: Happened = serde_json::from_str(earlier).unwrap();
+    assert_eq!(read, sent());
+    assert_eq!(serde_json::to_string(&read).unwrap(), earlier);
+    let mut unknown = named;
+    unknown["did"]["origin"]["topics"] = json!(["cli"]);
+    assert!(serde_json::from_value::<Happened>(unknown).is_err());
 }
 
 fn written_of(day: &ActivityDay) -> Value {
@@ -99,6 +145,7 @@ fn an_entry_holds_a_closed_list_of_fields_and_never_what_an_event_said() {
             .collect(),
             Some(Visibility::Public),
         ),
+        of_repository(sent()),
         press(),
     ] {
         day.record(entry, ActivityBounds::MOST, None);
@@ -122,6 +169,7 @@ fn an_entry_holds_a_closed_list_of_fields_and_never_what_an_event_said() {
             "kind",
             "project",
             "visibility",
+            "origin",
             "routes",
             "route",
             "outcome",

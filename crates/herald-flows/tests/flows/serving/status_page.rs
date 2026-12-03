@@ -36,6 +36,7 @@ fn served() -> World {
             kind: "release".to_owned(),
             project: "cli/cli".to_owned(),
             visibility: Some(Visibility::Public),
+            origin: None,
             routes: vec![Routed {
                 route: "followed".to_owned(),
                 outcome: Routing::Sent,

@@ -4,7 +4,9 @@
 //! signed under the link key, and every way a sign-in is refused (ADR-0099
 //! decision 6).
 
-use herald_core::{ActivityDay, Happened, Happening, OnPull, PressAnswer, RunKind, Verb};
+use herald_core::{
+    ActivityDay, Happened, Happening, OfRepository, OnPull, PressAnswer, RunKind, Verb,
+};
 use herald_pages::{COOKIE, Held, PENDING_PURPOSE, Pending, SIGN_IN_HEADERS};
 use herald_ports::{Activity as _, Sealing, Secret};
 use jiff::SignedDuration;
@@ -43,23 +45,36 @@ fn pressed(repository: &str, host: &str) -> Happened {
     }
 }
 
-fn signing_in(flows: &str, script: Script) -> World {
-    let event = Happened {
+/// An entry of the event `number` from `source`, naming the repository
+/// `origin` on github.com where it names one.
+fn announced(source: &str, number: u32, origin: Option<&str>) -> Happened {
+    Happened {
         did: Happening::Event {
-            source: "gate".to_owned(),
-            identity: "github:cli/cli#9".to_owned(),
+            source: source.to_owned(),
+            identity: format!("github:cli/cli#{number}"),
             kind: "release".to_owned(),
             project: "cli/cli".to_owned(),
             visibility: None,
+            origin: origin.map(|repository| OfRepository {
+                host: "github.com".to_owned(),
+                repository: repository.to_owned(),
+            }),
             routes: Vec::new(),
         },
         ..pressed("cli/cli", "github.com")
-    };
+    }
+}
+
+fn signing_in(flows: &str, script: Script) -> World {
     let entries = vec![
         pressed("cli/cli", "github.com"),
         pressed("cli/other", "github.com"),
         pressed("gl/only", "gitlab.com"),
-        event,
+        announced("gate", 9, None),
+        announced("quiet", 10, Some("cli/cli")),
+        announced("ci", 11, Some("cli/cli")),
+        announced("ci", 12, Some("cli/app")),
+        announced("gate", 13, Some("cli/other")),
     ];
     keeping(flows, script, entries)
 }
@@ -154,7 +169,8 @@ fn page(world: &World, cookie: &str) -> Answered {
 }
 
 #[test]
-fn a_viewer_signs_in_by_the_device_flow_and_sees_the_presses_on_repositories_they_administer() {
+fn a_viewer_signs_in_by_the_device_flow_and_sees_the_presses_and_events_of_repositories_they_administer()
+ {
     let script = Script::answering(&[
         ("/login/device/code", 200, DEVICE_CODE),
         (
@@ -224,7 +240,13 @@ fn a_viewer_signs_in_by_the_device_flow_and_sees_the_presses_on_repositories_the
         !showing.contains("cli/other") && !showing.contains("gitlab.com"),
         "{showing}"
     );
-    assert!(!showing.contains("github:cli/cli#9"), "{showing}");
+    assert!(showing.contains("github:cli/cli#10"), "{showing}");
+    for unshown in ["#9", "#11", "#12", "#13"] {
+        assert!(
+            !showing.contains(&format!("github:cli/cli{unshown}")),
+            "{unshown}: {showing}"
+        );
+    }
     world.at(at() + SignedDuration::from_hours(1));
     assert!(body(&page(&world, &viewed)).contains("Sign in with a code"));
 }
@@ -444,26 +466,60 @@ fn a_redirect_back_with_no_pending_sign_in_another_state_or_no_code_signs_nobody
 }
 
 #[test]
-fn any_repository_that_cannot_be_read_signs_nobody_in() {
+fn a_repository_the_forge_finds_none_of_for_the_viewer_is_one_they_do_not_administer() {
     let script = Script::answering(&[
         ("/login/oauth/access_token", 200, TOKEN),
         ("/repos/cli/cli", 200, ADMIN),
         ("/repos/cli/other", 404, r#"{"message":"Not Found"}"#),
     ]);
     let world = signing_in(BOTH, script);
+    let back = redirected_back(&world);
+    assert_eq!(back.reply.status, 200, "{back:?}");
+    let showing = body(&page(&world, &cookie(&back)));
+    assert!(showing.contains("of github.com/cli/cli#7"), "{showing}");
+    assert!(showing.contains("github:cli/cli#10"), "{showing}");
+    assert!(!showing.contains("cli/other"), "{showing}");
+    assert!(!showing.contains("github:cli/cli#13"), "{showing}");
+}
+
+#[test]
+fn any_other_failed_read_of_a_repository_signs_nobody_in() {
+    for (status, answered) in [
+        (
+            403,
+            r#"{"message":"Resource protected by organization SAML enforcement"}"#,
+        ),
+        (401, r#"{"message":"Bad credentials"}"#),
+        (500, ""),
+        (502, ""),
+        (200, "not json"),
+    ] {
+        let script = Script::answering(&[
+            ("/login/oauth/access_token", 200, TOKEN),
+            ("/repos/cli/cli", 200, ADMIN),
+            ("/repos/cli/other", status, answered),
+        ]);
+        let world = signing_in(BOTH, script);
+        let back = redirected_back(&world);
+        assert_eq!(back.reply.status, 403, "{status}: {back:?}");
+        assert!(header(&back, "set-cookie").is_none(), "{status}");
+    }
+}
+
+/// The viewer sent to the forge's authorize page and sent back with a code
+/// and the state the pending sign-in holds.
+fn redirected_back(world: &World) -> Answered {
     let sent = world.answer(&get("/herald/status/redirect"));
     let query = format!(
         "code=c&state={}",
         between(header(&sent, "location").unwrap(), "&state=", "&")
     );
     let pending = cookie(&sent);
-    let back = world.answer(&Inbound {
+    world.answer(&Inbound {
         query: Some(&query),
         headers: &[HOST, ("Cookie", &pending)],
         ..get("/herald/status/signed-in")
-    });
-    assert_eq!(back.reply.status, 403, "{back:?}");
-    assert!(header(&back, "set-cookie").is_none());
+    })
 }
 
 #[test]
@@ -497,17 +553,7 @@ fn a_viewer_administering_more_repositories_than_a_cookie_holds_is_not_signed_in
         .map(|repository| pressed(repository, "github.com"))
         .collect();
     let world = keeping(BOTH, Script::keyed(keyed), entries);
-    let sent = world.answer(&get("/herald/status/redirect"));
-    let query = format!(
-        "code=c&state={}",
-        between(header(&sent, "location").unwrap(), "&state=", "&")
-    );
-    let pending = cookie(&sent);
-    let back = world.answer(&Inbound {
-        query: Some(&query),
-        headers: &[HOST, ("Cookie", &pending)],
-        ..get("/herald/status/signed-in")
-    });
+    let back = redirected_back(&world);
     assert_eq!(
         why(&back),
         (
@@ -566,17 +612,7 @@ fn a_viewer_signed_in_through_another_source_or_for_longer_than_the_config_allow
         ("/repos/cli/other", 200, PUSH),
     ]);
     let mut world = signing_in(BOTH, script);
-    let sent = world.answer(&get("/herald/status/redirect"));
-    let query = format!(
-        "code=c&state={}",
-        between(header(&sent, "location").unwrap(), "&state=", "&")
-    );
-    let pending = cookie(&sent);
-    let back = world.answer(&Inbound {
-        query: Some(&query),
-        headers: &[HOST, ("Cookie", &pending)],
-        ..get("/herald/status/signed-in")
-    });
+    let back = redirected_back(&world);
     let viewed = cookie(&back);
     let offering = "Sign in with a code";
     let herald_config::StatusAccess::SignIn(sign_in) = &mut world.config.status.access else {

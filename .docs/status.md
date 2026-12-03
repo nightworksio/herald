@@ -19,7 +19,7 @@ holds any other:
 | Entry | Fields |
 |-------|--------|
 | every entry | `at`, the time; `run`: `announce`, `poll`, `round` (a scheduled round a server or host runs) or `server` |
-| an event | `source`, `identity`, `kind`, `project`, `visibility` where the source says, and for each route its `route`, `outcome` and `steps`, how many steps that run landed |
+| an event | `source`, `identity`, `kind`, `project`, `visibility` where the source says, `origin` (`host`, `repository`: the forge's or registry's host and the repository's full path or the package's name) where the source says, and for each route its `route`, `outcome` and `steps`, how many steps that run landed |
 | a press | `destination`, `workspace`, `chat` (the presser's id), `verb`, `login` (the presser's login the operator names), `pull` (`host`, `repository`, `number`, `head`) and `answer` |
 
 The day's `refused` list holds, for each place and reason, `to`, the
@@ -43,17 +43,20 @@ no route took holds no route. A press's answer is `given`, `unknown`,
 
 No entry holds an event's title, body or links, what a destination
 answered, a token or a request's body. A skipped route's `why` is cut to
-256 bytes.
+256 bytes. An event's `origin` and a press's `pull` name private
+repositories too; they are kept as the rest of the day is, sealed where
+the store has a `key` and forgotten with the day. An entry kept before
+entries named their repository has no `origin`, and still reads.
 
 ## Its bounds
 
 - `[store] activity = { most = N }` keeps at most N entries a day (2000
   where absent, from 1 to 10000), and the rest are counted. A day also
   keeps no more than one record of the store holds: an entry of an event
-  one route took takes about 320 bytes in a sealed record, so a
-  `repo-variables` record holds about 150, `deno-kv` about 200,
-  `dynamodb` about 1250, a branch about 3100 and `d1` or a Durable Object
-  about 6250; `herald doctor` says where a store's records hold fewer than
+  one route took takes about 390 bytes in a sealed record, so a
+  `repo-variables` record holds about 120, `deno-kv` about 170,
+  `dynamodb` about 1000, a branch about 2550 and `d1` or a Durable Object
+  about 5100; `herald doctor` says where a store's records hold fewer than
   `most`.
 - `[store] keep_activity` keeps each day for this long, "14d" where
   absent and at most "365d"; housekeeping forgets older days.
@@ -164,22 +167,28 @@ Every host answering herald's requests serves the record as a page where
   forge's code lasts and at most 15 minutes, or 10 minutes for the
   redirect; nothing of it is kept in the store. Once signed in, herald
   reads with the viewer's own token, once, whether they hold `admin` on
-  each repository the record's presses name on the source's forge, then
-  drops the token; a read that fails signs nobody in. The repositories
-  they administer are kept in a cookie signed with HMAC-SHA256 under the
+  each repository on the source's forge that the record's presses, and
+  the events of its GitHub and GitLab sources there, name, then drops the
+  token. A repository the forge answers 404 for is one they do not
+  administer; any other read that fails, a 403 among them, signs nobody
+  in. The repositories they administer are kept in a cookie signed with
+  HMAC-SHA256 under the
   link key for `signed_in_for` ("1h" where absent, from "5m" to "24h");
   `herald status --new-key` ends it too. herald makes the link key the
   first time a viewer signs in where the store keeps none. The cookie is
   `__Host-herald-status`, `HttpOnly`, `Secure`, `Path=/`,
   `SameSite=Strict` once signed in and `SameSite=Lax` while pending, as
   the forge's redirect back is a cross-site navigation. A signed-in viewer
-  sees no row that names no repository: an event's entry names a project,
-  not a repository, so the page shows them the presses on pull requests
-  of repositories they administer, and no refused request or count of
-  entries not kept. Every reply at the page's paths carries `form-action
-  'self'` in place of `'none'`. The host's secrets are read for the
-  sign-in as for a press; a store that keeps no records holds no key, and
-  `herald doctor` names that gap under `status.access`.
+  is shown the presses on pull requests of repositories they administer,
+  and the events of such repositories that came through a GitHub or
+  GitLab source of the config at the sign-in's forge; an app's or a
+  peer's event names the origin it wrote itself, so it is not shown.
+  They see no row that names no repository: no entry with no `origin`,
+  no refused request and no count of entries not kept. Every reply at
+  the page's paths carries `form-action 'self'` in place of `'none'`.
+  The host's secrets are read for the sign-in as for a press; a store
+  that keeps no records holds no key, and `herald doctor` names that gap
+  under `status.access`.
 - The JSON is read with a token scoped to `status:read`: `herald token
   status` prints one with the line `[status] tokens` keeps, its SHA-256
   alone, and the reader sends it as `Authorization: Bearer <token>`. A

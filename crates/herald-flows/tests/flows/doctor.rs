@@ -642,11 +642,11 @@ fn an_activity_record_a_store_s_records_hold_less_of_is_noted() {
     assert_eq!(
         active("deno-kv", None),
         [
-            "[store] activity keeps up to 2000 entries a day, and the deno-kv store keeps at most 65536 bytes in a record, room for about 204 entries; each entry past what a day's record holds is counted, not kept."
+            "[store] activity keeps up to 2000 entries a day, and the deno-kv store keeps at most 65536 bytes in a record, room for about 168 entries; each entry past what a day's record holds is counted, not kept."
         ]
     );
-    assert_eq!(active("deno-kv", Some(204)), Vec::<String>::new());
-    assert_eq!(active("deno-kv", Some(205)).len(), 1);
+    assert_eq!(active("deno-kv", Some(168)), Vec::<String>::new());
+    assert_eq!(active("deno-kv", Some(169)).len(), 1);
     assert_eq!(active("git-branch", None), Vec::<String>::new());
     assert_eq!(active("sqlite", Some(10_000)), Vec::<String>::new());
     let mut off = on("deno-kv", "");

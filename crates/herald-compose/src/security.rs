@@ -175,6 +175,9 @@ fn kept(record: &Record) -> String {
             record.unencrypted
         );
     }
+    if !record.noted.is_empty() {
+        let _ = writeln!(section, "{}.", record.noted);
+    }
     section
 }
 
