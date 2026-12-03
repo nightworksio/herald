@@ -122,11 +122,21 @@ pub(crate) fn gone() -> Answered {
     text_reply(status::GONE, "the actor is gone")
 }
 
-pub(crate) fn unmethodical() -> Answered {
-    text_reply(
+/// The header naming the methods a path takes.
+const ALLOW: &str = "allow";
+
+/// The refusal of a method a path does not take, naming the methods it
+/// takes, `allowed`.
+pub(crate) fn unmethodical(allowed: &str) -> Answered {
+    let mut answered = text_reply(
         status::METHOD_NOT_ALLOWED,
         "herald does not answer this method here",
-    )
+    );
+    answered
+        .reply
+        .headers
+        .push((ALLOW.to_owned(), allowed.to_owned()));
+    answered
 }
 
 /// The reply to a request sent to `to` that `rejected` keeps from its

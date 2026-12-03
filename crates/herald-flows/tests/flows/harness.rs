@@ -6,7 +6,8 @@ use herald_core::{
     SourceName, State, Step, Subscription,
 };
 use herald_flows::{
-    Announced, Connected, Housekept, Keys, Outcome, Ports, Stop, announce, housekeep, prepare,
+    Announced, Answered, Connected, Housekept, Keys, Outcome, Ports, Stop, announce, housekeep,
+    prepare,
 };
 use herald_ports::{
     Announcements, Cursors, Deliveries, Held, Http, Inboxes, Keeper, Ledger, Notes, Pins,
@@ -24,6 +25,21 @@ mod refusing;
 mod script;
 
 pub(crate) use script::{Script, UNCONNECTED};
+
+/// The methods a 405 `answered` names in its `Allow` header, where it is
+/// one.
+pub(crate) fn allowed(answered: &Answered) -> Option<&str> {
+    (answered.reply.status == 405)
+        .then(|| {
+            answered
+                .reply
+                .headers
+                .iter()
+                .find(|(name, _)| name == "allow")
+        })
+        .flatten()
+        .map(|(_, value)| value.as_str())
+}
 
 pub(crate) const NOON: Timestamp = Timestamp::constant(1_793_448_000, 0);
 

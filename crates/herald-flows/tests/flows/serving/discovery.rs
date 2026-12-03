@@ -162,7 +162,11 @@ fn another_host_or_a_config_without_a_domain_has_no_instance() {
             method: "POST",
             ..get(path)
         };
-        assert_eq!(world.answer(&posted).reply.status, 405, "{path}");
+        assert_eq!(
+            crate::harness::allowed(&world.answer(&posted)),
+            Some("GET"),
+            "{path}"
+        );
     }
 }
 

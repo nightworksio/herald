@@ -1,9 +1,10 @@
 //! The one-time page a person hands herald their GitLab Approve token on:
 //! reached only by the address their Review press showed them, served with
 //! no script and nothing cached, framed or referred, and spent by its first
-//! post naming a token, before the token is stored (ADR-0110).
+//! post naming no origin but herald's, before the token it carries is read
+//! (ADR-0110).
 
-use herald_core::{Offer, OfferId, digest, media, same, status};
+use herald_core::{Offer, OfferId, allowed, digest, media, same, status};
 use herald_ports::{Actions, Clock, Http, Keyring, Signer, Store, Verifier, Version, Written};
 
 use super::replies::{Answered, missing, refusal, replied, unmethodical};
@@ -63,10 +64,11 @@ fn page(status: u16, html: impl Into<Vec<u8>>) -> Answered {
 
 /// `answered` carrying the headers every reply of the page carries.
 fn guarded(mut answered: Answered) -> Answered {
-    answered.reply.headers = GUARDED
-        .iter()
-        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-        .collect();
+    answered.reply.headers.extend(
+        GUARDED
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
+    );
     answered
 }
 
@@ -181,7 +183,7 @@ where
             page(status::OK, form)
         }
         "POST" => posted(serving, waiting, inbound).await,
-        _ => unmethodical(),
+        _ => unmethodical(allowed::GET_POST),
     }
 }
 
@@ -212,11 +214,6 @@ where
             "a hand-over was posted from another origin than herald's",
         );
     }
-    let given = herald_core::handed_token(inbound.body).unwrap_or_default();
-    let token = match shaped(&given) {
-        Ok(token) => token,
-        Err(why) => return unkept(status::BAD_REQUEST, &why),
-    };
     let (Some(actions), Some(pressing)) = (serving.ports.store.actions(), serving.pressing) else {
         return missing(NO_PAGE);
     };
@@ -232,6 +229,11 @@ where
             );
         }
     }
+    let given = herald_core::handed_token(inbound.body).unwrap_or_default();
+    let token = match shaped(&given) {
+        Ok(token) => token,
+        Err(why) => return unkept(status::BAD_REQUEST, &why),
+    };
     let person = serving
         .config
         .people

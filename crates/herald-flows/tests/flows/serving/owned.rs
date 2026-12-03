@@ -538,7 +538,7 @@ fn an_app_s_delivery_is_left_to_each_source_reading_as_the_app_that_takes_it() {
         404
     );
     let answer = world.answer(&get("/hooks/app/herald"));
-    assert_eq!(said(&answer).0, 405);
+    assert_eq!(crate::harness::allowed(&answer), Some("POST"));
     let unsigned = world.answer(&hooked(
         "/hooks/app/herald",
         &[("X-GitHub-Event", "release")],

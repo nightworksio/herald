@@ -4,7 +4,8 @@
 //! credential the post reads comes from the environment where its variable
 //! is set, else from the terminal without showing it as it is typed; it is
 //! held in memory for that one post, known to the scrubber of everything
-//! the post prints, and never written or printed.
+//! the post prints, and never written or printed. With `--yes`, or with no
+//! terminal, nothing is posted.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -58,9 +59,18 @@ pub(crate) async fn tried(
         &trial_previewed(config, first, (&run, SystemClock.now())),
         asking.out,
     );
+    let unposted = format!("Nothing was posted; {later}.");
+    let Some(unechoed) = trying.unechoed.filter(|_| !asking.yes) else {
+        asking.say(&if asking.yes {
+            unposted
+        } else {
+            format!("No terminal is there to ask on, so nothing was posted; {later}.")
+        });
+        return DONE;
+    };
     let asked = format!("Post it to {}?", first.route.destination.as_str());
-    if asking.yes || !asking.confirmed(&asked).await {
-        asking.say(&format!("Nothing was posted; {later}."));
+    if !asking.confirmed(&asked).await {
+        asking.say(&unposted);
         return DONE;
     }
     let mut vars = trying.vars.clone();
@@ -68,12 +78,6 @@ pub(crate) async fn tried(
         if crate::var(&vars, name).is_some() {
             continue;
         }
-        let Some(unechoed) = trying.unechoed else {
-            asking.say(&format!(
-                "{name} is not set, and no terminal is there to type it on unseen, so nothing was posted; {later}."
-            ));
-            return DONE;
-        };
         let _ = write!(asking.out, "{name}, not shown as it is typed: ");
         let _ = asking.out.flush();
         match unechoed() {

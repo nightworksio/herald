@@ -1,8 +1,8 @@
-use herald_core::status;
 use herald_core::{
     AnswerButton, Answering, DestinationName, KeyForm, Markup, Pressed, Profile, Room, Scheme,
     SecretRef, Signed, Symbols, Text, WaitOptions,
 };
+use herald_core::{allowed, status};
 use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Host, Interacted,
     Interacts, Permit, Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session,
@@ -342,16 +342,11 @@ impl Interacts for Interacting {
             }
             ("GET", ["_matrix", "app", "v1", "rooms", _]) => Read::Said(unknown()),
             ("POST", ["_matrix", "app", "v1", "ping"]) => Read::Said(Said::ok(EMPTY)),
-            (
-                _,
-                [
-                    "_matrix",
-                    "app",
-                    "v1",
-                    "transactions" | "users" | "rooms" | "ping",
-                    ..,
-                ],
-            ) => Read::Unmethodical,
+            (_, ["_matrix", "app", "v1", "transactions", ..]) => Read::Unmethodical(allowed::PUT),
+            (_, ["_matrix", "app", "v1", "users" | "rooms", ..]) => {
+                Read::Unmethodical(allowed::GET)
+            }
+            (_, ["_matrix", "app", "v1", "ping", ..]) => Read::Unmethodical(allowed::POST),
             _ => Read::Missing("such path"),
         }
     }

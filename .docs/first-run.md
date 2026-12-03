@@ -58,10 +58,11 @@ every record a real announcement reads.
   secret's variable is set. Otherwise, on a terminal, it is asked for, and
   what is typed is not shown. It is held in memory for that one post and
   never written or printed; everything the post prints is scrubbed of it.
-- With `--yes`, where the operator declines, where no terminal is there to
-  type a credential on, or where nothing is typed, nothing is posted, and
-  it prints the `herald doctor --online --post` command that posts it
-  once the environment sets the secret.
+- With `--yes`, or with no terminal, it asks nothing and posts nothing,
+  even where the environment sets every credential. Where the operator
+  declines, or where nothing is typed, nothing is posted. Each time, it
+  prints the `herald doctor --online --post` command that posts it once
+  the environment sets the secret.
 - Where the chat refuses the message or cannot be reached, it says what
   the chat answered, scrubbed of the credential, and the secret to check
   and the command to run again; the files stay written, and it exits with
