@@ -230,7 +230,7 @@ pub(crate) const HOSTS: &[Host] = &[
         when: When::Set("webhook"),
     },
     Host {
-        origin: "wss://gateway.discord.gg, and a resume URL under discord.gg or `interactions.domains`",
+        origin: "`wss://gateway.discord.gg`, and a resume URL under `discord.gg` or `interactions.domains`",
         when: When::Is("interactions.via", "gateway"),
     },
 ];

@@ -7,7 +7,7 @@ use herald_core::{
 use herald_kinds::{
     Audience, Call, Checking, Destination, DestinationConfig, DestinationKind, Fault, Host,
     IdTokens, Peered, Permit, Placed, Placement, Placing, Proving, Pushed, Pushing, Reach, Reached,
-    Signing, UNADVISED, UnreadPosts, When,
+    SECRET_URL, Signing, UNADVISED, UnreadPosts, When,
 };
 use herald_peers::discovery::inbox_of;
 use herald_peers::feed;
@@ -69,7 +69,7 @@ impl DestinationKind for PushKind {
             when: ACTIONS_ID_TOKEN,
             calls: &[Call {
                 method: Method::Get,
-                path: "/*",
+                path: SECRET_URL,
             }],
         },
     ];

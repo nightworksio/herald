@@ -30,7 +30,7 @@ It calls:
 
 - `{api=https://discord.com/api/v10}`, (`token` set or `interactions` set)
 - `the webhook's URL`, `webhook` set
-- wss://gateway.discord.gg, and a resume URL under discord.gg or `interactions.domains`, `interactions.via = "gateway"`
+- `wss://gateway.discord.gg`, and a resume URL under `discord.gg` or `interactions.domains`, `interactions.via = "gateway"`
 
 Its requests carry:
 
@@ -155,8 +155,8 @@ Its requests carry:
 
 It calls:
 
-- {endpoint=https://email.{region}.amazonaws.com}, `email-fips` where `fips`, the dual-stack name where `dual_stack`, `transport = "ses"`
-- {endpoint=https://api.mailgun.net}, `https://api.eu.mailgun.net` or `https://api.au.mailgun.net` by `region`, `transport = "mailgun"`
+- `{endpoint=https://email.{region}.amazonaws.com}`, `email-fips` where `fips`, the dual-stack name where `dual_stack`, `transport = "ses"`
+- `{endpoint=https://api.mailgun.net}`, `https://api.eu.mailgun.net` or `https://api.au.mailgun.net` by `region`, `transport = "mailgun"`
 - `https://oauth2.googleapis.com`, (`transport = "gmail"` or `transport = "smtp"` and `oauth = "google"`)
 - `https://gmail.googleapis.com`, `transport = "gmail"`
 - `the cloud's sign-in service: https://login.microsoftonline.com, https://login.microsoftonline.us in GCC High and DoD, https://login.chinacloudapi.cn in China`, (`transport = "graph"` or `transport = "smtp"` and `oauth = "microsoft"`)
@@ -191,11 +191,7 @@ Its requests carry:
 
 It uses no permission at a platform.
 
-It calls:
-
-
-Its requests carry:
-
+It calls no host.
 
 ### `herald-push`
 

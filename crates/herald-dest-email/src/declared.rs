@@ -177,11 +177,11 @@ pub(crate) const PERMITS: &[Permit] = &[
 /// The hosts an email destination calls.
 pub(crate) const HOSTS: &[Host] = &[
     Host {
-        origin: "{endpoint=https://email.{region}.amazonaws.com}, `email-fips` where `fips`, the dual-stack name where `dual_stack`",
+        origin: "`{endpoint=https://email.{region}.amazonaws.com}`, `email-fips` where `fips`, the dual-stack name where `dual_stack`",
         when: SES,
     },
     Host {
-        origin: "{endpoint=https://api.mailgun.net}, `https://api.eu.mailgun.net` or `https://api.au.mailgun.net` by `region`",
+        origin: "`{endpoint=https://api.mailgun.net}`, `https://api.eu.mailgun.net` or `https://api.au.mailgun.net` by `region`",
         when: MAILGUN,
     },
     Host {

@@ -88,7 +88,11 @@ fn kind(declared: &Declared) -> String {
             section.push_str(&row(permit));
         }
     }
-    section.push_str("\nIt calls:\n\n");
+    if declared.hosts.is_empty() {
+        section.push_str("\nIt calls no host.\n");
+    } else {
+        section.push_str("\nIt calls:\n\n");
+    }
     for host in declared.hosts {
         let origin = if host.origin.contains('`') {
             host.origin.to_owned()
@@ -97,7 +101,9 @@ fn kind(declared: &Declared) -> String {
         };
         let _ = writeln!(section, "- {origin}, {}", host.when);
     }
-    section.push_str("\nIts requests carry:\n\n");
+    if !declared.carries.is_empty() {
+        section.push_str("\nIts requests carry:\n\n");
+    }
     for carried in declared.carries {
         let _ = writeln!(section, "- {carried}");
     }
