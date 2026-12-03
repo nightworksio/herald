@@ -298,6 +298,8 @@ fn every_reply_is_uncached_unframed_unreferred_and_reaches_nothing_but_herald() 
             "/herald/status.css"
         )
     );
+    assert_eq!(STYLESHEET, format!("/herald/{LINKED}"));
+    assert!(PAGE.starts_with("/herald/") && !PAGE["/herald/".len()..].contains('/'));
 }
 
 #[test]

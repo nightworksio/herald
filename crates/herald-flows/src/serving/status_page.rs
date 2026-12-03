@@ -6,7 +6,7 @@
 
 use herald_config::StatusAccess;
 use herald_core::{allowed, digest, media, same, status};
-use herald_pages::{CSS, HEADERS, JSON, PAGE, Page, STYLE, STYLESHEET, proxied};
+use herald_pages::{CSS, HEADERS, JSON, LINKED, PAGE, Page, STYLE, STYLESHEET, proxied};
 use herald_ports::{Activity as _, Clock, Store};
 
 use super::replies::{Answered, headed, refusal, replied, unmethodical};
@@ -15,9 +15,6 @@ use super::{Inbound, Serving};
 /// What a page or its JSON is refused with where the page is served with an
 /// access herald does not serve.
 const UNSERVED: &str = "herald serves the status page with access = \"proxy\" alone";
-
-/// What the page's stylesheet is linked as, beside the page.
-const LINKED: &str = "status.css";
 
 /// The reply to `inbound` at `path`, where it is one of the page's and the
 /// config serves the page.
@@ -31,41 +28,40 @@ pub(super) async fn served<S: Store, C: Clock, G, V, H, P, K>(
     }
     let answered = match (inbound.method, path) {
         ("GET", STYLESHEET) => replied(status::OK, CSS, STYLE),
-        ("GET", JSON) => match presented(serving, inbound) {
-            Ok(()) => read(serving, (media::JSON, Page::json)).await,
-            Err(refused) => refused,
-        },
+        ("GET", JSON) if presented(serving, inbound) => {
+            read(serving, (media::JSON, Page::json)).await
+        }
+        ("GET", JSON) => unpresented(),
         ("GET", _) => match viewed(serving, inbound) {
             Ok(()) => read(serving, (media::HTML, |page: &Page| page.html(LINKED))).await,
-            Err(refused) => refused,
+            Err(why) => refusal(status::FORBIDDEN, why),
         },
         _ => unmethodical(allowed::GET),
     };
     Some(headed(answered, &HEADERS))
 }
 
-/// Whether `inbound` presents a token the config scopes to `status:read`.
+/// Whether `inbound` presents a token the config scopes to `status:read`,
+/// each token held compared whatever the others are.
 fn presented<S, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
-) -> Result<(), Answered> {
+) -> bool {
     let token = inbound
         .header("authorization")
         .and_then(herald_core::bearer);
-    let known = token.is_some_and(|token| {
+    token.is_some_and(|token| {
         let sought = digest(token);
-        serving
-            .config
-            .status
-            .tokens
+        let tokens = &serving.config.status.tokens;
+        let known = tokens
             .iter()
-            .fold(false, |known, held| {
-                same(held.as_bytes(), sought.as_bytes()) || known
-            })
-    });
-    if known {
-        return Ok(());
-    }
+            .filter(|held| same(held.as_bytes(), sought.as_bytes()));
+        known.count() > 0
+    })
+}
+
+/// The refusal of the JSON asked for with no token scoped to `status:read`.
+fn unpresented() -> Answered {
     let mut refused = refusal(
         status::UNAUTHORIZED,
         "the status page's JSON was asked for with no token scoped to status:read",
@@ -74,20 +70,21 @@ fn presented<S, C, G, V, H, P, K>(
         .reply
         .headers
         .push(("www-authenticate".to_owned(), "Bearer".to_owned()));
-    Err(refused)
+    refused
 }
 
-/// Whether `inbound` comes from a viewer the page's access names.
+/// Whether `inbound` comes from a viewer the page's access names, or why
+/// not.
 fn viewed<S, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
-) -> Result<(), Answered> {
+) -> Result<(), &'static str> {
     let StatusAccess::Proxy(proxy) = &serving.config.status.access else {
-        return Err(refusal(status::FORBIDDEN, UNSERVED));
+        return Err(UNSERVED);
     };
     proxied(inbound.peer, &proxy.from, inbound.header(&proxy.header))
         .map(drop)
-        .map_err(|unproxied| refusal(status::FORBIDDEN, unproxied.why()))
+        .map_err(herald_pages::Unproxied::why)
 }
 
 /// The page of the activity record the store keeps, as `shown` writes it,

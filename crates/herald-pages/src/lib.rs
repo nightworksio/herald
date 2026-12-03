@@ -24,6 +24,9 @@ pub const JSON: &str = "/herald/status.json";
 /// Where the page's stylesheet is served, under the server's base.
 pub const STYLESHEET: &str = "/herald/status.css";
 
+/// The page's stylesheet as the page links it, beside the page.
+pub const LINKED: &str = "status.css";
+
 /// The version of the JSON's shape.
 pub const VERSION: u32 = 1;
 
