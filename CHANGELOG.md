@@ -4,6 +4,8 @@ Every release of nightworksio/herald. The layout is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0] - 2026-12-04
+
 ## [0.1.0-rc.1] - 2026-12-04
 
 The first release candidate of herald: it announces what happens on a forge,
