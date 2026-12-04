@@ -104,12 +104,8 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          if [ -f CHANGELOG.md ]; then
-            git-cliff --config cliff.toml --unreleased --tag "v${VERSION}" --strip all \
-              | python3 .github/scripts/release.py prepend
-          else
-            git-cliff --config cliff.toml --unreleased --tag "v${VERSION}" --output CHANGELOG.md
-          fi
+          git-cliff --config cliff.toml --unreleased --tag "v${VERSION}" --strip all \
+            | python3 .github/scripts/release.py prepend
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app
         if: steps.app-key.outputs.set == 'true'
