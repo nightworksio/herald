@@ -55,7 +55,7 @@ impl Layer {
             }
             "herald-server" => Some(Self::Serving),
             "herald" | "herald-fastly" | "herald-wasi" | "herald-wasm" => Some(Self::Drivers),
-            "herald-arch" => Some(Self::Tooling),
+            "herald-arch" | "herald-live" => Some(Self::Tooling),
             _ if name.starts_with("herald-sources-") => Some(Self::Sources),
             _ if name.starts_with("herald-dest-") => Some(Self::Destinations),
             _ if name.starts_with("herald-store-") => Some(Self::Stores),
@@ -169,6 +169,7 @@ mod tests {
             ("herald-wasm", Layer::Drivers),
             ("herald-server", Layer::Serving),
             ("herald-arch", Layer::Tooling),
+            ("herald-live", Layer::Tooling),
         ];
         for (name, layer) in cases {
             assert_eq!(Layer::of(name), Some(layer), "{name}");

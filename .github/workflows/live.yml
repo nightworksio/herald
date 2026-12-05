@@ -1,0 +1,303 @@
+# The live checks (ADR-0120): a released herald run against the real
+# services, each outcome read back through the service's own API, in the
+# `live` environment, which holds their credentials; every job that reads
+# them runs from main alone. A check whose credentials the environment does
+# not hold is skipped, and the step's summary names what it misses. The
+# Action is run as that release ships it, downloading and verifying its
+# binary on Linux, macOS and Windows, x64 and arm64.
+name: live
+
+on:
+  workflow_dispatch:
+    inputs:
+      services:
+        description: "Only the checks whose names hold this, such as discord or resend::, or action for the Action alone; every check where empty"
+        type: string
+        default: ""
+      release:
+        description: "The release to check, by its tag, such as v0.1.1-rc.1; the newest release where empty"
+        type: string
+        default: ""
+  schedule:
+    - cron: "41 5 * * 1"
+
+permissions: {}
+
+# The checks post in shared places under names of their own, and one run at
+# a time keeps what each reads back its own.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - id: tag
+        env:
+          ASKED: ${{ inputs.release }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="${ASKED:-$(gh release view --repo "$REPOSITORY" --json tagName --jq .tagName)}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::The release to check is named by its tag, such as v0.1.0, not ${tag}"
+            exit 1
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "The live checks check herald ${tag}."
+
+  checks:
+    needs: release
+    if: github.ref == 'refs/heads/main' && inputs.services != 'action'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: live
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the release's deploy tree
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.release.outputs.tag }}
+          path: release
+          persist-credentials: false
+      - name: Check the tree checked out is the release tag's commit
+        shell: bash
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tagged=$(gh api "repos/${REPOSITORY}/commits/refs/tags/${TAG}" --jq .sha)
+          checked=$(git -C release rev-parse HEAD)
+          if [[ "$checked" != "$tagged" ]]; then
+            echo "::error::release/ holds ${checked}, not ${TAG}'s commit ${tagged}"
+            exit 1
+          fi
+      # The binaries, the wasm module and the Spin component the release
+      # ships, each verified to have been built by herald's reusable build
+      # workflow for its tag (ADR-0101), the module laid into the tree's pkg/.
+      - name: Download the release's binaries, wasm module and Spin component and verify them
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          directory="${RUNNER_TEMP}/release"
+          mkdir -p "$directory"
+          binary=herald-x86_64-unknown-linux-musl.tar.gz
+          lambda=herald-aarch64-unknown-linux-musl.tar.gz
+          module=herald-wasm-deno.tar.gz
+          component=herald-component-spin.wasm
+          files=("$binary" "$lambda" "$module" "$component")
+          patterns=()
+          for file in "${files[@]}"; do
+            patterns+=(--pattern "$file")
+          done
+          gh release download "$TAG" --repo "$REPOSITORY" "${patterns[@]}" --dir "$directory"
+          for file in "${files[@]}"; do
+            gh attestation verify "${directory}/${file}" --repo "$REPOSITORY" \
+              --signer-workflow "${REPOSITORY}/.github/workflows/release-build.yml" \
+              --source-ref "refs/tags/${TAG}" --deny-self-hosted-runners
+          done
+          tar -xzf "${directory}/${binary}" -C "$directory" herald
+          mkdir -p "${directory}/lambda"
+          tar -xzf "${directory}/${lambda}" -C "${directory}/lambda" herald
+          mkdir -p "${directory}/module"
+          tar -xzf "${directory}/${module}" -C "${directory}/module"
+          pkg=$(find "${directory}/module" -type d -name pkg -print -quit)
+          if [[ -z "$pkg" ]]; then
+            echo "::error::${module} holds no pkg/"
+            exit 1
+          fi
+          rm -rf release/deploy/pkg
+          cp -R "$pkg" release/deploy/pkg
+          {
+            echo "HERALD_LIVE_BIN=${directory}/herald"
+            echo "HERALD_LIVE_DEPLOY=${GITHUB_WORKSPACE}/release/deploy"
+            echo "HERALD_LIVE_DENO=$(dirname "$pkg")"
+            echo "HERALD_LIVE_LAMBDA_BIN=${directory}/lambda/herald"
+            echo "HERALD_LIVE_SPIN_COMPONENT=${directory}/${component}"
+          } >> "$GITHUB_ENV"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # wrangler from the tools' lockfile; Spin pinned by version and SHA-256,
+      # its cloud plugin by a manifest at a fixed commit, whose SHA-256 Spin
+      # checks; the AWS CLI and SAM are the runner image's own.
+      - name: Install the tools the checks deploy with
+        env:
+          CLOUD_PLUGIN: https://raw.githubusercontent.com/spinframework/spin-plugins/6504b1709f2ed65f7da610db47685bada23077c7/manifests/cloud/cloud.json
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --prefix crates/herald-live/tools
+          echo "${GITHUB_WORKSPACE}/crates/herald-live/tools/node_modules/.bin" >> "$GITHUB_PATH"
+          .github/scripts/install-tool.sh spin
+          "${HOME}/.cargo/bin/spin" plugins install --url "$CLOUD_PLUGIN" --yes
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: live-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: Run the live checks
+        env:
+          SERVICES: ${{ inputs.services }}
+          # Discord
+          HERALD_DISCORD_TOKEN: ${{ secrets.HERALD_DISCORD_TOKEN }}
+          HERALD_LIVE_DISCORD_CHANNEL: ${{ vars.HERALD_LIVE_DISCORD_CHANNEL }}
+          # The mailboxes every email check reads
+          HERALD_LIVE_MAILBOX_ACCOUNT: ${{ vars.HERALD_LIVE_MAILBOX_ACCOUNT }}
+          HERALD_LIVE_MAILBOX_KEY: ${{ secrets.HERALD_LIVE_MAILBOX_KEY }}
+          HERALD_LIVE_MAIL_TO: ${{ vars.HERALD_LIVE_MAIL_TO }}
+          HERALD_LIVE_MAIL_CC: ${{ vars.HERALD_LIVE_MAIL_CC }}
+          HERALD_LIVE_MAIL_BCC: ${{ vars.HERALD_LIVE_MAIL_BCC }}
+          # Slack
+          HERALD_LIVE_SLACK_TOKEN: ${{ secrets.HERALD_LIVE_SLACK_TOKEN }}
+          HERALD_LIVE_SLACK_CHANNEL: ${{ vars.HERALD_LIVE_SLACK_CHANNEL }}
+          # Microsoft Teams
+          HERALD_LIVE_TEAMS_APP_ID: ${{ vars.HERALD_LIVE_TEAMS_APP_ID }}
+          HERALD_LIVE_TEAMS_APP_PASSWORD: ${{ secrets.HERALD_LIVE_TEAMS_APP_PASSWORD }}
+          HERALD_LIVE_TEAMS_TENANT: ${{ vars.HERALD_LIVE_TEAMS_TENANT }}
+          HERALD_LIVE_TEAMS_TEAM: ${{ vars.HERALD_LIVE_TEAMS_TEAM }}
+          HERALD_LIVE_TEAMS_CHANNEL: ${{ vars.HERALD_LIVE_TEAMS_CHANNEL }}
+          HERALD_LIVE_TEAMS_WEBHOOK: ${{ secrets.HERALD_LIVE_TEAMS_WEBHOOK }}
+          # Matrix
+          HERALD_LIVE_MATRIX_HOMESERVER: ${{ vars.HERALD_LIVE_MATRIX_HOMESERVER }}
+          HERALD_LIVE_MATRIX_TOKEN: ${{ secrets.HERALD_LIVE_MATRIX_TOKEN }}
+          HERALD_LIVE_MATRIX_ROOM: ${{ vars.HERALD_LIVE_MATRIX_ROOM }}
+          # Mastodon
+          HERALD_LIVE_MASTODON_SERVER: ${{ vars.HERALD_LIVE_MASTODON_SERVER }}
+          HERALD_LIVE_MASTODON_TOKEN: ${{ secrets.HERALD_LIVE_MASTODON_TOKEN }}
+          # Resend
+          HERALD_LIVE_RESEND_API_KEY: ${{ secrets.HERALD_LIVE_RESEND_API_KEY }}
+          HERALD_LIVE_RESEND_FROM: ${{ vars.HERALD_LIVE_RESEND_FROM }}
+          # Gmail
+          HERALD_LIVE_GMAIL_ACCOUNT: ${{ vars.HERALD_LIVE_GMAIL_ACCOUNT }}
+          HERALD_LIVE_GMAIL_KEY: ${{ secrets.HERALD_LIVE_GMAIL_KEY }}
+          HERALD_LIVE_GMAIL_FROM: ${{ vars.HERALD_LIVE_GMAIL_FROM }}
+          HERALD_LIVE_GMAIL_CLIENT_ID: ${{ vars.HERALD_LIVE_GMAIL_CLIENT_ID }}
+          HERALD_LIVE_GMAIL_CLIENT_SECRET: ${{ secrets.HERALD_LIVE_GMAIL_CLIENT_SECRET }}
+          HERALD_LIVE_GMAIL_REFRESH_TOKEN: ${{ secrets.HERALD_LIVE_GMAIL_REFRESH_TOKEN }}
+          # Amazon SES
+          HERALD_LIVE_SES_ACCESS_KEY_ID: ${{ vars.HERALD_LIVE_SES_ACCESS_KEY_ID }}
+          HERALD_LIVE_SES_SECRET_ACCESS_KEY: ${{ secrets.HERALD_LIVE_SES_SECRET_ACCESS_KEY }}
+          HERALD_LIVE_SES_REGION: ${{ vars.HERALD_LIVE_SES_REGION }}
+          HERALD_LIVE_SES_FROM: ${{ vars.HERALD_LIVE_SES_FROM }}
+          # Mailgun
+          HERALD_LIVE_MAILGUN_US_API_KEY: ${{ secrets.HERALD_LIVE_MAILGUN_US_API_KEY }}
+          HERALD_LIVE_MAILGUN_US_DOMAIN: ${{ vars.HERALD_LIVE_MAILGUN_US_DOMAIN }}
+          HERALD_LIVE_MAILGUN_EU_API_KEY: ${{ secrets.HERALD_LIVE_MAILGUN_EU_API_KEY }}
+          HERALD_LIVE_MAILGUN_EU_DOMAIN: ${{ vars.HERALD_LIVE_MAILGUN_EU_DOMAIN }}
+          HERALD_LIVE_MAILGUN_AU_API_KEY: ${{ secrets.HERALD_LIVE_MAILGUN_AU_API_KEY }}
+          HERALD_LIVE_MAILGUN_AU_DOMAIN: ${{ vars.HERALD_LIVE_MAILGUN_AU_DOMAIN }}
+          # Postmark
+          HERALD_LIVE_POSTMARK_SERVER_TOKEN: ${{ secrets.HERALD_LIVE_POSTMARK_SERVER_TOKEN }}
+          HERALD_LIVE_POSTMARK_FROM: ${{ vars.HERALD_LIVE_POSTMARK_FROM }}
+          # Microsoft Graph
+          HERALD_LIVE_GRAPH_TENANT: ${{ vars.HERALD_LIVE_GRAPH_TENANT }}
+          HERALD_LIVE_GRAPH_CLIENT_ID: ${{ vars.HERALD_LIVE_GRAPH_CLIENT_ID }}
+          HERALD_LIVE_GRAPH_CLIENT_SECRET: ${{ secrets.HERALD_LIVE_GRAPH_CLIENT_SECRET }}
+          HERALD_LIVE_GRAPH_FROM: ${{ vars.HERALD_LIVE_GRAPH_FROM }}
+          # Cloudflare Workers
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # The AWS account the Deno Deploy and AWS Lambda checks make their resources in
+          HERALD_LIVE_AWS_ACCESS_KEY_ID: ${{ vars.HERALD_LIVE_AWS_ACCESS_KEY_ID }}
+          HERALD_LIVE_AWS_SECRET_ACCESS_KEY: ${{ secrets.HERALD_LIVE_AWS_SECRET_ACCESS_KEY }}
+          HERALD_LIVE_AWS_REGION: ${{ vars.HERALD_LIVE_AWS_REGION }}
+          # Deno Deploy, and the DynamoDB key its app keeps records with
+          HERALD_LIVE_DENO_TOKEN: ${{ secrets.HERALD_LIVE_DENO_TOKEN }}
+          HERALD_LIVE_DYNAMODB_ACCESS_KEY_ID: ${{ vars.HERALD_LIVE_DYNAMODB_ACCESS_KEY_ID }}
+          HERALD_LIVE_DYNAMODB_SECRET_ACCESS_KEY: ${{ secrets.HERALD_LIVE_DYNAMODB_SECRET_ACCESS_KEY }}
+          # Spin on Fermyon Cloud
+          HERALD_LIVE_FERMYON_TOKEN: ${{ secrets.HERALD_LIVE_FERMYON_TOKEN }}
+          # GitLab
+          HERALD_LIVE_GITLAB_TOKEN: ${{ secrets.HERALD_LIVE_GITLAB_TOKEN }}
+          HERALD_LIVE_GITLAB_PROJECT: ${{ vars.HERALD_LIVE_GITLAB_PROJECT }}
+          HERALD_LIVE_GITLAB_GROUP_TOKEN: ${{ secrets.HERALD_LIVE_GITLAB_GROUP_TOKEN }}
+          HERALD_LIVE_GITLAB_GROUP: ${{ vars.HERALD_LIVE_GITLAB_GROUP }}
+          HERALD_LIVE_GITLAB_URL: ${{ vars.HERALD_LIVE_GITLAB_URL }}
+          # Forgejo
+          HERALD_LIVE_FORGEJO_TOKEN: ${{ secrets.HERALD_LIVE_FORGEJO_TOKEN }}
+          HERALD_LIVE_FORGEJO_URL: ${{ vars.HERALD_LIVE_FORGEJO_URL }}
+        run: cargo test --locked -p herald-live --test live -- --test-threads=1 ${SERVICES:+"$SERVICES"}
+
+  # The Action as the release ships it, from the release's own tree, on each
+  # operating system and architecture the release ships a binary for. It
+  # downloads the runner's binary, the Windows .zip through tar, checks it
+  # against SHA256SUMS and its attested provenance, and runs it; the binary it
+  # ran names the release's version.
+  action:
+    needs: release
+    if: github.ref == 'refs/heads/main' && (inputs.services == '' || inputs.services == 'action')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: Check out the release's Action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.release.outputs.tag }}
+          path: release
+          persist-credentials: false
+      - name: Check the tree checked out is the release tag's commit
+        shell: bash
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tagged=$(gh api "repos/${REPOSITORY}/commits/refs/tags/${TAG}" --jq .sha)
+          checked=$(git -C release rev-parse HEAD)
+          if [[ "$checked" != "$tagged" ]]; then
+            echo "::error::release/ holds ${checked}, not ${TAG}'s commit ${tagged}"
+            exit 1
+          fi
+      - name: Write a config that polls nothing
+        shell: bash
+        run: printf 'version = 1\n\n[store]\nkind = "sqlite"\npath = "%s"\n' "${RUNNER_TEMP//\\//}/herald.sqlite" > "${RUNNER_TEMP}/herald.toml"
+      - uses: ./release # zizmor: ignore[self-repository]
+        with:
+          command: poll
+          config: ${{ runner.temp }}/herald.toml
+          release: ${{ needs.release.outputs.tag }}
+      - name: Check the binary the Action ran is the release's
+        shell: bash
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          binary="${RUNNER_TEMP}/herald/herald"
+          [[ "$RUNNER_OS" == Windows ]] && binary="${binary}.exe"
+          said=$("$binary" --version)
+          if [[ "$said" != "herald ${TAG#v}" ]]; then
+            echo "::error::The Action ran a binary that says \"${said}\", not \"herald ${TAG#v}\""
+            exit 1
+          fi
+          echo "The Action ran ${said} on ${RUNNER_OS} ${RUNNER_ARCH}."

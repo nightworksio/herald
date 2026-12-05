@@ -17,3 +17,4 @@ __pycache__/
 /deploy/tests/egress/spin.toml
 /deploy/tests/spin-conformance/herald_wasi.wasm
 /deploy/tests/spin-conformance/.spin/
+/crates/herald-live/tools/node_modules/

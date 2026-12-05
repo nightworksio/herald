@@ -1,0 +1,33 @@
+[package]
+name = "herald-live"
+description = "herald's live checks: the binary under test run against real services, each outcome read back through the service's own API"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+jiff.workspace = true
+libtest-mimic.workspace = true
+reqwest = { workspace = true, features = ["blocking"] }
+ring.workspace = true
+rustls.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+url.workspace = true
+webpki-roots.workspace = true
+
+[dev-dependencies]
+rcgen.workspace = true
+
+[[test]]
+name = "live"
+path = "tests/live/main.rs"
+harness = false
+
+[lints]
+workspace = true

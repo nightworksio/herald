@@ -13,6 +13,9 @@ exclude_globs = [
     # The conformance harness is built only with the `conformance` feature, which no
     # release carries, and is judged by deploy/tests/worker.test.mjs on a Durable Object.
     "crates/herald-wasm/src/js/conformance.rs",
+    # The live checks are judged by the real services they run against in live.yml
+    # (ADR-0120), which no mutant run reaches.
+    "crates/herald-live/**",
 ]
 # A host's clock and verifier hold nothing, and its signer holds only the key pairs it parsed, so a fresh one signs the same.
 exclude_re = [
