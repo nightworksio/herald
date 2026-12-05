@@ -836,6 +836,35 @@ fn a_snooze_kept_somewhere_reads_and_writes_as_its_keeper_does() {
     }
 }
 
+/// An offer to review pull request 7 of `o/r`.
+fn offer() -> Offer {
+    Offer {
+        id: OfferId::drawn([1; herald_core::OFFER_BYTES]),
+        verb: herald_core::Verb::Review,
+        destination: herald_core::DestinationName::new("team"),
+        workspace: "T1".to_owned(),
+        channel: "C1".to_owned(),
+        message: "1".to_owned(),
+        target: herald_core::Target {
+            host: "github.com".to_owned(),
+            repository: "o/r".to_owned(),
+            number: 7,
+            head: None,
+            page: "https://github.com/o/r/pull/7/files".to_owned(),
+            source: None,
+            rule: None,
+            job: None,
+        },
+        expires: Timestamp::UNIX_EPOCH,
+        confirm: herald_core::Confirm::SignIn,
+        snoozes: None,
+        signing: std::collections::BTreeMap::new(),
+        handing: std::collections::BTreeMap::new(),
+        pressed: None,
+        route: None,
+    }
+}
+
 #[test]
 fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() {
     let key = GestureKey {
@@ -897,31 +926,7 @@ fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() 
         pollster::block_on(kept.put_flight(&flight, Some(Version(2)))),
         Ok(Written::Written(Version(3)))
     );
-    let offer = Offer {
-        id: OfferId::drawn([1; herald_core::OFFER_BYTES]),
-        verb: herald_core::Verb::Review,
-        destination: herald_core::DestinationName::new("team"),
-        workspace: "T1".to_owned(),
-        channel: "C1".to_owned(),
-        message: "1".to_owned(),
-        target: herald_core::Target {
-            host: "github.com".to_owned(),
-            repository: "o/r".to_owned(),
-            number: 7,
-            head: None,
-            page: "https://github.com/o/r/pull/7/files".to_owned(),
-            source: None,
-            rule: None,
-            job: None,
-        },
-        expires: Timestamp::UNIX_EPOCH,
-        confirm: herald_core::Confirm::SignIn,
-        snoozes: None,
-        signing: std::collections::BTreeMap::new(),
-        handing: std::collections::BTreeMap::new(),
-        pressed: None,
-        route: None,
-    };
+    let offer = offer();
     assert_eq!(pollster::block_on(kept.offer(&offer.id)), Ok(None));
     assert_eq!(
         pollster::block_on(kept.put_offer(&offer, Some(Version(1)))),

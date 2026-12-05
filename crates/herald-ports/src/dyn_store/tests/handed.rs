@@ -60,6 +60,35 @@ fn an_erased_store_hands_the_record_of_each_re_run_to_the_one_it_erases() {
     );
 }
 
+/// An offer to review pull request 7 of `o/r`.
+fn offer() -> herald_core::Offer {
+    herald_core::Offer {
+        id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),
+        verb: herald_core::Verb::Review,
+        destination: herald_core::DestinationName::new("team"),
+        workspace: "T1".to_owned(),
+        channel: "C1".to_owned(),
+        message: "1".to_owned(),
+        target: herald_core::Target {
+            host: "github.com".to_owned(),
+            repository: "o/r".to_owned(),
+            number: 7,
+            head: None,
+            page: "https://github.com/o/r/pull/7/files".to_owned(),
+            source: None,
+            rule: None,
+            job: None,
+        },
+        expires: Timestamp::UNIX_EPOCH,
+        confirm: herald_core::Confirm::SignIn,
+        snoozes: None,
+        signing: std::collections::BTreeMap::new(),
+        handing: std::collections::BTreeMap::new(),
+        pressed: None,
+        route: None,
+    }
+}
+
 #[test]
 fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
     let store = Refusing { holding: true };
@@ -97,31 +126,7 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
         at: Timestamp::UNIX_EPOCH,
         until: Timestamp::UNIX_EPOCH,
     };
-    let offer = herald_core::Offer {
-        id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),
-        verb: herald_core::Verb::Review,
-        destination: herald_core::DestinationName::new("team"),
-        workspace: "T1".to_owned(),
-        channel: "C1".to_owned(),
-        message: "1".to_owned(),
-        target: herald_core::Target {
-            host: "github.com".to_owned(),
-            repository: "o/r".to_owned(),
-            number: 7,
-            head: None,
-            page: "https://github.com/o/r/pull/7/files".to_owned(),
-            source: None,
-            rule: None,
-            job: None,
-        },
-        expires: Timestamp::UNIX_EPOCH,
-        confirm: herald_core::Confirm::SignIn,
-        snoozes: None,
-        signing: std::collections::BTreeMap::new(),
-        handing: std::collections::BTreeMap::new(),
-        pressed: None,
-        route: None,
-    };
+    let offer = offer();
     let snoozed = herald_core::Snoozed {
         key: herald_core::SnoozeKey {
             rule: "stale".to_owned(),
