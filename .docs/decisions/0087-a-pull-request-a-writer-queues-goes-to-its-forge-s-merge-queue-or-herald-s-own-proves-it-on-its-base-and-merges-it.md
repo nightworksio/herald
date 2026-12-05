@@ -352,12 +352,17 @@ once.
     is written once the gesture's record says it left, and again by a
     later run where that write failed; every view puts it on the pull
     request's row as `queue.left`. Beside them one record per branch,
-    keyed by the forge's API, the repository and the branch, names the
-    gesture whose step is in flight there: written with compare-and-set
-    after the gesture's record says it is being made and before the
-    call, and refused while another gesture's step of unknown outcome is
-    younger than `wait`, so two runs never have two pull requests in
-    flight on one branch. Only the run that takes the steps (`herald
+    keyed by the forge's API, the repository and the branch, is the lease
+    of the gesture whose step is in flight there: written with
+    compare-and-set after the gesture's record says the step is being
+    made and before the call, refused while another gesture's lease has
+    not ended, renewed every 30 seconds while the step works and released
+    once it settled, so two runs never have two pull requests in flight
+    on one branch. A lease ends two minutes after it was last renewed:
+    shorter than the five minutes between the rounds the shipped
+    schedules run, so the round after a run that stopped mid-step finds
+    the branch free, and four renewals long, so three may fail to land,
+    each within `[http] total`'s 30 seconds, before it lapses. Only the run that takes the steps (`herald
     merge-queue --apply`, or a merge round or the serving host as
     `applied_by` says) writes these; the dry run reads them. The markers store keeps
     no records, so a queue on it does not start.
@@ -403,7 +408,7 @@ once.
 | A fork pull request | Its CI and checks are the forge's; herald runs none of its code and checks out nothing. A fork that does not let maintainers edit is never updated. |
 | A forged or replayed webhook to herald's endpoint | It only wakes the queue: every step reads the gesture, the role, the head, the checks and mergeable from the forge's API first. |
 | A forged or replayed `POST /herald/round/merge` | Without `HERALD_ROUND_SECRET` it is refused; with it, it only asks for a merge round, whose steps read the forge first. |
-| Two runs stepping one queue at once (a round and a webhook's wake) | The gesture's record and the branch's record are written with compare-and-set before each call: one of them steps, and no second pull request goes in flight on the branch. |
+| Two runs stepping one queue at once (a round and a webhook's wake) | The gesture's record and the branch's lease are written with compare-and-set before each call: one of them steps, and no second pull request goes in flight on the branch until the lease is released or ends. |
 | A network position between herald and the forge | TLS to the source's API origin alone, no redirect followed; a lost answer is read back, never asked again. |
 | A compromised host that takes no step of the queue | herald reads the write credential only in the run that takes the steps; set on that host alone, it is not there to merge with. |
 | A stolen write credential | It merges without herald: give it no more than the steps need, on the repositories concerned. |

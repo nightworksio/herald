@@ -683,7 +683,7 @@ fn a_request_is_answered_or_runs_the_round_it_holds_the_secret_for() {
         (unheld.reply.status, unheld.refused.as_deref()),
         (401, Some(herald_flows::round::unasked().as_str()))
     );
-    for round in ["poll", "report", "housekeep"] {
+    for round in ["poll", "report", "merge", "housekeep"] {
         let held = reach(
             &composed,
             &asked(

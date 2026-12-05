@@ -223,6 +223,7 @@ pub(super) fn flown(branch: &str, gesture: u64) -> Flight {
         },
         gesture: gestured(gesture),
         at: NOON,
+        until: NOON,
     }
 }
 

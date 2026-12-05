@@ -95,6 +95,7 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
         },
         gesture: key.clone(),
         at: Timestamp::UNIX_EPOCH,
+        until: Timestamp::UNIX_EPOCH,
     };
     let offer = herald_core::Offer {
         id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),

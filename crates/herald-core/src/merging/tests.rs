@@ -1,5 +1,7 @@
 use std::num::NonZeroU64;
 
+use jiff::Timestamp;
+
 use super::*;
 
 fn named(secret: &str) -> SecretRef {
@@ -87,4 +89,35 @@ fn a_queue_is_the_forge_s_entered_by_the_herald_merge_label_and_waits_two_hours_
     assert_eq!(WAIT, SignedDuration::from_secs(7_200));
     assert_eq!(Update::Merge.name(), "merge");
     assert_eq!(Update::Rebase.name(), "rebase");
+}
+
+#[test]
+fn a_flight_s_lease_holds_the_branch_from_other_gestures_until_it_ends_or_is_released() {
+    let key = FlightKey {
+        api: "https://api.github.com".to_owned(),
+        repository: "o/r".to_owned(),
+        branch: "main".to_owned(),
+    };
+    let gesture = |number| GestureKey {
+        api: key.api.clone(),
+        repository: key.repository.clone(),
+        number,
+        gesture: number,
+        made: Made::Forge,
+    };
+    let now = Timestamp::UNIX_EPOCH;
+    let leased = Flight::leased(key.clone(), gesture(7), now);
+    assert_eq!(key.to_string(), "https://api.github.com/o/r/main");
+    assert_eq!(leased.until, now.checked_add(FLIGHT_LEASE).unwrap());
+    assert!(leased.holds(&gesture(8), now));
+    assert!(!leased.holds(&gesture(7), now));
+    assert!(!leased.holds(&gesture(8), leased.until));
+    let later = now.checked_add(FLIGHT_RENEWED).unwrap();
+    let renewed = leased.clone().renewed(later);
+    assert_eq!(
+        (renewed.at, renewed.until),
+        (now, later.checked_add(FLIGHT_LEASE).unwrap())
+    );
+    assert!(!renewed.released(later).holds(&gesture(8), later));
+    assert_eq!(Some(FLIGHT_LEASE), FLIGHT_RENEWED.checked_mul(4));
 }

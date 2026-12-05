@@ -435,9 +435,11 @@ Either way the steps are taken exactly as `--apply` takes them: the same
 reads right before each step, the same records written first, and the
 queue's own write credential, held apart, which that run reads then
 alone. A webhook only wakes the queue; every step reads the forge first.
-A branch's record names the one pull request in flight there, written
-with compare-and-set before each call, so a round and a webhook's wake
-never step two at once. Each run says each step it took and what came
+A branch's lease names the one pull request in flight there: written
+with compare-and-set before each call, renewed every 30 seconds while
+the step works and released once it settled, so a round and a webhook's
+wake never step two at once, and a run that stopped mid-step frees the
+branch two minutes after its last renewal. Each run says each step it took and what came
 of it, and withholds a private repository's entries. The config does
 not load where `update_wait` with the host's spare time does not fit
 one invocation, or where rounds alone step the queue and `wait` is no

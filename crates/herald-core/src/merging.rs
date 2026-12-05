@@ -10,7 +10,7 @@ use serde::Deserialize;
 use crate::{SecretRef, kind_name};
 
 pub use chat::{ChatKey, ChatMark, ChatMarks, MOST_CHAT_MARKS, MOST_CHAT_PULLS};
-pub use flight::{Flight, FlightKey};
+pub use flight::{FLIGHT_LEASE, FLIGHT_RENEWED, Flight, FlightKey};
 pub use left::{LeftKey, LeftRecord};
 pub use owning::{Leaving, Own, Step, StepKind, Stepped, rerun};
 pub use record::{

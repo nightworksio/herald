@@ -951,7 +951,8 @@ async fn a_connection_that_cannot_be_taken_is_said_and_the_next_is_taken() {
 }
 
 #[tokio::test]
-async fn a_poll_round_steps_the_merge_queues_the_server_runs_after_the_poll() {
+async fn a_poll_round_steps_the_merge_queues_the_server_runs_after_the_poll_and_a_merge_round_alone()
+ {
     let world = World::stepping(Gate::default()).await;
     let (listener, address) = listening().await;
     let heard = RefCell::new(Vec::new());
@@ -961,26 +962,27 @@ async fn a_poll_round_steps_the_merge_queues_the_server_runs_after_the_poll() {
         secret: Some(&secret),
         ..limits()
     };
+    let round = |path| posted(path, &[("Authorization", "Bearer s3cret")], b"");
     let client = async {
-        let polled = asked(
-            address,
-            &posted(
-                "/herald/round/poll",
-                &[("Authorization", "Bearer s3cret")],
-                b"",
-            ),
-        )
-        .await;
+        let polled = asked(address, &round("/herald/round/poll")).await;
+        let merged = asked(address, &round("/herald/round/merge")).await;
         stop.notify_one();
-        polled
+        (polled, merged)
     };
     let hear = |said: Heard| heard.borrow_mut().push(named(&said));
-    let (polled, ()) = tokio::join!(client, world.serve(listener, held, &hear, stop.notified()));
+    let ((polled, merged), ()) =
+        tokio::join!(client, world.serve(listener, held, &hear, stop.notified()));
     assert!(polled.starts_with("HTTP/1.1 200"), "{polled}");
+    assert!(merged.starts_with("HTTP/1.1 200"), "{merged}");
     let said = said(&heard);
     let at = |line: &str| said.iter().position(|said| said == line);
     assert!(at("polled") < at("stepped 1"), "{said:?}");
     assert!(at("polled").is_some(), "{said:?}");
+    assert_eq!(
+        said.iter().filter(|line| *line == "stepped 1").count(),
+        2,
+        "{said:?}"
+    );
 }
 
 mod status;

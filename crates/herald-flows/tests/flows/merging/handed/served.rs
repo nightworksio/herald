@@ -59,7 +59,7 @@ fn serve(
     };
     assert_eq!(format!("{handing:?}"), "Handing { .. }");
     let flow = (&config, &connected, &ports);
-    let read = match source {
+    let read = match woke {
         Woke::Round(serving) => pollster::block_on(merge_round(flow, &handing, serving)),
         Woke::Webhook(source) => {
             let source = source.map(SourceName::new);
@@ -265,10 +265,7 @@ fn a_merge_round_steps_the_rounds_queues_and_the_server_s_on_the_host_serving_th
         let names = applied(&config(queued), Applier::Round { serving });
         assert_eq!(names.len(), usize::from(stepped));
     }
-    let (read, _) = serve(
-        &rounds,
-        (&healthy(), &scripted(), &held),
-        Woke::Webhook(None),
-    );
+    let (store, forge) = (healthy(), scripted());
+    let (read, _) = serve(&rounds, (&store, &forge, &held), Woke::Webhook(None));
     assert_eq!(read, Vec::new());
 }
