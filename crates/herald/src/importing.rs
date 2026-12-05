@@ -28,7 +28,7 @@ mod hooks;
 mod mapped;
 pub(crate) mod permits;
 mod stored;
-mod workflows;
+pub(crate) mod workflows;
 
 /// What a forge's answer is called where it cannot be read.
 const ANSWER: &str = "the forge's answer";
@@ -447,23 +447,7 @@ async fn flowed(flowing: &Flowing, asking: &mut Asking<'_>) -> Result<Read, Stri
         FlowForge::Forgejo => (Forge::Forgejo, "forgejo", ".forgejo/workflows"),
     };
     let dir = flowing.dir.as_deref().unwrap_or(dir);
-    let unread = |error: std::io::Error| format!("{dir} could not be read: {error}");
-    let mut entries = tokio::fs::read_dir(dir).await.map_err(unread)?;
-    let mut names = Vec::new();
-    while let Some(entry) = entries.next_entry().await.map_err(unread)? {
-        let path = entry.path();
-        if path
-            .extension()
-            .is_some_and(|extension| extension == "yml" || extension == "yaml")
-        {
-            names.push(path);
-        }
-    }
-    names.sort();
-    let mut files = Vec::new();
-    for path in &names {
-        files.push((file_name(path), workflows::read(path).await?));
-    }
+    let files = workflows::listed(Path::new(dir)).await?;
     let remote = crate::init::remote::of(Path::new(dir));
     let shaped = |answer: &str| {
         herald_core::path_of_names(answer, forge.names())
@@ -504,13 +488,6 @@ fn storable(need: &Needed, held: &[Held]) -> bool {
         && held
             .iter()
             .any(|held| held.key == need.place && !matches!(held.holding, Holding::Unstorable(_)))
-}
-
-/// The name of the file at `path`.
-fn file_name(path: &Path) -> String {
-    path.file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default()
 }
 
 /// What `read` writes into the config at `path`, said, then printed, or

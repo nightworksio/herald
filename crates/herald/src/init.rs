@@ -17,14 +17,17 @@ use tokio::io::AsyncBufRead;
 
 use self::remote::Remote;
 pub(crate) use self::tested::Trying;
+use self::trigger::Trigger;
 use self::workflow::{Ci, GITLAB_CI, RELEASED, Released, UNIMAGED, Workflow, labelled, pinnable};
 use self::written::{First, Kept, STORE_KEY, STORE_TOKEN};
 use crate::asking::{Asking, NONE, Question};
 use crate::cli::CONFIG;
 use crate::{DONE, STOPPED};
 
+mod made;
 pub(crate) mod remote;
 mod tested;
+mod trigger;
 mod workflow;
 pub(crate) mod written;
 
@@ -40,9 +43,9 @@ const GIVEN: [&str; 2] = ["destination", "sources"];
 /// Why `--store-token` was given where no branch store is picked.
 const TOKENLESS: &str = "--store-token names the token of a Forgejo or GitLab repository's records branch, which herald picks there for a way into a chat that cannot read its posts back; leave it out";
 
-/// Why `--action` or `--runs-on` was given where no workflow is written.
-const UNWORKFLOWED: &str =
-    "--action and --runs-on hold for the workflow init writes; leave them out with --runs none";
+/// Why `--action`, `--runs-on` or `--trigger` was given where no workflow
+/// is written.
+const UNWORKFLOWED: &str = "--action, --runs-on and --trigger hold for the workflow init writes; leave them out with --runs none";
 
 /// Why `--host` was given where a workflow is written.
 const HOSTED: &str = "--host names the host herald runs on where no workflow runs it; give --runs none, or leave it out";
@@ -90,6 +93,12 @@ pub(crate) struct Answers {
     /// The runner label the workflow's job runs on.
     #[arg(long)]
     pub(crate) runs_on: Option<String>,
+    /// What starts herald: release, each published release; dispatch,
+    /// that and a start from the job that makes the release; job, an
+    /// announce job printed for the release's workflow; or schedule, an
+    /// hourly poll. Read from the repository's workflows where not given.
+    #[arg(long)]
+    pub(crate) trigger: Option<String>,
     /// The host herald runs on where no workflow runs it, as herald doctor
     /// --layer names it.
     #[arg(long)]
@@ -135,6 +144,18 @@ pub(crate) async fn initialising(
     let presets = announced(asked, &mut asking).await?;
     let store = kept((store, variant), asked, &mut asking).await?;
     let ran = ran((forge, directory), asked, RELEASED, &mut asking).await?;
+    let triggered = match &ran {
+        Ran::Workflow { ci, .. } => Some(
+            trigger::triggered(
+                (*ci, directory),
+                asked.trigger.as_deref(),
+                store == Kept::Markers,
+                &mut asking,
+            )
+            .await?,
+        ),
+        Ran::Elsewhere(_) => None,
+    };
     let first = First {
         forge,
         repository: &repository,
@@ -147,14 +168,37 @@ pub(crate) async fn initialising(
     let text = first.text();
     let config = crate::loaded(path, &text, trying.vars)
         .map_err(|why| format!("{why}\nNothing was written."))?;
-    let workflow = workflow(&ran, (path, &config), &first);
+    let secrets = first.secrets();
+    let trigger = triggered.as_ref().map(|(trigger, _)| *trigger);
+    let workflow = workflow(&ran, (path, &config), (&secrets, trigger));
     let mut files = vec![(path.to_owned(), text)];
-    files.extend(workflow.map(|(file, text)| (directory.join(file).display().to_string(), text)));
+    files.extend(
+        workflow
+            .as_ref()
+            .filter(|workflow| workflow.written())
+            .map(|workflow| {
+                let file = directory.join(workflow.ci.file()).display().to_string();
+                (file, workflow.text())
+            }),
+    );
+    let enterprise = trigger::enterprise(forge, api.as_deref());
+    let added = workflow
+        .as_ref()
+        .zip(triggered.as_ref())
+        .and_then(|(workflow, (_, detected))| trigger::added(workflow, detected, enterprise));
     if asked.print {
         let _ = write!(asking.out, "{}", shown(&files));
+        trigger::said(added.as_ref(), &mut asking);
         return Ok(DONE);
     }
-    let written = finish(&files, (&first, variant, &ran), random, &mut asking).await?;
+    let written = finish(
+        &files,
+        (&first, variant, &ran),
+        (trigger, added.as_ref()),
+        random,
+        &mut asking,
+    )
+    .await?;
     if written != DONE {
         return Ok(written);
     }
@@ -517,7 +561,7 @@ async fn ran(
     asking: &mut Asking<'_>,
 ) -> Result<Ran, String> {
     let Some(ci) = ci((forge, directory), asked, asking).await? else {
-        if asked.action.is_some() || asked.runs_on.is_some() {
+        if asked.action.is_some() || asked.runs_on.is_some() || asked.trigger.is_some() {
             return Err(UNWORKFLOWED.to_owned());
         }
         let hosts = Hosting::ALL.map(|host| (host.name(), host.description(), host));
@@ -645,20 +689,23 @@ async fn pinned(
     })
 }
 
-/// The workflow `ran` writes for the config at `path`, as its file in the
-/// repository and its text: it polls where `config` holds a rule or a
-/// report, and passes each secret `first` names.
-fn workflow(
-    ran: &Ran,
-    (path, config): (&str, &Config),
-    first: &First<'_>,
-) -> Option<(&'static str, String)> {
-    let Ran::Workflow {
-        ci,
-        commit,
-        release,
-        runner,
-    } = ran
+/// The workflow `ran` runs for the config at `path`, started as `trigger`
+/// says: it polls where `config` holds a rule or a report, and passes each
+/// of `secrets`.
+fn workflow<'a>(
+    ran: &'a Ran,
+    (path, config): (&'a str, &Config),
+    (secrets, trigger): (&'a [&'a str], Option<Trigger>),
+) -> Option<Workflow<'a>> {
+    let (
+        Ran::Workflow {
+            ci,
+            commit,
+            release,
+            runner,
+        },
+        Some(trigger),
+    ) = (ran, trigger)
     else {
         return None;
     };
@@ -666,16 +713,16 @@ fn workflow(
         .file_name()
         .and_then(std::ffi::OsStr::to_str)
         .filter(|name| *name != CONFIG);
-    let workflow = Workflow {
+    Some(Workflow {
         ci: *ci,
         commit,
         release: *release,
         runner,
         config: name,
-        secrets: &first.secrets(),
+        secrets,
         polls: !config.rules.is_empty() || !config.reports.is_empty(),
-    };
-    Some((ci.file(), workflow.text()))
+        trigger,
+    })
 }
 
 /// `files`, each a path and its text, as shown: one alone as its text,
@@ -693,10 +740,12 @@ fn shown(files: &[(String, String)]) -> String {
 
 /// `files`, the config first, shown, then each written to its path once
 /// confirmed, with each secret `first` names said: its name, where the
-/// forge keeps it and how it is made; then how herald runs, as `ran` says.
+/// forge keeps it and how it is made; then how herald runs, as `ran` and
+/// `trigger` say, and what the operator adds to the release's workflow.
 async fn finish(
     files: &[(String, String)],
     (first, variant, ran): (&First<'_>, &Variant, &Ran),
+    (trigger, added): (Option<Trigger>, Option<&(String, String)>),
     random: impl FnOnce() -> Option<String>,
     asking: &mut Asking<'_>,
 ) -> Result<u8, String> {
@@ -729,13 +778,13 @@ async fn finish(
     said(first, variant, key.as_deref(), asking);
     match ran {
         Ran::Workflow { .. } => {
-            asking.say(&format!(
-                "Commit {}: each published release then runs herald.",
-                paths.join(" and ")
-            ));
+            if let Some(trigger) = trigger {
+                asking.say(&trigger::started(trigger, &paths.join(" and ")));
+            }
             asking.say(&format!(
                 "herald --config {path} doctor names anything it still lacks."
             ));
+            trigger::said(added, asking);
         }
         Ran::Elsewhere(host) => asking.say(&format!(
             "herald --config {path} doctor --layer {} names what the {} host serves and anything it still lacks there.",
@@ -823,6 +872,7 @@ mod tests {
             runs: None,
             action: None,
             runs_on: None,
+            trigger: None,
             host: None,
             yes: true,
             print: false,

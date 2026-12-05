@@ -7,7 +7,7 @@ questions, the presets to announce with, and where herald runs. Each
 question is also a flag: `--forge`, `--repository`, `--api`, `--chat`,
 `--variant`, `--with <key>=<value>` for each of the chat's own questions,
 `--announce` once per preset, `--store-token`, `--runs`, `--action`,
-`--runs-on` and `--host`. `--yes` takes the default of every question no
+`--runs-on`, `--trigger` and `--host`. `--yes` takes the default of every question no
 flag answers and writes without asking; `--print` prints every file and
 writes none, each under a line naming it where there are two. It never
 writes over a config or a workflow that exists: `herald setup …` adds to a
@@ -38,16 +38,97 @@ config, and `herald doctor` judges it.
   builds herald from that commit on each run.
 - `--runs-on` is the runner label of the job: `ubuntu-latest` on GitHub
   and `docker` on Forgejo where absent.
+- `--trigger` is what starts herald; [What starts herald](#what-starts-herald)
+  below says how its default is read.
 - GitLab runs herald's release container image pinned by digest, which no
   build of herald knows, so `herald init` writes no GitLab job: on GitLab
   `--runs` is `none` where absent, and `gitlab-ci` is refused.
 - `none` writes the config alone and prints the
   `herald doctor --layer <host>` line for the host `--host` names,
   `server` where absent; `herald doctor --layer` lists every host.
+  `--action`, `--runs-on` and `--trigger` are refused with it.
 
 It names each secret and writes no secret's value. After writing it says,
 for each secret, where the forge keeps it and the section below on making
 it.
+
+## What starts herald
+
+On GitHub a release made with the run's own token (`github.token`, or
+`secrets.GITHUB_TOKEN`) starts no workflow: GitHub's
+[Triggering a workflow from a workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow)
+says so, and that `workflow_dispatch` always starts one. A workflow on
+`release: published` then never runs for it. `--trigger` picks one of:
+
+- `release`: `herald.yml` runs on each published release.
+- `dispatch` (GitHub alone): `herald.yml` runs on each published release
+  and on `workflow_dispatch` with a `tag` input, which it announces.
+  `herald init` prints the step to add at the end of the job that makes
+  the release:
+
+  ```yaml
+        - name: Start herald for the release
+          env:
+            GH_TOKEN: ${{ github.token }}
+            TAG: ${{ github.ref_name }}
+          run: gh workflow run herald.yml --repo "${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}" --field tag="${TAG}"
+  ```
+
+  That job's `permissions` then need `actions: write`. On a GitHub
+  Enterprise Server the GitHub CLI reads `GH_ENTERPRISE_TOKEN` in place
+  of `GH_TOKEN`, and init names that one.
+- `job`: `herald init` prints an announce job for the workflow that makes
+  the release, `needs:` the job that makes it, running herald's Action
+  with `tag: ${{ github.ref_name }}`, as herald's own release workflow
+  announces itself. It never writes into that workflow; it writes
+  `herald.yml` only where the config polls.
+- `schedule`: `herald.yml` polls hourly (`17 * * * *`) and announces each
+  release it has not, which needs a store that keeps cursors: it is
+  refused on the `markers` store, as `herald doctor` says `herald poll`
+  stops there.
+
+`dispatch` and `job` name the release by `github.ref_name`, the tag a
+tag's push runs on; where the release's workflow runs on anything else,
+give the release's tag there.
+
+Where `--trigger` is not given, `herald init` reads the workflow files of
+the repository (`.github/workflows`, or `.forgejo/workflows` on Forgejo;
+each `*.yml` and `*.yaml`) as files, with no shell and no network, and
+looks for a step that makes a release:
+
+| Step | Makes a release where | Token it reads |
+|------|-----------------------|----------------|
+| `softprops/action-gh-release` | always | its `token`, the run's own where absent |
+| `ncipollo/release-action` | always | its `token`, the run's own where absent |
+| `googleapis/release-please-action` | always | its `token`, the run's own where absent |
+| `actions/github-script` | its `script` calls `createRelease` | its `github-token`, the run's own where absent |
+| `actions/create-release` | always | `GITHUB_TOKEN` in `env` |
+| `goreleaser/goreleaser-action` | its `args` hold `release` | `GITHUB_TOKEN` in `env` |
+| `actions/forgejo-release` | its `direction` is `upload` | its `token`, Forgejo's own where absent |
+| `gh release create` in `run` | always | `GH_TOKEN`, then `GITHUB_TOKEN`, in `env` |
+| `semantic-release` in `run` | always | `GH_TOKEN`, then `GITHUB_TOKEN`, in `env` |
+| `gh api` in `run` | it writes to a `/releases` endpoint | `GH_TOKEN`, then `GITHUB_TOKEN`, in `env` |
+| `curl` in `run` | it writes to a `/releases` endpoint | the token its command names |
+
+`env` is the step's, then its job's, then its workflow's.
+
+- A step that makes a release with the run's own token makes `dispatch`
+  the default, and init says which file and line.
+- No such step makes `release` the default.
+- Where it cannot tell, the default is `release` and init says why: a
+  release made with a token it cannot classify, such as a secret of
+  another name or an App's token; a workflow file it cannot read; or, on
+  Forgejo, any release a workflow makes, since Forgejo's documentation
+  says neither whether a release its automatic token makes starts a
+  workflow nor which token may start one through its API. A token
+  written as a value in a workflow is never printed.
+
+The operator is asked with that default; `--yes` takes it.
+
+On GitLab `herald init` writes no job, so `--trigger` does not apply.
+GitLab's documentation says a tag that a CI job's release creates starts
+a tag pipeline
+([Skip multiple pipelines when creating a release](https://docs.gitlab.com/user/project/releases/release_cicd_examples/#skip-multiple-pipelines-when-creating-a-release)).
 
 ## The test message
 
