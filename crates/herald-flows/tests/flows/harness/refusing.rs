@@ -110,6 +110,20 @@ impl herald_ports::Cursors for Refusing {
     async fn forget_member(&self, _: &herald_core::SourceName, _: &str) -> Result<(), StoreError> {
         Err(self.0.clone())
     }
+
+    async fn standings(
+        &self,
+    ) -> Result<Option<herald_ports::Versioned<herald_core::Standings>>, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn put_standings(
+        &self,
+        _: &herald_core::Standings,
+        _: Option<herald_ports::Version>,
+    ) -> Result<herald_ports::Written, StoreError> {
+        Err(self.0.clone())
+    }
 }
 
 impl herald_ports::Schedules for Refusing {

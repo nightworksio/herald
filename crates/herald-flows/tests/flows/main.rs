@@ -118,6 +118,8 @@ mod sessions;
 #[cfg(test)]
 mod slack;
 #[cfg(test)]
+mod standings;
+#[cfg(test)]
 mod teams;
 #[cfg(test)]
 mod teams_mentions;

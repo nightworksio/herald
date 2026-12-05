@@ -278,7 +278,7 @@ a GitHub Enterprise Server's private CA, beside `herald.toml` or in a directory
 native binary, the image and Lambda; other hosts refuse them, naming why. None
 of it applies to the hosts herald reaches on others' behalf, which keep
 ADR-0007's 5 and 10 seconds at most, read no more than "32MiB", go through no
-proxy and trust the Mozilla roots alone.
+proxy and trust the Mozilla roots alone. A read that failed in a way that may pass is sent again in the run, `retries` (2) times after `retry_wait` ("1s"), doubled, or its `Retry-After` up to `retry_after` ("1m"); a post never is ([ADR-0125](.docs/decisions/0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md)).
 
 `[server.inbound]` sets what a signed request may carry and still be
 checked: `replay_window` ("5m"), `signatures` (4) and `covered` (16, the
@@ -294,7 +294,7 @@ first.
 
 `[run]` sets how many routes an event is announced to at once, `routes` (4),
 and how many sources a poll reads at once, `sources` (4). 1 goes one after
-another in the file's order. On the `git-branch`, `forgejo-branch`,
+another in the file's order. `failing_polls` (3, at most 12) sets how many of a source's polls in a row may fail, each a warning, before the run fails ([ADR-0125](.docs/decisions/0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md)). On the `git-branch`, `forgejo-branch`,
 `gitlab-branch`, `repo-variables`, `actions-cache` and `markers` stores, which
 write one record at a time, routes and sources always go one at a time.
 
@@ -312,8 +312,8 @@ Housekeeping also forgets what the store keeps past `[store]`'s
 actors published, "forever"). `keep_ledger` and `keep_notes` also take
 `"forever"`; `keep_activity` ("14d") forgets each day of the activity record [`herald status`](.docs/status.md) reads.
 
-Every store that keeps records also sets `attempts` (3, at most 12), how
-many times it tries a write that lost a race to an unrelated write. The
+Every store that keeps records also sets `attempts` (3, at most 12), how many times it tries a write
+that lost a race to an unrelated write, or was unanswered and, read back, had not landed. The
 `repo-variables` store sets how its lock is taken as abandoned:
 `lock_lease` ("10m", at most "40m"), how long a lock holds by GitHub's
 clock, and `lock_patience` (10, at most 40), how many times a lock with no

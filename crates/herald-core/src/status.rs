@@ -37,13 +37,31 @@ pub const UNPROCESSABLE: u16 = 422;
 pub const TOO_MANY_REQUESTS: u16 = 429;
 /// The server failed; every status from here on is the server's own failure.
 pub const SERVER_ERROR: u16 = 500;
+/// The server does not do what the request asks, now or later.
+pub const NOT_IMPLEMENTED: u16 = 501;
 /// The server cannot answer now.
 pub const UNAVAILABLE: u16 = 503;
+/// The first status past the server's own failures.
+const PAST_SERVER_ERRORS: u16 = 600;
 
 /// Whether `status` is a success.
 #[must_use]
 pub const fn succeeded(status: u16) -> bool {
     status >= OK && status < REDIRECTION
+}
+
+/// Whether `status` is a failure of the server's own that may pass if the
+/// request is sent again: any but 501 (ADR-0125).
+#[must_use]
+pub const fn server_failing(status: u16) -> bool {
+    status >= SERVER_ERROR && status < PAST_SERVER_ERRORS && status != NOT_IMPLEMENTED
+}
+
+/// Whether `status` may say a rate limit was reached: 403 or 429, as
+/// GitHub answers either (ADR-0125).
+#[must_use]
+pub const fn limiting(status: u16) -> bool {
+    status == FORBIDDEN || status == TOO_MANY_REQUESTS
 }
 
 /// What to do about a refusal of `status`, where herald knows a remedy.
@@ -68,6 +86,32 @@ mod tests {
         assert!(succeeded(OK));
         assert!(succeeded(299));
         assert!(!succeeded(300));
+    }
+
+    #[test]
+    fn a_server_s_failure_that_may_pass_is_any_of_the_500s_but_501() {
+        for failing in [SERVER_ERROR, 502, UNAVAILABLE, 504, 599] {
+            assert!(server_failing(failing), "{failing}");
+        }
+        for lasting in [
+            OK,
+            400,
+            FORBIDDEN,
+            NOT_FOUND,
+            TOO_MANY_REQUESTS,
+            NOT_IMPLEMENTED,
+            600,
+        ] {
+            assert!(!server_failing(lasting), "{lasting}");
+        }
+    }
+
+    #[test]
+    fn a_rate_limit_is_answered_with_403_or_429() {
+        assert!(limiting(FORBIDDEN) && limiting(TOO_MANY_REQUESTS));
+        for other in [OK, 400, NOT_FOUND, 428, 430, SERVER_ERROR] {
+            assert!(!limiting(other), "{other}");
+        }
     }
 
     #[test]

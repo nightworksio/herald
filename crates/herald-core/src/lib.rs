@@ -68,6 +68,7 @@ mod revision;
 mod route;
 mod signal;
 mod size;
+mod standings;
 pub mod status;
 mod subscription;
 mod symbols;
@@ -226,6 +227,7 @@ pub use route::{
 };
 pub use signal::{EDITED, Prefer, PrereleaseRule, SIGNAL, Signal, Validators, WITHDRAWN};
 pub use size::Size;
+pub use standings::{Standings, Stood, Went};
 pub use subscription::Subscription;
 pub use symbols::Symbols;
 pub use token::KeptToken;

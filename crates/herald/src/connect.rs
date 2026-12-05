@@ -54,7 +54,8 @@ type Waiting<'a> = &'a (dyn Fn(&str, &Outbound) -> Result<Connection, String> + 
 /// scrubber the run's output shares, where it has one, and each request
 /// heard by what hears the run for its log's `debug` lines (ADR-0089);
 /// with what hears an activity entry the run could not keep, where the
-/// run's output has one (ADR-0099).
+/// run's output has one (ADR-0099); and whether a request herald sends
+/// again waits on Tokio's clock, or is not sent again (ADR-0125).
 pub struct Connector<'a> {
     reaching: Making<'a>,
     waiting: Waiting<'a>,
@@ -62,6 +63,7 @@ pub struct Connector<'a> {
     scrubber: Option<Scrubber>,
     heard: Heard,
     missed: Option<Missed>,
+    paced: bool,
 }
 
 /// A connection that makes each secret a request carries known to
@@ -94,7 +96,16 @@ impl<'a> Connector<'a> {
             scrubber: None,
             heard: Heard::DEAF,
             missed: None,
+            paced: false,
         }
+    }
+
+    /// The same connections, a request herald sends again waiting on
+    /// Tokio's clock between two sendings (ADR-0125).
+    #[must_use]
+    pub const fn paced(mut self) -> Self {
+        self.paced = true;
+        self
     }
 
     /// The same connections, within `outbound`.
@@ -107,6 +118,7 @@ impl<'a> Connector<'a> {
             scrubber: self.scrubber.clone(),
             heard: self.heard.clone(),
             missed: self.missed.clone(),
+            paced: self.paced,
         }
     }
 
@@ -141,6 +153,12 @@ impl<'a> Connector<'a> {
     #[must_use]
     pub fn missed(&self) -> Option<Missed> {
         self.missed.clone()
+    }
+
+    /// Whether a request herald sends again waits on Tokio's clock.
+    #[must_use]
+    pub const fn is_paced(&self) -> bool {
+        self.paced
     }
 
     /// The scrubber the run's output shares, where it has one.
@@ -192,7 +210,7 @@ impl<'a> Connector<'a> {
 }
 
 /// The native binary's connections.
-pub const NATIVE: Connector<'static> = Connector::new(&native, &waiting);
+pub const NATIVE: Connector<'static> = Connector::new(&native, &waiting).paced();
 
 /// What makes the connections a run needs.
 pub type Connect<'a> = &'a Connector<'a>;
@@ -226,4 +244,17 @@ pub fn native(base: Base<'_>, outbound: &Outbound) -> Result<Connection, String>
             .map_err(ConnectError::Build),
     };
     worded(connection)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_native_connections_wait_between_sendings_and_a_connector_waits_once_paced() {
+        assert!(NATIVE.is_paced());
+        let connector = Connector::new(&native, &waiting);
+        assert!(!connector.is_paced());
+        assert!(connector.paced().is_paced());
+    }
 }

@@ -508,7 +508,17 @@ template = "t"
         };
         assert_eq!(swept.len(), 1);
         assert_eq!(swept[0].source.as_str(), "gate");
-        assert_eq!(swept[0].outcome, Sweep::Stopped(unscripted()));
+        assert_eq!(
+            swept[0].outcome,
+            Sweep::Failed {
+                sweep: Box::new(Sweep::Stopped(unscripted())),
+                polls: Err(
+                    "the store could not be reached: the database refused the statements: no answer was scripted"
+                        .to_owned()
+                ),
+                most: 3,
+            }
+        );
         assert_eq!(pollster::block_on(composed.housekeep()), Err(unscripted()));
         let sockets = ScriptedSockets::opening(vec![Ok(vec![Frame::Closed(Some(4004))])]);
         pollster::block_on(composed.hold(&sockets, &Untaken, &FakeTimer::default()));

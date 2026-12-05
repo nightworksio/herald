@@ -3,7 +3,7 @@
 //! what herald's commands print, read with their defaults, and every value
 //! they cannot keep named by key.
 
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU32, NonZeroUsize};
 
 use herald_config::{Announce, Cli, Level, Log, LogFormat, Run, load};
 use jiff::SignedDuration;
@@ -85,6 +85,7 @@ fn a_run_goes_through_four_routes_and_four_sources_at_once_by_default() {
         Run {
             routes: NonZeroUsize::new(4).unwrap(),
             sources: NonZeroUsize::new(4).unwrap(),
+            failing_polls: NonZeroU32::new(3).unwrap(),
         }
     );
     assert_eq!(config.run, Run::default());
@@ -92,18 +93,24 @@ fn a_run_goes_through_four_routes_and_four_sources_at_once_by_default() {
 
 #[test]
 fn every_run_setting_is_read_and_a_mistake_named_by_its_key() {
-    let text = format!("{EXAMPLE}\n[run]\nroutes = 1\nsources = 9\n");
+    let text = format!("{EXAMPLE}\n[run]\nroutes = 1\nsources = 9\nfailing_polls = 12\n");
     let config = load("herald.toml", &text, &nothing, &crate::common::kinds()).unwrap();
     assert_eq!(
         config.run,
         Run {
             routes: NonZeroUsize::MIN,
             sources: NonZeroUsize::new(9).unwrap(),
+            failing_polls: NonZeroU32::new(12).unwrap(),
         }
     );
     for (written, key) in [
         ("routes = 0", "run.routes"),
         ("sources = 0", "run.sources"),
+        ("failing_polls = 0", "run.failing_polls"),
+        (
+            "failing_polls = 13",
+            "run.failing_polls: make it at most 12, four times its default",
+        ),
         ("jobs = 2", "jobs"),
     ] {
         let error = load(

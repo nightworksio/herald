@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use herald_core::{Duration, Inbound, RecordKind, Sandbox, Size};
 use herald_kinds::ConfiguredStore;
-use herald_ports::{Outbound, Proxy, Roots, Scrubber};
+use herald_ports::{Outbound, Proxy, Retry, Roots, Scrubber};
 use jiff::SignedDuration;
 use toml::Spanned;
 
@@ -86,12 +86,38 @@ impl Loader<'_> {
             "http.body",
             &Size::written(Outbound::BODY_MOST),
         );
+        let retry = Retry {
+            times: self.most(
+                file.retries.map(|times| (times.span(), times.into_inner())),
+                Retry::TIMES,
+                Retry::TIMES_MOST,
+                "http.retries",
+                &Retry::TIMES_MOST.to_string(),
+            ),
+            wait: self.most(
+                file.retry_wait
+                    .map(|wait| (wait.span(), wait.into_inner().0)),
+                Retry::WAIT,
+                Retry::WAIT_MOST,
+                "http.retry_wait",
+                &format!("\"{}\"", Duration(Retry::WAIT_MOST).written()),
+            ),
+            after: self.most(
+                file.retry_after
+                    .map(|after| (after.span(), after.into_inner().0)),
+                Retry::AFTER,
+                Retry::AFTER_MOST,
+                "http.retry_after",
+                &format!("\"{}\"", Duration(Retry::AFTER_MOST).written()),
+            ),
+        };
         Outbound {
             connect,
             total,
             proxy,
             roots,
             body,
+            retry,
         }
     }
 
@@ -417,6 +443,14 @@ impl Loader<'_> {
             .map_or_else(Run::default, |file| Run {
                 routes: file.routes.unwrap_or(Run::ROUTES),
                 sources: file.sources.unwrap_or(Run::SOURCES),
+                failing_polls: self.most(
+                    file.failing_polls
+                        .map(|polls| (polls.span(), polls.into_inner())),
+                    Run::FAILING_POLLS,
+                    Run::FAILING_POLLS_MOST,
+                    "run.failing_polls",
+                    &Run::FAILING_POLLS_MOST.to_string(),
+                ),
             })
     }
 

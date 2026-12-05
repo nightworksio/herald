@@ -11,7 +11,7 @@ use herald_ports::{
     Outbound, Owned, RecordOptions, Scrubber, Secret, SecretError, Secrets, Signer, Store,
 };
 
-use crate::counted::Counted;
+use crate::counted::{Counted, Retrying};
 use crate::host::Host;
 
 pub use herald_kinds::{GITHUB_REPOSITORY, GITHUB_TOKEN};
@@ -128,7 +128,8 @@ where
         let http = self.host.connect(Base::At(base), &self.outbound)?;
         Ok(Owned::new(Box::new(
             Counted::scrubbed(http, Arc::clone(&self.made), self.secrets.scrubber.clone())
-                .hearing(self.heard.clone()),
+                .hearing(self.heard.clone())
+                .retrying(Retrying::of(&*self.host, &self.outbound)),
         )))
     }
 
@@ -164,8 +165,9 @@ where
 }
 
 /// The store `store` names, opened through `opening`, where it is one of
-/// the kinds in `stores`, trying a write that lost a race `attempts` times
-/// and each read and write of its records heard by `heard`.
+/// the kinds in `stores`, trying a write that lost a race or met an
+/// unreachable store `attempts` times and each read and write of its
+/// records heard by `heard`.
 ///
 /// # Errors
 ///

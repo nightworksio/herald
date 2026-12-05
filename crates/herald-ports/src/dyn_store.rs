@@ -3,7 +3,7 @@ use herald_core::Decided;
 use herald_core::{
     AuditDay, Cursor, DestinationName, Entry, Feed, Hold, KeptToken, Key, Latest, Listing,
     Membership, PeerKeys, Pending, Publication, PublishedKeys, RouteId, Schedule, SourceName,
-    State, Subscription, Window,
+    Standings, State, Subscription, Window,
 };
 use jiff::Timestamp;
 
@@ -102,6 +102,16 @@ pub trait DynStore: DynPulls + DynRecalls + DynActions + DynActivity + DynLinkKe
         source: &'a SourceName,
         id: &'a str,
     ) -> Boxed<'a, Result<(), StoreError>>;
+
+    /// [`Cursors::standings`].
+    fn standings_boxed(&self) -> Boxed<'_, Result<Option<Versioned<Standings>>, StoreError>>;
+
+    /// [`Cursors::put_standings`].
+    fn put_standings_boxed<'a>(
+        &'a self,
+        standings: &'a Standings,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>>;
 
     /// How its schedules are held.
     fn schedules_keeping(&self) -> Keeping;
@@ -518,6 +528,18 @@ impl<S: Store + Keyring> DynStore for S {
         id: &'a str,
     ) -> Boxed<'a, Result<(), StoreError>> {
         Box::pin(async move { self.cursors().forget_member(source, id).await })
+    }
+
+    fn standings_boxed(&self) -> Boxed<'_, Result<Option<Versioned<Standings>>, StoreError>> {
+        Box::pin(async move { self.cursors().standings().await })
+    }
+
+    fn put_standings_boxed<'a>(
+        &'a self,
+        standings: &'a Standings,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>> {
+        Box::pin(async move { self.cursors().put_standings(standings, expected).await })
     }
 
     fn schedules_keeping(&self) -> Keeping {

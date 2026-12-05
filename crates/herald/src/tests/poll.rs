@@ -50,7 +50,7 @@ fn a_poll_that_stops_says_what_the_next_poll_does() {
         (unkept.code, unkept.out.as_str()),
         (
             STOPPED,
-            "cli: first poll found 1; 0 announced, as backfill asks; the cursor stays where it was: the store could not be reached: GitHub answered 500. The next poll offers them again\n"
+            "cli: first poll found 1; 0 announced, as backfill asks; the cursor stays where it was: the store could not be reached: GitHub answered 500. The next poll offers them again. How many of its polls in a row failed is not known, as the store could not be reached: GitHub answered 500, so the run fails.\n"
         )
     );
     world.state.lock().unwrap().failing = None;
@@ -79,13 +79,40 @@ fn a_poll_that_stops_says_what_the_next_poll_does() {
         .unwrap()
         .forge
         .insert(REPOSITORY.to_owned(), (404, "{}".to_owned()));
+    let stopped = "cli: stopped: GitHub's repository was answered with 404; check the names and ids the config gives. The next poll asks again.";
+    for polls in 1..3 {
+        let unread = herald(&setup, &world, &POLL);
+        assert_eq!(
+            (unread.code, unread.out),
+            (
+                DONE,
+                format!(
+                    "{stopped} {polls} of its polls in a row failed; the run fails once 3 do.\n"
+                )
+            )
+        );
+    }
     let unread = herald(&setup, &world, &POLL);
     assert_eq!(
-        (unread.code, unread.out.as_str()),
+        (unread.code, unread.out),
         (
             STOPPED,
-            "cli: stopped: GitHub's repository was answered with 404; check the names and ids the config gives. The next poll asks again.\n"
+            format!(
+                "{stopped} 3 of its polls in a row failed, as many as [run] failing_polls lets, so the run fails.\n"
+            )
         )
+    );
+    let shown = herald(&setup, &world, &["status"]);
+    let failing = shown
+        .out
+        .lines()
+        .find(|line| line.starts_with("sources.cli: "))
+        .unwrap_or_default();
+    assert!(
+        failing.starts_with("sources.cli: 3 of its polls in a row failed, the first at ")
+            && failing.ends_with("; as many as [run] failing_polls lets, so its runs fail."),
+        "{}",
+        shown.out
     );
 }
 
@@ -182,6 +209,11 @@ fn a_round_stops_where_it_or_a_route_it_released_or_withdrew_through_stopped() {
         }],
         withheld: None,
     };
+    let failed = |polls| Sweep::Failed {
+        sweep: Box::new(Sweep::Stopped(Stop::Store("down".to_owned()))),
+        polls,
+        most: 3,
+    };
     let withdrawn = |outcome| Sweep::Withdrawn {
         identity: Identity::new("github.com/1/v1.0.0"),
         announced: routed(outcome),
@@ -193,6 +225,9 @@ fn a_round_stops_where_it_or_a_route_it_released_or_withdrew_through_stopped() {
         (withdrawn(stop()), true),
         (withdrawn(Outcome::AlreadyAnnounced), false),
         (Sweep::Unchanged, false),
+        (failed(Ok(2)), false),
+        (failed(Ok(3)), true),
+        (failed(Err("down".to_owned())), true),
     ] {
         assert_eq!(halted(&sweep), stops, "{sweep:?}");
     }

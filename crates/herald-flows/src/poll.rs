@@ -104,6 +104,51 @@ pub enum Sweep {
     /// round but not kept in the store, for this reason; the next run
     /// mints it again (ADR-0041).
     Unkept(String),
+    /// A sweep of a round that failed, with how many of its source's polls
+    /// in a row failed, this one among them, or why that is not known, and
+    /// how many `[run] failing_polls` lets fail before one fails the run
+    /// (ADR-0125).
+    Failed {
+        /// The sweep that failed.
+        sweep: Box<Sweep>,
+        /// How many of its source's polls in a row failed, or why that is
+        /// not known.
+        polls: Result<u32, String>,
+        /// How many may fail in a row before one fails the run.
+        most: u32,
+    },
+}
+
+impl Sweep {
+    /// Whether it is a failure of its source's poll: the source not read,
+    /// or what it read not remembered (ADR-0125).
+    #[must_use]
+    pub const fn failed(&self) -> bool {
+        matches!(
+            self,
+            Self::Stopped(_)
+                | Self::Failed { .. }
+                | Self::Polled {
+                    cursor: Remembered::Failed(_),
+                    ..
+                }
+                | Self::Reported {
+                    cursor: Remembered::Failed(_),
+                    ..
+                }
+        )
+    }
+
+    /// Whether a failed sweep fails the run: as many of its source's polls
+    /// in a row failed as `[run] failing_polls` lets, or how many is not
+    /// known (ADR-0125).
+    #[must_use]
+    pub fn fails_the_run(&self) -> bool {
+        match self {
+            Self::Failed { polls, most, .. } => !polls.as_ref().is_ok_and(|polls| polls < most),
+            failed => failed.failed(),
+        }
+    }
 }
 
 /// An event a poll announced, and what every route did with it.

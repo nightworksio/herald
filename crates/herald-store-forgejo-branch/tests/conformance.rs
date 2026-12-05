@@ -509,7 +509,8 @@ mod conformance {
         let late = modelled(Model {
             pushed_late: 1,
             ..Model::default()
-        });
+        })
+        .with(herald_testing::tried_once());
         assert_eq!(
             pollster::block_on(late.put_pinned(&RouteId::new("r"), "1")),
             Err(unavailable("Forgejo answered 500"))
@@ -517,6 +518,18 @@ mod conformance {
         assert_eq!(
             pollster::block_on(late.pinned(&RouteId::new("r"))),
             Ok(None)
+        );
+        let resent = modelled(Model {
+            pushed_late: 1,
+            ..Model::default()
+        });
+        assert_eq!(
+            pollster::block_on(resent.put_pinned(&RouteId::new("r"), "1")),
+            Ok(())
+        );
+        assert_eq!(
+            pollster::block_on(resent.pinned(&RouteId::new("r"))),
+            Ok(Some("1".to_owned()))
         );
         let model = Forgejo::of(Model {
             files: BTreeMap::from([(path.clone(), ("s".to_owned(), STANDARD.encode("x")))]),

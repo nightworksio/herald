@@ -805,22 +805,26 @@ fn swept_as(swept: &[Swept], printed: Printed, out: &mut Logged<'_>) -> u8 {
     code
 }
 
-/// Whether `outcome` stopped: the sweep itself, the cursor of what it
-/// polled or reported, or a route it released or withdrew through.
+/// Whether `outcome` stops the run: a failed sweep, once as many polls of
+/// its source in a row failed as `[run] failing_polls` lets (ADR-0125); a
+/// route that stopped, so the cursor of what it polled or reported was
+/// kept; or a route it released or withdrew through that stopped.
 fn halted(outcome: &Sweep) -> bool {
     let routed = |announced: &[Announced]| {
         announced
             .iter()
             .any(|announced| matches!(announced.outcome, Outcome::Stopped { .. }))
     };
+    if outcome.failed() {
+        return outcome.fails_the_run();
+    }
     match outcome {
-        Sweep::Stopped(_)
-        | Sweep::Polled {
-            cursor: Remembered::Kept | Remembered::Failed(_),
+        Sweep::Polled {
+            cursor: Remembered::Kept,
             ..
         }
         | Sweep::Reported {
-            cursor: Remembered::Kept | Remembered::Failed(_),
+            cursor: Remembered::Kept,
             ..
         } => true,
         Sweep::Released { announced, .. } => announced.iter().any(|fresh| routed(&fresh.announced)),
