@@ -299,7 +299,7 @@ another in the file's order. `failing_polls` (3, at most 12) sets how many of a 
 write one record at a time, routes and sources always go one at a time.
 
 Each source sets how a poll reads it: `backfill`, how many of the newest
-releases, versions or entries the first poll announces, none where absent;
+releases, versions or entries the first poll announces, and the first poll of a signal a forge source takes later ([ADR-0127](.docs/decisions/0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md)), none where absent;
 `page` (30), how many of the newest releases, versions or entries one poll
 reads; `remembered` (500, at least `page`), how many its cursor remembers;
 and `parse` ("4MiB", "16MiB" on Packagist and "32MiB" on npm, and at most four

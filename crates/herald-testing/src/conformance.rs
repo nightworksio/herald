@@ -300,6 +300,7 @@ fn cursor_at(seen: &[&str], etag: &str) -> Cursor {
             herald_core::ReleaseVerdict::Held,
         )]
         .into(),
+        polled: [Signal::Release, Signal::Issue].into(),
         projects: identities
             .iter()
             .map(|identity| (identity.clone(), "conformance".to_owned()))

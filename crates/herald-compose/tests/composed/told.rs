@@ -1,10 +1,12 @@
 //! What a run did, in the words every driver says it.
 
+use std::collections::BTreeSet;
+
 use herald_compose::{Told, told};
 use herald_config::Level;
 use herald_core::{
     Asked, Chore, Command, DestinationName, Draft, Event, Identity, Key, Place, Printed, RouteId,
-    Schedule, SourceName, Step, Visibility,
+    Schedule, Signal, SourceName, Step, Visibility,
 };
 use herald_flows::{
     Announced, Answer, Chored, Did, FollowError, Followed, Fresh, Housekept, HousekeptSchedule,
@@ -109,6 +111,7 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
     assert_eq!(
         swept(Sweep::Polled {
             first: false,
+            begun: BTreeSet::new(),
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
@@ -118,7 +121,22 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
     );
     assert_eq!(
         swept(Sweep::Polled {
+            first: false,
+            begun: BTreeSet::from([Signal::PullRequest, Signal::Issue]),
+            found: 4,
+            announced: Vec::new(),
+            cursor: Remembered::Advanced,
+            remembers: 9,
+        }),
+        [
+            "gate: 4 found, 0 new; first poll of pull-request, issue, whose events are announced as backfill asks",
+            "gate: seen and remembered: 9"
+        ]
+    );
+    assert_eq!(
+        swept(Sweep::Polled {
             first: true,
+            begun: BTreeSet::new(),
             found: 3,
             announced: Vec::new(),
             cursor: Remembered::Failed(refused()),
@@ -344,6 +362,7 @@ fn a_tag_held_for_its_release_and_one_let_go_say_so() {
     assert_eq!(
         swept(Sweep::Polled {
             first: false,
+            begun: BTreeSet::new(),
             found: 1,
             announced: vec![fresh(Some(jiff::Timestamp::UNIX_EPOCH))],
             cursor: Remembered::Advanced,
@@ -711,6 +730,7 @@ fn levels(told: &[Told]) -> Vec<Level> {
 fn a_poll_s_line_has_the_level_of_what_it_found() {
     let polled = |cursor| Sweep::Polled {
         first: false,
+        begun: BTreeSet::new(),
         found: 1,
         announced: Vec::new(),
         cursor,
@@ -779,6 +799,7 @@ fn a_failed_poll_says_how_many_in_a_row_failed_and_whether_the_run_fails() {
     let polled = Sweep::Failed {
         sweep: Box::new(Sweep::Polled {
             first: false,
+            begun: BTreeSet::new(),
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Failed(refused()),

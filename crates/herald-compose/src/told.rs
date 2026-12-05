@@ -187,6 +187,7 @@ fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
         }
         Sweep::Polled {
             first,
+            begun,
             found,
             announced,
             cursor,
@@ -195,8 +196,14 @@ fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
             let new = announced.len();
             let head = if *first {
                 format!("{source}: first poll found {found}; {new} announced, as backfill asks")
-            } else {
+            } else if begun.is_empty() {
                 format!("{source}: {found} found, {new} new")
+            } else {
+                let names: Vec<&str> = begun.iter().map(|signal| signal.name()).collect();
+                format!(
+                    "{source}: {found} found, {new} new; first poll of {}, whose events are announced as backfill asks",
+                    names.join(", ")
+                )
             };
             let tail = match cursor {
                 Remembered::Advanced => String::new(),

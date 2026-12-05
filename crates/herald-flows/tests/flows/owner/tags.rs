@@ -63,6 +63,7 @@ fn a_first_listing_s_members_remember_their_tags_unread_and_a_member_that_joins_
                 "herald",
                 Sweep::Polled {
                     first: false,
+                    begun: BTreeSet::new(),
                     found: 0,
                     announced: Vec::new(),
                     cursor: Remembered::Advanced,

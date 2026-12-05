@@ -3,10 +3,10 @@
 
 use futures_util::stream::{self, StreamExt};
 use herald_config::Config;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::iter::once;
 
-use herald_core::{Cursor, Event, Identity, Polled, SourceName, fresh};
+use herald_core::{Cursor, Event, Identity, Polled, Signal, SourceName, fresh};
 use herald_kinds::{Expand, Poll, Polling, Pull, Unpolled};
 use herald_ports::{
     Clock, Cursors, DynVerifier, Http, Signer, Store, StoreError, Versioned, Waiting, Written,
@@ -38,6 +38,10 @@ pub enum Sweep {
         /// Whether this was the source's first poll, which announces only
         /// its newest `backfill` (ADR-0003).
         first: bool,
+        /// The signals a poll of a source polled before asked for the
+        /// first time, whose events it announced only as `backfill` asks
+        /// (ADR-0127).
+        begun: BTreeSet<Signal>,
         /// How many events the source answered with.
         found: usize,
         /// Each event announced, the oldest first.
@@ -180,10 +184,12 @@ pub(crate) fn stored(error: impl std::fmt::Display) -> Stop {
     Stop::Store(error.to_string())
 }
 
-/// What one poll found and announced, and the cursor to remember where
-/// every route has its events.
+/// What one poll found and announced, the signals it asked for the first
+/// time since its cursor, and the cursor to remember where every route has
+/// its events.
 pub(crate) struct Found {
     pub(crate) count: usize,
+    pub(crate) begun: BTreeSet<Signal>,
     pub(crate) announced: Vec<Fresh>,
     pub(crate) advanced: Option<Cursor>,
     pub(crate) withdrawn: Vec<Sweep>,
@@ -198,14 +204,14 @@ pub(crate) fn halted(unpolled: Unpolled) -> Stop {
     }
 }
 
-/// The events of `found` to announce: those `cursor` has not seen, or with
-/// no cursor every one from `since` on where it is given, and otherwise
-/// the newest `backfill`.
+/// The events of `found` to announce: with no cursor every one from
+/// `since` on where it is given, and otherwise as [`fresh`] says, the
+/// signals of `begun` asked for the first time.
 fn unseen(
     cursor: Option<&Cursor>,
     found: &[Event],
     since: Option<Timestamp>,
-    backfill: usize,
+    (backfill, begun): (usize, &BTreeSet<Signal>),
 ) -> Vec<Event> {
     match (cursor, since) {
         (None, Some(since)) => found
@@ -213,7 +219,7 @@ fn unseen(
             .filter(|event| event.occurred() >= since)
             .cloned()
             .collect(),
-        _ => fresh(cursor, found.to_vec(), backfill),
+        _ => fresh(cursor, found.to_vec(), (backfill, begun)),
     }
 }
 
@@ -260,7 +266,7 @@ pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer, H: Http>(
     let Some(releases) = polled else {
         return Ok(None);
     };
-    let fresh_events = unseen(cursor, &releases.events, since, backfill);
+    let fresh_events = unseen(cursor, &releases.events, since, (backfill, &releases.begun));
     let mut announced = Vec::new();
     let mut settled = true;
     for event in fresh_events.into_iter().rev() {
@@ -293,6 +299,7 @@ pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer, H: Http>(
     });
     Ok(Some(Found {
         count: releases.events.len(),
+        begun: cursor.map_or_else(BTreeSet::new, |_| releases.begun.clone()),
         announced,
         advanced,
         withdrawn: Vec::new(),
@@ -376,6 +383,7 @@ async fn sweep<S: Store, C: Clock, G: Signer, H: Http>(
     };
     let polled = Sweep::Polled {
         first: record.is_none(),
+        begun: found.begun,
         found: found.count,
         announced: found.announced,
         cursor,

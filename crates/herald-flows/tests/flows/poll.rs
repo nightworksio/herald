@@ -1,5 +1,7 @@
+use std::collections::BTreeSet;
+
 use herald_config::{Config, Source, Uses};
-use herald_core::{Cursor, Identity, SourceName};
+use herald_core::{Cursor, Identity, Signal, SourceName};
 use herald_flows::{
     Fresh, Outcome, Ports, PrepareError, Remembered, Stop, Sweep, UnreadSecret, poll, prepare,
 };
@@ -134,6 +136,7 @@ fn a_first_poll_remembers_what_it_finds_and_a_later_one_announces_only_what_is_n
         swept(&config, &store, &first),
         Sweep::Polled {
             first: true,
+            begun: BTreeSet::new(),
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
@@ -146,6 +149,7 @@ fn a_first_poll_remembers_what_it_finds_and_a_later_one_announces_only_what_is_n
             seen: seen(&["v2", "v1"]),
             etag: Some("W/\"2\"".to_owned()),
             project: Some("php-mutation-gate".to_owned()),
+            polled: BTreeSet::from([Signal::Release]),
             ..Cursor::default()
         })
     );
@@ -160,6 +164,7 @@ fn a_first_poll_remembers_what_it_finds_and_a_later_one_announces_only_what_is_n
         announced,
         cursor: remembered,
         remembers,
+        ..
     } = swept(&config, &store, &Script::answering(&answers))
     else {
         panic!("the source was not polled");
@@ -524,3 +529,4 @@ fn a_poll_near_its_host_s_time_limit_asks_no_source_and_keeps_its_cursor() {
 
 mod issues;
 mod origin;
+mod signals;

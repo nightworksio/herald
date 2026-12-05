@@ -3,6 +3,8 @@
 //! and a key set the peer hands over to taken where its rotation is
 //! signed.
 
+use std::collections::BTreeSet;
+
 use herald_config::{Config, Uses, load};
 use herald_core::{Cursor, SourceName};
 use herald_flows::{Connected, Outcome, Ports, Remembered, Stop, Sweep, Swept, poll, prepare};
@@ -286,6 +288,7 @@ fn a_first_pull_is_quiet_and_a_later_one_announces_what_is_new() {
         pulled(&config, &store, &first),
         Sweep::Polled {
             first: true,
+            begun: BTreeSet::new(),
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Advanced,

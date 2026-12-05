@@ -533,6 +533,35 @@ impl Owned {
         })
     }
 
+    /// Each of `members` polled on its own through `http` at `now`, its
+    /// packages read from `list`, where no GraphQL endpoint reads them
+    /// together.
+    async fn each(
+        &self,
+        http: &dyn DynHttp,
+        members: &[(&Listed, Option<&Cursor>)],
+        list: &PackageList,
+        now: jiff::Timestamp,
+    ) -> Vec<Result<Option<Polled>, Unpolled>> {
+        let mut answered = Vec::new();
+        for (repository, cursor) in members {
+            let list = match list {
+                PackageList::Owners(owned)
+                    if !owned.holds(&repository.id) && seen_packages(*cursor) =>
+                {
+                    PackageList::Kept
+                }
+                list => list.clone(),
+            };
+            answered.push(
+                self.releases(repository, list)
+                    .polled(http, *cursor, now)
+                    .await,
+            );
+        }
+        answered
+    }
+
     /// What a hook herald registers on the member named `name` sends,
     /// beside its releases and tags.
     fn sent(&self, name: &str) -> Vec<crate::hooks::Sent> {
@@ -753,23 +782,7 @@ impl Expand for Owned {
                 Rounded::Unread => PackageList::Kept,
             };
             let Some(endpoint) = &self.graphql else {
-                let mut answered = Vec::new();
-                for (repository, cursor) in members {
-                    let list = match &list {
-                        PackageList::Owners(owned)
-                            if !owned.holds(&repository.id) && seen_packages(*cursor) =>
-                        {
-                            PackageList::Kept
-                        }
-                        list => list.clone(),
-                    };
-                    answered.push(
-                        self.releases(repository, list)
-                            .polled(http, *cursor, now)
-                            .await,
-                    );
-                }
-                return answered;
+                return self.each(http, members, &list, now).await;
             };
             let asking = Asking {
                 forge: self.forge,
@@ -837,7 +850,12 @@ impl Expand for Owned {
                 };
                 polled.push(answered.and_then(|found| {
                     found
-                        .map(|found| projected(found, self.named_project(repository)))
+                        .map(|found| {
+                            projected(
+                                crate::first::signalled(found, *cursor, signals),
+                                self.named_project(repository),
+                            )
+                        })
                         .transpose()
                 }));
             }
