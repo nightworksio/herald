@@ -8,11 +8,11 @@
 use herald_config::{Config, MergeQueue};
 use herald_core::Duration;
 use herald_core::merging::{AppliedBy, RoleLost, Runs, Updated, Vouches};
-use herald_kinds::{Branched, Merging};
+use herald_kinds::{Branched, Merging, Writers, WritingApp};
 use herald_ports::DynHttp;
 
 use super::{Findings, Gap, Layer, gap, listed};
-use crate::prepare::{MergeReading, PreparedSource};
+use crate::prepare::{MergeReading, PreparedSource, Signing};
 
 /// What the forge of each merge queue says of the queue's branch and
 /// repository, asked through each source's `Http`: whether it has a merge
@@ -50,6 +50,10 @@ pub(super) async fn forge_said(sources: &[(&PreparedSource, &dyn DynHttp)]) -> F
                 Err(why) => findings.gaps.push(gap(&what, key("method"), why)),
             }
         }
+        if let Some(signing) = &reading.signing {
+            let writers = reading.reader.writers(http, &reading.branch).await;
+            findings.notes.push(others(name, signing, &writers));
+        }
         if reading.queueless {
             continue;
         }
@@ -63,6 +67,52 @@ pub(super) async fn forge_said(sources: &[(&PreparedSource, &dyn DynHttp)]) -> F
         }
     }
     findings
+}
+
+/// What doctor says of who besides herald may write the repository of the
+/// merge queue `name`, whose updates a gesture vouches for by the forge's
+/// signature, `signing` naming herald's own write credential.
+pub(super) fn others(name: &str, signing: &Signing, writers: &Writers) -> String {
+    let own = |app: &WritingApp| {
+        signing.installation == Some(app.installation)
+            || signing.app.as_deref().is_some_and(|issuer| {
+                issuer.parse::<u64>() == Ok(app.id) || app.client_id.as_deref() == Some(issuer)
+            })
+    };
+    let mut named: Vec<String> = writers
+        .workflows
+        .iter()
+        .map(|path| format!("the workflow {path}"))
+        .collect();
+    named.extend(writers.apps.iter().filter(|app| !own(app)).map(|app| {
+        if app.every {
+            format!("the App {}", app.name)
+        } else {
+            format!(
+                "the App {} where it is installed on this repository",
+                app.name
+            )
+        }
+    }));
+    let named: Vec<&str> = named.iter().map(String::as_str).collect();
+    let unread = writers.unread.join("; ");
+    let said = match (named.is_empty(), unread.is_empty()) {
+        (true, true) => "no workflow's token and no App but herald's own may write the repository's contents, so it vouches for herald's own update alone".to_owned(),
+        (true, false) => format!(
+            "herald found no other writer of the repository's contents, but could not tell them all, so it may vouch for more than herald's own update: {unread}"
+        ),
+        (false, true) => format!(
+            "{} may write the repository's contents, so it vouches for such a commit any of them makes as for herald's own update; where one may, give updated = \"never\" or \"approved\"",
+            listed(&named, "and")
+        ),
+        (false, false) => format!(
+            "{} may write the repository's contents, so it vouches for such a commit any of them makes as for herald's own update; where one may, give updated = \"never\" or \"approved\". herald could not tell every other writer: {unread}",
+            listed(&named, "and")
+        ),
+    };
+    format!(
+        "The merge queue {name}: updated = \"signed\" lets a gesture vouch for a commit the forge signed whose parents are the head it vouched for and the base's head, as herald's own update is; {said}."
+    )
 }
 
 /// What doctor says of `branched`, the branch of the merge queue `reading`

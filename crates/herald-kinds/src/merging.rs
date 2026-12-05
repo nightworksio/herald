@@ -278,6 +278,18 @@ pub trait MergeReader: fmt::Debug + Send + Sync {
     /// The methods the repository allows a merge by, asked through `http`.
     fn methods<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Result<Methods, Unpolled>>;
 
+    /// Who besides herald may write the repository's branches, as
+    /// [`Writers`] says, its workflows read on `branch`, asked through
+    /// `http`; none and [`WRITERS_UNSAID`] where the reader never says.
+    fn writers<'a>(&'a self, _http: &'a dyn DynHttp, _branch: &'a str) -> Boxed<'a, Writers> {
+        Box::pin(async {
+            Writers {
+                unread: vec![WRITERS_UNSAID.to_owned()],
+                ..Writers::default()
+            }
+        })
+    }
+
     /// The newest failed runs on the head of `failed` whose job of its
     /// check failed, each with that job and the exact call re-running it
     /// alone, or why none can be re-run, asked through `http` (ADR-0068).
@@ -287,6 +299,41 @@ pub trait MergeReader: fmt::Debug + Send + Sync {
         failed: (&'a str, &'a str),
     ) -> Boxed<'a, Result<Plan, Unpolled>>;
 }
+
+/// Who besides herald may write a repository's branches, as far as its
+/// forge lets the source's read credential see (ADR-0087).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Writers {
+    /// Each workflow file on the queue's branch whose run's token may
+    /// write the repository's contents, by its path.
+    pub workflows: Vec<String>,
+    /// Each App installed on the repository's owner that may write the
+    /// contents of the repositories it is installed on.
+    pub apps: Vec<WritingApp>,
+    /// Each part that could not be read, with why.
+    pub unread: Vec<String>,
+}
+
+/// An App installed on a repository's owner with write access to the
+/// contents of the repositories it is installed on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WritingApp {
+    /// Its name, as its slug.
+    pub name: String,
+    /// Its id.
+    pub id: u64,
+    /// Its client id, where the forge said it.
+    pub client_id: Option<String>,
+    /// Its installation's id.
+    pub installation: u64,
+    /// Whether it is installed on every repository of the owner, rather
+    /// than on those selected, which may hold this one.
+    pub every: bool,
+}
+
+/// What a forge whose reader names no other writer says of them.
+pub const WRITERS_UNSAID: &str =
+    "this forge's reader does not say who else may write its repositories";
 
 /// The methods a repository allows a merge by.
 #[derive(Debug, Clone, PartialEq, Eq)]

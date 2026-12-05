@@ -12,9 +12,7 @@ use toml::de::{DeTable, DeValue, ValueDeserializer};
 use super::sections::Sections;
 use super::{Loader, Value, list};
 use crate::config::Config;
-use crate::error::Errors;
 use crate::files::Files;
-use crate::kinds::Kinds;
 use crate::presets::{Preset, SHIPPED, SHIPPED_PREFIX, shipped};
 
 /// A table of a section, as where it is written, its name and its keys.
@@ -562,7 +560,8 @@ impl Loader<'_> {
 
     /// `tables` given each key `adopted` gives its preset: where a key is
     /// a parameter, written into the tables it lands in; else into each
-    /// table that writes it; else into each route.
+    /// table that writes it; else into the tables of the one section whose
+    /// tables take it; else into each route.
     fn given<'a>(&mut self, adopted: &'a Adopting<'a>, tables: &mut Split<'a>, path: &str) {
         let parameters = match adopted.preset {
             Adopted::Shipped(preset) => preset.parameters,
@@ -577,17 +576,38 @@ impl Loader<'_> {
                 );
             }
         }
+        let taken = tables.taken(self.kinds);
         for (key, value) in &adopted.keys {
             let name = key.get_ref().as_ref();
-            let lands = parameters
+            let at = format!("{path}.{name}");
+            let landing = parameters
                 .iter()
                 .find(|parameter| parameter.key == name)
-                .map(|parameter| parameter.lands.section());
-            let landed = tables.write(name, lands, value);
-            if !landed {
+                .map_or_else(
+                    || tables.landing(name, &taken),
+                    |parameter| Landing::Section(parameter.lands.section()),
+                );
+            let section = match landing {
+                Landing::Written => None,
+                Landing::Section(section) => Some(section),
+                Landing::Several(sections) => {
+                    self.error(
+                        &key.span(),
+                        &at,
+                        format!(
+                            "the preset's tables of {} each take {name}, so it cannot tell which it is for; write them out with herald preset eject {} and give {name} in the one it is for",
+                            list(&sections),
+                            adopted.name
+                        ),
+                    );
+                    continue;
+                }
+            };
+            if !tables.write(name, section, value) {
                 let mut takes: Vec<&str> =
                     parameters.iter().map(|parameter| parameter.key).collect();
                 takes.extend(tables.written());
+                takes.extend(taken.values().flatten().map(String::as_str));
                 takes.sort_unstable();
                 takes.dedup();
                 let takes = if takes.is_empty() {
@@ -597,7 +617,7 @@ impl Loader<'_> {
                 };
                 self.error(
                     &key.span(),
-                    &format!("{path}.{name}"),
+                    &at,
                     format!("the preset takes no key \"{name}\"; it takes {takes}"),
                 );
             }
@@ -631,6 +651,17 @@ impl Writable {
             "a local preset does not write {key}: {why}; give it in the adopting table in herald.toml"
         )
     }
+}
+
+/// Where a key an adopting table gives, which no parameter of its preset
+/// names, lands among the preset's tables.
+enum Landing {
+    /// In each table that writes it.
+    Written,
+    /// In each table of this section.
+    Section(&'static str),
+    /// Nowhere: the tables of each of these sections take it.
+    Several(Vec<&'static str>),
 }
 
 /// A preset's tables: its routes, and its other tables with their section
@@ -691,32 +722,67 @@ impl<'i> Split<'i> {
         }
     }
 
-    /// Whether `value` was written as `key` into the tables of the section
-    /// `lands`, or, with no section, into each table that writes `key`,
-    /// or into each route where none does.
-    fn write(&mut self, key: &str, lands: Option<&str>, value: &Value<'i>) -> bool {
+    /// The keys the tables of each section it writes take, by section, a
+    /// route's with each destination kind's own route options.
+    fn taken(&self, kinds: &crate::Kinds) -> BTreeMap<&'static str, BTreeSet<String>> {
+        let routes = (!self.routes.is_empty()).then_some("routes");
+        routes
+            .into_iter()
+            .chain(self.named.iter().map(|(section, _, _)| *section))
+            .map(|section| {
+                let mut keys = crate::presets::taken(section);
+                if section == "routes" {
+                    keys.extend(
+                        kinds
+                            .preset_route_options()
+                            .into_iter()
+                            .flat_map(|options| options.taken),
+                    );
+                }
+                (section, keys)
+            })
+            .collect()
+    }
+
+    /// Where `key`, which no parameter names, lands: in each table that
+    /// writes it; else in the tables of the one section `taken` says takes
+    /// it, or nowhere where several do; else in each route.
+    fn landing(&self, key: &str, taken: &BTreeMap<&'static str, BTreeSet<String>>) -> Landing {
+        if self.written().any(|written| written == key) {
+            return Landing::Written;
+        }
+        let taking: Vec<&'static str> = taken
+            .iter()
+            .filter(|(_, keys)| keys.contains(key))
+            .map(|(section, _)| *section)
+            .collect();
+        if let [section] = taking.as_slice() {
+            return Landing::Section(*section);
+        }
+        if taking.is_empty() {
+            Landing::Section("routes")
+        } else {
+            Landing::Several(taking)
+        }
+    }
+
+    /// Whether `value` was written as `key` into each table of `section`,
+    /// or, with no section, into each table that writes `key`.
+    fn write(&mut self, key: &str, section: Option<&str>, value: &Value<'i>) -> bool {
         let mut landed = false;
-        let mut put = |table: &mut DeTable<'i>| {
-            table.insert(
-                Spanned::new(value.span(), Cow::Owned(key.to_owned())),
-                value.clone(),
-            );
-            landed = true;
-        };
         let parts = self.routes.iter_mut().map(|route| ("routes", route)).chain(
             self.named
                 .iter_mut()
                 .map(|(section, _, table)| (*section, table)),
         );
-        let parts: Vec<(&str, &mut DeTable<'i>)> = parts.collect();
-        let writes = parts.iter().any(|(_, table)| table.contains_key(key));
-        for (section, table) in parts {
-            let lands = lands.map_or_else(
-                || (writes && table.contains_key(key)) || (!writes && section == "routes"),
-                |lands| section == lands,
-            );
+        for (of, table) in parts {
+            let lands = section.map_or_else(|| table.contains_key(key), |lands| of == lands);
             if lands {
-                put(table);
+                table.insert(
+                    Spanned::new(value.span(), Cow::Owned(key.to_owned())),
+                    value.clone(),
+                );
+                landed = true;
             }
         }
         landed
@@ -823,154 +889,14 @@ fn shifted_table(table: DeTable<'_>, by: usize) -> DeTable<'_> {
         .collect()
 }
 
-/// The tables the config `text`, read from the file named `file`, expands
-/// its `[presets.<name>]` to, as `herald.toml` would write them, a local
-/// preset read through `files`.
-///
-/// # Errors
-///
-/// Where the config adopts no preset as `name`, or holds a mistake.
-pub fn expansion(
-    file: &str,
-    text: &str,
-    files: &dyn Files,
-    name: &str,
-) -> Result<toml::Table, Errors> {
-    let kinds = Kinds::new();
-    let mut loader = Loader::new(file, text, &kinds);
-    let (root, syntax) = DeTable::parse_recoverable(text);
-    let adopts = matches!(
-        root.get_ref().get("presets").map(Spanned::get_ref),
-        Some(DeValue::Table(presets)) if presets.contains_key(name)
-    );
-    let mut adopting = Vec::new();
-    let (_, expanded) = loader.expanding((root.into_inner(), &syntax), files, &mut adopting);
-    let path = format!("presets.{name}");
-    if !adopts {
-        loader.error(
-            &(0..0),
-            &path,
-            format!("{file} adopts no preset as [{path}]"),
-        );
-    }
-    if !loader.errors.is_empty() {
-        return Err(loader.failed());
-    }
-    let mut written = toml::Table::new();
-    let routes: Vec<toml::Value> = expanded
-        .routes
-        .into_iter()
-        .filter(|(at, _)| *at == path)
-        .filter_map(|(_, value)| plain(value))
-        .collect();
-    if !routes.is_empty() {
-        written.insert("routes".to_owned(), toml::Value::Array(routes));
-    }
-    let named = [
-        ("templates", expanded.templates),
-        ("views", expanded.views),
-        ("reports", expanded.reports),
-        ("rules", expanded.rules),
-        ("merge_queues", expanded.merge_queues),
-    ];
-    for (section, parts) in named {
-        for (at, part, value) in parts {
-            let Some(value) = plain(value).filter(|_| at == path) else {
-                continue;
-            };
-            if let toml::Value::Table(tables) = written
-                .entry(section)
-                .or_insert_with(|| toml::Value::Table(toml::Table::new()))
-            {
-                tables.insert(part, value);
-            }
-        }
-    }
-    Ok(written)
-}
-
-/// The tables a config names its destinations, sources, routes, views,
-/// reports, rules and merge queues with, each its `[presets]` adopt among
-/// them.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Tables {
-    /// Each destination's table, by name.
-    pub destinations: toml::Table,
-    /// Each source's table, by name.
-    pub sources: toml::Table,
-    /// Each route's table.
-    pub routes: Vec<toml::Table>,
-    /// Each view's table, by name.
-    pub views: toml::Table,
-    /// Each report's table, by name.
-    pub reports: toml::Table,
-    /// Each rule's table, by name.
-    pub rules: toml::Table,
-    /// Each merge queue's table, by name.
-    pub merge_queues: toml::Table,
-}
-
-/// The tables the config `text`, read from the file named `file`, names its
-/// destinations, sources, routes, views, reports, rules and merge queues
-/// with, a local preset read through
-/// `files`.
-///
-/// # Errors
-///
-/// Where the config holds a mistake.
-pub fn tables(file: &str, text: &str, files: &dyn Files) -> Result<Tables, Errors> {
-    let kinds = Kinds::new();
-    let mut loader = Loader::new(file, text, &kinds);
-    let (root, syntax) = DeTable::parse_recoverable(text);
-    let mut adopting = Vec::new();
-    let (sections, expanded) = loader.expanding((root.into_inner(), &syntax), files, &mut adopting);
-    if !loader.errors.is_empty() {
-        return Err(loader.failed());
-    }
-    let table = |value: Option<Value<'_>>| {
-        value
-            .and_then(plain)
-            .and_then(|value| value.try_into::<toml::Table>().ok())
-            .unwrap_or_default()
-    };
-    let routes = sections
-        .routes
-        .and_then(plain)
-        .and_then(|value| value.try_into::<Vec<toml::Value>>().ok())
-        .unwrap_or_default()
-        .into_iter()
-        .chain(
-            expanded
-                .routes
-                .into_iter()
-                .filter_map(|(_, route)| plain(route)),
-        )
-        .filter_map(|route| route.try_into::<toml::Table>().ok())
-        .collect();
-    let section = |value: Option<Value<'_>>, parts: Vec<Part<'_>>| {
-        let mut written = table(value);
-        for (_, name, part) in parts {
-            if let Some(part) = plain(part) {
-                written.insert(name, part);
-            }
-        }
-        written
-    };
-    Ok(Tables {
-        destinations: table(sections.destinations),
-        sources: table(sections.sources),
-        routes,
-        views: section(sections.views, expanded.views),
-        reports: section(sections.reports, expanded.reports),
-        rules: section(sections.rules, expanded.rules),
-        merge_queues: section(sections.merge_queues, expanded.merge_queues),
-    })
-}
-
 /// `value` as a plain TOML value.
 fn plain(value: Value<'_>) -> Option<toml::Value> {
     serde::Deserialize::deserialize(ValueDeserializer::from(value)).ok()
 }
+
+mod shown;
+
+pub use shown::{Tables, expansion, tables};
 
 #[cfg(test)]
 mod tests;

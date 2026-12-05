@@ -124,6 +124,17 @@ const FORGE_RUNS: When = When::All(&[
 ]);
 /// Where a merge queue merging in it is herald's own.
 const HERALD_RUNS: When = When::Is("merge_queue.runs", "herald");
+/// Where `herald doctor --online` reads who besides herald may write a
+/// repository whose herald queue lets a gesture vouch for herald's own
+/// update by the forge's signature.
+const WRITERS: When = When::All(&[
+    HERALD_RUNS,
+    When::Any(&[
+        When::Unset("merge_queue.updated"),
+        When::Is("merge_queue.updated", "signed"),
+    ]),
+    When::Depends("`herald doctor --online` being run"),
+]);
 /// Where a merge queue merging in it re-runs failed jobs.
 const RETRIES: When = When::Set("merge_queue.retries");
 /// Where the source reads through a GitHub App.

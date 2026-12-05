@@ -35,7 +35,9 @@ directory stops the load, naming the variable and none of its value.
 
 `herald doctor` says what the host lets `[files] allowed` reach and where it
 took that from: the directories `HERALD_FILES_ALLOWED` lists, or the config's
-own directory where it is not set.
+own directory where it is not set. It says so for a config that names such a
+file or lists a directory in `[files] allowed`, and for one that could not be
+read, and not for one that names none.
 
 The native binary, the image, the Action, `herald server` and Lambda read
 `HERALD_FILES_ALLOWED` from their environment. The Node, Bun, Deno, Vercel and

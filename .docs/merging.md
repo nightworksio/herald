@@ -257,7 +257,16 @@ pushed after that read is never vouched for; where no read within
 request leaves as `head-moved` once the head moves, as with `"never"`. Where no GitHub App or Actions
 token but herald's own can write to the queue's pull request branches,
 `"signed"` vouches for herald's update alone; where one may, set
-`"never"` or `"approved"`.
+`"never"` or `"approved"`. `herald doctor --online` names them where its
+read credential lets GitHub say: each workflow on the queue's branch whose
+jobs' token may write the repository's contents, by the job's
+`permissions`, else the workflow's, else the repository's default workflow
+permissions, and each App installed on the owner with Contents write but
+herald's own; what GitHub would not say, such as an organization's Apps to
+one who does not own it, it names as unread. Its read credential reads the
+workflow files with Contents: read, and the default workflow permissions and
+an organization's Apps with Administration: read on the repository and on the
+organization.
 
 It is green only where every check on the head passed, every check the forge
 requires on the base is there and passed, and the forge says it can

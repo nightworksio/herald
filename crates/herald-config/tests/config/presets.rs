@@ -485,7 +485,7 @@ fn a_key_a_preset_with_no_route_neither_takes_nor_writes_is_refused_with_those_i
     .unwrap_err();
     assert!(
         errors.contains(
-            "presets.team.colour: the preset takes no key \"colour\"; it takes \"body\", \"title\""
+            "presets.team.colour: the preset takes no key \"colour\"; it takes \"body\", \"file\", \"title\""
         ),
         "{errors}"
     );
@@ -926,3 +926,4 @@ fn security_alerts_go_to_one_route_the_preset_states_is_private() {
 }
 
 mod local_keys;
+mod passed;

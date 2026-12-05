@@ -87,6 +87,9 @@ pub struct Config {
     /// The keys that name each secret, by the secret's name, such as
     /// `destinations.discord.token`.
     pub secret_keys: BTreeMap<String, Vec<String>>,
+    /// Whether it names a file `[files] allowed` bounds, or lists a
+    /// directory there (ADR-0092 decision 8).
+    pub names_files: bool,
 }
 
 /// What a run does, and so which of the config's secrets it reads

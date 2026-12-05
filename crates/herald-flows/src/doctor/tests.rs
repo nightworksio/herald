@@ -161,12 +161,13 @@ mod merge_queues {
 
     use herald_core::merging::{Method, Runs};
     use herald_kinds::{
-        Branched, Entered, MergeReader, Methods, Polling, Proved, Queued, Unpolled,
+        Branched, Entered, MergeReader, Methods, Polling, Proved, Queued, Unpolled, WRITERS_UNSAID,
+        Writers, WritingApp,
     };
     use herald_ports::{Boxed, DynHttp};
     use herald_testing::ScriptedHttp;
 
-    use crate::prepare::{MergeReading, PreparedSource};
+    use crate::prepare::{MergeReading, PreparedSource, Signing};
 
     #[derive(Debug)]
     struct Said {
@@ -302,6 +303,7 @@ mod merge_queues {
             forge,
             queueless: forge == "forgejo",
             reader: Arc::new(said),
+            signing: None,
         }
     }
 
@@ -451,6 +453,93 @@ mod merge_queues {
                 .contains("does not allow a merge by \"squash\"")
         );
         assert_eq!(findings.notes.len(), 3, "{:?}", findings.notes);
+    }
+
+    #[test]
+    fn doctor_reads_who_else_writes_where_a_gesture_vouches_for_herald_s_update_by_the_forge_s_signature()
+     {
+        let signed = MergeReading {
+            signing: Some(Signing {
+                app: Some("Iv23own".to_owned()),
+                installation: None,
+            }),
+            ..reading("signed", OWN, said(Some(true), queued(None, false, None)))
+        };
+        let findings = doctored(vec![signed]);
+        assert!(
+            findings.notes.iter().any(|note| note.starts_with(
+                "The merge queue signed: updated = \"signed\" lets a gesture vouch for a commit the forge signed"
+            ) && note.ends_with(&format!(
+                "could not tell them all, so it may vouch for more than herald's own update: {WRITERS_UNSAID}."
+            ))),
+            "{:?}",
+            findings.notes
+        );
+        let unsigned = doctored(vec![reading(
+            "unsigned",
+            OWN,
+            said(Some(true), queued(None, false, None)),
+        )]);
+        assert!(
+            !unsigned
+                .notes
+                .iter()
+                .any(|note| note.contains("updated = \"signed\"")),
+            "{:?}",
+            unsigned.notes
+        );
+    }
+
+    #[test]
+    fn every_writer_but_herald_s_own_app_is_named() {
+        let app = |name: &str, (id, client): (u64, Option<&str>), installation: u64| WritingApp {
+            name: name.to_owned(),
+            id,
+            client_id: client.map(ToOwned::to_owned),
+            installation,
+            every: name != "picked",
+        };
+        let writers = Writers {
+            workflows: vec![".github/workflows/bump.yml".to_owned()],
+            apps: vec![
+                app("own", (1, Some("Iv23own")), 10),
+                app("by-id", (2, None), 20),
+                app("installed", (3, None), 30),
+                app("picked", (4, None), 40),
+            ],
+            unread: Vec::new(),
+        };
+        let said = |signing: Signing| super::super::merging::others("q", &signing, &writers);
+        let by_client = said(Signing {
+            app: Some("Iv23own".to_owned()),
+            installation: Some(30),
+        });
+        assert!(
+            by_client.contains(
+                "the workflow .github/workflows/bump.yml, the App by-id and the App picked where it is installed on this repository may write the repository's contents"
+            ),
+            "{by_client}"
+        );
+        let by_id = said(Signing {
+            app: Some("2".to_owned()),
+            installation: None,
+        });
+        assert!(by_id.contains("the App own, the App installed"), "{by_id}");
+        assert!(!by_id.contains("by-id"), "{by_id}");
+        let alone = super::super::merging::others(
+            "q",
+            &Signing {
+                app: None,
+                installation: None,
+            },
+            &Writers::default(),
+        );
+        assert!(
+            alone.ends_with(
+                "no workflow's token and no App but herald's own may write the repository's contents, so it vouches for herald's own update alone."
+            ),
+            "{alone}"
+        );
     }
 }
 

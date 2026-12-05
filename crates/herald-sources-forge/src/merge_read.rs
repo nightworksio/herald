@@ -9,7 +9,7 @@ use herald_core::merging::{ChatMark, Enter, MOST_ENTERED, Updated, Vouches};
 use herald_core::{MOST_RUNS, Permission};
 use herald_kinds::{
     Branched, EnterAsked, Entered, Gesture, Holds, Marked, MergeReader, Methods, Plan, Proved,
-    TakenBack, Unpolled,
+    TakenBack, Unpolled, WRITERS_UNSAID, Writers,
 };
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Request};
 use jiff::{SignedDuration, Timestamp};
@@ -22,6 +22,7 @@ mod forgejo;
 mod github;
 mod gitlab;
 mod owning;
+mod writers;
 
 /// The word that, after a queue's comment command, takes a pull request
 /// out.
@@ -840,6 +841,18 @@ impl MergeReader for ForgeMergeReader {
 
     fn methods<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Result<Methods, Unpolled>> {
         Box::pin(async move { owning::methods(self, &Erased(http)).await })
+    }
+
+    fn writers<'a>(&'a self, http: &'a dyn DynHttp, branch: &'a str) -> Boxed<'a, Writers> {
+        Box::pin(async move {
+            match self.forge() {
+                Forge::GitHub => writers::writers(self, &Erased(http), branch).await,
+                Forge::GitLab | Forge::Forgejo => Writers {
+                    unread: vec![WRITERS_UNSAID.to_owned()],
+                    ..Writers::default()
+                },
+            }
+        })
     }
 
     fn failed<'a>(

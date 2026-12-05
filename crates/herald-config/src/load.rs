@@ -317,7 +317,14 @@ pub fn load_with(
     let secret_keys = secret_keys(root.get_ref());
     let mut adopting = Vec::new();
     let (sections, expanded) = loader.expanding((root.into_inner(), &syntax), files, &mut adopting);
-    let read = &contained(files, file, loader.allowed(sections.files, files));
+    let allowed = loader.allowed(sections.files, files);
+    let lists = !allowed.is_empty();
+    let named = std::cell::Cell::new(false);
+    let contained = contained(files, file, allowed);
+    let read = &|path: &str| {
+        named.set(true);
+        contained(path)
+    };
     loader.version(sections.version);
     loader.specs = loader.declared(sections.kinds);
     let (store, kept) = loader.store(sections.store).unzip();
@@ -408,6 +415,7 @@ pub fn load_with(
             log,
             kinds: std::mem::take(&mut loader.specs),
             secret_keys,
+            names_files: lists || named.get(),
         },
         loader,
         (&source_spans, &queue_spans),
