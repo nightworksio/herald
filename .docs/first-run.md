@@ -49,6 +49,12 @@ It names each secret and writes no secret's value. After writing it says,
 for each secret, where the forge keeps it and the section below on making
 it.
 
+## What is kept off
+
+`off = true` keeps a route, a board or a merge queue off: it is loaded and
+checked as though it were on, `herald doctor` names it, and nothing
+announces, posts or steps for it.
+
 ## The test message
 
 Once the config is written, `herald init` shows the test message as

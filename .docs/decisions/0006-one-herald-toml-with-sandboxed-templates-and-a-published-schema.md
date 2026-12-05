@@ -1,6 +1,6 @@
 # ADR-0006: One `herald.toml`, with sandboxed templates and a published JSON Schema, validated before anything posts
 
-**Status:** Accepted; decision 1's one file extended with preset tables by [ADR-0092](0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md)
+**Status:** Accepted; decision 1's one file extended with preset tables by [ADR-0092](0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md); decision 7's routes kept off amended in place on 2026-12-05
 **Date:** 2026-10-31
 
 ## Context
@@ -134,6 +134,14 @@ template.
 
    `herald preview` renders a route's templates against a sample event, or an
    event file, and prints them as each destination would show them.
+
+   A route saying `off = true` is loaded and checked as though it were on,
+   `herald doctor` names it, and no run announces through it; it is on
+   where `off` is absent. A board
+   ([ADR-0056](0056-a-board-keeps-one-post-of-a-report-and-a-rule-nudges-each-pull-request-past-its-stages.md))
+   and a merge queue
+   ([ADR-0087](0087-a-pull-request-a-writer-queues-goes-to-its-forge-s-merge-queue-or-herald-s-own-proves-it-on-its-base-and-merges-it.md))
+   take `off` alike.
 
 ## Alternatives considered
 

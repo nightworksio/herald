@@ -83,23 +83,34 @@ fn herald_keys(file: &MergeQueueFile) -> Vec<&'static str> {
         .collect()
 }
 
+/// The merge queues a config writes, by name, where each is written, and
+/// the names of those it keeps off.
+type Queues = (
+    BTreeMap<String, MergeQueue>,
+    BTreeMap<String, Range<usize>>,
+    Vec<String>,
+);
+
 impl Loader<'_> {
     /// The merge queues `value` gives, and then each of `expanded`, each
-    /// on a source of `sources`, with where each is written.
+    /// on a source of `sources`, with where each is written and the names
+    /// of those kept off.
     pub(super) fn merge_queues(
         &mut self,
         value: Option<Value<'_>>,
         expanded: Vec<Part<'_>>,
         sources: &BTreeMap<SourceName, Source>,
-    ) -> (BTreeMap<String, MergeQueue>, BTreeMap<String, Range<usize>>) {
+    ) -> Queues {
         let mut queues = BTreeMap::new();
         let mut spans = BTreeMap::new();
+        let mut off = Vec::new();
         let mut branches: BTreeMap<(String, String, String), String> = BTreeMap::new();
         for (path, name, value) in self.sectioned(value, "merge_queues", expanded) {
             let span = value.span();
             let Some(file) = self.typed::<MergeQueueFile>(value, &path) else {
                 continue;
             };
+            let kept_off = file.off;
             let Some(queue) = self.merge_queue(file, (&path, &span), sources) else {
                 continue;
             };
@@ -119,10 +130,13 @@ impl Loader<'_> {
                 );
                 continue;
             }
+            if kept_off {
+                off.push(name.clone());
+            }
             spans.insert(name.clone(), span);
             queues.insert(name, queue);
         }
-        (queues, spans)
+        (queues, spans, off)
     }
 
     /// Each key of the merge queue `file` at `path` its `runs` leaves
