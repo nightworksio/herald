@@ -501,7 +501,8 @@ fn checking_an_image_reads_its_first_tag_and_names_a_blob_redirected_where_blobs
         ),
         [Probed {
             key: "blobs",
-            why: "the registry redirects acme/app's config blobs to https://cdn.example, which blobs does not name, so its tags take the time they are first seen; add it to blobs where it is the registry's own".to_owned()
+            why: "the registry redirects acme/app's config blobs to https://cdn.example, which blobs does not name, so its tags take the time they are first seen; add it to blobs where it is the registry's own".to_owned(),
+            note: false
         }]
     );
     let refused = probed(

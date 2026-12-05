@@ -286,6 +286,7 @@ static JOINED: Cursor = Cursor {
     verdicts: std::collections::BTreeMap::new(),
     polled: std::collections::BTreeSet::new(),
     reached: std::collections::BTreeMap::new(),
+    unpublished: None,
 };
 
 /// The members `chunk` polled together through `http`, as one request

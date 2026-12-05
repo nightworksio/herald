@@ -314,6 +314,7 @@ impl Expand for Namespaced {
         Arc::new(Versions {
             package: Package::new(self.registry, &package.path, &self.options),
             token: self.token.clone(),
+            waits: None,
         })
     }
 

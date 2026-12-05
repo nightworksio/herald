@@ -91,6 +91,10 @@ pub struct Cursor {
     /// back (ADR-0128).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub reached: BTreeMap<String, Timestamp>,
+    /// When a poll first found its package not yet published, while its
+    /// source waits for the package's first version (ADR-0122).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unpublished: Option<Timestamp>,
 }
 
 /// When the proof of the newest envelope a source took of one identity from
@@ -207,6 +211,11 @@ pub struct Polled {
     /// Whether it stopped reading a listing at the most pages a poll reads
     /// before it reached what the poll before had read (ADR-0128).
     pub cut: bool,
+    /// When a poll first found its package not yet published, where it
+    /// found it so: its source waits for the package's first version, and
+    /// a cursor's own mark is dropped once a poll finds the package
+    /// (ADR-0122).
+    pub unpublished: Option<Timestamp>,
 }
 
 impl Polled {
@@ -301,6 +310,7 @@ impl Cursor {
             verdicts: self.verdicts.clone(),
             polled: polled.asked.clone(),
             reached: polled.reached.clone(),
+            unpublished: polled.unpublished,
         }
     }
 
@@ -324,6 +334,7 @@ impl Cursor {
             ahead: self.ahead.clone(),
             polled: self.polled.clone(),
             reached: self.reached.clone(),
+            unpublished: self.unpublished,
             ..advanced
         }
     }

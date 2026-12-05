@@ -149,10 +149,7 @@ impl From<Failure> for Unpolled {
 
 impl From<Failure> for Probed {
     fn from(failure: Failure) -> Self {
-        Self {
-            key: failure.key,
-            why: failure.why,
-        }
+        Self::gap(failure.key, failure.why)
     }
 }
 

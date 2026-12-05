@@ -161,8 +161,9 @@ pub async fn online<H: Http, G: Signer>(
 }
 
 /// What each of `sources`' own check of what it reaches through its `Http`
-/// finds wrong (ADR-0042), and what each that waits for what it names
-/// finds not yet there (ADR-0129).
+/// finds: a gap, or a note of what the source does as its options ask
+/// (ADR-0042, ADR-0122); and what each that waits for the repository it
+/// names finds not yet there (ADR-0129).
 async fn probed(sources: &[(&PreparedSource, &dyn DynHttp)]) -> Findings {
     let mut findings = Findings::default();
     for (source, http) in sources {
@@ -172,15 +173,19 @@ async fn probed(sources: &[(&PreparedSource, &dyn DynHttp)]) -> Findings {
                 "The source {name}: {why}; each poll reads it again until it is found, as missing = \"wait\" says."
             ));
         }
-        findings
-            .gaps
-            .extend(source.poll.probed(*http).await.into_iter().map(|probed| {
-                gap(
+        for probed in source.poll.probed(*http).await {
+            if probed.note {
+                findings
+                    .notes
+                    .push(format!("The source {name}: {}.", probed.why));
+            } else {
+                findings.gaps.push(gap(
                     &format!("reading the source \"{name}\""),
                     format!("sources.{name}.{}", probed.key),
                     probed.why,
-                )
-            }));
+                ));
+            }
+        }
     }
     findings
 }

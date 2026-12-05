@@ -18,5 +18,5 @@ mod packagist;
 
 pub use kind::{CratesIoKind, DockerHubKind, NpmKind, PackagistKind, RegistrySource};
 pub use oci::{OciKind, OciOptions, OciSource};
-pub use options::{Declared, RegistryOptions, TagOrdering, VendorListing};
+pub use options::{Declared, RegistryOptions, TagOrdering, Unpublished, VendorListing};
 pub use package::{Package, Registry};

@@ -314,13 +314,13 @@ impl Image {
             Ok(Some(Dated {
                 redirected: Some(origin),
                 ..
-            })) => vec![Probed {
-                key: "blobs",
-                why: format!(
+            })) => vec![Probed::gap(
+                "blobs",
+                format!(
                     "the registry redirects {}'s config blobs to {origin}, which blobs does not name, so its tags take the time they are first seen; add it to blobs where it is the registry's own",
                     self.name
                 ),
-            }],
+            )],
             Ok(_) => Vec::new(),
             Err(failure) => vec![failure.into()],
         }

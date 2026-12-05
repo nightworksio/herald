@@ -424,6 +424,52 @@ fn a_registry_is_polled_as_a_forge_is_with_one_request() {
 }
 
 #[test]
+fn a_registry_source_that_waits_marks_a_missing_package_and_announces_its_first_versions() {
+    let store = healthy();
+    let mut config = config("");
+    config.sources.insert(
+        SourceName::new("gate"),
+        Source::new(RegistrySource {
+            registry: Registry::CratesIo,
+            options: RegistryOptions {
+                package: Some("gate".to_owned()),
+                unpublished: Some(herald_sources_registry::Unpublished::Wait),
+                ..RegistryOptions::default()
+            },
+        }),
+    );
+    let missing = Script::answering(&[(VERSIONS, 404, "{}")]);
+    assert_eq!(
+        swept(&config, &store, &missing),
+        Sweep::Unpublished {
+            until: NOON
+                .checked_add(jiff::SignedDuration::from_hours(30 * 24))
+                .unwrap(),
+            cursor: Remembered::Advanced,
+        }
+    );
+    let waiting = cursor(&store).unwrap();
+    assert_eq!((waiting.unpublished, waiting.seen.len()), (Some(NOON), 0));
+    let versions = serde_json::json!({ "versions": [
+        { "num": "0.2.0", "created_at": "2026-10-31T12:00:00Z", "yanked": false },
+        { "num": "0.1.0", "created_at": "2026-10-30T12:00:00Z", "yanked": false },
+    ]})
+    .to_string();
+    let mut answers = vec![(VERSIONS, 200, versions.as_str())];
+    answers.extend(announced());
+    answers.extend(announced());
+    let Sweep::Polled {
+        first, announced, ..
+    } = swept(&config, &store, &Script::answering(&answers))
+    else {
+        panic!("the published package was not polled");
+    };
+    assert!(!first);
+    assert_eq!(announced.len(), 2);
+    assert_eq!(cursor(&store).unwrap().unpublished, None);
+}
+
+#[test]
 fn a_docker_hub_token_is_exchanged_before_each_poll_and_a_refused_exchange_stops_it() {
     let store = healthy();
     let mut config = config("");

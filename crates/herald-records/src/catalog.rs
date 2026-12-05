@@ -100,6 +100,7 @@ pub const RECORDS: &[Record] = &[
                     "verdicts",
                     "polled",
                     "reached",
+                    "unpublished",
                 ],
             },
             Fields {

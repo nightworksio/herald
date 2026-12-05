@@ -1,4 +1,4 @@
-use herald_kinds::{Credential, Fault, Permit, SourceConfig, SourceKind, declares};
+use herald_kinds::{Credential, Fault, Permit, Probed, SourceConfig, SourceKind, declares};
 use herald_ports::Secret;
 use herald_testing::{ScriptedHttp, undeclared, unwritten};
 
@@ -94,6 +94,144 @@ fn a_registry_source_names_its_token_and_polls_its_package() {
         poll.remembered(),
         source.options.reading(Registry::Npm).remembered
     );
+}
+
+fn waiting(window: Option<&str>) -> RegistrySource {
+    NpmKind::checked(RegistryOptions {
+        unpublished: Some(crate::Unpublished::Wait),
+        unpublished_window: window.and_then(herald_core::Duration::parse),
+        ..named("sdk-ts", None)
+    })
+    .unwrap()
+}
+
+fn one(source: &RegistrySource) -> Arc<dyn Poll> {
+    let herald_kinds::Polling::One(poll) = source.poller(None, false) else {
+        panic!("a source of one is polled as one");
+    };
+    poll
+}
+
+fn reply(status: u16, body: &str) -> herald_ports::Response {
+    herald_ports::Response {
+        status,
+        headers: Vec::new(),
+        body: body.as_bytes().to_vec(),
+    }
+}
+
+const PUBLISHED: &str = r#"{"versions": {"0.1.0": {}}, "time": {"0.1.0": "2026-12-06T09:00:00Z"}}"#;
+
+fn at(seconds: i64) -> jiff::Timestamp {
+    jiff::Timestamp::from_second(1_800_000_000 + seconds).unwrap()
+}
+
+fn poll_at(
+    poll: &Arc<dyn Poll>,
+    answers: Vec<herald_ports::Response>,
+    cursor: Option<&Cursor>,
+    now: jiff::Timestamp,
+) -> Result<Option<Polled>, Unpolled> {
+    pollster::block_on(poll.polled(&ScriptedHttp::new(answers), cursor, now))
+}
+
+#[test]
+fn a_waiting_source_finds_nothing_while_its_package_is_missing_then_announces_its_first_versions() {
+    let poll = one(&waiting(Some("2d")));
+    assert_eq!(
+        poll.unpublished_window(),
+        Some(SignedDuration::from_hours(48))
+    );
+    let first = poll_at(&poll, vec![reply(404, "{}")], None, at(0))
+        .unwrap()
+        .unwrap();
+    assert_eq!(first.unpublished, Some(at(0)));
+    assert!(first.events.is_empty());
+    let cursor = Cursor::default().advanced(&first, 500);
+    let later = poll_at(&poll, vec![reply(404, "{}")], Some(&cursor), at(86_400))
+        .unwrap()
+        .unwrap();
+    assert_eq!(later.unpublished, Some(at(0)));
+    let published = poll_at(
+        &poll,
+        vec![reply(200, PUBLISHED)],
+        Some(&cursor),
+        at(90_000),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(published.unpublished, None);
+    assert_eq!(published.events[0].identity().as_str(), "npm/sdk-ts/0.1.0");
+    assert_eq!(
+        poll_at(&poll, vec![reply(404, "{}")], Some(&cursor), at(172_801)),
+        Err(Unpolled::Answered {
+            status: 404,
+            reason: format!(
+                "npm has had no package sdk-ts since {}, past unpublished_window, 2d; check package, or raise unpublished_window",
+                at(0)
+            )
+        })
+    );
+    assert_eq!(
+        poll_at(&poll, vec![reply(304, "")], Some(&cursor), at(1)),
+        Ok(None)
+    );
+}
+
+#[test]
+fn a_package_seen_before_or_a_source_that_does_not_wait_fails_on_a_missing_package() {
+    let seen = Cursor {
+        seen: vec![herald_core::Identity::new("npm/sdk-ts/0.1.0")],
+        ..Cursor::default()
+    };
+    let gone = poll_at(
+        &one(&waiting(None)),
+        vec![reply(404, "{}")],
+        Some(&seen),
+        at(0),
+    );
+    assert!(
+        matches!(gone, Err(Unpolled::Answered { status: 404, .. })),
+        "{gone:?}"
+    );
+    let failing = NpmKind::checked(named("sdk-ts", None)).unwrap();
+    assert_eq!(one(&failing).unpublished_window(), None);
+    let refused = poll_at(&one(&failing), vec![reply(404, "{}")], None, at(0));
+    assert!(
+        matches!(refused, Err(Unpolled::Answered { status: 404, .. })),
+        "{refused:?}"
+    );
+}
+
+fn probed(source: &RegistrySource, answers: Vec<herald_ports::Response>) -> Vec<Probed> {
+    pollster::block_on(one(source).probed(&ScriptedHttp::new(answers)))
+}
+
+#[test]
+fn doctor_reads_a_package_s_versions_and_tells_a_missing_one_by_whether_its_source_waits() {
+    let failing = NpmKind::checked(named("sdk-ts", None)).unwrap();
+    assert_eq!(probed(&failing, vec![reply(200, PUBLISHED)]), []);
+    assert_eq!(
+        probed(&failing, vec![reply(404, "{}")]),
+        [Probed::gap(
+            "package",
+            "npm has no package sdk-ts; check package, or set unpublished = \"wait\" where its first version is still to come"
+        )]
+    );
+    assert_eq!(
+        probed(&waiting(None), vec![reply(404, "{}")]),
+        [Probed::note(
+            "unpublished",
+            "npm has no package sdk-ts yet; the source waits for its first version up to 30d from the poll that first finds it missing"
+        )]
+    );
+    let unread = probed(&failing, vec![reply(500, "")]);
+    assert_eq!(unread.len(), 1);
+    assert_eq!(unread[0].key, "package");
+    assert!(!unread[0].note);
+    let unreachable = probed(&failing, Vec::new());
+    assert_eq!(unreachable.len(), 1);
+    assert_eq!(unreachable[0].key, "package");
 }
 
 #[test]
@@ -284,6 +422,7 @@ fn versions_of(registry: Registry, name: &str, pages: Option<usize>) -> Versions
     Versions {
         package: Package::new(registry, name, &options),
         token: None,
+        waits: None,
     }
 }
 
