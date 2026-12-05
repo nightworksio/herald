@@ -1,0 +1,67 @@
+# Writes herald's generated files for a branch and uploads them as the
+# artifact `generated`: herald.schema.json, herald-doctor.schema.json,
+# herald-event.schema.json, .docs/settings.md, .docs/security.md and
+# .docs/gallery. Started by hand by someone with write access:
+#   gh workflow run regenerate.yml -f ref=<branch>
+# The branch's author downloads the artifact and commits it signed. The run
+# holds no secret, writes nothing to the repository and only restores the
+# cargo cache, so a branch's code cannot reach main's cache. It takes only a
+# branch of this repository, not a fork's or a pull request's ref.
+name: regenerate
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "The branch of this repository to write the generated files for"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  generated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Refuse a ref that is not a branch of this repository
+        env:
+          REF: ${{ inputs.ref }}
+        run: git ls-remote --exit-code --heads "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" "refs/heads/${REF}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: clippy-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: Write the generated files
+        run: |
+          cargo run --locked -q -p herald-compose --example schema > herald.schema.json
+          cargo run --locked -q -p herald-compose --example settings > .docs/settings.md
+          cargo run --locked -q -p herald-compose --example security > .docs/security.md
+          cargo run --locked -q -p herald-compose --example gallery
+          cargo run --locked -q -p herald --example doctor-schema > herald-doctor.schema.json
+          cargo run --locked -q -p herald-sources-app --example event-schema > herald-event.schema.json
+      - name: Show what changed
+        run: git status --short && git diff --stat
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated
+          path: |
+            herald.schema.json
+            herald-doctor.schema.json
+            herald-event.schema.json
+            .docs/settings.md
+            .docs/security.md
+            .docs/gallery
+          retention-days: 3
