@@ -483,3 +483,59 @@ pub(crate) async fn refreshed_by<G: Signer, H: Http, T: Tokens>(
     }
     refreshed
 }
+
+/// A token of the GitHub App `name`, `app` in the config, asserting
+/// itself with `key`, that may write the Actions variables of
+/// `repository` (`owner/name`) alone, minted at `now` through `http` and
+/// signed by `signer`, with when it expires (ADR-0118). A token GitHub
+/// minted holding more is revoked and never used.
+///
+/// # Errors
+///
+/// Where the App signs nothing, no token is minted, or the one minted
+/// holds more than it was asked for, saying why.
+pub async fn variables_token<G: Signer, H: Http>(
+    (name, app, key): (&str, &GithubApp, Secret),
+    repository: &str,
+    (signer, http): (&G, &H),
+    now: Timestamp,
+) -> Result<(Secret, Timestamp), String> {
+    let unminted = |why: &dyn std::fmt::Display| {
+        format!("the GitHub App {name} minted no token for the repository's variables: {why}")
+    };
+    let minting = Minting {
+        app: name.to_owned(),
+        issuer: app.issuer.clone(),
+        api: app.api.clone(),
+        key,
+        target: Target::Repository(repository.to_owned()),
+        sources: Vec::new(),
+        minted: Arc::default(),
+        held: Arc::default(),
+        stored: false,
+    };
+    let own = repository.rsplit('/').next().unwrap_or(repository);
+    let narrowing = minting.narrowed(herald_wire::github_app::keeping_variables(own));
+    match narrowing.minted((signer, http), now).await {
+        Ok(Ok(minted)) => {
+            let expires = narrowing
+                .minting
+                .held
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .expires;
+            minted
+                .current()
+                .zip(expires)
+                .ok_or_else(|| unminted(&"GitHub's answer held no token"))
+        }
+        Ok(Err(wide)) => {
+            let why = wide.to_string();
+            let _ = wide
+                .revoked(http as &dyn herald_ports::DynHttp, &app.api)
+                .await;
+            Err(unminted(&why))
+        }
+        Err(error) => Err(unminted(&error)),
+    }
+}

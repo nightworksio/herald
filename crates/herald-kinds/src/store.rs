@@ -83,6 +83,28 @@ pub trait StoreConfig: fmt::Debug + Send + Sync + Itself {
         None
     }
 
+    /// What it writes its records with, as the doctor says it, where its
+    /// options choose among credentials.
+    fn writes_with(&self) -> Option<String> {
+        None
+    }
+
+    /// The GitHub App whose installation tokens it writes with, where its
+    /// options name one (ADR-0118).
+    fn app(&self) -> Option<StoreApp<'_>> {
+        None
+    }
+
+    /// Whether its options hold together: the key under `[store]` that
+    /// does not, and why, where one does not.
+    ///
+    /// # Errors
+    ///
+    /// The key, and why its options do not hold together.
+    fn checked(&self) -> Result<(), (&'static str, String)> {
+        Ok(())
+    }
+
     /// The key under `[store]` whose value no run can keep records with,
     /// and why, where its options name one.
     fn withheld(&self) -> Option<(&'static str, &'static str)> {
@@ -104,6 +126,16 @@ pub trait StoreConfig: fmt::Debug + Send + Sync + Itself {
         opening: Arc<dyn Opening + 'o>,
         options: RecordOptions,
     ) -> Local<'s, Result<Opened<'o>, String>>;
+}
+
+/// A GitHub App a store writes as: the App's name, and the REST API the
+/// store writes at, which the App must mint its tokens at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoreApp<'a> {
+    /// The App's name, as `[github_apps.<name>]` writes it.
+    pub app: &'a str,
+    /// The REST API the store writes at.
+    pub api: String,
 }
 
 /// What a host offers beyond `Http`, which a kind of store or a destination

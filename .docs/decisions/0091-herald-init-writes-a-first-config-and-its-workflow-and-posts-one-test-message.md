@@ -1,6 +1,6 @@
 # ADR-0091: `herald init` writes a first config and its workflow, and posts one test message
 
-**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05
+**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05; decision 5 extended by [ADR-0117](0117-init-and-doctor-read-whether-the-repository-s-actions-settings-allow-herald-s-action-and-say-unknown-where-they-cannot-tell.md), which reads whether the repository's Actions settings allow the workflow's actions
 **Date:** 2026-11-27
 
 ## Context

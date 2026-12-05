@@ -178,7 +178,8 @@ where
                     Arc::clone(&made),
                     scrubber.clone(),
                 )
-                .hearing(traced.clone());
+                .hearing(traced.clone())
+                .minting(config.github_apps.clone());
                 reached(
                     Arc::new(opener),
                     &config.store,

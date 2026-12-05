@@ -25,6 +25,7 @@ use herald_ports::{Scrubber, Secret};
 use herald_sources_forge::Forge;
 use same_file::Handle;
 
+mod actions_policy;
 mod announce;
 mod approve_token;
 mod apps;

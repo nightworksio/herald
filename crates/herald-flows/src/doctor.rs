@@ -640,6 +640,7 @@ fn stored(config: &Config, layer: &Layer, findings: &mut Findings) {
     if let Some(note) = config.store.note() {
         findings.notes.push(note.to_owned());
     }
+    findings.notes.extend(config.store.writes_with());
 }
 
 /// What the markers store, reading the routes' own posts, cannot serve.

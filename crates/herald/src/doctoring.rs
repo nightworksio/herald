@@ -1,6 +1,7 @@
 //! `herald doctor`: what a config asks for that a layer cannot serve, read
-//! offline or, with `--online`, against every secret and each destination
-//! (ADR-0002), printed as lines or as JSON.
+//! offline or, with `--online`, against every secret, each destination and
+//! the Actions settings of the repository holding the config (ADR-0002,
+//! ADR-0117), printed as lines or as JSON.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -444,6 +445,9 @@ pub(crate) async fn doctoring(
     out: &mut dyn Write,
 ) -> u8 {
     let mut findings = findings(config, asked, vars, connect).await;
+    if asked.online {
+        findings.extend(crate::actions_policy::doctored(config, path, vars, connect).await);
+    }
     findings.notes.extend(crate::reach(path, vars));
     let secrets = EnvSecrets::from_vars(vars.clone());
     let mut shown = herald_flows::federation(

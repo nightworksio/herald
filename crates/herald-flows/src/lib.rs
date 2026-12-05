@@ -92,7 +92,7 @@ pub use follows::{FollowError, Followed, followed};
 pub use halted::UNSAID_FAILURE;
 pub use herald_kinds::Replying;
 pub use housekeep::{Chored, Housekept, HousekeptSchedule, housekeep, housekeep_announcing};
-pub use installations::AHEAD as MINTED_AHEAD;
+pub use installations::{AHEAD as MINTED_AHEAD, variables_token};
 pub use merging::{
     Acted, BranchSaid, COMMANDED, Cancel, Cancels, DRAFTED, Found, GONE, Handing, Judged,
     METHODS_UNREAD, MergeQueueRead, Next, OWN_DRAFTED, OWN_REGESTURED, OWN_UNSAID, RACED,

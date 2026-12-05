@@ -71,6 +71,14 @@ fn a_secret_the_platform_does_not_set_says_what_needs_it() {
 }
 
 #[test]
+fn a_host_that_mints_nothing_refuses_a_store_s_app_token() {
+    assert_eq!(
+        pollster::block_on(bare(&[]).variables_token("variables", "cli/cli")),
+        Err(UNMINTED.to_owned())
+    );
+}
+
+#[test]
 fn a_store_s_repository_is_its_own_else_the_run_s() {
     let run = bare(&[(GITHUB_REPOSITORY, "cli/cli")]);
     assert_eq!(run.repository(Some("own/repo")), Ok("own/repo"));
