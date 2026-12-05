@@ -15,14 +15,16 @@ use super::{Loader, Value, list};
 use crate::config::{Config, Schedule, Server};
 use crate::file::{FilesFile, HttpFile, MarkersFile, ScheduleFile, ServerFile};
 use crate::files::{Allowed, Files};
+use crate::layers::LAYERS;
 
 /// The top-level keys of `herald.toml`.
-const SECTIONS: [&str; 33] = [
+const SECTIONS: [&str; 34] = [
     "version",
     "files",
     "presets",
     "kinds",
     "store",
+    LAYERS,
     "markers",
     "destinations",
     "sources",
@@ -149,6 +151,7 @@ impl Loader<'_> {
                 "cli" => &mut sections.cli,
                 "status" => &mut sections.status,
                 "log" => &mut sections.log,
+                LAYERS => continue,
                 other => {
                     self.error(
                         &key.span(),

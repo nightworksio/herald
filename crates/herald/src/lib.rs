@@ -415,7 +415,7 @@ async fn answered(
             doctoring::doctoring(config, path, asked, vars, connect, out).await
         }
         Reading::Store => {
-            say(out, config.store.kind());
+            say(out, config.clone().on(Hosting::Actions.name()).store.kind());
             DONE
         }
         Reading::Orphans(cli::Orphaning::Clear {
@@ -590,12 +590,21 @@ fn loaded(path: &str, text: &str, vars: &BTreeMap<String, String>) -> Result<Con
     let beside = Beside::new(directory, vars)?;
     let mut config = load_with(path, text, &beside, &herald_compose::kinds())
         .map_err(|errors| errors.to_string())?;
+    beside_config(&mut config, directory);
+    for layered in config.layers.each.values_mut() {
+        beside_config(layered, directory);
+    }
+    Ok(config)
+}
+
+/// `config` with its SQLite store's file, where it keeps one, read beside
+/// the config in `directory`.
+fn beside_config(config: &mut Config, directory: &Path) {
     if let Some(options) = config.store.of::<herald_store_sqlite::StoreOptions>() {
         let mut options = options.clone();
         options.path = Some(options.file(directory).display().to_string());
         config.store = herald_config::ConfiguredStore::new(options);
     }
-    Ok(config)
 }
 
 /// The files a config in `directory` names, each read from beside it or

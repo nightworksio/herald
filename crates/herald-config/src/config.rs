@@ -38,6 +38,8 @@ pub struct Config {
     /// Each value still to fill, written as a placeholder, in the order
     /// the file writes them; a run reads [`Config::filled`] (ADR-0006).
     pub unfilled: Vec<crate::Unfilled>,
+    /// The hosts reading a store of their own, each with its config.
+    pub layers: crate::Layers,
     /// Every template, compiled: each template's title and body, and each
     /// route's thread name.
     pub templates: Templates,

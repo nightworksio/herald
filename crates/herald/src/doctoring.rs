@@ -293,13 +293,15 @@ pub(crate) async fn gaps(
     doctor(config, &hosting.layer(), &Hosting::layers(), &here).gaps
 }
 
-/// What doctor finds in `config` for `asked`.
+/// What doctor finds in `config`, as the host `asked` names reads it, for
+/// `asked`.
 async fn findings(
     config: &Config,
     asked: DoctorArgs,
     vars: &BTreeMap<String, String>,
     connect: Connect<'_>,
 ) -> Findings {
+    let config = &config.clone().on(asked.layer.0.name());
     let secrets = EnvSecrets::from_vars(vars.clone());
     let here = here(vars, &secrets, asked.online).await;
     let mut findings = doctor(config, &asked.layer.0.layer(), &Hosting::layers(), &here);

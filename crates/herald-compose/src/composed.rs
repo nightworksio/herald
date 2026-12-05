@@ -90,8 +90,9 @@ where
     H::Sql: 'static,
     H::Kv: 'static,
 {
-    /// `config` composed on `host`, as `hosting` describes it, keeping its
-    /// records in a store of a kind it keeps records in, reading the secrets
+    /// `config`, as the host `hosting` describes reads it, composed on
+    /// `host`, keeping its records in a store of a kind it keeps records in,
+    /// its own where `[layers.<host>]` names one, reading the secrets
     /// a run that `uses` the config reads, and taking leases under the run
     /// name `run`.
     ///
@@ -105,6 +106,7 @@ where
         uses: Uses,
         run: impl Into<String>,
     ) -> Result<Self, String> {
+        let config = config.on(hosting.name());
         Self::kept(host, config, uses, run.into(), Keeping::Stored(hosting)).await
     }
 
@@ -182,7 +184,7 @@ where
                 .hearing(traced.clone());
                 reached(
                     Arc::new(opener),
-                    &config.store,
+                    (&config.store, &config.store_key()),
                     (config.attempts, log.heard()),
                     &hosting.stores(),
                 )

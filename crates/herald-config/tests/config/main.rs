@@ -40,6 +40,8 @@ mod interactions;
 #[cfg(test)]
 mod kinds;
 #[cfg(test)]
+mod layers;
+#[cfg(test)]
 mod load;
 #[cfg(test)]
 mod matching;

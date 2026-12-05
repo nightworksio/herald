@@ -166,8 +166,9 @@ pub(crate) enum Reading {
     Run(Running),
     /// Check the config, and name what it asks for that herald cannot serve.
     Doctor(DoctorArgs),
-    /// Print the kind of store the config keeps its records in, as
-    /// `[store] kind` writes it.
+    /// Print the kind of store the config keeps its records in where the
+    /// CLI runs it, as `[layers.actions.store] kind` writes it, or else
+    /// `[store] kind`.
     Store,
     /// Print a view's open pull requests: whose turn each is, why, and how
     /// long it has waited.

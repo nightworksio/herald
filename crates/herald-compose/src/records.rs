@@ -163,21 +163,22 @@ where
     }
 }
 
-/// The store `store` names, opened through `opening`, where it is one of
-/// the kinds in `stores`, trying a write that lost a race `attempts` times
-/// and each read and write of its records heard by `heard`.
+/// The store `store`, written at `at`, names, opened through `opening`,
+/// where it is one of the kinds in `stores`, trying a write that lost a
+/// race `attempts` times and each read and write of its records heard by
+/// `heard`.
 ///
 /// # Errors
 ///
 /// Where the store is not one of `stores`, or cannot be reached, saying why.
 pub async fn reached<'o>(
     opening: Arc<dyn Opening + 'o>,
-    store: &ConfiguredStore,
+    (store, at): (&ConfiguredStore, &str),
     (attempts, heard): (Attempts, &Heard),
     stores: &[&str],
 ) -> Result<OpenedRecords<'o>, String> {
     if !stores.contains(&store.kind()) {
-        return Err(unserved(stores));
+        return Err(unserved(stores, at));
     }
     let seal = match store.key() {
         Some(key) => Some(

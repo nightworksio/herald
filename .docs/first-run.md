@@ -98,6 +98,12 @@ every record a real announcement reads.
   `HERALD_STORE_KEY`, a key `herald init` makes and prints once. On Forgejo
   and GitLab, `--store-token` names the secret holding the branch's token,
   `HERALD_STORE_TOKEN` where absent.
+- A host may keep its records in a store of its own, such as a config the
+  CLI runs on Actions with `repo-variables` and a Worker serves with `d1`:
+  `[layers.worker.store]`, written as `[store]` is, takes `[store]`'s place
+  on that host alone. `herald doctor` checks each host's own store against
+  what that host serves
+  ([ADR-0002](decisions/0002-three-layers-of-support-and-a-doctor-that-names-the-gaps.md)).
 
 ## Making each credential
 

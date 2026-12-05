@@ -294,9 +294,9 @@ fn undeleted(config: &Config, notes: &mut Vec<String>) {
 
 /// Why a store kind outside `stores` cannot be served.
 #[must_use]
-pub fn unserved(stores: &[&str]) -> String {
+pub fn unserved(stores: &[&str], at: &str) -> String {
     format!(
-        "this herald keeps records in {}; set [store] kind to one of them",
+        "this herald keeps records in {}; set [{at}] kind to one of them",
         listed(stores, "or")
     )
 }
@@ -625,25 +625,37 @@ fn lacked(reached: Features, bot: Features) -> Vec<&'static str> {
     .collect()
 }
 
-/// What `config`'s store asks that no run serves, and what serves the rest.
+/// What `config`'s store asks that no run on `layer` serves, and what
+/// serves the rest.
 fn stored(config: &Config, layer: &Layer, findings: &mut Findings) {
+    let at = config.store_key();
     let kind = config.store.kind();
     if !layer.stores.contains(&kind) {
         findings.gaps.push(gap(
             &format!("keeping records in {kind}"),
-            "store.kind".to_owned(),
-            unserved(&layer.stores),
+            format!("{at}.kind"),
+            unserved(&layer.stores, &at),
         ));
     }
     if let Some((key, why)) = config.store.withheld() {
         findings.gaps.push(gap(
             &format!("keeping records in {kind}"),
-            format!("store.{key}"),
+            format!("{at}.{key}"),
             why.to_owned(),
         ));
     }
     if let Some(note) = config.store.note() {
         findings.notes.push(note.to_owned());
+    }
+}
+
+/// What each other host's own store, of `config`'s, asks that no run on
+/// that host, among `layers`, serves.
+fn layered(config: &Config, layers: &[Layer], findings: &mut Findings) {
+    for (host, layered) in &config.layers.each {
+        if let Some(layer) = layers.iter().find(|layer| layer.name == host.as_str()) {
+            stored(layered, layer, findings);
+        }
     }
 }
 
@@ -909,11 +921,13 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     findings
 }
 
-/// What `config` asks for that `layer` cannot serve, each gap with the
-/// first of `layers`, in ADR-0002's order, that serves it, and what it
-/// leaves to chance, with `here`'s settings (ADR-0002).
+/// What `config`, as `layer`'s host reads it, asks for that `layer` cannot
+/// serve, each gap with the first of `layers`, in ADR-0002's order, that
+/// serves it, what each other host's own store asks that its host cannot
+/// serve, and what it leaves to chance, with `here`'s settings (ADR-0002).
 #[must_use]
 pub fn doctor(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Findings {
+    let config = &config.clone().on(layer.name);
     let mut findings = served(config, layer, layers, here);
     for found in &mut findings.gaps {
         found.first_layer = layers
@@ -926,6 +940,7 @@ pub fn doctor(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> 
             })
             .map(|candidate| candidate.tier);
     }
+    layered(config, layers, &mut findings);
     findings
 }
 
