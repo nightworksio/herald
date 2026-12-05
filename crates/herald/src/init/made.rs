@@ -333,12 +333,21 @@ impl Node {
         }
     }
 
-    /// The line the `index`th line of its text is on: counted from the line
-    /// it is marked at where it is a literal block, whose text begins
-    /// there; else that line.
-    const fn line_of(&self, index: usize) -> usize {
+    /// The line the `index`th line of its text is on: where it is a
+    /// literal block, counted from the line it is marked at, its first line
+    /// that is not blank; else that line.
+    fn line_of(&self, index: usize) -> usize {
         match &self.value {
-            Value::Text { literal: true, .. } => self.line + index,
+            Value::Text {
+                text,
+                literal: true,
+            } => {
+                let blank = text
+                    .lines()
+                    .take_while(|line| line.trim().is_empty())
+                    .count();
+                self.line + index.saturating_sub(blank)
+            }
             _ => self.line,
         }
     }
