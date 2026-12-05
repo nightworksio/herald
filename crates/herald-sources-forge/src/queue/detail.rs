@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use crate::github::Account;
 
-use super::{PAGE, TRUSTED, failed};
+use super::{PAGE, failed, trusted};
 use crate::Forge;
 
 /// What a pull request's reviews are read as.
@@ -77,10 +77,7 @@ impl Given {
     fn decides(&self, forge: Forge) -> Option<bool> {
         match forge {
             Forge::Forgejo => self.official,
-            Forge::GitHub | Forge::GitLab => self
-                .author_association
-                .as_deref()
-                .map(|association| TRUSTED.contains(&association)),
+            Forge::GitHub | Forge::GitLab => self.author_association.as_deref().map(trusted),
         }
     }
 }

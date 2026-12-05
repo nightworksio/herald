@@ -27,6 +27,7 @@ pub(crate) fn pull() -> Pull {
         areas: Vec::new(),
         head_branch: None,
         milestone: None,
+        association: None,
         flips: Vec::new(),
     }
 }

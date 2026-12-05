@@ -249,6 +249,7 @@ fn listed_pull(number: u64) -> Pull {
         areas: Vec::new(),
         head_branch: None,
         milestone: None,
+        association: None,
         flips: Vec::new(),
     }
 }

@@ -586,6 +586,7 @@ pub(crate) fn kept_pull() -> herald_core::KeptPull {
         areas: Vec::new(),
         head_branch: None,
         milestone: None,
+        association: None,
         flips: Vec::new(),
     };
     let key = herald_core::PullKey {

@@ -1,6 +1,6 @@
 use herald_core::{
-    Dequeued, Described, Left, Lifecycle, Mergeable, Milestoned, QueueEntry, QueueState, Turn,
-    Verdict, Visibility,
+    Association, Dequeued, Described, Left, Lifecycle, Mergeable, Milestoned, QueueEntry,
+    QueueState, Turn, Verdict, Visibility,
 };
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -26,7 +26,7 @@ fn pull(state: &str, merged: bool) -> Value {
         "head": { "sha": "abc", "ref": "renovate/serde" }, "base": { "ref": "main" },
         "milestone": { "title": "v2.0", "number": 3 }, "labels": [{ "name": "deps" }],
         "requested_reviewers": [{ "login": "octo" }], "requested_teams": [{ "slug": "core" }],
-        "mergeable": false
+        "mergeable": false, "author_association": "CONTRIBUTOR"
     })
 }
 
@@ -143,6 +143,7 @@ fn a_pull_request_event_describes_it_as_it_now_stands() {
             milestone: Milestoned::Said(Some("v2.0".to_owned())),
             opened: at("2026-11-18T10:00:00Z"),
             updated: at("2026-11-18T11:00:00Z"),
+            association: Some(Association::Contributor),
             lifecycle: Lifecycle::Open,
         }
     );

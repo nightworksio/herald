@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use herald_core::{Pull, Visibility};
+use herald_core::{Association, Pull, Visibility};
 use herald_kinds::{Asked, Unpolled};
 use herald_ports::{DynHttp, Erased, Http as _, Request};
 
@@ -73,7 +73,16 @@ pub(crate) const FAILED: [&str; 6] = [
 
 /// The associations GitHub names a reviewer by whose review decides, as
 /// its review decision counts them.
-pub(crate) const TRUSTED: [&str; 3] = ["OWNER", "MEMBER", "COLLABORATOR"];
+const TRUSTED: [Association; 3] = [
+    Association::Owner,
+    Association::Member,
+    Association::Collaborator,
+];
+
+/// Whether GitHub's association `named` is one whose review decides.
+pub(crate) fn trusted(named: &str) -> bool {
+    Association::of_github(named).is_some_and(|association| TRUSTED.contains(&association))
+}
 
 /// Whether `state` is one a failed check ends in, ignoring case.
 pub(crate) fn failed(state: &str) -> bool {

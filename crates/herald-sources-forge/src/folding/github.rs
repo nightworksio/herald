@@ -1,8 +1,8 @@
 //! GitHub's and Forgejo's deliveries, which both describe alike.
 
 use herald_core::{
-    Described, Folded, Left, Lifecycle, Mergeable, Milestoned, Outcome, QueueEntry, QueueState,
-    Verdict, Visibility,
+    Association, Described, Folded, Left, Lifecycle, Mergeable, Milestoned, Outcome, QueueEntry,
+    QueueState, Verdict, Visibility,
 };
 use herald_wire::SourceError;
 use jiff::Timestamp;
@@ -12,7 +12,7 @@ use super::{Delivery, Read, Said, concluded, keyed};
 use crate::github::{Account, Label};
 use crate::owner::{flagged, named};
 use crate::queue::merging::{dequeued, grouped};
-use crate::queue::{TRUSTED, Titled};
+use crate::queue::{Titled, trusted};
 use crate::wire::read;
 
 #[derive(Deserialize)]
@@ -74,6 +74,7 @@ struct Pull {
     requested_reviewers: Option<Vec<Account>>,
     requested_teams: Option<Vec<Team>>,
     mergeable: Option<bool>,
+    author_association: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -175,6 +176,10 @@ impl Pull {
                 let bot = user.bot();
                 (user.login, bot)
             }),
+            association: self
+                .author_association
+                .as_deref()
+                .and_then(Association::of_github),
             draft: self.draft,
             labels: self
                 .labels
@@ -365,10 +370,7 @@ fn reviewed(
         number,
         reviewer: review.user?.login,
         verdict: verdict.verdict(),
-        decides: review
-            .author_association
-            .as_deref()
-            .map(|association| TRUSTED.contains(&association)),
+        decides: review.author_association.as_deref().map(trusted),
         at: review.submitted_at.unwrap_or(at),
     })
 }

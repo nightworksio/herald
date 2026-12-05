@@ -226,6 +226,49 @@ fn repositories_authors_and_labels_narrow_by_glob() {
 }
 
 #[test]
+fn a_view_selects_by_its_author_s_association_and_leaves_out_what_its_not_names() {
+    let by = |author: &str, association: Option<Association>, number| Pull {
+        author: Some(author.to_owned()),
+        association,
+        ..waited(1, number)
+    };
+    let pulls = [
+        by("owner", Some(Association::Owner), 1),
+        by("newcomer", Some(Association::FirstTimeContributor), 2),
+        by("renovate-fork", Some(Association::None), 3),
+        by("gitlab-user", None, 4),
+    ];
+    let narrowed = |view: View| numbers(&board_of(&view, &pulls));
+    assert_eq!(
+        narrowed(View {
+            associations: vec![Association::FirstTimeContributor, Association::None],
+            ..View::default()
+        }),
+        [vec![2, 3]]
+    );
+    assert_eq!(
+        narrowed(View {
+            not: Unshown {
+                authors: globs(&["renovate*"]),
+                associations: vec![Association::Owner],
+            },
+            ..View::default()
+        }),
+        [vec![2, 4]]
+    );
+}
+
+#[test]
+fn github_s_association_is_read_ignoring_case() {
+    assert_eq!(
+        Association::of_github("FIRST_TIME_CONTRIBUTOR"),
+        Some(Association::FirstTimeContributor)
+    );
+    assert_eq!(Association::of_github("member"), Some(Association::Member));
+    assert_eq!(Association::of_github("STRANGER"), None);
+}
+
+#[test]
 fn bots_are_included_excluded_listed_alone_or_batched() {
     let pulls = [waited(1, 1), bot("Bump a from 1 to 2", "x/y", 2)];
     let with = |bots: Bots| {

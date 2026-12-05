@@ -6,7 +6,8 @@ use std::num::NonZeroUsize;
 use std::collections::BTreeMap;
 
 use herald_core::{
-    Advising, Capacity, Duration, Load, ReportSchedule, Slot, SourceName, Stages, Turn, View,
+    Advising, Association, Capacity, Duration, Load, ReportSchedule, Slot, SourceName, Stages,
+    Turn, View,
 };
 use herald_kinds::Most;
 use jiff::SignedDuration;
@@ -274,6 +275,22 @@ pub(crate) struct RulesFile {
     pub(crate) approval: Option<bool>,
 }
 
+/// `[views.<name>.not]`: what a view leaves out of what the rest of it
+/// shows.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[serde(rename = "ViewNot")]
+pub(crate) struct ViewNotFile {
+    /// The authors it leaves out, by login, each a glob ignoring case.
+    #[serde(default)]
+    pub(crate) authors: Vec<String>,
+    /// The associations with its repository whose authors' pull requests
+    /// it leaves out, as GitHub names them. A view naming any reads
+    /// GitHub's sources alone, the one forge that names them.
+    #[serde(default)]
+    pub(crate) author_association: Vec<Association>,
+}
+
 /// `[views.<name>]`: which open pull requests a report, `herald queue` and
 /// every other surface shows, and how.
 #[derive(Debug, Default, Deserialize, JsonSchema)]
@@ -301,6 +318,15 @@ pub(crate) struct ViewFile {
     /// where empty.
     #[serde(default)]
     pub(crate) authors: Vec<String>,
+    /// The associations, any one of which the author of a pull request it
+    /// shows has with its repository, as GitHub names them; every pull
+    /// request where empty. A view naming any reads GitHub's sources
+    /// alone, the one forge that names them.
+    #[serde(default)]
+    pub(crate) author_association: Vec<Association>,
+    /// What it leaves out of what the rest of it shows.
+    #[serde(default)]
+    pub(crate) not: ViewNotFile,
     /// The labels, any one of which a pull request it shows carries, each a
     /// glob ignoring case; every pull request where empty.
     #[serde(default)]
