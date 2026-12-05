@@ -169,6 +169,62 @@ where more are pinned. A route's `thread` takes `archive_after`, how long
 after the announcement housekeeping archives the thread, and `lock_after`,
 how long after the announcement housekeeping locks and archives it.
 
+A webhook, which cannot read its posts back, keeps the ledger in the
+`actions-cache` store instead. The Actions cache lets every run restore what
+a run on the default branch saved, and nothing a run on a release's tag saved,
+so herald saves its records only from a run on the default branch; a run on a
+tag reads them and refuses to write, saying why
+([ADR-0005](.docs/decisions/0005-an-announcement-is-sent-once-and-finished-if-interrupted.md)).
+The release's workflow announces it by dispatching herald's on the default
+branch, from a job granted `actions: write`:
+
+```yaml
+      - run: gh workflow run herald.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f tag="$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TAG: ${{ github.ref_name }}
+```
+
+and `.github/workflows/herald.yml` runs on that dispatch, and polls on its
+schedule:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to announce, by its tag.
+        required: true
+  schedule:
+    - cron: "17 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: herald
+
+jobs:
+  herald:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nightworksio/herald@<commit-sha>
+        with:
+          command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}
+          tag: ${{ inputs.tag }}
+        env:
+          HERALD_SLACK_WEBHOOK: ${{ secrets.HERALD_SLACK_WEBHOOK }}
+          HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}
+```
+
+A `workflow_dispatch` run starts even where the run's own token dispatches
+it, unlike most events that token makes
+([GitHub](https://docs.github.com/en/actions/concepts/security/github_token)).
+
 ### herald's own ActivityPub actor
 
 A `kind = "activitypub"` destination announces as an actor on your own
