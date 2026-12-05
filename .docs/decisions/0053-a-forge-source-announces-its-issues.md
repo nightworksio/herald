@@ -1,6 +1,6 @@
 # ADR-0053: A forge source announces its issues
 
-**Status:** Accepted
+**Status:** Accepted; decision 4 superseded in part by [ADR-0126](0126-a-poll-hears-an-issue-reopened-by-the-state-its-cursor-last-listed-it-in.md), under which a poll hears a reopening
 **Date:** 2026-11-18
 
 ## Context

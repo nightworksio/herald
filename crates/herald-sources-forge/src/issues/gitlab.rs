@@ -135,12 +135,14 @@ pub(super) fn delivered(
         confidential: attributes.confidential.unwrap_or_default() || name == CONFIDENTIAL_HOOK,
         url: attributes.url,
         occurred,
+        updated: attributes.updated_at,
     };
     Ok((project.path_with_namespace, repository, Some(issue)))
 }
 
 /// The issues in GitLab's listing `body`, parsing no more than `limit`
-/// bytes, each as its state says.
+/// bytes, each as its state says: open as its opening, closed as its
+/// closing.
 pub(super) fn listed(limit: usize, body: &[u8]) -> Result<Vec<ForgeIssue>, SourceError> {
     let listed: Vec<Listed> = herald_wire::read(LISTED, limit, body)?;
     Ok(listed
@@ -168,6 +170,7 @@ pub(super) fn listed(limit: usize, body: &[u8]) -> Result<Vec<ForgeIssue>, Sourc
                 confidential: issue.confidential,
                 url: issue.web_url,
                 occurred,
+                updated: issue.updated_at,
             }
         })
         .collect())
