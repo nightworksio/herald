@@ -160,6 +160,7 @@ fn kept(store: &Failing, head: &str, paths: &[&str], whole: bool) {
         areas: Vec::new(),
         head_branch: None,
         milestone: None,
+        association: None,
         flips: Vec::new(),
     };
     let key = PullKey {

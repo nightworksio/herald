@@ -1,5 +1,5 @@
 use super::Titled;
-use herald_core::{Checks, Mergeable, Pull, Review, Visibility};
+use herald_core::{Association, Checks, Mergeable, Pull, Review, Visibility};
 use herald_wire::SourceError;
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -81,6 +81,7 @@ struct Listed {
     head: Option<Head>,
     base: Option<Base>,
     milestone: Option<Titled>,
+    author_association: Option<String>,
 }
 
 impl Listed {
@@ -105,6 +106,10 @@ impl Listed {
             url: self.html_url,
             bot: self.user.as_ref().is_some_and(Account::bot),
             author: self.user.map(|user| user.login),
+            association: self
+                .author_association
+                .as_deref()
+                .and_then(Association::of_github),
             draft: self.draft,
             labels: self.labels.into_iter().map(|label| label.name).collect(),
             opened: self.created_at,

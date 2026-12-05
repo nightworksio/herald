@@ -72,7 +72,7 @@ no separate requirements document, and there are no requirement IDs.
 | [0052](0052-a-forge-source-announces-its-pull-requests.md) | A forge source announces its pull requests | Accepted |
 | [0053](0053-a-forge-source-announces-its-issues.md) | A forge source announces its issues | Accepted |
 | [0054](0054-a-peer-pushes-into-a-herald-source-it-is-granted.md) | A peer pushes into a herald source it is granted | Accepted; extended by [0064](0064-a-ci-run-s-id-token-is-its-credential.md), [0099](0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md) |
-| [0055](0055-a-report-announces-a-view-of-open-pull-requests-once-a-window.md) | A report announces a view of open pull requests once a window | Accepted |
+| [0055](0055-a-report-announces-a-view-of-open-pull-requests-once-a-window.md) | A report announces a view of open pull requests once a window | Accepted; `herald queue` withholding private repositories' rows too extended by [ADR-0069](0069-herald-s-commands-withhold-private-repositories-rows-unless-their-output-is-said-private.md); decision 1's authors' association and `not` amended in place on 2026-12-05 |
 | [0056](0056-a-board-keeps-one-post-of-a-report-and-a-rule-nudges-each-pull-request-past-its-stages.md) | A board keeps one post of a report, and a rule nudges each pull request past its stages | Accepted; decision 2's board kept off amended in place on 2026-12-05 |
 | [0057](0057-a-view-asks-a-model-only-what-its-rules-cannot-tell-and-keeps-every-answer.md) | A view asks a model only what its rules cannot tell, and keeps every answer | Accepted |
 | [0058](0058-doctor-shows-the-instance-among-other-heralds.md) | doctor shows the instance among other heralds | Accepted |

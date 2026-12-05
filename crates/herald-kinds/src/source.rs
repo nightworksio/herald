@@ -323,6 +323,12 @@ pub trait SourceConfig: fmt::Debug + Send + Sync + Itself {
         None
     }
 
+    /// Whether each pull request it lists names how its author is
+    /// associated with its repository, which a view selects by.
+    fn associated(&self) -> bool {
+        false
+    }
+
     /// How it names the areas of the repository at the full path
     /// `repository`: the narrowest override's way that sets one, or its
     /// own; none where it names none (ADR-0071, ADR-0073).

@@ -93,6 +93,7 @@ pub fn sample_boards() -> [Board; 3] {
         areas: Vec::new(),
         head_branch: None,
         milestone: None,
+        association: None,
         flips: Vec::new(),
     };
     let bump = Pull {

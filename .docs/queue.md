@@ -43,6 +43,8 @@ The view `queue` is built in: every source naming one repository, as
 | `states` | the states it shows | every state |
 | `bots` | `include`, `exclude`, `only`, or `batch`: a bot's pull requests gathered into batches of the same bump across repositories | `batch` |
 | `repositories`, `authors`, `labels` | globs, ignoring case, of the full path, the author's login, and any one label | every one |
+| `author_association` | the associations the author has with the repository, as GitHub names them: `owner`, `member`, `collaborator`, `contributor`, `first-time-contributor`, `first-timer`, `mannequin`, `none`; a view naming any reads GitHub's sources alone | every one |
+| `not` | `{ authors = […], author_association = […] }`: the authors, by glob, and the associations it leaves out | none |
 | `areas` | globs, ignoring case, of any one area its sources name (below) | every one |
 | `stale` | how long one waits with nobody acting before it is stale | `"14d"` |
 | `stale_only` | whether it shows only the stale | `false` |

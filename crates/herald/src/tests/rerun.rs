@@ -297,6 +297,7 @@ fn flaky_seen(world: &World, visibility: herald_core::Visibility) {
         areas: Vec::new(),
         head_branch: None,
         milestone: None,
+        association: None,
         flips: vec![Flip {
             check: "test".to_owned(),
             head: "h1".to_owned(),

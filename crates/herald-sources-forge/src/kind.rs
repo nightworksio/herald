@@ -639,6 +639,10 @@ impl SourceConfig for ForgeSource {
         self.options.forge_teams()
     }
 
+    fn associated(&self) -> bool {
+        self.forge == Forge::GitHub
+    }
+
     fn teams_note(&self) -> Option<String> {
         self.forge_teams()
             .then(|| crate::queue::teams::note(self.forge))

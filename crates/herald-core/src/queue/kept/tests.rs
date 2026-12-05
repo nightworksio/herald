@@ -34,6 +34,7 @@ fn described(updated: i64) -> Described {
         milestone: Milestoned::Said(Some("v2.0".to_owned())),
         opened: at(1_000),
         updated: at(updated),
+        association: None,
         lifecycle: Lifecycle::Open,
     }
 }
