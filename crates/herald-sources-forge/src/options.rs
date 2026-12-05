@@ -378,7 +378,7 @@ pub struct SourceOptions {
     /// Which deployments are announced where the signals take
     /// "deployment": their environments and states, whether they went to
     /// production, and whether each state ends in a post of its own or
-    /// edits one; every deployment's end where absent (ADR-0113).
+    /// edits one; each state a deployment ends in, to any environment, where absent (ADR-0113).
     pub deployments: Option<Deployments>,
     /// The credential an operator's `herald rerun --apply` re-runs a
     /// planned job with, apart from `token` and `app`: never read by a

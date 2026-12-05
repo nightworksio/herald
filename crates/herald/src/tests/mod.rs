@@ -15,6 +15,7 @@ mod files;
 mod first_run;
 mod followers;
 mod forges;
+mod hooked;
 mod housekeep;
 mod import;
 mod init;

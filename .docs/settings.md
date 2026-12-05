@@ -2242,6 +2242,11 @@ A GitHub repository's releases, tags and packages.
 | `sources.<name>.backfill` | integer | How many of the newest releases, tags and package versions the first poll announces; none where absent (ADR-0003). For an owner, it applies to the members the first listing finds; a member found later announces only what it publishes after it was found. |
 | `sources.<name>.codeowners` | array of string | Where a repository's CODEOWNERS file is looked for, in order, the first found read: at most 8 paths in the repository; where absent, the forge's own places in its own order: GitHub `.github/`, the root, `docs/`; GitLab the root, `docs/`, `.gitlab/`; Forgejo the root, `docs/`, `.gitea/`, `.forgejo/` (ADR-0073). |
 | `sources.<name>.codeowners_ref` | [CodeownersRef](#codeownersref) | The branch a repository's CODEOWNERS file is read at: "base", the branch each pull request merges into, or "default", the repository's default branch; where absent, the one the forge applies: "base" on GitHub and GitLab, "default" on Forgejo (Gitea applies "base": set it there) (ADR-0073). |
+| `sources.<name>.deployments` | table | Which deployments are announced where the signals take "deployment": their environments and states, whether they went to production, and whether each state ends in a post of its own or edits one; each state a deployment ends in, to any environment, where absent (ADR-0113). |
+| `sources.<name>.deployments.announce` | [DeploymentAnnounce](#deploymentannounce) | How a deployment is announced: once for each state it ends in ("final"), or as one post edited to each state it reaches, as an edited Release's is ("each"), where the destination edits; "final" where absent. |
+| `sources.<name>.deployments.environments` | array of string | The environments, as globs as `include` writes them, one of which a deployment announced went to; every environment where empty. |
+| `sources.<name>.deployments.production` | boolean | Whether only deployments to a production environment are announced (true), or only the others (false); both where absent. GitHub's `production_environment` says which, and where it is absent the environment named `production` is, as GitHub's own default; a GitLab environment is where its tier is `production`. |
+| `sources.<name>.deployments.states` | array of [DeploymentState](#deploymentstate) | The states a deployment is announced in: `queued`, `pending`, `waiting`, `in_progress`, `success`, `failure`, `error`, `inactive`, and GitLab's `cancelled`, `skipped`, `approved` and `rejected`; where absent, the states a deployment ends in (`success`, `failure`, `error`, `cancelled`, `skipped`) under `announce = "final"`, and every state under `announce = "each"`. |
 | `sources.<name>.discovery` | [Discovery](#discovery) | How an owner source finds the repositories that join or leave it: listing the owner each round ("list"), or only where it holds no listing, its selection changed or a delivery said the owner's repositories changed ("push"); "list" where absent. |
 | `sources.<name>.edits_depth` | integer | How many of the newest Releases a poll watches for an edit of their name or notes, where a route taking the source edits them (`edits = "release"`); 30 where absent, and at most `page`. |
 | `sources.<name>.exclude` | array of string | The names left out, as `include` writes them, whatever `include` says. |
@@ -2389,6 +2394,11 @@ A GitLab project's releases, tags and packages.
 | `sources.<name>.backfill` | integer | How many of the newest releases, tags and package versions the first poll announces; none where absent (ADR-0003). For an owner, it applies to the members the first listing finds; a member found later announces only what it publishes after it was found. |
 | `sources.<name>.codeowners` | array of string | Where a repository's CODEOWNERS file is looked for, in order, the first found read: at most 8 paths in the repository; where absent, the forge's own places in its own order: GitHub `.github/`, the root, `docs/`; GitLab the root, `docs/`, `.gitlab/`; Forgejo the root, `docs/`, `.gitea/`, `.forgejo/` (ADR-0073). |
 | `sources.<name>.codeowners_ref` | [CodeownersRef](#codeownersref) | The branch a repository's CODEOWNERS file is read at: "base", the branch each pull request merges into, or "default", the repository's default branch; where absent, the one the forge applies: "base" on GitHub and GitLab, "default" on Forgejo (Gitea applies "base": set it there) (ADR-0073). |
+| `sources.<name>.deployments` | table | Which deployments are announced where the signals take "deployment": their environments and states, whether they went to production, and whether each state ends in a post of its own or edits one; each state a deployment ends in, to any environment, where absent (ADR-0113). |
+| `sources.<name>.deployments.announce` | [DeploymentAnnounce](#deploymentannounce) | How a deployment is announced: once for each state it ends in ("final"), or as one post edited to each state it reaches, as an edited Release's is ("each"), where the destination edits; "final" where absent. |
+| `sources.<name>.deployments.environments` | array of string | The environments, as globs as `include` writes them, one of which a deployment announced went to; every environment where empty. |
+| `sources.<name>.deployments.production` | boolean | Whether only deployments to a production environment are announced (true), or only the others (false); both where absent. GitHub's `production_environment` says which, and where it is absent the environment named `production` is, as GitHub's own default; a GitLab environment is where its tier is `production`. |
+| `sources.<name>.deployments.states` | array of [DeploymentState](#deploymentstate) | The states a deployment is announced in: `queued`, `pending`, `waiting`, `in_progress`, `success`, `failure`, `error`, `inactive`, and GitLab's `cancelled`, `skipped`, `approved` and `rejected`; where absent, the states a deployment ends in (`success`, `failure`, `error`, `cancelled`, `skipped`) under `announce = "final"`, and every state under `announce = "each"`. |
 | `sources.<name>.discovery` | [Discovery](#discovery) | How an owner source finds the repositories that join or leave it: listing the owner each round ("list"), or only where it holds no listing, its selection changed or a delivery said the owner's repositories changed ("push"); "list" where absent. |
 | `sources.<name>.edits_depth` | integer | How many of the newest Releases a poll watches for an edit of their name or notes, where a route taking the source edits them (`edits = "release"`); 30 where absent, and at most `page`. |
 | `sources.<name>.exclude` | array of string | The names left out, as `include` writes them, whatever `include` says. |
@@ -2536,6 +2546,11 @@ A Forgejo or Gitea repository's releases, tags and packages.
 | `sources.<name>.backfill` | integer | How many of the newest releases, tags and package versions the first poll announces; none where absent (ADR-0003). For an owner, it applies to the members the first listing finds; a member found later announces only what it publishes after it was found. |
 | `sources.<name>.codeowners` | array of string | Where a repository's CODEOWNERS file is looked for, in order, the first found read: at most 8 paths in the repository; where absent, the forge's own places in its own order: GitHub `.github/`, the root, `docs/`; GitLab the root, `docs/`, `.gitlab/`; Forgejo the root, `docs/`, `.gitea/`, `.forgejo/` (ADR-0073). |
 | `sources.<name>.codeowners_ref` | [CodeownersRef](#codeownersref) | The branch a repository's CODEOWNERS file is read at: "base", the branch each pull request merges into, or "default", the repository's default branch; where absent, the one the forge applies: "base" on GitHub and GitLab, "default" on Forgejo (Gitea applies "base": set it there) (ADR-0073). |
+| `sources.<name>.deployments` | table | Which deployments are announced where the signals take "deployment": their environments and states, whether they went to production, and whether each state ends in a post of its own or edits one; each state a deployment ends in, to any environment, where absent (ADR-0113). |
+| `sources.<name>.deployments.announce` | [DeploymentAnnounce](#deploymentannounce) | How a deployment is announced: once for each state it ends in ("final"), or as one post edited to each state it reaches, as an edited Release's is ("each"), where the destination edits; "final" where absent. |
+| `sources.<name>.deployments.environments` | array of string | The environments, as globs as `include` writes them, one of which a deployment announced went to; every environment where empty. |
+| `sources.<name>.deployments.production` | boolean | Whether only deployments to a production environment are announced (true), or only the others (false); both where absent. GitHub's `production_environment` says which, and where it is absent the environment named `production` is, as GitHub's own default; a GitLab environment is where its tier is `production`. |
+| `sources.<name>.deployments.states` | array of [DeploymentState](#deploymentstate) | The states a deployment is announced in: `queued`, `pending`, `waiting`, `in_progress`, `success`, `failure`, `error`, `inactive`, and GitLab's `cancelled`, `skipped`, `approved` and `rejected`; where absent, the states a deployment ends in (`success`, `failure`, `error`, `cancelled`, `skipped`) under `announce = "final"`, and every state under `announce = "each"`. |
 | `sources.<name>.discovery` | [Discovery](#discovery) | How an owner source finds the repositories that join or leave it: listing the owner each round ("list"), or only where it holds no listing, its selection changed or a delivery said the owner's repositories changed ("push"); "list" where absent. |
 | `sources.<name>.edits_depth` | integer | How many of the newest Releases a poll watches for an edit of their name or notes, where a route taking the source edits them (`edits = "release"`); 30 where absent, and at most `page`. |
 | `sources.<name>.exclude` | array of string | The names left out, as `include` writes them, whatever `include` says. |
@@ -3586,6 +3601,14 @@ What tells a view whose turn a pull request is, by name.
 
 Who may see a namespace's packages, where the source declares it.
 
+### DeploymentAnnounce
+
+How a deployment is announced.
+
+### DeploymentState
+
+The state a deployment reached, in GitHub's words where GitHub has one, which every forge's deployment is read as.
+
 ### DiscordVia
 
 How Discord carries commands to herald.
@@ -4090,6 +4113,10 @@ body = "{% if event.attributes.author %}- by {{ event.attributes.author }}\n{% e
 [templates."herald:milestone"]
 title = "{{ event.project }}: {{ event.title }}"
 body = "{{ event.body }}"
+
+[templates."herald:deployment"]
+title = "{{ event.project }}: {{ event.title }}"
+body = "{{ event.body }}{% if event.body and (event.attributes.commit or event.attributes.creator) %}\n\n{% endif %}{% if event.attributes.commit %}- commit {{ event.attributes.commit }}\n{% endif %}{% if event.attributes.creator %}- by {{ event.attributes.creator }}\n{% endif %}"
 
 [templates."herald:report"]
 title = "{{ view.name }}: {{ view.total }} open pull requests{% if view.stale %}, {{ view.stale }} stale{% endif %}"

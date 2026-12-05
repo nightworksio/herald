@@ -2939,6 +2939,116 @@
         }
       ]
     },
+    "DeploymentAnnounce": {
+      "description": "How a deployment is announced.",
+      "oneOf": [
+        {
+          "description": "Once for each state it ends in, each a post of its own.",
+          "type": "string",
+          "const": "final"
+        },
+        {
+          "description": "As one post, edited to each state it reaches, where the destination\nedits.",
+          "type": "string",
+          "const": "each"
+        }
+      ]
+    },
+    "DeploymentState": {
+      "description": "The state a deployment reached, in GitHub's words where GitHub has one,\nwhich every forge's deployment is read as.",
+      "oneOf": [
+        {
+          "description": "It waits to start: GitLab's `created`.",
+          "type": "string",
+          "const": "queued"
+        },
+        {
+          "description": "It is pending: GitHub's `pending`, and a deployment made with no\nstatus yet.",
+          "type": "string",
+          "const": "pending"
+        },
+        {
+          "description": "It waits for an approval or a manual action: GitLab's `blocked`.",
+          "type": "string",
+          "const": "waiting"
+        },
+        {
+          "description": "It runs: GitLab's `running`.",
+          "type": "string",
+          "const": "in_progress"
+        },
+        {
+          "description": "It deployed.",
+          "type": "string",
+          "const": "success"
+        },
+        {
+          "description": "It failed: GitLab's `failed`.",
+          "type": "string",
+          "const": "failure"
+        },
+        {
+          "description": "It could not run.",
+          "type": "string",
+          "const": "error"
+        },
+        {
+          "description": "A newer deployment to its environment took its place.",
+          "type": "string",
+          "const": "inactive"
+        },
+        {
+          "description": "It was cancelled: GitLab's `canceled`.",
+          "type": "string",
+          "const": "cancelled"
+        },
+        {
+          "description": "It was skipped, on GitLab.",
+          "type": "string",
+          "const": "skipped"
+        },
+        {
+          "description": "Someone approved it, on GitLab Premium and Ultimate.",
+          "type": "string",
+          "const": "approved"
+        },
+        {
+          "description": "Someone rejected it, on GitLab Premium and Ultimate.",
+          "type": "string",
+          "const": "rejected"
+        }
+      ]
+    },
+    "Deployments": {
+      "description": "Which deployments a source announces, where its signals take\n\"deployment\".",
+      "type": "object",
+      "properties": {
+        "announce": {
+          "description": "How a deployment is announced: once for each state it ends in\n(\"final\"), or as one post edited to each state it reaches, as an\nedited Release's is (\"each\"), where the destination edits; \"final\"\nwhere absent.",
+          "$ref": "#/$defs/DeploymentAnnounce"
+        },
+        "environments": {
+          "description": "The environments, as globs as `include` writes them, one of which a\ndeployment announced went to; every environment where empty.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "production": {
+          "description": "Whether only deployments to a production environment are announced\n(true), or only the others (false); both where absent. GitHub's\n`production_environment` says which, and where it is absent the\nenvironment named `production` is, as GitHub's own default; a\nGitLab environment is where its tier is `production`.",
+          "type": "boolean"
+        },
+        "states": {
+          "description": "The states a deployment is announced in: `queued`, `pending`,\n`waiting`, `in_progress`, `success`, `failure`, `error`,\n`inactive`, and GitLab's `cancelled`, `skipped`, `approved` and\n`rejected`; where absent, the states a deployment ends in\n(`success`, `failure`, `error`, `cancelled`, `skipped`) under\n`announce = \"final\"`, and every state under `announce = \"each\"`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeploymentState"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "Dequeued": {
       "description": "Why a pull request left its forge's queue or herald's own.",
       "oneOf": [
@@ -8226,6 +8336,11 @@
           "description": "A milestone opened, closed, reopened or deleted.",
           "type": "string",
           "const": "milestone"
+        },
+        {
+          "description": "A deployment to an environment, as each of its states is reported.",
+          "type": "string",
+          "const": "deployment"
         }
       ]
     },
@@ -8602,6 +8717,10 @@
               "description": "The branch a repository's CODEOWNERS file is read at: \"base\", the\nbranch each pull request merges into, or \"default\", the\nrepository's default branch; where absent, the one the forge\napplies: \"base\" on GitHub and GitLab, \"default\" on Forgejo (Gitea\napplies \"base\": set it there) (ADR-0073).",
               "$ref": "#/$defs/CodeownersRef"
             },
+            "deployments": {
+              "description": "Which deployments are announced where the signals take\n\"deployment\": their environments and states, whether they went to\nproduction, and whether each state ends in a post of its own or\nedits one; each state a deployment ends in, to any environment, where absent (ADR-0113).",
+              "$ref": "#/$defs/Deployments"
+            },
             "discovery": {
               "description": "How an owner source finds the repositories that join or leave it:\nlisting the owner each round (\"list\"), or only where it holds no\nlisting, its selection changed or a delivery said the owner's\nrepositories changed (\"push\"); \"list\" where absent.",
               "$ref": "#/$defs/Discovery"
@@ -8975,6 +9094,10 @@
               "description": "The branch a repository's CODEOWNERS file is read at: \"base\", the\nbranch each pull request merges into, or \"default\", the\nrepository's default branch; where absent, the one the forge\napplies: \"base\" on GitHub and GitLab, \"default\" on Forgejo (Gitea\napplies \"base\": set it there) (ADR-0073).",
               "$ref": "#/$defs/CodeownersRef"
             },
+            "deployments": {
+              "description": "Which deployments are announced where the signals take\n\"deployment\": their environments and states, whether they went to\nproduction, and whether each state ends in a post of its own or\nedits one; each state a deployment ends in, to any environment, where absent (ADR-0113).",
+              "$ref": "#/$defs/Deployments"
+            },
             "discovery": {
               "description": "How an owner source finds the repositories that join or leave it:\nlisting the owner each round (\"list\"), or only where it holds no\nlisting, its selection changed or a delivery said the owner's\nrepositories changed (\"push\"); \"list\" where absent.",
               "$ref": "#/$defs/Discovery"
@@ -9347,6 +9470,10 @@
             "codeowners_ref": {
               "description": "The branch a repository's CODEOWNERS file is read at: \"base\", the\nbranch each pull request merges into, or \"default\", the\nrepository's default branch; where absent, the one the forge\napplies: \"base\" on GitHub and GitLab, \"default\" on Forgejo (Gitea\napplies \"base\": set it there) (ADR-0073).",
               "$ref": "#/$defs/CodeownersRef"
+            },
+            "deployments": {
+              "description": "Which deployments are announced where the signals take\n\"deployment\": their environments and states, whether they went to\nproduction, and whether each state ends in a post of its own or\nedits one; each state a deployment ends in, to any environment, where absent (ADR-0113).",
+              "$ref": "#/$defs/Deployments"
             },
             "discovery": {
               "description": "How an owner source finds the repositories that join or leave it:\nlisting the owner each round (\"list\"), or only where it holds no\nlisting, its selection changed or a delivery said the owner's\nrepositories changed (\"push\"); \"list\" where absent.",

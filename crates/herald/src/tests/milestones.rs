@@ -1,14 +1,10 @@
-use herald_crypto::RingSigner;
-use herald_ports::{Algorithm, Secret, Signer as _};
 use serde_json::{Value, json};
 
+use super::hooked::*;
 use super::world::*;
 use crate::{DONE, STOPPED};
 
-const PUBLIC: &str = "/channels/1566200000000000100/messages";
-const PRIVATE: &str = "/channels/1566200000000000200/messages";
 const LISTING: &str = "/repos/cli/cli/milestones?state=open&per_page=30&page=1";
-const SECRET: &str = "Phoenix";
 
 const MILESTONES: &str = r#"version = 1
 [store]
@@ -60,18 +56,6 @@ fn hook(visibility: &str) -> String {
         },
     })
     .to_string()
-}
-
-fn sent(world: &World, channel: &str) -> usize {
-    let seen = world.state.lock().unwrap().seen.clone();
-    seen.iter().filter(|line| line.ends_with(channel)).count()
-}
-
-fn private_only(world: &World, run: &Run) {
-    assert_eq!(sent(world, PRIVATE), 1, "{}{}", run.out, run.err);
-    assert_eq!(sent(world, PUBLIC), 0, "{}", run.out);
-    assert!(!run.out.contains(SECRET), "{}", run.out);
-    assert!(!run.err.contains(SECRET), "{}", run.err);
 }
 
 fn closed_by_poll(config: &str, poll: &[&str]) -> (World, Run) {
@@ -141,41 +125,11 @@ fn poll_output_said_private_names_a_private_repository_s_milestone() {
     }
 }
 
-fn lambda(world: &World, payload: &str) -> Run {
-    let mut setup = setup(MILESTONES);
-    for (name, value) in [
-        ("AWS_LAMBDA_RUNTIME_API", "127.0.0.1:9001"),
-        ("HERALD_WEBHOOK", "hook-secret"),
-    ] {
-        setup.vars.insert(name.to_owned(), value.to_owned());
-    }
-    let signature = on_tokio(RingSigner::default().sign(
-        Algorithm::HmacSha256,
-        &Secret::new("HERALD_WEBHOOK", "hook-secret"),
-        payload.as_bytes(),
-    ))
-    .unwrap();
-    world.state.lock().unwrap().invocations.push_back(json!({
-        "version": "2.0",
-        "requestContext": { "http": { "method": "POST" } },
-        "rawPath": "/hooks/cli",
-        "rawQueryString": "",
-        "headers": {
-            "x-hub-signature-256": format!("sha256={}", herald_core::hex(&signature)),
-            "x-github-event": "milestone",
-            "x-github-delivery": "d-1",
-        },
-        "body": payload,
-        "isBase64Encoded": false,
-    }));
-    herald(&setup, world, &["lambda"])
-}
-
 #[test]
 fn a_private_repository_s_milestone_closed_by_webhook_reaches_only_a_private_route() {
     let world = World::default();
     discord(&world, &[(PRIVATE, 200, r#"{"id":"1"}"#)]);
-    let run = lambda(&world, &hook("private"));
+    let run = lambda(&world, MILESTONES, ("milestone", &hook("private")));
     assert!(run.out.contains("team: announced (post)"), "{}", run.out);
     private_only(&world, &run);
     let world = World::default();
@@ -186,7 +140,7 @@ fn a_private_repository_s_milestone_closed_by_webhook_reaches_only_a_private_rou
             (PRIVATE, 200, r#"{"id":"2"}"#),
         ],
     );
-    let run = lambda(&world, &hook("public"));
+    let run = lambda(&world, MILESTONES, ("milestone", &hook("public")));
     assert!(run.out.contains("public: announced (post)"), "{}", run.out);
     assert_eq!(sent(&world, PUBLIC), 1, "{}", run.out);
 }
@@ -246,12 +200,4 @@ fn a_ci_run_s_garbled_milestone_event_stops_the_announcement() {
         "{}",
         run.err
     );
-}
-
-fn setup_with(config: &str, event: &str) -> Setup {
-    let mut setup = setup(config);
-    setup
-        .vars
-        .insert("GITHUB_EVENT_NAME".to_owned(), event.to_owned());
-    setup
 }
