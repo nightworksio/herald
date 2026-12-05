@@ -1,6 +1,6 @@
 # ADR-0101: Every release file carries a GitHub attestation and an SBOM, built and attested in a reusable workflow
 
-**Status:** Accepted
+**Status:** Accepted; its SBOM check extended to the tag's version by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md)
 **Date:** 2026-11-27
 
 ## Context
@@ -78,3 +78,4 @@ reads release asset names such as `*.sigstore.json`
 - [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md): the supply chain
 - [ADR-0009](0009-herald-ships-as-binaries-an-action-an-image-and-a-wasm-build.md): what herald ships
 - [ADR-0012](0012-a-release-is-drafted-by-the-bot-signed-by-the-maintainer-and-published-after-the-full-gate.md): the release
+- [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md): each SBOM lists its crate at the tag's version

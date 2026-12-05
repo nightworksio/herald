@@ -7,7 +7,8 @@ Usage:
                      component WASM names
   sbom.py check      refuses the SPDX or CycloneDX JSON SBOM names where it
                      does not list the crate CRATE and at least one other
-                     package
+                     package, or, given TAG, does not list CRATE at TAG's
+                     version (ADR-0113)
 
 syft reads the audit data of ELF, PE and Mach-O binaries but not of wasm, so
 the wasm module and the components take their CycloneDX from here and their
@@ -19,6 +20,8 @@ import os
 import sys
 import uuid
 import zlib
+
+import release
 
 SECTION = ".dep-v0"
 MODULE = b"\0asm\x01\0\0\0"
@@ -124,23 +127,32 @@ def cyclonedx(data: dict, digest: str, name: str) -> dict:
     }
 
 
-def listed(sbom: dict) -> list[str]:
-    """The names of every package an SPDX or CycloneDX document lists."""
+def listed(sbom: dict) -> list[tuple[str, str]]:
+    """The name and version of every package an SPDX or CycloneDX document lists."""
     if sbom.get("bomFormat") == "CycloneDX":
-        return [component["name"] for component in sbom.get("components", []) if "name" in component]
+        return [
+            (component["name"], component.get("version", ""))
+            for component in sbom.get("components", [])
+            if "name" in component
+        ]
     if str(sbom.get("spdxVersion", "")).startswith("SPDX-"):
-        return [package["name"] for package in sbom.get("packages", [])]
+        return [(package["name"], package.get("versionInfo", "")) for package in sbom.get("packages", [])]
     raise Refused("the file is neither an SPDX nor a CycloneDX JSON.")
 
 
-def check(sbom: dict, root: str) -> int:
-    """How many packages the SBOM lists, refusing one without the root crate
-    or without any other package."""
-    names = listed(sbom)
+def check(sbom: dict, root: str, version: str = "") -> int:
+    """How many packages the SBOM lists, refusing one without the root crate,
+    without any other package, or, where a version is given, without the
+    root crate at that version."""
+    packages = listed(sbom)
+    names = [name for name, _ in packages]
     if root not in names:
         raise Refused(f"the SBOM does not list {root}.")
     if len(names) < 2:
         raise Refused(f"the SBOM lists {root} and nothing it is built from.")
+    if version and (root, version) not in packages:
+        found = sorted(listed_version for name, listed_version in packages if name == root)
+        raise Refused(f"the SBOM lists {root} at {', '.join(found)}, not {version}.")
     return len(names)
 
 
@@ -167,10 +179,11 @@ def main(argv: list[str]) -> int:
         if command == "check":
             path = inside(os.environ["SBOM"])
             with open(path, encoding="utf-8") as file:
-                count = check(json.load(file), os.environ["CRATE"])
+                tag = os.environ.get("TAG", "")
+                count = check(json.load(file), os.environ["CRATE"], release.spelled(tag) if tag else "")
             print(f"{os.path.basename(path)} lists {count} packages.")
             return 0
-    except Refused as refused:
+    except (Refused, release.Refused) as refused:
         print(f"::error::sbom.py {command}: {refused}", file=sys.stderr)
         return 2
     print(__doc__, file=sys.stderr)

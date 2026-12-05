@@ -5,7 +5,7 @@
         "method": "GET",
         "url": "«secret:HERALD_DISCORD_WEBHOOK»",
         "headers": {
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },
       "response": {

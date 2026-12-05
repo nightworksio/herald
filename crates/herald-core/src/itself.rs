@@ -21,3 +21,27 @@ pub const VERSION: &str = version!();
 
 /// herald's name, as it names itself to other software.
 pub const NAME: &str = "herald";
+
+/// How a recorded request or the gallery shows herald's version, so neither
+/// changes with the version that sent it.
+pub const VERSION_SHOWN: &str = "«version»";
+
+/// `text` with herald's version shown as [`VERSION_SHOWN`].
+#[must_use]
+pub fn unversioned(text: &str) -> String {
+    text.replace(VERSION, VERSION_SHOWN)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_version_is_shown_by_its_placeholder() {
+        assert_eq!(
+            unversioned(&format!("herald/{VERSION} (+{})", repository!())),
+            "herald/«version» (+https://github.com/nightworksio/herald)"
+        );
+        assert_eq!(unversioned("herald"), "herald");
+    }
+}

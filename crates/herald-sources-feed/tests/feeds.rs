@@ -2,6 +2,7 @@
 
 #[cfg(test)]
 mod feeds {
+    use herald_core::itself::unversioned;
     use herald_core::{Cursor, Kind, digest};
     use herald_ports::Response;
     use herald_sources_feed::{Feed, FeedOptions};
@@ -316,11 +317,11 @@ mod feeds {
             ..Cursor::default()
         };
         assert_eq!(
-            notes.request(Some(&cursor)).to_string(),
+            unversioned(&notes.request(Some(&cursor)).to_string()),
             [
                 "GET https://notes.example/rss",
                 "Accept: application/atom+xml, application/rss+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.1",
-                "User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)",
+                "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
                 "If-None-Match: \"a\"",
                 "If-Modified-Since: Sun, 01 Nov 2026 04:01:25 GMT",
             ]

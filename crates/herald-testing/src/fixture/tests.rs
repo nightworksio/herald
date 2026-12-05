@@ -61,6 +61,29 @@ fn a_request_is_recorded_with_its_secrets_redacted_and_its_json_as_json() {
 }
 
 #[test]
+fn a_user_agent_is_recorded_with_herald_s_version_shown_whatever_it_is() {
+    let request = Request::new(Method::Get, SecretText::plain("https://example.org"))
+        .header(
+            "If-None-Match",
+            SecretText::plain(herald_core::itself::VERSION),
+        )
+        .identified();
+    assert_eq!(
+        Recorded::of(&request).headers,
+        BTreeMap::from([
+            (
+                "If-None-Match".to_owned(),
+                herald_core::itself::VERSION.to_owned()
+            ),
+            (
+                "User-Agent".to_owned(),
+                "herald/«version» (+https://github.com/nightworksio/herald)".to_owned()
+            ),
+        ])
+    );
+}
+
+#[test]
 fn a_replay_answers_the_request_it_holds_next() {
     let replay = Replay::of(fixture());
     let response = pollster::block_on(replay.send(message("hi"))).unwrap();

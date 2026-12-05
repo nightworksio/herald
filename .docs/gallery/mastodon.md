@@ -19,7 +19,7 @@ release to mastodon, sample release (plain):
 release to mastodon, sample release (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381
@@ -44,7 +44,7 @@ release to mastodon, sample release (pre-release):
 release to mastodon, sample release (pre-release):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381
@@ -104,7 +104,7 @@ release to mastodon, sample release (long):
 release to mastodon, sample release (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381
@@ -112,7 +112,7 @@ release to mastodon, sample release (long):
     {"status":"sample-project v1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility"…
   chunk 1:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381.1
@@ -120,7 +120,7 @@ release to mastodon, sample release (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381.2
@@ -128,7 +128,7 @@ release to mastodon, sample release (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381.3
@@ -136,7 +136,7 @@ release to mastodon, sample release (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381.4
@@ -158,7 +158,7 @@ release to mastodon, sample release (no-body):
 release to mastodon, sample release (no-body):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381
@@ -185,7 +185,7 @@ package-version to mastodon, sample package-version (plain):
 package-version to mastodon, sample package-version (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3
@@ -210,7 +210,7 @@ package-version to mastodon, sample package-version (pre-release):
 package-version to mastodon, sample package-version (pre-release):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3
@@ -270,7 +270,7 @@ package-version to mastodon, sample package-version (long):
 package-version to mastodon, sample package-version (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3
@@ -278,7 +278,7 @@ package-version to mastodon, sample package-version (long):
     {"status":"sample-project sample package v1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.…
   chunk 1:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3.1
@@ -286,7 +286,7 @@ package-version to mastodon, sample package-version (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3.2
@@ -294,7 +294,7 @@ package-version to mastodon, sample package-version (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3.3
@@ -302,7 +302,7 @@ package-version to mastodon, sample package-version (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3.4
@@ -324,7 +324,7 @@ package-version to mastodon, sample package-version (no-body):
 package-version to mastodon, sample package-version (no-body):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3
@@ -351,7 +351,7 @@ feed-entry to mastodon, sample feed-entry (plain):
 feed-entry to mastodon, sample feed-entry (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e
@@ -411,7 +411,7 @@ feed-entry to mastodon, sample feed-entry (long):
 feed-entry to mastodon, sample feed-entry (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e
@@ -419,7 +419,7 @@ feed-entry to mastodon, sample feed-entry (long):
     {"status":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"…
   chunk 1:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e.1
@@ -427,7 +427,7 @@ feed-entry to mastodon, sample feed-entry (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e.2
@@ -435,7 +435,7 @@ feed-entry to mastodon, sample feed-entry (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e.3
@@ -443,7 +443,7 @@ feed-entry to mastodon, sample feed-entry (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e.4
@@ -470,7 +470,7 @@ message to mastodon, sample message (plain):
 message to mastodon, sample message (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552
@@ -530,7 +530,7 @@ message to mastodon, sample message (long):
 message to mastodon, sample message (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552
@@ -538,7 +538,7 @@ message to mastodon, sample message (long):
     {"status":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.…
   chunk 1:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552.1
@@ -546,7 +546,7 @@ message to mastodon, sample message (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552.2
@@ -554,7 +554,7 @@ message to mastodon, sample message (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552.3
@@ -562,7 +562,7 @@ message to mastodon, sample message (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552.4
@@ -589,7 +589,7 @@ run to mastodon, sample run (plain):
 run to mastodon, sample run (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad
@@ -649,7 +649,7 @@ run to mastodon, sample run (long):
 run to mastodon, sample run (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad
@@ -657,7 +657,7 @@ run to mastodon, sample run (long):
     {"status":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","…
   chunk 1:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad.1
@@ -665,7 +665,7 @@ run to mastodon, sample run (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad.2
@@ -673,7 +673,7 @@ run to mastodon, sample run (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad.3
@@ -681,7 +681,7 @@ run to mastodon, sample run (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad.4
@@ -703,7 +703,7 @@ run to mastodon, sample run (no-body):
 run to mastodon, sample run (no-body):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad
@@ -728,7 +728,7 @@ alert to mastodon, sample alert (plain):
 alert to mastodon, sample alert (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c
@@ -751,7 +751,7 @@ alert to mastodon, sample alert (long):
 alert to mastodon, sample alert (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c
@@ -774,7 +774,7 @@ alert to mastodon, sample alert (no-body):
 alert to mastodon, sample alert (no-body):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c
@@ -801,7 +801,7 @@ pull-request to mastodon, sample pull-request (plain):
 pull-request to mastodon, sample pull-request (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5
@@ -826,7 +826,7 @@ pull-request to mastodon, sample pull-request (long):
 pull-request to mastodon, sample pull-request (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5
@@ -851,7 +851,7 @@ pull-request to mastodon, sample pull-request (no-body):
 pull-request to mastodon, sample pull-request (no-body):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5
@@ -877,7 +877,7 @@ issue to mastodon, sample issue (plain):
 issue to mastodon, sample issue (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5
@@ -901,7 +901,7 @@ issue to mastodon, sample issue (long):
 issue to mastodon, sample issue (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5
@@ -925,7 +925,7 @@ issue to mastodon, sample issue (no-body):
 issue to mastodon, sample issue (no-body):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5
@@ -952,7 +952,7 @@ milestone to mastodon, sample milestone (plain):
 milestone to mastodon, sample milestone (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
@@ -977,7 +977,7 @@ milestone to mastodon, sample milestone (pre-release):
 milestone to mastodon, sample milestone (pre-release):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
@@ -1037,7 +1037,7 @@ milestone to mastodon, sample milestone (long):
 milestone to mastodon, sample milestone (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
@@ -1045,7 +1045,7 @@ milestone to mastodon, sample milestone (long):
     {"status":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.…
   chunk 1:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a.1
@@ -1053,7 +1053,7 @@ milestone to mastodon, sample milestone (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 2:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a.2
@@ -1061,7 +1061,7 @@ milestone to mastodon, sample milestone (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 3:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a.3
@@ -1069,7 +1069,7 @@ milestone to mastodon, sample milestone (long):
     {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
   chunk 4:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a.4
@@ -1091,7 +1091,7 @@ milestone to mastodon, sample milestone (no-body):
 milestone to mastodon, sample milestone (no-body):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
@@ -1135,7 +1135,7 @@ report to mastodon, report daily (sample view):
 report to mastodon, report daily (sample view):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 48c77465b91101bcb620f90a6bd7050a9545cd13c2279716f5da087921edbe54
@@ -1143,7 +1143,7 @@ report to mastodon, report daily (sample view):
     {"status":"queue: 2 open pull requests, 2 stale\n\nrelease: not ready\n\n- sample-owner/sample-project#​1 (https://github.com/sample-owner/sample-project/pull/1) failed: sample-check and 1 more\n- base branch main of sample-owner/sample-project failed: sample-check\n- (private)\n- and 1 more\n\nwaiting-on-review","visibility":"public"}
   chunk 1:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 48c77465b91101bcb620f90a6bd7050a9545cd13c2279716f5da087921edbe54.1
@@ -1168,7 +1168,7 @@ nudge to mastodon, sample nudge (plain):
 nudge to mastodon, sample nudge (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 4e07ec5c32c533ecf5d9affd8cabc3c9f53881c8b9951c410b8c6187246d3efa
@@ -1191,7 +1191,7 @@ nudge to mastodon, sample nudge (long):
 nudge to mastodon, sample nudge (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 4e07ec5c32c533ecf5d9affd8cabc3c9f53881c8b9951c410b8c6187246d3efa
@@ -1216,7 +1216,7 @@ rerun to mastodon, sample rerun (plain):
 rerun to mastodon, sample rerun (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: c77410e25da4e9ba707a9eace771799b6c879b4256dcab05d206645508e307aa
@@ -1239,7 +1239,7 @@ rerun to mastodon, sample rerun (long):
 rerun to mastodon, sample rerun (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: c77410e25da4e9ba707a9eace771799b6c879b4256dcab05d206645508e307aa
@@ -1264,7 +1264,7 @@ dequeued to mastodon, sample dequeued (plain):
 dequeued to mastodon, sample dequeued (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 7ab21de25db644d29142d5af5ca608cfe06e55a38ed3076464d2e5ec134c3194
@@ -1287,7 +1287,7 @@ dequeued to mastodon, sample dequeued (long):
 dequeued to mastodon, sample dequeued (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 7ab21de25db644d29142d5af5ca608cfe06e55a38ed3076464d2e5ec134c3194
@@ -1312,7 +1312,7 @@ readiness to mastodon, sample readiness (plain):
 readiness to mastodon, sample readiness (plain):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 7c4c6665719fd508966375fc75eba8db29a7c72d9576c3133db891a378f7bb9e
@@ -1335,7 +1335,7 @@ readiness to mastodon, sample readiness (long):
 readiness to mastodon, sample readiness (long):
   post:
     POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
     Content-Type: application/json
     Idempotency-Key: 7c4c6665719fd508966375fc75eba8db29a7c72d9576c3133db891a378f7bb9e

@@ -4,6 +4,7 @@
 mod dotted;
 mod revise;
 
+use herald_core::itself::unversioned;
 use herald_core::{
     Announcement, Chore, Declined, Delivery, Entry, Facts, Marker, Pins, Plan, Planned, ReadBack,
     Sent, Step, Waits, plan,
@@ -231,7 +232,7 @@ fn gets(answers: &[(&str, u16, Value)]) -> Replay {
                     "url": format!("https://discord.com/api/v10{path}"),
                     "headers": {
                         "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
-                        "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)",
+                        "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)",
                     },
                 },
                 "response": { "status": status, "body": body },
@@ -464,8 +465,8 @@ fn an_unpin_is_built_for_the_pin_the_store_remembers() {
         )
         .unwrap();
     assert_eq!(
-        request.to_string(),
-        "DELETE https://discord.com/api/v10/channels/1566184281406177531/messages/pins/1566200000000000008\nUser-Agent: DiscordBot (https://github.com/nightworksio/herald, 0.0.0)\nAuthorization: Bot «secret:HERALD_DISCORD_TOKEN»"
+        unversioned(&request.to_string()),
+        "DELETE https://discord.com/api/v10/channels/1566184281406177531/messages/pins/1566200000000000008\nUser-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)\nAuthorization: Bot «secret:HERALD_DISCORD_TOKEN»"
     );
     assert_eq!(
         discord.request(&Step::Unpin, &announcement(), &delivery(), &pinned()),
@@ -736,7 +737,7 @@ fn markers_that_cannot_be_read_say_why() {
     );
     let anonymous = Replay::of(
             Fixture::from_json(
-                r#"{"exchanges":[{"request":{"method":"GET","url":"https://discord.com/api/v10/users/@me","headers":{"Authorization":"Bot «secret:HERALD_DISCORD_TOKEN»","User-Agent":"DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"}},"response":{"status":200,"body":{"username":"herald"}}}]}"#,
+                r#"{"exchanges":[{"request":{"method":"GET","url":"https://discord.com/api/v10/users/@me","headers":{"Authorization":"Bot «secret:HERALD_DISCORD_TOKEN»","User-Agent":"DiscordBot (https://github.com/nightworksio/herald, «version»)"}},"response":{"status":200,"body":{"username":"herald"}}}]}"#,
             )
             .unwrap(),
         );
@@ -748,7 +749,7 @@ fn markers_that_cannot_be_read_say_why() {
     );
     let limited = Replay::of(
             Fixture::from_json(
-                r#"{"exchanges":[{"request":{"method":"GET","url":"https://discord.com/api/v10/users/@me","headers":{"Authorization":"Bot «secret:HERALD_DISCORD_TOKEN»","User-Agent":"DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"}},"response":{"status":429,"body":{"retry_after":1.5}}}]}"#,
+                r#"{"exchanges":[{"request":{"method":"GET","url":"https://discord.com/api/v10/users/@me","headers":{"Authorization":"Bot «secret:HERALD_DISCORD_TOKEN»","User-Agent":"DiscordBot (https://github.com/nightworksio/herald, «version»)"}},"response":{"status":429,"body":{"retry_after":1.5}}}]}"#,
             )
             .unwrap(),
         );

@@ -2,6 +2,7 @@
 //! passed, and an event id that is not one: refused before a request, at
 //! the point each was refused before (ADR-0067).
 
+use herald_core::itself::unversioned;
 use herald_core::{Declined, Delivery, Entry, Facts, Sent, Step};
 use herald_dest_matrix::{Matrix, MatrixMarkers, RouteOptions};
 use herald_kinds::{Probe, Probing, Reach, Recorded};
@@ -54,7 +55,7 @@ fn read_exchange(path: &str, body: &Value) -> Value {
             "url": format!("https://matrix.example/_matrix/client/v3{path}"),
             "headers": {
                 "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
-                "User-Agent": USER_AGENT
+                "User-Agent": unversioned(USER_AGENT)
             }
         },
         "response": { "status": 200, "body": body }

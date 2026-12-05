@@ -1,6 +1,7 @@
 //! GitLab's release hook and releases API, read from what GitLab sends.
 
 use herald_core::PrereleaseRule;
+use herald_core::itself::unversioned;
 use herald_core::{Cursor, Kind};
 use herald_ports::{Response, Secret};
 use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
@@ -353,14 +354,16 @@ fn a_named_token_is_a_bearer_and_the_run_s_own_is_a_job_token() {
     };
     let named = Token::Named(Secret::new("GITLAB_TOKEN", "hunter2"));
     assert_eq!(
-        source(None)
-            .releases_request(Some(&cursor), Some(&named))
-            .unwrap()
-            .to_string(),
+        unversioned(
+            &source(None)
+                .releases_request(Some(&cursor), Some(&named))
+                .unwrap()
+                .to_string()
+        ),
         [
             "GET https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/releases?per_page=30",
             "Accept: application/json",
-            "User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)",
+            "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
             "Authorization: Bearer «secret:GITLAB_TOKEN»",
             "If-None-Match: W/\"abc\"",
         ]
@@ -371,11 +374,11 @@ fn a_named_token_is_a_bearer_and_the_run_s_own_is_a_job_token() {
     assert_eq!(managed.api(), "https://gitlab.example/api/v4");
     assert_eq!(managed.forge(), Forge::GitLab);
     assert_eq!(
-        managed.repository_request(Some(&run)).unwrap().to_string(),
+        unversioned(&managed.repository_request(Some(&run)).unwrap().to_string()),
         [
             "GET https://gitlab.example/api/v4/projects/gitlab-org%2Fcli",
             "Accept: application/json",
-            "User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)",
+            "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
             "JOB-TOKEN: «secret:CI_JOB_TOKEN»",
         ]
         .join("\n")

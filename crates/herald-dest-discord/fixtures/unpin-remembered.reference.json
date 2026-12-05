@@ -6,7 +6,7 @@
         "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/pins/1566200000000000008",
         "headers": {
           "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },
       "response": {
@@ -23,7 +23,7 @@
         "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/pins/1566200000000000008",
         "headers": {
           "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },
       "response": {

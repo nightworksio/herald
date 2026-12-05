@@ -3,6 +3,7 @@
 
 #[cfg(test)]
 mod registries {
+    use herald_core::itself::unversioned;
     use herald_core::{Cursor, Kind, Problem};
     use herald_ports::{Response, Secret};
     use herald_sources_registry::{Package, Registry, RegistryOptions};
@@ -241,13 +242,15 @@ mod registries {
         };
         let token = Secret::new("NPM_TOKEN", "hunter2");
         let asked = |registry, name: &str| {
-            package(registry, name, None)
-                .versions_request(Some(&cursor), Some(&token))
-                .to_string()
+            unversioned(
+                &package(registry, name, None)
+                    .versions_request(Some(&cursor), Some(&token))
+                    .to_string(),
+            )
         };
         let head = |url: &str| {
             format!(
-                "GET {url}\nAccept: application/json\nUser-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)"
+                "GET {url}\nAccept: application/json\nUser-Agent: herald/«version» (+https://github.com/nightworksio/herald)"
             )
         };
         let tail = "If-None-Match: \"a\"\nIf-Modified-Since: Tue, 29 Sep 2026 19:21:45 GMT";
@@ -293,7 +296,7 @@ mod registries {
         );
         let plain = package(Registry::Npm, "left-pad", None).versions_request(None, None);
         assert_eq!(
-            plain.to_string(),
+            unversioned(&plain.to_string()),
             head("https://registry.npmjs.org/left-pad")
         );
         assert_eq!(plain.most, herald_ports::Outbound::BODY);

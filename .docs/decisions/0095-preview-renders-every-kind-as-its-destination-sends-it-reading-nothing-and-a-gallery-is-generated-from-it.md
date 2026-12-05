@@ -1,6 +1,6 @@
 # ADR-0095: Preview renders every kind as its destination sends it, reading nothing, and a gallery is generated from it
 
-**Status:** Accepted
+**Status:** Accepted; how the gallery shows herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md)
 **Date:** 2026-11-27
 
 ## Context
@@ -105,3 +105,4 @@ Markdown; it has no website.
 - [ADR-0045](0045-a-route-gathers-the-events-that-share-a-key-into-one-announcement.md): `herald preview --group`
 - [ADR-0080](0080-a-poll-announces-a-milestone-overdue-by-its-own-clock-and-poll-and-announce-name-private-events-where-said-private.md): private events named "(private)"
 - [ADR-0091](0091-herald-init-writes-a-first-config-and-its-workflow-and-posts-one-test-message.md): the test post previews first
+- [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md): herald's version in the gallery

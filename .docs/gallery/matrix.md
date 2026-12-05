@@ -19,7 +19,7 @@ release to matrix, sample release (plain):
 release to matrix, sample release (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -44,7 +44,7 @@ release to matrix, sample release (pre-release):
 release to matrix, sample release (pre-release):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -104,7 +104,7 @@ release to matrix, sample release (long):
 release to matrix, sample release (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -131,7 +131,7 @@ release to matrix, sample release (no-body):
 release to matrix, sample release (no-body):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3f349f539b5b55c15cef45a1c6a43e895a53dd8077076661cd0ea4ac88d9d381
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -158,7 +158,7 @@ package-version to matrix, sample package-version (plain):
 package-version to matrix, sample package-version (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -183,7 +183,7 @@ package-version to matrix, sample package-version (pre-release):
 package-version to matrix, sample package-version (pre-release):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -243,7 +243,7 @@ package-version to matrix, sample package-version (long):
 package-version to matrix, sample package-version (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -270,7 +270,7 @@ package-version to matrix, sample package-version (no-body):
 package-version to matrix, sample package-version (no-body):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/3b2ead08095adee70948816235305f71cc325619d879ae8fc40c7ab5ec55e8c3
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -297,7 +297,7 @@ feed-entry to matrix, sample feed-entry (plain):
 feed-entry to matrix, sample feed-entry (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -357,7 +357,7 @@ feed-entry to matrix, sample feed-entry (long):
 feed-entry to matrix, sample feed-entry (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -389,7 +389,7 @@ message to matrix, sample message (plain):
 message to matrix, sample message (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -449,7 +449,7 @@ message to matrix, sample message (long):
 message to matrix, sample message (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -481,7 +481,7 @@ run to matrix, sample run (plain):
 run to matrix, sample run (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -541,7 +541,7 @@ run to matrix, sample run (long):
 run to matrix, sample run (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -568,7 +568,7 @@ run to matrix, sample run (no-body):
 run to matrix, sample run (no-body):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -593,7 +593,7 @@ alert to matrix, sample alert (plain):
 alert to matrix, sample alert (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -616,7 +616,7 @@ alert to matrix, sample alert (long):
 alert to matrix, sample alert (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -639,7 +639,7 @@ alert to matrix, sample alert (no-body):
 alert to matrix, sample alert (no-body):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -666,7 +666,7 @@ pull-request to matrix, sample pull-request (plain):
 pull-request to matrix, sample pull-request (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -691,7 +691,7 @@ pull-request to matrix, sample pull-request (long):
 pull-request to matrix, sample pull-request (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -716,7 +716,7 @@ pull-request to matrix, sample pull-request (no-body):
 pull-request to matrix, sample pull-request (no-body):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -742,7 +742,7 @@ issue to matrix, sample issue (plain):
 issue to matrix, sample issue (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -766,7 +766,7 @@ issue to matrix, sample issue (long):
 issue to matrix, sample issue (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -790,7 +790,7 @@ issue to matrix, sample issue (no-body):
 issue to matrix, sample issue (no-body):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -817,7 +817,7 @@ milestone to matrix, sample milestone (plain):
 milestone to matrix, sample milestone (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -842,7 +842,7 @@ milestone to matrix, sample milestone (pre-release):
 milestone to matrix, sample milestone (pre-release):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -902,7 +902,7 @@ milestone to matrix, sample milestone (long):
 milestone to matrix, sample milestone (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -929,7 +929,7 @@ milestone to matrix, sample milestone (no-body):
 milestone to matrix, sample milestone (no-body):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -973,7 +973,7 @@ report to matrix, report daily (sample view):
 report to matrix, report daily (sample view):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/48c77465b91101bcb620f90a6bd7050a9545cd13c2279716f5da087921edbe54
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -998,7 +998,7 @@ nudge to matrix, sample nudge (plain):
 nudge to matrix, sample nudge (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/4e07ec5c32c533ecf5d9affd8cabc3c9f53881c8b9951c410b8c6187246d3efa
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -1021,7 +1021,7 @@ nudge to matrix, sample nudge (long):
 nudge to matrix, sample nudge (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/4e07ec5c32c533ecf5d9affd8cabc3c9f53881c8b9951c410b8c6187246d3efa
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -1046,7 +1046,7 @@ rerun to matrix, sample rerun (plain):
 rerun to matrix, sample rerun (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/c77410e25da4e9ba707a9eace771799b6c879b4256dcab05d206645508e307aa
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -1069,7 +1069,7 @@ rerun to matrix, sample rerun (long):
 rerun to matrix, sample rerun (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/c77410e25da4e9ba707a9eace771799b6c879b4256dcab05d206645508e307aa
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -1094,7 +1094,7 @@ dequeued to matrix, sample dequeued (plain):
 dequeued to matrix, sample dequeued (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/7ab21de25db644d29142d5af5ca608cfe06e55a38ed3076464d2e5ec134c3194
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -1117,7 +1117,7 @@ dequeued to matrix, sample dequeued (long):
 dequeued to matrix, sample dequeued (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/7ab21de25db644d29142d5af5ca608cfe06e55a38ed3076464d2e5ec134c3194
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -1142,7 +1142,7 @@ readiness to matrix, sample readiness (plain):
 readiness to matrix, sample readiness (plain):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/7c4c6665719fd508966375fc75eba8db29a7c72d9576c3133db891a378f7bb9e
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
@@ -1165,7 +1165,7 @@ readiness to matrix, sample readiness (long):
 readiness to matrix, sample readiness (long):
   post:
     PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/7c4c6665719fd508966375fc75eba8db29a7c72d9576c3133db891a378f7bb9e
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     

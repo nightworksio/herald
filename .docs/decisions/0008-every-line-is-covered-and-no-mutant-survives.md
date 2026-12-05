@@ -1,6 +1,6 @@
 # ADR-0008: Every line is covered, no mutant survives, and every parser is fuzzed
 
-**Status:** Accepted; what a scheduled run and a release's gate mutate amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md)
+**Status:** Accepted; what a scheduled run and a release's gate mutate amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); how a fixture records herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md)
 **Date:** 2026-10-31
 
 ## Context
@@ -162,3 +162,4 @@ of what they changed.
 - [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md): the store conformance suite
 - [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md): the supply-chain checks in CI
 - [ADR-0010](0010-herald-announces-itself-with-itself.md): herald's Action in its own CI
+- [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md): herald's version in a fixture

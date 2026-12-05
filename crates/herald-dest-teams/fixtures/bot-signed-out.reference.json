@@ -7,7 +7,7 @@
         "headers": {
           "Accept": "application/json",
           "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "body": "«sealed: 157 bytes»"
       },
@@ -32,7 +32,7 @@
         "headers": {
           "Accept": "application/json",
           "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "body": "«sealed: 157 bytes»"
       },
@@ -54,7 +54,7 @@
         "headers": {
           "Accept": "application/json",
           "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "body": "«sealed: 157 bytes»"
       },

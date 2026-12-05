@@ -6,6 +6,7 @@
 use std::fmt::Write as _;
 
 use herald_config::Config;
+use herald_core::itself::unversioned;
 use herald_flows::{Against, Previewed, Sampling, preview_samples};
 
 use crate::preview;
@@ -81,7 +82,7 @@ fn unread(path: &str) -> Result<String, String> {
 /// The index page, naming each of `destinations`' pages.
 fn index(destinations: &[&str]) -> String {
     let mut text = String::from(
-        "# Gallery\n\nEach kind herald announces, rendered against each of its samples with the template herald ships for it, as each destination shows it: a drawing of how it looks, the text `herald preview` prints, and the requests the destination is sent, as `herald preview --format wire` prints them. `cargo run -p herald-compose --example gallery` writes these pages.\n\n",
+        "# Gallery\n\nEach kind herald announces, rendered against each of its samples with the template herald ships for it, as each destination shows it: a drawing of how it looks, the text `herald preview` prints, and the requests the destination is sent, as `herald preview --format wire` prints them, herald's version shown as `«version»`. `cargo run -p herald-compose --example gallery` writes these pages.\n\n",
     );
     for destination in destinations {
         let _ = writeln!(text, "- [{destination}]({destination}.md)");
@@ -101,7 +102,11 @@ async fn destination_pages(destination: &str, config: &Config) -> Vec<Page> {
         }
         let name = entry_name(&shown);
         let svg = format!("{destination}/{route}-{name}.svg");
-        let wire = preview::wire_lines(config, &shown).await;
+        let wire = preview::wire_lines(config, &shown)
+            .await
+            .into_iter()
+            .map(unversioned_line)
+            .collect();
         let json = preview::as_json(config, &shown).await;
         let all = command(destination, &shown);
         let _ = write!(
@@ -157,6 +162,16 @@ fn clipped(lines: Vec<String>, command: &str) -> String {
         shown.push(format!("… cut here; `{command}` prints it all"));
     }
     shown.join("\n")
+}
+
+/// `line` of the wire output, herald's version in a `User-Agent` shown as
+/// `«version»`, so the gallery is the same whatever version writes it.
+fn unversioned_line(line: String) -> String {
+    if line.trim_start().starts_with("User-Agent: ") {
+        unversioned(&line)
+    } else {
+        line
+    }
 }
 
 /// The name of `shown`'s entry on its route's section.

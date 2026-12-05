@@ -98,7 +98,10 @@ fn the_binary_says_its_version() {
     let directory = directory("http://127.0.0.1:1");
     let output = herald(&["--version"], directory.path());
     assert!(output.status.success());
-    assert_eq!(String::from_utf8(output.stdout).unwrap(), "herald 0.0.0\n");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        concat!("herald ", env!("CARGO_PKG_VERSION"), "\n")
+    );
 }
 
 #[test]

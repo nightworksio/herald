@@ -7,8 +7,14 @@ Usage:
                         prerelease= lines to $GITHUB_OUTPUT
   release.py prepend    puts the section on stdin at the top of CHANGELOG.md
   release.py notes      prints TAG's section of CHANGELOG.md
+  release.py stamp      sets VERSION as the version of the workspace, its
+                        crates in each Cargo.lock, the Helm chart and the
+                        Spin application
   release.py check-tag  refuses TAG where it is not a version, and writes
                         line= and prerelease= to $GITHUB_OUTPUT
+  release.py check-version
+                        refuses the binary HERALD where its --version does
+                        not name TAG's version
   release.py wasm-archives
                         writes herald-wasm-<platform>.tar.gz into DIST for
                         Deno, Vercel and Netlify: deploy/pkg, the platform's
@@ -31,6 +37,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 
 VERSION = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$")
 
@@ -61,6 +68,15 @@ SCRIPTS = (".mjs", ".js", ".ts")
 SUMS = "SHA256SUMS"
 UNSHIPPED = (".sigstore.json", ".spdx.json", ".cdx.json")
 FILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+MANIFEST = "Cargo.toml"
+MEMBERS = "crates/*/Cargo.toml"
+LOCKS = ("Cargo.lock", "fuzz/Cargo.lock")
+CHART = "deploy/helm/herald/Chart.yaml"
+SPIN = "deploy/spin/spin.toml"
+STAMPED = (MANIFEST, *LOCKS, CHART, SPIN)
+BINARY = "herald"
+TOML_VERSION = ('version = "', '"')
+LOCKED = "[[package]]"
 
 
 class Refused(Exception):
@@ -230,12 +246,91 @@ def verifications(security: str, version: str, files: list[str]) -> list[str]:
     return [command for block in documented(security) for command in expanded(block, values)]
 
 
+def members(manifests: list[str]) -> set[str]:
+    """The names of the crates among `manifests` that take the workspace's version."""
+    found = set()
+    for manifest in manifests:
+        package = tomllib.loads(manifest).get("package", {})
+        if package.get("version") == {"workspace": True}:
+            found.add(package["name"])
+    return found
+
+
+def workspace_version(manifest: str) -> str:
+    """The version the workspace's manifest gives its crates."""
+    return tomllib.loads(manifest)["workspace"]["package"]["version"]
+
+
+def _set(text: str, table: str, field: tuple[str, str], version: str, where: str) -> str:
+    """`text` with `version` as the one value of `field`, its text before and
+    after the value, in `table`, or above every table where `table` is empty."""
+    before, after = field
+    lines = text.splitlines(keepends=True)
+    current = ""
+    found = []
+    for index, line in enumerate(lines):
+        content = line.rstrip("\n")
+        if content.startswith("["):
+            current = content
+        elif current == table and content.startswith(before) and content.endswith(after):
+            found.append(index)
+    if len(found) != 1:
+        raise Refused(f"{where} holds {len(found)} places for the version, not one.")
+    line = lines[found[0]]
+    lines[found[0]] = before + version + after + line[len(line.rstrip("\n")) :]
+    return "".join(lines)
+
+
+def stamped_lock(lock: str, crates: set[str], version: str, where: str) -> str:
+    """`lock` with `version` for each of `crates` it builds from their path."""
+    blocks = lock.split("\n\n")
+    count = 0
+    for index, block in enumerate(blocks):
+        lines = block.split("\n")
+        if lines[0] != LOCKED or len(lines) < 3 or any(line.startswith("source = ") for line in lines):
+            continue
+        before, after = TOML_VERSION
+        name = lines[1].removeprefix('name = "').removesuffix('"')
+        if name in crates and lines[2].startswith(before):
+            lines[2] = before + version + after
+            blocks[index] = "\n".join(lines)
+            count += 1
+    if not count:
+        raise Refused(f"{where} holds none of the workspace's crates.")
+    return "\n\n".join(blocks)
+
+
+def stamped(files: dict[str, str], crates: set[str], version: str) -> dict[str, str]:
+    """`files`, each file the version is written in, with `version` written there."""
+    wanted = spelled(version)
+    absent = [path for path in STAMPED if path not in files]
+    if absent:
+        raise Refused(f"{absent[0]} is missing.")
+    chart = _set(files[CHART], "", ("version: ", ""), wanted, CHART)
+    return {
+        MANIFEST: _set(files[MANIFEST], "[workspace.package]", TOML_VERSION, wanted, MANIFEST),
+        **{lock: stamped_lock(files[lock], crates, wanted, lock) for lock in LOCKS},
+        CHART: _set(chart, "", ('appVersion: "', '"'), wanted, CHART),
+        SPIN: _set(files[SPIN], "[application]", TOML_VERSION, wanted, SPIN),
+    }
+
+
+def check_printed(printed: str, tag: str) -> None:
+    """Refuses `printed`, what a binary's --version says, where it does not name the tag's version."""
+    wanted = f"{BINARY} {spelled(tag)}"
+    said = printed.strip()
+    if said != wanted:
+        raise Refused(f"the binary's --version says {said!r}, not {wanted!r}: tag the commit whose {MANIFEST} holds {spelled(tag)}.")
+
+
 def main(argv: list[str]) -> int:
     commands = {
         "next": _next,
         "prepend": _prepend,
         "notes": _notes,
+        "stamp": _stamp,
         "check-tag": _check_tag,
+        "check-version": _check_version,
         "wasm-archives": _wasm_archives,
         "verify": _verify,
     }
@@ -266,6 +361,20 @@ def _prepend() -> None:
 
 def _notes() -> None:
     sys.stdout.write(notes(_read_file(CHANGELOG), os.environ["TAG"]))
+
+
+def _stamp() -> None:
+    crates = members([path.read_text(encoding="utf-8") for path in sorted(pathlib.Path().glob(MEMBERS))])
+    files = {path: _read_file(path) for path in STAMPED if pathlib.Path(path).is_file()}
+    for path, text in stamped(files, crates, os.environ["VERSION"]).items():
+        if text != files[path]:
+            _write_file(path, text)
+
+
+def _check_version() -> None:
+    printed = subprocess.run([os.environ["HERALD"], "--version"], capture_output=True, text=True, check=True)
+    check_printed(printed.stdout, os.environ["TAG"])
+    print(printed.stdout.strip())
 
 
 def _check_tag() -> None:

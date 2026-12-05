@@ -4,7 +4,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/pins.list?channel=C0123456789"
@@ -79,7 +79,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/auth.test"
@@ -101,7 +101,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/bots.info?bot=B0123456789"
@@ -124,7 +124,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1793000000.000100&oldest=1793000000.000100&inclusive=true&limit=1&include_all_metadata=true"
@@ -157,7 +157,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1793100000.000100&oldest=1793100000.000100&inclusive=true&limit=1&include_all_metadata=true"
@@ -195,7 +195,7 @@
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://slack.com/api/pins.remove"
@@ -211,7 +211,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/pins.list?channel=C0123456789"
@@ -231,7 +231,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/pins.list?channel=C0123456789"
@@ -260,7 +260,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/auth.test"
@@ -277,7 +277,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/pins.list?channel=C0123456789"
@@ -306,7 +306,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/auth.test"
@@ -323,7 +323,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/pins.list?channel=C0123456789"
@@ -352,7 +352,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/auth.test"
@@ -374,7 +374,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/bots.info?bot=B0123456789"
@@ -393,7 +393,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/pins.list?channel=C0123456789"
@@ -422,7 +422,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/auth.test"
@@ -444,7 +444,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/bots.info?bot=B0123456789"
@@ -461,7 +461,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/pins.list?channel=C0123456789"
@@ -490,7 +490,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/auth.test"
@@ -512,7 +512,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/bots.info?bot=B0123456789"
@@ -535,7 +535,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1793000000.000100&oldest=1793000000.000100&inclusive=true&limit=1&include_all_metadata=true"
@@ -548,7 +548,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/pins.list?channel=C0123456789"
@@ -577,7 +577,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/auth.test"
@@ -599,7 +599,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/bots.info?bot=B0123456789"
@@ -622,7 +622,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1793000000.000100&oldest=1793000000.000100&inclusive=true&limit=1&include_all_metadata=true"
@@ -660,7 +660,7 @@
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://slack.com/api/pins.remove"

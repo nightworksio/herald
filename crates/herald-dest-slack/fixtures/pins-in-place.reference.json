@@ -9,7 +9,7 @@
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://slack.com/api/pins.add"
@@ -31,7 +31,7 @@
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://slack.com/api/pins.remove"
@@ -53,7 +53,7 @@
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://slack.com/api/pins.remove"
@@ -75,7 +75,7 @@
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://slack.com/api/pins.add"
@@ -97,7 +97,7 @@
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://slack.com/api/pins.remove"
@@ -159,7 +159,7 @@
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://slack.com/api/chat.postMessage"
@@ -177,7 +177,7 @@
       "request": {
         "headers": {
           "Authorization": "Bearer «secret:HERALD_SLACK_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "GET",
         "url": "https://slack.com/api/chat.getPermalink?channel=C0123456789&message_ts=1793448000.000100"

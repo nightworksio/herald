@@ -19,7 +19,7 @@ release to teams, sample release (plain):
 release to teams, sample release (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project v1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -42,7 +42,7 @@ release to teams, sample release (pre-release):
 release to teams, sample release (pre-release):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project v1\\.2\\.0\\-rc\\.1 · pre\\-release","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"…
@@ -101,31 +101,31 @@ release to teams, sample release (long):
 release to teams, sample release (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project v1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\…
   chunk 1:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 2:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 3:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 4:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
@@ -146,7 +146,7 @@ release to teams, sample release (no-body):
 release to teams, sample release (no-body):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project v1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -171,7 +171,7 @@ package-version to teams, sample package-version (plain):
 package-version to teams, sample package-version (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project sample package v1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"…
@@ -195,7 +195,7 @@ package-version to teams, sample package-version (pre-release):
 package-version to teams, sample package-version (pre-release):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project sample package v1\\.2\\.0\\-rc\\.1 · pre\\-release","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","…
@@ -254,31 +254,31 @@ package-version to teams, sample package-version (long):
 package-version to teams, sample package-version (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project sample package v1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
   chunk 1:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 2:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 3:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 4:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
@@ -299,7 +299,7 @@ package-version to teams, sample package-version (no-body):
 package-version to teams, sample package-version (no-body):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project sample package v1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -324,7 +324,7 @@ feed-entry to teams, sample feed-entry (plain):
 feed-entry to teams, sample feed-entry (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Read","type":"Action.OpenUrl","url":"https://example.org/entry"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -382,31 +382,31 @@ feed-entry to teams, sample feed-entry (long):
 feed-entry to teams, sample feed-entry (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Read","type":"Action.OpenUrl","url":"https://example.org/entry"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 1:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 2:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 3:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 4:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
@@ -432,7 +432,7 @@ message to teams, sample message (plain):
 message to teams, sample message (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"…
@@ -491,31 +491,31 @@ message to teams, sample message (long):
 message to teams, sample message (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- …
   chunk 1:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 2:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 3:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 4:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
@@ -541,7 +541,7 @@ run to teams, sample run (plain):
 run to teams, sample run (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -599,31 +599,31 @@ run to teams, sample run (long):
 run to teams, sample run (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\…
   chunk 1:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 2:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 3:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 4:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
@@ -644,7 +644,7 @@ run to teams, sample run (no-body):
 run to teams, sample run (no-body):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -667,7 +667,7 @@ alert to teams, sample alert (plain):
 alert to teams, sample alert (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"alert","type":"Action.OpenUrl","url":"https://example.org/alert"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Severity\\: sample severity\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -688,7 +688,7 @@ alert to teams, sample alert (long):
 alert to teams, sample alert (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"alert","type":"Action.OpenUrl","url":"https://example.org/alert"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Severity\\: sample severity\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -709,7 +709,7 @@ alert to teams, sample alert (no-body):
 alert to teams, sample alert (no-body):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"alert","type":"Action.OpenUrl","url":"https://example.org/alert"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Severity\\: sample severity\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -734,7 +734,7 @@ pull-request to teams, sample pull-request (plain):
 pull-request to teams, sample pull-request (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample author\n- sample head into sample base\n- labels\\: sample labels","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -757,7 +757,7 @@ pull-request to teams, sample pull-request (long):
 pull-request to teams, sample pull-request (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample author\n- sample head into sample base\n- labels\\: sample labels","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -780,7 +780,7 @@ pull-request to teams, sample pull-request (no-body):
 pull-request to teams, sample pull-request (no-body):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample author\n- sample head into sample base\n- labels\\: sample labels","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -804,7 +804,7 @@ issue to teams, sample issue (plain):
 issue to teams, sample issue (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"issue","type":"Action.OpenUrl","url":"https://example.org/issue"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample author\n- labels\\: sample labels","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -826,7 +826,7 @@ issue to teams, sample issue (long):
 issue to teams, sample issue (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"issue","type":"Action.OpenUrl","url":"https://example.org/issue"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample author\n- labels\\: sample labels","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -848,7 +848,7 @@ issue to teams, sample issue (no-body):
 issue to teams, sample issue (no-body):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"issue","type":"Action.OpenUrl","url":"https://example.org/issue"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample author\n- labels\\: sample labels","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -873,7 +873,7 @@ milestone to teams, sample milestone (plain):
 milestone to teams, sample milestone (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -896,7 +896,7 @@ milestone to teams, sample milestone (pre-release):
 milestone to teams, sample milestone (pre-release):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -954,31 +954,31 @@ milestone to teams, sample milestone (long):
 milestone to teams, sample milestone (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
   chunk 1:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 2:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 3:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
   chunk 4:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
@@ -999,7 +999,7 @@ milestone to teams, sample milestone (no-body):
 milestone to teams, sample milestone (no-body):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -1041,7 +1041,7 @@ report to teams, report daily (sample view):
 report to teams, report daily (sample view):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"size":"Large","text":"queue\\: 2 open pull requests\\, 2 stale","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**release\\: not ready**\n\n- sample\\-owner\\/sample\\-project\\#​1 ([https://github.com/sample-owner/sample-project/pull/1](https://github.com/sample-owner/sample-project/pull/1)) failed\\: sample\\-check and 1 more\n- base branch main of sample\\-owner\\/sample\\-project failed\\: sample\\-check\n- \\(private\\)\n- and 1 more\n\n**waiting\\-on\\-review**\n\n- sample\…
@@ -1065,7 +1065,7 @@ nudge to teams, sample nudge (plain):
 nudge to teams, sample nudge (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample repository\\#​1 has waited sample waited","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Sample project 1\\.2\\.0\\: sample turn \\(sample reason\\)\\, waiting on sample waiting\\_on\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -1086,7 +1086,7 @@ nudge to teams, sample nudge (long):
 nudge to teams, sample nudge (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample repository\\#​1 has waited sample waited","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Sample project 1\\.2\\.0\\: sample turn \\(sample reason\\)\\, waiting on sample waiting\\_on\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -1109,7 +1109,7 @@ rerun to teams, sample rerun (plain):
 rerun to teams, sample rerun (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"},{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample repository\\#​1\\: sample check looks flaky","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"sample check failed then passed on one head 1 times\\; it fails on sample head\\. A re\\-run of run sample run\\_id would call sample call\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","…
@@ -1131,7 +1131,7 @@ rerun to teams, sample rerun (long):
 rerun to teams, sample rerun (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"},{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample repository\\#​1\\: sample check looks flaky","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"sample check failed then passed on one head 1 times\\; it fails on sample head\\. A re\\-run of run sample run\\_id would call sample call\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","…
@@ -1155,7 +1155,7 @@ dequeued to teams, sample dequeued (plain):
 dequeued to teams, sample dequeued (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample repository\\#​1 left the merge queue","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Sample project 1\\.2\\.0 left the merge queue at sample left\\: sample reason\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -1176,7 +1176,7 @@ dequeued to teams, sample dequeued (long):
 dequeued to teams, sample dequeued (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample repository\\#​1 left the merge queue","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Sample project 1\\.2\\.0 left the merge queue at sample left\\: sample reason\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -1199,7 +1199,7 @@ readiness to teams, sample readiness (plain):
 readiness to teams, sample readiness (plain):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample view is not ready","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"1 still hold the release of sample view back\\; sample milestone\\_title is due in 1 days\\, on sample due\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
@@ -1220,7 +1220,7 @@ readiness to teams, sample readiness (long):
 readiness to teams, sample readiness (long):
   post:
     POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample view is not ready","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"1 still hold the release of sample view back\\; sample milestone\\_title is due in 1 days\\, on sample due\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}

@@ -84,14 +84,15 @@ pulls to discord:
 `--format wire` prints, for each route, every step its delivery asks of
 its destination (the post, its crosspost, thread, overflow parts and pin)
 and each request the step sends, as the destination's own request builder
-writes it: method, URL, headers and body, nothing sent.
+writes it: method, URL, headers and body, nothing sent. Below, the
+`User-Agent` shows herald's version as `«version»`.
 
 ```console
 $ herald preview --sample plain --format wire
 releases to discord, sample release (plain):
   post:
     POST https://discord.com/api/v10/channels/1566200000000000100/messages
-    User-Agent: DiscordBot (https://github.com/nightworksio/herald, 0.0.0)
+    User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Authorization: Bot «secret:HERALD_DISCORD_TOKEN»
     Content-Type: application/json
 
