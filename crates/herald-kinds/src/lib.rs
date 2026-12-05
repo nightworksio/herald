@@ -11,6 +11,7 @@ mod feeding;
 mod first_run;
 mod interacts;
 mod itself;
+mod job;
 mod kind;
 mod merging;
 mod opening;
@@ -38,6 +39,7 @@ pub use interacts::{
     Endpoint, Interacted, Interacts, Post, Read, Replying, Said, Vouched, Vouching, optional,
 };
 pub use itself::Itself;
+pub use job::{Access, Entry, Grant, JOB_TOKEN_DOCS, Job, JobPermission, PERMISSIONS_DOCS};
 pub use kind::{DestinationKind, Fault, Inherited, Placing};
 pub use merging::{
     Answered, Branched, Done, EnterAsked, Entered, Gesture, Holds, Marked, Merge, MergeAsked,

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use herald_core::SecretRef;
 use herald_kinds::{
-    GITHUB_API_URL, Host, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call,
+    GITHUB_API_URL, Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call,
 };
 use herald_ports::{Method, RecordOptions};
 use herald_wire::forgejo;
@@ -31,6 +31,7 @@ impl StoreKind for ForgejoBranchKind {
         why: "Forgejo's token scope page maps each route under /repos to `repository`, and a write to its write scope",
         documented: &["https://forgejo.org/docs/latest/user/authentication/token-scope/"],
         when: When::Always,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/repos/{}/{}/branches/*"),
             call(Method::Get, "/repos/{}/{}/git/trees/{}"),

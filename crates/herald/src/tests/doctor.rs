@@ -264,3 +264,41 @@ fn herald_s_own_config_has_nothing_the_release_s_doctor_stops_at() {
     let (code, said) = doctored(&own, &["doctor"]);
     assert_eq!(code, DONE, "{said}");
 }
+
+#[test]
+fn doctor_permissions_for_actions_prints_the_job_s_permissions_block() {
+    let asked = ["doctor", "--permissions", "--for", "actions"];
+    let config = setup(CONFIG);
+    let run = herald(&config, &World::default(), &asked);
+    assert_eq!(run.code, DONE, "{}", run.err);
+    assert!(
+        run.out.starts_with(
+            "The `permissions:` a GitHub Actions job running this config grants its own token, GITHUB_TOKEN (ADR-0100):\n\npermissions:\n  contents: write # the checkout of the config, the store\n\nEach entry reaches"
+        ),
+        "{}",
+        run.out
+    );
+    let held = setup(&CONFIG.replace(
+        "repository = \"cli/cli\"",
+        "repository = \"cli/cli\"\ntoken = { secret = \"GITHUB_TOKEN\" }",
+    ));
+    let run = herald(&held, &World::default(), &asked);
+    assert_eq!(run.code, DONE, "{}", run.err);
+    assert!(
+        run.out.contains(
+            "\n  contents: write # the checkout of the config, source `cli`, the store\n"
+        ),
+        "{}",
+        run.out
+    );
+    assert!(
+        run.out.contains(
+            "\nGitHub's pages name no entry for these:\n  - source `cli`, read the repository, each member's, and its tags: "
+        ),
+        "{}",
+        run.out
+    );
+    let unasked = herald(&config, &World::default(), &["doctor", "--for", "actions"]);
+    assert_ne!(unasked.code, DONE);
+    assert!(unasked.err.contains("--permissions"), "{}", unasked.err);
+}

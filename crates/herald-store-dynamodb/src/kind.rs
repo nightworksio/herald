@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{Host, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call};
+use herald_kinds::{Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call};
 use herald_ports::Erased;
 use herald_ports::{Method, RecordOptions};
 
@@ -24,6 +24,7 @@ impl StoreKind for DynamodbKind {
             "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazondynamodb.html",
         ],
         when: When::Always,
+        job: Job::Apart,
         calls: &[call(Method::Post, "/")],
     }];
     const HOSTS: &[Host] = &[Host {

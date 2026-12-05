@@ -1,10 +1,17 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{Host, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call};
+use herald_kinds::{
+    Entry, GITHUB_TOKEN, Grant, Host, Job, JobPermission, Local, Opened, Opening, Permit,
+    StoreConfig, StoreKind, When, call,
+};
 use herald_ports::{Method, RecordOptions};
 
 use crate::{GitBranch, StoreOptions};
+
+/// What a GitHub Actions job's `permissions:` grants its own token to push
+/// the records.
+const PUSHES: &[Entry] = &[Entry::write(JobPermission::Contents)];
 
 /// What one listing of a kind of record holds at most.
 const LISTED: &str = "Each kind of record is one directory on the branch, listed in one answer of GitHub's Git Trees API, which GitHub cuts short past its own limit: a directory that outgrows it can no longer be listed. Keep few records with the store's retention, or choose a database for many.";
@@ -28,6 +35,7 @@ impl StoreKind for GitBranchKind {
             "https://docs.github.com/en/rest/git/refs#create-a-reference--fine-grained-access-tokens",
         ],
         when: When::Always,
+        job: Job::Token(Grant::Entries(PUSHES)),
         calls: &[
             call(Method::Get, "/repos/{}/{}/contents/*"),
             call(Method::Put, "/repos/{}/{}/contents/*"),
@@ -77,6 +85,14 @@ impl StoreConfig for StoreOptions {
 
     fn note(&self) -> Option<&'static str> {
         Some(LISTED)
+    }
+
+    fn job(&self) -> &'static [Entry] {
+        let token = self
+            .token
+            .as_ref()
+            .map_or(GITHUB_TOKEN, |token| token.secret.as_str());
+        if token == GITHUB_TOKEN { PUSHES } else { &[] }
     }
 
     fn open<'s, 'o: 's>(
@@ -134,5 +150,24 @@ mod tests {
         assert_eq!(options.kept_by(RecordKind::Notes), None);
         assert!(!options.reads_posts());
         assert_eq!(options.most_record(), Some(MOST_RECORD));
+        assert!(options.job().is_empty());
+    }
+
+    #[test]
+    fn the_job_s_own_token_keeps_its_records_with_contents_write() {
+        let write = [Entry::write(JobPermission::Contents)];
+        let absent = StoreOptions {
+            repository: None,
+            branch: None,
+            token: None,
+            api: None,
+            key: secret("K"),
+        };
+        assert_eq!(absent.job(), write);
+        let named = StoreOptions {
+            token: Some(secret(GITHUB_TOKEN)),
+            ..absent
+        };
+        assert_eq!(named.job(), write);
     }
 }

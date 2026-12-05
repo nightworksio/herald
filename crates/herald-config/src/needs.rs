@@ -5,7 +5,7 @@
 use std::fmt;
 
 use herald_core::Address;
-use herald_kinds::{Decision, Declared, Permit, Setting};
+use herald_kinds::{Decision, Declared, GITHUB_TOKEN, Job, Permit, Setting};
 
 use crate::kinds::Kinds;
 use crate::load::Tables;
@@ -50,6 +50,9 @@ pub struct Need {
     /// What it depends on, which no config decides; none where the config
     /// decides it.
     pub depends: Vec<&'static str>,
+    /// Whether a GitHub Actions job's own token makes its requests: the
+    /// job itself, or a credential naming the secret `GITHUB_TOKEN`.
+    pub job: bool,
 }
 
 /// What one destination, source or the store of a config needs at its
@@ -254,6 +257,10 @@ fn needed(
         .permits
         .iter()
         .filter_map(|permit| need(*permit, table, reaches))
+        .map(|need| Need {
+            job: by_job(&need, table, reaches),
+            ..need
+        })
         .collect();
     let hosts = declared
         .hosts
@@ -272,6 +279,24 @@ fn needed(
         hosts,
         credentials: credentials(table, ""),
     })
+}
+
+/// Whether a GitHub Actions job's own token makes the requests of `need`
+/// of `table`, reached by `reaches`: the job itself, the source's `token`
+/// where it reads as no App, or the `write` of the source or of each merge
+/// queue needing it, where that credential names the secret `GITHUB_TOKEN`.
+fn by_job(need: &Need, table: &toml::Table, reaches: &[Reach<'_>]) -> bool {
+    let held = |setting: Option<Setting>| setting == Some(Setting::Text(GITHUB_TOKEN.to_owned()));
+    match need.permit.job {
+        Job::Apart => false,
+        Job::Itself(_) => true,
+        Job::Token(_) => read(table, "app").is_none() && held(read(table, "token.secret")),
+        Job::Write(_) if need.by.is_empty() => held(read(table, "write.token.secret")),
+        Job::Write(_) => reaches
+            .iter()
+            .filter(|reach| need.by.contains(&reach.by))
+            .any(|reach| held((reach.read)("merge_queue.write.token.secret"))),
+    }
 }
 
 /// Each key under `table`, written after `prefix`, whose value names a
@@ -303,6 +328,7 @@ fn need(permit: Permit, table: &toml::Table, reaches: &[Reach<'_>]) -> Option<Ne
             permit,
             by: Vec::new(),
             depends: Vec::new(),
+            job: false,
         });
     }
     let decided: Vec<(&By, Decision)> = reaches
@@ -336,6 +362,7 @@ fn need(permit: Permit, table: &toml::Table, reaches: &[Reach<'_>]) -> Option<Ne
             permit,
             by: sure,
             depends: Vec::new(),
+            job: false,
         });
     }
     let mut by = Vec::new();
@@ -358,6 +385,7 @@ fn need(permit: Permit, table: &toml::Table, reaches: &[Reach<'_>]) -> Option<Ne
         permit,
         by,
         depends,
+        job: false,
     })
 }
 

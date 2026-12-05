@@ -27,6 +27,11 @@ config, and `herald doctor` judges it.
   Where the config holds a rule or a report, such as
   `herald:review-reminders`, it also polls hourly at 17 minutes past
   (`schedule`), reading pull requests (`pull-requests: read`).
+  `herald doctor --permissions --for actions` prints the `permissions:`
+  block a config needs once it has the job's own `GITHUB_TOKEN` make
+  requests, as a source's `token`, a `write` credential or a git-branch
+  store's: each entry with what needs it, and each request no entry
+  grants, with why.
 - The concurrency group is `herald` with `queue: max` where GitHub itself
   runs the forge (github.com, or a GHE.com tenant's `api.<tenant>.ghe.com`),
   so one run goes at a time and every pending run waits its turn. A GitHub

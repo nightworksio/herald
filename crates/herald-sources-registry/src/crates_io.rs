@@ -1,5 +1,5 @@
 use herald_core::unreserved;
-use herald_kinds::{Call, Host, Permit, When};
+use herald_kinds::{Call, Host, Job, Permit, When};
 use herald_ports::Method;
 use herald_wire::{SourceError, read};
 use jiff::Timestamp;
@@ -56,6 +56,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: UNCREDENTIALED,
         documented: &[],
         when: When::Set("package"),
+        job: Job::Apart,
         calls: &[Call {
             method: Method::Get,
             path: "/api/v1/crates/{}/versions",
@@ -67,6 +68,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: UNCREDENTIALED,
         documented: &[],
         when: When::Set("owner"),
+        job: Job::Apart,
         calls: &[
             Call {
                 method: Method::Get,

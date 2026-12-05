@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use herald_core::SecretRef;
 use herald_kinds::{
-    GITHUB_TOKEN, Host, Local, Opened, Opening, Permit, StoreApp, StoreConfig, StoreKind, When,
-    call,
+    GITHUB_TOKEN, Grant, Host, Job, Local, Opened, Opening, Permit, StoreApp, StoreConfig,
+    StoreKind, When, call,
 };
 use herald_ports::{Boxed, Method, RecordOptions, Secret};
 use herald_wire::github;
@@ -38,6 +38,7 @@ impl StoreKind for RepoVariablesKind {
                 "https://docs.github.com/en/rest/actions/variables#update-a-repository-variable--fine-grained-access-tokens",
             ],
             when: When::Always,
+            job: Job::Token(Grant::Cannot(UNWRITABLE)),
             calls: &[
                 call(Method::Get, "/repos/{}/{}/actions/variables"),
                 call(Method::Post, "/repos/{}/{}/actions/variables"),
@@ -54,6 +55,7 @@ impl StoreKind for RepoVariablesKind {
                 "https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app",
             ],
             when: When::Set("app"),
+            job: Job::Apart,
             calls: &[
                 call(Method::Get, "/repos/{}/{}/installation"),
                 call(Method::Post, "/app/installations/{}/access_tokens"),

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use herald_core::{Cursor, Kind, Polled, SecretRef};
 use herald_kinds::{
-    Call, Fault, Host, Permit, Poll, Polling, SourceConfig, SourceKind, Unpolled, When,
+    Call, Fault, Host, Job, Permit, Poll, Polling, SourceConfig, SourceKind, Unpolled, When,
 };
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method};
 
@@ -22,6 +22,7 @@ impl SourceKind for FeedKind {
         why: "herald reads the feed as anyone may, with no credential",
         documented: &[],
         when: When::Always,
+        job: Job::Apart,
         calls: &[Call {
             method: Method::Get,
             path: "/*",

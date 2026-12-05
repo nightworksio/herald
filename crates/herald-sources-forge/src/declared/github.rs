@@ -1,13 +1,13 @@
 //! What a GitHub source may do (ADR-0100).
 
-use herald_kinds::{Host, Permit, UNDOCUMENTED, When};
+use herald_kinds::{Entry, Grant, Host, Job, JobPermission, Permit, UNDOCUMENTED, When};
 use herald_ports::Method;
 use herald_wire::github_app::{MERGE_PERMISSIONS, RERUN_PERMISSIONS, UPDATE_PERMISSIONS};
 
 use super::{
     ADVISORIES, ALERTS, APP, APPROVE_SIGN_IN, BASE, CAPACITY, CODEOWNERS, FILES, FLAKY, FORGE_RUNS,
     HEADER, HERALD_RUNS, ISSUE_ROWS, ISSUES, MERGE_QUEUE, MILESTONES, OWNER, OWNER_VIEW, PACKAGES,
-    PULLS, RELEASES, RETRIES, RUN, RUNS, SIGN_IN, TAGS, TEAMS, VIEW, WRITE_APP, call,
+    PACKAGES_JOB, PULLS, RELEASES, RETRIES, RUN, RUNS, SIGN_IN, TAGS, TEAMS, VIEW, WRITE_APP, call,
 };
 
 const RELEASE_DOCS: &str =
@@ -29,6 +29,23 @@ const STATUSES_READ: &[&str] = &["Commit statuses: read"];
 const ISSUES_OR_PULLS: &[&str] = &["Issues: read", "Pull requests: read"];
 const PUBLIC_WHY: &str = "GitHub's endpoint boxes name it for private repositories; a public repository's reads need none";
 const JWT: &[&str] = &["the App's JWT, signed with its private key"];
+const CONTENTS_JOB: Grant = Grant::Entries(&[Entry::read(JobPermission::Contents)]);
+const ACTIONS_JOB: Grant = Grant::Entries(&[Entry::read(JobPermission::Actions)]);
+const CHECKS_JOB: Grant = Grant::Entries(&[Entry::read(JobPermission::Checks)]);
+const STATUSES_JOB: Grant = Grant::Entries(&[Entry::read(JobPermission::Statuses)]);
+const PULLS_JOB: Grant = Grant::Entries(&[Entry::read(JobPermission::PullRequests)]);
+const ISSUES_OR_PULLS_JOB: Grant = Grant::Any(&[
+    Entry::read(JobPermission::Issues),
+    Entry::read(JobPermission::PullRequests),
+]);
+const METADATA_JOB: Grant = Grant::Unnamed(
+    "a workflow's `permissions:` has no `metadata` key, and GitHub's pages do not say whether a job's token holds Metadata: read; a public repository's reads need none",
+);
+const BEYOND_JOB: Grant = Grant::Cannot(
+    "GitHub limits a job's token's permissions to the repository that contains the workflow, so no entry grants it on the owner, its organization or its other repositories",
+);
+const SECRET_SCANNING_JOB: &str = "GitHub's `security-events` entry says secret scanning alerts cannot be read with it and need a GitHub App or a personal access token, and no other entry names them";
+const GRAPHQL_JOB: &str = "GitHub's GraphQL guide says the data a query asks for decides the permissions it needs, and names none";
 const CHECKS: When = When::All(&[RUN, When::Has("runs.from", "checks")]);
 const EVERY_TOOL: When = When::Unset("alerts.tools");
 const CODE_SCANNING: When = When::All(&[
@@ -59,6 +76,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/repos/repos#list-repository-tags--fine-grained-access-tokens",
         ],
         when: When::Always,
+        job: Job::Token(METADATA_JOB),
         calls: &[
             call(Method::Get, "/repos/{}/{}"),
             call(Method::Get, "/repos/{}/{}/tags"),
@@ -73,6 +91,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/releases/releases#get-a-release-by-tag-name--fine-grained-access-tokens",
         ],
         when: RELEASES,
+        job: Job::Token(CONTENTS_JOB),
         calls: &[
             call(Method::Get, "/repos/{}/{}/releases"),
             call(Method::Get, "/repos/{}/{}/releases/tags/*"),
@@ -88,6 +107,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/git/commits#get-a-commit-object--fine-grained-access-tokens",
         ],
         when: TAGS,
+        job: Job::Token(CONTENTS_JOB),
         calls: &[
             call(Method::Get, "/repos/{}/{}/git/ref/tags/*"),
             call(Method::Get, "/repos/{}/{}/git/tags/{}"),
@@ -105,6 +125,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages",
         ],
         when: PACKAGES,
+        job: Job::Token(PACKAGES_JOB),
         calls: &[
             call(Method::Get, "/orgs/{}/packages"),
             call(Method::Get, "/users/{}/packages"),
@@ -120,6 +141,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens",
         ],
         when: RUNS,
+        job: Job::Token(ACTIONS_JOB),
         calls: &[call(Method::Get, "/repos/{}/{}/actions/runs")],
     },
     Permit {
@@ -130,6 +152,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/checks/suites#list-check-suites-for-a-git-reference--fine-grained-access-tokens",
         ],
         when: CHECKS,
+        job: Job::Token(CHECKS_JOB),
         calls: &[call(Method::Get, "/repos/{}/{}/commits/{}/check-suites")],
     },
     Permit {
@@ -140,6 +163,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/commits/statuses#list-commit-statuses-for-a-reference--fine-grained-access-tokens",
         ],
         when: CHECKS,
+        job: Job::Token(STATUSES_JOB),
         calls: &[call(Method::Get, "/repos/{}/{}/commits/{}/statuses")],
     },
     Permit {
@@ -154,6 +178,9 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/code-scanning/code-scanning#list-code-scanning-alerts-for-a-repository--fine-grained-access-tokens",
         ],
         when: When::Any(&[CODE_SCANNING, ADVISORIES]),
+        job: Job::Token(Grant::Entries(&[Entry::read(
+            JobPermission::SecurityEvents,
+        )])),
         calls: &[call(Method::Get, "/repos/{}/{}/code-scanning/alerts")],
     },
     Permit {
@@ -168,6 +195,9 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/dependabot/alerts#list-dependabot-alerts-for-a-repository--fine-grained-access-tokens",
         ],
         when: When::Any(&[DEPENDABOT, ADVISORIES]),
+        job: Job::Token(Grant::Entries(&[Entry::read(
+            JobPermission::VulnerabilityAlerts,
+        )])),
         calls: &[call(Method::Get, "/repos/{}/{}/dependabot/alerts")],
     },
     Permit {
@@ -182,6 +212,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/secret-scanning/secret-scanning#list-secret-scanning-alerts-for-a-repository--fine-grained-access-tokens",
         ],
         when: When::Any(&[SECRET_SCANNING, ADVISORIES]),
+        job: Job::Token(Grant::Cannot(SECRET_SCANNING_JOB)),
         calls: &[call(Method::Get, "/repos/{}/{}/secret-scanning/alerts")],
     },
     Permit {
@@ -206,6 +237,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             ]),
             When::Depends("the owner being an organization"),
         ]),
+        job: Job::Token(BEYOND_JOB),
         calls: &[
             call(Method::Get, "/orgs/{}/code-scanning/alerts"),
             call(Method::Get, "/orgs/{}/dependabot/alerts"),
@@ -220,6 +252,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/pulls/pulls#list-pull-requests--fine-grained-access-tokens",
         ],
         when: When::Any(&[PULLS, VIEW, MERGE_QUEUE]),
+        job: Job::Token(PULLS_JOB),
         calls: &[call(Method::Get, "/repos/{}/{}/pulls")],
     },
     Permit {
@@ -230,6 +263,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/issues/issues#list-repository-issues--fine-grained-access-tokens",
         ],
         when: When::Any(&[ISSUES, ISSUE_ROWS]),
+        job: Job::Token(Grant::Entries(&[Entry::read(JobPermission::Issues)])),
         calls: &[call(Method::Get, "/repos/{}/{}/issues")],
     },
     Permit {
@@ -241,6 +275,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/issues/milestones#get-a-milestone--fine-grained-access-tokens",
         ],
         when: When::Any(&[MILESTONES, HEADER, ISSUE_ROWS]),
+        job: Job::Token(ISSUES_OR_PULLS_JOB),
         calls: &[
             call(Method::Get, "/repos/{}/{}/milestones"),
             call(Method::Get, "/repos/{}/{}/milestones/{}"),
@@ -255,6 +290,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user--fine-grained-access-tokens",
         ],
         when: OWNER,
+        job: Job::Token(BEYOND_JOB),
         calls: &[
             call(Method::Get, "/orgs/{}/repos"),
             call(Method::Get, "/users/{}/repos"),
@@ -269,6 +305,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/activity/events#list-events-for-the-authenticated-user--fine-grained-access-tokens",
         ],
         when: When::All(&[OWNER, When::Is("transport", "events")]),
+        job: Job::Token(BEYOND_JOB),
         calls: &[
             call(Method::Get, "/orgs/{}/events"),
             call(Method::Get, "/users/{}/events"),
@@ -297,6 +334,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             When::All(&[VIEW, When::Any(&[When::Set("token"), When::Set("app")])]),
             MERGE_QUEUE,
         ]),
+        job: Job::Token(Grant::Unnamed(GRAPHQL_JOB)),
         calls: &[call(Method::Post, "/graphql")],
     },
     Permit {
@@ -307,6 +345,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/repos/contents#get-repository-content--fine-grained-access-tokens",
         ],
         when: When::Any(&[When::Set("members"), CODEOWNERS]),
+        job: Job::Token(CONTENTS_JOB),
         calls: &[call(Method::Get, "/repos/{}/{}/contents/*")],
     },
     Permit {
@@ -317,6 +356,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/pulls/reviews#list-reviews-for-a-pull-request--fine-grained-access-tokens",
         ],
         when: When::Any(&[VIEW, MERGE_QUEUE]),
+        job: Job::Token(PULLS_JOB),
         calls: &[call(Method::Get, "/repos/{}/{}/pulls/{}/reviews")],
     },
     Permit {
@@ -327,6 +367,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference--fine-grained-access-tokens",
         ],
         when: When::Any(&[VIEW, BASE, MERGE_QUEUE]),
+        job: Job::Token(CHECKS_JOB),
         calls: &[call(Method::Get, "/repos/{}/{}/commits/{}/check-runs")],
     },
     Permit {
@@ -337,6 +378,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/commits/statuses#get-the-combined-status-for-a-specific-reference--fine-grained-access-tokens",
         ],
         when: When::Any(&[VIEW, BASE, MERGE_QUEUE]),
+        job: Job::Token(STATUSES_JOB),
         calls: &[call(Method::Get, "/repos/{}/{}/commits/{}/status")],
     },
     Permit {
@@ -347,6 +389,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/pulls/pulls#list-pull-requests-files--fine-grained-access-tokens",
         ],
         when: FILES,
+        job: Job::Token(PULLS_JOB),
         calls: &[call(Method::Get, "/repos/{}/{}/pulls/{}/files")],
     },
     Permit {
@@ -357,6 +400,10 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request--fine-grained-access-tokens",
         ],
         when: When::Any(&[OWNER_VIEW, MERGE_QUEUE, SIGN_IN, APPROVE_SIGN_IN]),
+        job: Job::Token(Grant::Any(&[
+            Entry::read(JobPermission::PullRequests),
+            Entry::read(JobPermission::Contents),
+        ])),
         calls: &[call(Method::Get, "/repos/{}/{}/pulls/{}")],
     },
     Permit {
@@ -367,6 +414,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests--fine-grained-access-tokens",
         ],
         when: OWNER_VIEW,
+        job: Job::Token(BEYOND_JOB),
         calls: &[call(Method::Get, "/search/issues")],
     },
     Permit {
@@ -377,6 +425,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens",
         ],
         when: CAPACITY,
+        job: Job::Token(ACTIONS_JOB),
         calls: &[call(Method::Get, "/repos/{}/{}/actions/runs")],
     },
     Permit {
@@ -388,6 +437,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run--fine-grained-access-tokens",
         ],
         when: FLAKY,
+        job: Job::Token(ACTIONS_JOB),
         calls: &[
             call(Method::Get, "/repos/{}/{}/actions/runs"),
             call(Method::Get, "/repos/{}/{}/actions/runs/{}/jobs"),
@@ -405,6 +455,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/teams/members#list-team-members--fine-grained-access-tokens",
         ],
         when: TEAMS,
+        job: Job::Token(BEYOND_JOB),
         calls: &[
             call(Method::Get, "/orgs/{}/teams"),
             call(Method::Get, "/orgs/{}/teams/{}/members"),
@@ -420,6 +471,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/collaborators/collaborators#get-repository-permissions-for-a-user--fine-grained-access-tokens",
         ],
         when: MERGE_QUEUE,
+        job: Job::Token(METADATA_JOB),
         calls: &[
             call(Method::Get, "/repos/{}/{}/rules/branches/{}"),
             call(Method::Get, "/repos/{}/{}/collaborators/{}/permission"),
@@ -436,6 +488,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/repos/repos#list-repository-activities--fine-grained-access-tokens",
         ],
         when: MERGE_QUEUE,
+        job: Job::Token(CONTENTS_JOB),
         calls: &[
             call(Method::Get, "/repos/{}/{}/branches/{}"),
             call(Method::Get, "/repos/{}/{}/commits/{}"),
@@ -452,6 +505,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/issues/comments#list-issue-comments--fine-grained-access-tokens",
         ],
         when: MERGE_QUEUE,
+        job: Job::Token(ISSUES_OR_PULLS_JOB),
         calls: &[
             call(Method::Get, "/repos/{}/{}/issues/{}/events"),
             call(Method::Get, "/repos/{}/{}/issues/{}/comments"),
@@ -467,6 +521,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             GRAPHQL_DOCS,
         ],
         when: FORGE_RUNS,
+        job: Job::Write(Grant::Unnamed(GRAPHQL_JOB)),
         calls: &[call(Method::Post, "/graphql")],
     },
     Permit {
@@ -479,6 +534,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             GRAPHQL_DOCS,
         ],
         when: FORGE_RUNS,
+        job: Job::Write(Grant::Unnamed(GRAPHQL_JOB)),
         calls: &[call(Method::Post, "/graphql")],
     },
     Permit {
@@ -489,6 +545,10 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch--fine-grained-access-tokens",
         ],
         when: HERALD_RUNS,
+        job: Job::Write(Grant::Entries(&[
+            Entry::write(JobPermission::PullRequests),
+            Entry::write(JobPermission::Contents),
+        ])),
         calls: &[call(Method::Put, "/repos/{}/{}/pulls/{}/update-branch")],
     },
     Permit {
@@ -499,6 +559,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request--fine-grained-access-tokens",
         ],
         when: HERALD_RUNS,
+        job: Job::Write(Grant::Entries(&[Entry::write(JobPermission::Contents)])),
         calls: &[call(Method::Put, "/repos/{}/{}/pulls/{}/merge")],
     },
     Permit {
@@ -509,6 +570,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run--fine-grained-access-tokens",
         ],
         when: When::Any(&[RETRIES, When::All(&[SIGN_IN, When::Set("write")])]),
+        job: Job::Write(Grant::Entries(&[Entry::write(JobPermission::Actions)])),
         calls: &[call(Method::Post, "/repos/{}/{}/actions/jobs/{}/rerun")],
     },
     Permit {
@@ -520,6 +582,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app--fine-grained-access-tokens",
         ],
         when: When::Any(&[APP, WRITE_APP]),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/orgs/{}/installation"),
             call(Method::Get, "/users/{}/installation"),
@@ -536,6 +599,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/apps/installations#revoke-an-installation-access-token--fine-grained-access-tokens",
         ],
         when: WRITE_APP,
+        job: Job::Apart,
         calls: &[call(Method::Delete, "/installation/token")],
     },
     Permit {
@@ -547,6 +611,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow",
         ],
         when: When::Any(&[SIGN_IN, APPROVE_SIGN_IN]),
+        job: Job::Apart,
         calls: &[
             call(Method::Post, "/login/device/code"),
             call(Method::Post, "/login/oauth/access_token"),
@@ -563,6 +628,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             CLASSIC,
         ],
         when: When::Any(&[SIGN_IN, APPROVE_SIGN_IN]),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/user"),
             call(Method::Get, "/user/installations"),
@@ -578,6 +644,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run--fine-grained-access-tokens",
         ],
         when: SIGN_IN,
+        job: Job::Token(ACTIONS_JOB),
         calls: &[
             call(Method::Get, "/repos/{}/{}/actions/jobs/{}"),
             call(Method::Get, "/repos/{}/{}/actions/runs/{}"),
@@ -595,6 +662,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/repos/repos#get-a-repository--fine-grained-access-tokens",
         ],
         when: STATUS_SIGN_IN,
+        job: Job::Apart,
         calls: &[
             call(Method::Post, "/login/device/code"),
             call(Method::Post, "/login/oauth/access_token"),
@@ -609,6 +677,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request--fine-grained-access-tokens",
         ],
         when: APPROVE_SIGN_IN,
+        job: Job::Apart,
         calls: &[call(Method::Post, "/repos/{}/{}/pulls/{}/reviews")],
     },
 ];

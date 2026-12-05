@@ -6,6 +6,8 @@ use std::fmt;
 
 use herald_ports::Method;
 
+use crate::Job;
+
 /// One permission, scope or role a kind uses at its platform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Permit {
@@ -20,6 +22,9 @@ pub struct Permit {
     pub documented: &'static [&'static str],
     /// When a config needs it.
     pub when: When,
+    /// Which credential makes its requests in a GitHub Actions job, and
+    /// what the job's `permissions:` grants its own token for them.
+    pub job: Job,
     /// The requests that use it.
     pub calls: &'static [Call],
 }

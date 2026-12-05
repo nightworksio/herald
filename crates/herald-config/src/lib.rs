@@ -12,6 +12,7 @@ mod error;
 mod example;
 mod file;
 mod files;
+mod granted;
 mod kinds;
 mod load;
 mod merging;
@@ -39,6 +40,7 @@ pub use config::{
 pub use destined::{ANNOUNCING, announcing, destined};
 pub use error::{ConfigError, Errors};
 pub use files::{Allowed, FILES_ALLOWED, Files, Reach, UNCONTAINED, Unread, Within};
+pub use granted::{Granted, Holder, Ungranted, granted};
 pub use herald_kinds::{ConfiguredStore, Destination, Placed, Source};
 pub use kinds::{Kinds, PresetOptions};
 pub use load::{Tables, expansion, load, load_with, tables};

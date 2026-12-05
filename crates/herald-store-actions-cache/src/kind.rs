@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use herald_core::{RecordKind, SecretRef};
 use herald_kinds::{
-    Host, Local, Offer, Opened, Opening, Permit, SECRET_URL, StoreConfig, StoreKind, When, call,
+    Grant, Host, Job, Local, Offer, Opened, Opening, Permit, SECRET_URL, StoreConfig, StoreKind,
+    When, call,
 };
 use herald_ports::{Method, RecordOptions};
 
@@ -61,6 +62,7 @@ impl StoreKind for ActionsCacheKind {
         why: "the cache's results service takes the runner's own `ACTIONS_RUNTIME_TOKEN`, which herald's Action hands on",
         documented: &[],
         when: When::Always,
+        job: Job::Itself(Grant::Entries(&[])),
         calls: &[
             call(
                 Method::Post,

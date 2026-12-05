@@ -420,8 +420,18 @@ mod tests {
                 Trigger::Dispatch,
                 "  group: herald-${{ inputs.tag || github.ref_name }}\n",
             ),
-            (Ci::ForgejoActions, true, Trigger::Release, "  group: herald\n"),
-            (Ci::ForgejoActions, false, Trigger::Release, "  group: herald\n"),
+            (
+                Ci::ForgejoActions,
+                true,
+                Trigger::Release,
+                "  group: herald\n",
+            ),
+            (
+                Ci::ForgejoActions,
+                false,
+                Trigger::Release,
+                "  group: herald\n",
+            ),
         ] {
             let workflow = Workflow {
                 ci,

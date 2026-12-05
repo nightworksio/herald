@@ -51,6 +51,7 @@ fn a_call_takes_its_method_and_each_segment_its_shape_names() {
         why: "Discord asks it to pin a message",
         documented: &[],
         when: When::Set("pin"),
+        job: Job::Apart,
         calls: &[PINS, SECRET],
     }];
     assert!(declares(

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{Host, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call};
+use herald_kinds::{Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call};
 use herald_ports::{Method, RecordOptions};
 use herald_wire::gitlab::{self, CI_API_V4_URL, CI_PROJECT_PATH};
 
@@ -33,6 +33,7 @@ impl StoreKind for GitLabBranchKind {
             "https://docs.gitlab.com/user/permissions/",
         ],
         when: When::Always,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/projects/{}/repository/branches/{}"),
             call(Method::Get, "/projects/{}/repository/tree"),
