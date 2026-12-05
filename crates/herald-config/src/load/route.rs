@@ -50,6 +50,19 @@ use crate::config::RouteConfig;
 use crate::file::{MatchFile, PinFile, ROUTE_KEYS, RouteFile, ThreadFile};
 use crate::kinds::At;
 
+/// What a match is read against: the kinds it may take, and how its
+/// errors name them and what they carry; and the areas its globs may match,
+/// any where `areas` is none.
+#[derive(Clone, Copy)]
+pub(super) struct Matchable<'k> {
+    pub(super) kinds: &'k BTreeSet<Kind>,
+    pub(super) named: (&'static str, &'static str),
+    pub(super) areas: Option<&'k BTreeSet<String>>,
+}
+
+/// How a route's match names the kinds it may take, and what they carry.
+const ROUTE_TAKES: (&str, &str) = ("the route takes", "its kinds");
+
 /// A route as its keys say, before its templates are compiled.
 pub(super) struct Read {
     pub(super) config: RouteConfig,
@@ -87,16 +100,15 @@ struct Reach<'r> {
 }
 
 impl Loader<'_> {
-    /// The match `file` writes at `path`, where each of its globs reads,
+    /// The match `file` writes at `at`, where each of its globs reads,
     /// each attribute it names is one of a kind in `kinds`, and its `not`
     /// narrows by something and holds no `not` of its own.
-    fn matching(
+    pub(super) fn matching(
         &mut self,
         mut file: MatchFile,
-        path: &str,
-        (kinds, known): (&BTreeSet<Kind>, Option<&BTreeSet<String>>),
+        at: &str,
+        against: Matchable<'_>,
     ) -> Option<Match> {
-        let at = format!("{path}.match");
         let not = file.not.take().map(|not| {
             let (span, not) = (not.span(), not.into_inner());
             let refused = if not.not.is_some() {
@@ -109,9 +121,9 @@ impl Loader<'_> {
             if let Some(refused) = refused {
                 self.error(&span, &format!("{at}.not"), refused);
             }
-            self.matched(*not, &format!("{at}.not"), (kinds, known))
+            self.matched(*not, &format!("{at}.not"), against)
         });
-        let matching = self.matched(file, &at, (kinds, known))?;
+        let matching = self.matched(file, at, against)?;
         let not = match not {
             Some(not) => Some(Box::new(not?)),
             None => None,
@@ -120,12 +132,12 @@ impl Loader<'_> {
     }
 
     /// The match `file` writes at `at`, leaving `not` aside.
-    fn matched(
-        &mut self,
-        file: MatchFile,
-        at: &str,
-        (kinds, known): (&BTreeSet<Kind>, Option<&BTreeSet<String>>),
-    ) -> Option<Match> {
+    fn matched(&mut self, file: MatchFile, at: &str, against: Matchable<'_>) -> Option<Match> {
+        let Matchable {
+            kinds,
+            areas: known,
+            named: (taken, carrying),
+        } = against;
         let mut sound = true;
         let mut globs = |written: Vec<Spanned<String>>, key: &str| -> Vec<Glob> {
             written
@@ -163,7 +175,7 @@ impl Loader<'_> {
                     &span,
                     &format!("{at}.attributes.{unknown}"),
                     format!(
-                        "no kind the route takes carries an attribute \"{unknown}\"; its kinds carry {}",
+                        "no kind {taken} carries an attribute \"{unknown}\"; {carrying} carry {}",
                         list(&names)
                     ),
                 );
@@ -665,7 +677,13 @@ impl Loader<'_> {
         let filter_sources = named_sources(&route.sources);
         let known = area_names(&filter_sources, sources);
         let known = (!codeowned(&filter_sources, sources)).then_some(&known);
-        let matching = self.matching(route.matching, &path, (&sample_kinds, known))?;
+        let at = format!("{path}.match");
+        let against = Matchable {
+            kinds: &sample_kinds,
+            named: ROUTE_TAKES,
+            areas: known,
+        };
+        let matching = self.matching(route.matching, &at, against)?;
         let area_paths = self.area_paths(route.area_paths, &path, &matching);
         let origins = filter_sources
             .iter()

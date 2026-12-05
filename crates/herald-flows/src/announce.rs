@@ -888,7 +888,7 @@ fn reachable<'c, H>(
 /// file's order (ADR-0025). A route that groups gathers the event into the
 /// group of its key, and keeps what each member's project last announced
 /// as it announces the group (ADR-0045). A route in its quiet hours holds
-/// the event until they end, unless its kind is urgent, it edits a post and
+/// the event until they end, unless it is urgent, it edits a post and
 /// the route sends edits, or `within` releases it from them (ADR-0096).
 pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
     config: &Config,
