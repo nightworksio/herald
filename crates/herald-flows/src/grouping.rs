@@ -145,10 +145,7 @@ fn quiet_until(
         return None;
     }
     let quiet = delivery.quiet.as_ref()?;
-    let urgent = pending
-        .events
-        .iter()
-        .any(|held| !quiet.holds(held.event.kind()));
+    let urgent = pending.events.iter().any(|held| !quiet.holds(&held.event));
     if urgent {
         return None;
     }

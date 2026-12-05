@@ -198,7 +198,7 @@ pub use queue::{
     heading, joined, joined_checks, overlaps, rows, teams_reach, teams_reach_each,
 };
 pub use quiet::{
-    QUIET_MOST, QUIET_MOST_ALLOWED, Quiet, QuietDeliver, QuietEdits, QuietWindow, WEEKEND,
+    QUIET_MOST, QUIET_MOST_ALLOWED, Quiet, QuietDeliver, QuietEdits, QuietWindow, Urgent, WEEKEND,
     told_until,
 };
 pub use rate::{Per, Rate};

@@ -78,7 +78,7 @@ fn quieted(config: &Config, name: &str, schedule: &ReportSchedule) -> Option<Str
                 .iter()
                 .map(|route| {
                     let quiet = route.route.delivery.quiet.as_ref()?;
-                    if !quiet.holds(&Kind::REPORT) {
+                    if !quiet.may_hold(&Kind::REPORT) {
                         return None;
                     }
                     let (until, zone) = quiet.until(start)?;

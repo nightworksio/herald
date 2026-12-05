@@ -19,7 +19,7 @@ mod status;
 
 pub(crate) use apps::{AppFile, OidcFile};
 pub(crate) use federation::{FederationFile, PagesFile};
-pub(crate) use quiet::{QuietFile, QuietsFile, RouteQuietFile};
+pub(crate) use quiet::{QuietFile, QuietsFile, RouteQuietFile, UrgentFile};
 pub(crate) use records::{ActivityFile, Keep, RecordsFile};
 pub(crate) use status::{AccessFile, FlowFile, ProxyFile, SignInFile, StatusFile};
 
@@ -308,7 +308,8 @@ pub(crate) struct RouteFile {
     /// Its quiet hours, in place of its destination's: one window, a list
     /// of them, or `false` to keep none where its destination keeps some.
     /// What comes in them is held and announced when they end; an alert,
-    /// or a kind `urgent` names, never waits (ADR-0096).
+    /// or a kind or an event a match `urgent` names takes, never waits
+    /// (ADR-0096).
     pub(crate) quiet: Option<RouteQuietFile>,
     /// The buttons each post of a pull request carries that act on the
     /// forge for the person who presses one, none where absent: `review`

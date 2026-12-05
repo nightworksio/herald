@@ -207,8 +207,8 @@ pub(crate) struct Destined<T> {
     options: T,
     /// Its quiet hours, for every route to it that gives none of its own:
     /// one window, or a list of them. What comes in them is held and
-    /// announced when they end; an alert, or a kind `urgent` names, never
-    /// waits (ADR-0096).
+    /// announced when they end; an alert, or a kind or an event a match
+    /// `urgent` names takes, never waits (ADR-0096).
     quiet: Option<crate::file::QuietsFile>,
 }
 
