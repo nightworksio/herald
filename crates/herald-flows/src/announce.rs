@@ -572,8 +572,8 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
         let delivery = &self.route.config.route.delivery;
         let wanted = steps(delivery, &profile.features, parts, follows);
         let link = announcement.link.as_deref();
-        let revision = Revision::of(
-            subject.event.signal(),
+        let revision = Revision::rendered(
+            subject.event,
             std::iter::once(announcement.title.plain())
                 .chain(announcement.parts.iter().map(|part| part.body.as_str()))
                 .chain(link),

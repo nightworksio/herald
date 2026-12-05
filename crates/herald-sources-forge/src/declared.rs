@@ -45,6 +45,11 @@ const MILESTONES: When = When::Any(&[
     When::Has("signals", "milestone"),
     When::Has("repositories.*.signals", "milestone"),
 ]);
+/// Where it takes the `deployment` signal.
+const DEPLOYMENTS: When = When::Any(&[
+    When::Has("signals", "deployment"),
+    When::Has("repositories.*.signals", "deployment"),
+]);
 /// Where it takes the `run` signal.
 const RUN: When = When::Any(&[
     When::Has("signals", "run"),

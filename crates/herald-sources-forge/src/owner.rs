@@ -549,6 +549,7 @@ impl Owned {
                 signals.takes(Signal::Issue) && confidential,
             ),
             (Sent::Milestones, signals.takes(Signal::Milestone)),
+            (Sent::Deployments, signals.takes(Signal::Deployment)),
         ]
         .into_iter()
         .filter_map(|(sent, taken)| taken.then_some(sent))

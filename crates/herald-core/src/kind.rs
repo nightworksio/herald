@@ -30,6 +30,8 @@ impl Kind {
     pub const ISSUE: Self = Self(Cow::Borrowed("issue"));
     /// A milestone on a forge (ADR-0079).
     pub const MILESTONE: Self = Self(Cow::Borrowed("milestone"));
+    /// A deployment on a forge (ADR-0113).
+    pub const DEPLOYMENT: Self = Self(Cow::Borrowed("deployment"));
     /// A report of a view's open pull requests, for one window.
     pub const REPORT: Self = Self(Cow::Borrowed("report"));
     /// A nudge: an open pull request that waited past a rule's stage.
@@ -313,6 +315,30 @@ pub const ISSUES_CLOSED: &str = "issues_closed";
 /// What a run is read from: `actions`, the forge's own CI, or `checks`, a
 /// check suite or a commit status.
 pub const FROM: &str = "from";
+/// The environment a deployment went to, and the link to the address it
+/// serves at.
+pub const ENVIRONMENT: &str = "environment";
+/// The link to a deployment's log.
+pub const LOG_LINK: &str = "log";
+/// What state a deployment reached, in GitHub's words where GitHub has
+/// one: `queued`, `pending`, `waiting`, `in_progress`, `success`,
+/// `failure`, `error`, `inactive`, and GitLab's `cancelled`, `skipped`,
+/// `approved` and `rejected` (ADR-0113).
+pub const STATE: &str = "state";
+/// Whether a deployment went to a production environment.
+pub const PRODUCTION: &str = "production";
+/// The tier of a GitLab deployment's environment: `production`,
+/// `staging`, `testing`, `development` or `other`.
+pub const TIER: &str = "tier";
+/// The branch, tag or commit a deployment deployed.
+pub const REF: &str = "ref";
+/// What a GitHub deployment did, such as `deploy`.
+pub const TASK: &str = "task";
+/// Who made a deployment, or its newest state.
+pub const CREATOR: &str = "creator";
+/// The forge's id of a deployment.
+pub const ID: &str = "id";
+
 /// The attribute naming what a rule's alert on a release tells: `ready`,
 /// or `late` (ADR-0085).
 pub const VERDICT: &str = "verdict";
@@ -477,6 +503,28 @@ fn milestoned() -> BTreeMap<String, AttributeSpec> {
         (DUE, AttributeType::Text, false),
         (ISSUES_OPEN, AttributeType::Number, false),
         (ISSUES_CLOSED, AttributeType::Number, false),
+    ];
+    for (name, ty, required) in typed {
+        attributes.insert(name.to_owned(), AttributeSpec { ty, required });
+    }
+    attributes
+}
+
+/// The attributes of a deployment: a forge's signals', and what the
+/// deployment is, its version where its reference reads as one.
+fn deployed() -> BTreeMap<String, AttributeSpec> {
+    let mut attributes = signalled();
+    let typed = [
+        (ENVIRONMENT, AttributeType::Text, true),
+        (STATE, AttributeType::Text, true),
+        (PRODUCTION, AttributeType::Flag, false),
+        (TIER, AttributeType::Text, false),
+        (REF, AttributeType::Text, false),
+        (COMMIT, AttributeType::Text, false),
+        (TASK, AttributeType::Text, false),
+        (CREATOR, AttributeType::Text, false),
+        (ID, AttributeType::Number, false),
+        (VERSION, AttributeType::Text, false),
     ];
     for (name, ty, required) in typed {
         attributes.insert(name.to_owned(), AttributeSpec { ty, required });
@@ -755,6 +803,13 @@ impl KindSpec {
                 true,
                 buttons(&[MILESTONE_LINK]),
                 milestoned(),
+            ),
+            Self::new(
+                Kind::DEPLOYMENT,
+                "A deployment on a forge, to an environment, in the state it reached.",
+                false,
+                buttons(&[ENVIRONMENT, LOG_LINK]),
+                deployed(),
             ),
         ]
             .into_iter()

@@ -1,6 +1,6 @@
 # ADR-0050: A forge source announces its CI runs, and a route matches by attributes
 
-**Status:** Accepted
+**Status:** Accepted; the one vocabulary extended to deployments' states by [ADR-0113](0113-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md)
 **Date:** 2026-11-17
 
 ## Context

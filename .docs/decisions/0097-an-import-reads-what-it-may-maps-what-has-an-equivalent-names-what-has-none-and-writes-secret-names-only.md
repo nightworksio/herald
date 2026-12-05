@@ -1,6 +1,6 @@
 # ADR-0097: An import reads what it may, maps what has an equivalent, names what has none, and writes secret names only
 
-**Status:** Accepted
+**Status:** Accepted; GitHub's and GitLab's deployment hooks, workflow triggers and the GitHub app's `deployments` feature, now mapped, extended by [ADR-0113](0113-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md)
 **Date:** 2026-11-27
 
 ## Context

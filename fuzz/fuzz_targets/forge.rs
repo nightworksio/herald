@@ -11,7 +11,8 @@
 //! and an issue as an issue of its repository's id; a milestone,
 //! delivered, read by a CI run or polled, is named as a milestone of its
 //! repository's id or its group's, its body no longer than a description
-//! may run; a repository's open
+//! may run; a deployment, delivered or read by a CI run, is named as a
+//! deployment of its repository's id in each state; a repository's open
 //! pull requests read for a view are its own, as many as the view lists;
 //! and a bump pattern reads a package its title writes.
 
@@ -27,7 +28,8 @@ use herald_kinds::{Changed, Credential, Polling, Rounded, SourceConfig as _};
 use herald_ports::{Http, HttpError, Request, Response, Secret};
 use herald_sources_forge::{
     AlertAction, Alerts, ForgeSource, GhcrOptions, GhcrSource, Pulls, RunFrom, Runs, SourceOptions,
-    Milestones, Transport, ci_milestone, ci_run,
+    DeploymentAnnounce, DeploymentState, Deployments, Milestones, Transport, ci_deployment,
+    ci_milestone, ci_run,
 };
 use herald_sources_forge::{Forge, Hooked, Repository, Signals};
 use herald_wire::PARSE_LIMIT;
@@ -476,6 +478,54 @@ fn issues(bytes: &[u8]) {
     }
 }
 
+/// What a source announcing every deployment of every forge in each state
+/// makes of `bytes` as a deployment's delivery and a CI run's deployment
+/// event.
+fn deployments(bytes: &[u8]) {
+    let headers = [
+        ("X-GitHub-Event", "deployment"),
+        ("X-GitHub-Event", "deployment_status"),
+        ("X-Gitlab-Event", "Deployment Hook"),
+    ];
+    for (forge, announce) in [Forge::GitHub, Forge::GitLab]
+        .into_iter()
+        .flat_map(|forge| [(forge, DeploymentAnnounce::Final), (forge, DeploymentAnnounce::Each)])
+    {
+        let options = SourceOptions {
+            repository: Some("fuzzer/fuzzed".to_owned()),
+            signals: Some(vec![Signal::Deployment]),
+            deployments: Some(Deployments {
+                states: Some(DeploymentState::ALL.to_vec()),
+                announce: Some(announce),
+                ..Deployments::default()
+            }),
+            ..SourceOptions::default()
+        };
+        let source = ForgeSource {
+            forge,
+            options: options.clone(),
+            names: None,
+        };
+        let deployed = |event: &Event, id: &str| {
+            assert!(
+                event.identity().as_str().contains(&format!("/{id}/deployment/")),
+                "{event:?}"
+            );
+            assert!(event.body().len() <= 4_096, "{event:?}");
+        };
+        for (header, name) in headers {
+            if let Ok(Hooked::Event(event)) = source.hooked(&[(header, name)], bytes) {
+                let origin = event.origin().expect("a delivered deployment names its origin");
+                deployed(&event, &origin.id);
+            }
+            if let Ok(Some(event)) = ci_deployment((forge, &options), (name, bytes)) {
+                let origin = event.origin().expect("a CI run's deployment names its origin");
+                deployed(&event, &origin.id);
+            }
+        }
+    }
+}
+
 /// What a source announcing every milestone of every forge, its GitLab
 /// group's among them, makes of `bytes` as a milestone's delivery, a CI
 /// run's milestone event, and every answer of a poll that follows open
@@ -773,6 +823,7 @@ fuzz_target!(|bytes: &[u8]| {
     folded(bytes);
     issues(bytes);
     milestones(bytes);
+    deployments(bytes);
     let response = Response {
         status: 200,
         headers: Vec::new(),

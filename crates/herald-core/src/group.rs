@@ -146,10 +146,11 @@ pub struct Group<'a> {
 }
 
 /// What a member's ledger entry records it showed in its group's
-/// announcement: its signal and a digest of its title and body.
+/// announcement: its signal, a digest of its title and body, and when a
+/// deployment reached its state.
 #[must_use]
 pub fn shown(event: &Event) -> Revision {
-    Revision::of(event.signal(), [event.title(), event.body()])
+    Revision::rendered(event, [event.title(), event.body()])
 }
 
 /// How a group's announcement comes to show other than it does.
@@ -161,6 +162,8 @@ pub enum Change {
     Released,
     /// A member's Release is edited.
     Edited,
+    /// A member's deployment reaches a later state (ADR-0113).
+    Reached,
 }
 
 impl Change {
@@ -175,6 +178,11 @@ impl Change {
             Some(Self::Released)
         } else if event.edited() {
             Some(Self::Edited)
+        } else if was.signal == Some(Signal::Deployment)
+            && event.signal() == Some(Signal::Deployment)
+            && shown(event).since(was)
+        {
+            Some(Self::Reached)
         } else {
             None
         }
@@ -184,11 +192,14 @@ impl Change {
     /// where `edits` says, does to a group's post this changes: a member
     /// joining edits it, or is announced alone where the post cannot be
     /// edited; a Release of a tag member as the route's `late_release`
-    /// says; an edited Release as its `edits` says.
+    /// says; an edited Release as its `edits` says; a deployment's later
+    /// state edits it where it can be edited.
     #[must_use]
     pub fn revise(self, delivery: &Delivery, edits: bool) -> Revise {
         match (self, delivery.late_release) {
-            (Self::Joined, _) | (Self::Released, LateRelease::Edit) if edits => Revise::Edit,
+            (Self::Joined | Self::Reached, _) | (Self::Released, LateRelease::Edit) if edits => {
+                Revise::Edit
+            }
             (Self::Joined, _) | (Self::Released, LateRelease::Edit | LateRelease::Post) => {
                 Revise::Post
             }

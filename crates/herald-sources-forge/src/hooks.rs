@@ -107,17 +107,20 @@ pub(crate) enum Sent {
     ConfidentialIssues,
     /// Its milestones.
     Milestones,
+    /// Its deployments.
+    Deployments,
 }
 
 impl Sent {
     /// Everything it may send.
-    pub(crate) const ALL: [Self; 6] = [
+    pub(crate) const ALL: [Self; 7] = [
         Self::Pipelines,
         Self::Vulnerabilities,
         Self::MergeRequests,
         Self::Issues,
         Self::ConfidentialIssues,
         Self::Milestones,
+        Self::Deployments,
     ];
 
     /// The key GitLab's hook API turns it on by.
@@ -129,6 +132,7 @@ impl Sent {
             Self::Issues => "issues_events",
             Self::ConfidentialIssues => "confidential_issues_events",
             Self::Milestones => "milestone_events",
+            Self::Deployments => "deployment_events",
         }
     }
 }

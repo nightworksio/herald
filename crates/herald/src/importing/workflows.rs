@@ -230,6 +230,7 @@ fn wanted(on: Option<&Yaml>, origin: &str, imported: &mut Imported) -> Wants {
             "release" => mapped(&mut wants, Signal::Release),
             "pull_request" | "pull_request_target" => mapped(&mut wants, Signal::PullRequest),
             "issues" => mapped(&mut wants, Signal::Issue),
+            "deployment" | "deployment_status" => mapped(&mut wants, Signal::Deployment),
             "registry_package" => mapped(&mut wants, Signal::Package),
             "push" => {
                 let tags = get(filters, "tags").is_some() || get(filters, "tags-ignore").is_some();

@@ -1,0 +1,39 @@
+{
+  "action": "created",
+  "deployment": {
+    "url": "https://api.github.com/repos/octocat/example/deployments/43",
+    "id": 43,
+    "node_id": "MDEwOkRlcGxveW1lbnQ0Mw==",
+    "sha": "b53f1f2e3a8a9c3c1d6c8b1f1a0d9e8c7b6a5f40",
+    "ref": "main",
+    "task": "deploy",
+    "payload": {},
+    "original_environment": "staging",
+    "environment": "staging",
+    "description": null,
+    "creator": { "login": "github-actions[bot]", "id": 41898282, "type": "Bot" },
+    "created_at": "2026-12-05T11:00:00Z",
+    "updated_at": "2026-12-05T11:00:00Z",
+    "statuses_url": "https://api.github.com/repos/octocat/example/deployments/43/statuses",
+    "repository_url": "https://api.github.com/repos/octocat/example",
+    "performed_via_github_app": null
+  },
+  "workflow": null,
+  "workflow_run": null,
+  "repository": {
+    "id": 1296269,
+    "node_id": "MDEwOlJlcG9zaXRvcnkxMjk2MjY5",
+    "name": "example",
+    "full_name": "octocat/example",
+    "private": true,
+    "visibility": "private",
+    "html_url": "https://github.com/octocat/example",
+    "topics": [],
+    "archived": false,
+    "fork": false,
+    "is_template": false,
+    "language": "Rust",
+    "owner": { "login": "octocat", "id": 1, "type": "User" }
+  },
+  "sender": { "login": "github-actions[bot]", "id": 41898282, "type": "Bot" }
+}

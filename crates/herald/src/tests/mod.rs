@@ -8,6 +8,7 @@ mod announce;
 mod approve_token;
 mod apps;
 mod commands;
+mod deployments;
 mod doctor;
 mod doctoring;
 mod files;

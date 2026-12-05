@@ -855,6 +855,28 @@ fn the_markers_store_edits_no_post_and_posts_no_late_release_anew() {
 }
 
 #[test]
+fn a_route_that_cannot_edit_a_deployment_s_post_to_each_state_is_told_so() {
+    const HOOK: &str = "kind = \"slack\"\nwebhook = { secret = \"HERALD_SLACK_WEBHOOK\" }";
+    const BOT: &str = "kind = \"discord\"\ntoken = { secret = \"HERALD_DISCORD_TOKEN\" }";
+    const EACH: &str = "[\"deployment\"]\ndeployments = { announce = \"each\" }";
+    const FINAL: &str = "[\"deployment\"]";
+    let route = "channel = \"1566200000000000100\"";
+    let noted = |config: &Config, said: &str| {
+        on(config, &actions(), &Here::default())
+            .notes
+            .iter()
+            .any(|note| note.starts_with("The route out") && note.contains(said))
+    };
+    let first = "leaves a deployment's post in the first state it announced";
+    let markers = "edits no deployment's post to the states it reaches";
+    assert!(noted(&revising("sqlite", HOOK, EACH, ""), first));
+    assert!(!noted(&revising("sqlite", HOOK, FINAL, ""), first));
+    assert!(!noted(&revising("sqlite", BOT, EACH, route), first));
+    assert!(noted(&revising("markers", BOT, EACH, route), markers));
+    assert!(!noted(&revising("markers", BOT, FINAL, route), markers));
+}
+
+#[test]
 fn online_a_namespace_listing_a_package_outside_it_is_a_gap_at_the_namespace_key() {
     let mut config = config("");
     config.sources.insert(

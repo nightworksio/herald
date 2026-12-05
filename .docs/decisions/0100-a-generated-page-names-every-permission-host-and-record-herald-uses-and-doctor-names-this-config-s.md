@@ -1,6 +1,6 @@
 # ADR-0100: A generated page names every permission, host and record herald uses, and doctor names this config's
 
-**Status:** Accepted
+**Status:** Accepted; the Deployments: read a GitHub App delivering deployments needs extended by [ADR-0113](0113-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md)
 **Date:** 2026-11-27
 
 ## Context

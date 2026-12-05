@@ -7,6 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::declined::Declined;
+use crate::event::Event;
 use crate::key::digest;
 use crate::ledger::{Entry, State, Step};
 use crate::route::Delivery;
@@ -24,8 +25,9 @@ pub const fn already_deleted(step: &Step, status: u16) -> bool {
     matches!(step, Step::Delete(_)) && matches!(status, status::NOT_FOUND | status::GONE)
 }
 
-/// What an announcement shows: the signal of the event it announced and a
-/// digest of what the route rendered of it.
+/// What an announcement shows: the signal of the event it announced, a
+/// digest of what the route rendered of it, and when a deployment it shows
+/// reached its state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Revision {
     /// The signal of the event announced, where it names one.
@@ -33,6 +35,10 @@ pub struct Revision {
     pub signal: Option<Signal>,
     /// The SHA-256, in lowercase hex, of every part the route rendered.
     pub digest: String,
+    /// When the deployment announced reached the state it shows, where it
+    /// is a deployment (ADR-0113).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reached: Option<Timestamp>,
 }
 
 impl Revision {
@@ -46,6 +52,28 @@ impl Revision {
         Self {
             signal,
             digest: digest(&rendered.concat()),
+            reached: None,
+        }
+    }
+
+    /// The revision of `parts`, rendered of `event`: its signal, and when
+    /// it reached its state where it is a deployment.
+    #[must_use]
+    pub fn rendered<'a>(event: &Event, parts: impl IntoIterator<Item = &'a str>) -> Self {
+        let signal = event.signal();
+        Self {
+            reached: (signal == Some(Signal::Deployment)).then(|| event.occurred()),
+            ..Self::of(signal, parts)
+        }
+    }
+
+    /// Whether it shows a state reached no earlier than the one `shown`
+    /// shows: always, where either names no time.
+    #[must_use]
+    pub fn since(&self, shown: &Self) -> bool {
+        match (shown.reached, self.reached) {
+            (Some(was), Some(now)) => now >= was,
+            _ => true,
         }
     }
 }
@@ -103,8 +131,10 @@ pub enum Revise {
 
 /// What a route delivering as `delivery` does to the post `entry` keeps,
 /// now rendered as `revision`, on a destination that edits where `edits`
-/// says: a tag's post brought to its Release as its `late_release` says, and
-/// a Release's to its edited notes where its `edits` takes them.
+/// says: a tag's post brought to its Release as its `late_release` says, a
+/// Release's to its edited notes where its `edits` takes them, and a
+/// deployment's to a state it reached no earlier than the one it shows
+/// (ADR-0113).
 #[must_use]
 pub fn revise(entry: &Entry, revision: &Revision, delivery: &Delivery, edits: bool) -> Revise {
     let Some(shown) = entry.revision.as_ref() else {
@@ -120,6 +150,11 @@ pub fn revise(entry: &Entry, revision: &Revision, delivery: &Delivery, edits: bo
         }
         (Some(Signal::Release), Some(Signal::Release), _)
             if edits && delivery.edits == Edits::Release =>
+        {
+            Revise::Edit
+        }
+        (Some(Signal::Deployment), Some(Signal::Deployment), _)
+            if edits && revision.since(shown) =>
         {
             Revise::Edit
         }

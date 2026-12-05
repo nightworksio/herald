@@ -1,6 +1,6 @@
 # ADR-0045: A route gathers the events that share a key into one announcement
 
-**Status:** Accepted; `group.until = "calm"` extended by [ADR-0096](0096-a-route-holds-what-comes-in-its-quiet-hours-and-announces-it-as-one-when-they-end.md)
+**Status:** Accepted; `group.until = "calm"` extended by [ADR-0096](0096-a-route-holds-what-comes-in-its-quiet-hours-and-announces-it-as-one-when-they-end.md); a deployment's `version`, which a route groups a release train's deployments by, and a member's later deployment state editing its group's post, extended by [ADR-0113](0113-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md)
 **Date:** 2026-11-17
 
 ## Context

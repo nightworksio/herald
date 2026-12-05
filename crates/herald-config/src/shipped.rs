@@ -87,6 +87,15 @@ const PULL_BODY: &str = concat!(
 /// the forge names it.
 const ISSUE_BODY: &str = concat!(authored!(), labelled!());
 
+/// The body of `herald:deployment`: its description, then the commit it
+/// deployed and who made it, each where the forge names it.
+const DEPLOYMENT_BODY: &str = concat!(
+    "{{ event.body }}",
+    "{% if event.body and (event.attributes.commit or event.attributes.creator) %}\n\n{% endif %}",
+    "{% if event.attributes.commit %}- commit {{ event.attributes.commit }}\n{% endif %}",
+    "{% if event.attributes.creator %}- by {{ event.attributes.creator }}\n{% endif %}"
+);
+
 /// A template herald ships for a kind.
 #[derive(Debug, Clone, Copy)]
 pub struct KindTemplate {
@@ -153,6 +162,11 @@ pub const KIND_TEMPLATES: &[KindTemplate] = &[
         kind: &Kind::MILESTONE,
         title: titled!(),
         body: event_body!(),
+    },
+    KindTemplate {
+        kind: &Kind::DEPLOYMENT,
+        title: titled!(),
+        body: DEPLOYMENT_BODY,
     },
     KindTemplate {
         kind: &Kind::REPORT,

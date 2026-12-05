@@ -271,6 +271,13 @@ impl Forge {
             .filter(|name| crate::issues::hooked(self, name))
     }
 
+    /// The name of the deployment event the webhook `headers` deliver,
+    /// where they deliver one.
+    pub(crate) fn deployment_event<'h>(self, headers: &[(&str, &'h str)]) -> Option<&'h str> {
+        self.event_name(headers)
+            .filter(|name| crate::deployments::hooked(self, name))
+    }
+
     /// Whether the webhook `headers` name a milestone's event.
     pub(crate) fn milestone_delivery(self, headers: &[(&str, &str)]) -> bool {
         self.event_name(headers)

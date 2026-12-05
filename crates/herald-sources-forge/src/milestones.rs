@@ -31,9 +31,9 @@ mod rows;
 
 pub(crate) use header::header;
 
-/// The most bytes of a milestone's description its event carries as its
-/// body.
-const DESCRIPTION_MOST: usize = 4_096;
+/// The most bytes of a milestone's or a deployment's description its
+/// event carries as its body.
+pub(crate) const DESCRIPTION_MOST: usize = 4_096;
 
 /// A milestone, as a forge describes it at one moment.
 #[derive(Debug, Clone, PartialEq, Eq)]

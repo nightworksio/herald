@@ -132,16 +132,17 @@ pub use kept::RecordKind;
 pub use key::{Identity, Key, NotAKey, RouteId, SHA256_HEX_DIGITS, challenge, digest, hex, unhex};
 pub use kind::{
     ACTION, ACTOR, ALERT_LINK, ATTEMPT, AUTHOR, Attribute, AttributeSpec, AttributeType, BASE, BOT,
-    BRANCH, CHANGELOG_LINK, COMMIT, CONCLUSION, DRAFT, DUE, ECOSYSTEM, ENTRY_LINK, FROM, HEAD,
-    ISSUE_LINK, ISSUES_CLOSED, ISSUES_OPEN, Kind, KindSpec, KindSpecs, LABELS, LinkSpec, MERGED_BY,
-    MILESTONE_LINK, NUMBER, PACKAGE, PACKAGE_TYPE, PATH, PRERELEASE, PULL_LINK, PULLS,
-    RELEASE_LINK, RESOLUTION, RULE, RUN_LINK, SEVERITY, STALE, STATE_REASON, TOOL, TRIGGER,
-    VERSION, VIEW, WORKFLOW, readable, versioned,
+    BRANCH, CHANGELOG_LINK, COMMIT, CONCLUSION, CREATOR, DRAFT, DUE, ECOSYSTEM, ENTRY_LINK,
+    ENVIRONMENT, FROM, HEAD, ID, ISSUE_LINK, ISSUES_CLOSED, ISSUES_OPEN, Kind, KindSpec, KindSpecs,
+    LABELS, LinkSpec, MERGED_BY, MILESTONE_LINK, NUMBER, PACKAGE, PACKAGE_TYPE, PATH, PRERELEASE,
+    PULL_LINK, PULLS, RELEASE_LINK, RESOLUTION, RULE, RUN_LINK, SEVERITY, STALE, STATE_REASON,
+    TOOL, TRIGGER, VERSION, VIEW, WORKFLOW, readable, versioned,
 };
 pub use kind::{
     CALL, CHECK, DAYS, FAILURE, FLIPS, HOLDS, JOB_ID, LEFT, MILESTONE_TITLE, REASON, REPOSITORY,
     RUN_ID, SPELL, STAGE, TURN, VERDICT, WAITED, WAITING_ON,
 };
+pub use kind::{LOG_LINK, PRODUCTION, REF, STATE, TASK, TIER};
 pub use latest::{Latest, Shown};
 pub use ledger::{
     Entry, Facts, Lease, Plan, Planned, Record, Sent, Standing, State, Step, plan, steps,
@@ -229,7 +230,7 @@ pub use size::Size;
 pub use subscription::Subscription;
 pub use symbols::Symbols;
 pub use token::KeptToken;
-pub use version::prerelease_version;
+pub use version::{prerelease_version, version_named};
 pub use waits::{WaitOptions, Waits};
 pub use withdrawal::{reissued, withdrawal};
 pub use wording::{Phrase, Wording};
