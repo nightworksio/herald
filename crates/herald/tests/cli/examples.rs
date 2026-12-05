@@ -72,7 +72,11 @@ fn charted(values: &str) -> String {
 
 fn shipped() -> Vec<PathBuf> {
     let mut found = vec![PathBuf::from("herald.toml")];
-    let mut pending = vec![PathBuf::from("deploy"), PathBuf::from(".github/dogfood")];
+    let mut pending = vec![
+        PathBuf::from("deploy"),
+        PathBuf::from(".github/dogfood"),
+        PathBuf::from(".github/herald"),
+    ];
     while let Some(directory) = pending.pop() {
         for entry in std::fs::read_dir(root().join(&directory)).unwrap() {
             let entry = entry.unwrap();

@@ -20,9 +20,8 @@ id = "herald-releases"
 sources = ["herald"]
 kinds = ["release"]
 destination = "discord"
-channel = "1566184281406177531"
+channel = "1578866442697314354"
 template = "package-release"
-crosspost = true
 thread = { name = "{{ event.project }} {{ event.attributes.version }}", archive_after = "14d" }
 pin = "markers"
 

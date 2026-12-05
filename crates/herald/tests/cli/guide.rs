@@ -1,6 +1,7 @@
 //! The README's quick start shows herald's own `herald.toml`, which herald's
 //! releases announce themselves with (ADR-0010): the guide's copy is the
-//! file, and the file is one `herald doctor` passes.
+//! file, and the file, like the config herald watches its own repository
+//! with, is one `herald doctor` passes.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -25,19 +26,21 @@ fn the_quick_start_shows_herald_s_own_config() {
 }
 
 #[test]
-fn herald_s_own_config_passes_the_doctor() {
-    let config = root().join("herald.toml").display().to_string();
-    let args = [
-        "herald", "--config", &config, "doctor", "--layer", "actions",
-    ]
-    .map(ToOwned::to_owned);
-    let (mut out, mut err) = (Vec::new(), Vec::new());
-    let code = pollster::block_on(run(
-        &args,
-        &BTreeMap::new(),
-        &Connector::new(&|_, _| Err(String::new()), &|_, _| Err(String::new())),
-        &mut out,
-        &mut err,
-    ));
-    assert_eq!(code, DONE, "{}", String::from_utf8_lossy(&err));
+fn herald_s_own_configs_pass_the_doctor() {
+    for name in ["herald.toml", ".github/herald/ci.toml"] {
+        let config = root().join(name).display().to_string();
+        let args = [
+            "herald", "--config", &config, "doctor", "--layer", "actions",
+        ]
+        .map(ToOwned::to_owned);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = pollster::block_on(run(
+            &args,
+            &BTreeMap::new(),
+            &Connector::new(&|_, _| Err(String::new()), &|_, _| Err(String::new())),
+            &mut out,
+            &mut err,
+        ));
+        assert_eq!(code, DONE, "{name}: {}", String::from_utf8_lossy(&err));
+    }
 }
