@@ -16,6 +16,7 @@ use super::boards::BoardRoute;
 use crate::views::{Report, Rule};
 
 mod acting;
+mod rendering;
 
 /// What a route may name among its sources beside `[sources]`: the apps,
 /// the reports and the rules.
@@ -43,6 +44,7 @@ impl<'a> Others<'a> {
 use super::templates::Written;
 use super::{Loader, Value, list};
 use herald_kinds::{Destination, Placed, Placing, Source};
+use rendering::Renders;
 
 use crate::config::RouteConfig;
 use crate::file::{MatchFile, PinFile, ROUTE_KEYS, RouteFile, ThreadFile};
@@ -51,21 +53,12 @@ use crate::kinds::At;
 /// A route as its keys say, before its templates are compiled.
 pub(super) struct Read {
     pub(super) config: RouteConfig,
-    pub(super) rendered: Option<Rendered>,
+    pub(super) rendered: Option<Renders>,
     pub(super) origins: bool,
     pub(super) thread: Option<Spanned<String>>,
     pub(super) group: Option<Spanned<String>>,
     pub(super) id_span: Range<usize>,
     pub(super) path: String,
-}
-
-/// The template a route renders with, and where its parts are written.
-pub(super) struct Rendered {
-    pub(super) template: TemplateName,
-    pub(super) title_span: Range<usize>,
-    pub(super) body_span: Range<usize>,
-    pub(super) title_path: String,
-    pub(super) body_path: String,
 }
 
 /// The destinations routes may name, and the quiet hours of each that
@@ -560,122 +553,6 @@ impl Loader<'_> {
         None
     }
 
-    /// The template `route` renders with on a destination writing
-    /// `dialect`: the one its `templates` gives that dialect, else its
-    /// `template`, each where `templates` has the one it names; none where
-    /// it is a route to a feed, which renders none.
-    ///
-    /// # Errors
-    ///
-    /// When a route to a feed names a template, another route names none,
-    /// its `templates` keys a dialect no destination kind writes, or
-    /// `templates` has not one it names.
-    fn rendered(
-        &mut self,
-        route: &RouteFile,
-        (path, span, dialect): (&str, &Range<usize>, &str),
-        feeds: bool,
-        templates: &BTreeMap<TemplateName, Written>,
-    ) -> Result<Option<Rendered>, ()> {
-        let key = format!("{path}.template");
-        let dialected = self.dialected(route, path, feeds, templates);
-        if feeds {
-            let Some(given) = &route.template else {
-                return dialected.map(|_| None);
-            };
-            self.error(&given.span(), &key, "a herald feed or push carries each event as an envelope and renders no template; remove template");
-            return Err(());
-        }
-        let own = route
-            .template
-            .as_ref()
-            .map(|given| self.template_named(given, &key, templates).ok_or(()));
-        if own.is_none() && !route.templates.contains_key(dialect) {
-            self.error(
-                span,
-                &key,
-                "give the template the route renders with: template = \"<name>\"",
-            );
-            return Err(());
-        }
-        let own = own.transpose()?;
-        Ok(dialected?.remove(dialect).or(own))
-    }
-
-    /// The template `route`'s `templates` gives each dialect, each keyed by
-    /// a dialect a destination kind writes and naming a template of
-    /// `templates`.
-    ///
-    /// # Errors
-    ///
-    /// When it gives a route to a feed any, keys a dialect no destination
-    /// kind writes, or names a template `templates` has not.
-    fn dialected(
-        &mut self,
-        route: &RouteFile,
-        path: &str,
-        feeds: bool,
-        templates: &BTreeMap<TemplateName, Written>,
-    ) -> Result<BTreeMap<String, Rendered>, ()> {
-        let dialects = self.kinds.dialects();
-        let mut sound = true;
-        let mut dialected = BTreeMap::new();
-        for (dialect, given) in &route.templates {
-            let key = format!("{path}.templates.{dialect}");
-            if feeds {
-                self.error(&given.span(), &key, "a herald feed or push carries each event as an envelope and renders no template; remove templates");
-                return Err(());
-            }
-            if !dialects.contains(&dialect.as_str()) {
-                self.error(
-                    &given.span(),
-                    &key,
-                    format!(
-                        "no destination kind writes a dialect named \"{dialect}\"; the dialects are {}",
-                        list(&dialects)
-                    ),
-                );
-                sound = false;
-            } else if let Some(rendered) = self.template_named(given, &key, templates) {
-                dialected.insert(dialect.clone(), rendered);
-            } else {
-                sound = false;
-            }
-        }
-        sound.then_some(dialected).ok_or(())
-    }
-
-    /// The template `given` names, written at `key`, where `templates` has
-    /// it; else the error naming those it has.
-    fn template_named(
-        &mut self,
-        given: &Spanned<String>,
-        key: &str,
-        templates: &BTreeMap<TemplateName, Written>,
-    ) -> Option<Rendered> {
-        let template = TemplateName::new(given.get_ref());
-        let Some(written) = templates.get(&template) else {
-            let names: Vec<&str> = templates.keys().map(TemplateName::as_str).collect();
-            self.error(
-                &given.span(),
-                key,
-                format!(
-                    "no template is named \"{}\"; the templates are {}",
-                    given.get_ref(),
-                    list(&names)
-                ),
-            );
-            return None;
-        };
-        Some(Rendered {
-            template,
-            title_span: written.title.span(),
-            body_span: written.body.span(),
-            title_path: written.title_path.clone(),
-            body_path: written.body_path.clone(),
-        })
-    }
-
     /// Whether the destination `destination`, as `reach` reaches it, can do
     /// everything `delivery` asks, each thing it cannot said at the route
     /// written at `path` and `span`.
@@ -732,7 +609,7 @@ impl Loader<'_> {
         let reached = self.reached(&destination, &route, &path, destinations)?;
         let span = route.id.span();
         let feeds = reached.feeding().is_some() || reached.pushing().is_some();
-        let rendered = self.rendered(&route, (&path, &span, reached.kind()), feeds, templates);
+        let rendered = self.rendered(&route, (&path, reached.kind()), feeds, templates);
         let (options, name) =
             self.placed(reached, rest, &route, &path, &destination, &mut sound)?;
         let (profile, as_bot) = reached.profile(&options)?;
@@ -780,8 +657,10 @@ impl Loader<'_> {
             versions: route.versions.as_ref(),
         };
         let sample_kinds = self.sample_kinds(taken, &path, sources, others)?;
-        let quiet = delivery.quiet.as_ref();
-        self.quiet_holds(quiet, &sample_kinds, (&path, &span))
+        let rendered = self
+            .renders(rendered, &sample_kinds, (&path, &span), templates)
+            .ok()?;
+        self.quiet_holds(delivery.quiet.as_ref(), &sample_kinds, (&path, &span))
             .then_some(())?;
         let filter_sources = named_sources(&route.sources);
         let known = area_names(&filter_sources, sources);
@@ -798,7 +677,7 @@ impl Loader<'_> {
                 id: RouteId::new(route.id.get_ref()),
                 filter,
                 destination,
-                template: rendered.as_ref().map(|rendered| rendered.template.clone()),
+                rendering: rendered.as_ref().map(Renders::rendering),
                 delivery,
             },
             options,

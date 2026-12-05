@@ -92,8 +92,9 @@ fn announcing_releases_is_one_route_and_its_template_named_for_the_adopting_tabl
     assert_eq!(
         route
             .route
-            .template
+            .rendering
             .as_ref()
+            .and_then(herald_core::Rendering::template)
             .map(herald_core::TemplateName::as_str),
         Some("releases-release")
     );
@@ -229,8 +230,9 @@ fn a_local_preset_s_tables_are_named_for_the_adopting_table_and_so_are_its_refer
     assert_eq!(route.id.as_str(), "team-notes");
     assert_eq!(
         route
-            .template
+            .rendering
             .as_ref()
+            .and_then(herald_core::Rendering::template)
             .map(herald_core::TemplateName::as_str),
         Some("team-notes")
     );
@@ -724,8 +726,9 @@ fn review_reminders_are_a_rule_over_a_view_of_pulls_waiting_on_review_and_a_rout
     assert_eq!(
         route
             .route
-            .template
+            .rendering
             .as_ref()
+            .and_then(herald_core::Rendering::template)
             .map(herald_core::TemplateName::as_str),
         Some("herald:nudge")
     );
@@ -918,8 +921,9 @@ fn security_alerts_go_to_one_route_the_preset_states_is_private() {
     assert_eq!(
         route
             .route
-            .template
+            .rendering
             .as_ref()
+            .and_then(herald_core::Rendering::template)
             .map(herald_core::TemplateName::as_str),
         Some("security-alert")
     );

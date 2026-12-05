@@ -1,6 +1,6 @@
 # ADR-0095: Preview renders every kind as its destination sends it, reading nothing, and a gallery is generated from it
 
-**Status:** Accepted; how the gallery shows herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md)
+**Status:** Accepted; how the gallery shows herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's shipped templates rendering a route that names none amended in place on 2026-12-05
 **Date:** 2026-11-27
 
 ## Context
@@ -48,7 +48,11 @@ Markdown; it has no website.
    `herald-push`) is not one it takes. herald ships one template for each kind
    it announces, named `herald:<kind>`, which `--destination` and the
    gallery render with, any route may name, and a
-   `[templates."herald:<kind>"]` table replaces.
+   `[templates."herald:<kind>"]` table replaces. A route that names no
+   `template`, and no template for its destination's dialect in
+   `templates`, renders each event with `herald:<kind>` of the event's
+   kind; one taking a kind herald ships no template for does not load, and
+   the error names each such kind.
 4. **Preview reads nothing.** It resolves no secret and opens no
    connection on any path; a test runs it with ports that fail the test
    when called. Private repositories' events print as `(private)` unless

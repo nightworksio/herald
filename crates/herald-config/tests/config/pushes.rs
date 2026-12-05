@@ -75,7 +75,7 @@ fn pushed(config: &Config) -> (String, bool) {
 #[test]
 fn a_push_is_signed_by_the_instance_s_newest_key_to_the_peer_it_names() {
     let config = sqlite(&format!("{FEDERATION}{}{PUSH}", peer("")), "").unwrap();
-    assert_eq!(config.routes[0].route.template, None);
+    assert_eq!(config.routes[0].route.rendering, None);
     let destination = config.destinations.values().next().unwrap();
     assert_eq!(
         config.credential(destination),

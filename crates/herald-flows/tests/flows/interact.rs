@@ -488,7 +488,7 @@ fn a_store_that_cannot_list_or_an_unshowable_record_is_answered_as_unavailable()
 fn a_route_naming_no_template_answers_no_command() {
     let mut untemplated = world();
     for route in &mut untemplated.config.routes {
-        route.route.template = None;
+        route.route.rendering = None;
     }
     let answer = untemplated.interact(&discord(Command::Latest));
     assert_eq!(

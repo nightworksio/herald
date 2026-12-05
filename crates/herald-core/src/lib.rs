@@ -222,7 +222,8 @@ pub use revision::{
 };
 pub use route::{
     Acting, AreaPaths, Delivery, DestinationName, Filter, FilterKey, Mentions, Pinning,
-    Prereleases, Reach, RoleId, Route, SecretRef, SourceName, TemplateName, Thread, route,
+    Prereleases, Reach, Rendering, RoleId, Route, SecretRef, SourceName, TemplateName, Thread,
+    route,
 };
 pub use signal::{EDITED, Prefer, PrereleaseRule, SIGNAL, Signal, Validators, WITHDRAWN};
 pub use size::Size;

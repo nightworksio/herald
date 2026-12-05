@@ -83,8 +83,9 @@ fn the_built_in_view_reads_every_source_naming_a_repository_or_an_owner() {
     assert_eq!(route.filter.sources, [SourceName::new("daily")]);
     assert_eq!(
         route
-            .template
+            .rendering
             .as_ref()
+            .and_then(herald_core::Rendering::template)
             .map(herald_core::TemplateName::as_str),
         Some(QUEUE_TEMPLATE)
     );
