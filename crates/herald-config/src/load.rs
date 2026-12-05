@@ -55,6 +55,7 @@ pub(crate) struct Loader<'t> {
     errors: Vec<ConfigError>,
     regions: Vec<presets::Region>,
     numbers: std::collections::BTreeMap<usize, usize>,
+    store_at: String,
 }
 
 impl<'t> Loader<'t> {
@@ -69,6 +70,7 @@ impl<'t> Loader<'t> {
             errors: Vec::new(),
             regions: Vec::new(),
             numbers: std::collections::BTreeMap::new(),
+            store_at: crate::layers::STORE.to_owned(),
         }
     }
 }
@@ -314,13 +316,66 @@ pub fn load_with(
     files: &dyn Files,
     kinds: &Kinds,
 ) -> Result<Config, Errors> {
-    let mut loader = Loader::new(file, text, kinds);
     let (root, syntax) = DeTable::parse_recoverable(text);
-    let secret_keys = secret_keys(root.get_ref());
-    let found = unfilled::scanned(root.get_ref());
+    let mut root = root.into_inner();
+    let mut layering = Loader::new(file, text, kinds);
+    let stores = layering.layered(root.remove(crate::layers::LAYERS));
+    let mut errors = layering.errors;
+    let mut read = |root: DeTable<'_>, host: Option<&str>| {
+        loaded((file, text), (root, &syntax), files, kinds, host).map_err(|failed| {
+            for error in failed.errors {
+                if !errors.contains(&error) {
+                    errors.push(error);
+                }
+            }
+        })
+    };
+    let base = read(root.clone(), None);
+    let mut each = std::collections::BTreeMap::new();
+    for (host, store) in stores {
+        let mut layered = root.clone();
+        layered.insert(
+            Spanned::new(store.span(), crate::layers::STORE.into()),
+            store,
+        );
+        if let Ok(config) = read(layered, Some(&host)) {
+            each.insert(host, config);
+        }
+    }
+    match base {
+        Ok(mut config) if errors.is_empty() => {
+            config.layers.each = each;
+            Ok(config)
+        }
+        _ => {
+            errors.sort_by_key(|error| (error.line, error.column));
+            Err(Errors {
+                file: file.to_owned(),
+                errors,
+            })
+        }
+    }
+}
+
+/// The config `root`, the file `file` holding `text` with its syntax's
+/// mistakes `syntax`, holds, read through `files` by `kinds`, as the host
+/// `host` reads it where its store is the host's own.
+fn loaded(
+    (file, text): (&str, &str),
+    (root, syntax): (DeTable<'_>, &[toml::de::Error]),
+    files: &dyn Files,
+    kinds: &Kinds,
+    host: Option<&str>,
+) -> Result<Config, Errors> {
+    let mut loader = Loader::new(file, text, kinds);
+    if let Some(host) = host {
+        loader.store_at = crate::layers::stored_at(host);
+    }
+    let secret_keys = secret_keys(&root);
+    let found = unfilled::scanned(&root);
     loader.numbers = unfilled::numbered(&found);
     let mut adopting = Vec::new();
-    let (sections, expanded) = loader.expanding((root.into_inner(), &syntax), files, &mut adopting);
+    let (sections, expanded) = loader.expanding((root, syntax), files, &mut adopting);
     let read = &contained(files, file, loader.allowed(sections.files, files));
     loader.version(sections.version);
     loader.specs = loader.declared(sections.kinds);
@@ -399,6 +454,10 @@ pub fn load_with(
             routes: routes.into_iter().map(|read| read.config).collect(),
             off,
             unfilled: found.into_iter().map(|(_, value)| value).collect(),
+            layers: crate::Layers {
+                on: host.map(str::to_owned),
+                each: std::collections::BTreeMap::new(),
+            },
             templates,
             apps,
             github_apps,
@@ -437,6 +496,7 @@ mod federation;
 mod feeds;
 mod github_apps;
 mod group;
+mod layers;
 mod merging;
 mod models;
 mod off;

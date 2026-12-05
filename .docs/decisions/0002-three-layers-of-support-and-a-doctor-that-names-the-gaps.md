@@ -1,6 +1,6 @@
 # ADR-0002: Three layers of support, each a superset of the one before, and a doctor that names what a layer cannot serve
 
-**Status:** Accepted; the names `--layer` takes superseded by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md), which names each host; decision 4's values still to fill amended in place on 2026-12-05
+**Status:** Accepted; the names `--layer` takes superseded by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md), which names each host; decision 4's values still to fill and decision 5's store of each host amended in place on 2026-12-05
 **Date:** 2026-10-31
 
 ## Context
@@ -94,6 +94,16 @@ nothing happened.
    and on a Worker for interactions, and each run says what it is leaving to
    the other. A config error is not a gap. It stops the command before
    anything posts (ADR-0006).
+
+   Each host may keep its records in a store of its own:
+   `[layers.<host>.store]`, written as `[store]` is and named by the host
+   `--layer` takes, such as `[layers.worker.store]`, takes `[store]`'s
+   place on that host. The config is read once more for each such host
+   with its store in `[store]`'s place, so every check that reads the store
+   judges that host's own, and a mistake either finds stops the load. Each
+   host's run reads its own, and doctor judges the layer it is given by
+   the store that layer's host reads, and each other host's own store by
+   what that host serves, at `layers.<host>.store`.
 
 ## Alternatives considered
 

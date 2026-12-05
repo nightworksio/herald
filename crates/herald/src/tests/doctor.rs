@@ -31,6 +31,22 @@ const LISTED: &str = "Each kind of record is one directory on the branch, listed
 const DERIVED: &str = "Each post's markers are keyed by its destination's credential, as no [markers] key is set. Rotating that credential forgets every earlier marker, so an announcement made before the rotation can be posted again on a store that has only markers. Set [markers] key = { secret = \"HERALD_MARKER_SECRET\" } to keep them.\n";
 
 #[test]
+fn doctor_judges_each_host_by_the_store_it_reads() {
+    let layered = setup(&format!(
+        "{CONFIG}\n[layers.worker.store]\nkind = \"sqlite\"\n"
+    ));
+    let told = "layers.worker.store.kind: keeping records in sqlite cannot be served: this herald keeps records in d1, durable-object, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers or repo-variables; set [layers.worker.store] kind to one of them";
+    for host in ["worker", "actions"] {
+        let (_, out) = doctored(&layered, &["doctor", "--layer", host]);
+        assert!(out.contains(told), "{host}: {out}");
+        assert!(
+            !out.lines().any(|line| line.starts_with("store.kind: ")),
+            "{host}: {out}"
+        );
+    }
+}
+
+#[test]
 fn doctor_names_the_stores_each_host_keeps_records_in() {
     let sqlite = setup(&CONFIG.replace("kind = \"git-branch\"", "kind = \"sqlite\""));
     let unserved = |kinds: &str| {

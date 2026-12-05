@@ -115,20 +115,20 @@ fn a_store_this_herald_does_not_serve_is_a_gap() {
         [Gap {
             feature: "keeping records in sqlite".to_owned(),
             key: "store.kind".to_owned(),
-            why: unserved(&STORES),
+            why: unserved(&STORES, "store"),
             first_layer: None,
         }]
     );
     assert_eq!(
-        unserved(&STORES),
+        unserved(&STORES, "store"),
         "this herald keeps records in git-branch or markers; set [store] kind to one of them"
     );
     assert_eq!(
-        unserved(&["a", "b", "c"]),
+        unserved(&["a", "b", "c"], "store"),
         "this herald keeps records in a, b or c; set [store] kind to one of them"
     );
     assert_eq!(
-        unserved(&["a"]),
+        unserved(&["a"], "store"),
         "this herald keeps records in a; set [store] kind to one of them"
     );
 }

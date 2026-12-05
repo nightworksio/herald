@@ -39,4 +39,11 @@ pub fn kinds() -> Kinds {
         .store::<herald_store_markers::MarkersKind>()
         .store::<herald_store_actions_cache::ActionsCacheKind>()
         .store::<herald_store_repo_variables::RepoVariablesKind>()
+        .hosts(&HOSTS)
 }
+
+/// The hosts herald runs on, as `herald doctor --layer` names them.
+pub const HOSTS: [&str; 12] = [
+    "actions", "worker", "deno", "vercel", "netlify", "lambda", "azure", "wasi", "spin", "fastly",
+    "node", "server",
+];

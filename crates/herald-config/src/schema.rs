@@ -40,6 +40,16 @@ impl JsonSchema for StoreSchema {
     }
 }
 
+/// `[layers.<host>]`: a host's own store.
+#[derive(JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "Layer")]
+#[allow(dead_code, reason = "read only by the schema's derive")]
+struct LayerSchema {
+    /// The store the host keeps its records in, in `[store]`'s place.
+    store: StoreSchema,
+}
+
 /// A destination, by its kind: its schema is its kind's.
 struct DestinationSchema;
 
@@ -361,6 +371,15 @@ struct FileSchema {
     kinds: BTreeMap<String, KindFile>,
     /// The store herald keeps its records in.
     store: StoreSchema,
+    /// The store each host named keeps its records in where it is not
+    /// `[store]`'s, such as `[layers.worker.store]`, by the host's name as
+    /// `herald doctor --layer` writes it (ADR-0002).
+    #[serde(default)]
+    #[expect(
+        clippy::zero_sized_map_values,
+        reason = "only the schema's derive reads the map, and the store kinds' schemas take the value's place"
+    )]
+    layers: BTreeMap<String, LayerSchema>,
     /// The installation's marker key.
     markers: Option<MarkersFile>,
     /// The places herald posts to, by name.
@@ -524,6 +543,16 @@ pub fn schema(kinds: &Kinds) -> String {
         "$defs".to_owned(),
         serde_json::Value::Object(definitions.into_iter().collect()),
     );
+    if let Some(layers) = root
+        .get_mut("properties")
+        .and_then(|properties| properties.get_mut(crate::layers::LAYERS))
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        layers.insert(
+            "propertyNames".to_owned(),
+            serde_json::json!({ "enum": kinds.host_names() }),
+        );
+    }
     unnulled(&mut root);
     format!(
         "{}\n",
