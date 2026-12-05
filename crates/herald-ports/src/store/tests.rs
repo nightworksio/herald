@@ -763,6 +763,24 @@ impl Actions for OneGesture {
         ))))
     }
 
+    fn rule_marks(
+        &self,
+        _: &herald_core::merging::ChatKey,
+    ) -> impl Future<Output = Result<Option<Versioned<herald_core::merging::RuleMarks>>, StoreError>>
+    + Send {
+        ready(Ok(None))
+    }
+
+    fn put_rule_marks(
+        &self,
+        _: &herald_core::merging::RuleMarks,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Ok(Written::Written(Version(
+            expected.map_or(1, |at| at.0 + 8),
+        ))))
+    }
+
     fn approve_token(
         &self,
         _: &herald_core::ApproveTokenKey,
@@ -818,6 +836,7 @@ fn a_snooze_kept_somewhere_reads_and_writes_as_its_keeper_does() {
         hand_off: None,
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: None,
     };
     let keeper = OneGesture(record);
     let kept = Some(&keeper);
@@ -883,6 +902,7 @@ fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() 
         hand_off: None,
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: None,
     };
     let keeper = OneGesture(record.clone());
     let kept = Some(&keeper);
@@ -904,6 +924,7 @@ fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() 
             at: Timestamp::UNIX_EPOCH,
             reason: herald_core::Dequeued::Unread,
         },
+        entered_by: None,
     };
     assert_eq!(pollster::block_on(kept.left_record(&left.key)), Ok(None));
     assert_eq!(

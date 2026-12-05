@@ -184,9 +184,36 @@ pub fn unvouched(vouches: Vouches, heads: &Heads<'_>, head: &str) -> Option<Left
 /// the checks of `may_fail` be red or missing unless the forge requires
 /// them.
 fn counting<'r>(read: &Read<'r>, may_fail: &[String]) -> Vec<&'r Check> {
-    let required = |name: &str| read.required.iter().any(|check| check == name);
-    let counted = |check: &&Check| required(&check.name) || !may_fail.contains(&check.name);
-    read.checks.iter().filter(counted).collect()
+    counted((read.checks, read.required), may_fail)
+}
+
+/// Those of `checks` that count, where the forge requires `required`, on
+/// a queue that lets the checks of `may_fail` be red or missing unless the
+/// forge requires them.
+fn counted<'r>(
+    (checks, required): (&'r [Check], &[String]),
+    may_fail: &[String],
+) -> Vec<&'r Check> {
+    let is_required = |name: &str| required.iter().any(|check| check == name);
+    let counts = |check: &&Check| is_required(&check.name) || !may_fail.contains(&check.name);
+    checks.iter().filter(counts).collect()
+}
+
+/// Whether `checks`, reported on a head whose base requires `required`,
+/// are green as a step proves them on a queue that lets the checks of
+/// `may_fail` be red or missing unless the forge requires them: a check
+/// counts, every one that counts passed, and every required one is
+/// reported (ADR-0087 decision 9).
+#[must_use]
+pub fn green((checks, required): (&[Check], &[String]), may_fail: &[String]) -> bool {
+    let counting = counted((checks, required), may_fail);
+    !counting.is_empty()
+        && counting
+            .iter()
+            .all(|check| check.state == CheckState::Passed)
+        && required
+            .iter()
+            .all(|name| checks.iter().any(|check| &check.name == name))
 }
 
 /// The names of the checks that count and failed on `read`'s head, on a

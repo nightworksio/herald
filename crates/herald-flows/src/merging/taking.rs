@@ -12,7 +12,9 @@
 use std::sync::Arc;
 
 use herald_config::MergeQueue;
-use herald_core::merging::{CancelKey, GestureKey, GestureRecord, RoleLost, TakeOut, TakenOut};
+use herald_core::merging::{
+    CancelKey, EnteredBy, GestureKey, GestureRecord, RoleLost, TakeOut, TakenOut,
+};
 use herald_kinds::{Answered, Holds, Marked, MergeReader, TakenBack, WriteWith};
 use herald_ports::{Actions, Clock, DynHttp, Http, Signer, Store, Version, Versioned, Written};
 use herald_wire::github_app::handing_off;
@@ -23,6 +25,14 @@ use super::{Cancel, TookOut, Undo, asked};
 use crate::Ports;
 use crate::applying::minted_with;
 use crate::budget::Budgeted;
+
+/// The setting that leaves a pull request in the forge's queue once the
+/// person whose gesture herald handed over lost the least role.
+const ROLE_LOST: &str = "role_lost";
+
+/// The setting that leaves a pull request in the forge's queue once the
+/// rule that entered it no longer holds for its head.
+const RULE_LOST: &str = "rule_lost";
 
 /// Why a pull request is not taken out where its marks were not read
 /// whole.
@@ -63,8 +73,10 @@ pub const RACED_OUT: &str = "another run recorded taking it out of the forge's q
 enum Carried {
     /// The cancel with this key takes it out, or the role lost where none.
     Out(Option<CancelKey>),
-    /// The role is lost, and the queue's `role_lost = "stay"` leaves it in.
-    Stays,
+    /// The role is lost, or the rule that entered it no longer holds, and
+    /// the queue's setting of this name, `role_lost` or `rule_lost`, says
+    /// "stay".
+    Stays(&'static str),
     /// It stays in the forge's queue, for this reason.
     Kept(&'static str),
     /// Nothing takes it out: it stays, with nothing to say.
@@ -77,7 +89,7 @@ impl Carried {
     fn out(self) -> Result<Option<CancelKey>, Undo> {
         match self {
             Self::Out(cancel) => Ok(cancel),
-            Self::Stays => Err(Undo::Stays),
+            Self::Stays(key) => Err(Undo::Stays(key)),
             Self::Kept(why) => Err(Undo::Uncarried(why.to_owned())),
             Self::Stands => Err(Undo::Uncarried(UNTAKEN.to_owned())),
         }
@@ -107,7 +119,9 @@ pub(super) fn holding(queue: &MergeQueue, taken: &TakenBack, mark: &Marked) -> b
 /// for the role lost, or stays where the queue says so; where the maker
 /// holds the least role, the newest cancel after the anchor is shown as
 /// one herald could not carry out; where the forge would not say, it stays
-/// and is shown.
+/// and is shown. A rule's taking out, once the rule no longer holds for
+/// its head, is a cancel like any other, unless the queue's `rule_lost =
+/// "stay"` leaves it in.
 fn carried<'t>(
     queue: &MergeQueue,
     taken: &'t TakenBack,
@@ -129,11 +143,22 @@ fn carried<'t>(
     if regestured {
         return (Carried::Stands, None);
     }
+    let unruled = matches!(
+        cancel,
+        Some(Marked {
+            entered_by: EnteredBy::Rule(_),
+            ..
+        })
+    );
+    if unruled && queue.rule_lost == RoleLost::Stay {
+        return (Carried::Stays(RULE_LOST), None);
+    }
     let uncarried = match cancel {
         Some(Marked {
             id: Some(id),
             by,
             at,
+            ..
         }) => {
             let key = CancelKey {
                 id: *id,
@@ -151,7 +176,7 @@ fn carried<'t>(
             (uncarried.map_or(Carried::Stands, Carried::Kept), shown)
         }
         Some(Holds::Role(_) | Holds::Nothing) if queue.role_lost == RoleLost::Stay => {
-            (Carried::Stays, None)
+            (Carried::Stays(ROLE_LOST), None)
         }
         Some(Holds::Role(_) | Holds::Nothing) => (Carried::Out(None), None),
         Some(Holds::Unsaid) | None => (Carried::Kept(uncarried.unwrap_or(UNSAID_ROLE)), shown),
@@ -215,7 +240,7 @@ async fn handed<'t, A: Actions>(
             repository: queue.forge.repository.clone(),
             number: taken.number,
             gesture: id,
-            made: super::chatting::made(queue),
+            made: gesture.entered_by.made(),
         };
         let kept = store.gesture(&key).await.map_err(|error| {
             format!("herald's record of the gesture could not be read, so herald did not take it out of the forge's queue: {error}")

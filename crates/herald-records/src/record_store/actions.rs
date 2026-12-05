@@ -12,6 +12,7 @@
 
 use herald_core::merging::{
     ChatKey, ChatMarks, Flight, FlightKey, GestureKey, GestureRecord, LeftKey, LeftRecord,
+    RuleMarks,
 };
 use herald_core::{
     ApproveToken, ApproveTokenKey, Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed,
@@ -117,6 +118,19 @@ impl<R: RecordBackend> Actions for RecordStore<R> {
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
         self.compare_and_set(&paths::chat_marks(&marks.key), marks, expected)
+            .await
+    }
+
+    async fn rule_marks(&self, key: &ChatKey) -> Result<Option<Versioned<RuleMarks>>, StoreError> {
+        self.record(&paths::rule_marks(key)).await
+    }
+
+    async fn put_rule_marks(
+        &self,
+        marks: &RuleMarks,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.compare_and_set(&paths::rule_marks(&marks.key), marks, expected)
             .await
     }
 

@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use herald_core::merging::{
-    ChatMark, Check, Enter, Message, Method, Update, Updated, Vouches, Write,
+    ChatMark, Check, Enter, EnteredBy, Facts, Message, Method, Needs, RuleMark, Update, Updated,
+    Vouches, Write,
 };
 use herald_core::{Permission, Rerun, Visibility};
 use herald_ports::{Boxed, DynHttp};
@@ -32,8 +33,8 @@ pub struct MergeAsked<'a> {
 /// requests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EnterAsked<'a> {
-    /// The gesture that queues a pull request.
-    pub enter: &'a Enter,
+    /// The gestures that queue a pull request, any of which queues it.
+    pub enter: &'a [Enter],
     /// The least role the person who queues holds.
     pub least: Permission,
     /// Which head a gesture vouches for.
@@ -47,10 +48,48 @@ pub struct EnterAsked<'a> {
     /// The chat gestures herald keeps for the repository, by pull request,
     /// where `enter` is a chat gesture: the marks the forge's would be.
     pub chat: &'a BTreeMap<u64, Vec<ChatMark>>,
+    /// The entries herald keeps for the repository's rules, by pull
+    /// request, where `enter` names a rule: the marks the forge's would be.
+    pub rules: &'a BTreeMap<u64, Vec<RuleMark>>,
 }
 
 /// No chat gestures: what a queue whose gesture is the forge's reads.
 pub static UNCHATTED: BTreeMap<u64, Vec<ChatMark>> = BTreeMap::new();
+
+/// No rule entries: what a queue that names no rule reads.
+pub static UNRULED: BTreeMap<u64, Vec<RuleMark>> = BTreeMap::new();
+
+/// What a queue's rules ask of the open pull requests into its branch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RuleAsked {
+    /// The costly facts its rules read.
+    pub needs: Needs,
+    /// The least role one who approves holds.
+    pub least: Permission,
+    /// How far apart the forge's stamps of an approval and of a push may
+    /// be.
+    pub skew: SignedDuration,
+    /// The one pull request read, by number, where one is; otherwise every
+    /// open one, at most [`herald_core::merging::MOST_ENTERED`].
+    pub number: Option<u64>,
+}
+
+/// An open pull request into a queue's branch, and the facts read of it
+/// that a rule is judged by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Candidate {
+    /// Its number.
+    pub number: u64,
+    /// Its head commit.
+    pub head: String,
+    /// Whether it is a draft: a rule never enters one.
+    pub draft: bool,
+    /// The facts read of it; whether its checks are green is judged from
+    /// `proved`.
+    pub facts: Facts,
+    /// What proves its head green, where its rules ask for green checks.
+    pub proved: Option<Proved>,
+}
 
 /// Why a source takes no merge queue as asked: the queue's key at fault,
 /// and why.
@@ -129,8 +168,11 @@ pub struct Gesture {
     /// The commit its comment named by its full id, where it named one.
     pub named: Option<String>,
     /// The role `by` holds on the repository now; none below write, or
-    /// where the forge would not say.
+    /// where the forge would not say. A rule's entry holds the queue's
+    /// least role, the operator's own.
     pub role: Option<Permission>,
+    /// Which of the queue's gestures it is (ADR-0078).
+    pub entered_by: EnteredBy,
 }
 
 /// An open pull request into a queue's branch that a gesture stands on.
@@ -214,6 +256,16 @@ pub trait MergeReader: fmt::Debug + Send + Sync {
         entered: &'a Entered,
         branched: &'a Branched,
     ) -> Boxed<'a, Result<Proved, Unpolled>>;
+
+    /// The open pull requests into `branch`, or the one `asked` names, with
+    /// the facts a rule is judged by, the costly ones read where `asked`
+    /// needs them, asked through `http` (ADR-0124).
+    fn candidates<'a>(
+        &'a self,
+        http: &'a dyn DynHttp,
+        branch: &'a str,
+        asked: RuleAsked,
+    ) -> Boxed<'a, Result<Vec<Candidate>, Unpolled>>;
 
     /// The pull request `pull` names by its base branch and number, read
     /// again on its own as [`MergeReader::entered`] reads each one, with
@@ -335,6 +387,8 @@ pub struct Marked {
     pub by: String,
     /// When the forge recorded it.
     pub at: Timestamp,
+    /// Which of the queue's gestures made it.
+    pub entered_by: EnteredBy,
 }
 
 /// The role a person holds on the repository now, as the forge says it.

@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use crate::event::{Draft, Event, Problem};
 use crate::kind::{
-    AUTHOR, Attribute, BOT, FAILURE, Kind, LEFT, NUMBER, PULL_LINK, REASON, REPOSITORY, RULE,
+    AUTHOR, Attribute, BOT, ENTERED_BY, FAILURE, Kind, LEFT, NUMBER, PULL_LINK, REASON, REPOSITORY,
+    RULE,
 };
 use crate::nudge::{NUDGE_PREFIX, pull_identity};
 use crate::queue::{Board, Dequeued, Left, Pull};
@@ -78,6 +79,13 @@ pub fn dequeue_event(rule: &str, dequeue: Dequeue<'_>) -> Result<Event, Problem>
     ]);
     if let Some(author) = &pull.author {
         attributes.insert(AUTHOR.to_owned(), text(author));
+    }
+    let entered_by = pull
+        .queue
+        .as_ref()
+        .and_then(|entry| entry.entered_by.as_deref());
+    if let Some(entered_by) = entered_by {
+        attributes.insert(ENTERED_BY.to_owned(), text(entered_by));
     }
     let event = Event::normalise(Draft {
         identity: dequeue_identity(rule, dequeue),

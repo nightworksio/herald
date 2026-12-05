@@ -23,6 +23,7 @@ fn judged(next: Next, role: Option<Permission>) -> Judged {
                 head: Some("h1".to_owned()),
                 named: None,
                 role,
+                entered_by: herald_core::merging::EnteredBy::Label,
             },
             arrived: None,
             approved: false,
@@ -41,6 +42,7 @@ fn read(found: Found) -> MergeQueueRead {
         runs: Runs::Herald,
         idle: Vec::new(),
         found,
+        ruled: Vec::new(),
     }
 }
 
@@ -197,6 +199,7 @@ fn cancel(next: Undo, (by, role): (&str, Option<Permission>)) -> Cancel {
         id: Some(12),
         by: by.to_owned(),
         at: "2026-01-01T00:12:00Z".parse().unwrap(),
+        entered_by: herald_core::merging::EnteredBy::Label,
     };
     let makers = role.map(|role| (by.to_owned(), Holds::Role(role)));
     Cancel {
@@ -224,7 +227,7 @@ fn a_pull_request_whose_gesture_s_maker_lost_the_role_says_so_or_that_it_stays()
         "  #5 https://github.com/o/r/pull/5 whose gesture's maker no longer holds the queue's least role: taken out of the forge's queue"
     );
     lost.renamed = Some("w".to_owned());
-    lost.next = Undo::Stays;
+    lost.next = Undo::Stays("role_lost");
     assert_eq!(
         cancel_line(&lost),
         "  #5 https://github.com/o/r/pull/5 whose gesture herald recorded as made by w, an account the forge no longer names for it: role_lost = \"stay\" leaves it in the forge's queue"
@@ -352,4 +355,42 @@ fn the_server_says_each_step_it_took_and_nothing_of_a_queue_it_took_none_in() {
     );
     assert!(said[2].text.ends_with("merging it: the forge took it"));
     assert!(said[3].text.ends_with("taken out of the forge's queue"));
+}
+
+#[test]
+fn a_rule_s_marks_are_said_as_made_or_as_a_dry_run_would_make_them() {
+    let mark = |into: bool, recorded: Option<Result<(), String>>| herald_flows::Ruled {
+        number: 9,
+        rule: "upgrades".to_owned(),
+        into,
+        recorded,
+    };
+    let refused = || Some(Err("raced".to_owned()));
+    let marks = vec![
+        mark(true, None),
+        mark(true, Some(Ok(()))),
+        mark(true, refused()),
+        mark(false, None),
+        mark(false, Some(Ok(()))),
+        mark(false, refused()),
+    ];
+    let ruled = MergeQueueRead {
+        ruled: marks,
+        ..read(Found::Entries(Vec::new()))
+    };
+    let lines = queue_lines(&ruled, "herald merge-queue --private prints");
+    assert_eq!(
+        lines[2..],
+        [
+            "  pull request 9 would enter by rule upgrades",
+            "  pull request 9 entered by rule upgrades",
+            "  pull request 9 did not enter by rule upgrades: raced",
+            "  pull request 9 would leave: rule upgrades no longer stands",
+            "  pull request 9 left: rule upgrades no longer stands",
+            "  pull request 9 did not leave though rule upgrades no longer stands: raced",
+        ]
+    );
+    let told: Vec<String> = stepped(&ruled).into_iter().map(|told| told.text).collect();
+    assert_eq!(told.len(), 5);
+    assert!(told[1].ends_with("entered by rule upgrades"));
 }

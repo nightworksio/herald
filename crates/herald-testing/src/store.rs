@@ -56,6 +56,7 @@ struct FakeState {
     offers: BTreeMap<herald_core::OfferId, Versioned<herald_core::Offer>>,
     snoozes: BTreeMap<herald_core::SnoozeKey, Versioned<herald_core::Snoozed>>,
     chats: BTreeMap<herald_core::merging::ChatKey, Versioned<herald_core::merging::ChatMarks>>,
+    rules: BTreeMap<herald_core::merging::ChatKey, Versioned<herald_core::merging::RuleMarks>>,
     approve_tokens: BTreeMap<herald_core::ApproveTokenKey, Versioned<herald_core::ApproveToken>>,
     activity: BTreeMap<String, Versioned<herald_core::ActivityDay>>,
     link_key: BTreeMap<(), Versioned<herald_core::LinkKey>>,
@@ -782,6 +783,27 @@ impl Actions for FakeStore {
         let mut state = lock(&self.state);
         Ok(compare_and_set(
             &mut state.chats,
+            marks.key.clone(),
+            marks,
+            expected,
+        ))
+    }
+
+    async fn rule_marks(
+        &self,
+        key: &herald_core::merging::ChatKey,
+    ) -> Result<Option<Versioned<herald_core::merging::RuleMarks>>, StoreError> {
+        Ok(lock(&self.state).rules.get(key).cloned())
+    }
+
+    async fn put_rule_marks(
+        &self,
+        marks: &herald_core::merging::RuleMarks,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        let mut state = lock(&self.state);
+        Ok(compare_and_set(
+            &mut state.rules,
             marks.key.clone(),
             marks,
             expected,

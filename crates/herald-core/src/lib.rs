@@ -95,7 +95,10 @@ pub use bounds::{
     Attempts, Count, Counted, Inbound, LookedUpPins, PinLookups, ReadBack, ReadBackPages, Sandbox,
     WriteAttempts,
 };
-pub use bump::{Bump, BumpPattern, Bumper, NotABumpPattern, bumped, read_bump};
+pub use bump::{
+    Bump, BumpPattern, Bumped, Bumper, Moved, NotABumpPattern, Size, bumped, dependabot, read_bump,
+    read_moved,
+};
 pub use chunk::{Room, chunk, size};
 pub use claim_pattern::ClaimPattern;
 pub use credentials::{base64_of, basic, bot_or_webhook};
@@ -139,8 +142,8 @@ pub use kind::{
     VERSION, VIEW, WORKFLOW, readable, versioned,
 };
 pub use kind::{
-    CALL, CHECK, DAYS, FAILURE, FLIPS, HOLDS, JOB_ID, LEFT, MILESTONE_TITLE, REASON, REPOSITORY,
-    RUN_ID, SPELL, STAGE, TURN, VERDICT, WAITED, WAITING_ON,
+    CALL, CHECK, DAYS, ENTERED_BY, FAILURE, FLIPS, HOLDS, JOB_ID, LEFT, MILESTONE_TITLE, REASON,
+    REPOSITORY, RUN_ID, SPELL, STAGE, TURN, VERDICT, WAITED, WAITING_ON,
 };
 pub use latest::{Latest, Shown};
 pub use ledger::{

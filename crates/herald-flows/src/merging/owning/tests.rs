@@ -267,6 +267,7 @@ fn marked(id: u64, by: &str, mins: i64) -> Marked {
         id: Some(id),
         by: by.to_owned(),
         at: now() - SignedDuration::from_mins(mins),
+        entered_by: herald_core::merging::EnteredBy::Label,
     }
 }
 

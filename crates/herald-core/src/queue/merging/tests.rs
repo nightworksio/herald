@@ -76,6 +76,7 @@ fn an_entry_waits_until_it_leaves_and_leaving_keeps_when_it_entered() {
         since: Some(at(5)),
         estimate: Some(60),
         left: None,
+        entered_by: None,
     };
     assert!(entered.waiting());
     let gone = QueueEntry::leaving(Some(&entered), left(Dequeued::ChecksFailed));
@@ -88,6 +89,7 @@ fn an_entry_waits_until_it_leaves_and_leaving_keeps_when_it_entered() {
             since: Some(at(5)),
             estimate: None,
             left: Some(left(Dequeued::ChecksFailed)),
+            entered_by: None,
         }
     );
     let unknown = QueueEntry::leaving(None, left(Dequeued::Removed));
@@ -128,13 +130,17 @@ fn a_reread_keeps_when_a_waiting_entry_entered_and_why_one_left() {
 fn herald_s_own_leaving_rides_an_entry_only_where_it_is_the_latest() {
     let own = left(Dequeued::HeadMoved);
     let waiting = QueueEntry::entered(Some(at(1)));
+    let by = || Some("rule:upgrades".to_owned());
     assert_eq!(
-        QueueEntry::left_own(Some(waiting.clone()), own),
+        QueueEntry::left_own(Some(waiting.clone()), (own, by())),
         waiting.clone()
     );
     assert_eq!(
-        QueueEntry::left_own(None, own),
-        QueueEntry::leaving(None, own)
+        QueueEntry::left_own(None, (own, by())),
+        QueueEntry {
+            entered_by: by(),
+            ..QueueEntry::leaving(None, own)
+        }
     );
     let later = QueueEntry::leaving(
         Some(&waiting),
@@ -143,7 +149,10 @@ fn herald_s_own_leaving_rides_an_entry_only_where_it_is_the_latest() {
             reason: Dequeued::Merged,
         },
     );
-    assert_eq!(QueueEntry::left_own(Some(later.clone()), own), later);
+    assert_eq!(
+        QueueEntry::left_own(Some(later.clone()), (own, None)),
+        later
+    );
     let earlier = QueueEntry::leaving(
         Some(&waiting),
         Left {
@@ -152,7 +161,7 @@ fn herald_s_own_leaving_rides_an_entry_only_where_it_is_the_latest() {
         },
     );
     assert_eq!(
-        QueueEntry::left_own(Some(earlier), own),
+        QueueEntry::left_own(Some(earlier), (own, None)),
         QueueEntry::leaving(Some(&waiting), own)
     );
 }

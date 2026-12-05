@@ -607,6 +607,7 @@ fn kept(store: &Failing, outcome: HandedOff) {
         }),
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: None,
     };
     pollster::block_on(store.inner.put_gesture(&record, None)).unwrap();
 }
@@ -760,6 +761,7 @@ fn kept_seen(store: &Failing, seen: &str) {
         hand_off: None,
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: None,
     };
     pollster::block_on(store.inner.put_gesture(&record, None)).unwrap();
 }

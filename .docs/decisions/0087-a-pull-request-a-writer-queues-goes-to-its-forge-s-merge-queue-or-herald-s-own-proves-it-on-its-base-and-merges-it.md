@@ -1,6 +1,6 @@
 # ADR-0087: a pull request a writer queues goes to its forge's merge queue, or herald's own proves it on its base and merges it
 
-**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02; decision 12's Action amended in place on 2026-12-05
+**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02; decision 12's Action amended in place on 2026-12-05; decisions 3, 5, 6, 11 and 14 extended with the rule gesture by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md)
 **Date:** 2026-11-24
 
 ## Context
@@ -81,7 +81,9 @@ once.
    left. Of several gestures, the last one counted stands. An edited
    comment is never a gesture; an edited comment command followed by
    `cancel` still takes the pull request out. A label removed by an
-   account since deleted still takes it out.
+   account since deleted still takes it out. `enter` takes one gesture
+   or a list, and a rule is a gesture too: it enters each head the facts
+   herald reads of it hold the rule for ([ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md)).
 4. **A gesture vouches for one head.** `vouches` says which, and a head
    that changes past it by any push herald did not make takes the pull
    request out (`head-moved`). `"gesture"` (the default): the head the
@@ -117,7 +119,8 @@ once.
    Every read of the gestures, pushes or reviews that comes back partial
    leaves the pull request as `unread`.
 5. **Order.** First in, first out per base branch, by the forge's time
-   of each gesture. Nothing jumps the queue.
+   of each gesture, and by the time herald recorded a chat press or a
+   rule's entry. Nothing jumps the queue.
 6. **The hand-off.** With `runs = "forge"` herald checks the gesture,
    that the pull request is open and not a draft, and that its head is
    the head vouched for, each read again on its own right before the
@@ -152,7 +155,10 @@ once.
    id for, takes it out; else, where the anchor's maker no longer holds
    `least` (a lower role, none, or an account since deleted), it is
    taken out with `role_lost = "take-out"`, the default, or left with
-   `role_lost = "stay"`, said either way. Marks made before the anchor,
+   `role_lost = "stay"`, said either way. A rule's mark taking out the
+   head it entered, once the rule no longer stands, is a cancel like any
+   other, left in the forge's queue with `rule_lost = "stay"`
+   (ADR-0124). Marks made before the anchor,
    and marks by makers below `least`, never count for or against; such
    a cancel after the anchor is shown as one herald could not carry out
    where the anchor's maker holds `least`. A cancel stamped up to `skew`
@@ -269,7 +275,9 @@ once.
     why (`checks-failed`, `checks-timed-out`, `conflict`,
     `cannot-update`, `head-moved`, `unrecorded`, `removed`,
     `unmergeable`, `merge-refused`, `unread`), so ADR-0078's `dequeued` rule tells
-    people, every reason but `removed` a failure of the pull request.
+    people, every reason but `removed` a failure of the pull request. A
+    rule's entry whose rule no longer stands right before a step leaves
+    as `removed` (ADR-0124).
     `unread` says that what decides whether a pull request stands or is
     green could not be read whole; it counts as a failure and is never
     taken as `removed`. `retries = { checks = [...], times = N }` re-runs
@@ -331,7 +339,9 @@ once.
     out compares the time alone, so a deleted account's gesture still
     counts as the role lost). A gesture fixes the head it
     vouches for, so this is one record per pull request, head and
-    gesture. It holds the head first read with the gesture standing and
+    gesture; a chat press's or a rule's is keyed by the id herald drew
+    for it, and the record keeps what entered the pull request (ADR-0124).
+    It holds the head first read with the gesture standing and
     each step (the head, the credential's name, the base's head, time,
     outcome), written with compare-and-set before the call, as
     ADR-0068's re-run record is: of two runs racing only the first
@@ -402,6 +412,7 @@ once.
 | The author without write, after a writer queued it | With `vouches = "gesture"`, a push after the gesture takes the pull request out (`head-moved`); it re-enters only by a new gesture. With `"seen"`, a push before herald's first read of the gesture is vouched for; with `"approved"`, only where a writer approved that commit. |
 | A forge record herald cannot read whole (pushes, gestures, reviews) | Nothing stands on it: the pull request leaves as `unread`, and a label vouches for no head. |
 | A comment from someone without the role | Ignored; an edited comment counts as its author's. |
+| An author whose pull request a rule enters (ADR-0124) | Only a head the rule holds for enters, once; a push is a new head the rule is judged on again, and the rule is judged again right before each step. A person's cancel keeps that head out. |
 | A fork pull request | Its CI and checks are the forge's; herald runs none of its code and checks out nothing. A fork that does not let maintainers edit is never updated. |
 | A forged or replayed webhook to herald's endpoint | It only wakes the queue: every step reads the gesture, the role, the head, the checks and mergeable from the forge's API first. |
 | A forged or replayed `POST /herald/round/merge` | Without `HERALD_ROUND_SECRET` it is refused; with it, it only asks for a merge round, whose steps read the forge first. |

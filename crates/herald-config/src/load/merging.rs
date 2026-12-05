@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use herald_core::SourceName;
-use herald_core::merging::{Enter, Message, Runs, SKEW, UPDATE_WAIT, WAIT, Write};
+use herald_core::merging::{Enter, Message, Rule, Runs, SKEW, UPDATE_WAIT, WAIT, Write};
+use herald_core::{Areas, Zoning};
 use herald_kinds::{MergeAsked, Source};
 
 use super::presets::Part;
@@ -17,7 +18,17 @@ use crate::merging::{MergeQueue, MergeQueueFile};
 const BRANCHLESS: &str = "give the base branch the queue merges into, such as branch = \"main\"";
 
 /// Why a blank gesture is refused.
-const UNENTERED: &str = "a pull request is queued by a label, or a comment whose whole body is a command, that is not blank, or by a chat gesture; such as enter = { label = \"herald:merge\" } or enter = { chat = true }";
+const UNENTERED: &str = "a pull request is queued by a label, or a comment whose whole body is a command, that is not blank, by a chat gesture, or by a rule; such as enter = { label = \"herald:merge\" } or enter = [{ label = \"herald:merge\" }, { chat = true }]";
+
+/// Why a gesture given twice is refused.
+const TWICE: &str =
+    "enter names each gesture once, and each rule by its own name; remove the one given twice";
+
+/// Why `rule_lost` without a rule is refused.
+const UNRULED_RULE_LOST: &str = "rule_lost says what herald does with a pull request a rule entered once the rule no longer holds for its head, and enter names no rule; give a rule, or remove rule_lost";
+
+/// Why `rule_lost` beside `runs = "herald"` is refused.
+const UNFORGED_RULE_LOST: &str = "rule_lost says what herald does with a pull request a rule entered and herald handed to the forge's queue, and with runs = \"herald\" a rule that stops holding takes the pull request out of herald's own queue; give runs = \"forge\", or remove rule_lost";
 
 /// Why a check named blank is refused.
 const UNNAMED_CHECK: &str = "a check is named as the forge shows it, not blank";
@@ -63,7 +74,18 @@ fn blank(enter: &Enter) -> bool {
     match enter {
         Enter::Label(text) | Enter::Comment(text) => text.trim().is_empty(),
         Enter::Chat(on) => !on,
+        Enter::Rule(_) => false,
     }
+}
+
+/// Whether `enters` names a gesture twice, or two rules by one name.
+fn twice(enters: &[Enter]) -> bool {
+    enters.iter().enumerate().any(|(at, enter)| {
+        enters.iter().skip(at + 1).any(|other| {
+            other == enter
+                || matches!((enter, other), (Enter::Rule(one), Enter::Rule(two)) if one.name == two.name)
+        })
+    })
 }
 
 /// The keys of herald's own queue `file` gives.
@@ -144,26 +166,15 @@ impl Loader<'_> {
         if runs == Runs::Herald && file.role_lost.is_some() {
             self.error(span, &at("role_lost"), UNFORGED_ROLE_LOST);
         }
+        if runs == Runs::Herald && file.rule_lost.is_some() {
+            self.error(span, &at("rule_lost"), UNFORGED_RULE_LOST);
+        }
     }
 
-    /// The merge queue `file` at `path`, where each of its keys holds.
-    fn merge_queue(
-        &mut self,
-        file: MergeQueueFile,
-        (path, span): (&str, &Range<usize>),
-        sources: &BTreeMap<SourceName, Source>,
-    ) -> Option<MergeQueue> {
-        let errors = self.errors.len();
+    /// Whether the checks, message and write credential `file` at `path`
+    /// names hold.
+    fn checked(&mut self, file: &MergeQueueFile, (path, span): (&str, &Range<usize>)) {
         let at = |key: &str| format!("{path}.{key}");
-        let runs = file.runs.unwrap_or_default();
-        self.ran(&file, runs, (path, span));
-        let enter = file.enter.unwrap_or_default();
-        if file.branch.trim().is_empty() {
-            self.error(span, &at("branch"), BRANCHLESS);
-        }
-        if blank(&enter) {
-            self.error(span, &at("enter"), UNENTERED);
-        }
         let retried = file
             .retries
             .as_ref()
@@ -187,6 +198,69 @@ impl Loader<'_> {
         if let Some(Err(why)) = file.write.as_ref().map(Write::check) {
             self.error(span, &at("write"), why);
         }
+    }
+
+    /// The gestures `file` at `path` enters a pull request by, where none
+    /// is blank or given twice, and its `rule_lost` only beside a rule.
+    fn entering(
+        &mut self,
+        file: &MergeQueueFile,
+        (path, span): (&str, &Range<usize>),
+    ) -> Vec<Enter> {
+        let at = |key: &str| format!("{path}.{key}");
+        let enter = file.enter.clone().unwrap_or_default().0;
+        if enter.is_empty() || enter.iter().any(blank) {
+            self.error(span, &at("enter"), UNENTERED);
+        }
+        if twice(&enter) {
+            self.error(span, &at("enter"), TWICE);
+        }
+        let ruled = enter.iter().any(|enter| matches!(enter, Enter::Rule(_)));
+        if file.rule_lost.is_some() && !ruled {
+            self.error(span, &at("rule_lost"), UNRULED_RULE_LOST);
+        }
+        enter
+    }
+
+    /// `enter` at `path`, each rule's areas read from `areas`, the source's.
+    fn zoned(
+        &mut self,
+        enter: Vec<Enter>,
+        areas: Option<&Areas>,
+        (path, span): (&str, &Range<usize>),
+    ) -> Vec<Enter> {
+        let mut entering = Vec::with_capacity(enter.len());
+        for enter in enter {
+            entering.push(match enter {
+                Enter::Rule(rule) => match Rule::zoned(*rule, areas) {
+                    Ok(rule) => Enter::Rule(Box::new(rule)),
+                    Err(why) => {
+                        self.error(span, &format!("{path}.enter"), why);
+                        continue;
+                    }
+                },
+                other => other,
+            });
+        }
+        entering
+    }
+
+    /// The merge queue `file` at `path`, where each of its keys holds.
+    fn merge_queue(
+        &mut self,
+        file: MergeQueueFile,
+        (path, span): (&str, &Range<usize>),
+        sources: &BTreeMap<SourceName, Source>,
+    ) -> Option<MergeQueue> {
+        let errors = self.errors.len();
+        let at = |key: &str| format!("{path}.{key}");
+        let runs = file.runs.unwrap_or_default();
+        self.ran(&file, runs, (path, span));
+        if file.branch.trim().is_empty() {
+            self.error(span, &at("branch"), BRANCHLESS);
+        }
+        let enter = self.entering(&file, (path, span));
+        self.checked(&file, (path, span));
         let name = SourceName::new(file.source.get_ref());
         let asked = MergeAsked {
             repository: file.repository.as_deref(),
@@ -229,12 +303,20 @@ impl Loader<'_> {
         let updated = file
             .updated
             .unwrap_or_else(|| MergeQueue::updated_by_default(&forge, file.signer.as_deref()));
+        let areas = sources
+            .get(&name)
+            .and_then(|source| source.areas(&forge.repository))
+            .and_then(|zoning| match zoning {
+                Zoning::Paths(areas) => Some(areas),
+                Zoning::Codeowners => None,
+            });
+        let entering = self.zoned(enter, areas, (path, span));
         (self.errors.len() == errors).then(|| MergeQueue {
             source: name,
             forge,
             branch: file.branch,
             runs,
-            enter,
+            enter: entering,
             least: file.least.unwrap_or_default(),
             vouches: file.vouches.unwrap_or_default(),
             skew: file.skew.map_or(SKEW, |skew| skew.0),
@@ -248,6 +330,7 @@ impl Loader<'_> {
             retries: file.retries,
             applied_by: file.applied_by.unwrap_or_default(),
             role_lost: file.role_lost.unwrap_or_default(),
+            rule_lost: file.rule_lost.unwrap_or_default(),
             write: file.write,
         })
     }

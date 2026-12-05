@@ -106,8 +106,12 @@ fn a_pattern_names_its_package_once_and_no_other_placeholder() {
         Err(NotABumpPattern::Repeated("to"))
     );
     assert_eq!(
-        BumpPattern::new("{package} {from}"),
-        Err(NotABumpPattern::Unknown("from".to_owned()))
+        BumpPattern::new("{package} {from} {from}"),
+        Err(NotABumpPattern::Repeated("from"))
+    );
+    assert_eq!(
+        BumpPattern::new("{package} {by}"),
+        Err(NotABumpPattern::Unknown("by".to_owned()))
     );
     assert_eq!(
         BumpPattern::new("{package} {to"),
@@ -126,8 +130,8 @@ fn a_pattern_names_its_package_once_and_no_other_placeholder() {
         "a bump pattern closes each {placeholder}"
     );
     assert_eq!(
-        NotABumpPattern::Unknown("from".to_owned()).to_string(),
-        "a bump pattern names {package} and {to}, not {from}"
+        NotABumpPattern::Unknown("by".to_owned()).to_string(),
+        "a bump pattern names {package}, {from} and {to}, not {by}"
     );
 }
 
@@ -167,4 +171,68 @@ fn a_config_s_own_patterns_read_before_the_shipped_readers() {
     assert_eq!(read_bump(&own, title), bump("serde", None));
     assert_eq!(read_bump(&[], title), bump("serde", Some("2")));
     assert_eq!(read_bump(&[], "Fix a typo"), None);
+}
+
+#[test]
+fn a_bump_s_size_is_the_first_part_of_its_version_that_changes() {
+    let size = |from: &str, to: &str| Size::of(from, to);
+    assert_eq!(size("1.0.1", "1.0.2"), Some(Size::Patch));
+    assert_eq!(size("1.0.1", "1.1.0"), Some(Size::Minor));
+    assert_eq!(size("1.9", "2"), Some(Size::Major));
+    assert_eq!(size("0.3", "0.3.1"), Some(Size::Patch));
+    assert_eq!(size("1.2.3", "1.2.3"), None);
+    assert_eq!(size("1.2.3-beta", "1.2.3"), None);
+    assert_eq!(size("1..2", "1.2"), None);
+    assert_eq!(size("1.2.3.4", "1.2.3.5"), None);
+    assert_eq!(size("^1.2", "1.3"), None);
+    assert_eq!(
+        [Size::Patch, Size::Minor, Size::Major].map(Size::name),
+        ["patch", "minor", "major"]
+    );
+    assert!(Size::Patch < Size::Minor && Size::Minor < Size::Major);
+}
+
+#[test]
+fn a_title_naming_where_a_bump_goes_from_gives_its_size() {
+    let read = |title: &str| read_moved(&[], title);
+    let moved = read("Bump serde from v1.0.1 to 1.1.0").unwrap();
+    assert_eq!(moved.bump, bump("serde", Some("1.1.0")).unwrap());
+    assert_eq!(moved.from.as_deref(), Some("1.0.1"));
+    assert_eq!(moved.size(), Some(Size::Minor));
+    let renovate = read("chore(deps): update dependency left-pad to v2.0.1").unwrap();
+    assert_eq!((renovate.from, renovate.size()), (None, None));
+    let own = [BumpPattern::new("deps: {package} {from} -> {to}").unwrap()];
+    let moved = read_moved(&own, "deps: a 1.0 -> 1.0.1").unwrap();
+    assert_eq!(moved.size(), Some(Size::Patch));
+    let unread = BumpPattern::new("deps: {package} {from}").unwrap();
+    assert_eq!(unread.moved("deps: a 1.0").unwrap().size(), None);
+    assert_eq!(read("Add a queue"), None);
+}
+
+#[test]
+fn dependabot_s_commit_metadata_names_each_package_and_its_size() {
+    let message = "Bump the npm group with 2 updates\n\nBumps ...\n\n---\nupdated-dependencies:\n- dependency-name: \"@conversiemeester/euclid-ui\"\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n- dependency-name: left-pad\n  dependency-type: direct:development\n  update-type: version-update:semver-patch\n- dependency-name: odd\n  update-type: version-update:semver-other\n- dependency-name: bare\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\n";
+    let bumped = |package: &str, size| Bumped {
+        package: package.to_owned(),
+        size,
+    };
+    assert_eq!(
+        dependabot(message),
+        Some(vec![
+            bumped("\"@conversiemeester/euclid-ui\"", Some(Size::Minor)),
+            bumped("left-pad", Some(Size::Patch)),
+            bumped("odd", None),
+            bumped("bare", None),
+        ])
+    );
+    assert_eq!(dependabot("Bump serde from 1.0.1 to 1.0.2"), None);
+    assert_eq!(dependabot("updated-dependencies:\n---\n"), None);
+    assert_eq!(
+        dependabot(
+            "updated-dependencies:\n  update-type: version-update:semver-major\n- dependency-name: a\n  update-type: version-update:semver-major"
+        ),
+        Some(vec![bumped("a", Some(Size::Major))])
+    );
+    let moved = read_moved(&[], "Bump serde from 1.0.1 to 1.0.2").unwrap();
+    assert_eq!(Bumped::from(&moved), bumped("serde", Some(Size::Patch)));
 }

@@ -475,6 +475,7 @@ fn a_row_names_its_queue_entry_and_why_it_left() {
             since: Some(at),
             estimate: Some(600),
             left: None,
+            entered_by: None,
         }),
         ..pull()
     };

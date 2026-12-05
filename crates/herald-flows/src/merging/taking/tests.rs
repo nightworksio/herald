@@ -25,6 +25,7 @@ fn kept(taken: &TakenBack) -> GestureRecord {
         hand_off: None,
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: None,
     }
 }
 
@@ -42,6 +43,7 @@ fn mark(id: u64, by: &str, secs: i64) -> Marked {
         id: Some(id),
         by: by.to_owned(),
         at: now() + SignedDuration::from_secs(secs),
+        entered_by: herald_core::merging::EnteredBy::Label,
     }
 }
 
@@ -201,7 +203,10 @@ fn the_gesture_s_maker_who_lost_the_role_has_it_taken_out_unless_a_newer_gesture
     );
     let mut stay = asked();
     stay.role_lost = RoleLost::Stay;
-    assert_eq!(carried(&stay, &lost, at(&lost, 0)), (Carried::Stays, None));
+    assert_eq!(
+        carried(&stay, &lost, at(&lost, 0)),
+        (Carried::Stays("role_lost"), None)
+    );
     let author = pull(vec![handed.clone()], vec![mark(11, "r", 60)]);
     assert_eq!(judged(&author, 0), (Carried::Out(None), None));
     let mut unnamed = mark(11, "h", 60);
@@ -359,5 +364,33 @@ fn a_pull_request_read_in_part_is_shown_and_one_herald_handed_nothing_for_is_not
         )),
         None,
         "nothing herald handed over: nothing to say"
+    );
+}
+
+#[test]
+fn a_rule_s_taking_out_is_a_cancel_unless_the_queue_says_rule_lost_stay() {
+    let entered = Marked {
+        by: "rule:deps".to_owned(),
+        entered_by: herald_core::merging::EnteredBy::Rule("deps".to_owned()),
+        ..mark(10, "w", 0)
+    };
+    let out = Marked {
+        id: Some(11),
+        at: now() + SignedDuration::from_secs(60),
+        ..entered.clone()
+    };
+    let mut taken = pull(vec![entered], vec![out.clone()]);
+    taken
+        .makers
+        .insert("rule:deps".to_owned(), Holds::Role(Permission::Maintain));
+    assert_eq!(
+        judged(&taken, 0),
+        (Carried::Out(Some(key(&out))), Some(out))
+    );
+    let mut stay = asked();
+    stay.rule_lost = RoleLost::Stay;
+    assert_eq!(
+        carried(&stay, &taken, at(&taken, 0)),
+        (Carried::Stays(RULE_LOST), None)
     );
 }

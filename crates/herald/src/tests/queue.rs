@@ -437,6 +437,7 @@ fn secret_queues(at: jiff::Timestamp) -> [herald_core::QueueEntry; 2] {
         since: Some(at),
         estimate: Some(SECRET_ESTIMATE),
         left: None,
+        entered_by: None,
     };
     let left = herald_core::Left {
         at,

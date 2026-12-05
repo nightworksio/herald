@@ -28,6 +28,7 @@ mod flying;
 mod handing;
 mod left;
 mod owning;
+mod ruling;
 mod taking;
 
 pub(crate) use branch::unhanded;
@@ -38,6 +39,7 @@ pub use handing::{
 };
 pub(crate) use left::with_left;
 pub use owning::{Acted, METHODS_UNREAD, OWN_DRAFTED, OWN_REGESTURED, OWN_UNSAID, UNDUE, allowed};
+pub use ruling::{RULES_RACED, Ruled, UNDRAWN};
 pub use taking::{
     RACED_OUT, RECANCELLED, UNHANDED, UNMATCHED_OUT, UNNAMED_CANCEL, UNREAD_CANCEL, UNROLED_CANCEL,
     UNSAID_ROLE, UNTAKEN,
@@ -179,9 +181,10 @@ pub enum Undo {
     /// take it out for, and why: it stays in the forge's queue.
     Uncarried(String),
     /// The person whose gesture herald handed over no longer holds the
-    /// queue's least role, and the queue's `role_lost = "stay"` leaves it
-    /// in the forge's queue.
-    Stays,
+    /// queue's least role, or the rule that entered it no longer holds for
+    /// its head, and the queue's setting of this name, `role_lost` or
+    /// `rule_lost`, says "stay": it stays in the forge's queue.
+    Stays(&'static str),
     /// herald recorded taking it out for this cancel at `at`, and it came
     /// to `outcome`; it is not asked again.
     Recorded {
@@ -280,6 +283,9 @@ pub struct MergeQueueRead {
     /// The pull requests in the forge's queue whose gesture was taken
     /// back.
     pub cancels: Cancels,
+    /// The marks its rules made on its pull requests, or a dry run would
+    /// (ADR-0124).
+    pub ruled: Vec<Ruled>,
 }
 
 /// What a run steps a queue through, where it steps any, and whose steps
@@ -405,7 +411,7 @@ fn gesture_key(queue: &MergeQueue, entered: &Entered) -> Option<GestureKey> {
         repository: queue.forge.repository.clone(),
         number: entered.number,
         gesture: entered.gesture.id?,
-        made: chatting::made(queue),
+        made: entered.gesture.entered_by.made(),
     })
 }
 
@@ -641,18 +647,24 @@ async fn read_queues<S: Store, C: Clock, G: Signer, H: Http>(
             else {
                 continue;
             };
-            let (found, idle, cancels) = if let Some(stop) = stopped.get(&source.name) {
+            let (found, idle, cancels, ruled) = if let Some(stop) = stopped.get(&source.name) {
                 let why = printed.prints_failures().then(|| unminted(stop));
-                (Found::Unread(why), Vec::new(), Cancels::Read(Vec::new()))
+                (
+                    Found::Unread(why),
+                    Vec::new(),
+                    Cancels::Read(Vec::new()),
+                    Vec::new(),
+                )
             } else {
                 let chatting = chatting::Chatting {
                     inner: reading.reader.as_ref(),
                     store: flow.2.store.actions(),
                     key: chatting::chat_key(queue),
                 };
-                let through: &dyn MergeReader = match queue.enter {
-                    herald_core::merging::Enter::Chat(_) => &chatting,
-                    _ => reading.reader.as_ref(),
+                let through: &dyn MergeReader = if chatting::kept(queue) {
+                    &chatting
+                } else {
+                    reading.reader.as_ref()
                 };
                 let reader = (through, http as &dyn DynHttp);
                 let queued = (reading.name.as_str(), queue);
@@ -666,6 +678,7 @@ async fn read_queues<S: Store, C: Clock, G: Signer, H: Http>(
                 idle,
                 found,
                 cancels,
+                ruled,
             });
         }
     }
@@ -681,25 +694,41 @@ async fn queue_read<S: Store, C: Clock, G: Signer, H: Http>(
     reader: (&dyn MergeReader, &dyn DynHttp),
     queued: (&str, &MergeQueue),
     printed: Printed,
-) -> (Found, Vec<String>, Cancels) {
+) -> QueueRead {
     let ports = flow.2;
     let store = ports.store.actions();
     let asked = (queued, store, (handing.is_some(), by));
-    let due = match found(reader, asked, printed, ports.clock.now()).await {
-        Reading::Done(found) => return (found, Vec::new(), Cancels::Read(Vec::new())),
+    let now = ports.clock.now();
+    let unread = |found| (found, Vec::new(), Cancels::Read(Vec::new()), Vec::new());
+    let due = match found(reader, asked, printed, now).await {
+        Reading::Done(found) => return unread(found),
         Reading::Due(due) => due,
+    };
+    let applying = handing.is_some() && due.idle.is_empty();
+    let ruling = (store, ports.signer, applying);
+    let (due, ruled) = match ruling::queue_ruled(reader, queued.1, ruling, due, now).await {
+        Ok((Some(due), ruled)) => (due, ruled),
+        Ok((None, ruled)) => match found(reader, asked, printed, ports.clock.now()).await {
+            Reading::Done(found) => return unread(found),
+            Reading::Due(due) => (due, ruled),
+        },
+        Err(error) => {
+            return unread(Found::Unread(
+                printed.prints_failures().then(|| error.into_reason()),
+            ));
+        }
     };
     let withheld = due.withheld;
     let (found, idle, cancels) = stepped_queue((flow, handing), reader, queued, due).await;
     if let Some(withheld) = withheld {
-        return (
-            Found::Withheld(withheld),
-            Vec::new(),
-            Cancels::Read(Vec::new()),
-        );
+        return unread(Found::Withheld(withheld));
     }
-    (found, idle, read_cancels(cancels, printed))
+    (found, idle, read_cancels(cancels, printed), ruled)
 }
+
+/// What a queue's read comes to: what it found, why it takes no step, its
+/// cancels, and its rules' marks.
+type QueueRead = (Found, Vec<String>, Cancels, Vec<Ruled>);
 
 /// The queue `queued`, read as `due`, stepped through `handing` where it is
 /// some and the queue takes steps; with why it takes none, and its
@@ -914,6 +943,7 @@ fn first_record(key: GestureKey, named: &str, entered: &Entered, now: Timestamp)
         hand_off: None,
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: Some(entered.gesture.entered_by.name()),
     }
 }
 
@@ -926,6 +956,7 @@ const fn asked(queue: &MergeQueue) -> EnterAsked<'_> {
         skew: queue.skew,
         updated: queue.updated,
         chat: &herald_kinds::UNCHATTED,
+        rules: &herald_kinds::UNRULED,
     }
 }
 

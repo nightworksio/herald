@@ -5,14 +5,14 @@
 use std::borrow::Cow;
 
 use herald_config::{Config, MergeQueue, ViewConfig};
-use herald_core::merging::{GestureKey, Leaving, LeftKey, LeftRecord, Runs};
+use herald_core::merging::{GestureRecord, Leaving, LeftKey, LeftRecord, Runs};
 use herald_core::{Pull, QueueEntry};
 use herald_ports::{Actions, Written};
 
 /// Whether `store` keeps `leaving`, of the pull request the gesture
 /// `gesture` was made on, or a later one, as that pull request's last:
 /// written over the one kept where it is later.
-pub(super) async fn told<A: Actions>(store: &A, gesture: &GestureKey, leaving: Leaving) -> bool {
+pub(super) async fn told<A: Actions>(store: &A, gesture: &GestureRecord, leaving: Leaving) -> bool {
     let left = LeftRecord::of(gesture, leaving);
     let Ok(kept) = store.left_record(&left.key).await else {
         return false;
@@ -73,7 +73,8 @@ pub(crate) async fn with_left<'p, A: Actions>(
             number: pull.number,
         };
         if let Ok(Some(kept)) = store.left_record(&key).await {
-            pull.queue = Some(QueueEntry::left_own(pull.queue.take(), kept.value.left));
+            let left = (kept.value.left, kept.value.entered_by);
+            pull.queue = Some(QueueEntry::left_own(pull.queue.take(), left));
         }
     }
     Cow::Owned(shown)

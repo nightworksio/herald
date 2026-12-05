@@ -307,6 +307,7 @@ impl Entry {
             since: Some(self.enqueued_at),
             estimate: self.estimated_time_to_merge,
             left: None,
+            entered_by: None,
         }
     }
 }

@@ -6,12 +6,13 @@ type Read<T> = (ScriptedHttp, Result<T, Unpolled>);
 
 fn asked(enter: &Enter) -> EnterAsked<'_> {
     EnterAsked {
-        enter,
+        enter: std::slice::from_ref(enter),
         least: Permission::Write,
         vouches: Vouches::Gesture,
         skew: SKEW,
         updated: herald_core::merging::Updated::Signed,
         chat: &herald_kinds::UNCHATTED,
+        rules: &herald_kinds::UNRULED,
     }
 }
 
@@ -49,6 +50,7 @@ fn made(id: u64, by: &str, minute: u32) -> Marked {
         id: Some(id),
         by: by.to_owned(),
         at: at(minute),
+        entered_by: herald_core::merging::EnteredBy::Label,
     }
 }
 

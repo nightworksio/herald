@@ -23,9 +23,12 @@ pub(super) struct Fixed {
     pub(super) entries: Option<Vec<Entered>>,
     pub(super) taken: Option<Vec<TakenBack>>,
     pub(super) took: Option<Vec<TakenBack>>,
-    pub(super) asked: Mutex<Vec<(Enter, Permission, Vouches, SignedDuration)>>,
+    pub(super) asked: Mutex<Vec<(Vec<Enter>, Permission, Vouches, SignedDuration)>>,
     pub(super) methods: Option<herald_kinds::Methods>,
     pub(super) methods_read: AtomicUsize,
+    pub(super) candidates: Option<Vec<herald_kinds::Candidate>>,
+    pub(super) whole: Option<Vec<herald_kinds::Candidate>>,
+    pub(super) ruled: Mutex<Vec<herald_kinds::RuleAsked>>,
 }
 
 impl Fixed {
@@ -49,6 +52,9 @@ impl Fixed {
             asked: Mutex::default(),
             methods: None,
             methods_read: AtomicUsize::new(0),
+            candidates: None,
+            whole: None,
+            ruled: Mutex::default(),
         }
     }
 }
@@ -74,7 +80,7 @@ impl MergeReader for Fixed {
         asked: EnterAsked<'a>,
     ) -> Boxed<'a, Result<Vec<Entered>, Unpolled>> {
         self.asked.lock().unwrap().push((
-            asked.enter.clone(),
+            asked.enter.to_vec(),
             asked.least,
             asked.vouches,
             asked.skew,
@@ -95,6 +101,32 @@ impl MergeReader for Fixed {
             .find(|(number, _)| *number == entered.number)
             .map(|(_, proved)| proved.clone())
             .ok_or_else(|| Unpolled::Unreadable(format!("#{} proved", entered.number)));
+        Box::pin(async move { found })
+    }
+
+    fn candidates<'a>(
+        &'a self,
+        _: &'a dyn DynHttp,
+        _: &'a str,
+        asked: herald_kinds::RuleAsked,
+    ) -> Boxed<'a, Result<Vec<herald_kinds::Candidate>, Unpolled>> {
+        self.ruled.lock().unwrap().push(asked);
+        let read = if asked.number.is_some() && self.whole.is_some() {
+            &self.whole
+        } else {
+            &self.candidates
+        };
+        let found = read
+            .clone()
+            .map(|listed| {
+                listed
+                    .into_iter()
+                    .filter(|candidate| {
+                        asked.number.is_none_or(|number| number == candidate.number)
+                    })
+                    .collect()
+            })
+            .ok_or_else(|| unasked("the candidates"));
         Box::pin(async move { found })
     }
 
@@ -187,6 +219,7 @@ pub(super) fn entry(number: u64, (gestured, head): (&str, &str), whole: bool) ->
             head: Some(gestured.to_owned()),
             named: None,
             role: Some(Permission::Write),
+            entered_by: herald_core::merging::EnteredBy::Label,
         },
         arrived: None,
         approved: false,
@@ -221,7 +254,7 @@ pub(super) fn queue(runs: Runs) -> MergeQueue {
         },
         branch: "main".to_owned(),
         runs,
-        enter: Enter::default(),
+        enter: vec![Enter::default()],
         least: Permission::Write,
         vouches: Vouches::Gesture,
         skew: SKEW,
@@ -235,6 +268,7 @@ pub(super) fn queue(runs: Runs) -> MergeQueue {
         retries: None,
         applied_by: AppliedBy::Command,
         role_lost: RoleLost::TakeOut,
+        rule_lost: RoleLost::TakeOut,
         write: None,
     }
 }
@@ -455,7 +489,7 @@ fn without_a_store_s_record_of_the_first_seen_head_those_settings_vouch_for_none
 fn a_queue_s_read_asks_for_its_gesture_role_vouching_and_skew() {
     let reader = Fixed::listing(Some(base()), Some(Vec::new()));
     let mut asked = queue(Runs::Herald);
-    asked.enter = Enter::Comment("/merge".to_owned());
+    asked.enter = vec![Enter::Comment("/merge".to_owned())];
     asked.least = Permission::Maintain;
     asked.vouches = Vouches::Seen;
     asked.skew = SignedDuration::from_secs(30);
@@ -466,7 +500,7 @@ fn a_queue_s_read_asks_for_its_gesture_role_vouching_and_skew() {
     assert_eq!(
         *reader.asked.lock().unwrap(),
         [(
-            Enter::Comment("/merge".to_owned()),
+            vec![Enter::Comment("/merge".to_owned())],
             Permission::Maintain,
             Vouches::Seen,
             SignedDuration::from_secs(30)
@@ -507,6 +541,7 @@ pub(super) fn record(seen: &str, outcome: Option<HandedOff>) -> GestureRecord {
         }),
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: None,
     }
 }
 
@@ -805,11 +840,13 @@ pub(super) fn taken_back(role: Option<Permission>) -> TakenBack {
             id: Some(10),
             by: "w".to_owned(),
             at: now() - SignedDuration::from_mins(1),
+            entered_by: herald_core::merging::EnteredBy::Label,
         }],
         cancels: vec![herald_kinds::Marked {
             id: Some(12),
             by: "x".to_owned(),
             at: now(),
+            entered_by: herald_core::merging::EnteredBy::Label,
         }],
         makers: std::collections::BTreeMap::from([
             ("w".to_owned(), herald_kinds::Holds::Role(Permission::Write)),
@@ -849,7 +886,8 @@ fn a_take_out_is_held_back_where_the_queue_takes_no_step() {
     };
     assert_eq!(idled_out(cancel(Undo::TakeOut), &why).next, Undo::Idle);
     assert_eq!(idled_out(cancel(Undo::TakeOut), &[]).next, Undo::TakeOut);
-    assert_eq!(idled_out(cancel(Undo::Stays), &why).next, Undo::Stays);
+    let stays = Undo::Stays("role_lost");
+    assert_eq!(idled_out(cancel(stays.clone()), &why).next, stays);
 }
 
 #[test]
@@ -922,4 +960,4 @@ fn a_failed_read_of_the_forge_s_queue_leaves_the_entries_judged() {
 
 mod flying;
 mod forge;
-mod stores;
+pub(super) mod stores;

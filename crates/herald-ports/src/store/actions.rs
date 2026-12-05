@@ -7,7 +7,7 @@
 
 use std::future::{Future, ready};
 
-use herald_core::merging::{ChatKey, ChatMarks};
+use herald_core::merging::{ChatKey, ChatMarks, RuleMarks};
 use herald_core::merging::{Flight, FlightKey, GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{
     ApproveToken, ApproveTokenKey, Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed,
@@ -118,6 +118,21 @@ pub trait Actions: Sync {
     fn put_chat_marks(
         &self,
         marks: &ChatMarks,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send;
+
+    /// The entries the rules made in the repository `key`, where any are
+    /// kept (ADR-0124).
+    fn rule_marks(
+        &self,
+        key: &ChatKey,
+    ) -> impl Future<Output = Result<Option<Versioned<RuleMarks>>, StoreError>> + Send;
+
+    /// Writes `marks` if its stored record is at `expected`, or absent when
+    /// `expected` is `None`.
+    fn put_rule_marks(
+        &self,
+        marks: &RuleMarks,
         expected: Option<Version>,
     ) -> impl Future<Output = Result<Written, StoreError>> + Send;
 
@@ -243,6 +258,21 @@ impl Actions for Unkept {
     fn put_chat_marks(
         &self,
         _: &ChatMarks,
+        _: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Err(Held::Actions.unsupported()))
+    }
+
+    fn rule_marks(
+        &self,
+        _: &ChatKey,
+    ) -> impl Future<Output = Result<Option<Versioned<RuleMarks>>, StoreError>> + Send {
+        ready(Err(Held::Actions.unsupported()))
+    }
+
+    fn put_rule_marks(
+        &self,
+        _: &RuleMarks,
         _: Option<Version>,
     ) -> impl Future<Output = Result<Written, StoreError>> + Send {
         ready(Err(Held::Actions.unsupported()))
