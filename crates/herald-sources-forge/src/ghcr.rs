@@ -69,8 +69,8 @@ pub struct GhcrOptions {
     pub keep_members: Option<Duration>,
     /// The project an image linked to a repository is announced as: a
     /// template over the repository's `repository.*`, as an owner source
-    /// renders it; the repository's name where absent. An image linked to
-    /// none is announced as its own name.
+    /// renders it, and the image's name as `image`; the repository's name
+    /// where absent. An image linked to none is announced as its own name.
     pub project: Option<String>,
     /// How many of the newest versions the first poll announces; none
     /// where absent.
@@ -124,7 +124,8 @@ impl GhcrOptions {
             ));
         }
         if let Some(project) = &self.project {
-            SourceOptions::project_check(project).map_err(|reason| format!("project {reason}"))?;
+            SourceOptions::project_check(project, true)
+                .map_err(|reason| format!("project {reason}"))?;
         }
         self.reading().check(PARSE_LIMIT)
     }
@@ -531,7 +532,7 @@ impl Expand for Images {
     fn project(&self, image: &Listed) -> Result<String, String> {
         match (&image.linked, &self.project) {
             (Some(repository), Some(project)) => project
-                .render(repository)
+                .render_image(repository, &image.name)
                 .map_err(|error| error.to_string()),
             (Some(repository), None) => Ok(repository.name.clone()),
             (None, _) => Ok(image.name.clone()),

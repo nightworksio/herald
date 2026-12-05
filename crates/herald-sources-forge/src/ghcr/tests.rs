@@ -71,7 +71,7 @@ fn members(expanded: Expanded) -> Vec<Listed> {
 #[test]
 fn a_ghcr_source_takes_an_owner_and_a_token_and_checks_each_key() {
     assert_eq!(options().check(), Ok(()));
-    let cases: [(GhcrOptions, &str); 6] = [
+    let cases: [(GhcrOptions, &str); 7] = [
         (
             GhcrOptions {
                 owner: "a/b".to_owned(),
@@ -105,7 +105,14 @@ fn a_ghcr_source_takes_an_owner_and_a_token_and_checks_each_key() {
                 project: Some("{{ event.version }}".to_owned()),
                 ..options()
             },
-            "project reads event.version, which a repository does not carry; use repository.id, repository.name, repository.path, repository.owner, repository.topics, repository.properties, repository.visibility",
+            "project reads event.version, which neither an image nor its repository carries; use image, or repository.id, repository.name, repository.path, repository.owner, repository.topics, repository.properties, repository.visibility",
+        ),
+        (
+            GhcrOptions {
+                project: Some("{{ image.name }}".to_owned()),
+                ..options()
+            },
+            "project reads image.name, which neither an image nor its repository carries; use image, or repository.id, repository.name, repository.path, repository.owner, repository.topics, repository.properties, repository.visibility",
         ),
         (
             GhcrOptions {
@@ -367,6 +374,16 @@ fn each_image_s_tags_are_announced_under_the_registry_s_identity_as_its_reposito
         images(&options()).project(&taken[0]),
         Ok("herald".to_owned())
     );
+    let named = GhcrOptions {
+        project: Some("{{ repository.name }}-{{ image }}".to_owned()),
+        ..options()
+    };
+    assert_eq!(named.check(), Ok(()));
+    assert_eq!(
+        images(&named).project(&taken[0]),
+        Ok("herald-Herald".to_owned())
+    );
+    assert_eq!(images(&named).project(&taken[1]), Ok("lone".to_owned()));
     let broken = Images {
         project: ProjectName::compile("{{ repository.properties.team[0] }}", Sandbox::DEFAULT).ok(),
         ..images(&options())
