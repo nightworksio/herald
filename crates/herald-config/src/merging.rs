@@ -32,6 +32,10 @@ pub(crate) struct MergeQueueFile {
     pub(crate) repository: Option<String>,
     /// The base branch it merges into; one table per branch.
     pub(crate) branch: String,
+    /// Whether it is kept off: loaded and checked as though it were on,
+    /// listed by doctor, and taking no step; on where absent.
+    #[serde(default)]
+    pub(crate) off: bool,
     /// Who runs it: "forge" hands each pull request to the forge's merge
     /// queue or merge train; "herald" runs herald's own serial queue, also
     /// where the forge has one. "forge" where absent.

@@ -19,12 +19,14 @@ impl Loader<'_> {
     /// Each board of `[boards]`: its report, and its living route, whose
     /// id is the board's name, whose one source is its report, and which
     /// renders `herald:queue` where it names no template; each after
-    /// `reports` and `routes`, which presets wrote.
+    /// `reports` and `routes`, which presets wrote. Then the names of the
+    /// boards kept off.
     pub(super) fn boards<'i>(
         &mut self,
         value: Option<Value<'i>>,
         (mut reports, mut routes): (Vec<Boarded<'i>>, Vec<BoardRoute<'i>>),
-    ) -> (Vec<Boarded<'i>>, Vec<BoardRoute<'i>>) {
+    ) -> (Vec<Boarded<'i>>, Vec<BoardRoute<'i>>, Vec<String>) {
+        let mut off = Vec::new();
         for (name, value) in self.named(value, "boards") {
             let path = format!("boards.{name}");
             let span = value.span();
@@ -47,6 +49,12 @@ impl Loader<'_> {
                 );
                 continue;
             }
+            if route
+                .get("off")
+                .is_some_and(|kept| matches!(kept.get_ref(), DeValue::Boolean(true)))
+            {
+                off.push(name.clone());
+            }
             let spanned = |value: DeValue<'i>| Spanned::new(span.clone(), value);
             let text = |text: String| spanned(DeValue::String(Cow::Owned(text)));
             let key = |key: &'static str| Spanned::new(span.clone(), Cow::Borrowed(key));
@@ -61,6 +69,6 @@ impl Loader<'_> {
             reports.push((path.clone(), name, report));
             routes.push((path, spanned(DeValue::Table(route))));
         }
-        (reports, routes)
+        (reports, routes, off)
     }
 }

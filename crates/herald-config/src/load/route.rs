@@ -72,6 +72,7 @@ pub(super) struct Read {
     pub(super) group: Option<Spanned<String>>,
     pub(super) id_span: Range<usize>,
     pub(super) path: String,
+    pub(super) off: bool,
 }
 
 /// The destinations routes may name, and the quiet hours of each that
@@ -604,6 +605,34 @@ impl Loader<'_> {
         sound
     }
 
+    /// The filter of the route at `path` taking from `named`, of
+    /// `sources`, the events of `kinds` its `taking` names, narrowed as
+    /// `written` says, and whether each source it takes from gives each
+    /// event's origin.
+    fn route_filter(
+        &mut self,
+        (path, named, kinds): (&str, &[Spanned<String>], &BTreeSet<Kind>),
+        sources: &BTreeMap<SourceName, Source>,
+        written: (MatchFile, Option<Spanned<AreaPaths>>),
+        taking: (Vec<Spanned<Kind>>, Prereleases, Option<Spanned<String>>),
+    ) -> Option<(Filter, bool)> {
+        let filter_sources = named_sources(named);
+        let known = area_names(&filter_sources, sources);
+        let known = (!codeowned(&filter_sources, sources)).then_some(&known);
+        let against = Matchable {
+            kinds,
+            named: ROUTE_TAKES,
+            areas: known,
+        };
+        let matching = self.matching(written.0, &format!("{path}.match"), against)?;
+        let area_paths = self.area_paths(written.1, path, &matching);
+        let origins = filter_sources
+            .iter()
+            .all(|name| sources.get(name).is_some_and(|source| source.origins()));
+        let filter = filtered(filter_sources, taking, (matching, area_paths));
+        Some((filter, origins))
+    }
+
     fn route(
         &mut self,
         path: String,
@@ -674,22 +703,12 @@ impl Loader<'_> {
             .ok()?;
         self.quiet_holds(delivery.quiet.as_ref(), &sample_kinds, (&path, &span))
             .then_some(())?;
-        let filter_sources = named_sources(&route.sources);
-        let known = area_names(&filter_sources, sources);
-        let known = (!codeowned(&filter_sources, sources)).then_some(&known);
-        let at = format!("{path}.match");
-        let against = Matchable {
-            kinds: &sample_kinds,
-            named: ROUTE_TAKES,
-            areas: known,
-        };
-        let matching = self.matching(route.matching, &at, against)?;
-        let area_paths = self.area_paths(route.area_paths, &path, &matching);
-        let origins = filter_sources
-            .iter()
-            .all(|name| sources.get(name).is_some_and(|source| source.origins()));
-        let taking = (route.kinds, route.prereleases, route.versions);
-        let filter = filtered(filter_sources, taking, (matching, area_paths));
+        let (filter, origins) = self.route_filter(
+            (&path, &route.sources, &sample_kinds),
+            sources,
+            (route.matching, route.area_paths),
+            (route.kinds, route.prereleases, route.versions),
+        )?;
         let config = RouteConfig {
             route: Route {
                 id: RouteId::new(route.id.get_ref()),
@@ -718,6 +737,7 @@ impl Loader<'_> {
             group: group_key,
             id_span: span,
             path,
+            off: route.off,
         })
     }
 }

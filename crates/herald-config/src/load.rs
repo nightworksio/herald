@@ -338,11 +338,12 @@ pub fn load_with(
     let tasks = loader.tasks(sections.tasks, &models);
     let people = loader.people(sections.people, &destinations);
     let views = loader.views(sections.views, expanded.views, &sources, &tasks);
-    let (merge_queues, queue_spans) =
+    let (mut merge_queues, queue_spans, queues_off) =
         loader.merge_queues(sections.merge_queues, expanded.merge_queues, &sources);
-    let (boarded, boards) = loader.boards(sections.boards, (expanded.reports, expanded.routes));
+    let (boarded, boards, boards_off) =
+        loader.boards(sections.boards, (expanded.reports, expanded.routes));
     let named = listed.keys().map(String::as_str).collect();
-    let reports = loader.reports(sections.reports, boarded, &views, (&sources, &named));
+    let mut reports = loader.reports(sections.reports, boarded, &views, (&sources, &named));
     let rules = loader.sectioned(sections.rules, "rules", expanded.rules);
     let rules = loader.rules(rules, &views, (&sources, &named), &reports);
     let github_apps = loader.apps_of(
@@ -362,7 +363,7 @@ pub fn load_with(
     let render = loader.render(sections.render);
     let compiled = loader.compiled(&templates, &routes, render);
     let server = loader.server_section(sections.server, store.as_ref());
-    let apps = loader.app_routes(listed, &routes, (&server, &federation, &peers));
+    let mut apps = loader.app_routes(listed, &routes, (&server, &federation, &peers));
     let schedule = loader.schedule(sections.schedule);
     let http = loader.http_section(sections.http, read);
     loader.waits(&destinations, &http);
@@ -374,6 +375,14 @@ pub fn load_with(
     let (true, Some(store), Some(templates)) = (loader.errors.is_empty(), store, compiled) else {
         return Err(loader.failed());
     };
+    let (routes_off, routes): (Vec<route::Read>, Vec<route::Read>) =
+        routes.into_iter().partition(|read| read.off);
+    let off = off::kept_off(
+        routes_off.iter().map(|read| read.config.route.id.clone()),
+        boards_off,
+        queues_off,
+    );
+    off::taken_out(&off, &mut merge_queues, &mut reports, &mut apps);
     written::apart(
         Config {
             store,
@@ -384,6 +393,7 @@ pub fn load_with(
             destinations: destinations::unspanned(destinations),
             sources,
             routes: routes.into_iter().map(|read| read.config).collect(),
+            off,
             templates,
             apps,
             github_apps,
@@ -424,6 +434,7 @@ mod github_apps;
 mod group;
 mod merging;
 mod models;
+mod off;
 mod oidc;
 mod pages;
 mod peers;

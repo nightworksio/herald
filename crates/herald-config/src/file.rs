@@ -226,6 +226,11 @@ pub(crate) struct RouteFile {
     /// The destination it announces to.
     #[schemars(with = "String", example = RouteFile::DESTINATION)]
     pub(crate) destination: Spanned<String>,
+    /// Whether it is kept off: loaded and checked as though it were on,
+    /// listed by doctor, and announcing nothing; on where absent. On a
+    /// board, neither its report nor its route runs.
+    #[serde(default)]
+    pub(crate) off: bool,
     /// The template it renders with: one of `[templates]`, or
     /// `herald:<kind>`, the template herald ships for each kind, such as
     /// `herald:release`; where absent, each event is rendered with
@@ -471,8 +476,9 @@ impl PinFile {
 }
 
 /// The keys every route may give, whatever its destination.
-pub(crate) const ROUTE_KEYS: [&str; 28] = [
+pub(crate) const ROUTE_KEYS: [&str; 29] = [
     "id",
+    "off",
     "sources",
     "kinds",
     "prereleases",

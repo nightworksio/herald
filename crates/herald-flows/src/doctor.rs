@@ -18,6 +18,7 @@ mod federation;
 mod layer;
 mod mailing;
 mod merging;
+mod off;
 mod online;
 mod peers;
 mod pressing;
@@ -887,6 +888,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     peers::bound(config, &mut findings);
     merging::queued(config, &mut findings);
     scheduled(config, layer, here, &mut findings);
+    off::kept_off(config, &mut findings.notes);
     quiet::released(config, layer, &mut findings.notes);
     quiet::reported(config, &mut findings.notes);
     for (index, route) in config.routes.iter().enumerate() {

@@ -1,6 +1,6 @@
 # ADR-0087: a pull request a writer queues goes to its forge's merge queue, or herald's own proves it on its base and merges it
 
-**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02; decision 12's Action amended in place on 2026-12-05
+**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02; decision 12's Action amended in place on 2026-12-05; decision 1's queue kept off amended in place on 2026-12-05
 **Date:** 2026-11-24
 
 ## Context
@@ -45,7 +45,10 @@ once.
 1. **A merge queue is a table per base branch.** `[merge_queues.<name>]`
    names a `source` of kind `github`, `gitlab` or `forgejo`, the
    `repository` where the source is an owner, and one `branch`. Two
-   tables naming the same repository and branch do not load.
+   tables naming the same repository and branch do not load. A queue
+   saying `off = true` is loaded and checked as though it were on,
+   `herald doctor` names it, and herald takes no step for it: its
+   pull requests are not entered, proved or merged.
 2. **The forge's queue by default, herald's own as a setting.** `runs =
    "forge"` (the default) hands each pull request to the forge's merge
    queue or merge train; herald proves nothing and merges nothing

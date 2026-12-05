@@ -30,8 +30,11 @@ pub struct Config {
     pub destinations: BTreeMap<DestinationName, Destination>,
     /// The sources, by name.
     pub sources: BTreeMap<SourceName, Source>,
-    /// The routes, in the order the file gives them.
+    /// The routes, in the order the file gives them, those it keeps off
+    /// aside.
     pub routes: Vec<RouteConfig>,
+    /// The routes, boards and merge queues it keeps off.
+    pub off: crate::Off,
     /// Every template, compiled: each template's title and body, and each
     /// route's thread name.
     pub templates: Templates,
@@ -42,10 +45,11 @@ pub struct Config {
     /// The views of open pull requests, by name, the built-in `queue` among
     /// them (ADR-0055).
     pub views: BTreeMap<String, crate::ViewConfig>,
-    /// The merge queues, by name, each a base branch (ADR-0087).
+    /// The merge queues, by name, each a base branch, those the config
+    /// keeps off aside (ADR-0087).
     pub merge_queues: BTreeMap<String, crate::MergeQueue>,
     /// The reports routes name among their sources, by name, each board's
-    /// among them (ADR-0055, ADR-0056).
+    /// among them but a board's the config keeps off (ADR-0055, ADR-0056).
     pub reports: BTreeMap<String, crate::Report>,
     /// The rules routes name among their sources, by name (ADR-0056).
     pub rules: BTreeMap<String, crate::Rule>,
