@@ -13,7 +13,7 @@ branding:
 
 inputs:
   command:
-    description: What to run, announce (the run's release), poll (every source for what it has not seen), housekeep (archive and lock threads that fell due) or merge-queue (each merge queue's entries and next steps, taken where apply says); announce where neither it nor args is given.
+    description: What to run, announce (the run's release), poll (every source for what it has not seen), housekeep (archive and lock threads that fell due), merge-queue (each merge queue's entries and next steps, taken where apply says) or doctor (check the config for the actions layer, and with online each secret and destination); announce where neither it nor args is given.
     default: ""
   args:
     description: herald's arguments in place of command, one to a line, each passed as it is after --config and never read by a shell, such as the lines merge-queue, app-main and --apply. A line --apply is refused in a job a pull_request or pull_request_target event starts.
@@ -26,6 +26,9 @@ inputs:
     default: "false"
   private:
     description: true to say the run's output is private, so announce, poll and merge-queue name a private repository's events and entries in the log (ADR-0069).
+    default: "false"
+  online:
+    description: true for doctor to read every secret and ask each destination whether it takes its credential and grants what each route needs, posting nothing.
     default: "false"
   config:
     description: The config to read.
@@ -64,6 +67,7 @@ runs:
         QUEUE: ${{ inputs.queue }}
         APPLY: ${{ inputs.apply }}
         PRIVATE: ${{ inputs.private }}
+        ONLINE: ${{ inputs.online }}
       run: bash "$GITHUB_ACTION_PATH/.github/action/run.sh" check
 
     - name: Choose a release or a build
@@ -223,6 +227,7 @@ runs:
         QUEUE: ${{ inputs.queue }}
         APPLY: ${{ inputs.apply }}
         PRIVATE: ${{ inputs.private }}
+        ONLINE: ${{ inputs.online }}
         LOG_LEVEL: ${{ inputs.log-level }}
         LOG_FORMAT: ${{ inputs.log-format }}
       run: bash "$GITHUB_ACTION_PATH/.github/action/run.sh" run

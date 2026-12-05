@@ -39,9 +39,9 @@ destination, store and layer is built before the first tag.
    lets a project consume herald pinned by commit before the first tag, and
    herald's own CI runs that path on every pull request (ADR-0010).
    - **The command.** `command` is `announce` (`herald announce --from
-     github`, with `tag` as its `--release`), `poll`, `housekeep` or
+     github`, with `tag` as its `--release`), `poll`, `housekeep`,
      `merge-queue` (with `queue`, and `apply`, `false` by default: the dry
-     run); `private: true` says the output of `announce`, `poll` or
+     run) or `doctor` (with `online`, `false` by default); `private: true` says the output of `announce`, `poll` or
      `merge-queue` is private. `args` runs any of herald's commands in its
      place: each line is one argument, after `--config`, never read by a
      shell. Neither given, it announces. An input the command does not

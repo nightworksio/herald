@@ -41,8 +41,10 @@ TAG="${TAG:-}"
 QUEUE="${QUEUE:-}"
 APPLY="${APPLY:-false}"
 PRIVATE="${PRIVATE:-false}"
+ONLINE="${ONLINE:-false}"
 boolean apply "$APPLY"
 boolean private "$PRIVATE"
+boolean online "$ONLINE"
 
 arguments=()
 writes=false
@@ -50,8 +52,8 @@ if [[ -n "$ARGS" ]]; then
   if [[ -n "$COMMAND" ]]; then
     refuse "herald's args input runs in place of its command input: give one of them"
   fi
-  if [[ -n "$TAG$QUEUE" || "$APPLY" == true || "$PRIVATE" == true ]]; then
-    refuse "herald's args input takes no tag, queue, apply or private input: give each as an argument"
+  if [[ -n "$TAG$QUEUE" || "$APPLY" == true || "$PRIVATE" == true || "$ONLINE" == true ]]; then
+    refuse "herald's args input takes no tag, queue, apply, private or online input: give each as an argument"
   fi
   while IFS= read -r line; do
     argument=$(trimmed "$line")
@@ -70,8 +72,8 @@ else
   command="${COMMAND:-announce}"
   case "$command" in
     announce) arguments=(announce --from github) ;;
-    poll | housekeep | merge-queue) arguments=("$command") ;;
-    *) refuse "herald's command input is announce, poll, housekeep or merge-queue" ;;
+    poll | housekeep | merge-queue | doctor) arguments=("$command") ;;
+    *) refuse "herald's command input is announce, poll, housekeep, merge-queue or doctor" ;;
   esac
   if [[ -n "$TAG" && "$command" != announce ]]; then
     refuse "herald's tag input is announce's alone"
@@ -79,8 +81,11 @@ else
   if [[ (-n "$QUEUE" || "$APPLY" == true) && "$command" != merge-queue ]]; then
     refuse "herald's queue and apply inputs are merge-queue's alone"
   fi
-  if [[ "$PRIVATE" == true && "$command" == housekeep ]]; then
+  if [[ "$PRIVATE" == true && ("$command" == housekeep || "$command" == doctor) ]]; then
     refuse "herald's private input is announce's, poll's and merge-queue's alone"
+  fi
+  if [[ "$ONLINE" == true && "$command" != doctor ]]; then
+    refuse "herald's online input is doctor's alone"
   fi
   if [[ -n "$TAG" ]]; then
     arguments+=("--release=$TAG")
@@ -91,6 +96,9 @@ else
   fi
   if [[ "$PRIVATE" == true ]]; then
     arguments+=(--private)
+  fi
+  if [[ "$ONLINE" == true ]]; then
+    arguments+=(--online)
   fi
   if [[ -n "$QUEUE" ]]; then
     arguments+=(-- "$QUEUE")

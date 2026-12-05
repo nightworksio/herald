@@ -264,3 +264,10 @@ fn doctor_permissions_prints_what_the_config_needs_and_no_value_of_its_environme
     assert!(unparsed.out.is_empty(), "{}", unparsed.out);
     assert!(unparsed.err.contains("herald.toml"), "{}", unparsed.err);
 }
+
+#[test]
+fn herald_s_own_config_has_nothing_the_release_s_doctor_stops_at() {
+    let own = setup(include_str!("../../../../herald.toml"));
+    let (code, said) = doctored(&own, &["doctor"]);
+    assert_eq!(code, DONE, "{said}");
+}

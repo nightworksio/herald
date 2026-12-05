@@ -352,8 +352,10 @@ jobs:
             gh api "${repository}/git/refs" -f ref="refs/tags/${moving}" -f sha="${COMMIT}" --silent
           fi
 
-  # The release announces itself with the binary it just published (ADR-0010).
-  # A failed announcement fails the release workflow.
+  # The release announces itself with the binary it just published (ADR-0010),
+  # once `herald doctor --online` finds every secret read and each
+  # destination taking its credential and granting what its route needs.
+  # A failed check or announcement fails the release workflow.
   announce:
     name: announce
     needs: [verify, publish]
@@ -378,7 +380,17 @@ jobs:
           TAG: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
         run: .github/scripts/still-tagged.sh
-      - uses: ./ # zizmor: ignore[self-repository]
+      - name: Check the config and each destination online
+        uses: ./ # zizmor: ignore[self-repository]
+        env:
+          HERALD_DISCORD_TOKEN: ${{ secrets.HERALD_DISCORD_TOKEN }}
+          HERALD_MARKER_SECRET: ${{ secrets.HERALD_MARKER_SECRET }}
+        with:
+          release: ${{ github.ref_name }}
+          command: doctor
+          online: true
+      - name: Announce the release
+        uses: ./ # zizmor: ignore[self-repository]
         env:
           HERALD_DISCORD_TOKEN: ${{ secrets.HERALD_DISCORD_TOKEN }}
           HERALD_MARKER_SECRET: ${{ secrets.HERALD_MARKER_SECRET }}

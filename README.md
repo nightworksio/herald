@@ -148,7 +148,7 @@ jobs:
           HERALD_MARKER_SECRET: ${{ secrets.HERALD_MARKER_SECRET }}
 ```
 
-The Action's `command` is `announce` where neither it nor `args` is given; `poll`, `housekeep` and `merge-queue` run those commands, and `args` runs any of herald's, one argument to a line (inputs in [`action.yml`](action.yml)).
+The Action's `command` is `announce` where neither it nor `args` is given; `poll`, `housekeep`, `merge-queue` and `doctor` (with `online: true`, `--online`) run those commands, and `args` runs any of herald's, one argument to a line (inputs in [`action.yml`](action.yml)).
 
 The `markers` store keeps herald's never-twice ledger in the posts herald makes, so the run writes nothing to the repository. It has no compare-and-set, so the `concurrency` group keeps to one herald run at a time.
 `[markers] key` names the secret every route's markers are keyed with; where

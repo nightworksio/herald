@@ -1,6 +1,6 @@
 # ADR-0012: A release is drafted by the bot, signed by the maintainer, and published after the full gate
 
-**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md)
+**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's check before announcing amended in place on 2026-12-05
 **Date:** 2026-11-01
 
 ## Context
@@ -79,9 +79,11 @@ releases this way, and herald follows it.
      policy allows `main` and `v*.*.*` tags, so the daily housekeeping of
      ADR-0010 reads them too, it runs `uses: ./` at the tag, with the Action's
      `release` input naming the release, so the Action downloads the binary
-     just published and checks it, and its `tag` input naming it, so
-     `herald announce --from github --release vX.Y.Z` announces it
-     (ADR-0010). A failed announcement fails the workflow.
+     just published and checks it. It runs `herald doctor --online` first,
+     by the Action's `command: doctor`, and then, with its `tag` input
+     naming the release, `herald announce --from github --release vX.Y.Z`
+     announces it (ADR-0010). A failed check or announcement fails the
+     workflow.
 
 4. **The Action runs a release line's newest release.** Called at a line's
    tag, such as `@v0.1`, the Action resolves it to the newest release on that

@@ -1,6 +1,6 @@
 # ADR-0010: herald announces itself with itself
 
-**Status:** Accepted
+**Status:** Accepted; decision 2's check before announcing amended in place on 2026-12-05
 **Date:** 2026-10-31
 
 ## Context
@@ -42,10 +42,14 @@ this repository. The release's own announcement goes to a private channel.
      the release, and then runs herald's own `action.yml` at the tagged
      commit. The Action downloads the binary that release just published and
      checks its checksum (ADR-0009).
+   - **What it checks first.** It runs `herald doctor --online` through the
+     Action's `command: doctor`, so every secret is read and Discord says the
+     bot takes its token and holds what the route needs before anything is
+     posted.
    - **What it announces.** It announces the release into `herald-test`,
      marked as a pre-release where it is one.
-   - **A failed announcement.** A release whose own announcement fails is a
-     failed release workflow.
+   - **A failed announcement.** A release whose check or own announcement
+     fails is a failed release workflow.
 
 3. **CI runs herald's own Action from the pull request's commit.**
    - **How.** On every pull request, a job runs `uses: ./` in Actions-only

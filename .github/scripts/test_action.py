@@ -68,6 +68,10 @@ class Command(Run):
         self.assertEqual(self.arguments(command="poll", private="true"), ["--config=herald.toml", "poll", "--private"])
         self.assertEqual(self.arguments(command="housekeep"), ["--config=herald.toml", "housekeep"])
 
+    def test_doctor_checks_online_where_online_says(self):
+        self.assertEqual(self.arguments(command="doctor"), ["--config=herald.toml", "doctor"])
+        self.assertEqual(self.arguments(command="doctor", online="true"), ["--config=herald.toml", "doctor", "--online"])
+
     def test_merge_queue_is_a_dry_run_unless_apply_says(self):
         self.assertEqual(self.arguments(command="merge-queue"), ["--config=herald.toml", "merge-queue"])
         for event in PULL_REQUEST_EVENTS:
@@ -102,17 +106,20 @@ class Command(Run):
         )
 
     def test_an_unknown_command_is_refused(self):
-        self.refused("herald's command input is announce, poll, housekeep or merge-queue", command="rerun")
+        self.refused("herald's command input is announce, poll, housekeep, merge-queue or doctor", command="rerun")
 
     def test_an_input_another_command_takes_is_refused(self):
         self.refused("herald's tag input is announce's alone", command="poll", tag="v1.2.3")
         self.refused("herald's queue and apply inputs are merge-queue's alone", command="announce", queue="app-main")
         self.refused("herald's queue and apply inputs are merge-queue's alone", command="poll", apply="true")
         self.refused("herald's private input is announce's, poll's and merge-queue's alone", command="housekeep", private="true")
+        self.refused("herald's private input is announce's, poll's and merge-queue's alone", command="doctor", private="true")
+        self.refused("herald's online input is doctor's alone", command="announce", online="true")
 
     def test_a_boolean_input_is_true_or_false(self):
         self.refused("herald's apply input is true or false", command="merge-queue", apply="yes")
         self.refused("herald's private input is true or false", command="poll", private="TRUE")
+        self.refused("herald's online input is true or false", command="doctor", online="1")
 
 
 class Args(Run):
@@ -149,11 +156,12 @@ class Args(Run):
 
     def test_args_runs_in_place_of_every_other_input(self):
         self.refused("herald's args input runs in place of its command input: give one of them", args="poll", command="poll")
-        said = "herald's args input takes no tag, queue, apply or private input: give each as an argument"
+        said = "herald's args input takes no tag, queue, apply, private or online input: give each as an argument"
         self.refused(said, args="poll", tag="v1.2.3")
         self.refused(said, args="merge-queue", queue="app-main")
         self.refused(said, args="merge-queue", apply="true")
         self.refused(said, args="poll", private="true")
+        self.refused(said, args="doctor", online="true")
 
     def test_args_of_blank_lines_alone_is_refused(self):
         self.refused("herald's args input names no argument", args=" \n\n")
