@@ -3,7 +3,7 @@
 
 use std::num::NonZeroUsize;
 
-use herald_core::{Glob, ProjectName, REPOSITORY_FIELDS, Sandbox, Selection, path_of_names};
+use herald_core::{Glob, IMAGE, ProjectName, REPOSITORY_FIELDS, Sandbox, Selection, path_of_names};
 use jiff::SignedDuration;
 
 use super::{OVERRIDDEN, SourceOptions, globs, tie};
@@ -129,12 +129,12 @@ impl SourceOptions {
             }
         }
         if let Some(project) = &self.project {
-            Self::project_check(project).map_err(|reason| format!("project {reason}"))?;
+            Self::project_check(project, false).map_err(|reason| format!("project {reason}"))?;
         }
         for (glob, chosen) in &self.repositories {
             Glob::new(glob).map_err(|error| format!("repositories: {error}"))?;
             if let Some(project) = &chosen.project {
-                Self::project_check(project)
+                Self::project_check(project, false)
                     .map_err(|reason| format!("repositories.\"{glob}\".project {reason}"))?;
             }
         }
@@ -160,16 +160,29 @@ impl SourceOptions {
     }
 
     /// Whether the `project` template compiles and reads a repository's
-    /// attributes alone.
-    pub(crate) fn project_check(project: &str) -> Result<(), String> {
+    /// attributes alone, or beside them the name of the image linked to
+    /// it where `image` says the template names a ghcr source's images.
+    pub(crate) fn project_check(project: &str, image: bool) -> Result<(), String> {
         let named =
             ProjectName::compile(project, Sandbox::DEFAULT).map_err(|error| error.reason)?;
-        let unknown = named.unknown();
+        let (unknown, carried, beside) = if image {
+            (
+                named.unknown_beside_image(),
+                "neither an image nor its repository carries",
+                format!("{IMAGE}, or "),
+            )
+        } else {
+            (
+                named.unknown(),
+                "a repository does not carry",
+                String::new(),
+            )
+        };
         if unknown.is_empty() {
             Ok(())
         } else {
             Err(format!(
-                "reads {}, which a repository does not carry; use repository.{}",
+                "reads {}, which {carried}; use {beside}repository.{}",
                 unknown.join(", "),
                 REPOSITORY_FIELDS.join(", repository.")
             ))

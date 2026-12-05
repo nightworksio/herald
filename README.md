@@ -728,9 +728,11 @@ tags never announced. A listing reads at most `most_packages` images
 one a repository's `package` signal gives, so a route announces it once.
 
 An image linked to a repository announces as that repository's project:
-`project`, a template over its `repository.*`, or the repository's name. It
-may share the project with the repository's own source; any other source
-announcing as it withholds the image's events. An image linked to none
+`project`, a template over its `repository.*` and the image's name as
+`image`, or the repository's name. It may share the project with the
+repository's own source; any other source announcing as it withholds the
+image's events, so two images of one repository each take a project of
+their own with `project = "{{ repository.name }}-{{ image }}"`. An image linked to none
 announces as its own name. An image is seen as the stricter of its own
 visibility and its repository's; `package_visibility = "package"` lets the
 image's own decide.

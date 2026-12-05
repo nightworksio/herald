@@ -210,7 +210,7 @@ pub use readied::{
     readied_event, readied_identity, told_of,
 };
 pub use render::{
-    ACTOR_FIELDS, ActorName, Context, Form, ProjectName, REPOSITORY_FIELDS, TemplateError,
+    ACTOR_FIELDS, ActorName, Context, Form, IMAGE, ProjectName, REPOSITORY_FIELDS, TemplateError,
     Templates, view_json, waited,
 };
 pub use report::{

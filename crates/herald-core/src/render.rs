@@ -237,8 +237,9 @@ impl Line {
     }
 
     /// Each name the template reads that is neither one of `fields` of
-    /// `value` nor a function every template has, in order.
-    fn unknown(&self, value: &str, fields: &[&str]) -> Vec<String> {
+    /// `value`, one of the values `plain`, nor a function every template
+    /// has, in order.
+    fn unknown(&self, value: &str, fields: &[&str], plain: &[&str]) -> Vec<String> {
         let mut unknown: Vec<String> = self
             .environment
             .get_template(self.name)
@@ -250,6 +251,8 @@ impl Line {
                 let top = parts.next().unwrap_or_default();
                 if top == value {
                     parts.next().is_some_and(|field| !fields.contains(&field))
+                } else if plain.contains(&name.as_str()) {
+                    false
                 } else {
                     !self.environment.globals().any(|(global, _)| global == top)
                 }
@@ -306,6 +309,10 @@ const PROJECT: &str = "project";
 /// What a `project` template reads a repository's attributes under.
 const REPOSITORY: &str = "repository";
 
+/// What a ghcr source's `project` template reads its image's name under
+/// (ADR-0040).
+pub const IMAGE: &str = "image";
+
 /// The attributes of a repository a `project` template reads.
 pub const REPOSITORY_FIELDS: [&str; 7] = [
     "id",
@@ -331,7 +338,14 @@ impl ProjectName {
     /// attributes nor a function every template has, in order.
     #[must_use]
     pub fn unknown(&self) -> Vec<String> {
-        self.0.unknown(REPOSITORY, &REPOSITORY_FIELDS)
+        self.0.unknown(REPOSITORY, &REPOSITORY_FIELDS, &[])
+    }
+
+    /// Each name the template reads that is neither one of a repository's
+    /// attributes, [`IMAGE`], nor a function every template has, in order.
+    #[must_use]
+    pub fn unknown_beside_image(&self) -> Vec<String> {
+        self.0.unknown(REPOSITORY, &REPOSITORY_FIELDS, &[IMAGE])
     }
 
     /// The project `repository` is announced as, on one line.
@@ -342,19 +356,35 @@ impl ProjectName {
     /// passes its output cap, or prints nothing.
     pub fn render(&self, repository: &Listed) -> Result<String, TemplateError> {
         self.0.render(
-            context! {
-                repository => context! {
-                    id => repository.id.as_str(),
-                    name => repository.name.as_str(),
-                    path => repository.path.as_str(),
-                    owner => repository.owner(),
-                    topics => repository.topics.clone(),
-                    properties => repository.properties.clone(),
-                    visibility => repository.visibility.name(),
-                },
-            },
+            context! { repository => repository_value(repository) },
             &repository.path,
         )
+    }
+
+    /// The project the image `image`, linked to `repository`, is announced
+    /// as, on one line.
+    ///
+    /// # Errors
+    ///
+    /// As [`ProjectName::render`].
+    pub fn render_image(&self, repository: &Listed, image: &str) -> Result<String, TemplateError> {
+        self.0.render(
+            context! { repository => repository_value(repository), image => image },
+            image,
+        )
+    }
+}
+
+/// `repository` as a `project` template reads it.
+fn repository_value(repository: &Listed) -> Value {
+    context! {
+        id => repository.id.as_str(),
+        name => repository.name.as_str(),
+        path => repository.path.as_str(),
+        owner => repository.owner(),
+        topics => repository.topics.clone(),
+        properties => repository.properties.clone(),
+        visibility => repository.visibility.name(),
     }
 }
 
@@ -407,7 +437,7 @@ impl ActorName {
     /// of the event nor a function every template has, in order.
     #[must_use]
     pub fn unknown(&self) -> Vec<String> {
-        self.line.unknown(EVENT, &ACTOR_FIELDS)
+        self.line.unknown(EVENT, &ACTOR_FIELDS, &[])
     }
 
     /// The name of the actor `project` announces as, on one line.

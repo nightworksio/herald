@@ -549,6 +549,34 @@ fn a_project_template_names_what_it_reads_that_a_repository_does_not_carry() {
 }
 
 #[test]
+fn an_image_s_project_template_reads_the_image_s_name_beside_its_repository() {
+    let named = ProjectName::compile(
+        "{{ repository.name }}-{{ image | lower }}",
+        Sandbox::DEFAULT,
+    )
+    .unwrap();
+    assert_eq!(named.unknown_beside_image(), Vec::<String>::new());
+    assert_eq!(named.unknown(), [IMAGE]);
+    assert_eq!(
+        named.render_image(&member(), "Adapter"),
+        Ok("cli-adapter".to_owned())
+    );
+    assert_eq!(
+        ProjectName::compile("{{ image.name }} {{ images }}", Sandbox::DEFAULT)
+            .unwrap()
+            .unknown_beside_image(),
+        ["image.name", "images"]
+    );
+    assert_eq!(
+        ProjectName::compile("{% if false %}x{% endif %}", Sandbox::DEFAULT)
+            .unwrap()
+            .render_image(&member(), "adapter")
+            .map_err(|error| error.reason),
+        Err("it names no project for adapter".to_owned())
+    );
+}
+
+#[test]
 fn a_project_name_whose_template_is_gone_names_none_and_reads_nothing() {
     let gone = ProjectName(Line {
         environment: Environment::new(),
