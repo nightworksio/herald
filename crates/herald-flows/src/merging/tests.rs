@@ -255,6 +255,8 @@ fn herald_s_own_queue_vouches_by_the_forge_s_signature_where_updated_is_signed_a
         Some(crate::prepare::Signing {
             app: None,
             installation: Some(9),
+            api: "https://api.github.com".to_owned(),
+            repository: "o/r".to_owned(),
         })
     );
     for unsigned in [

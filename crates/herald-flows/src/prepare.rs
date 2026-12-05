@@ -247,6 +247,10 @@ pub(crate) struct Signing {
     pub(crate) app: Option<String>,
     /// The installation of that App, where the config names it.
     pub(crate) installation: Option<u64>,
+    /// The base URL of the forge's API.
+    pub(crate) api: String,
+    /// The repository's full path.
+    pub(crate) repository: String,
 }
 
 /// A source ready to poll.
@@ -834,6 +838,8 @@ pub(crate) fn signing(
             .as_ref()
             .and_then(|write| write.installation)
             .map(std::num::NonZeroU64::get),
+        api: queue.forge.api.clone(),
+        repository: queue.forge.repository.clone(),
     })
 }
 

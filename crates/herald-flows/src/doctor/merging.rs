@@ -19,7 +19,10 @@ use crate::prepare::{MergeReading, PreparedSource, Signing};
 /// queue or merge train there that herald can hand a pull request to, by
 /// which method, whether it lets a pull request merge there only through
 /// it, and whether the repository allows the queue's method.
-pub(super) async fn forge_said(sources: &[(&PreparedSource, &dyn DynHttp)]) -> Findings {
+pub(super) async fn forge_said(
+    sources: &[(&PreparedSource, &dyn DynHttp)],
+    running: Option<&Workflow>,
+) -> Findings {
     let mut findings = Findings::default();
     let readings = sources
         .iter()
@@ -52,7 +55,9 @@ pub(super) async fn forge_said(sources: &[(&PreparedSource, &dyn DynHttp)]) -> F
         }
         if let Some(signing) = &reading.signing {
             let writers = reading.reader.writers(http, &reading.branch).await;
-            findings.notes.push(others(name, signing, &writers));
+            findings
+                .notes
+                .push(others(name, (signing, running), &writers));
         }
         if reading.queueless {
             continue;
@@ -69,10 +74,60 @@ pub(super) async fn forge_said(sources: &[(&PreparedSource, &dyn DynHttp)]) -> F
     findings
 }
 
+/// The workflow file a run is from, as GitHub Actions names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Workflow {
+    /// The base URL of its forge's API.
+    api: String,
+    /// Its repository's full path.
+    repository: String,
+    /// Its path in that repository.
+    path: String,
+}
+
+impl Workflow {
+    /// The workflow `named` names, as `GITHUB_WORKFLOW_REF` holds it,
+    /// `owner/repo/<path>@<ref>`, in a repository of the forge whose API
+    /// is at `api`, as `GITHUB_API_URL` names it; none where it names no
+    /// path.
+    #[must_use]
+    pub fn running(api: &str, named: &str) -> Option<Self> {
+        let (named, _) = named.split_once(REF)?;
+        let mut parts = named.splitn(3, '/');
+        let (owner, repository, path) = (parts.next()?, parts.next()?, parts.next()?);
+        [owner, repository, path]
+            .iter()
+            .all(|part| !part.is_empty())
+            .then(|| Self {
+                api: api.trim_end_matches('/').to_owned(),
+                repository: format!("{owner}/{repository}"),
+                path: path.to_owned(),
+            })
+    }
+
+    /// Whether it is the workflow file at `path` in the repository
+    /// `signing` names.
+    fn is(&self, signing: &Signing, path: &str) -> bool {
+        self.path == path
+            && self.repository.eq_ignore_ascii_case(&signing.repository)
+            && self
+                .api
+                .eq_ignore_ascii_case(signing.api.trim_end_matches('/'))
+    }
+}
+
+/// What separates a workflow's path from its ref in `GITHUB_WORKFLOW_REF`.
+const REF: &str = "@refs/";
+
 /// What doctor says of who besides herald may write the repository of the
 /// merge queue `name`, whose updates a gesture vouches for by the forge's
-/// signature, `signing` naming herald's own write credential.
-pub(super) fn others(name: &str, signing: &Signing, writers: &Writers) -> String {
+/// signature, `signing` naming herald's own write credential and `running`
+/// the workflow file doctor runs from, which it counts as herald's own.
+pub(super) fn others(
+    name: &str,
+    (signing, running): (&Signing, Option<&Workflow>),
+    writers: &Writers,
+) -> String {
     let own = |app: &WritingApp| {
         signing.installation == Some(app.installation)
             || signing.app.as_deref().is_some_and(|issuer| {
@@ -82,6 +137,7 @@ pub(super) fn others(name: &str, signing: &Signing, writers: &Writers) -> String
     let mut named: Vec<String> = writers
         .workflows
         .iter()
+        .filter(|path| !running.is_some_and(|running| running.is(signing, path)))
         .map(|path| format!("the workflow {path}"))
         .collect();
     named.extend(writers.apps.iter().filter(|app| !own(app)).map(|app| {

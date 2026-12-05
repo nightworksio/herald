@@ -262,8 +262,10 @@ read credential lets GitHub say: each workflow on the queue's branch whose
 jobs' token may write the repository's contents, by the job's
 `permissions`, else the workflow's, else the repository's default workflow
 permissions, and each App installed on the owner with Contents write but
-herald's own; what GitHub would not say, such as an organization's Apps to
-one who does not own it, it names as unread. Its read credential reads the
+herald's own. The workflow doctor runs from, which `GITHUB_WORKFLOW_REF`
+and `GITHUB_API_URL` name in GitHub Actions, counts as herald's own. What
+GitHub would not say, such as an organization's Apps to one who does not
+own it, it names as unread. Its read credential reads the
 workflow files with Contents: read, and the default workflow permissions and
 an organization's Apps with Administration: read on the repository and on the
 organization.
