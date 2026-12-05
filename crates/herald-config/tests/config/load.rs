@@ -403,12 +403,12 @@ fn a_route_s_versions_take_a_glob_or_a_regex_less_what_not_names_and_are_checked
     let chosen = taken(r#"{ regex = '\d+\.\d+\.\d+', not = "*-*" }"#);
     assert_eq!(
         chosen.taken,
-        Some(VersionPattern::regex(r"\d+\.\d+\.\d+").unwrap())
+        [VersionPattern::regex(r"\d+\.\d+\.\d+").unwrap()]
     );
-    assert_eq!(chosen.not, Some(VersionPattern::Glob(Pattern::new("*-*"))));
+    assert_eq!(chosen.not, [VersionPattern::Glob(Pattern::new("*-*"))]);
     assert!(chosen.takes("2.8.4") && !chosen.takes("2.8.4-alpine") && !chosen.takes("v2.8.4"));
     let left_out = taken(r#"{ not = { regex = "latest|.*-alpine" } }"#);
-    assert_eq!(left_out.taken, None);
+    assert_eq!(left_out.taken, []);
     assert!(left_out.takes("2.8") && !left_out.takes("latest"));
     assert_eq!(taken(r#"{ glob = "v*" }"#), Versions::glob("v*"));
     for (written, said) in [

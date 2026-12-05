@@ -13,6 +13,7 @@ mod approve_token;
 mod audit;
 mod bounds;
 mod bump;
+mod chosen;
 mod chunk;
 mod claim_pattern;
 mod credentials;
@@ -97,6 +98,7 @@ pub use bounds::{
     WriteAttempts,
 };
 pub use bump::{Bump, BumpPattern, Bumper, NotABumpPattern, bumped, read_bump};
+pub use chosen::{Chosen, Matches};
 pub use chunk::{Room, chunk, size};
 pub use claim_pattern::ClaimPattern;
 pub use credentials::{base64_of, basic, bot_or_webhook};

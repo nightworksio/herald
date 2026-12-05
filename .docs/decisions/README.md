@@ -67,7 +67,7 @@ no separate requirements document, and there are no requirement IDs.
 | [0047](0047-a-peer-is-pinned-by-the-keys-its-operator-confirms.md) | A peer is pinned by the keys its operator confirms | Accepted; extended by [0049](0049-a-herald-source-pulls-a-peer-s-feed-through-the-keys-that-stand-for-it.md) |
 | [0048](0048-a-release-the-forge-deletes-is-withdrawn-from-each-route-that-asks.md) | A release the forge deletes is withdrawn from each route that asks | Accepted; extended by [0049](0049-a-herald-source-pulls-a-peer-s-feed-through-the-keys-that-stand-for-it.md) |
 | [0049](0049-a-herald-source-pulls-a-peer-s-feed-through-the-keys-that-stand-for-it.md) | A herald source pulls a peer's feed through the keys that stand for it | Accepted; extended by [0054](0054-a-peer-pushes-into-a-herald-source-it-is-granted.md) |
-| [0050](0050-a-forge-source-announces-its-ci-runs-and-a-route-matches-by-attributes.md) | A forge source announces its CI runs, and a route matches by attributes | Accepted |
+| [0050](0050-a-forge-source-announces-its-ci-runs-and-a-route-matches-by-attributes.md) | A forge source announces its CI runs, and a route matches by attributes | Accepted; decision 3's `workflows` leaving out what its `not` names amended in place on 2026-12-05 |
 | [0051](0051-a-forge-source-announces-its-security-alerts-to-private-places.md) | A forge source announces its security alerts to private places | Accepted |
 | [0052](0052-a-forge-source-announces-its-pull-requests.md) | A forge source announces its pull requests | Accepted |
 | [0053](0053-a-forge-source-announces-its-issues.md) | A forge source announces its issues | Accepted |

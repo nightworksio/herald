@@ -1,6 +1,6 @@
 //! The keys that choose a forge source's runs.
 
-use herald_core::{Glob, Signal};
+use herald_core::{Chosen, Glob, Signal};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -149,10 +149,72 @@ pub struct Runs {
     #[serde(default)]
     pub triggers: Vec<String>,
     /// The workflows, pipelines, check suites' apps or status contexts
-    /// whose runs are announced, as globs as `include` writes them; every
-    /// one where empty.
+    /// whose runs are announced, as globs as `include` writes them: a list
+    /// of those taken, every one where empty, or a table of `glob`, those
+    /// taken, every one where absent, and `not`, those left out whatever
+    /// `glob` takes.
     #[serde(default)]
-    pub workflows: Vec<String>,
+    pub workflows: Workflows,
+}
+
+/// The workflows whose runs a source announces: a list of globs, or a
+/// table of the globs taken and those left out.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Workflows {
+    /// The globs of the workflows taken, such as `["ci", "release*"]`;
+    /// every one where empty.
+    Globs(Vec<String>),
+    /// The globs taken, and those left out.
+    Chosen(ChosenWorkflows),
+}
+
+impl Default for Workflows {
+    fn default() -> Self {
+        Self::Globs(Vec::new())
+    }
+}
+
+/// The workflows taken by glob, less those `not` names.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChosenWorkflows {
+    /// The globs of the workflows taken; every one where absent.
+    #[serde(default)]
+    pub glob: Vec<String>,
+    /// The globs of the workflows left out, whatever `glob` takes, such as
+    /// `["codeql", "stale"]`.
+    #[serde(default)]
+    pub not: Vec<String>,
+}
+
+impl Workflows {
+    /// The workflows it takes, or why a glob of it is not one, naming the
+    /// key beneath `runs`.
+    fn chosen(&self) -> Result<Chosen<Glob>, String> {
+        let read = |key: &str, written: &[String]| {
+            globs(written).map_err(|error| format!("runs.{key}: {error}"))
+        };
+        let (taken, not) = match self {
+            Self::Globs(taken) => {
+                return Ok(Chosen {
+                    taken: read("workflows", taken)?,
+                    not: Vec::new(),
+                });
+            }
+            Self::Chosen(chosen) => (&chosen.glob, &chosen.not),
+        };
+        let chosen = Chosen {
+            taken: read("workflows.glob", taken)?,
+            not: read("workflows.not", not)?,
+        };
+        if chosen.is_everything() {
+            return Err(
+                "runs.workflows names none, so it would take every run; give glob or not, or write it as a list".to_owned(),
+            );
+        }
+        Ok(chosen)
+    }
 }
 
 /// The actions announced where `runs.actions` is absent.
@@ -168,7 +230,7 @@ pub(crate) struct RunChoice {
     pub(crate) conclusions: Vec<Conclusion>,
     pub(crate) branches: Vec<Glob>,
     pub(crate) triggers: Vec<String>,
-    pub(crate) workflows: Vec<Glob>,
+    pub(crate) workflows: Chosen<Glob>,
 }
 
 impl Default for RunChoice {
@@ -179,7 +241,7 @@ impl Default for RunChoice {
             conclusions: Vec::new(),
             branches: Vec::new(),
             triggers: Vec::new(),
-            workflows: Vec::new(),
+            workflows: Chosen::default(),
         }
     }
 }
@@ -205,7 +267,7 @@ impl RunChoice {
             && (self.conclusions.is_empty()
                 || conclusion.is_some_and(|conclusion| self.conclusions.contains(&conclusion)))
             && globbed(&self.branches, branch)
-            && globbed(&self.workflows, Some(workflow))
+            && self.workflows.takes(workflow)
             && (self.triggers.is_empty()
                 || trigger.is_some_and(|trigger| {
                     self.triggers
@@ -257,7 +319,7 @@ impl SourceOptions {
             conclusions: runs.conclusions.clone(),
             branches: globs(&runs.branches).unwrap_or_default(),
             triggers: runs.triggers.clone(),
-            workflows: globs(&runs.workflows).unwrap_or_default(),
+            workflows: runs.workflows.chosen().unwrap_or_default(),
         }
     }
 
@@ -301,9 +363,8 @@ impl SourceOptions {
                 "runs.conclusions chooses how finished runs ended, and runs.actions announces none finishing; add \"completed\" to runs.actions, or remove runs.conclusions".to_owned(),
             );
         }
-        for (key, written) in [("branches", &runs.branches), ("workflows", &runs.workflows)] {
-            globs(written).map_err(|error| format!("runs.{key}: {error}"))?;
-        }
+        globs(&runs.branches).map_err(|error| format!("runs.branches: {error}"))?;
+        runs.workflows.chosen()?;
         if let Some(branch) = runs.branches.iter().find(|branch| {
             branch
                 .split('/')
