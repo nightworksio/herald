@@ -315,6 +315,10 @@ fn every_store_error_reads_as_a_sentence() {
         StoreError::Unsupported { what: "cursors" }.to_string(),
         "this store keeps no cursors; choose a store that does"
     );
+    assert_eq!(
+        StoreError::refused("off its branch").to_string(),
+        "the store takes no write from this run: off its branch"
+    );
 }
 
 #[test]

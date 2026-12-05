@@ -119,6 +119,25 @@ all still has the destination, and the destination holds the posts.
    of subscriptions, pins, notes, latest and keys. The config refuses, and
    doctor names, a feature that needs a kind the store does not keep.
 
+   The Actions cache keeps what a run saves for runs on its ref, and every
+   run restores what a run on the default branch saved; a run on one tag
+   never restores what a run on another saved
+   ([GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)).
+   A generation a release's run saved on its tag would be lost to every
+   later run, and the default branch's polls would announce that release
+   again. So `actions-cache` saves a generation only from a run on the
+   repository's default branch (`saves = "default-branch"`, where absent):
+   herald's Action hands on the default branch, which the event's
+   repository names or, for a scheduled run, the API answers, and a run on
+   a tag, a pull request or another branch reads the records and refuses
+   every write, saying the ref it is on and to announce from the default
+   branch. A release's workflow announces it by dispatching herald's
+   workflow on the default branch (`gh workflow run <workflow> --ref
+   <default branch>`), a `workflow_dispatch` run GitHub starts even where
+   the run's own token dispatches it. `saves = "each-ref"` lets a run on
+   any ref save, for a job that reads back only what runs on its own ref
+   saved, as CI's dogfood job does.
+
 7. **The `markers` store reads the destination's own posts.**
    - **Where the key goes.** Each announcement carries its key in the most
      invisible place the platform keeps (ADR-0004).

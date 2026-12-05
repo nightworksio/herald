@@ -88,6 +88,23 @@ fn a_release_is_announced_once_through_the_actions_cache() {
     setup
         .vars
         .insert("ACTIONS_RUNTIME_TOKEN".to_owned(), "runtime".to_owned());
+    for (name, value) in [
+        ("GITHUB_REF", "refs/tags/v1.0.0"),
+        ("HERALD_DEFAULT_BRANCH", "main"),
+    ] {
+        setup.vars.insert(name.to_owned(), value.to_owned());
+    }
+    let tagged = herald(&setup, &world, &ANNOUNCE);
+    let said = format!("{}{}", tagged.out, tagged.err);
+    assert_ne!(tagged.code, DONE, "{said}");
+    assert!(
+        said.contains("the store takes no write from this run: this run is on refs/tags/v1.0.0"),
+        "{said}"
+    );
+    assert!(world.state.lock().unwrap().cache.is_empty());
+    setup
+        .vars
+        .insert("GITHUB_REF".to_owned(), "refs/heads/main".to_owned());
     let first = herald(&setup, &world, &ANNOUNCE);
     assert_eq!(
         (first.code, first.out.as_str(), first.err.as_str()),

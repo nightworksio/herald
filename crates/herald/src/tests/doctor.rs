@@ -22,7 +22,7 @@ fn doctored(setup: &Setup, args: &[&str]) -> (u8, String) {
 const READS: &str = "herald.toml reads, its names resolve and its templates render.\n";
 
 /// What `doctor` says of the Actions cache.
-const REFS: &str = "The Actions cache keeps records apart for each ref a run is on, and drops what no run reads for a week: a release run on its tag does not see what a run on the default branch wrote. Run housekeeping and polling on one ref, or choose a store that keeps records across refs.\n";
+const REFS: &str = "The Actions cache keeps what a run saves for runs on its ref, every run restoring what a run on the default branch saved, and drops what no run reads for a week: herald saves its records only from a run on the default branch, and a run on a tag, a pull request or another branch reads them and writes none. Announce a release from the default branch: the release's workflow dispatches herald's there.\n";
 
 /// What `doctor` says of the git-branch store.
 const LISTED: &str = "Each kind of record is one directory on the branch, listed in one answer of GitHub's Git Trees API, which GitHub cuts short past its own limit: a directory that outgrows it can no longer be listed. Keep few records with the store's retention, or choose a database for many.\n";

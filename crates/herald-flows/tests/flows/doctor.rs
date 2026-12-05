@@ -89,7 +89,9 @@ fn the_actions_cache_and_repository_variables_note_what_they_cannot_hold() {
     const ALL: [&str; 4] = ["git-branch", "markers", "actions-cache", "repo-variables"];
     let cache = doctored(&on("actions-cache", ""), &layer(&ALL));
     assert_eq!(cache.gaps, []);
-    assert!(cache.notes[1].starts_with("The Actions cache keeps records apart for each ref"));
+    assert!(
+        cache.notes[1].starts_with("The Actions cache keeps what a run saves for runs on its ref")
+    );
     let mut variables = on("git-branch", "");
     variables.store = load(
         "herald.toml",

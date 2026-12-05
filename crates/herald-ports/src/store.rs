@@ -66,6 +66,11 @@ pub enum StoreError {
         /// What it does not keep.
         what: &'static str,
     },
+    /// The store reads this run's records and takes none of its writes.
+    Refused {
+        /// Why.
+        reason: String,
+    },
 }
 
 impl fmt::Display for StoreError {
@@ -77,6 +82,9 @@ impl fmt::Display for StoreError {
             }
             Self::Unsupported { what } => {
                 write!(f, "this store keeps no {what}; choose a store that does")
+            }
+            Self::Refused { reason } => {
+                write!(f, "the store takes no write from this run: {reason}")
             }
         }
     }
@@ -96,6 +104,14 @@ impl StoreError {
     #[must_use]
     pub fn answered(who: &str, status: u16) -> Self {
         Self::unavailable(format_args!("{who} answered {status}"))
+    }
+
+    /// The store takes none of this run's writes, for `reason`.
+    #[must_use]
+    pub fn refused(reason: impl fmt::Display) -> Self {
+        Self::Refused {
+            reason: reason.to_string(),
+        }
     }
 
     /// A record could not be read back, for `reason`.

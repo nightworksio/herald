@@ -144,12 +144,15 @@ runs:
 
     # The cache service's address and the run's token reach only JavaScript
     # actions, so this step hands them on, masked, to the actions-cache store
-    # alone.
+    # alone, with the repository's default branch, the one ref whose saves
+    # every run restores: the event's repository names it, and a scheduled
+    # run's event names none, so the API is asked there.
     - name: Hand on the Actions cache's address and token
       id: runtime
       if: steps.store.outputs.kind == 'actions-cache'
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       with:
+        github-token: ${{ inputs.token }}
         script: |
           const token = process.env.ACTIONS_RUNTIME_TOKEN ?? "";
           if (token) {
@@ -157,12 +160,16 @@ runs:
           }
           core.setOutput("token", token);
           core.setOutput("results", process.env.ACTIONS_RESULTS_URL ?? "");
+          const branch = context.payload.repository?.default_branch
+            ?? (await github.rest.repos.get(context.repo)).data.default_branch;
+          core.setOutput("default-branch", branch);
 
     - name: Run herald
       shell: bash
       env:
         ACTIONS_RESULTS_URL: ${{ steps.runtime.outputs.results }}
         ACTIONS_RUNTIME_TOKEN: ${{ steps.runtime.outputs.token }}
+        HERALD_DEFAULT_BRANCH: ${{ steps.runtime.outputs.default-branch }}
         HERALD: ${{ steps.download.outputs.binary || steps.build.outputs.binary }}
         GITHUB_TOKEN: ${{ inputs.token }}
         COMMAND: ${{ inputs.command }}

@@ -6,15 +6,17 @@
 //! that exists, so of two runs writing the same generation one is refused:
 //! that refusal is the compare-and-set. The newest generation is the newest
 //! entry the key's prefix finds. The cache is scoped to the ref a run is on,
-//! and drops what no run reads for a week.
+//! every run restoring what a run on the default branch saved, and drops
+//! what no run reads for a week, so by default a run on the default branch
+//! alone saves a generation.
 
 mod kind;
 
-pub use kind::{ActionsCacheKind, RESULTS, RUNTIME_TOKEN};
+pub use kind::{ActionsCacheKind, DEFAULT_BRANCH, REF, RESULTS, RUNTIME_TOKEN};
 
 mod cache;
 mod options;
 mod service;
 
 pub use cache::{ActionsCache, ActionsCacheStore, Blobs, CacheRecords};
-pub use options::StoreOptions;
+pub use options::{Saves, StoreOptions};
