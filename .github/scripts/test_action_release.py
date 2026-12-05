@@ -94,15 +94,15 @@ class Release(unittest.TestCase):
         self.assertIn(f"::error::{said}", chose.stdout)
         self.assertEqual(self.output.read_text(), "")
 
-    def asked_paths(self) -> list:
-        return self.asked.read_text().splitlines()
+    def asked_for(self, *paths: str):
+        self.assertEqual(self.asked.read_text().splitlines(), list(paths))
 
 
 class Version(Release):
     def test_a_version_names_itself_and_reads_nothing(self):
         self.assertEqual(self.runs("v0.1.0"), "v0.1.0")
         self.assertEqual(self.runs(ref="v0.2.0-rc.1"), "v0.2.0-rc.1")
-        self.assertEqual(self.asked_paths(), [])
+        self.asked_for()
 
     def test_the_input_wins_over_the_ref(self):
         self.assertEqual(self.runs("v0.1.0", ref="v0.1.9"), "v0.1.0")
@@ -132,7 +132,7 @@ class Latest(Release):
     def test_latest_is_the_release_github_marks_latest(self):
         self.answer({f"repos/{REPOSITORY}/releases/latest": release("v0.1.9")})
         self.assertEqual(self.runs("latest"), "v0.1.9")
-        self.assertEqual(self.asked_paths(), [f"repos/{REPOSITORY}/releases/latest"])
+        self.asked_for(f"repos/{REPOSITORY}/releases/latest")
 
     def test_no_latest_release_fails(self):
         chose = self.chosen("latest")
@@ -187,7 +187,7 @@ class Commit(Release):
 
     def test_the_release_input_wins_over_the_commit(self):
         self.assertEqual(self.runs("v0.1.9", ref=PINNED), "v0.1.9")
-        self.assertEqual(self.asked_paths(), [])
+        self.asked_for()
 
     def test_a_failed_read_fails_rather_than_building(self):
         self.answer({f"repos/{REPOSITORY}/tags?per_page=100": [tag("v0.1.10", PINNED)]})
@@ -206,7 +206,7 @@ class Build(Release):
         self.assertEqual(self.runs(ref="latest"), "")
         self.assertEqual(self.runs(ref="a" * 7), "")
         self.assertEqual(self.runs(), "")
-        self.assertEqual(self.asked_paths(), [])
+        self.asked_for()
 
 
 if __name__ == "__main__":
