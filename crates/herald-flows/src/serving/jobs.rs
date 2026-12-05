@@ -721,6 +721,44 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_job_s_merge_steps_are_taken_out_for_the_host_s_own_alarm_and_the_rest_left() {
+        let scheme = herald_dest_fediverse::ACTOR_SCHEME;
+        let verified = Verified::default();
+        let step = || Job::Step {
+            source: SourceName::new("app"),
+            scheme,
+            verified: verified.clone(),
+        };
+        let poll = || Job::Poll {
+            source: SourceName::new("app"),
+            scheme,
+            verified: verified.clone(),
+            relist: false,
+        };
+        assert_eq!(step().unwoken(), (None, true));
+        assert_eq!(poll().unwoken(), (Some(poll()), false));
+        assert_eq!(
+            Job::Each(vec![poll(), step()]).unwoken(),
+            (Some(Job::Each(vec![poll()])), true)
+        );
+        assert_eq!(Job::Each(vec![step()]).unwoken(), (None, true));
+        let fanned = |jobs| Job::Fanned {
+            jobs,
+            scheme,
+            verified: verified.clone(),
+        };
+        assert_eq!(
+            fanned(vec![step(), poll()]).unwoken(),
+            (Some(fanned(vec![poll()])), true)
+        );
+        assert_eq!(fanned(vec![step()]).unwoken(), (None, true));
+        assert_eq!(
+            fanned(vec![poll()]).unwoken(),
+            (Some(fanned(vec![poll()])), false)
+        );
+    }
+
+    #[test]
     fn a_member_is_bounded_as_public_only_where_its_delivery_and_its_record_agree() {
         let member = |visibility| Member {
             id: "1".to_owned(),

@@ -910,5 +910,6 @@ fn a_failed_read_of_the_forge_s_queue_leaves_the_entries_judged() {
     assert!(due.cancels.is_err());
 }
 
+mod flying;
 mod forge;
 mod stores;

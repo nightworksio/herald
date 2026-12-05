@@ -889,6 +889,7 @@ fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() 
         },
         gesture: key.clone(),
         at: Timestamp::UNIX_EPOCH,
+        until: Timestamp::UNIX_EPOCH,
     };
     assert_eq!(pollster::block_on(kept.flight(&flight.key)), Ok(None));
     assert_eq!(

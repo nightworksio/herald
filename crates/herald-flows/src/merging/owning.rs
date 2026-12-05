@@ -21,7 +21,7 @@ use herald_ports::{
 use herald_wire::github_app::{merging, rerunning, updating};
 use jiff::{SignedDuration, Timestamp};
 
-use super::flying::claimed;
+use super::flying::{claimed, leased};
 use super::handing::{Ready, Unfit, ready, ungestured};
 use super::left::told;
 use super::taking::{after, holding, holds};
@@ -596,11 +596,12 @@ async fn unstood(
 
 /// The pull request `entered`, judged due for a step of `kind` in the queue
 /// `named`, `queue`, with its record `kept`: read again through `read` and
-/// checked, the step recorded in `store` first, its write App's token
-/// minted only then for that step alone, the call made naming the head the
-/// forge must find where the forge takes one and otherwise right after its
-/// head is read again, and what came of it recorded, with the head an
-/// update moved it to read after the pauses `timer` makes.
+/// checked, the step recorded in `store` first, the branch leased for it
+/// until it settles, its write App's token minted only then for that step
+/// alone, the call made naming the head the forge must find where the
+/// forge takes one and otherwise right after its head is read again, and
+/// what came of it recorded, with the head an update moved it to read after
+/// the pauses `timer` makes.
 async fn step<S: Store, C: Clock, G: Signer, H: Http, A: Actions>(
     (ports, store, ready, timer): (&Ports<'_, S, C, G>, &A, &Ready<H>, &dyn DynTimer),
     read: (&dyn MergeReader, &dyn DynHttp),
@@ -642,46 +643,87 @@ async fn step<S: Store, C: Clock, G: Signer, H: Http, A: Actions>(
             )));
         }
     };
-    if let Err(why) = claimed(store, queue, &record.key, now).await {
-        let unsent = (Stepped::Unsent, None, Some(why.to_owned()));
-        return settled(store, (record, at), (kind, unsent, now)).await;
-    }
-    let narrowing = match kind {
-        StepKind::Update => updating as fn(&str) -> _,
-        StepKind::Merge => merging as fn(&str) -> _,
-        StepKind::Rerun => rerunning as fn(&str) -> _,
-    };
-    let narrowed = (queue.forge.repository.as_str(), narrowing);
-    let minted = minted_with((&ready.writing, &ready.written), ports, narrowed).await;
-    let writer = minted.and_then(|credential| {
-        let with = WriteWith {
-            merging: &queue.forge,
-            credential,
-        };
-        ready.source.merge_writer(with).ok_or(UNWRITABLE.to_owned())
-    });
-    let writer = match writer {
-        Ok(writer) => writer,
+    let lease = match claimed(store, queue, &record.key, now).await {
+        Ok(lease) => lease,
         Err(why) => {
-            let unsent = (Stepped::Unsent, None, Some(why));
+            let unsent = (Stepped::Unsent, None, Some(why.to_owned()));
             return settled(store, (record, at), (kind, unsent, now)).await;
         }
     };
-    let (outcome, back) = called(
-        ports,
-        (read, &*writer, &ready.written),
+    let calling = Calling {
+        read,
         queue,
-        (&fresh, &due),
-    )
-    .await;
-    let made = match (outcome, &due) {
-        (Stepped::Took, Due::Update) => {
-            let stepped = ((&fresh, branched.head.as_str()), back);
-            made(read, (timer, ports), queue, stepped).await
-        }
-        _ => None,
+        fresh: (&fresh, branched.head.as_str(), &due),
+        record: (record, at),
+        kind,
+        now,
     };
-    settled(store, (record, at), (kind, (outcome, made, None), now)).await
+    leased(
+        store,
+        (timer, ports.clock),
+        lease,
+        calling.call((ports, store, ready, timer)),
+    )
+    .await
+}
+
+/// A step whose gesture's record says it is being called, on the branch it
+/// leased.
+struct Calling<'a> {
+    read: (&'a dyn MergeReader, &'a dyn DynHttp),
+    queue: &'a MergeQueue,
+    fresh: (&'a Entered, &'a str, &'a Due),
+    record: (GestureRecord, herald_ports::Version),
+    kind: StepKind,
+    now: Timestamp,
+}
+
+impl Calling<'_> {
+    /// The step called with the credential `ready` mints, and what came of
+    /// it recorded in `store`.
+    async fn call<S: Store, C: Clock, G: Signer, H: Http, A: Actions>(
+        self,
+        (ports, store, ready, timer): (&Ports<'_, S, C, G>, &A, &Ready<H>, &dyn DynTimer),
+    ) -> Next {
+        let Self {
+            read,
+            queue,
+            fresh: (fresh, base, due),
+            record,
+            kind,
+            now,
+        } = self;
+        let narrowing = match kind {
+            StepKind::Update => updating as fn(&str) -> _,
+            StepKind::Merge => merging as fn(&str) -> _,
+            StepKind::Rerun => rerunning as fn(&str) -> _,
+        };
+        let narrowed = (queue.forge.repository.as_str(), narrowing);
+        let minted = minted_with((&ready.writing, &ready.written), ports, narrowed).await;
+        let writer = minted.and_then(|credential| {
+            let with = WriteWith {
+                merging: &queue.forge,
+                credential,
+            };
+            ready.source.merge_writer(with).ok_or(UNWRITABLE.to_owned())
+        });
+        let writer = match writer {
+            Ok(writer) => writer,
+            Err(why) => {
+                let unsent = (Stepped::Unsent, None, Some(why));
+                return settled(store, record, (kind, unsent, now)).await;
+            }
+        };
+        let (outcome, back) =
+            called(ports, (read, &*writer, &ready.written), queue, (fresh, due)).await;
+        let made = match (outcome, due) {
+            (Stepped::Took, Due::Update) => {
+                made(read, (timer, ports), queue, ((fresh, base), back)).await
+            }
+            _ => None,
+        };
+        settled(store, record, (kind, (outcome, made, None), now)).await
+    }
 }
 
 /// The step `due` on `fresh` made through `writer` over `written` within

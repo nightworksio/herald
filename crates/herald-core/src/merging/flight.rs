@@ -8,7 +8,7 @@ use std::fmt;
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use super::{GestureKey, GestureRecord};
+use super::GestureKey;
 
 /// The branch a flight is kept for: the base URL of the forge's API, the
 /// repository's full path and the base branch's name.
@@ -28,31 +28,62 @@ impl fmt::Display for FlightKey {
     }
 }
 
+/// How long a step's claim of its branch holds without being renewed:
+/// shorter than the five minutes between the rounds the shipped schedules
+/// run, so the round after a run that stopped mid-step finds the branch
+/// free, and four times [`FLIGHT_RENEWED`], so three renewals may fail to
+/// land, each bounded by `[http] total`'s 30 seconds, before it lapses.
+pub const FLIGHT_LEASE: SignedDuration = SignedDuration::from_mins(2);
+
+/// How often a step renews its claim of its branch while it works.
+pub const FLIGHT_RENEWED: SignedDuration = SignedDuration::from_secs(30);
+
 /// The gesture whose pull request herald's own queue has in flight on a
-/// branch, and when a step claimed it last.
+/// branch, and until when its step's lease holds the branch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Flight {
     /// The branch.
     pub key: FlightKey,
     /// The gesture in flight.
     pub gesture: GestureKey,
-    /// When a step claimed it last.
+    /// When a step claimed it.
     pub at: Timestamp,
+    /// When the lease ends, unless the step renews it first; a step that
+    /// ended released it, its lease ending then.
+    pub until: Timestamp,
 }
 
 impl Flight {
-    /// Whether the gesture `record` keeps, in flight here, still holds the
-    /// branch as of `now`: it has not left the queue, and a step of it
-    /// whose end is not known was recorded less than the queue's `wait`
-    /// ago. An older one is a step a stopped run left, which holds the
-    /// branch no longer.
+    /// The lease of `gesture`'s step on the branch `key`, from `now`.
     #[must_use]
-    pub fn holds(record: &GestureRecord, (now, wait): (Timestamp, SignedDuration)) -> bool {
-        record.own.left.is_none()
-            && record
-                .own
-                .steps
-                .iter()
-                .any(|step| step.outcome.unknown() && now.duration_since(step.at) < wait)
+    pub fn leased(key: FlightKey, gesture: GestureKey, now: Timestamp) -> Self {
+        Self {
+            key,
+            gesture,
+            at: now,
+            until: now.checked_add(FLIGHT_LEASE).unwrap_or(Timestamp::MAX),
+        }
+    }
+
+    /// It renewed as of `now`.
+    #[must_use]
+    pub fn renewed(self, now: Timestamp) -> Self {
+        Self {
+            until: now.checked_add(FLIGHT_LEASE).unwrap_or(Timestamp::MAX),
+            ..self
+        }
+    }
+
+    /// It released as of `now`.
+    #[must_use]
+    pub fn released(self, now: Timestamp) -> Self {
+        Self { until: now, ..self }
+    }
+
+    /// Whether it keeps `gesture`'s step from the branch as of `now`: a
+    /// lease of another gesture's step that has not ended.
+    #[must_use]
+    pub fn holds(&self, gesture: &GestureKey, now: Timestamp) -> bool {
+        self.gesture != *gesture && now < self.until
     }
 }

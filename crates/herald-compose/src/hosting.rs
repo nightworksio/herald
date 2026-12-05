@@ -521,7 +521,6 @@ impl Hosting {
             | Self::Azure
             | Self::Wasi
             | Self::Spin
-            | Self::Fastly
             | Self::Node
             | Self::Server => None,
         }

@@ -198,3 +198,52 @@ fn a_merge_round_steps_only_where_herald_takes_steps_and_a_queue_is_its_own() {
         (Vec::new(), Vec::new())
     );
 }
+
+#[test]
+fn a_webhook_wakes_a_worker_s_alarm_in_place_of_the_work_it_leaves_elsewhere() {
+    use herald_compose::Hosting::{Deno, Worker};
+    let text = "version = 1\n[store]\nkind = \"dynamodb\"\n[sources.gate]\nkind = \"github\"\nrepository = \"cli/cli\"\nwebhook = { secret = \"HOOK\" }\n[merge_queues.app]\nsource = \"gate\"\nbranch = \"main\"\nruns = \"herald\"\nmethod = \"squash\"\napplied_by = \"server\"\nwrite = { token = { secret = \"HERALD_MERGE\" } }\n";
+    let body = br#"{"zen": "Keep it logically awesome."}"#;
+    let signature = format!(
+        "sha256={}",
+        herald_core::hex(&[b"HmacSha256|hook|".as_slice(), body].concat())
+    );
+    let headers = [
+        ("X-Hub-Signature-256", signature.as_str()),
+        ("X-GitHub-Event", "ping"),
+    ];
+    let inbound = Inbound {
+        method: "POST",
+        path: "/hooks/gate",
+        query: None,
+        headers: &headers,
+        body,
+        peer: None,
+    };
+    for (hosting, woken) in [
+        (Worker, (202, true, false)),
+        (NODE, (202, false, true)),
+        (Deno, (200, false, false)),
+    ] {
+        let config = load(
+            "herald.toml",
+            text,
+            &|_| Err(String::new()),
+            &herald_compose::kinds(),
+        )
+        .unwrap();
+        let mut host = Hosting {
+            timer: Some(FakeTimer::default()),
+            ..github()
+        };
+        host.secrets = host.secrets.with("HOOK", "hook");
+        let composed =
+            pollster::block_on(Composed::new(host, config, hosting, Uses::Serves, "test")).unwrap();
+        let answer = pollster::block_on(composed.answer(&inbound, Admission::Once));
+        assert_eq!(
+            (answer.reply.status, answer.wake, answer.left.is_some()),
+            woken,
+            "{hosting:?}"
+        );
+    }
+}
