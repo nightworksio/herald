@@ -3,15 +3,15 @@ use std::path::Path;
 use super::init::{asked_where, git, init, key, untried, written};
 
 /// The workflow a first run writes on GitHub.
-const GITHUB: &str = ".github/workflows/herald.yml";
+pub(super) const GITHUB: &str = ".github/workflows/herald.yml";
 
 /// A commit of herald's Action, built at run time.
-fn commit() -> String {
+pub(super) fn commit() -> String {
     "0a".repeat(20)
 }
 
 /// The workflow written in `directory` at `file`, where one was.
-fn workflow(directory: &Path, file: &str) -> Option<String> {
+pub(super) fn workflow(directory: &Path, file: &str) -> Option<String> {
     std::fs::read_to_string(directory.join(file)).ok()
 }
 
@@ -150,7 +150,7 @@ fn without_a_release_s_commit_the_action_has_no_default_and_a_bad_one_is_asked_a
         "--announce",
         "none",
     ];
-    let answers = format!("github\n\n\n\n\n\nv1\n{}\nmy runner\n\ny\n", commit());
+    let answers = format!("github\n\n\n\n\n\nv1\n{}\nmy runner\n\n\ny\n", commit());
     let (done, out) =
         untried(|trying| asked_where(directory.path(), &asked, &answers, (Some(key()), trying)));
     assert_eq!(done, Ok(crate::DONE));
@@ -294,11 +294,15 @@ fn a_host_or_a_pin_given_for_the_other_way_of_running_is_refused() {
     for (asked, why) in [
         (
             vec!["--runs", "none", "--action", &commit],
-            "--action and --runs-on hold for the workflow init writes; leave them out with --runs none",
+            "--action, --runs-on and --trigger hold for the workflow init writes; leave them out with --runs none",
         ),
         (
             vec!["--runs", "none", "--runs-on", "docker"],
-            "--action and --runs-on hold for the workflow init writes; leave them out with --runs none",
+            "--action, --runs-on and --trigger hold for the workflow init writes; leave them out with --runs none",
+        ),
+        (
+            vec!["--runs", "none", "--trigger", "job"],
+            "--action, --runs-on and --trigger hold for the workflow init writes; leave them out with --runs none",
         ),
         (
             vec!["--host", "server", "--action", &commit],

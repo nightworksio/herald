@@ -123,7 +123,7 @@ impl MarkedEventReceiver for Scanned {
 /// The text of the workflow file at `path`, or why it is not read: larger
 /// than [`MOST_BYTES`], read no further than one byte past it, or not
 /// UTF-8.
-pub(super) async fn read(path: &std::path::Path) -> Result<Result<String, String>, String> {
+pub(crate) async fn read(path: &std::path::Path) -> Result<Result<String, String>, String> {
     use tokio::io::AsyncReadExt as _;
     let unread = |error: std::io::Error| format!("{} could not be read: {error}", path.display());
     let mut bytes = Vec::new();
@@ -140,9 +140,41 @@ pub(super) async fn read(path: &std::path::Path) -> Result<Result<String, String
     Ok(String::from_utf8(bytes).map_err(|_| "which is not UTF-8".to_owned()))
 }
 
+/// The workflow files in `dir`, those named `*.yml` or `*.yaml`, in the
+/// order of their names, each by its name and as [`read`] reads it.
+pub(crate) async fn listed(
+    dir: &std::path::Path,
+) -> Result<Vec<(String, Result<String, String>)>, String> {
+    let unread = |error: std::io::Error| format!("{} could not be read: {error}", dir.display());
+    let mut entries = tokio::fs::read_dir(dir).await.map_err(unread)?;
+    let mut paths = Vec::new();
+    while let Some(entry) = entries.next_entry().await.map_err(unread)? {
+        let path = entry.path();
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "yml" || extension == "yaml")
+        {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    let mut files = Vec::new();
+    for path in &paths {
+        files.push((file_name(path), read(path).await?));
+    }
+    Ok(files)
+}
+
+/// The name of the file at `path`.
+pub(super) fn file_name(path: &std::path::Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 /// Why `text` is not loaded, where it is not: not YAML, or holding too many
 /// values or nesting too deep once its aliases are expanded.
-fn refused(text: &str) -> Option<String> {
+pub(crate) fn refused(text: &str) -> Option<String> {
     let mut scanned = Scanned::default();
     if let Err(error) = Parser::new_from_str(text).load(&mut scanned, true) {
         return Some(format!("which is not YAML ({error})"));

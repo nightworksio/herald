@@ -128,7 +128,13 @@ async fn stopping(
     };
     let reading = match cli.command {
         Command::Init(asked) => {
-            return initialised(&cli.config, &asked, (vars, connect), (out, err)).await;
+            return Box::pin(initialised(
+                &cli.config,
+                &asked,
+                (vars, connect),
+                (out, err),
+            ))
+            .await;
         }
         Command::Import(asked) => {
             return imported(&cli.config, &asked, (vars, connect), (out, err)).await;

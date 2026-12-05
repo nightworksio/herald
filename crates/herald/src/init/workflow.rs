@@ -5,6 +5,8 @@ use std::fmt::Write as _;
 
 use herald_sources_forge::Forge;
 
+use super::trigger::Trigger;
+
 /// The commit and the release tag a release build of herald was made
 /// from, as its release workflow sets them; none in any other build.
 pub(crate) const RELEASED: Option<Released> =
@@ -85,6 +87,24 @@ impl Ci {
         }
     }
 
+    /// The directory of the repository's workflows.
+    pub(crate) const fn directory(self) -> &'static str {
+        match self {
+            Self::Actions => ".github/workflows",
+            Self::ForgejoActions => ".forgejo/workflows",
+        }
+    }
+
+    /// The triggers a first run offers here: all on GitHub; on Forgejo all
+    /// but `dispatch`, as Forgejo documents no token a release's job may
+    /// start a workflow with.
+    pub(crate) fn triggers(self) -> Vec<Trigger> {
+        Trigger::ALL
+            .into_iter()
+            .filter(|trigger| self == Self::Actions || *trigger != Trigger::Dispatch)
+            .collect()
+    }
+
     /// The runner label a job asks where none is given.
     pub(crate) const fn runner(self) -> &'static str {
         match self {
@@ -152,15 +172,35 @@ pub(crate) struct Workflow<'a> {
     pub(crate) config: Option<&'a str>,
     /// The secrets the run reads, each passed from the forge's own.
     pub(crate) secrets: &'a [&'a str],
-    /// Whether it polls on a schedule as well.
+    /// Whether its config holds a rule or a report, which it polls for.
     pub(crate) polls: bool,
+    /// What starts it.
+    pub(crate) trigger: Trigger,
 }
 
 impl Workflow<'_> {
+    /// Whether it runs on a schedule, polling.
+    fn scheduled(&self) -> bool {
+        self.polls || self.trigger == Trigger::Schedule
+    }
+
+    /// Whether it is written at all: not where the release's workflow
+    /// runs its announce job and nothing is polled.
+    pub(crate) fn written(&self) -> bool {
+        self.trigger != Trigger::Job || self.polls
+    }
+
     /// Its text.
     pub(crate) fn text(&self) -> String {
-        let mut text = String::from("name: herald\n\non:\n  release:\n    types: [published]\n");
-        if self.polls {
+        let announces = self.trigger.announces_on_release();
+        let mut text = String::from("name: herald\n\non:\n");
+        if announces {
+            text.push_str("  release:\n    types: [published]\n");
+        }
+        if self.trigger == Trigger::Dispatch {
+            text.push_str("  workflow_dispatch:\n    inputs:\n      tag:\n        description: The release to announce, by its tag.\n        required: true\n        type: string\n");
+        }
+        if self.scheduled() {
             let _ = write!(text, "  schedule:\n    - cron: \"{POLL_CRON}\"\n");
         }
         text.push_str("\npermissions:\n  contents: read\n");
@@ -169,6 +209,37 @@ impl Workflow<'_> {
         }
         text.push_str("\nconcurrency:\n  group: herald\n\njobs:\n  herald:\n");
         let _ = writeln!(text, "    runs-on: {}\n    steps:", self.runner);
+        let mut with = Vec::new();
+        match (self.scheduled(), announces) {
+            (true, true) => with.push(
+                "command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}"
+                    .to_owned(),
+            ),
+            (true, false) => with.push("command: poll".to_owned()),
+            _ => {}
+        }
+        if self.trigger == Trigger::Dispatch {
+            with.push("tag: ${{ inputs.tag }}".to_owned());
+        }
+        text.push_str(&self.steps(with));
+        text
+    }
+
+    /// The announce job the release's workflow runs once the job `needs`
+    /// names has made the release, announcing it by the tag the run is on.
+    pub(crate) fn job(&self, needs: &str) -> String {
+        let mut text = format!(
+            "  announce:\n    needs: [{needs}]\n    runs-on: {}\n    permissions:\n      contents: read\n    concurrency:\n      group: herald\n      cancel-in-progress: false\n    steps:\n",
+            self.runner
+        );
+        text.push_str(&self.steps(vec!["tag: ${{ github.ref_name }}".to_owned()]));
+        text
+    }
+
+    /// The checkout step and herald's, whose `with` holds `with`, then the
+    /// config and the release, and whose `env` passes each secret.
+    fn steps(&self, mut with: Vec<String>) -> String {
+        let mut text = String::new();
         let _ = writeln!(
             text,
             "      - uses: {}\n        with:\n          persist-credentials: false",
@@ -186,13 +257,6 @@ impl Workflow<'_> {
             let _ = write!(text, " # {release}");
         }
         text.push('\n');
-        let mut with = Vec::new();
-        if self.polls {
-            with.push(
-                "command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}"
-                    .to_owned(),
-            );
-        }
         if let Some(config) = self.config {
             with.push(format!("config: {}", serde_json::Value::from(config)));
         }
@@ -213,6 +277,20 @@ impl Workflow<'_> {
         }
         text
     }
+}
+
+/// The step that starts the workflow `file` for the release its job made,
+/// by the GitHub CLI with the run's own token, which a GitHub Enterprise
+/// Server reads where `enterprise` holds.
+pub(crate) fn dispatching(file: &str, enterprise: bool) -> String {
+    let token = if enterprise {
+        "GH_ENTERPRISE_TOKEN"
+    } else {
+        "GH_TOKEN"
+    };
+    format!(
+        "      - name: Start herald for the release\n        env:\n          {token}: ${{{{ github.token }}}}\n          TAG: ${{{{ github.ref_name }}}}\n        run: gh workflow run {file} --repo \"${{GITHUB_SERVER_URL#https://}}/${{GITHUB_REPOSITORY}}\" --field tag=\"${{TAG}}\"\n"
+    )
 }
 
 #[cfg(test)]
@@ -242,6 +320,7 @@ mod tests {
             config: Some("announce.toml"),
             secrets: &["HERALD_SLACK_WEBHOOK"],
             polls: false,
+            trigger: Trigger::Release,
         };
         let text = workflow.text();
         let commit = "c".repeat(40);
@@ -266,6 +345,7 @@ mod tests {
             config: None,
             secrets: &["HERALD_SLACK_WEBHOOK"],
             polls: false,
+            trigger: Trigger::Release,
         };
         let text = workflow.text();
         assert!(text.contains(&format!(
@@ -285,6 +365,7 @@ mod tests {
             config: None,
             secrets: &[],
             polls: false,
+            trigger: Trigger::Release,
         };
         let text = workflow.text();
         assert!(!text.contains("env:"));

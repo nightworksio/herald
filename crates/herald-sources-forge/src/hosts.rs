@@ -45,11 +45,28 @@ impl Forge {
             Self::Forgejo => format!("https://{host}/api/v1"),
         }
     }
+
+    /// Whether the REST API at `api` is a GitHub Enterprise Server's: on
+    /// GitHub, and neither github.com's nor a GHE.com tenant's.
+    #[must_use]
+    pub fn server_api(self, api: &str) -> bool {
+        let api = api.trim_end_matches('/');
+        self == Self::GitHub && api != self.api().url && !api.ends_with(GHE_COM)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_server_s_api_is_github_s_on_neither_github_com_nor_ghe_com() {
+        assert!(Forge::GitHub.server_api("https://ghes.example/api/v3"));
+        for api in ["https://api.github.com", "https://api.acme.ghe.com/"] {
+            assert!(!Forge::GitHub.server_api(api));
+        }
+        assert!(!Forge::Forgejo.server_api("https://codeberg.org/api/v1"));
+    }
 
     #[test]
     fn a_public_instance_s_host_names_its_forge_and_its_own_api() {
