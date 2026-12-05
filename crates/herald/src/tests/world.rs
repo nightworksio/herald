@@ -74,6 +74,13 @@ impl State {
                 body: text.clone().into_bytes(),
             };
         }
+        if (method, path) == (Method::Get, "/repos/cli/cli/git/ref/heads/herald-state") {
+            return if self.branch {
+                answer(200, &json!({ "object": { "sha": "head" } }))
+            } else {
+                answer(404, &json!({}))
+            };
+        }
         if let (Method::Get, Some(directory)) = (
             method,
             path.strip_prefix("/repos/cli/cli/git/trees/herald-state:"),

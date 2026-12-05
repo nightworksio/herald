@@ -3,6 +3,8 @@
 //!
 //! A write names the blob it replaces, and GitHub refuses it when the file
 //! changed since it was read: that refusal is the compare-and-set.
+//! A run's first write makes the branch where it is missing, from a commit
+//! with no parent, named by a reference GitHub refuses where one exists.
 
 mod kind;
 
