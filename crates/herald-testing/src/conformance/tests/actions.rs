@@ -1,4 +1,6 @@
-use herald_core::merging::{ChatKey, ChatMarks, GestureKey, GestureRecord, LeftKey, LeftRecord};
+use herald_core::merging::{
+    ChatKey, ChatMarks, Flight, FlightKey, GestureKey, GestureRecord, LeftKey, LeftRecord,
+};
 use herald_core::{
     ApproveToken, ApproveTokenKey, Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey, Snoozed,
 };
@@ -105,6 +107,37 @@ impl Actions for Faulty {
                 self.inner.put_left_record(left, version).await
             }
             _ => self.inner.put_left_record(left, expected).await,
+        }
+    }
+
+    async fn flight(&self, key: &FlightKey) -> Result<Option<Versioned<Flight>>, StoreError> {
+        self.refuses()?;
+        let asked = match self.fault {
+            Fault::SharesFlightsAcrossBranches => FlightKey {
+                branch: "main".to_owned(),
+                ..key.clone()
+            },
+            _ => key.clone(),
+        };
+        self.inner.flight(&asked).await
+    }
+
+    async fn put_flight(
+        &self,
+        flight: &Flight,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.refuses()?;
+        let current = self.inner.flight(&flight.key).await?;
+        let version = current.map(|current| current.version);
+        match self.fault {
+            Fault::OverwritesAnyFlightVersion if expected.is_none() => {
+                self.inner.put_flight(flight, version).await
+            }
+            Fault::OverwritesAStaleFlightVersion if expected.is_some() => {
+                self.inner.put_flight(flight, version).await
+            }
+            _ => self.inner.put_flight(flight, expected).await,
         }
     }
 
@@ -298,6 +331,24 @@ fn a_store_that_breaks_its_promises_on_the_record_of_a_leaving_is_refused() {
         (
             Fault::SharesLeftAcrossPulls,
             "the record of one pull request leaving herald's queue was read for another",
+        ),
+    ]);
+}
+
+#[test]
+fn a_store_that_breaks_its_promises_on_the_record_of_a_flight_is_refused() {
+    refused(&[
+        (
+            Fault::OverwritesAnyFlightVersion,
+            "the record of a pull request in flight was written as new over one that exists",
+        ),
+        (
+            Fault::OverwritesAStaleFlightVersion,
+            "the record of a pull request in flight was written over a stale version",
+        ),
+        (
+            Fault::SharesFlightsAcrossBranches,
+            "the record of the pull request in flight on one branch was read for another",
         ),
     ]);
 }

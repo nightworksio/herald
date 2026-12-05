@@ -109,10 +109,10 @@ pub enum Job {
         /// What its signature names.
         verified: Verified,
     },
-    /// A webhook delivery of `source`, whose merge queues `herald server`
-    /// steps (`applied_by = "server"`), to wake them: each step reads the
-    /// forge first, so the delivery says nothing a step stands on
-    /// (ADR-0087).
+    /// A webhook delivery of `source`, whose merge queues the host serving
+    /// herald's endpoint steps (`applied_by = "server"`), to wake them: each
+    /// step reads the forge first, so the delivery says nothing a step
+    /// stands on (ADR-0087).
     Step {
         /// The source the webhook is of.
         source: SourceName,
@@ -265,6 +265,46 @@ pub struct Interacted {
 }
 
 impl Job {
+    /// It without the wakes of merge queues it carries, for a host whose
+    /// own deferral steps them: what is left, where anything is, and
+    /// whether it carried one (ADR-0087).
+    #[must_use]
+    pub fn unwoken(self) -> (Option<Self>, bool) {
+        let each = |jobs: Vec<Self>| {
+            let mut woke = false;
+            let left: Vec<Self> = jobs
+                .into_iter()
+                .filter_map(|job| {
+                    let (left, woken) = job.unwoken();
+                    woke |= woken;
+                    left
+                })
+                .collect();
+            (left, woke)
+        };
+        match self {
+            Self::Step { .. } => (None, true),
+            Self::Fanned {
+                jobs,
+                scheme,
+                verified,
+            } => {
+                let (jobs, woke) = each(jobs);
+                let left = (!jobs.is_empty()).then_some(Self::Fanned {
+                    jobs,
+                    scheme,
+                    verified,
+                });
+                (left, woke)
+            }
+            Self::Each(jobs) => {
+                let (jobs, woke) = each(jobs);
+                ((!jobs.is_empty()).then_some(Self::Each(jobs)), woke)
+            }
+            job => (Some(job), false),
+        }
+    }
+
     /// The namespace and identity of the delivery the job came by, where it
     /// came by one to release.
     #[must_use]

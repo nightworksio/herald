@@ -4,8 +4,8 @@
 //!   at once, and the work it leaves is handed to the function again as an
 //!   event invocation, or done before answering where it cannot be handed;
 //! - work handed in so is done over the request, answered again;
-//! - a scheduled event polls the sources, keeps house and forgets the keys
-//!   read longest ago.
+//! - a scheduled event polls the sources, runs a merge round, keeps house
+//!   and forgets the keys read longest ago.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -316,6 +316,7 @@ impl Function<'_, '_> {
             );
         }
         self.heard(Heard::Polled(composed.poll().await));
+        self.heard(Heard::Stepped(composed.merge().await));
         self.heard(Heard::Kept(composed.housekeep().await));
         Ok(json!({}))
     }

@@ -494,7 +494,9 @@ fn doctor_names_each_project_of_a_source_app_or_member_that_names_no_actor() {
         rounds: herald_flows::Rounds::Workflow,
         round_secrets: &[],
         keyring: herald_flows::Memory::PerRequest,
+        peers: false,
         steps: false,
+        wakes: herald_flows::Wake::Rounds,
         smtp: herald_flows::Smtp::Open,
         upgrade: herald_flows::Upgrade::Known,
     };
@@ -715,7 +717,9 @@ fn doctor_names_each_actor_s_name_more_than_one_holds() {
         rounds: herald_flows::Rounds::Workflow,
         round_secrets: &[],
         keyring: herald_flows::Memory::PerRequest,
+        peers: false,
         steps: false,
+        wakes: herald_flows::Wake::Rounds,
         smtp: herald_flows::Smtp::Open,
         upgrade: herald_flows::Upgrade::Known,
     };

@@ -99,8 +99,10 @@ pub(crate) struct MergeQueueFile {
     /// Forgejo.
     pub(crate) retries: Option<Retries>,
     /// Where its steps are taken: "command", by `herald merge-queue
-    /// --apply`; "server", by `herald server`, which then reads the write
-    /// credential. "command" where absent.
+    /// --apply`; "rounds", by each merge round on any host; "server", by
+    /// the host serving herald's endpoint, in its merge rounds and as a
+    /// webhook of its source wakes it. The run taking them reads the
+    /// write credential. "command" where absent.
     pub(crate) applied_by: Option<AppliedBy>,
     /// What becomes of a pull request herald handed to the forge's queue,
     /// or found already there, once the person whose gesture it is no

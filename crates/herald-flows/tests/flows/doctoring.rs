@@ -35,7 +35,9 @@ pub(crate) fn actions() -> Layer {
         rounds: Rounds::Workflow,
         round_secrets: &[],
         keyring: Memory::PerRequest,
+        peers: false,
         steps: false,
+        wakes: herald_flows::Wake::Rounds,
         smtp: herald_flows::Smtp::Open,
         upgrade: herald_flows::Upgrade::Known,
     }
@@ -77,7 +79,9 @@ fn server() -> Layer {
         sessions: true,
         rounds: Rounds::Scheduled,
         keyring: Memory::Lasting,
+        peers: true,
         steps: true,
+        wakes: herald_flows::Wake::Work,
         ..actions()
     }
 }

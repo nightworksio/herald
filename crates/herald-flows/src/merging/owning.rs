@@ -21,6 +21,7 @@ use herald_ports::{
 use herald_wire::github_app::{merging, rerunning, updating};
 use jiff::{SignedDuration, Timestamp};
 
+use super::flying::claimed;
 use super::handing::{Ready, Unfit, ready, ungestured};
 use super::left::told;
 use super::taking::{after, holding, holds};
@@ -286,6 +287,14 @@ pub(super) async fn next(
     if let Some(leaving) = own.and_then(|own| own.left) {
         return Ok(Next::Verdict(Verdict::Leaves(leaving.left)));
     }
+    let unknown = own.and_then(|own| own.steps.iter().rev().find(|step| step.outcome.unknown()));
+    if let Some(step) = unknown {
+        if *flying {
+            return Ok(Next::Behind);
+        }
+        *flying = true;
+        return Ok(Next::Held(step.clone()));
+    }
     if let Some(left) = unstanding(read, queue, (entered, seen, own)).await? {
         return Ok(Next::Verdict(Verdict::Leaves(left)));
     }
@@ -293,10 +302,6 @@ pub(super) async fn next(
         return Ok(Next::Behind);
     }
     *flying = true;
-    let unknown = own.and_then(|own| own.steps.iter().rev().find(|step| step.outcome.unknown()));
-    if let Some(step) = unknown {
-        return Ok(Next::Held(step.clone()));
-    }
     let proved = read.0.proved(read.1, entered, branched).await?;
     let proving = read_of(queue, entered, &proved, now);
     let verdict = judged(queue, &proving, rerun_due(queue, &proving, own));
@@ -637,6 +642,10 @@ async fn step<S: Store, C: Clock, G: Signer, H: Http, A: Actions>(
             )));
         }
     };
+    if let Err(why) = claimed(store, queue, &record.key, now).await {
+        let unsent = (Stepped::Unsent, None, Some(why.to_owned()));
+        return settled(store, (record, at), (kind, unsent, now)).await;
+    }
     let narrowing = match kind {
         StepKind::Update => updating as fn(&str) -> _,
         StepKind::Merge => merging as fn(&str) -> _,

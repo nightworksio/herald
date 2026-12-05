@@ -133,10 +133,11 @@ impl Herald {
 
     /// The answer to `request`, `{ method, path, query?, headers, body }`,
     /// its delivery admitted again where `again`: `{ status, kind, body,
-    /// retryAfter?, headers, work?, refused?, said }`, `headers` each other
-    /// header as a `[name, value]` pair, `work` settling to what the
-    /// work it leaves did, in words, and `said` what a round it asked for
-    /// did.
+    /// retryAfter?, headers, work?, refused?, said, wake }`, `headers` each
+    /// other header as a `[name, value]` pair, `work` settling to what the
+    /// work it leaves did, in words, `said` what a round it asked for did,
+    /// and `wake` whether the host's alarm is to take the steps of the
+    /// merge queues a webhook woke, by [`Herald::wake`] (ADR-0087).
     pub fn answer(&self, request: JsValue, again: bool) -> Promise {
         let composed = Rc::clone(&self.composed);
         future_to_promise(async move {
@@ -189,6 +190,7 @@ impl Herald {
                 ("work", work),
                 ("refused", refused),
                 ("said", strings(&composed.log().lines(answered.said)).into()),
+                ("wake", answered.wake.into()),
             ]))
         })
     }
@@ -264,12 +266,38 @@ impl Herald {
         })
     }
 
-    /// Every source polled, settling to what each poll did, in words.
+    /// Every source polled, and then a merge round, settling to what each
+    /// did, in words.
     pub fn poll(&self) -> Promise {
         let composed = Rc::clone(&self.composed);
         future_to_promise(async move {
             let swept = composed.poll().await;
-            let said = composed.log().lines(swept.iter().flat_map(told::polled));
+            let stepped = composed.merge().await;
+            let said = swept
+                .iter()
+                .flat_map(told::polled)
+                .chain(stepped.iter().flat_map(told::stepped));
+            Ok(strings(&composed.log().lines(said)).into())
+        })
+    }
+
+    /// A merge round, settling to what it did, in words (ADR-0087).
+    pub fn merge(&self) -> Promise {
+        let composed = Rc::clone(&self.composed);
+        future_to_promise(async move {
+            let stepped = composed.merge().await;
+            let said = composed.log().lines(stepped.iter().flat_map(told::stepped));
+            Ok(strings(&said).into())
+        })
+    }
+
+    /// The steps of the merge queues webhooks woke, as the host's alarm
+    /// takes them, settling to what it did, in words (ADR-0087).
+    pub fn wake(&self) -> Promise {
+        let composed = Rc::clone(&self.composed);
+        future_to_promise(async move {
+            let stepped = composed.wake().await;
+            let said = composed.log().lines(stepped.iter().flat_map(told::stepped));
             Ok(strings(&said).into())
         })
     }

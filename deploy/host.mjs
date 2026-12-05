@@ -152,7 +152,7 @@ export async function answering(herald, asked) {
   if (answer.retryAfter !== undefined) headers["retry-after"] = String(answer.retryAfter);
   for (const [name, value] of answer.headers ?? []) headers[name] = value;
   const response = new Response(answer.body.length ? answer.body : null, { status: answer.status, headers });
-  return { response, work: answer.work?.then(said) };
+  return { response, work: answer.work?.then(said), wake: answer.wake };
 }
 
 export async function upTo(chunks, most) {
@@ -172,9 +172,9 @@ export async function upTo(chunks, most) {
   return body;
 }
 
-export async function answered(herald, request, waitUntil = (work) => work.catch(console.error)) {
+export async function answered(herald, request, waitUntil = (work) => work.catch(console.error), wake = undefined) {
   const url = new URL(request.url);
-  const { response, work } = await answering(herald, {
+  const { response, work, wake: woken } = await answering(herald, {
     method: request.method,
     path: url.pathname,
     query: url.search.slice(1),
@@ -182,6 +182,7 @@ export async function answered(herald, request, waitUntil = (work) => work.catch
     body: await upTo(request.body, herald.limits().body),
   });
   if (work) waitUntil(work);
+  if (woken && wake) waitUntil(wake());
   return response;
 }
 

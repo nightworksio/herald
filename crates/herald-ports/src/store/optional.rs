@@ -4,7 +4,7 @@
 
 use crate::{Actions, Activity, Decisions, Pulls, Recalls};
 use herald_core::merging::{ChatKey, ChatMarks};
-use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
+use herald_core::merging::{Flight, FlightKey, GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{
     AdvisedReports, ApproveToken, ApproveTokenKey, BaseKey, CodeownersKey, Decided, KeptBase,
     KeptCodeowners, KeptPull, PullKey, Reconciled, RepositoryKey,
@@ -592,6 +592,24 @@ impl<T: Actions> Actions for Option<&T> {
         match self {
             Some(kept) => kept.put_left_record(left, expected).await,
             None => Unkept.put_left_record(left, expected).await,
+        }
+    }
+
+    async fn flight(&self, key: &FlightKey) -> Result<Option<Versioned<Flight>>, StoreError> {
+        match self {
+            Some(kept) => kept.flight(key).await,
+            None => Unkept.flight(key).await,
+        }
+    }
+
+    async fn put_flight(
+        &self,
+        flight: &Flight,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self {
+            Some(kept) => kept.put_flight(flight, expected).await,
+            None => Unkept.put_flight(flight, expected).await,
         }
     }
 

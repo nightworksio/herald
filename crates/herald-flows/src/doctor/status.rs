@@ -9,7 +9,7 @@ use super::{Gap, Layer, gap};
 /// request's peer address, so no request is known to come from the proxy.
 pub(super) fn proxied(config: &Config, layer: &Layer, gaps: &mut Vec<Gap>) {
     let status = &config.status;
-    if status.serve && matches!(status.access, StatusAccess::Proxy(_)) && !layer.steps {
+    if status.serve && matches!(status.access, StatusAccess::Proxy(_)) && !layer.peers {
         gaps.push(gap(
             "the status page through an authenticating proxy",
             "status.access".to_owned(),

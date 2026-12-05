@@ -287,11 +287,24 @@ once.
     and `private`, or as `args` lines, and refuses `apply: true` and an
     `--apply` line in a job a `pull_request` or `pull_request_target`
     event starts, which may run a pull request's code (ADR-0009).
-    `applied_by = "server"` lets `herald
-    server` take the steps each round and as webhooks wake it; the server
-    then reads that queue's write credential, and doctor says so, and
-    says on every layer that does not run `herald server` that no step
-    of that queue is taken there. `"command"` is the default.
+    `applied_by = "rounds"` lets a merge round take the steps on any host
+    that pauses between reads of a head it updated (every host but Fastly
+    Compute): `herald merge`, the platform's poll trigger, `herald server`'s `[schedule] poll`, or
+    `POST /herald/round/merge` carrying `HERALD_ROUND_SECRET`.
+    `applied_by = "server"` lets the host serving herald's endpoint take
+    them in its merge rounds and as each webhook of the queue's source
+    wakes it, through the host's own deferral: the work a server or
+    Azure Functions custom handler leaves after its answer, the event
+    invocation a Lambda function hands itself, a Cloudflare Durable
+    Object's alarm, which runs one at a time; Deno Deploy, Vercel and
+    Netlify step it in their rounds alone. The run that takes the steps
+    then reads that queue's write credential, and doctor says so, names
+    on each layer what asks for its rounds and what wakes it, and says
+    on every layer where no run takes them that no step of that queue is
+    taken there. The config does not load where `update_wait` with the
+    host's spare time leaves no room in one invocation's bound, or where
+    rounds alone step a queue and its `wait` is no longer than their
+    period (ADR-0028). `"command"` is the default.
 13. **The write credential.** `[merge_queues.<name>] write` is a token
     (`{ token = { secret } }`) or a GitHub App (`{ app }`), held apart
     from every credential herald reads with by ADR-0068's rules, and sent
@@ -335,9 +348,15 @@ once.
     why and the gesture's id, never a title, a body or a credential. It
     is written once the gesture's record says it left, and again by a
     later run where that write failed; every view puts it on the pull
-    request's row as `queue.left`. Only
-    `herald merge-queue --apply` (or the server, with `applied_by =
-    "server"`) writes these; the dry run reads them. The markers store keeps
+    request's row as `queue.left`. Beside them one record per branch,
+    keyed by the forge's API, the repository and the branch, names the
+    gesture whose step is in flight there: written with compare-and-set
+    after the gesture's record says it is being made and before the
+    call, and refused while another gesture's step of unknown outcome is
+    younger than `wait`, so two runs never have two pull requests in
+    flight on one branch. Only the run that takes the steps (`herald
+    merge-queue --apply`, or a merge round or the serving host as
+    `applied_by` says) writes these; the dry run reads them. The markers store keeps
     no records, so a queue on it does not start.
 15. **The setup wizard sets every key.** `herald setup merge-queue`
     asks for each key in turn, with its default chosen and the forge's
@@ -354,7 +373,8 @@ once.
     merge there only through it, the method and whether the repository
     allows it and, with `runs = "forge"`, whether it is the forge
     queue's, which head a gesture vouches for and its `skew`, the update style, whether the write credential is set and held
-    apart, whether the store keeps records, and where the steps run.
+    apart, whether the store keeps records, where the steps run, and on
+    each layer what asks for its merge rounds and what wakes it.
 17. **Every forge's own host.** Each read and step goes to the source's
     configured API base: github.com, a GHE.com tenant, GitHub Enterprise
     Server (whose merge queue serves organization repositories; a server
@@ -378,9 +398,11 @@ once.
 | A forge record herald cannot read whole (pushes, gestures, reviews) | Nothing stands on it: the pull request leaves as `unread`, and a label vouches for no head. |
 | A comment from someone without the role | Ignored; an edited comment counts as its author's. |
 | A fork pull request | Its CI and checks are the forge's; herald runs none of its code and checks out nothing. A fork that does not let maintainers edit is never updated. |
-| A forged or replayed webhook to `herald server` | It only wakes the queue: every step reads the gesture, the role, the head, the checks and mergeable from the forge's API first. |
+| A forged or replayed webhook to herald's endpoint | It only wakes the queue: every step reads the gesture, the role, the head, the checks and mergeable from the forge's API first. |
+| A forged or replayed `POST /herald/round/merge` | Without `HERALD_ROUND_SECRET` it is refused; with it, it only asks for a merge round, whose steps read the forge first. |
+| Two runs stepping one queue at once (a round and a webhook's wake) | The gesture's record and the branch's record are written with compare-and-set before each call: one of them steps, and no second pull request goes in flight on the branch. |
 | A network position between herald and the forge | TLS to the source's API origin alone, no redirect followed; a lost answer is read back, never asked again. |
-| A compromised `herald server` with `applied_by = "command"` | It holds no write credential, so it merges nothing. |
+| A compromised host that takes no step of the queue | herald reads the write credential only in the run that takes the steps; set on that host alone, it is not there to merge with. |
 | A stolen write credential | It merges without herald: give it no more than the steps need, on the repositories concerned. |
 
 ## Consequences
@@ -388,7 +410,8 @@ once.
 - The forge's audit log names the write credential, not the person who
   queued; herald's records name them.
 - A command-run queue moves as often as its schedule runs it; a
-  server-run one at each webhook.
+  rounds-run one at each merge round; a server-run one at each round and
+  at each webhook where its host defers work past its answer.
 - Batches and speculative trains (several pull requests proved together
   on a temporary branch) are not built: herald's own queue proves one
   pull request at a time. Priority and jumping the queue are not built.

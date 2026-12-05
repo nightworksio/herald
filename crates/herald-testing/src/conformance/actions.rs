@@ -1,6 +1,6 @@
 use herald_core::merging::{
-    ChatKey, ChatMark, ChatMarks, GestureKey, GestureRecord, HandOff, HandedOff, LeftKey,
-    LeftRecord, Made,
+    ChatKey, ChatMark, ChatMarks, Flight, FlightKey, GestureKey, GestureRecord, HandOff, HandedOff,
+    LeftKey, LeftRecord, Made,
 };
 use herald_core::{
     ApproveToken, ApproveTokenKey, Confirm, DestinationName, OFFER_BYTES, Offer, OfferId, Reran,
@@ -208,6 +208,55 @@ pub(super) async fn lefts<S: Actions>(store: &S, checks: &mut Checks) -> Result<
             .await?
             .is_none(),
         "the record of one pull request leaving herald's queue was read for another",
+    );
+    Ok(())
+}
+
+/// The record of the gesture `gesture` in flight on the branch `branch` of
+/// `o/r`.
+pub(super) fn flown(branch: &str, gesture: u64) -> Flight {
+    Flight {
+        key: FlightKey {
+            api: "https://api.github.com".to_owned(),
+            repository: "o/r".to_owned(),
+            branch: branch.to_owned(),
+        },
+        gesture: gestured(gesture),
+        at: NOON,
+    }
+}
+
+/// Whether the record of the pull request in flight on each branch is kept
+/// per branch and written with compare-and-set, so of two runs claiming a
+/// branch one alone does.
+pub(super) async fn flights<S: Actions>(store: &S, checks: &mut Checks) -> Result<(), StoreError> {
+    let first = flown("main", 70);
+    checks.ensure(
+        store.flight(&first.key).await?.is_none(),
+        "a new store holds the record of a pull request in flight",
+    );
+    let version = checks.written(store.put_flight(&first, None).await?);
+    checks.ensure(
+        store.put_flight(&first, None).await? == Written::Conflict,
+        "the record of a pull request in flight was written as new over one that exists",
+    );
+    let second = flown("main", 71);
+    let next = checks.written(store.put_flight(&second, Some(version)).await?);
+    checks.ensure(
+        store.put_flight(&first, Some(version)).await? == Written::Conflict,
+        "the record of a pull request in flight was written over a stale version",
+    );
+    checks.ensure(
+        store
+            .flight(&first.key)
+            .await?
+            .map(|read| (read.value, read.version))
+            == Some((second, next)),
+        "the record of a pull request in flight did not read back as last written",
+    );
+    checks.ensure(
+        store.flight(&flown("next", 70).key).await?.is_none(),
+        "the record of the pull request in flight on one branch was read for another",
     );
     Ok(())
 }

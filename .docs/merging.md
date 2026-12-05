@@ -59,7 +59,7 @@ token, and starts no queue: `herald merge-queue` reads it next.
 | `wait` | how long herald waits for a head's checks before the pull request leaves; herald's own queue alone, refused with `runs = "forge"` | `"2h"` |
 | `retries` | `{ checks = [...], times = N }`: re-run the failed job of a check named, at most N times on one head, before the pull request leaves; not on Forgejo; herald's own queue alone, refused with `runs = "forge"` | none |
 | `role_lost` | what `--apply` does with a pull request herald handed to the forge's queue whose gesture's maker no longer holds `least`: `"take-out"` takes it out, `"stay"` leaves it there and says so; `runs = "forge"` alone | `"take-out"` |
-| `applied_by` | `"command"`: `herald merge-queue --apply` takes the steps; `"server"`: `herald server` takes them each round and as webhooks arrive, and then reads the write credential | `"command"` |
+| `applied_by` | `"command"`: `herald merge-queue --apply` takes the steps; `"rounds"`: each merge round takes them, on any host; `"server"`: the host serving herald's endpoint takes them in its merge rounds and as webhooks wake it. The run taking them reads the write credential | `"command"` |
 | `write` | the credential the steps are made with: `{ token = { secret } }` or `{ app = "<github_apps name>" }` | none: the queue does not start |
 
 A source sets how herald brings a branch up to date:
@@ -314,8 +314,8 @@ herald merge-queue app-main --apply   # take the next steps
 Without `--apply` nothing is written and no write credential is read:
 herald prints what `--apply` would do, reading the store's records as
 `--apply` does, and a step recorded for a gesture with what came of it.
-A queue that does not start, whose steps `herald server` takes
-(`applied_by = "server"`), or whose forge says the branch has no merge
+A queue that does not start, whose steps a merge round or the serving
+host takes (`applied_by = "rounds"` or `"server"`), or whose forge says the branch has no merge
 queue where the forge runs it, takes no step, and says why.
 
 herald's Action runs it with `command: merge-queue`, naming the queue
@@ -415,16 +415,35 @@ taken out. A take-out recorded as being made, refused or lost is never
 asked again for that cancel; one that provably never left herald is.
 A queue that takes no step holds its take-outs back too.
 
-With `applied_by = "server"`, `herald server` takes those steps after
-each poll round and as each webhook of the queue's source arrives,
-exactly as `--apply` takes them: the same reads right before each step,
-the same records written first, and the queue's own write credential,
-held apart, which the server reads then alone. A webhook only wakes the
-queue; every step reads the forge first. The server says each step it
-took and what came of it, and withholds a private repository's entries.
-No host but `herald server` takes them, in a container, on a host of its
-own or as an Azure Functions custom handler: `herald doctor --layer`
-names each such queue on any other layer, where no step is ever taken.
+With `applied_by = "rounds"`, a merge round takes those steps, on any
+host: `herald merge` in a scheduled workflow, the platform's poll
+trigger (a Lambda schedule, a Worker, Deno Deploy, Vercel or Netlify
+cron), `herald server`'s `[schedule] poll`, or `POST
+/herald/round/merge` carrying `HERALD_ROUND_SECRET`. With `applied_by =
+"server"`, the host serving herald's endpoint takes them in its merge
+rounds and as each webhook of the queue's source wakes it:
+
+| Host | What a webhook wakes |
+|------|----------------------|
+| `herald server`, Azure Functions custom handler | The work left after the answer |
+| AWS Lambda | The event invocation the function hands itself |
+| Cloudflare Worker | A Durable Object's alarm, which runs one at a time |
+| Deno Deploy, Vercel, Netlify | Nothing: their merge rounds step the queue |
+| Fastly Compute | No step is taken there: it has no timer to pause between reads of a head it updated |
+
+Either way the steps are taken exactly as `--apply` takes them: the same
+reads right before each step, the same records written first, and the
+queue's own write credential, held apart, which that run reads then
+alone. A webhook only wakes the queue; every step reads the forge first.
+A branch's record names the one pull request in flight there, written
+with compare-and-set before each call, so a round and a webhook's wake
+never step two at once. Each run says each step it took and what came
+of it, and withholds a private repository's entries. The config does
+not load where `update_wait` with the host's spare time does not fit
+one invocation, or where rounds alone step the queue and `wait` is no
+longer than their period. `herald doctor --layer` names, on each layer,
+what asks for the queue's rounds and what wakes it, and each layer
+where no step is ever taken.
 
 Run `--apply` on a schedule or in a CI job of the base repository's own,
 never in a job that runs a pull request's code; herald's Action refuses

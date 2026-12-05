@@ -125,6 +125,7 @@ source = "org"
 repository = "acme/site"
 branch = "main"
 method = "rebase"
+applied_by = "rounds"
 write = {{ app = "merger", installation = 42 }}
 {MERGER}"#
     ))
@@ -150,6 +151,7 @@ write = {{ app = "merger", installation = 42 }}
     );
     assert_eq!(lab.applied_by, AppliedBy::Server);
     let org = &config.merge_queues["org"];
+    assert_eq!(org.applied_by, AppliedBy::Rounds);
     assert_eq!(org.forge.repository, "acme/site");
     let Some(herald_kinds::WriteCredential::App(installed)) = org.writing() else {
         panic!("{:?}", org.writing());

@@ -8,8 +8,8 @@ use herald_core::{Board, Printed, RouteId, RunKind, status};
 use herald_flows::{
     Admission, Budget, Connected, Handing, Housekept, Inbound, Job, Keys, Missed, Orphaned, Place,
     Ports, Presses, Publishing, Recorded, RefusalCounts, Requests, Room, Round, Running, Serving,
-    Sessions, Stop, Swept, Taker, Worked, answer, housekeep_announcing, orphans, orphans_cleared,
-    poll, prepare, publish, queue, refusal, report, unplaced, work,
+    Sessions, Stop, Swept, Taker, Wake, Worked, answer, housekeep_announcing, orphans,
+    orphans_cleared, poll, prepare, publish, queue, refusal, report, unplaced, work,
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
 use herald_ports::{
@@ -29,6 +29,7 @@ use crate::records::{OpenedRecords, Opener, Served, reached};
 
 mod merging;
 mod rerunning;
+mod stepping;
 
 /// The variable that bounds a request's whole time, in milliseconds, in
 /// place of the config's `[http] total`.
@@ -52,7 +53,9 @@ pub struct Composed<'o, H: Host + 'o> {
     memory: MemoryKeyring,
     room: Room,
     polling: AtomicBool,
+    merging: AtomicBool,
     housekeeping: AtomicBool,
+    hosting: Option<Hosting>,
     run: String,
     kind: Option<RunKind>,
     missed: Missed,
@@ -60,6 +63,7 @@ pub struct Composed<'o, H: Host + 'o> {
 }
 
 /// Where a composed herald keeps its records.
+#[derive(Clone, Copy)]
 enum Keeping {
     /// In the store the config names, of a kind `hosting` keeps records in.
     Stored(Hosting),
@@ -157,6 +161,9 @@ where
                 work.spare_requests
             ));
         }
+        if let Keeping::Stored(hosting) = keeping {
+            stepping::fits(&config, hosting, after)?;
+        }
         let scrubber = host
             .scrubber()
             .unwrap_or_else(|| config.log.scrubber().timed(host.clock().clone()));
@@ -220,7 +227,12 @@ where
             memory,
             room,
             polling: AtomicBool::new(false),
+            merging: AtomicBool::new(false),
             housekeeping: AtomicBool::new(false),
+            hosting: match keeping {
+                Keeping::Stored(hosting) => Some(hosting),
+                Keeping::Remembered => None,
+            },
             run,
             kind,
             missed,
@@ -330,7 +342,10 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     /// The reply to `inbound`, and the work it leaves, its delivery admitted
     /// as `admission` says; a round it asks for with the round secret is
     /// run.
-    pub async fn answer(&self, inbound: &Inbound<'_>, admission: Admission) -> Answer {
+    pub async fn answer(&self, inbound: &Inbound<'_>, admission: Admission) -> Answer
+    where
+        H: Send,
+    {
         if let Some(round) = Round::named(inbound.method, inbound.path) {
             return self.round(round, inbound.header("authorization")).await;
         }
@@ -350,7 +365,14 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
             room: &self.room,
             from: started.from,
         };
-        self.through(admission, started, answering).await
+        let Some(timer) = self.woken() else {
+            return self.through(admission, started, answering).await;
+        };
+        let answer = self.handed((admission, started), timer, answering).await;
+        if self.hosting.map(Hosting::wakes) == Some(Wake::Alarm) {
+            return answer.alarmed();
+        }
+        answer
     }
 
     /// A place for one more piece of work, where `[server] jobs` leaves one.
@@ -362,7 +384,10 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     /// The work `left` done, its place given up after: no send starts once
     /// the host's limits leave less than their spare, and the next run
     /// sends what is left.
-    pub async fn work(&self, left: Left) -> Worked {
+    pub async fn work(&self, left: Left) -> Worked
+    where
+        H: Send,
+    {
         let Left { job, place, from } = left;
         let started = Started {
             from: from.unwrap_or_else(|| self.made.load(Ordering::Relaxed)),
@@ -375,7 +400,13 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
             }),
             kind: self.kind,
         };
-        let worked = self.through(Admission::Once, started, Working(job)).await;
+        let worked = match self.woken() {
+            Some(timer) => {
+                self.handed((Admission::Once, started), timer, Working(job))
+                    .await
+            }
+            None => self.through(Admission::Once, started, Working(job)).await,
+        };
         drop(place);
         worked
     }

@@ -15,11 +15,7 @@ fn a_forge_s_queue_herald_cannot_hand_to_or_merging_by_another_method_takes_no_s
         ..base()
     };
     assert_eq!(
-        idle(
-            &started,
-            (&personal, None, AppliedBy::Command),
-            Some(&store)
-        ),
+        idle(&started, (&personal, None, Applier::Command), Some(&store)),
         [format!("GitHub has none here{}", branch::UNSTARTED)]
     );
     let squashing = |method| Branched {
@@ -33,14 +29,14 @@ fn a_forge_s_queue_herald_cannot_hand_to_or_merging_by_another_method_takes_no_s
     assert_eq!(
         idle(
             &started,
-            (&squashing(Method::Squash), None, AppliedBy::Command),
+            (&squashing(Method::Squash), None, Applier::Command),
             Some(&store)
         ),
         Vec::<String>::new()
     );
     let merged = idle(
         &started,
-        (&squashing(Method::Merge), None, AppliedBy::Command),
+        (&squashing(Method::Merge), None, Applier::Command),
         Some(&store),
     );
     assert_eq!(merged.len(), 1);
@@ -55,11 +51,7 @@ fn a_forge_s_queue_herald_cannot_hand_to_or_merging_by_another_method_takes_no_s
     let allows = |methods| {
         idle(
             &repository,
-            (
-                &squashing(Method::Squash),
-                Some(&methods),
-                AppliedBy::Command,
-            ),
+            (&squashing(Method::Squash), Some(&methods), Applier::Command),
             Some(&store),
         )
     };
@@ -72,7 +64,7 @@ fn a_forge_s_queue_herald_cannot_hand_to_or_merging_by_another_method_takes_no_s
     assert_eq!(
         idle(
             &repository,
-            (&squashing(Method::Rebase), None, AppliedBy::Command),
+            (&squashing(Method::Rebase), None, Applier::Command),
             Some(&store)
         ),
         Vec::<String>::new()
@@ -101,11 +93,7 @@ fn a_repository_method_is_held_to_the_forge_queue_s_own_where_the_methods_are_re
         };
         let http = ScriptedHttp::new(Vec::new());
         let store = FakeStore::default();
-        let asked = (
-            ("app-main", queue),
-            Some(&store),
-            (false, AppliedBy::Command),
-        );
+        let asked = (("app-main", queue), Some(&store), (false, Applier::Command));
         match pollster::block_on(found((&reader, &http), asked, Printed::Configured, now())) {
             Reading::Due(due) => (due.idle, reader.methods_read.load(Ordering::Relaxed)),
             Reading::Done(found) => panic!("{found:?}"),
@@ -150,7 +138,7 @@ fn herald_s_own_queue_takes_no_step_where_the_forge_merges_only_through_its_queu
         },
         ..base()
     };
-    let idled = idle(&own, (&only(true), None, AppliedBy::Command), Some(&store));
+    let idled = idle(&own, (&only(true), None, Applier::Command), Some(&store));
     assert_eq!(idled.len(), 1);
     assert!(
         idled[0].starts_with(
@@ -160,7 +148,7 @@ fn herald_s_own_queue_takes_no_step_where_the_forge_merges_only_through_its_queu
     );
     assert!(idled[0].ends_with("give runs = \"forge\" to hand each pull request to it"));
     assert_eq!(
-        idle(&own, (&only(false), None, AppliedBy::Command), Some(&store)),
+        idle(&own, (&only(false), None, Applier::Command), Some(&store)),
         Vec::<String>::new()
     );
 }

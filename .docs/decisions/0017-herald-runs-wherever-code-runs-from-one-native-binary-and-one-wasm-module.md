@@ -75,7 +75,10 @@ and Azure's timers call the function to poll.
 4. **Every driver shares one composition.** `herald-compose`, a layer of
    its own between flows and native, holds the `Host` trait a platform
    implements: its `Http`, secrets, clock, signer and verifier, its
-   variables, and the databases and key-value stores it offers. Over a
+   variables, the databases and key-value stores it offers, and a timer
+   where it can pause, which a merge queue's steps wait with between reads
+   of a head they updated (ADR-0087): the native binary's, the JavaScript
+   hosts' and the component's; Fastly Compute offers none. Over a
    host it reaches the store the config names, of the kinds the driver
    serves, and `Composed` answers each request, does the work a request
    leaves, polls and keeps house. Where a platform offers no database or
@@ -132,3 +135,4 @@ session, and SQLite on a file system that does not outlive the function.
 - [ADR-0014](0014-herald-server-answers-first-and-works-after-on-one-task-within-limits.md): answering first and working after
 - [ADR-0016](0016-commands-are-carried-every-way-a-destination-offers-and-answered-from-what-herald-keeps.md): the sessions the Durable Object holds
 - [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md): every host described once, and every driver composed through `Composed`
+- [ADR-0087](0087-a-pull-request-a-writer-queues-goes-to-its-forge-s-merge-queue-or-herald-s-own-proves-it-on-its-base-and-merges-it.md): the timer a merge queue's steps pause with

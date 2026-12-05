@@ -1355,7 +1355,7 @@ The merge queues, by name: each a base branch whose pull requests a writer queue
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `merge_queues.<name>.applied_by` | [AppliedBy](#appliedby) | Where its steps are taken: "command", by `herald merge-queue --apply`; "server", by `herald server`, which then reads the write credential. "command" where absent. |
+| `merge_queues.<name>.applied_by` | [AppliedBy](#appliedby) | Where its steps are taken: "command", by `herald merge-queue --apply`; "rounds", by each merge round on any host; "server", by the host serving herald's endpoint, in its merge rounds and as a webhook of its source wakes it. The run taking them reads the write credential. "command" where absent. |
 | `merge_queues.<name>.branch` | string | The base branch it merges into; one table per branch. |
 
 ### `merge_queues.<name>.enter`: A label of this name added to the pull request

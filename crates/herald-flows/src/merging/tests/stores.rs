@@ -2,7 +2,7 @@
 //! be read, one whose writes all conflict, or one a dry run must never
 //! write to.
 
-use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
+use herald_core::merging::{Flight, FlightKey, GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{Offer, OfferId, RerunRecord, RunKey};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
@@ -81,6 +81,22 @@ impl Actions for Judging {
         _: Option<Version>,
     ) -> Result<Written, StoreError> {
         unreachable!("judging a queue writes no leaving")
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn flight(&self, _: &FlightKey) -> Result<Option<Versioned<Flight>>, StoreError> {
+        unreachable!("judging a queue reads no flight")
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn put_flight(&self, _: &Flight, _: Option<Version>) -> Result<Written, StoreError> {
+        unreachable!("judging a queue writes no flight")
     }
 
     #[expect(

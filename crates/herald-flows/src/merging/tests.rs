@@ -366,7 +366,7 @@ fn found_in(reader: &Fixed, queue: &MergeQueue, printed: Printed) -> Found {
     let asked = (
         ("app-main", queue),
         None::<&FakeStore>,
-        (false, AppliedBy::Command),
+        (false, Applier::Command),
     );
     match pollster::block_on(found((reader, &http), asked, printed, now())) {
         Reading::Done(found) => found,
@@ -618,7 +618,7 @@ fn a_queue_says_each_reason_it_takes_no_step_and_holds_back_its_hand_offs() {
     };
     let store = FakeStore::default();
     assert_eq!(
-        idle(&started, (&queued, None, AppliedBy::Command), Some(&store)),
+        idle(&started, (&queued, None, Applier::Command), Some(&store)),
         Vec::<String>::new()
     );
     let unsaid = Branched {
@@ -626,26 +626,26 @@ fn a_queue_says_each_reason_it_takes_no_step_and_holds_back_its_hand_offs() {
         ..base()
     };
     assert_eq!(
-        idle(&started, (&unsaid, None, AppliedBy::Command), Some(&store)),
+        idle(&started, (&unsaid, None, Applier::Command), Some(&store)),
         Vec::<String>::new()
     );
     let mut gitlab = started.clone();
     gitlab.forge.forge = "gitlab";
     assert_eq!(
-        idle(&gitlab, (&unsaid, None, AppliedBy::Command), Some(&store)),
+        idle(&gitlab, (&unsaid, None, Applier::Command), Some(&store)),
         [branch::TRAINS_UNSAID]
     );
     assert_eq!(
-        idle(&gitlab, (&queued, None, AppliedBy::Command), Some(&store)),
+        idle(&gitlab, (&queued, None, Applier::Command), Some(&store)),
         Vec::<String>::new()
     );
     gitlab.runs = Runs::Herald;
     assert_eq!(
-        idle(&gitlab, (&unsaid, None, AppliedBy::Command), Some(&store)),
+        idle(&gitlab, (&unsaid, None, Applier::Command), Some(&store)),
         Vec::<String>::new()
     );
     assert_eq!(
-        idle(&started, (&base(), None, AppliedBy::Command), Some(&store)),
+        idle(&started, (&base(), None, Applier::Command), Some(&store)),
         [format!(
             "the forge says the branch has no merge queue or merge train{}",
             branch::UNSTARTED
@@ -654,7 +654,7 @@ fn a_queue_says_each_reason_it_takes_no_step_and_holds_back_its_hand_offs() {
     assert_eq!(
         idle(
             &started,
-            (&queued, None, AppliedBy::Command),
+            (&queued, None, Applier::Command),
             None::<&FakeStore>
         ),
         [UNRECORDED]
@@ -662,26 +662,50 @@ fn a_queue_says_each_reason_it_takes_no_step_and_holds_back_its_hand_offs() {
     let mut served = started.clone();
     served.applied_by = AppliedBy::Server;
     assert_eq!(
-        idle(&served, (&queued, None, AppliedBy::Command), Some(&store)),
+        idle(&served, (&queued, None, Applier::Command), Some(&store)),
         [SERVED]
     );
     assert_eq!(
-        idle(&served, (&queued, None, AppliedBy::Server), Some(&store)),
+        idle(&served, (&queued, None, Applier::Woken), Some(&store)),
         Vec::<String>::new()
     );
     assert_eq!(
-        idle(&started, (&queued, None, AppliedBy::Server), Some(&store)),
+        idle(&started, (&queued, None, Applier::Woken), Some(&store)),
         [COMMANDED]
     );
+    let unserving = Applier::Round { serving: false };
+    let serving = Applier::Round { serving: true };
+    assert_eq!(
+        idle(&served, (&queued, None, unserving), Some(&store)),
+        [SERVED]
+    );
+    assert_eq!(
+        idle(&served, (&queued, None, serving), Some(&store)),
+        Vec::<String>::new()
+    );
+    let mut rounded = started.clone();
+    rounded.applied_by = AppliedBy::Rounds;
+    for applier in [Applier::Command, Applier::Woken] {
+        assert_eq!(
+            idle(&rounded, (&queued, None, applier), Some(&store)),
+            [ROUNDED]
+        );
+    }
+    for applier in [unserving, serving] {
+        assert_eq!(
+            idle(&rounded, (&queued, None, applier), Some(&store)),
+            Vec::<String>::new()
+        );
+    }
     let mut own = started.clone();
     own.runs = Runs::Herald;
     assert_eq!(
-        idle(&own, (&base(), None, AppliedBy::Command), Some(&store)),
+        idle(&own, (&base(), None, Applier::Command), Some(&store)),
         Vec::<String>::new()
     );
     let bare = queue(Runs::Forge);
     assert_eq!(
-        idle(&bare, (&queued, None, AppliedBy::Command), Some(&store)),
+        idle(&bare, (&queued, None, Applier::Command), Some(&store)),
         [METHODLESS.to_owned(), UNWRITTEN.to_owned()]
     );
     let mut forgejo = started;
@@ -803,7 +827,7 @@ fn a_take_out_is_held_back_where_the_queue_takes_no_step() {
     };
     let why = idle(
         &gitlab,
-        (&unsaid, None, AppliedBy::Command),
+        (&unsaid, None, Applier::Command),
         Some(&FakeStore::default()),
     );
     assert_eq!(why, [branch::TRAINS_UNSAID]);
@@ -829,7 +853,7 @@ fn only_a_queue_the_forge_runs_reads_the_forge_s_queue_for_cancels() {
         let asked = (
             ("app-main", &queue(runs)),
             None::<&FakeStore>,
-            (false, AppliedBy::Command),
+            (false, Applier::Command),
         );
         match pollster::block_on(found((&reader, &http), asked, Printed::Asked, now())) {
             Reading::Due(due) => due.cancels.unwrap().len(),
@@ -875,7 +899,7 @@ fn a_failed_read_of_the_forge_s_queue_leaves_the_entries_judged() {
     let asked = (
         ("app-main", &queue),
         None::<&FakeStore>,
-        (false, AppliedBy::Command),
+        (false, Applier::Command),
     );
     let Reading::Due(due) =
         pollster::block_on(found((&reader, &http), asked, Printed::Asked, now()))

@@ -82,9 +82,10 @@ pub struct Serving<'a, S, C, G, V, H, P, K> {
     pub webhooks: &'a Webhooks,
     /// Whether a request's delivery is let through once, or again.
     pub admission: Admission,
-    /// What steps the merge queues whose steps `herald server` takes
-    /// (`applied_by = "server"`), where this run takes them: none on every
-    /// other run, which then reads no merge queue's write credential.
+    /// What steps the merge queues this run takes the steps of: those with
+    /// `applied_by = "server"` as a webhook wakes them on the host serving
+    /// herald's endpoint, and a merge round's; none on every other run,
+    /// which then reads no merge queue's write credential.
     pub merging: Option<&'a Handing<'a, H>>,
     /// What a press that signs in at the forge reaches, where this host
     /// reads write credentials for presses: none on a host that does not,

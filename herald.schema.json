@@ -673,9 +673,14 @@
           "const": "command"
         },
         {
-          "description": "By `herald server`, each round and as webhooks arrive.",
+          "description": "By the host that serves herald's endpoint, whichever it is: in each\nof its rounds, and as a webhook of the queue's source wakes it\nthrough the host's own deferral where it has one.",
           "type": "string",
           "const": "server"
+        },
+        {
+          "description": "By a merge round on any host: `herald merge`, a host's timer,\nor `POST /herald/round/merge` carrying the round secret.",
+          "type": "string",
+          "const": "rounds"
         }
       ]
     },
@@ -6090,7 +6095,7 @@
       "type": "object",
       "properties": {
         "applied_by": {
-          "description": "Where its steps are taken: \"command\", by `herald merge-queue\n--apply`; \"server\", by `herald server`, which then reads the write\ncredential. \"command\" where absent.",
+          "description": "Where its steps are taken: \"command\", by `herald merge-queue\n--apply`; \"rounds\", by each merge round on any host; \"server\", by\nthe host serving herald's endpoint, in its merge rounds and as a\nwebhook of its source wakes it. The run taking them reads the\nwrite credential. \"command\" where absent.",
           "$ref": "#/$defs/AppliedBy"
         },
         "branch": {

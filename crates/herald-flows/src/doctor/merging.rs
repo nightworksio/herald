@@ -11,8 +11,9 @@ use herald_core::merging::{AppliedBy, RoleLost, Runs, Updated, Vouches};
 use herald_kinds::{Branched, Merging};
 use herald_ports::DynHttp;
 
-use super::{Findings, Gap, Layer, gap, listed};
+use super::{Findings, Layer, Rounds, Wake, gap, listed};
 use crate::prepare::{MergeReading, PreparedSource};
+use crate::{Applier, ROUND_SECRET};
 
 /// What the forge of each merge queue says of the queue's branch and
 /// repository, asked through each source's `Http`: whether it has a merge
@@ -116,7 +117,10 @@ fn said(name: &str, queue: &MergeQueue) -> String {
     let applied = match queue.applied_by {
         AppliedBy::Command => "its steps taken by `herald merge-queue --apply`",
         AppliedBy::Server => {
-            "its steps taken by `herald server`, which then reads its write credential"
+            "its steps taken by the host serving herald's endpoint, which then reads its write credential"
+        }
+        AppliedBy::Rounds => {
+            "its steps taken by merge rounds, on whichever host runs them, which then reads its write credential"
         }
     };
     let role_lost = match (queue.runs, queue.role_lost) {
@@ -173,36 +177,116 @@ const UNSIGNED_FORGE: &str = "updated = \"signed\" never lets a gesture vouch fo
 /// Why `updated = "signed"` never carries off github.com without a signer.
 const UNSIGNED_HOST: &str = "updated = \"signed\" never lets a gesture vouch for the head herald's own update made here: off github.com herald knows no committer the instance signs its own commits for; give signer = the committer its web flow signs for, which you vouch is the instance's own and no user's, or updated = \"approved\" or \"never\"";
 
-/// A gap for each merge queue of `config` whose steps `herald server`
-/// alone takes, where `layer` does not run it, naming the `layers` that do.
-pub(super) fn unstepped(config: &Config, layer: &Layer, layers: &[Layer], gaps: &mut Vec<Gap>) {
-    if layer.steps {
-        return;
-    }
-    let serving: Vec<&str> = layers
-        .iter()
-        .filter(|layer| layer.steps)
-        .map(|layer| layer.name)
-        .collect();
-    let run = if serving.is_empty() {
-        String::new()
-    } else {
-        format!("run herald on the {} layer, or ", listed(&serving, "or"))
-    };
-    let served = config
-        .merge_queues
-        .iter()
-        .filter(|(_, queue)| queue.applied_by == AppliedBy::Server);
-    for (name, _) in served {
-        gaps.push(gap(
-            &format!("the merge queue \"{name}\""),
-            format!("merge_queues.{name}.applied_by"),
-            format!(
-                "applied_by = \"server\" leaves its steps to herald server, which does not run on the {} layer, so no step is ever taken here; {run}give applied_by = \"command\" and run herald merge-queue --apply on a schedule",
-                layer.name
-            ),
+/// What takes the steps of each merge queue of `config` on `layer`, of
+/// `layers`, said as a note, and a gap for each whose steps no run there
+/// takes (ADR-0087).
+pub(super) fn stepped_on(
+    config: &Config,
+    (layer, layers): (&Layer, &[Layer]),
+    findings: &mut Findings,
+) {
+    for (name, queue) in &config.merge_queues {
+        let by = queue.applied_by;
+        if by == AppliedBy::Command {
+            continue;
+        }
+        if !takes(layer, by) {
+            let stepping: Vec<&str> = layers
+                .iter()
+                .filter(|layer| takes(layer, by))
+                .map(|layer| layer.name)
+                .collect();
+            findings.gaps.push(gap(
+                &format!("the merge queue \"{name}\""),
+                format!("merge_queues.{name}.applied_by"),
+                unstepped(by, layer, &stepping),
+            ));
+            continue;
+        }
+        let woken = if by == AppliedBy::Server {
+            woken(layer.wakes)
+        } else {
+            ""
+        };
+        findings.notes.push(format!(
+            "The merge queue {name} on the {} layer: its steps are taken in each merge round, {}{woken}.",
+            layer.name,
+            merged(layer.rounds)
         ));
     }
+}
+
+/// Whether a run on `layer` takes the steps of a queue applied by `by`:
+/// a merge round where herald takes steps there, and the host serving
+/// herald's endpoint where it serves one.
+fn takes(layer: &Layer, by: AppliedBy) -> bool {
+    let round = Applier::Round {
+        serving: layer.endpoint,
+    };
+    layer.steps && round.takes(by)
+}
+
+/// What asks a layer whose rounds `rounds` names for a merge round.
+fn merged(rounds: Rounds) -> String {
+    match rounds {
+        Rounds::Workflow => "by herald merge in a scheduled workflow".to_owned(),
+        Rounds::Scheduled => "after each poll at [schedule] poll".to_owned(),
+        Rounds::Platform(cadence) => format!(
+            "after each poll {} asks for, every {}",
+            cadence.by,
+            Duration(cadence.poll).written()
+        ),
+        Rounds::Asked => format!(
+            "as POST /herald/round/poll or /herald/round/merge asks for one, carrying {ROUND_SECRET}"
+        ),
+    }
+}
+
+/// What wakes a queue's steps as a webhook arrives on a layer woken by
+/// `wake`, as the note on its steps ends.
+const fn woken(wake: Wake) -> &'static str {
+    match wake {
+        Wake::Work => {
+            ", and as each webhook of its source wakes it, in the work the webhook leaves"
+        }
+        Wake::Invoked => {
+            ", and as each webhook of its source wakes it, in the event invocation the function hands itself"
+        }
+        Wake::Alarm => {
+            ", and as each webhook of its source wakes it, in a Durable Object's alarm, which runs one at a time"
+        }
+        Wake::Rounds => ", and no webhook wakes it there",
+    }
+}
+
+/// Why no run on `layer` takes the steps of a queue applied by `by`,
+/// naming the layers in `stepping` that do.
+fn unstepped(by: AppliedBy, layer: &Layer, stepping: &[&str]) -> String {
+    let run = if stepping.is_empty() {
+        String::new()
+    } else {
+        format!("run herald on the {} layer, or ", listed(stepping, "or"))
+    };
+    let why = if layer.steps {
+        format!(
+            "leaves its steps to the host serving herald's endpoint, and the {} layer serves none",
+            layer.name
+        )
+    } else {
+        format!(
+            "leaves its steps to {}, and herald on the {} layer has no timer to pause between reads of a head it updated",
+            if by == AppliedBy::Server {
+                "the host serving herald's endpoint"
+            } else {
+                "merge rounds"
+            },
+            layer.name
+        )
+    };
+    format!(
+        "applied_by = \"{}\" {why}, so no step is ever taken here; {run}give applied_by = \"command\" and run herald merge-queue --apply on a schedule",
+        by.name()
+    )
 }
 
 /// Each merge queue of `config` said, and a gap for each reason one does

@@ -1,8 +1,8 @@
 use herald_core::{
     AdvisedReports, BaseKey, CodeownersKey, Decided, KeptBase, KeptCodeowners, KeptPull, PullKey,
-    Reconciled, RepositoryKey, RerunRecord, RunKey,
+    Reconciled, RerunRecord, RunKey,
 };
-use herald_ports::{Actions, Decisions, LinkKeys, Pulls, Recalls};
+use herald_ports::{Actions, Decisions, LinkKeys, Recalls};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
@@ -52,6 +52,7 @@ struct FakeState {
     gestures:
         BTreeMap<herald_core::merging::GestureKey, Versioned<herald_core::merging::GestureRecord>>,
     left: BTreeMap<herald_core::merging::LeftKey, Versioned<herald_core::merging::LeftRecord>>,
+    flights: BTreeMap<herald_core::merging::FlightKey, Versioned<herald_core::merging::Flight>>,
     offers: BTreeMap<herald_core::OfferId, Versioned<herald_core::Offer>>,
     snoozes: BTreeMap<herald_core::SnoozeKey, Versioned<herald_core::Snoozed>>,
     chats: BTreeMap<herald_core::merging::ChatKey, Versioned<herald_core::merging::ChatMarks>>,
@@ -703,6 +704,27 @@ impl Actions for FakeStore {
         ))
     }
 
+    async fn flight(
+        &self,
+        key: &herald_core::merging::FlightKey,
+    ) -> Result<Option<Versioned<herald_core::merging::Flight>>, StoreError> {
+        Ok(lock(&self.state).flights.get(key).cloned())
+    }
+
+    async fn put_flight(
+        &self,
+        flight: &herald_core::merging::Flight,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        let mut state = lock(&self.state);
+        Ok(compare_and_set(
+            &mut state.flights,
+            flight.key.clone(),
+            flight,
+            expected,
+        ))
+    }
+
     async fn offer(
         &self,
         id: &herald_core::OfferId,
@@ -826,112 +848,6 @@ impl LinkKeys for FakeStore {
     }
 }
 
-impl Pulls for FakeStore {
-    async fn pull(&self, key: &PullKey) -> Result<Option<Versioned<KeptPull>>, StoreError> {
-        Ok(lock(&self.state).pulls.get(key).cloned())
-    }
-
-    async fn pulls_of(
-        &self,
-        repository: &RepositoryKey,
-    ) -> Result<Vec<Versioned<KeptPull>>, StoreError> {
-        Ok(lock(&self.state)
-            .pulls
-            .iter()
-            .filter(|(key, _)| key.repository == *repository)
-            .map(|(_, kept)| kept.clone())
-            .collect())
-    }
-
-    async fn put_pull(
-        &self,
-        kept: &KeptPull,
-        expected: Option<Version>,
-    ) -> Result<Written, StoreError> {
-        let mut state = lock(&self.state);
-        Ok(compare_and_set(
-            &mut state.pulls,
-            kept.key.clone(),
-            kept,
-            expected,
-        ))
-    }
-
-    async fn expire_pulls(&self, before: Timestamp) -> Result<(), StoreError> {
-        lock(&self.state)
-            .pulls
-            .retain(|_, kept| kept.value.closed.is_none_or(|closed| closed.at >= before));
-        lock(&self.state)
-            .codeowners
-            .retain(|_, kept| kept.value.at >= before);
-        lock(&self.state)
-            .bases
-            .retain(|_, kept| kept.value.at >= before);
-        Ok(())
-    }
-
-    async fn reconciled(
-        &self,
-        source: &SourceName,
-    ) -> Result<Option<Versioned<Reconciled>>, StoreError> {
-        Ok(lock(&self.state).reconciled.get(source).cloned())
-    }
-
-    async fn put_reconciled(
-        &self,
-        source: &SourceName,
-        reconciled: &Reconciled,
-        expected: Option<Version>,
-    ) -> Result<Written, StoreError> {
-        let mut state = lock(&self.state);
-        Ok(compare_and_set(
-            &mut state.reconciled,
-            source.clone(),
-            reconciled,
-            expected,
-        ))
-    }
-
-    async fn codeowners(
-        &self,
-        key: &CodeownersKey,
-    ) -> Result<Option<Versioned<KeptCodeowners>>, StoreError> {
-        Ok(lock(&self.state).codeowners.get(key).cloned())
-    }
-
-    async fn put_codeowners(
-        &self,
-        kept: &KeptCodeowners,
-        expected: Option<Version>,
-    ) -> Result<Written, StoreError> {
-        let mut state = lock(&self.state);
-        Ok(compare_and_set(
-            &mut state.codeowners,
-            kept.key.clone(),
-            kept,
-            expected,
-        ))
-    }
-
-    async fn base(&self, key: &BaseKey) -> Result<Option<Versioned<KeptBase>>, StoreError> {
-        Ok(lock(&self.state).bases.get(key).cloned())
-    }
-
-    async fn put_base(
-        &self,
-        kept: &KeptBase,
-        expected: Option<Version>,
-    ) -> Result<Written, StoreError> {
-        let mut state = lock(&self.state);
-        Ok(compare_and_set(
-            &mut state.bases,
-            kept.key.clone(),
-            kept,
-            expected,
-        ))
-    }
-}
-
 impl herald_ports::Activity for FakeStore {
     async fn activity_day(
         &self,
@@ -980,5 +896,6 @@ impl Keeper for FakeStore {
     }
 }
 
+mod pulls;
 #[cfg(test)]
 mod tests;

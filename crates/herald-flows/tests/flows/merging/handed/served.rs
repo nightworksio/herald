@@ -1,5 +1,6 @@
-//! `herald server` steps the merge queues whose `applied_by = "server"`
-//! as `herald merge-queue --apply` steps the others: the same fresh read
+//! The host serving herald's endpoint steps the merge queues whose
+//! `applied_by = "server"`, and a merge round those whose `"rounds"`, as
+//! `herald merge-queue --apply` steps the others: the same fresh read
 //! right before the call, the same record first, the same write
 //! credential held apart, and the same lost answer read back.
 
@@ -9,8 +10,8 @@ use herald_config::Uses;
 use herald_core::SourceName;
 use herald_core::merging::HandedOff;
 use herald_flows::{
-    Budget, Connected, Found, GONE, Handing, MergeQueueRead, Next, Ports, Took, UNSEPARATED,
-    merge_served, prepare, served,
+    Applier, Budget, Connected, Found, GONE, Handing, MergeQueueRead, Next, Ports, Took,
+    UNSEPARATED, applied, merge_round, merge_served, prepare, served,
 };
 use herald_ports::Base;
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
@@ -24,14 +25,13 @@ use crate::harness::{Failing, NOON, config, healthy, secrets};
 
 const SERVED_BY: &str = "applied_by = \"server\"\n";
 
-/// What `herald server` reads and steps of the queues `queued` configures,
-/// woken by `source` where it is some, through `forge`, with `held`
-/// secrets, its records kept in `store`; with each base a write connection
-/// was made for.
+/// What a run reads and steps of the queues `queued` configures, as `woke`
+/// asks, through `forge`, with `held` secrets, its records kept in `store`;
+/// with each base a write connection was made for.
 fn serve(
     queued: &str,
     (store, forge, held): (&Failing, &Forge, &FakeSecrets),
-    source: Option<&str>,
+    woke: Woke<'_>,
 ) -> (Vec<MergeQueueRead>, Vec<String>) {
     let config = config(queued);
     let prepared = pollster::block_on(prepare(&config, held, &FakeSigner, Uses::Serves)).unwrap();
@@ -58,13 +58,24 @@ fn serve(
         timer: forge,
     };
     assert_eq!(format!("{handing:?}"), "Handing { .. }");
-    let source = source.map(SourceName::new);
-    let read = pollster::block_on(merge_served(
-        (&config, &connected, &ports),
-        &handing,
-        source.as_ref(),
-    ));
+    let flow = (&config, &connected, &ports);
+    let read = match source {
+        Woke::Round(serving) => pollster::block_on(merge_round(flow, &handing, serving)),
+        Woke::Webhook(source) => {
+            let source = source.map(SourceName::new);
+            pollster::block_on(merge_served(flow, &handing, source.as_ref()))
+        }
+    };
     (read, bases.into_inner().unwrap())
+}
+
+/// What asks for a run's steps: a webhook, of the source it names where it
+/// is some, or a merge round, on the host serving herald's endpoint where
+/// it holds.
+#[derive(Clone, Copy)]
+enum Woke<'a> {
+    Webhook(Option<&'a str>),
+    Round(bool),
 }
 
 /// What `herald server` comes to with the one queue [`QUEUE`] and `extra`
@@ -73,7 +84,7 @@ fn nexts(extra: &str, (store, forge, held): (&Failing, &Forge, &FakeSecrets)) ->
     let (read, bases) = serve(
         &format!("{QUEUE}{SERVED_BY}{extra}"),
         (store, forge, held),
-        None,
+        Woke::Webhook(None),
     );
     assert!(bases.iter().all(|base| base == GITHUB_API), "{bases:?}");
     let [read] = &read[..] else {
@@ -190,18 +201,22 @@ fn the_server_steps_only_its_own_queues_and_those_of_the_source_that_woke_it() {
     let forge = scripted();
     let held = the_secrets();
     assert_eq!(
-        serve(QUEUE, (&store, &forge, &held), None),
+        serve(QUEUE, (&store, &forge, &held), Woke::Webhook(None)),
         (Vec::new(), Vec::new())
     );
     let queued = format!("{QUEUE}{SERVED_BY}");
     assert_eq!(
-        serve(&queued, (&store, &forge, &held), Some("other")),
+        serve(
+            &queued,
+            (&store, &forge, &held),
+            Woke::Webhook(Some("other"))
+        ),
         (Vec::new(), Vec::new())
     );
     assert_eq!(forge.lines(), Vec::<String>::new());
     assert_eq!(served(&config(QUEUE), None), Vec::<&str>::new());
     assert_eq!(served(&config(&queued), None), ["app"]);
-    let (read, _) = serve(&queued, (&store, &forge, &held), Some("app"));
+    let (read, _) = serve(&queued, (&store, &forge, &held), Woke::Webhook(Some("app")));
     assert_eq!(read.len(), 1);
     assert!(forge.lines().contains(&GRAPHQL.to_owned()));
 }
@@ -216,7 +231,7 @@ fn the_server_steps_a_private_repository_s_queue_and_says_only_how_many() {
     let (read, _) = serve(
         &format!("{QUEUE}{SERVED_BY}"),
         (&store, &private, &the_secrets()),
-        None,
+        Woke::Webhook(None),
     );
     assert_eq!(read[0].found, Found::Withheld(1));
     assert_eq!(private.carrying("write-value"), [GRAPHQL]);
@@ -224,4 +239,36 @@ fn the_server_steps_a_private_repository_s_queue_and_says_only_how_many() {
         record(&store).unwrap().hand_off.unwrap().outcome,
         HandedOff::Queued
     );
+}
+
+#[test]
+fn a_merge_round_steps_the_rounds_queues_and_the_server_s_on_the_host_serving_the_endpoint() {
+    let held = the_secrets();
+    let rounds = format!("{QUEUE}applied_by = \"rounds\"\n");
+    let server = format!("{QUEUE}{SERVED_BY}");
+    for (queued, serving, stepped) in [
+        (rounds.as_str(), false, true),
+        (rounds.as_str(), true, true),
+        (server.as_str(), false, false),
+        (server.as_str(), true, true),
+        (QUEUE, true, false),
+    ] {
+        let store = healthy();
+        let forge = scripted();
+        let (read, _) = serve(queued, (&store, &forge, &held), Woke::Round(serving));
+        assert_eq!(read.len(), usize::from(stepped), "{queued} {serving}");
+        assert_eq!(
+            forge.carrying("write-value").len(),
+            usize::from(stepped),
+            "{queued} {serving}"
+        );
+        let names = applied(&config(queued), Applier::Round { serving });
+        assert_eq!(names.len(), usize::from(stepped));
+    }
+    let (read, _) = serve(
+        &rounds,
+        (&healthy(), &scripted(), &held),
+        Woke::Webhook(None),
+    );
+    assert_eq!(read, Vec::new());
 }
