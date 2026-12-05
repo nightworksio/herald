@@ -10,15 +10,16 @@ name: release
 # - Signing: the maintainer edits and merges that pull request, runs
 #   `git tag -s vX.Y.Z` on the squash commit and pushes the tag.
 # - Publishing, on that tag: the tag's signature is checked against
-#   `.github/allowed_signers` on main, and fails closed without it; the whole
-#   gate runs; release-build.yml builds every release file with its SBOMs and
-#   attests them, and pushes, signs and attests the server image, the
-#   wasi:http component and its Spin build, and the Helm chart (ADR-0101);
-#   every documented verification runs against them; the release takes the
-#   version's section as its notes, and the files, their SBOMs, SHA256SUMS and
-#   every attestation's bundle as its assets; the tag of its release line
-#   moves to it; and the release announces itself through herald's own
-#   Action (ADR-0010).
+#   `.github/allowed_signers` on main, and fails closed without it; every
+#   job of the gate runs, mutating what changed since the nearest green
+#   scheduled run or release; release-build.yml builds every release file
+#   with its SBOMs and attests them, and pushes, signs and attests the server
+#   image, the wasi:http component and its Spin build, and the Helm chart
+#   (ADR-0101); every documented verification runs against them; the release
+#   takes the version's section as its notes, and the files, their SBOMs,
+#   SHA256SUMS and every attestation's bundle as its assets; the tag of its
+#   release line moves to it; and the release announces itself through
+#   herald's own Action (ADR-0010).
 #
 # This workflow never creates a version tag.
 
@@ -161,7 +162,7 @@ jobs:
           - Edit the section: it becomes the release's notes.
           - Merge, then tag the squash commit on ${DEFAULT_BRANCH} and push the tag:
             \`git tag -s v${VERSION} -m v${VERSION} <commit> && git push origin v${VERSION}\`.
-          - The tag's push runs the whole gate, publishes the release, ${moves}, and announces it.
+          - The tag's push runs every job of the gate, publishes the release, ${moves}, and announces it.
           BODY
           gh api "${repository}/pulls" -f head="${branch}" -f base="${DEFAULT_BRANCH}" \
             -f title="chore(release): v${VERSION}" -F body=@"${RUNNER_TEMP}/body.md" --silent
@@ -219,9 +220,10 @@ jobs:
             exit 1
           fi
 
-  # The whole gate over the verified commit (ADR-0008): only when it passes is
-  # the release published. A called workflow's jobs hold at most what this
-  # job grants, so it grants each permission ci.yml's jobs ask for.
+  # Every job of the gate over the verified commit (ADR-0008, ADR-0070): only
+  # when it passes is the release published. A called workflow's jobs hold at
+  # most what this job grants, so it grants each permission ci.yml's jobs ask
+  # for; mutants-scope reads the green runs with actions: read.
   gate:
     name: gate
     needs: verify
