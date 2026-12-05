@@ -1,9 +1,9 @@
 # herald's Action (ADR-0009, ADR-0012): at a release tag, at a release line's
-# tag such as v0.1, or given a release, it downloads that release's binary,
-# checks it against the release's SHA256SUMS and verifies its provenance was
-# attested by herald's reusable build workflow for that release's tag
-# (ADR-0101); at any other ref, such as a commit
-# SHA, it builds the CLI from its own checkout.
+# tag such as v0.1, or given a release, a line or latest, it downloads that
+# release's binary, checks it against the release's SHA256SUMS and verifies
+# its provenance was attested by herald's reusable build workflow for that
+# release's tag (ADR-0101); at any other ref, such as a commit SHA, it builds
+# the CLI from its own checkout.
 name: herald
 description: Announce every release to Discord, Matrix, Slack, Microsoft Teams, email and the Fediverse, from one herald.toml.
 author: NightWorksIO
@@ -37,7 +37,7 @@ inputs:
     description: The token for the git-branch store and GitHub's API; the run's own where not given.
     default: ${{ github.token }}
   release:
-    description: The release whose binary to run, such as v0.1.0; the ref the Action is called at where that names a release or a release line.
+    description: The release whose binary to run, such as v0.1.0, a release line's newest such as v0.1, or latest, the release GitHub marks latest; the ref the Action is called at where that names a release or a release line. The binary is checked against the release's SHA256SUMS and its attested provenance either way.
     default: ""
   tag:
     description: A release of the run's repository for announce to announce, by its tag, where the run's event is not that release.
@@ -78,31 +78,7 @@ runs:
         ACTION_REPOSITORY: ${{ github.action_repository || github.repository }}
         RELEASE: ${{ inputs.release }}
         GH_TOKEN: ${{ inputs.token }}
-      run: |
-        version='^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'
-        line='^v[0-9]+(\.[0-9]+)?$'
-        if [[ -n "$RELEASE" && ! "$RELEASE" =~ $version ]]; then
-          echo "::error::herald's release input names a release such as v0.1.0"
-          exit 1
-        fi
-        release="${RELEASE:-$ACTION_REF}"
-        if [[ -z "$RELEASE" && "$ACTION_REF" =~ $line ]]; then
-          release=$(gh api --paginate "repos/$ACTION_REPOSITORY/releases?per_page=100" \
-            --jq '.[] | select(.draft or .prerelease | not) | .tag_name' \
-            | jq -R -s -r --arg line "$ACTION_REF." '[split("\n")[]
-                | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$") and startswith($line))]
-              | sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last // empty')
-          if [[ -z "$release" ]]; then
-            echo "::error::herald has no release on the line $ACTION_REF"
-            exit 1
-          fi
-          echo "herald's line $ACTION_REF is at $release."
-        fi
-        if [[ "$release" =~ $version ]]; then
-          echo "release=$release" >> "$GITHUB_OUTPUT"
-        else
-          echo "release=" >> "$GITHUB_OUTPUT"
-        fi
+      run: bash "$GITHUB_ACTION_PATH/.github/action/release.sh"
 
     - name: Download the release's binary and check it
       id: download
