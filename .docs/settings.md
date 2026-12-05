@@ -1296,6 +1296,9 @@ How herald's own requests reach the services the config names.
 | `http.ca_file` | string | A PEM file of the certificate authorities herald's own requests trust beside the Mozilla roots, read beside the config, such as a GitHub Enterprise Server's private CA. |
 | `http.connect` | [Duration](#duration) | How long a connection may take to open; "10s" where absent. |
 | `http.proxy` | string | The proxy herald's own requests go through: "environment", the host's `HTTPS_PROXY` and `NO_PROXY` where it honours them; "none"; or a proxy's http or https URL. "environment" where absent. |
+| `http.retries` | integer | How many more times a request herald may repeat, a `GET` or a GraphQL query, is sent within the run where it was answered with a server's own failure but 501, or not in time, or reached no host, or with a 403 or 429 whose `Retry-After` says when; 2 where absent, at most 8, and 0 sends each once. A host that cannot wait sends each once (ADR-0125). |
+| `http.retry_after` | [Duration](#duration) | The longest wait an answer's `Retry-After` may ask for and still be waited out within the run; an answer asking longer is not sent again, and no doubled wait is longer. "1m" where absent, and at most "4m". |
+| `http.retry_wait` | [Duration](#duration) | How long herald waits before sending such a request the second time, doubled before each time after; "1s" where absent, and at most "4s". |
 | `http.total` | [Duration](#duration) | How long a request may take, from sending it to the end of its answer; "30s" where absent. `HERALD_TIMEOUT_MS` takes its place. |
 
 ## `kinds`
@@ -2146,10 +2149,11 @@ The rules routes name among their sources, by name: each a view watched once a w
 
 ## `run`
 
-How many routes and sources a run goes through at once.
+How many routes and sources a run goes through at once, and how many polls of a source in a row may fail before one fails the run.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `run.failing_polls` | integer | How many polls of a source in a row may fail, each told as a warning, before a failed poll of it fails the run; 3 where absent, at most 12, and 1 fails the run at a source's first failed poll (ADR-0125). |
 | `run.routes` | integer | How many routes an event is announced to at once; 4 where absent, and 1 announces to one route after another in the file's order. |
 | `run.sources` | integer | How many sources a poll reads at once; 4 where absent, and 1 reads one source after another. |
 
@@ -2923,7 +2927,7 @@ A SQLite file, on a volume or a persistent disk.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.busy` | [Duration](#duration) | How long a transaction waits for another process to let go of the file; 5s where absent. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
@@ -2956,7 +2960,7 @@ A Postgres database.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.connect_timeout` | [Duration](#duration) | How long making a connection may take; 10s where absent. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
@@ -2991,7 +2995,7 @@ Cloudflare D1, through the Worker's binding.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.binding` | string | The Worker's binding to the database, as `wrangler.toml` names it; `HERALD_DB` where absent. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
@@ -3023,7 +3027,7 @@ The storage of herald's Cloudflare Durable Object, through the Worker's binding.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.binding` | string | The Worker's binding to herald's Durable Object namespace, as `wrangler.toml` names it; `HERALD` where absent. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
@@ -3056,7 +3060,7 @@ Deno KV, on Deno Deploy or wherever a database is opened.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
@@ -3089,7 +3093,7 @@ A Fastly KV Store, on Fastly Compute.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
@@ -3128,7 +3132,7 @@ An AWS DynamoDB table.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.endpoint` | string | The endpoint's base URL, for DynamoDB Local or another endpoint; the region's own where absent. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
@@ -3167,7 +3171,7 @@ One file per record on a `herald-state` branch.
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.api` | string | The API's base URL, for a GitHub Enterprise Server; GitHub's own API where absent. |
-| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.branch` | string | The branch the records are kept on; `herald-state` where absent. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
@@ -3203,7 +3207,7 @@ One file per record on a `herald-state` branch of a Forgejo repository.
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.api` | string | The API's base URL, such as a Forgejo's `https://forge.example/api/v1`. Where absent, it is the run's own, as Forgejo Actions sets `GITHUB_API_URL`, when the store names no repository, and Codeberg's when it names one. |
-| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.branch` | string | The branch the records are kept on; `herald-state` where absent. herald's first write makes it in an empty repository; in one that holds other branches it is made once, with no history, such as with `git switch --orphan herald-state`. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
@@ -3239,7 +3243,7 @@ Numbered versions of each record on a `herald-state` branch of a GitLab project.
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.api` | string | The REST API's base URL, such as a GitLab Self-Managed or GitLab Dedicated instance's `https://gitlab.example/api/v4`. Where absent, it is the run's own, as GitLab CI/CD sets `CI_API_V4_URL`, when the store names no repository, and GitLab.com's when it names one. |
-| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.branch` | string | The branch the records are kept on; `herald-state` where absent. herald's first write makes it in an empty project; in one that holds other branches it is made once, with no history, such as with `git switch --orphan herald-state`. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
@@ -3282,7 +3286,7 @@ Generations of the GitHub Actions cache.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
@@ -3316,7 +3320,7 @@ The repository's variables.
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `store.api` | string | The API's base URL, for a GitHub Enterprise Server; GitHub's own API where absent. |
-| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
@@ -3520,7 +3524,7 @@ Where a route narrowing by areas reads the paths a pull request's head changes, 
 
 ### Attempts
 
-How many times the store tries a write that lost a race to an unrelated write, 3 by default.
+How many times the store tries a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, 3 by default.
 
 ### AttributeType
 

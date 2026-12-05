@@ -521,6 +521,7 @@ Kept for: `store.keep_ledger`, "90d" after a run last claimed it.
 - `Cursor`: seen, etag, last_modified, project, signals, tagged, notes, packages, listings, ids, newest, ahead, sequence, log, proved, projects, advised, pending, verdicts
 - `Membership`: repository, discovered, left, cursor, collides, hooked
 - `Listing`: owner, pages, first, listed, fingerprint, file, events, stale
+- `Standings`: sources, failed, since, cut
 
 Kept by every store that keeps records.
 Kept for: a departed member's `Membership`: `sources.<name>.keep_members`, "30d".

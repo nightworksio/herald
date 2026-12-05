@@ -124,6 +124,10 @@ pub const RECORDS: &[Record] = &[
                     "stale",
                 ],
             },
+            Fields {
+                name: "Standings",
+                fields: &["sources", "failed", "since", "cut"],
+            },
         ],
         kept: &["a departed member's `Membership`: `sources.<name>.keep_members`, \"30d\""],
         encrypted: NOTHING,

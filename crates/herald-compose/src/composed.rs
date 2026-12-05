@@ -3,17 +3,17 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use herald_config::{Config, Uses};
+use herald_config::{Config, Uses, Work};
 use herald_core::{Board, Printed, RouteId, RunKind, status};
 use herald_flows::{
     Admission, Budget, Connected, Handing, Housekept, Inbound, Job, Keys, Missed, Orphaned, Place,
     Ports, Presses, Publishing, Recorded, RefusalCounts, Requests, Room, Round, Running, Serving,
     Sessions, Stop, Swept, Taker, Worked, answer, housekeep_announcing, orphans, orphans_cleared,
-    poll, prepare, publish, queue, refusal, report, unplaced, work,
+    poll, prepare, publish, queue, refusal, report, stood, unplaced, work,
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
 use herald_ports::{
-    Base, Clock as _, Heard, Kept, Keyring, Scrubber, Sockets, Store, Streams, Timer,
+    Base, Clock as _, Heard, Kept, Keyring, Outbound, Scrubber, Sockets, Store, Streams, Timer,
 };
 use herald_records::{Memory, MemoryKeyring, RecordStore};
 use jiff::{SignedDuration, Timestamp};
@@ -21,7 +21,7 @@ use jiff::{SignedDuration, Timestamp};
 use crate::ASKS_MODELS;
 use crate::answer::{Answer, Left};
 use crate::capped::Capped;
-use crate::counted::{Counted, binding};
+use crate::counted::{Counted, Retrying, binding};
 use crate::host::Host;
 use crate::hosting::Hosting;
 use crate::log::Log;
@@ -141,22 +141,7 @@ where
             ),
             Keeping::Remembered => (work.after, work.requests),
         };
-        if let Some(after) = after
-            && after <= work.spare
-        {
-            return Err(format!(
-                "[server.work] spare, {:#}, leaves no time for a send in the {after:#} the work may run after its answer; make it shorter",
-                work.spare
-            ));
-        }
-        if let Some(most) = requests
-            && most.get() <= work.spare_requests
-        {
-            return Err(format!(
-                "[server.work] spare_requests, {}, leaves no room for a send in the {most} outbound requests a request may make; make it fewer",
-                work.spare_requests
-            ));
-        }
+        spared(&work, after, requests)?;
         let scrubber = host
             .scrubber()
             .unwrap_or_else(|| config.log.scrubber().timed(host.clock().clone()));
@@ -191,15 +176,24 @@ where
                 OpenedRecords::new(Opened::Kept(Box::new(RecordStore::new(Memory::default()))))
             }
         };
-        let counted = |http| {
-            Counted::scrubbed(http, Arc::clone(&made), scrubber.clone()).hearing(traced.clone())
+        let counted = |http, within: &Outbound| {
+            Counted::scrubbed(http, Arc::clone(&made), scrubber.clone())
+                .hearing(traced.clone())
+                .retrying(Retrying::of(&*host, within))
         };
         let connected = prepared
-            .connect(|base| host.connect(base, &outbound).map(counted))?
+            .connect(|base| {
+                host.connect(base, &outbound)
+                    .map(|http| counted(http, &outbound))
+            })?
             .bind(binding(&*host, &made))?
             .hearing(log.heard().clone());
+        let public_outbound = outbound.public();
         let public = Capped::new(
-            counted(host.connect(Base::Public, &outbound.public())?),
+            counted(
+                host.connect(Base::Public, &public_outbound)?,
+                &public_outbound,
+            ),
             config.server.fetches,
         );
         let streams = host.streams(&outbound)?;
@@ -227,6 +221,36 @@ where
             refusing: RefusalCounts::default(),
         })
     }
+}
+
+/// That what `work` spares leaves room for a send in the `after` the work
+/// may run after its answer and in the `requests` a request may make.
+///
+/// # Errors
+///
+/// Where `spare` or `spare_requests` leaves no room for a send.
+fn spared(
+    work: &Work,
+    after: Option<SignedDuration>,
+    requests: Option<NonZeroUsize>,
+) -> Result<(), String> {
+    if let Some(after) = after
+        && after <= work.spare
+    {
+        return Err(format!(
+            "[server.work] spare, {:#}, leaves no time for a send in the {after:#} the work may run after its answer; make it shorter",
+            work.spare
+        ));
+    }
+    if let Some(most) = requests
+        && most.get() <= work.spare_requests
+    {
+        return Err(format!(
+            "[server.work] spare_requests, {}, leaves no room for a send in the {most} outbound requests a request may make; make it fewer",
+            work.spare_requests
+        ));
+    }
+    Ok(())
 }
 
 /// The log `config` sets on `host`, each line scrubbed by `scrubber`, and
@@ -294,11 +318,13 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     }
 
     /// `http`, each request it sends counted with the run's others, each
-    /// secret it carries known to the log's scrubber, and each heard where
-    /// the host does not hear its own.
+    /// secret it carries known to the log's scrubber, each heard where the
+    /// host does not hear its own, and each it may repeat sent again as
+    /// `[http]` says (ADR-0125).
     pub(crate) fn counted(&self, http: H::Http) -> Counted<H::Http> {
         Counted::scrubbed(http, Arc::clone(&self.made), self.log.scrubber().clone())
             .hearing(self.traced.clone())
+            .retrying(Retrying::of(&*self.host, &self.config.http))
     }
 
     /// Every route, source and destination, connected.
@@ -698,14 +724,15 @@ impl<H: Host> Through<H> for Polling {
         serving: &ServingOn<'_, H, S, K>,
         run: &str,
     ) -> Vec<Swept> {
-        poll(
+        let swept = poll(
             serving.config,
             serving.connected,
             serving.ports,
             serving.verifier,
             run,
         )
-        .await
+        .await;
+        stood(serving.config, serving.ports, swept).await
     }
 }
 
@@ -781,7 +808,8 @@ impl<H: Host> Through<H> for Reporting {
         serving: &ServingOn<'_, H, S, K>,
         run: &str,
     ) -> Vec<Swept> {
-        report(serving.config, serving.connected, serving.ports, run).await
+        let swept = report(serving.config, serving.connected, serving.ports, run).await;
+        stood(serving.config, serving.ports, swept).await
     }
 }
 

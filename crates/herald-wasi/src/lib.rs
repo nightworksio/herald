@@ -3,5 +3,7 @@
 //! alone, and reads the rest of herald through `herald-compose`. Built with
 //! the `spin` feature it keeps records in the databases Spin offers.
 
+#![recursion_limit = "256"]
+
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 mod component;

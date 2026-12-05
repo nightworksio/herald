@@ -4,7 +4,7 @@ use crate::Decisions;
 use herald_core::Decided;
 use herald_core::{
     Cursor, DestinationName, Entry, Hold, KeptToken, Key, Latest, Listing, Membership, Pending,
-    RouteId, Schedule, SourceName, State, Subscription,
+    RouteId, Schedule, SourceName, Standings, State, Subscription,
 };
 use jiff::Timestamp;
 
@@ -89,6 +89,18 @@ impl Cursors for Erased<'_, dyn DynStore + '_> {
 
     async fn forget_member(&self, source: &SourceName, id: &str) -> Result<(), StoreError> {
         self.0.forget_member_boxed(source, id).await
+    }
+
+    async fn standings(&self) -> Result<Option<Versioned<Standings>>, StoreError> {
+        self.0.standings_boxed().await
+    }
+
+    async fn put_standings(
+        &self,
+        standings: &Standings,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.0.put_standings_boxed(standings, expected).await
     }
 }
 

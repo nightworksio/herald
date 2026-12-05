@@ -233,6 +233,10 @@ pub(crate) enum Fault {
     MemberConflicts,
     ForgetsMembers,
     ListingConflicts,
+    /// Reading how each source stood fails.
+    ReadsStandings,
+    /// Every write of how each source stood loses to another run's.
+    StandingsConflicts,
     ReadsTokens,
     WritesTokens,
     ReadsPublished,
@@ -574,6 +578,25 @@ impl Cursors for Failing {
             return Err(broken());
         }
         self.inner.forget_member(source, id).await
+    }
+
+    async fn standings(&self) -> Result<Option<Versioned<herald_core::Standings>>, StoreError> {
+        if self.fault == Fault::ReadsStandings {
+            return Err(broken());
+        }
+        self.inner.standings().await
+    }
+
+    async fn put_standings(
+        &self,
+        standings: &herald_core::Standings,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        if self.fault == Fault::StandingsConflicts {
+            *self.writes.lock().unwrap() += 1;
+            return Ok(Written::Conflict);
+        }
+        self.inner.put_standings(standings, expected).await
     }
 }
 

@@ -142,7 +142,15 @@ pub fn polled_as(swept: &Swept, printed: Printed) -> Vec<Told> {
         Some(member) => format!("{} {member}", swept.source.as_str()),
         None => swept.source.as_str().to_owned(),
     };
-    match &swept.outcome {
+    swept_as(&source, &swept.outcome, printed)
+}
+
+/// What `outcome`, a sweep of `source`, says, its events named as `printed`
+/// says.
+fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
+    let source = source.to_owned();
+    match outcome {
+        Sweep::Failed { sweep, polls, most } => failed(&source, sweep, (polls, *most), printed),
         Sweep::Unchanged => vec![Told::info(format!(
             "{source}: unchanged since the last poll"
         ))],
@@ -235,6 +243,45 @@ pub fn polled_as(swept: &Swept, printed: Printed) -> Vec<Told> {
             lines
         }
     }
+}
+
+/// What `sweep`, a failed sweep of `source`, says, with how many of its
+/// source's `polls` in a row failed: a warning while fewer than `most`
+/// did, and an error once as many did, or where how many is not known
+/// (ADR-0125).
+fn failed(
+    source: &str,
+    sweep: &Sweep,
+    (polls, most): (&Result<u32, String>, u32),
+    printed: Printed,
+) -> Vec<Told> {
+    let mut lines = swept_as(source, sweep, printed);
+    let (level, said) = match polls {
+        Ok(polls) if *polls < most => (
+            Level::Warn,
+            format!("{polls} of its polls in a row failed; the run fails once {most} do."),
+        ),
+        Ok(polls) => (
+            Level::Error,
+            format!(
+                "{polls} of its polls in a row failed, as many as [run] failing_polls lets, so the run fails."
+            ),
+        ),
+        Err(why) => (
+            Level::Error,
+            format!(
+                "How many of its polls in a row failed is not known, as {why}, so the run fails."
+            ),
+        ),
+    };
+    match lines.first_mut() {
+        Some(head) => {
+            let stop = if head.text.ends_with('.') { "" } else { "." };
+            *head = Told::at(level, format!("{}{stop} {said}", head.text));
+        }
+        None => lines.push(Told::at(level, format!("{source}: {said}"))),
+    }
+    lines
 }
 
 /// What became of each of `announced`, events of `source` named as

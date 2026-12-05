@@ -441,7 +441,7 @@ async fn posted<T: DeserializeOwned>(
 ) -> Result<T, Unpolled> {
     let request = crate::forge::authorized(
         crate::Forge::GitHub,
-        crate::graphql::posted(&reader.graphql, body, reader.origin.reading().parse),
+        crate::graphql::queried(&reader.graphql, body, reader.origin.reading().parse),
         reader.token.as_ref(),
     );
     let answered: Answered<T> = reader.needed(http, request, what).await?;

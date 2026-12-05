@@ -11,7 +11,7 @@ use herald_core::{
 };
 use herald_core::{
     Cursor, DestinationName, Entry, Hold, Key, Latest, Listing, Membership, Pending, RouteId,
-    Schedule, SourceName, State, Subscription,
+    Schedule, SourceName, Standings, State, Subscription,
 };
 use herald_core::{Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed};
 use jiff::Timestamp;
@@ -125,6 +125,24 @@ impl<T: Cursors> Cursors for Option<&T> {
         match self {
             Some(kept) => kept.forget_member(source, id).await,
             None => Unkept.forget_member(source, id).await,
+        }
+    }
+
+    async fn standings(&self) -> Result<Option<Versioned<Standings>>, StoreError> {
+        match self {
+            Some(kept) => kept.standings().await,
+            None => Unkept.standings().await,
+        }
+    }
+
+    async fn put_standings(
+        &self,
+        standings: &Standings,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self {
+            Some(kept) => kept.put_standings(standings, expected).await,
+            None => Unkept.put_standings(standings, expected).await,
         }
     }
 }

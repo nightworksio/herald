@@ -48,7 +48,8 @@ pub(crate) struct RecordsFile {
     /// most once a minute, where absent.
     #[schemars(with = "Option<ActivityFile>")]
     pub(crate) activity: Option<Spanned<ActivityFile>>,
-    /// How many times a write that lost a race to an unrelated write is
+    /// How many times a write that lost a race to an unrelated write, or
+    /// that met an unreachable store and was read back as not made, is
     /// tried.
     pub(crate) attempts: Option<Attempts>,
 }

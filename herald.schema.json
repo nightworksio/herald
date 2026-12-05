@@ -132,7 +132,7 @@
       }
     },
     "run": {
-      "description": "How many routes and sources a run goes through at once.",
+      "description": "How many routes and sources a run goes through at once, and how many\npolls of a source in a row may fail before one fails the run.",
       "$ref": "#/$defs/Run"
     },
     "schedule": {
@@ -829,7 +829,7 @@
       ]
     },
     "Attempts": {
-      "description": "How many times the store tries a write that lost a race to an unrelated write, 3 by default.",
+      "description": "How many times the store tries a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, 3 by default.",
       "type": "integer",
       "maximum": 12,
       "minimum": 1
@@ -5099,6 +5099,20 @@
           "description": "The proxy herald's own requests go through: \"environment\", the\nhost's `HTTPS_PROXY` and `NO_PROXY` where it honours them; \"none\";\nor a proxy's http or https URL. \"environment\" where absent.",
           "type": "string"
         },
+        "retries": {
+          "description": "How many more times a request herald may repeat, a `GET` or a\nGraphQL query, is sent within the run where it was answered with a\nserver's own failure but 501, or not in time, or reached no host, or\nwith a 403 or 429 whose `Retry-After` says when; 2 where absent, at\nmost 8, and 0 sends each once. A host that cannot wait sends each\nonce (ADR-0125).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "retry_after": {
+          "description": "The longest wait an answer's `Retry-After` may ask for and still be\nwaited out within the run; an answer asking longer is not sent again,\nand no doubled wait is longer. \"1m\" where absent, and at most \"4m\".",
+          "$ref": "#/$defs/Duration"
+        },
+        "retry_wait": {
+          "description": "How long herald waits before sending such a request the second\ntime, doubled before each time after; \"1s\" where absent, and at\nmost \"4s\".",
+          "$ref": "#/$defs/Duration"
+        },
         "total": {
           "description": "How long a request may take, from sending it to the end of its\nanswer; \"30s\" where absent. `HERALD_TIMEOUT_MS` takes its place.",
           "$ref": "#/$defs/Duration"
@@ -7834,9 +7848,15 @@
       "additionalProperties": false
     },
     "Run": {
-      "description": "`[run]`: how many routes and sources a run goes through at once.",
+      "description": "`[run]`: how many routes and sources a run goes through at once, and\nhow many polls of a source in a row may fail before one fails the run.",
       "type": "object",
       "properties": {
+        "failing_polls": {
+          "description": "How many polls of a source in a row may fail, each told as a\nwarning, before a failed poll of it fails the run; 3 where absent,\nat most 12, and 1 fails the run at a source's first failed poll\n(ADR-0125).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        },
         "routes": {
           "description": "How many routes an event is announced to at once; 4 where absent,\nand 1 announces to one route after another in the file's order.",
           "type": "integer",
@@ -10751,7 +10771,7 @@
               "$ref": "#/$defs/ActivityFile"
             },
             "attempts": {
-              "description": "How many times a write that lost a race to an unrelated write is\ntried.",
+              "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "busy": {
@@ -10809,7 +10829,7 @@
               "$ref": "#/$defs/ActivityFile"
             },
             "attempts": {
-              "description": "How many times a write that lost a race to an unrelated write is\ntried.",
+              "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "connect_timeout": {
@@ -10872,7 +10892,7 @@
               "$ref": "#/$defs/ActivityFile"
             },
             "attempts": {
-              "description": "How many times a write that lost a race to an unrelated write is\ntried.",
+              "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "binding": {
@@ -10926,7 +10946,7 @@
               "$ref": "#/$defs/ActivityFile"
             },
             "attempts": {
-              "description": "How many times a write that lost a race to an unrelated write is\ntried.",
+              "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "binding": {
@@ -10984,7 +11004,7 @@
               "$ref": "#/$defs/ActivityFile"
             },
             "attempts": {
-              "description": "How many times a write that lost a race to an unrelated write is\ntried.",
+              "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "keep_activity": {
@@ -11042,7 +11062,7 @@
               "$ref": "#/$defs/ActivityFile"
             },
             "attempts": {
-              "description": "How many times a write that lost a race to an unrelated write is\ntried.",
+              "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "keep_activity": {
@@ -11108,7 +11128,7 @@
               "$ref": "#/$defs/ActivityFile"
             },
             "attempts": {
-              "description": "How many times a write that lost a race to an unrelated write is\ntried.",
+              "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "endpoint": {
@@ -11182,7 +11202,7 @@
               "type": "string"
             },
             "attempts": {
-              "description": "How many times a write that lost a race to an unrelated write is\ntried.",
+              "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "branch": {
@@ -11249,7 +11269,7 @@
               "type": "string"
             },
             "attempts": {
-              "description": "How many times a write that lost a race to an unrelated write is\ntried.",
+              "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "branch": {
@@ -11316,7 +11336,7 @@
               "type": "string"
             },
             "attempts": {
-              "description": "How many times a write that lost a race to an unrelated write is\ntried.",
+              "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "branch": {
@@ -11394,7 +11414,7 @@
               "$ref": "#/$defs/ActivityFile"
             },
             "attempts": {
-              "description": "How many times a write that lost a race to an unrelated write is\ntried.",
+              "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "keep_activity": {
@@ -11460,7 +11480,7 @@
               "type": "string"
             },
             "attempts": {
-              "description": "How many times a write that lost a race to an unrelated write is\ntried.",
+              "description": "How many times a write that lost a race to an unrelated write, or\nthat met an unreachable store and was read back as not made, is\ntried.",
               "$ref": "#/$defs/Attempts"
             },
             "keep_activity": {

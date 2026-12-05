@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU32, NonZeroUsize};
 
 use herald_core::{
     Attempts, DestinationName, Glob, Inbound, Kind, KindSpecs, Profile, Retention, Route, RouteId,
@@ -20,7 +20,8 @@ pub struct Config {
     pub store: ConfiguredStore,
     /// How long the store keeps what herald records.
     pub retention: Retention,
-    /// How many times the store tries a write that lost a race.
+    /// How many times the store tries a write that lost a race, or that met
+    /// an unreachable store and was read back as not made.
     pub attempts: Attempts,
     /// How far a template may go as it renders.
     pub render: Sandbox,
@@ -62,7 +63,8 @@ pub struct Config {
     pub schedule: Schedule,
     /// How a run holds and keeps an announcement.
     pub announce: Announce,
-    /// How many routes and sources a run goes through at once.
+    /// How many routes and sources a run goes through at once, and how many
+    /// polls of a source in a row may fail before one fails the run.
     pub run: Run,
     /// How doctor judges the config.
     pub doctor: Doctor,
@@ -602,13 +604,17 @@ pub struct Cli {
     pub private: bool,
 }
 
-/// How many routes and sources a run goes through at once.
+/// How many routes and sources a run goes through at once, and how many
+/// polls of a source in a row may fail before one fails the run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Run {
     /// How many routes an event is announced to at once.
     pub routes: NonZeroUsize,
     /// How many sources a poll reads at once.
     pub sources: NonZeroUsize,
+    /// How many polls of a source in a row may fail, each a warning,
+    /// before a failed poll of it fails the run (ADR-0125).
+    pub failing_polls: NonZeroU32,
 }
 
 impl Run {
@@ -617,6 +623,11 @@ impl Run {
     pub(crate) const ROUTES: NonZeroUsize = NonZeroUsize::new(4).unwrap();
     /// How many sources are read at once where the config says nothing.
     pub(crate) const SOURCES: NonZeroUsize = NonZeroUsize::new(4).unwrap();
+    /// How many polls of a source in a row may fail where the config says
+    /// nothing.
+    pub const FAILING_POLLS: NonZeroU32 = NonZeroU32::new(3).unwrap();
+    /// The most a config may let fail: four times the default.
+    pub const FAILING_POLLS_MOST: NonZeroU32 = NonZeroU32::new(12).unwrap();
 }
 
 impl Default for Run {
@@ -624,6 +635,7 @@ impl Default for Run {
         Self {
             routes: Self::ROUTES,
             sources: Self::SOURCES,
+            failing_polls: Self::FAILING_POLLS,
         }
     }
 }

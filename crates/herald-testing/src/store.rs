@@ -9,11 +9,11 @@ use std::sync::Mutex;
 use herald_core::{
     AuditDay, Cursor, DestinationName, Entry, Feed, Hold, KeptToken, Key, Latest, Listing,
     Membership, PeerKeys, Pending, Publication, PublishedKeys, RouteId, Schedule, SourceName,
-    State, Subscription, Window,
+    Standings, State, Subscription, Window,
 };
 use herald_ports::{
-    Admitted, Announcements, Cursors, Deliveries, Held, Inboxes, Keeper, Ledger, Notes, Outboxed,
-    Pins, Positions, Published, Schedules, StoreError, Subscriptions, Tokens, Version, Versioned,
+    Admitted, Announcements, Deliveries, Held, Inboxes, Keeper, Ledger, Notes, Outboxed, Pins,
+    Positions, Published, Schedules, StoreError, Subscriptions, Tokens, Version, Versioned,
     Waiting, Written,
 };
 use jiff::Timestamp;
@@ -25,6 +25,7 @@ struct FakeState {
     entries: BTreeMap<Key, Versioned<Entry>>,
     cursors: BTreeMap<SourceName, Versioned<Cursor>>,
     listings: BTreeMap<SourceName, Versioned<Listing>>,
+    standings: BTreeMap<(), Versioned<Standings>>,
     members: BTreeMap<(SourceName, String), Versioned<Membership>>,
     schedules: Vec<Schedule>,
     subscriptions: BTreeSet<Subscription>,
@@ -139,89 +140,6 @@ impl Ledger for FakeStore {
             .collect();
         state.entries.retain(|key, _| !expired.contains(key));
         Ok(expired)
-    }
-}
-
-impl Cursors for FakeStore {
-    async fn cursor(&self, source: &SourceName) -> Result<Option<Versioned<Cursor>>, StoreError> {
-        Ok(lock(&self.state).cursors.get(source).cloned())
-    }
-
-    async fn put_cursor(
-        &self,
-        source: &SourceName,
-        cursor: &Cursor,
-        expected: Option<Version>,
-    ) -> Result<Written, StoreError> {
-        let mut state = lock(&self.state);
-        Ok(compare_and_set(
-            &mut state.cursors,
-            source.clone(),
-            cursor,
-            expected,
-        ))
-    }
-
-    async fn listing(&self, source: &SourceName) -> Result<Option<Versioned<Listing>>, StoreError> {
-        Ok(lock(&self.state).listings.get(source).cloned())
-    }
-
-    async fn put_listing(
-        &self,
-        source: &SourceName,
-        listing: &Listing,
-        expected: Option<Version>,
-    ) -> Result<Written, StoreError> {
-        let mut state = lock(&self.state);
-        Ok(compare_and_set(
-            &mut state.listings,
-            source.clone(),
-            listing,
-            expected,
-        ))
-    }
-
-    async fn members(&self, source: &SourceName) -> Result<Vec<Versioned<Membership>>, StoreError> {
-        Ok(lock(&self.state)
-            .members
-            .iter()
-            .filter(|((owner, _), _)| owner == source)
-            .map(|(_, membership)| membership.clone())
-            .collect())
-    }
-
-    async fn member(
-        &self,
-        source: &SourceName,
-        id: &str,
-    ) -> Result<Option<Versioned<Membership>>, StoreError> {
-        Ok(lock(&self.state)
-            .members
-            .get(&(source.clone(), id.to_owned()))
-            .cloned())
-    }
-
-    async fn put_member(
-        &self,
-        source: &SourceName,
-        membership: &Membership,
-        expected: Option<Version>,
-    ) -> Result<Written, StoreError> {
-        let mut state = lock(&self.state);
-        let key = (source.clone(), membership.repository.id.clone());
-        Ok(compare_and_set(
-            &mut state.members,
-            key,
-            membership,
-            expected,
-        ))
-    }
-
-    async fn forget_member(&self, source: &SourceName, id: &str) -> Result<(), StoreError> {
-        lock(&self.state)
-            .members
-            .remove(&(source.clone(), id.to_owned()));
-        Ok(())
     }
 }
 
@@ -979,6 +897,8 @@ impl Keeper for FakeStore {
         vec![]
     }
 }
+
+mod cursors;
 
 #[cfg(test)]
 mod tests;

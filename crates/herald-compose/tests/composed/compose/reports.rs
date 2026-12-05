@@ -37,7 +37,10 @@ fn a_report_round_runs_where_no_poll_runs_and_says_where_it_stopped() {
     assert_eq!(reported.len(), 1, "{reported:?}");
     assert_eq!(reported[0].source.as_str(), "daily");
     assert!(
-        matches!(reported[0].outcome, Sweep::Stopped(Stop::Store(_))),
+        matches!(
+            &reported[0].outcome,
+            Sweep::Failed { sweep, .. } if matches!(**sweep, Sweep::Stopped(Stop::Store(_)))
+        ),
         "{reported:?}"
     );
 }

@@ -83,7 +83,7 @@ an event:
   or a source shows events alone, and `--outcome` takes any outcome above,
   `unrouted` for an event no route took, a press's answer, or `unverified`
   or `replay`.
-- `--format json` prints `{"entries": [...], "withheld": N, "uncounted": N, "refused": [...]}`.
+- `--format json` prints `{"entries": [...], "withheld": N, "uncounted": N, "refused": [...], "sources": {...}, "failing_polls": N}`.
 - The refused requests are printed after the entries, one line for each
   place and reason, summed over the days in the window; `--route` and
   `--source` leave them out.
@@ -93,7 +93,19 @@ an event:
   ([ADR-0069](decisions/0069-herald-s-commands-withhold-private-repositories-rows-unless-their-output-is-said-private.md)).
 - `--summary` also appends the public entries to `$GITHUB_STEP_SUMMARY`
   as a table, each shown literally, the rest counted.
-- It exits 1 where a route stopped in what it printed or withheld.
+- Each source whose last polls failed is printed last, with how many in a
+  row failed, since when, and whether that fails its runs, as `[run]
+  failing_polls` says
+  ([ADR-0125](decisions/0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md));
+  `--source` narrows them too, and `sources` in the JSON holds each one's
+  `failed` and `since`:
+
+  ```text
+  sources.gate: 2 of its polls in a row failed, the first at 2027-01-15T08:00:00Z; its runs fail once 3 do.
+  ```
+
+- It exits 1 where a route stopped in what it printed or withheld, or a
+  source's polls failed as many times in a row as `failing_polls`.
 - `--link` prints a link to the status page in place of the entries, and
   `--new-key` replaces the key links are signed under first; either takes
   no other flag (see below).

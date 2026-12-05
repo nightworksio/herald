@@ -24,6 +24,7 @@ mod pulls;
 mod raced;
 mod recalls;
 mod sql;
+mod standings;
 mod tokens;
 mod unkept;
 
@@ -495,6 +496,7 @@ async fn cursors<S: Cursors>(store: &S) -> Result<(), Failure> {
     checks.ensure(other.is_none(), "writing one cursor made another appear");
     raced::cursors(store, &mut checks).await?;
     members::members(store, &mut checks).await?;
+    standings::standings_kept(store, &mut checks).await?;
     checks.done()
 }
 

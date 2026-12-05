@@ -126,7 +126,7 @@ fn request(
     variables.insert("page".to_owned(), json!(page));
     let signals: Vec<&Signals> = members.iter().map(|(_, signals)| *signals).collect();
     let body = json!({ "query": query(&signals, fields), "variables": variables });
-    posted(endpoint, &body, parse)
+    queried(endpoint, &body, parse)
 }
 
 /// The request asking GitLab's GraphQL API at `endpoint` for the newest
@@ -146,7 +146,7 @@ fn gitlab_request(
         fields.gitlab
     );
     let body = json!({ "query": query, "variables": { "ids": ids, "page": page } });
-    posted(endpoint, &body, parse)
+    queried(endpoint, &body, parse)
 }
 
 /// What a GitLab project's global id is written after.
@@ -165,6 +165,13 @@ pub(crate) fn graphql_of(forge: Forge, options: &crate::SourceOptions) -> String
             herald_wire::github::graphql(&api)
         }
     })
+}
+
+/// The query `body` posted as JSON to `endpoint`, reading at most `parse`
+/// bytes: sent again where it failed in a way that may pass, as asking it
+/// again changes nothing (ADR-0125).
+pub(crate) fn queried(endpoint: &str, body: &Value, parse: usize) -> Request {
+    posted(endpoint, body, parse).repeatable()
 }
 
 /// `body` posted as JSON to `endpoint`, reading at most `parse` bytes.

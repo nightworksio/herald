@@ -236,7 +236,7 @@ pub(super) fn listing(
     let body = json!({ "query": query, "variables": { "path": path, "page": page } });
     authorized(
         Forge::GitLab,
-        crate::graphql::posted(endpoint, &body, parse),
+        crate::graphql::queried(endpoint, &body, parse),
         token,
     )
 }
@@ -319,7 +319,7 @@ pub(crate) fn opened_listing(
         json!({ "query": query, "variables": { "path": path, "page": page, "after": after } });
     authorized(
         Forge::GitLab,
-        crate::graphql::posted(endpoint, &body, parse),
+        crate::graphql::queried(endpoint, &body, parse),
         token,
     )
 }

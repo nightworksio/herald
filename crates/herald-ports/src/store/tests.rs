@@ -471,6 +471,11 @@ fn an_owner_source_s_records_kept_nowhere_answer_unsupported_naming_cursors() {
             unsupported(unkept.forget_member(&source, "1")),
             naming("cursors")
         );
+        assert_eq!(unsupported(unkept.standings()), naming("cursors"));
+        assert_eq!(
+            unsupported(unkept.put_standings(&herald_core::Standings::default(), None)),
+            naming("cursors")
+        );
     }
 }
 
