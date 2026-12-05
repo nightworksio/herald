@@ -1,7 +1,7 @@
 use herald_core::{Answering, Command};
 use jiff::SignedDuration;
 
-use crate::{DestinationConfig, Host, Permit, Placement, Variant};
+use crate::{DestinationConfig, Host, Permit, Placement, StandIn, Variant};
 
 /// A mistake in a destination's table or a route's options: what to write
 /// instead, and the key under the table it is at, where it is at one.
@@ -143,6 +143,13 @@ pub trait DestinationKind: 'static {
     /// Whether a route to it renders a template, converted to its dialect;
     /// false where each event goes as an envelope.
     const RENDERS: bool = true;
+
+    /// The keys of its table whose platform issues their value, each with
+    /// the value its placeholder stands in as (ADR-0006).
+    const STAND_INS: &[StandIn] = &[];
+    /// The keys of a route's own options for it whose platform issues their
+    /// value, each with the value its placeholder stands in as (ADR-0006).
+    const ROUTE_STAND_INS: &[StandIn] = &[];
 
     /// `options`, checked and completed with the files they name, read
     /// through `read`, with the faults the destination is kept beside.

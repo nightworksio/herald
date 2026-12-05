@@ -49,7 +49,17 @@ It names each secret and writes no secret's value. After writing it says,
 for each secret, where the forge keeps it and the section below on making
 it.
 
-## What is kept off
+## Values still to fill, and what is kept off
+
+A value still to fill is written as a placeholder, a whole string in angle
+brackets such as `channel = "<the releases channel's id>"`. The config loads
+with it: where the value is one a platform issues, such as an id, a client
+id, a public key or an address, it is checked with a value of that shape in
+its place. `herald doctor` lists each placeholder with its key, and
+`herald doctor --strict` fails while one is left. A run leaves out each
+route, board and destination holding one, warning of each, and a
+placeholder outside them stops the run
+([ADR-0006](decisions/0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md)).
 
 `off = true` keeps a route, a board or a merge queue off: it is loaded and
 checked as though it were on, `herald doctor` names it, and nothing

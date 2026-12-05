@@ -24,6 +24,7 @@ mod rerunning;
 mod session;
 mod setup;
 mod source;
+mod stand_in;
 mod store;
 mod viewing;
 
@@ -72,5 +73,6 @@ pub use source::{
     Registered, Registering, Remembers, Rounded, Source, SourceConfig, SourceKind, Standing,
     Unlisted, Unpolled, each_polled,
 };
+pub use stand_in::{StandIn, address, digits, domain, hex, named};
 pub use store::{ConfiguredStore, Offer, StoreConfig, StoreKind};
 pub use viewing::{Authorizing, Exchanging, UNVIEWED, Viewer, Viewing};

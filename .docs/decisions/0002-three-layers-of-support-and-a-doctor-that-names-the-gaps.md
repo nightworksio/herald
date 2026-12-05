@@ -1,6 +1,6 @@
 # ADR-0002: Three layers of support, each a superset of the one before, and a doctor that names what a layer cannot serve
 
-**Status:** Accepted; the names `--layer` takes superseded by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md), which names each host
+**Status:** Accepted; the names `--layer` takes superseded by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md), which names each host; decision 4's values still to fill amended in place on 2026-12-05
 **Date:** 2026-10-31
 
 ## Context
@@ -75,8 +75,15 @@ nothing happened.
    - a store whose credentials need more than the job's token, such as the
      repository-variables store, which `GITHUB_TOKEN` cannot write.
 
+   It lists each value still to fill, a placeholder written in its place,
+   by its key and its placeholder, with what no run reads until it is
+   filled
+   ([ADR-0006](0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md)),
+   so a config is checked before the accounts its values come from exist.
+
    It exits 0 when the layer serves everything, 1 when anything is
-   unservable, and 2 when the config is invalid. `--format json` prints the
+   unservable, or with `--strict` when a value is still to fill, and 2
+   when the config is invalid. `--format json` prints the
    same findings as JSON. `--online` also resolves every secret, asks each
    destination whether its credentials are accepted, and checks that the bot
    holds the permissions each route needs.

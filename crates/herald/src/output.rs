@@ -109,6 +109,9 @@ impl<'a> Logged<'a> {
         if let Some(unkept) = self.log.unkept() {
             self.write(&unkept);
         }
+        for unfilled in self.log.filling() {
+            self.write(&unfilled);
+        }
         for noted in self.log.noted() {
             self.write(&noted);
         }
@@ -121,6 +124,7 @@ impl<'a> Logged<'a> {
         let unkept = self.log.unkept();
         for noted in unkept
             .iter()
+            .chain(&self.log.filling())
             .chain(&self.log.noted())
             .chain(&self.log.stored())
         {

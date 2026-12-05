@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use herald_config::{Config, Guard, KeyCache, RouteConfig, Server};
+use herald_config::{Config, Guard, KeyCache, RouteConfig, Server, Unfilled};
 use herald_core::{
     Edits, Features, Inbound, LateRelease, Pinning, Pins, RecordKind, Sandbox, Signal, Threads,
     Withdraw,
@@ -64,6 +64,9 @@ pub struct Findings {
     pub notes: Vec<String>,
     /// What no run could get past.
     pub mistakes: Vec<String>,
+    /// Each value still to fill, as a placeholder holds its place, with
+    /// what no run reads until it is filled (ADR-0006).
+    pub unfilled: Vec<String>,
 }
 
 impl Findings {
@@ -72,6 +75,7 @@ impl Findings {
         self.gaps.extend(more.gaps);
         self.notes.extend(more.notes);
         self.mistakes.extend(more.mistakes);
+        self.unfilled.extend(more.unfilled);
     }
 
     /// `gap`, where `here` holds the config to what is set here, and else
@@ -901,6 +905,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     findings
         .mistakes
         .extend(Claimed::of_config(config).collisions(false));
+    findings.unfilled = config.unfilled.iter().map(Unfilled::line).collect();
     findings
 }
 

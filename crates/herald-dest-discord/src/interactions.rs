@@ -206,6 +206,17 @@ fn public_key(key: &str) -> bool {
     key.len() == PUBLIC_KEY_DIGITS && key.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
+/// The id standing in for the config's `n`th placeholder (ADR-0006).
+pub(crate) fn snowflake_stand_in(n: usize) -> String {
+    herald_kinds::digits(n, *SNOWFLAKE_DIGITS.start())
+}
+
+/// The public key standing in for the config's `n`th placeholder
+/// (ADR-0006).
+pub(crate) fn public_key_stand_in(n: usize) -> String {
+    herald_kinds::hex(n, PUBLIC_KEY_DIGITS)
+}
+
 /// Whether `name` may name a Discord command.
 pub(crate) fn command_name(name: &str) -> bool {
     (1..=COMMAND_NAME).contains(&name.len())

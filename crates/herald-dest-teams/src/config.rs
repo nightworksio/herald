@@ -3,14 +3,14 @@ use herald_core::{
 };
 use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Fault, Host, Interacted, Permit, Placed,
-    Placement, Placing, Reached,
+    Placement, Placing, Reached, StandIn, named,
 };
 use herald_ports::{Boxed, DynSecrets, Secret, SecretError};
 
 use crate::bot::Bot;
 use crate::interact::Interacting;
 use crate::interactions::Interactions;
-use crate::options::{DestinationOptions, RouteOptions, guid};
+use crate::options::{DestinationOptions, RouteOptions, guid, guid_stand_in};
 use crate::teams::{self, TEAMS, Teams, UNCHECKED};
 
 /// The kind of a Microsoft Teams destination, as the config spells it.
@@ -174,6 +174,20 @@ impl DestinationKind for TeamsKind {
     const CARRIES: &[&str] = crate::declared::CARRIES;
     const PRESET_WRITES: &[&str] = &["conversation", "subscribe", "threads"];
     const ADDRESSING: &[&str] = &["conversation"];
+    const STAND_INS: &[StandIn] = &[
+        StandIn {
+            key: "app_id",
+            value: guid_stand_in,
+        },
+        StandIn {
+            key: "tenant",
+            value: guid_stand_in,
+        },
+    ];
+    const ROUTE_STAND_INS: &[StandIn] = &[StandIn {
+        key: "conversation",
+        value: named,
+    }];
 
     type Options = DestinationOptions;
     type Route = RouteOptions;

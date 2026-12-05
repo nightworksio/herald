@@ -43,6 +43,7 @@ impl Loader<'_> {
         for (name, value) in named {
             let path = format!("people.{name}");
             let span = value.span();
+            let value = self.stood_in(value, super::unfilled::PERSON);
             let Some(file) = self.typed::<PersonFile>(value, &path) else {
                 continue;
             };

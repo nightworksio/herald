@@ -130,6 +130,7 @@ where
         run: String,
         keeping: Keeping,
     ) -> Result<Self, String> {
+        let (config, unfilled) = config.filled()?;
         let host = Arc::new(host);
         let made = Arc::new(AtomicUsize::new(0));
         let outbound = config.http.clone().timed(host.var(TIMEOUT_MS));
@@ -169,7 +170,7 @@ where
             .in_repository(host.var(GITHUB_REPOSITORY));
         let kind = keeping.run(uses);
         let missed = host.missed().unwrap_or_default();
-        let log = log.missing(missed.clone());
+        let log = log.missing(missed.clone()).unfilled(unfilled);
         let records = match keeping {
             Keeping::Stored(hosting) => {
                 let opener = Opener::new(
