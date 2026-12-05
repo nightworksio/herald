@@ -9,9 +9,11 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
-use herald_compose::Hosting;
+use herald_compose::{GITHUB_TOKEN, Hosting};
 use herald_config::{Config, Preset, SHIPPED};
+use herald_core::Address;
 use herald_kinds::{Answer, FirstRun, Variant, Written};
+use herald_ports::Secret;
 use herald_sources_forge::Forge;
 use tokio::io::AsyncBufRead;
 
@@ -22,12 +24,10 @@ use self::workflow::{
     Ci, GITLAB_CI, RELEASED, Released, UNIMAGED, Workflow, checkout, labelled, pinnable,
 };
 use self::written::{First, Kept, STORE_KEY, STORE_TOKEN};
-use crate::actions_policy::{Run, herald_action, judged};
+use crate::actions_policy::{Run, herald_action, judged, unknown};
 use crate::asking::{Asking, NONE, Question};
 use crate::cli::CONFIG;
 use crate::{DONE, STOPPED};
-use herald_compose::GITHUB_TOKEN;
-use herald_ports::Secret;
 
 mod made;
 pub(crate) mod remote;
@@ -196,7 +196,13 @@ pub(crate) async fn initialising(
         trigger::said(added.as_ref(), &mut asking);
         return Ok(DONE);
     }
-    let allowed = allowed((forge, api.as_deref(), &repository), &ran, trying).await;
+    let vouched = asked.api.is_some() || !asking.yes;
+    let allowed = allowed(
+        (forge, api.as_deref(), &repository),
+        (&ran, vouched),
+        trying,
+    )
+    .await;
     let written = finish(
         &files,
         (&first, variant, &ran, &allowed),
@@ -765,9 +771,12 @@ fn shown(files: &[(String, String)]) -> String {
 /// What the Actions settings of `repository` on `forge`, at `api` or the
 /// forge's own, say of the actions the GitHub workflow `ran` names, read
 /// with the token in `trying`'s `GITHUB_TOKEN`: a line each (ADR-0117).
+/// The token goes to GitHub's own API, a GHE.com tenant's, or an `api` the
+/// operator `vouched` for by `--api` or by answering its question; any
+/// other `api` is left unread.
 async fn allowed(
     (forge, api, repository): (Forge, Option<&str>, &str),
-    ran: &Ran,
+    (ran, vouched): (&Ran, bool),
     trying: &Trying<'_>,
 ) -> Vec<String> {
     let Ran::Workflow {
@@ -790,8 +799,31 @@ async fn allowed(
             reference: pin.split_whitespace().next(),
         },
     ];
-    let api = api.map_or_else(|| forge.api_at(forge.public_host()), ToOwned::to_owned);
-    let findings = judged(trying.connect, (&api, repository), token, &runs).await;
+    let findings = match api {
+        None => {
+            judged(
+                trying.connect,
+                (&forge.api_at(forge.public_host()), repository),
+                token,
+                &runs,
+            )
+            .await
+        }
+        Some(api)
+            if vouched
+                || Address::parse(api)
+                    .is_some_and(|address| Forge::at(address.host()) == Some(Forge::GitHub)) =>
+        {
+            judged(trying.connect, (api, repository), token, &runs).await
+        }
+        Some(api) => unknown(
+            repository,
+            &runs,
+            &format!(
+                "{GITHUB_TOKEN} goes to {api} only where --api names it; give --api to read them"
+            ),
+        ),
+    };
     findings
         .notes
         .into_iter()

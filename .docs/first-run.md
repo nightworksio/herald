@@ -138,8 +138,9 @@ at its pinned commit and the checkout at its pin, with the token in
 `GITHUB_TOKEN` (a classic token reads them with the `repo` scope).
 `herald doctor --online`, run beside a config whose repository's `origin`
 is on GitHub, a GHE.com tenant or a GitHub Enterprise Server a GitHub
-source reads, reads the same for `nightworksio/herald` at any ref. Each
-says (ADR-0117):
+source reads, reads the same for `nightworksio/herald` at any ref. On a
+GitHub Enterprise Server, `herald init --yes` sends the token only to an
+API `--api` names. Each says (ADR-0117):
 
 - that the settings allow it;
 - a mistake where they plainly refuse it: Actions turned off, only the

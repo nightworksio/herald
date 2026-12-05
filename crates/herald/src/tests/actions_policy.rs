@@ -271,11 +271,16 @@ fn doctor_reads_a_github_enterprise_server_s_settings_at_the_api_its_source_read
     );
 }
 
-/// What a first run on owner/app writing a GitHub workflow prints, with
-/// `vars` and `forge` answering, or printing alone where `print`.
-fn first_run(vars: &BTreeMap<String, String>, forge: &[(&str, u16, &str)], print: bool) -> String {
+/// What a first run on owner/app at `url` writing a GitHub workflow
+/// prints, given `more` flags, with `vars` and `forge` answering, and the
+/// requests it sent.
+fn first_run_at(
+    (url, more): (&str, &[&str]),
+    vars: &BTreeMap<String, String>,
+    forge: &[(&str, u16, &str)],
+) -> (String, Vec<String>) {
     let directory = tempfile::tempdir().unwrap();
-    git(directory.path(), "git@github.com:owner/app.git");
+    git(directory.path(), url);
     let world = answering(forge);
     let reaching = |_: herald_ports::Base<'_>, _: &herald_ports::Outbound| {
         Ok(crate::Connection::new(world.clone()))
@@ -288,12 +293,18 @@ fn first_run(vars: &BTreeMap<String, String>, forge: &[(&str, u16, &str)], print
     };
     let commit = "0a".repeat(20);
     let mut args = vec!["--chat", "slack", "--action", commit.as_str(), "--yes"];
-    if print {
-        args.push("--print");
-    }
+    args.extend(more);
     let (done, out) = asked_where(directory.path(), &args, "", (Some(key()), &trying));
     assert_eq!(done, Ok(DONE), "{out}");
-    out
+    let seen = world.state.lock().unwrap().seen.clone();
+    (out, seen)
+}
+
+/// What a first run on owner/app writing a GitHub workflow prints, with
+/// `vars` and `forge` answering, or printing alone where `print`.
+fn first_run(vars: &BTreeMap<String, String>, forge: &[(&str, u16, &str)], print: bool) -> String {
+    let more: &[&str] = if print { &["--print"] } else { &[] };
+    first_run_at(("git@github.com:owner/app.git", more), vars, forge).0
 }
 
 #[test]
@@ -338,5 +349,40 @@ fn a_first_run_says_what_the_repository_s_settings_say_of_its_workflow_s_actions
     assert!(
         tokenless.contains("is unknown: GITHUB_TOKEN is not set;"),
         "{tokenless}"
+    );
+}
+
+#[test]
+fn a_first_run_sends_github_token_to_an_enterprise_server_only_where_api_names_it() {
+    let vars = BTreeMap::from([("GITHUB_TOKEN".to_owned(), "token".to_owned())]);
+    let forge = [(
+        "/v3/repos/owner/app/actions/permissions",
+        200,
+        r#"{"enabled":true,"allowed_actions":"all"}"#,
+    )];
+    let remote = "git@ghe.example:owner/app.git";
+    let (derived, seen) = first_run_at((remote, &["--forge", "github"]), &vars, &forge);
+    assert!(derived.contains("is unknown: GITHUB_TOKEN goes to https://ghe.example/api/v3 only where --api names it; give --api to read them.\n"), "{derived}");
+    assert!(
+        !seen.iter().any(|line| line.contains("ghe.example")),
+        "{seen:?}"
+    );
+    let (named, seen) = first_run_at(
+        (
+            remote,
+            &["--forge", "github", "--api", "https://ghe.example/api/v3"],
+        ),
+        &vars,
+        &forge,
+    );
+    assert!(
+        named.contains("owner/app's Actions settings allow nightworksio/herald@"),
+        "{named}"
+    );
+    assert!(
+        seen.iter().any(
+            |line| line == "GET https://ghe.example/api/v3/repos/owner/app/actions/permissions"
+        ),
+        "{seen:?}"
     );
 }

@@ -411,6 +411,18 @@ async fn owner_said(reader: &Reader<'_>, owner: &str, runs: &[Run<'_>]) -> Optio
     Some(format!("its organization {owner}'s settings {told}"))
 }
 
+/// That whether `repository`'s Actions settings let a workflow run `runs`
+/// is unknown, as `why` says.
+pub(crate) fn unknown(repository: &str, runs: &[Run<'_>], why: &str) -> Findings {
+    Findings {
+        notes: vec![format!(
+            "Whether {repository}'s Actions settings let a workflow run {} is unknown: {why}.",
+            names(runs)
+        )],
+        ..Findings::default()
+    }
+}
+
 /// What `repository`'s Actions settings, read at GitHub's REST API at
 /// `api` through `connect` with `token`, say of `runs` (ADR-0117).
 pub(crate) async fn judged(
@@ -419,13 +431,7 @@ pub(crate) async fn judged(
     token: Option<Secret>,
     runs: &[Run<'_>],
 ) -> Findings {
-    let unknown = |why: &str| Findings {
-        notes: vec![format!(
-            "Whether {repository}'s Actions settings let a workflow run {} is unknown: {why}.",
-            names(runs)
-        )],
-        ..Findings::default()
-    };
+    let unknown = |why: &str| unknown(repository, runs, why);
     let Some(token) = token else {
         return unknown(&format!(
             "{GITHUB_TOKEN} is not set; set it to a token that may read them, a classic token's {REPOSITORY_SCOPE} scope, and run herald doctor --online"
