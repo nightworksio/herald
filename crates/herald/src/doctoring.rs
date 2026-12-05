@@ -11,10 +11,11 @@ use herald_config::{Config, Rotation, Uses};
 use herald_crypto::RingSigner;
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{
-    Announced, EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier, Wrangler,
+    Announced, EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier, Workflow, Wrangler,
     approve_bot_doctored, approve_tokens_doctored, doctor, egress_guarded, handed_over,
     kept_tokens, keys, online, recalls, shared, trial,
 };
+use herald_kinds::{GITHUB_API_URL, GITHUB_WORKFLOW_REF};
 use herald_ports::{Clock as _, Keyring, Secrets as _, Store};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -284,6 +285,14 @@ pub(crate) async fn here(
     }
 }
 
+/// The workflow file this run is from, where GitHub Actions names it in
+/// `vars`.
+fn running(vars: &BTreeMap<String, String>) -> Option<Workflow> {
+    let named = vars.get(GITHUB_WORKFLOW_REF)?;
+    let api = vars.get(GITHUB_API_URL)?;
+    Workflow::running(api, named)
+}
+
 /// The layer the command `run` runs on, where it warns of the gaps it
 /// leaves (ADR-0002).
 pub(crate) fn warning(run: &Running, vars: &BTreeMap<String, String>) -> Option<Hosting> {
@@ -335,6 +344,7 @@ async fn findings(
                         composed.connected(),
                         (&RingSigner::default(), SystemClock.now()),
                         composed.streams(),
+                        running(vars).as_ref(),
                     )
                     .await,
                 );

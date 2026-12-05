@@ -225,9 +225,11 @@ once.
    file on the queue's branch whose jobs' token may write the repository's
    contents (by a job's `permissions`, else the workflow's, else the
    repository's default workflow permissions) and each App installed on
-   the owner with Contents write but the one herald's own write credential
-   is, and names them, and what GitHub would not say, where `"signed"`
-   vouches for more than herald's own update. GitLab's rebase and
+   the owner with Contents write, leaving out the App herald's own write
+   credential is and the workflow file doctor runs from, as GitHub
+   Actions' `GITHUB_WORKFLOW_REF` and `GITHUB_API_URL` name it; it names
+   them, and what GitHub would not say, where `"signed"` vouches for more
+   than herald's own update. GitLab's rebase and
    Forgejo give no such proof (Forgejo's API cannot tell the instance's
    signature from an author's), so there it vouches for none. `"never"`: the pull request leaves as `head-moved`
    and a new gesture queues it. `"approved"`: where herald's record names

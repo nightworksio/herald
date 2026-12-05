@@ -169,6 +169,7 @@ mod merge_queues {
     use herald_ports::{Boxed, DynHttp};
     use herald_testing::ScriptedHttp;
 
+    use crate::doctor::Workflow;
     use crate::prepare::{MergeReading, PreparedSource, Signing};
 
     #[derive(Debug)]
@@ -329,10 +330,10 @@ mod merge_queues {
             read: None,
         };
         let http = ScriptedHttp::new(Vec::new());
-        pollster::block_on(super::super::merging::forge_said(&[(
-            &source,
-            &http as &dyn DynHttp,
-        )]))
+        pollster::block_on(super::super::merging::forge_said(
+            &[(&source, &http as &dyn DynHttp)],
+            None,
+        ))
     }
 
     const FORGE: (Runs, &str) = (Runs::Forge, "github");
@@ -470,10 +471,7 @@ mod merge_queues {
     fn doctor_reads_who_else_writes_where_a_gesture_vouches_for_herald_s_update_by_the_forge_s_signature()
      {
         let signed = MergeReading {
-            signing: Some(Signing {
-                app: Some("Iv23own".to_owned()),
-                installation: None,
-            }),
+            signing: Some(signing(Some("Iv23own"), None)),
             ..reading("signed", OWN, said(Some(true), queued(None, false, None)))
         };
         let findings = doctored(vec![signed]);
@@ -501,6 +499,91 @@ mod merge_queues {
         );
     }
 
+    fn signing(app: Option<&str>, installation: Option<u64>) -> Signing {
+        Signing {
+            app: app.map(ToOwned::to_owned),
+            installation,
+            api: "https://api.github.com".to_owned(),
+            repository: "o/r".to_owned(),
+        }
+    }
+
+    #[test]
+    fn the_workflow_doctor_runs_from_is_herald_s_own_and_left_out() {
+        let writers = Writers {
+            workflows: vec![
+                ".github/workflows/herald.yml".to_owned(),
+                ".github/workflows/bump.yml".to_owned(),
+            ],
+            ..Writers::default()
+        };
+        let said = |api: &str, named: &str| {
+            let running = Workflow::running(api, named);
+            super::super::merging::others("q", (&signing(None, None), running.as_ref()), &writers)
+        };
+        let own = said(
+            "https://api.github.com/",
+            "O/R/.github/workflows/herald.yml@refs/heads/main",
+        );
+        assert!(
+            own.contains("; the workflow .github/workflows/bump.yml may write"),
+            "{own}"
+        );
+        for elsewhere in [
+            said(
+                "https://api.github.com",
+                "o/other/.github/workflows/herald.yml@refs/heads/main",
+            ),
+            said(
+                "https://ghe.example/api/v3",
+                "o/r/.github/workflows/herald.yml@refs/heads/main",
+            ),
+            said(
+                "https://api.github.com",
+                "o/r/.github/workflows/bump.yml@refs/pull/1/merge",
+            ),
+        ] {
+            assert!(
+                elsewhere.contains("the workflow .github/workflows/herald.yml"),
+                "{elsewhere}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_workflow_is_read_from_github_s_ref_of_it() {
+        assert!(
+            Workflow::running(
+                "https://api.github.com",
+                "o/r/.github/workflows/a@b.yml@refs/heads/x@y"
+            )
+            .is_some()
+        );
+        assert_eq!(
+            Workflow::running(
+                "https://api.github.com",
+                "o/r/.github/workflows/a@b.yml@refs/heads/x@y"
+            ),
+            Workflow::running(
+                "https://api.github.com/",
+                "o/r/.github/workflows/a@b.yml@refs/tags/v1"
+            )
+        );
+        for unnamed in [
+            "o/r/.github/workflows/a.yml",
+            "o/r@refs/heads/main",
+            "o//.github/workflows/a.yml@refs/heads/main",
+            "",
+        ] {
+            assert_eq!(
+                Workflow::running("https://api.github.com", unnamed),
+                None,
+                "{unnamed}"
+            );
+        }
+        assert!(Workflow::running("https://api.github.com", "o/r/a.yml@refs/heads/main").is_some());
+    }
+
     #[test]
     fn every_writer_but_herald_s_own_app_is_named() {
         let app = |name: &str, (id, client): (u64, Option<&str>), installation: u64| WritingApp {
@@ -520,31 +603,20 @@ mod merge_queues {
             ],
             unread: Vec::new(),
         };
-        let said = |signing: Signing| super::super::merging::others("q", &signing, &writers);
-        let by_client = said(Signing {
-            app: Some("Iv23own".to_owned()),
-            installation: Some(30),
-        });
+        let said =
+            |signing: Signing| super::super::merging::others("q", (&signing, None), &writers);
+        let by_client = said(signing(Some("Iv23own"), Some(30)));
         assert!(
             by_client.contains(
                 "the workflow .github/workflows/bump.yml, the App by-id and the App picked where it is installed on this repository may write the repository's contents"
             ),
             "{by_client}"
         );
-        let by_id = said(Signing {
-            app: Some("2".to_owned()),
-            installation: None,
-        });
+        let by_id = said(signing(Some("2"), None));
         assert!(by_id.contains("the App own, the App installed"), "{by_id}");
         assert!(!by_id.contains("by-id"), "{by_id}");
-        let alone = super::super::merging::others(
-            "q",
-            &Signing {
-                app: None,
-                installation: None,
-            },
-            &Writers::default(),
-        );
+        let alone =
+            super::super::merging::others("q", (&signing(None, None), None), &Writers::default());
         assert!(
             alone.ends_with(
                 "no workflow's token and no App but herald's own may write the repository's contents, so it vouches for herald's own update alone."
