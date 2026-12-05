@@ -32,8 +32,8 @@ enough to start.
 
 - forge releases and CI runs from GitHub, GitLab and Forgejo or Gitea,
   from one repository or every repository an owner holds;
-- package versions from Packagist, crates.io, npm and Docker Hub, and
-  image tags from ghcr and any OCI registry;
+- package versions from Packagist, crates.io, npm, Docker Hub and PyPI,
+  and image tags from ghcr and any OCI registry;
 - entries in RSS and Atom feeds;
 - anything an app says, through the CLI or the HTTP API.
 
@@ -677,6 +677,24 @@ prints a view now ([`.docs/queue.md`](.docs/queue.md)); a view's `decide` asks
 models only what its rules cannot tell ([`.docs/deciders.md`](.docs/deciders.md));
 a `[merge_queues.<name>]` table merges what a writer queues, by `herald merge-queue --apply` or the Action's `command: merge-queue` with `apply: true` on a schedule ([`.docs/merging.md`](.docs/merging.md)).
 
+### Python packages
+
+`kind = "pypi"` takes one project's versions from PyPI, or from any
+Python index serving the Simple API's JSON form at version 1.1 or later:
+
+```toml
+[sources.dateutil]
+kind = "pypi"
+package = "python-dateutil"
+```
+
+`api` names another index by its Simple API base
+(`https://pypi.org/simple` where absent), and `username` with `token`
+signs in to a private one as HTTP Basic. A version is announced once a
+file of it not yanked is uploaded, at that file's upload time, and takes
+the identity `pypi/<normalised name>/<version>`; a PEP 440 pre-release
+such as `1.0rc1` is told as one.
+
 ### A package not yet published
 
 A registry source naming one `package` fails its poll where the registry
@@ -981,7 +999,7 @@ What is built on `main`, and the decision each part follows:
 | The core: events, routes, rendering, dialects, chunking, the never-twice plan | [ADR-0001](.docs/decisions/0001-a-sans-io-core-behind-ports.md) | yes |
 | The ports, fakes and the conformance suites every store, keyring, database, key-value store and host passes | [ADR-0001](.docs/decisions/0001-a-sans-io-core-behind-ports.md), [ADR-0005](.docs/decisions/0005-an-announcement-is-sent-once-and-finished-if-interrupted.md) | yes |
 | `herald.toml` and its JSON Schema | [ADR-0006](.docs/decisions/0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md) | yes |
-| Sources: forges, registries, feeds, apps | [ADR-0003](.docs/decisions/0003-every-source-becomes-one-neutral-event.md) | forge releases from GitHub, GitLab and Forgejo, by their event and by polling; package versions from Packagist, crates.io, npm and Docker Hub, one package or every package of a namespace ([ADR-0039](.docs/decisions/0039-a-registry-source-takes-every-package-of-a-namespace.md)), a GitHub owner's container images ([ADR-0040](.docs/decisions/0040-a-ghcr-source-announces-an-owner-s-images-as-their-repositories-projects.md)), and RSS and Atom feed entries, by polling; an app's events, through `herald announce --event` and `herald server` ([ADR-0015](.docs/decisions/0015-an-app-is-a-source-routes-name-announcing-with-hashed-tokens-scoped-to-its-projects.md)) |
+| Sources: forges, registries, feeds, apps | [ADR-0003](.docs/decisions/0003-every-source-becomes-one-neutral-event.md) | forge releases from GitHub, GitLab and Forgejo, by their event and by polling; package versions from Packagist, crates.io, npm, Docker Hub and PyPI ([ADR-0123](.docs/decisions/0123-a-pypi-source-reads-a-project-s-versions-through-the-simple-api.md)), one package or every package of a namespace ([ADR-0039](.docs/decisions/0039-a-registry-source-takes-every-package-of-a-namespace.md)), a GitHub owner's container images ([ADR-0040](.docs/decisions/0040-a-ghcr-source-announces-an-owner-s-images-as-their-repositories-projects.md)), and RSS and Atom feed entries, by polling; an app's events, through `herald announce --event` and `herald server` ([ADR-0015](.docs/decisions/0015-an-app-is-a-source-routes-name-announcing-with-hashed-tokens-scoped-to-its-projects.md)) |
 | Destination: Discord | [ADR-0004](.docs/decisions/0004-each-destination-gets-its-own-dialect-limits-and-features.md), [ADR-0011](.docs/decisions/0011-markers-count-only-on-herald-s-own-posts-a-route-keeps-one-pin-and-a-lock-archives.md) | yes, against reference fixtures until recorded ones replace them |
 | Inbound requests verified before they are parsed | [ADR-0007](.docs/decisions/0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md) | the signatures of GitHub, GitLab and Forgejo webhooks, Discord interactions and Slack requests, with the replay window, the Bot Framework token of a Teams activity, checked against its cloud's keys, and the homeserver token of a Matrix transaction, each webhook delivery admitted once ([ADR-0013](.docs/decisions/0013-a-webhook-delivery-is-admitted-once-released-when-it-fails-and-kept-for-a-week.md)), and an ActivityPub activity's HTTP signature and digest against its actor's key, read from a public address on the key's own origin, with the activity's actor held to that key's owner |
 | Destinations: Matrix, Slack, Microsoft Teams, email, Fediverse | [ADR-0004](.docs/decisions/0004-each-destination-gets-its-own-dialect-limits-and-features.md), [ADR-0036](.docs/decisions/0036-a-route-announces-each-project-as-an-actor-of-its-own.md), [ADR-0093](.docs/decisions/0093-a-teams-destination-posts-by-workflow-webhook-or-as-a-bot-in-every-cloud-and-the-bot-takes-commands.md), [ADR-0094](.docs/decisions/0094-an-email-destination-writes-one-mime-message-and-sends-it-by-smtp-or-a-provider-s-api.md) | the Fediverse through the Mastodon client API, Matrix through the client-server API, Slack by bot token or incoming webhook, with subscribers mentioned, and Microsoft Teams by Workflows webhook or as a bot in the public, GCC High and DoD clouds, and email through an SMTP server over TLS or required STARTTLS, signed in with a password or an XOAUTH2 token, on every host that opens connections, Amazon SES's API in every region AWS lists, FIPS and dual-stack endpoints included, Mailgun, Gmail and Microsoft Graph, and Postmark and Resend, each against reference fixtures; the ActivityPub actor's signed deliveries of each Note to its followers' shared inboxes, each follow kept and answered with a signed `Accept` and each undo forgetting its follower, and its key loaded by every run and by `herald doctor`; `herald server` serving its inbox, its Notes and the actor and WebFinger documents ([ADR-0014](.docs/decisions/0014-herald-server-answers-first-and-works-after-on-one-task-within-limits.md)); a route announcing each project as an actor of its own, a departed repository's actor kept while followed and gone after |

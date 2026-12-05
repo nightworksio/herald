@@ -23,6 +23,7 @@ pub fn kinds() -> Kinds {
         .source::<herald_sources_registry::CratesIoKind>()
         .source::<herald_sources_registry::NpmKind>()
         .source::<herald_sources_registry::DockerHubKind>()
+        .source::<herald_sources_registry::PyPiKind>()
         .source::<herald_sources_registry::OciKind>()
         .source::<herald_sources_feed::FeedKind>()
         .source::<herald_sources_herald::HeraldKind>()

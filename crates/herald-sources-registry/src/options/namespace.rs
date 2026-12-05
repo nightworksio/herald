@@ -10,7 +10,7 @@ use herald_core::{
 use jiff::SignedDuration;
 
 use super::RegistryOptions;
-use crate::Registry;
+use crate::{Lister, Registry};
 
 /// How a Packagist vendor's packages are listed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, schemars::JsonSchema)]
@@ -74,11 +74,11 @@ impl RegistryOptions {
     /// The namespace the source takes the packages of, where it names one.
     #[must_use]
     pub fn namespace_of(&self, registry: Registry) -> Option<&str> {
-        match registry {
-            Registry::Npm => self.scope.as_deref(),
-            Registry::Packagist => self.vendor.as_deref(),
-            Registry::CratesIo => self.owner.as_deref(),
-            Registry::DockerHub => self.namespace.as_deref(),
+        match registry.lister()? {
+            Lister::Npm => self.scope.as_deref(),
+            Lister::Packagist => self.vendor.as_deref(),
+            Lister::CratesIo => self.owner.as_deref(),
+            Lister::DockerHub => self.namespace.as_deref(),
         }
     }
 
@@ -125,11 +125,11 @@ impl RegistryOptions {
     }
 
     /// How many packages one page of the namespace's listing asks for on
-    /// `registry`.
+    /// `lister`.
     #[must_use]
-    pub fn listed_page(&self, registry: Registry) -> usize {
+    pub fn listed_page(&self, lister: Lister) -> usize {
         self.listed_page
-            .map_or(registry.listed_page(), NonZeroUsize::get)
+            .map_or(lister.listed_page(), NonZeroUsize::get)
     }
 
     /// How a Packagist vendor's packages are listed.
@@ -152,11 +152,12 @@ impl RegistryOptions {
     }
 
     /// Whether the namespace keys are sound on `registry`: one of `package`
-    /// and the registry's namespace key, written as the registry writes
-    /// it, with the keys that choose among its packages only beside the
-    /// namespace key.
+    /// and the registry's namespace key, where it lists a namespace,
+    /// written as the registry writes it, with the keys that choose among
+    /// its packages only beside the namespace key.
     pub(super) fn namespace_check(&self, registry: Registry) -> Result<(), String> {
-        let key = registry.namespace_key();
+        let lister = registry.lister();
+        let key = lister.map(Lister::key);
         if let Some(other) = [
             ("scope", self.scope.is_some()),
             ("vendor", self.vendor.is_some()),
@@ -164,38 +165,48 @@ impl RegistryOptions {
             ("namespace", self.namespace.is_some()),
         ]
         .into_iter()
-        .find_map(|(other, given)| (given && other != key).then_some(other))
+        .find_map(|(other, given)| (given && Some(other) != key).then_some(other))
         {
-            return Err(format!(
-                "the registry \"{}\" names a namespace by {key}; remove {other}",
-                registry.kind()
-            ));
+            return Err(match key {
+                Some(key) => format!(
+                    "the registry \"{}\" names a namespace by {key}; remove {other}",
+                    registry.kind()
+                ),
+                None => format!(
+                    "the registry \"{}\" lists no namespace of its packages; give package, and remove {other}",
+                    registry.kind()
+                ),
+            });
         }
-        let Some(namespace) = self.namespace_of(registry) else {
+        let (Some(lister), Some(namespace)) = (lister, self.namespace_of(registry)) else {
             if self.package.is_none() {
-                return Err(format!(
-                    "give package, or {key} to take every package of a namespace"
-                ));
+                return Err(match key {
+                    Some(key) => {
+                        format!("give package, or {key} to take every package of a namespace")
+                    }
+                    None => "give package".to_owned(),
+                });
             }
-            return self.unnamespaced(key);
+            return self.unnamespaced(registry);
         };
+        let key = lister.key();
         if self.package.is_some() {
             return Err(format!(
                 "package and {key} name different things; give one of them"
             ));
         }
-        if !registry.writes_namespace(namespace) {
+        if !lister.writes(namespace) {
             return Err(format!(
                 "\"{namespace}\" is not a {key}; give it as {}",
-                registry.namespace_shape()
+                lister.shape()
             ));
         }
-        self.namespaced(registry)
+        self.namespaced(lister)
     }
 
-    /// Whether a source naming one package gives no key that only a
-    /// namespace source takes.
-    fn unnamespaced(&self, key: &str) -> Result<(), String> {
+    /// Whether a source naming one package on `registry` gives no key that
+    /// only a namespace source takes.
+    fn unnamespaced(&self, registry: Registry) -> Result<(), String> {
         let given = [
             !self.include.is_empty(),
             !self.exclude.is_empty(),
@@ -211,45 +222,52 @@ impl RegistryOptions {
             .zip(given)
             .find_map(|(name, given)| given.then_some(name))
         {
-            Some(name) => Err(format!(
-                "{name} chooses among a namespace's packages; give {key} instead of package, or remove {name}"
-            )),
+            Some(name) => Err(match registry.lister() {
+                Some(lister) => format!(
+                    "{name} chooses among a namespace's packages; give {} instead of package, or remove {name}",
+                    lister.key()
+                ),
+                None => format!(
+                    "{name} chooses among a namespace's packages, and the registry \"{}\" lists none; remove {name}",
+                    registry.kind()
+                ),
+            }),
             None => self.listing_check(None),
         }
     }
 
-    /// Whether the keys choosing among a namespace's packages on `registry`
+    /// Whether the keys choosing among a namespace's packages on `lister`
     /// are sound.
-    fn namespaced(&self, registry: Registry) -> Result<(), String> {
+    fn namespaced(&self, lister: Lister) -> Result<(), String> {
         self.selection()?;
         if self.most_members().get() > MOST_MEMBERS_ALLOWED {
             return Err(format!(
                 "most_members is at most {MOST_MEMBERS_ALLOWED}; lower it"
             ));
         }
-        if self.listed_page.is_some() && !registry.pages_its_listing() {
+        if self.listed_page.is_some() && !lister.pages() {
             return Err(format!(
                 "the registry \"{}\" lists a namespace in one answer; remove listed_page",
-                registry.kind()
+                lister.registry().kind()
             ));
         }
-        if self.listed_page(registry) > registry.listed_page() {
+        if self.listed_page(lister) > lister.listed_page() {
             return Err(format!(
                 "listed_page is at most {}; lower it",
-                registry.listed_page()
+                lister.listed_page()
             ));
         }
-        if self.unscoped && registry != Registry::Npm {
+        if self.unscoped && lister != Lister::Npm {
             return Err("unscoped is an npm scope's; remove it".to_owned());
         }
-        self.listing_check(Some(registry))
+        self.listing_check(Some(lister))
     }
 
     /// Whether `listing` and `listing_api` are given only on a Packagist
     /// vendor source, `listing_api` only where it lists through Packagist,
     /// and as a web address.
-    fn listing_check(&self, namespaced: Option<Registry>) -> Result<(), String> {
-        let vendor = namespaced == Some(Registry::Packagist);
+    fn listing_check(&self, namespaced: Option<Lister>) -> Result<(), String> {
+        let vendor = namespaced == Some(Lister::Packagist);
         if let Some(key) = [
             ("listing", self.listing.is_some()),
             ("listing_api", self.listing_api.is_some()),

@@ -30,7 +30,7 @@ fn token() -> SecretRef {
 fn namespaced(registry: Registry, options: &RegistryOptions, token: Option<&str>) -> Namespaced {
     let namespace = options.namespace_of(registry).unwrap().to_owned();
     Namespaced::new(
-        registry,
+        registry.lister().unwrap(),
         &namespace,
         options,
         token.map(|token| Secret::new("TOKEN", token)),
@@ -779,7 +779,7 @@ fn a_listing_naming_what_is_no_package_s_name_is_refused_naming_it() {
         assert_eq!(
             listed(&source, &ScriptedHttp::new(answers), None).unwrap_err(),
             failed(SourceError::Unreadable {
-                what: registry.listing(),
+                what: registry.lister().unwrap().listing(),
                 reason: format!(
                     "it names \"{name}\", which is not a package's name: {}, of letters, digits, '.', '_' and '-'",
                     registry.shape()
