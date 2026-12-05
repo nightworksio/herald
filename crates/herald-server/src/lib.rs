@@ -29,7 +29,7 @@ use herald_core::DestinationName;
 use herald_core::{media, status};
 use herald_flows::{
     Answered, Housekept, Inbound, Job, MergeQueueRead, Round, Running, Serving, Sessions, Stop,
-    Swept, Worked, answer, housekeep, merge_served, next_due, poll, refusal, release_due, report,
+    Swept, Worked, answer, housekeep, merge_round, next_due, poll, refusal, release_due, report,
     round, unplaced, unworked, work,
 };
 use herald_native::TokioTimer as Waiting;
@@ -436,6 +436,7 @@ fn header_pairs(headers: &HeaderMap) -> Vec<(String, String)> {
 /// where what they did is said.
 struct Rounds<'a> {
     polling: AtomicBool,
+    merging: AtomicBool,
     keeping: AtomicBool,
     sweeping: AtomicBool,
     heard: &'a dyn Fn(Heard),
@@ -452,26 +453,43 @@ impl<'a> Rounds<'a> {
     fn new(heard: &'a dyn Fn(Heard)) -> Self {
         Self {
             polling: AtomicBool::new(false),
+            merging: AtomicBool::new(false),
             keeping: AtomicBool::new(false),
             sweeping: AtomicBool::new(false),
             heard,
         }
     }
 
-    /// A poll, where none is running, and then the steps of each merge
-    /// queue the server steps, where it steps any.
+    /// A poll, where none is running, and then a merge round, where the
+    /// server takes any merge queue's steps.
     async fn polled<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
         &self,
         serving: &Serving<'_, S, C, G, V, H, P, K>,
     ) -> Option<Heard> {
-        once(&self.polling, async {
+        let swept = once(&self.polling, async {
             let flow = (serving.config, serving.connected, serving.ports);
-            let swept = poll(flow.0, flow.1, flow.2, serving.verifier, &named()).await;
-            let Some(handing) = serving.merging else {
-                return Some(Heard::Polled(swept));
-            };
-            (self.heard)(Heard::Polled(swept));
-            Some(Heard::Stepped(merge_served(flow, handing, None).await))
+            Some(Heard::Polled(
+                poll(flow.0, flow.1, flow.2, serving.verifier, &named()).await,
+            ))
+        })
+        .await?;
+        if serving.merging.is_none() {
+            return Some(swept);
+        }
+        (self.heard)(swept);
+        self.merged(serving).await
+    }
+
+    /// A merge round, where none is running: the steps of each merge queue
+    /// the server takes in its rounds (ADR-0087).
+    async fn merged<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
+        &self,
+        serving: &Serving<'_, S, C, G, V, H, P, K>,
+    ) -> Option<Heard> {
+        let handing = serving.merging?;
+        once(&self.merging, async {
+            let flow = (serving.config, serving.connected, serving.ports);
+            Some(Heard::Stepped(merge_round(flow, handing, true).await))
         })
         .await
     }
@@ -554,6 +572,7 @@ impl<'a> Rounds<'a> {
         let done = match round {
             Round::Poll => self.polled(serving).await,
             Round::Report => self.reported(serving).await,
+            Round::Merge => self.merged(serving).await,
             Round::Housekeep => self.kept(serving).await,
         };
         if let Some(heard) = done {

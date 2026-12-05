@@ -503,6 +503,9 @@ pub(crate) enum Running {
         #[arg(long)]
         private: bool,
     },
+    /// A merge round: take the steps of every merge queue with `applied_by =
+    /// "rounds"`, each with its own write credential (ADR-0087).
+    Merge,
     /// Archive and lock every announcement thread whose time has come.
     Housekeep,
     /// Serve forge webhooks and herald's ActivityPub actors over HTTP, and

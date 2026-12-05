@@ -37,7 +37,7 @@ pub use federation::{
     Federation, FeedShown, GrantShown, OwnKey, PeerShown, Pulls, PushShown, Reached, RunShown,
     Shown, SourceShown, federation,
 };
-pub use layer::{Cadence, Egress, Here, Layer, Memory, Period, Rounds, Smtp, Tier, Upgrade};
+pub use layer::{Cadence, Egress, Here, Layer, Memory, Period, Rounds, Smtp, Tier, Upgrade, Wake};
 pub use merging::unsigned;
 pub use online::{kept_tokens, keys, online, secrets};
 pub use peers::{granted, handed_over, shared};
@@ -875,7 +875,7 @@ fn moving(config: &Config, notes: &mut Vec<String>) {
 fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Findings {
     let mut findings = Findings::default();
     unanswered(config, layer, layers, &mut findings.gaps);
-    merging::unstepped(config, layer, layers, &mut findings.gaps);
+    merging::stepped_on(config, (layer, layers), &mut findings);
     pressing::unpressed(config, layer, &mut findings.gaps);
     pressing::writing(config, layer, &mut findings.notes);
     pressing::approving(config, &mut findings);

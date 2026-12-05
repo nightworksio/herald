@@ -147,3 +147,18 @@ test("the sessions are held on the binding and object the variables name, and wi
     await heard(alone.said, POLLED);
   });
 });
+
+test("a webhook's wake runs in the alarm of an object of its own, and the sessions' object is left alone", async () => {
+  const { worker } = shipped(D1);
+  await within(worker, async () => {
+    const objects = await worker.getDurableObjectNamespace("HERALD");
+    await objects.get(objects.idFromName("merge")).wake();
+    const storage = await worker.unsafeGetDurableObjectStorage("", "HeraldObject", { name: "merge" });
+    for (let tries = 0; tries < 100 && (await storage.get("woken")) !== undefined; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.equal(await storage.get("woken"), undefined);
+    assert.equal(await storage.getAlarm(), null);
+    assert.deepEqual(await worker.listDurableObjectIds("HERALD"), [objects.idFromName("merge").toString()]);
+  });
+});

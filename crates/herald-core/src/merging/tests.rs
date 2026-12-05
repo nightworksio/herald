@@ -80,6 +80,10 @@ fn a_queue_is_the_forge_s_entered_by_the_herald_merge_label_and_waits_two_hours_
     assert_eq!(Enter::default(), Enter::Label("herald:merge".to_owned()));
     assert_eq!(Message::default(), Message::Forge);
     assert_eq!(AppliedBy::default(), AppliedBy::Command);
+    assert_eq!(
+        [AppliedBy::Command, AppliedBy::Server, AppliedBy::Rounds].map(AppliedBy::name),
+        ["command", "server", "rounds"]
+    );
     assert_eq!(WAIT, SignedDuration::from_secs(7_200));
     assert_eq!(Update::Merge.name(), "merge");
     assert_eq!(Update::Rebase.name(), "rebase");

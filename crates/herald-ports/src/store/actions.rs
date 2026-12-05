@@ -1,13 +1,14 @@
 //! The record of each re-run an operator applies, and of each gesture that
 //! queued a pull request, written with compare-and-set before the call, of
-//! the last time each pull request left herald's own queue, of each offer
-//! a post's button names, of each snooze a press made, and of each person's
-//! Approve token (ADR-0068, ADR-0087, ADR-0098, ADR-0110).
+//! the last time each pull request left herald's own queue, of the pull
+//! request it has in flight on each branch, of each offer a post's button
+//! names, of each snooze a press made, and of each person's Approve token
+//! (ADR-0068, ADR-0087, ADR-0098, ADR-0110).
 
 use std::future::{Future, ready};
 
 use herald_core::merging::{ChatKey, ChatMarks};
-use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
+use herald_core::merging::{Flight, FlightKey, GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{
     ApproveToken, ApproveTokenKey, Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed,
 };
@@ -59,6 +60,21 @@ pub trait Actions: Sync {
     fn put_left_record(
         &self,
         left: &LeftRecord,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send;
+
+    /// The record of the pull request herald's own queue has in flight on
+    /// the branch `key`, where one is kept (ADR-0087).
+    fn flight(
+        &self,
+        key: &FlightKey,
+    ) -> impl Future<Output = Result<Option<Versioned<Flight>>, StoreError>> + Send;
+
+    /// Writes `flight` if its stored record is at `expected`, or absent
+    /// when `expected` is `None`.
+    fn put_flight(
+        &self,
+        flight: &Flight,
         expected: Option<Version>,
     ) -> impl Future<Output = Result<Written, StoreError>> + Send;
 
@@ -167,6 +183,21 @@ impl Actions for Unkept {
     fn put_left_record(
         &self,
         _: &LeftRecord,
+        _: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Err(Held::Actions.unsupported()))
+    }
+
+    fn flight(
+        &self,
+        _: &FlightKey,
+    ) -> impl Future<Output = Result<Option<Versioned<Flight>>, StoreError>> + Send {
+        ready(Err(Held::Actions.unsupported()))
+    }
+
+    fn put_flight(
+        &self,
+        _: &Flight,
         _: Option<Version>,
     ) -> impl Future<Output = Result<Written, StoreError>> + Send {
         ready(Err(Held::Actions.unsupported()))

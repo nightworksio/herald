@@ -49,6 +49,10 @@ impl Host for Native<'_> {
         self.connect.missed()
     }
 
+    fn timer(&self) -> Option<&dyn herald_ports::DynTimer> {
+        Some(&herald_native::TokioTimer)
+    }
+
     type Http = Connection;
     type Secrets = EnvSecrets;
     type Clock = SystemClock;

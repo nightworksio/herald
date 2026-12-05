@@ -10,8 +10,8 @@ pub const ROUND_SECRET: &str = "HERALD_ROUND_SECRET";
 pub const RAN: &str = "the round ran";
 
 /// A scheduled round a host with no timer of its own asks for over HTTP:
-/// `POST /herald/round/poll`, `/herald/round/report` or
-/// `/herald/round/housekeep`, carrying the secret
+/// `POST /herald/round/poll`, `/herald/round/report`,
+/// `/herald/round/merge` or `/herald/round/housekeep`, carrying the secret
 /// as a bearer token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Round {
@@ -20,6 +20,8 @@ pub enum Round {
     /// Every report due announced, for a host that times reports apart
     /// from polls (ADR-0055).
     Report,
+    /// The steps of every merge queue a merge round takes (ADR-0087).
+    Merge,
     /// The store's housekeeping.
     Housekeep,
 }
@@ -40,6 +42,7 @@ impl Round {
         match (method, path) {
             ("POST", "/herald/round/poll") => Some(Self::Poll),
             ("POST", "/herald/round/report") => Some(Self::Report),
+            ("POST", "/herald/round/merge") => Some(Self::Merge),
             ("POST", "/herald/round/housekeep") => Some(Self::Housekeep),
             _ => None,
         }
@@ -77,6 +80,10 @@ mod tests {
         assert_eq!(
             Round::named("POST", "/herald/round/report"),
             Some(Round::Report)
+        );
+        assert_eq!(
+            Round::named("POST", "/herald/round/merge"),
+            Some(Round::Merge)
         );
         assert_eq!(
             Round::named("POST", "/herald/round/housekeep"),

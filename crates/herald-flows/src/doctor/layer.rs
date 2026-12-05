@@ -88,6 +88,22 @@ pub enum Rounds {
     Asked,
 }
 
+/// What wakes, as a webhook of its source arrives, the steps of a merge
+/// queue the host serving herald's endpoint takes (ADR-0087).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wake {
+    /// The work the webhook leaves, which the process runs after its
+    /// answer.
+    Work,
+    /// The work the webhook leaves, which the function hands to itself as
+    /// an event invocation.
+    Invoked,
+    /// A Durable Object's alarm, which runs one at a time.
+    Alarm,
+    /// Nothing: the host's rounds alone step the queue.
+    Rounds,
+}
+
 /// How long what a layer holds in memory lasts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Memory {
@@ -154,10 +170,17 @@ pub struct Layer {
     pub round_secrets: &'static [&'static str],
     /// How long the keys it keeps in memory last.
     pub keyring: Memory,
-    /// Whether `herald server` runs there, which alone takes the steps of
-    /// a merge queue with `applied_by = "server"` (ADR-0087) and names each
+    /// Whether `herald server` runs there, which alone names each
     /// request's peer address (ADR-0099).
+    pub peers: bool,
+    /// Whether herald takes merge queues' steps there, pausing between
+    /// reads of a head it updated: those of a queue with `applied_by =
+    /// "rounds"` in its merge rounds, and, where it serves herald's
+    /// endpoint, of one with `"server"` (ADR-0087).
     pub steps: bool,
+    /// What wakes the steps of a merge queue with `applied_by = "server"`
+    /// as a webhook arrives there.
+    pub wakes: Wake,
     /// Whether it sends email by SMTP (ADR-0094).
     pub smtp: Smtp,
     /// What is known of its upgrade of a connection to TLS in place

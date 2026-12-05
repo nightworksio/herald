@@ -20,6 +20,7 @@ use super::{
 };
 use crate::harness::{Failing, Fault, NOON, healthy};
 
+mod flown;
 mod made;
 mod minted;
 mod refreshed;

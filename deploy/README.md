@@ -163,6 +163,10 @@ names in `worker/files.mjs`, and run `wrangler deploy` from `worker/`.
   Matrix sync. `HERALD_SESSIONS_BINDING` names its binding, `HERALD` where
   unset, and `HERALD_SESSIONS_OBJECT` the object's name, `herald` where unset.
   Without the binding, no session is held.
+- A webhook that wakes a merge queue with `applied_by = "server"` sets the
+  alarm of the Durable Object `HERALD_WAKE_OBJECT` names (`merge` where
+  unset), through the binding `HERALD_WAKE_BINDING` names (`HERALD` where
+  unset), and that alarm takes the queue's steps, one alarm at a time.
 - A model with `kind = "workers-ai"` and `binding = "AI"` is asked through
   the Workers AI binding `wrangler.toml` names as `[ai] binding = "AI"`, in a
   build with the `models` feature
@@ -232,12 +236,32 @@ beside `lambda/bootstrap`, and deploy `lambda/template.yaml` with SAM.
 ## Asking for a round over HTTP
 
 Every host runs a round when asked over HTTP: `POST /herald/round/poll`,
-`/herald/round/report` or `/herald/round/housekeep`, carrying
+`/herald/round/report`, `/herald/round/merge` or `/herald/round/housekeep`, carrying
 `Authorization: Bearer` and the secret `HERALD_ROUND_SECRET`. A poll announces
 every report whose window began after its sources; `/herald/round/report`
 announces the reports alone, for a host that times them apart. With that secret unset, no request runs a round. The
 `wasi:http` component, Spin and Fastly Compute have no timer of their own, so
 call them this way from any scheduler.
+
+## Merge queues
+
+A merge round takes the steps of herald's own merge queues ([`.docs/merging.md`](../.docs/merging.md)) with
+`applied_by = "rounds"`, and, on the host serving herald's endpoint, those
+with `"server"`. Every poll round is followed by a merge round, and `POST
+/herald/round/merge` asks for one alone. A webhook of a `"server"` queue's
+source also wakes its steps, each host by its own deferral:
+
+| Host | What a webhook wakes |
+|------|----------------------|
+| A container, Node and Bun, Azure Functions | The work left after the answer |
+| AWS Lambda | The event invocation the function hands itself |
+| Cloudflare Workers | The alarm of a Durable Object of its own, which runs one at a time |
+| Deno, Vercel, Netlify, `wasi:http` hosts, Spin | Nothing: their merge rounds step the queue |
+| Fastly Compute | No step is taken: it has no timer to pause between reads of a head it updated |
+
+A host loads no queue whose `update_wait`, with `[server.work] spare`, does
+not fit within one invocation's limit below, and none whose steps its rounds
+alone take with a `wait` no longer than the period between them.
 
 ## `wasi:http` hosts
 

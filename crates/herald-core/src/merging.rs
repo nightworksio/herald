@@ -10,6 +10,7 @@ use serde::Deserialize;
 use crate::{SecretRef, kind_name};
 
 pub use chat::{ChatKey, ChatMark, ChatMarks, MOST_CHAT_MARKS, MOST_CHAT_PULLS};
+pub use flight::{Flight, FlightKey};
 pub use left::{LeftKey, LeftRecord};
 pub use owning::{Leaving, Own, Step, StepKind, Stepped, rerun};
 pub use record::{
@@ -188,8 +189,25 @@ pub enum AppliedBy {
     /// By `herald merge-queue --apply`.
     #[default]
     Command,
-    /// By `herald server`, each round and as webhooks arrive.
+    /// By the host that serves herald's endpoint, whichever it is: in each
+    /// of its rounds, and as a webhook of the queue's source wakes it
+    /// through the host's own deferral where it has one.
     Server,
+    /// By a merge round on any host: `herald merge`, a host's timer,
+    /// or `POST /herald/round/merge` carrying the round secret.
+    Rounds,
+}
+
+impl AppliedBy {
+    /// The setting as the config writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Command => "command",
+            Self::Server => "server",
+            Self::Rounds => "rounds",
+        }
+    }
 }
 
 /// What becomes of a pull request herald handed to the forge's queue once
@@ -277,6 +295,7 @@ impl Write {
 }
 
 mod chat;
+mod flight;
 mod left;
 mod owning;
 mod record;

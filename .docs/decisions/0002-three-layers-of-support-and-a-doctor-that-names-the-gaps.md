@@ -50,6 +50,7 @@ nothing happened.
    | Commands on Matrix | no | yes | yes |
    | herald's own ActivityPub actor | no | yes | yes |
    | Mentions of opt-in roles and subscribers | yes | yes | yes |
+   | herald's own merge queue's steps (ADR-0087) | `herald merge` or `herald merge-queue --apply` in a scheduled workflow | a merge round after each poll, and a webhook's wake where the host defers work past its answer | a merge round after each poll, and each webhook's wake |
 
    The stores each layer can use are listed in ADR-0005.
 
@@ -131,3 +132,4 @@ run names it again.
 - [ADR-0004](0004-each-destination-gets-its-own-dialect-limits-and-features.md): webhook limits, interactions and the ActivityPub actor
 - [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md): the stores each layer can use
 - [ADR-0009](0009-herald-ships-as-binaries-an-action-an-image-and-a-wasm-build.md): the serverless drivers and the image
+- [ADR-0087](0087-a-pull-request-a-writer-queues-goes-to-its-forge-s-merge-queue-or-herald-s-own-proves-it-on-its-base-and-merges-it.md): what takes a merge queue's steps on each layer

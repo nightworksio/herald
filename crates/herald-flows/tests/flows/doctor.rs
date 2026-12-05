@@ -1,6 +1,6 @@
 use herald_config::load;
 use herald_flows::{
-    Egress, Findings, Gap, Here, Layer, Memory, Rounds, Smtp, Tier, Upgrade, doctor, unserved,
+    Egress, Findings, Gap, Here, Layer, Memory, Rounds, Smtp, Tier, Upgrade, Wake, doctor, unserved,
 };
 
 use crate::harness::*;
@@ -17,7 +17,9 @@ fn layer(stores: &[&'static str]) -> Layer {
         rounds: Rounds::Workflow,
         round_secrets: &[],
         keyring: Memory::PerRequest,
+        peers: false,
         steps: false,
+        wakes: Wake::Rounds,
         smtp: Smtp::Open,
         upgrade: Upgrade::Known,
     }
@@ -361,7 +363,9 @@ fn ranked(stores: &[&'static str]) -> [Layer; 4] {
         sessions: true,
         rounds: Rounds::Scheduled,
         keyring: Memory::Lasting,
+        peers: true,
         steps: true,
+        wakes: Wake::Work,
         ..actions.clone()
     };
     [actions, lambda, worker, server]
@@ -449,11 +453,11 @@ write = { token = { secret = "HERALD_MERGE" } }
     assert_eq!(gaps[0].feature, "the merge queue \"served\"");
     assert_eq!(
         gaps[0].why,
-        "applied_by = \"server\" leaves its steps to herald server, which does not run on the lambda layer, so no step is ever taken here; run herald on the server layer, or give applied_by = \"command\" and run herald merge-queue --apply on a schedule"
+        "applied_by = \"server\" leaves its steps to the host serving herald's endpoint, and herald on the lambda layer has no timer to pause between reads of a head it updated, so no step is ever taken here; run herald on the server layer, or give applied_by = \"command\" and run herald merge-queue --apply on a schedule"
     );
     assert_eq!(
         steps(&actions, std::slice::from_ref(&actions))[0].why,
-        "applied_by = \"server\" leaves its steps to herald server, which does not run on the actions layer, so no step is ever taken here; give applied_by = \"command\" and run herald merge-queue --apply on a schedule"
+        "applied_by = \"server\" leaves its steps to the host serving herald's endpoint, and herald on the actions layer has no timer to pause between reads of a head it updated, so no step is ever taken here; give applied_by = \"command\" and run herald merge-queue --apply on a schedule"
     );
     assert_eq!(keys(&steps(&server, &layers)), Vec::<&str>::new());
 }

@@ -1,6 +1,6 @@
 use herald_core::merging::{
-    ChatKey, ChatMarks, GestureKey, GestureRecord, HandedOff, LeftKey, LeftRecord, Stepped,
-    TakenOut,
+    ChatKey, ChatMarks, Flight, FlightKey, GestureKey, GestureRecord, HandedOff, LeftKey,
+    LeftRecord, Stepped, TakenOut,
 };
 use herald_core::{
     ApproveToken, ApproveTokenKey, Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey, Snoozed,
@@ -85,6 +85,25 @@ impl Actions for Failing {
         match self.fault {
             Fault::WritesActions | Fault::WritesLeft => Err(broken()),
             _ => self.inner.put_left_record(left, expected).await,
+        }
+    }
+
+    async fn flight(&self, key: &FlightKey) -> Result<Option<Versioned<Flight>>, StoreError> {
+        if matches!(self.fault, Fault::ReadsActions | Fault::ReadsFlight) {
+            return Err(broken());
+        }
+        self.inner.flight(key).await
+    }
+
+    async fn put_flight(
+        &self,
+        flight: &Flight,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self.fault {
+            Fault::WritesActions => Err(broken()),
+            Fault::ActionsConflict | Fault::FlightConflicts => Ok(Written::Conflict),
+            _ => self.inner.put_flight(flight, expected).await,
         }
     }
 
@@ -211,6 +230,14 @@ impl Actions for Refusing {
         _: &LeftRecord,
         _: Option<Version>,
     ) -> Result<Written, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn flight(&self, _: &FlightKey) -> Result<Option<Versioned<Flight>>, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn put_flight(&self, _: &Flight, _: Option<Version>) -> Result<Written, StoreError> {
         Err(self.0.clone())
     }
 

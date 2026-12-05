@@ -49,6 +49,21 @@ impl crate::Actions for Refusing {
         Err(refused("put_left_record"))
     }
 
+    async fn flight(
+        &self,
+        _: &herald_core::merging::FlightKey,
+    ) -> Result<Option<Versioned<herald_core::merging::Flight>>, StoreError> {
+        Err(refused("flight"))
+    }
+
+    async fn put_flight(
+        &self,
+        _: &herald_core::merging::Flight,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        Err(refused("put_flight"))
+    }
+
     async fn offer(
         &self,
         _: &herald_core::OfferId,

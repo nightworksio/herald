@@ -1,7 +1,7 @@
 import { connect } from "cloudflare:sockets";
 import { DurableObject } from "cloudflare:workers";
 import module from "../pkg/herald_wasm_bg.wasm";
-import { Herald, answered, composeOnce, envHost, fetching, load, rounds, webStream } from "../host.mjs";
+import { Herald, answered, composeOnce, envHost, fetching, load, rounds, said, webStream } from "../host.mjs";
 import files from "./files.mjs";
 import { d1, transacted } from "./sql.mjs";
 import config from "./herald.toml";
@@ -72,9 +72,25 @@ const composed = composeOnce(compose);
 
 const HOLD_AGAIN = 60_000;
 
+const WOKEN = "woken";
+
+function object(env, binding, name) {
+  const objects = bound(env, { binding });
+  return objects.get(objects.idFromName(name));
+}
+
+function waker(env) {
+  return object(env, env.HERALD_WAKE_BINDING ?? "HERALD", env.HERALD_WAKE_OBJECT ?? "merge");
+}
+
 export default {
   async fetch(request, env, ctx) {
-    return answered(await composed(env), request, (work) => ctx.waitUntil(work));
+    return answered(
+      await composed(env),
+      request,
+      (work) => ctx.waitUntil(work),
+      async () => waker(env).wake(),
+    );
   },
 
   async scheduled(event, env, ctx) {
@@ -96,8 +112,17 @@ export class HeraldObject extends DurableObject {
     return this.ctx.storage.setAlarm(Date.now() + HOLD_AGAIN);
   }
 
+  async wake() {
+    await this.ctx.storage.put(WOKEN, crypto.randomUUID());
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now());
+  }
+
   async alarm() {
-    await this.hold();
+    const woken = await this.ctx.storage.get(WOKEN);
+    if (woken === undefined) return this.hold();
+    this.waking ??= compose(this.env);
+    said(await (await this.waking).wake());
+    if ((await this.ctx.storage.get(WOKEN)) === woken) await this.ctx.storage.delete(WOKEN);
   }
 
   transaction(statements) {

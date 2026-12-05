@@ -25,7 +25,7 @@ use herald_config::{Config, Uses, load};
 use herald_core::DestinationName;
 use herald_flows::{Admission, Did, Housekept, Inbound, Job, Stop, Sweep, Taker, Worked};
 use herald_kinds::{Opening, StoreKind};
-use herald_ports::{Base, Changed, Frame, Heard, Outbound, Scrubber, Value};
+use herald_ports::{Base, Changed, DynTimer, Frame, Heard, Outbound, Scrubber, Value};
 use herald_testing::{
     FakeClock, FakeKv, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier, ScriptedSockets,
     ScriptedSql,
@@ -47,6 +47,7 @@ struct Hosting {
     unlaid: bool,
     heard: Option<Heard>,
     answers: Answering,
+    timer: Option<FakeTimer>,
 }
 
 impl Default for Hosting {
@@ -61,6 +62,7 @@ impl Default for Hosting {
             unlaid: false,
             heard: None,
             answers: Answering::default(),
+            timer: None,
         }
     }
 }
@@ -111,6 +113,10 @@ impl Host for Hosting {
 
     fn heard(&self) -> Option<Heard> {
         self.heard.clone()
+    }
+
+    fn timer(&self) -> Option<&dyn DynTimer> {
+        self.timer.as_ref().map(|timer| timer as &dyn DynTimer)
     }
 
     fn var(&self, name: &str) -> Option<&str> {

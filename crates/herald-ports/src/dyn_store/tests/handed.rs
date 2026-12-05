@@ -87,6 +87,15 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
         at: Timestamp::UNIX_EPOCH,
     };
     let left = herald_core::merging::LeftRecord::of(&key, leaving);
+    let flight = herald_core::merging::Flight {
+        key: herald_core::merging::FlightKey {
+            api: key.api.clone(),
+            repository: key.repository.clone(),
+            branch: "main".to_owned(),
+        },
+        gesture: key.clone(),
+        at: Timestamp::UNIX_EPOCH,
+    };
     let offer = herald_core::Offer {
         id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),
         verb: herald_core::Verb::Review,
@@ -132,6 +141,8 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
             answered(erased.put_gesture(&gesture, None)),
             answered(erased.left_record(&left.key)),
             answered(erased.put_left_record(&left, None)),
+            answered(erased.flight(&flight.key)),
+            answered(erased.put_flight(&flight, None)),
             answered(erased.offer(&offer.id)),
             answered(erased.put_offer(&offer, None)),
             answered(erased.snoozed(&snoozed.key)),
@@ -144,6 +155,8 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
             "put_gesture",
             "left_record",
             "put_left_record",
+            "flight",
+            "put_flight",
             "offer",
             "put_offer",
             "snoozed",

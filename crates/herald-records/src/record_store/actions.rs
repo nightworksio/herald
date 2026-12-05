@@ -1,15 +1,18 @@
 //! The record of each re-run an operator applied, one record per run and
 //! head in one directory (ADR-0068), and of each gesture that queued a pull
-//! request, one record per gesture in another, and of the last time each
-//! pull request left herald's own queue, one record per pull request in a
-//! third (ADR-0087), and of each offer a post's button names, one record
-//! per offer in a fourth, of each snooze a press made, one record per
-//! rule and pull request in a fifth, and of the chat gestures that queue
-//! pull requests, one record per repository in a sixth (ADR-0098), and of
+//! request, one record per gesture in another, of the last time each pull
+//! request left herald's own queue, one record per pull request in a third,
+//! and of the pull request in flight on each branch, one record per branch
+//! in a fourth (ADR-0087), and of each offer a post's button names, one
+//! record per offer in a fifth, of each snooze a press made, one record per
+//! rule and pull request in a sixth, and of the chat gestures that queue
+//! pull requests, one record per repository in a seventh (ADR-0098), and of
 //! each person's sealed Approve token, one record per source and person in
-//! a seventh (ADR-0110).
+//! an eighth (ADR-0110).
 
-use herald_core::merging::{ChatKey, ChatMarks, GestureKey, GestureRecord, LeftKey, LeftRecord};
+use herald_core::merging::{
+    ChatKey, ChatMarks, Flight, FlightKey, GestureKey, GestureRecord, LeftKey, LeftRecord,
+};
 use herald_core::{
     ApproveToken, ApproveTokenKey, Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed,
 };
@@ -62,6 +65,19 @@ impl<R: RecordBackend> Actions for RecordStore<R> {
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
         self.compare_and_set(&paths::left(&left.key), left, expected)
+            .await
+    }
+
+    async fn flight(&self, key: &FlightKey) -> Result<Option<Versioned<Flight>>, StoreError> {
+        self.record(&paths::flight(key)).await
+    }
+
+    async fn put_flight(
+        &self,
+        flight: &Flight,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.compare_and_set(&paths::flight(&flight.key), flight, expected)
             .await
     }
 

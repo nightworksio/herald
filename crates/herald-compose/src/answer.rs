@@ -33,6 +33,29 @@ pub struct Answer {
     pub left: Option<Left>,
     /// What a round it asked for did, in words.
     pub said: Vec<crate::Told>,
+    /// Whether it wakes the merge queues whose steps this host's own alarm
+    /// takes, which its work then leaves out (ADR-0087).
+    pub wake: bool,
+}
+
+impl Answer {
+    /// It with the wakes of merge queues its work carries taken out, and
+    /// `wake` holding where it carried one, for a host whose own alarm
+    /// steps them.
+    #[must_use]
+    pub(crate) fn alarmed(mut self) -> Self {
+        let Some(left) = self.left.take() else {
+            return self;
+        };
+        let (job, woke) = left.job.unwoken();
+        self.wake = woke;
+        self.left = job.map(|job| Left {
+            job,
+            place: left.place,
+            from: left.from,
+        });
+        self
+    }
 }
 
 impl From<Answered> for Answer {
@@ -42,6 +65,7 @@ impl From<Answered> for Answer {
             refused: answered.refused,
             left: None,
             said: Vec::new(),
+            wake: false,
         }
     }
 }

@@ -113,7 +113,7 @@ pub(crate) struct Answers {
     /// it lost the least role: take-out or stay.
     #[arg(long)]
     pub(crate) role_lost: Option<String>,
-    /// Where its steps are taken: command or server.
+    /// Where its steps are taken: command, rounds or server.
     #[arg(long)]
     pub(crate) applied_by: Option<String>,
     /// The name of the secret the write token is kept under; never the

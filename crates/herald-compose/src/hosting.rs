@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use herald_flows::{
-    Cadence, Egress, Layer, Memory, Period, ROUND_SECRET, Rounds, Smtp, Tier, Upgrade,
+    Cadence, Egress, Layer, Memory, Period, ROUND_SECRET, Rounds, Smtp, Tier, Upgrade, Wake,
 };
 use herald_kinds::Offer;
 use herald_models::Speaks;
@@ -66,6 +66,22 @@ pub const HOUSEKEPT: SignedDuration = SignedDuration::from_hours(1);
 /// run after its answer:
 /// <https://developers.cloudflare.com/workers/platform/limits/>.
 const WORKER_AFTER: SignedDuration = SignedDuration::from_secs(30);
+
+/// How long a Worker's Cron Trigger or a Durable Object's alarm runs:
+/// <https://developers.cloudflare.com/workers/platform/limits/>.
+const WORKER_ROUND: SignedDuration = SignedDuration::from_mins(15);
+
+/// How long a Vercel function runs by default:
+/// <https://vercel.com/docs/functions/limitations>.
+const VERCEL_ROUND: SignedDuration = SignedDuration::from_secs(300);
+
+/// How long a scheduled Netlify function runs:
+/// <https://docs.netlify.com/build/functions/configuration/>.
+const NETLIFY_ROUND: SignedDuration = SignedDuration::from_secs(30);
+
+/// How long a Lambda function runs at most:
+/// <https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html>.
+const LAMBDA_ROUND: SignedDuration = SignedDuration::from_secs(900);
 
 /// How many backend requests Fastly Compute lets a request make:
 /// <https://docs.fastly.com/products/compute-resource-limits>.
@@ -353,11 +369,61 @@ impl Hosting {
         matches!(self, Self::Worker | Self::Server)
     }
 
-    /// Whether `herald server` runs there, which alone takes the steps of
-    /// a merge queue with `applied_by = "server"` (ADR-0087).
+    /// Whether `herald server` runs there, which alone names each
+    /// request's peer address (ADR-0099).
+    #[must_use]
+    pub const fn peers(self) -> bool {
+        matches!(self, Self::Server | Self::Azure)
+    }
+
+    /// Whether herald takes merge queues' steps there: everywhere but on
+    /// Fastly Compute, where herald has no timer to pause between reads of
+    /// a head it updated (ADR-0087).
     #[must_use]
     pub const fn steps(self) -> bool {
-        matches!(self, Self::Server | Self::Azure)
+        !matches!(self, Self::Fastly)
+    }
+
+    /// What wakes the steps of a merge queue with `applied_by = "server"`
+    /// as a webhook arrives: the work it leaves, where a process or a
+    /// function invoked again runs it; a Durable Object's alarm on a
+    /// Worker, whose `waitUntil` runs 30 seconds; and else the host's
+    /// rounds alone (ADR-0087).
+    #[must_use]
+    pub const fn wakes(self) -> Wake {
+        match self {
+            Self::Server | Self::Azure | Self::Node => Wake::Work,
+            Self::Lambda => Wake::Invoked,
+            Self::Worker => Wake::Alarm,
+            Self::Actions
+            | Self::Deno
+            | Self::Vercel
+            | Self::Netlify
+            | Self::Wasi
+            | Self::Spin
+            | Self::Fastly => Wake::Rounds,
+        }
+    }
+
+    /// How long a round, or the alarm or invocation a webhook's merge steps
+    /// run in, may run there, where the platform's documentation bounds it,
+    /// as `deploy/README.md` cites each.
+    #[must_use]
+    pub const fn lasts(self) -> Option<SignedDuration> {
+        match self {
+            Self::Worker => Some(WORKER_ROUND),
+            Self::Vercel => Some(VERCEL_ROUND),
+            Self::Netlify => Some(NETLIFY_ROUND),
+            Self::Lambda => Some(LAMBDA_ROUND),
+            Self::Actions
+            | Self::Deno
+            | Self::Azure
+            | Self::Wasi
+            | Self::Spin
+            | Self::Fastly
+            | Self::Node
+            | Self::Server => None,
+        }
     }
 
     /// How it reaches what herald fetches on others' behalf (ADR-0017).
@@ -467,6 +533,7 @@ impl Hosting {
             | Self::Azure
             | Self::Wasi
             | Self::Spin
+            | Self::Fastly
             | Self::Node
             | Self::Server => None,
         }
@@ -486,7 +553,9 @@ impl Hosting {
             rounds: self.rounds(),
             round_secrets: self.round_secrets(),
             keyring: self.keyring(),
+            peers: self.peers(),
             steps: self.steps(),
+            wakes: self.wakes(),
             smtp: self.smtp(),
             upgrade: self.upgrade(),
         }
@@ -605,7 +674,9 @@ mod tests {
                     rounds: hosting.rounds(),
                     round_secrets: hosting.round_secrets(),
                     keyring: hosting.keyring(),
+                    peers: hosting.peers(),
                     steps: hosting.steps(),
+                    wakes: hosting.wakes(),
                     smtp: hosting.smtp(),
                     upgrade: hosting.upgrade(),
                 }
@@ -624,11 +695,61 @@ mod tests {
             .filter(|hosting| hosting.sessions())
             .collect();
         assert_eq!(sessions, [Hosting::Worker, Hosting::Server]);
-        let steps: Vec<Hosting> = Hosting::ALL
+        let peers: Vec<Hosting> = Hosting::ALL
             .into_iter()
-            .filter(|hosting| hosting.steps())
+            .filter(|hosting| hosting.peers())
             .collect();
-        assert_eq!(steps, [Hosting::Azure, Hosting::Server]);
+        assert_eq!(peers, [Hosting::Azure, Hosting::Server]);
+        let unstepped: Vec<Hosting> = Hosting::ALL
+            .into_iter()
+            .filter(|hosting| !hosting.steps())
+            .collect();
+        assert_eq!(unstepped, [Hosting::Fastly]);
+    }
+
+    #[test]
+    fn a_webhook_wakes_a_queue_s_steps_through_each_host_s_own_deferral() {
+        let woken = |wake: Wake| -> Vec<&str> {
+            Hosting::ALL
+                .into_iter()
+                .filter(|hosting| hosting.wakes() == wake)
+                .map(Hosting::name)
+                .collect()
+        };
+        assert_eq!(woken(Wake::Work), ["azure", "node", "server"]);
+        assert_eq!(woken(Wake::Invoked), ["lambda"]);
+        assert_eq!(woken(Wake::Alarm), ["worker"]);
+        assert_eq!(
+            woken(Wake::Rounds),
+            [
+                "actions", "deno", "vercel", "netlify", "wasi", "spin", "fastly"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_round_lasts_as_long_as_each_platform_lets_it_run() {
+        let lasts: Vec<(&str, Option<i64>)> = Hosting::ALL
+            .into_iter()
+            .map(|hosting| (hosting.name(), hosting.lasts().map(|lasts| lasts.as_secs())))
+            .collect();
+        assert_eq!(
+            lasts,
+            [
+                ("actions", None),
+                ("worker", Some(900)),
+                ("deno", None),
+                ("vercel", Some(300)),
+                ("netlify", Some(30)),
+                ("lambda", Some(900)),
+                ("azure", None),
+                ("wasi", None),
+                ("spin", None),
+                ("fastly", None),
+                ("node", None),
+                ("server", None),
+            ]
+        );
     }
 
     #[test]
