@@ -60,27 +60,27 @@ fn read(versions: VersionsFile, inner: bool) -> Result<Versions, (Option<String>
                 "glob and regex both choose versions; give one of them".to_owned(),
             ));
         }
-        (Some(glob), None) => Some(VersionPattern::Glob(Pattern::new(glob))),
-        (None, Some(regex)) => Some(VersionPattern::regex(&regex).map_err(|why| {
+        (Some(glob), None) => vec![VersionPattern::Glob(Pattern::new(glob))],
+        (None, Some(regex)) => vec![VersionPattern::regex(&regex).map_err(|why| {
             (
                 under("regex"),
                 format!("\"{regex}\" takes no versions, as {why}"),
             )
-        })?),
-        (None, None) => None,
+        })?],
+        (None, None) => Vec::new(),
     };
     let not = match not {
         Some(not) => read(*not, true)?.taken,
-        None => None,
+        None => Vec::new(),
     };
-    if inner && taken.is_none() {
+    if inner && taken.is_empty() {
         return Err((
             Some("not".to_owned()),
             "not names no versions, so it would leave out none; give glob or regex, or remove it"
                 .to_owned(),
         ));
     }
-    if taken.is_none() && not.is_none() {
+    if taken.is_empty() && not.is_empty() {
         return Err((
             None,
             "versions names none, so it would take every version; give glob, regex or not, or remove versions".to_owned(),

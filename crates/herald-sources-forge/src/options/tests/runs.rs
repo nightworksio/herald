@@ -1,7 +1,9 @@
 //! The keys that choose a source's runs.
 
 use super::*;
-use crate::{Conclusion, RUN_ACTIONS, RUN_FROM, RunAction, RunFrom, Runs};
+use crate::{
+    ChosenWorkflows, Conclusion, RUN_ACTIONS, RUN_FROM, RunAction, RunFrom, Runs, Workflows,
+};
 
 fn ran(runs: Runs) -> SourceOptions {
     SourceOptions {
@@ -70,11 +72,41 @@ fn runs_is_given_only_where_runs_are_announced_and_each_of_its_keys_is_sound() {
         ),
         (
             ran(Runs {
-                workflows: vec!["[".to_owned()],
+                workflows: Workflows::Globs(vec!["[".to_owned()]),
                 ..Runs::default()
             }),
             Forge::GitHub,
             "runs.workflows: \"[\" opens a [ it never closes with a character in it; close it, or write [[] for a [ itself",
+        ),
+        (
+            ran(Runs {
+                workflows: Workflows::Chosen(ChosenWorkflows {
+                    glob: vec!["[".to_owned()],
+                    not: Vec::new(),
+                }),
+                ..Runs::default()
+            }),
+            Forge::GitHub,
+            "runs.workflows.glob: \"[\" opens a [ it never closes with a character in it; close it, or write [[] for a [ itself",
+        ),
+        (
+            ran(Runs {
+                workflows: Workflows::Chosen(ChosenWorkflows {
+                    glob: Vec::new(),
+                    not: vec!["[".to_owned()],
+                }),
+                ..Runs::default()
+            }),
+            Forge::GitHub,
+            "runs.workflows.not: \"[\" opens a [ it never closes with a character in it; close it, or write [[] for a [ itself",
+        ),
+        (
+            ran(Runs {
+                workflows: Workflows::Chosen(ChosenWorkflows::default()),
+                ..Runs::default()
+            }),
+            Forge::GitHub,
+            "runs.workflows names none, so it would take every run; give glob or not, or write it as a list",
         ),
         (
             ran(Runs {
@@ -154,4 +186,33 @@ fn a_source_announces_every_finished_run_of_the_forge_s_own_ci_where_runs_is_abs
         .map(RunAction::name),
         ["requested", "in_progress", "completed"]
     );
+}
+
+#[test]
+fn runs_workflows_read_as_a_list_or_as_a_table_of_glob_and_not() {
+    let read = |written: &str| {
+        toml::from_str::<Runs>(&format!("workflows = {written}"))
+            .unwrap()
+            .workflows
+    };
+    assert_eq!(
+        read(r#"["ci", "release*"]"#),
+        Workflows::Globs(vec!["ci".to_owned(), "release*".to_owned()])
+    );
+    assert_eq!(
+        read(r#"{ not = ["codeql", "stale"] }"#),
+        Workflows::Chosen(ChosenWorkflows {
+            glob: Vec::new(),
+            not: vec!["codeql".to_owned(), "stale".to_owned()],
+        })
+    );
+    assert_eq!(
+        read(r#"{ glob = ["ci*"], not = ["ci-nightly"] }"#),
+        Workflows::Chosen(ChosenWorkflows {
+            glob: vec!["ci*".to_owned()],
+            not: vec!["ci-nightly".to_owned()],
+        })
+    );
+    assert!(toml::from_str::<Runs>(r#"workflows = { exclude = ["x"] }"#).is_err());
+    assert_eq!(Runs::default().workflows, Workflows::Globs(Vec::new()));
 }

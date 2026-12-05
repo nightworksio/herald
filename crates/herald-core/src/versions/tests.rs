@@ -17,13 +17,13 @@ fn taken(versions: &Versions) -> Vec<&'static str> {
 #[test]
 fn a_regex_takes_the_versions_it_matches_whole() {
     let semver = Versions {
-        taken: Some(VersionPattern::regex(r"\d+\.\d+\.\d+").unwrap()),
-        not: None,
+        taken: vec![VersionPattern::regex(r"\d+\.\d+\.\d+").unwrap()],
+        not: Vec::new(),
     };
     assert_eq!(taken(&semver), ["2.8.4", "12.10.3"]);
     let anchored = Versions {
-        taken: Some(VersionPattern::regex(r"^2\.8.*$").unwrap()),
-        not: None,
+        taken: vec![VersionPattern::regex(r"^2\.8.*$").unwrap()],
+        not: Vec::new(),
     };
     assert_eq!(
         taken(&anchored),
@@ -36,8 +36,8 @@ fn a_regex_takes_the_versions_it_matches_whole() {
         ]
     );
     let either = Versions {
-        taken: Some(VersionPattern::regex("latest|2.8").unwrap()),
-        not: None,
+        taken: vec![VersionPattern::regex("latest|2.8").unwrap()],
+        not: Vec::new(),
     };
     assert_eq!(taken(&either), ["2.8", "latest"]);
 }
@@ -45,13 +45,13 @@ fn a_regex_takes_the_versions_it_matches_whole() {
 #[test]
 fn not_leaves_out_what_it_matches_whatever_takes_it() {
     let globbed = Versions {
-        not: Some(VersionPattern::Glob(Pattern::new("*-*"))),
+        not: vec![VersionPattern::Glob(Pattern::new("*-*"))],
         ..Versions::glob("*.*.*")
     };
     assert_eq!(taken(&globbed), ["2.8.4", "12.10.3"]);
     let anything_but = Versions {
-        taken: None,
-        not: Some(VersionPattern::regex("latest|.*-(alpine|builder)").unwrap()),
+        taken: Vec::new(),
+        not: vec![VersionPattern::regex("latest|.*-(alpine|builder)").unwrap()],
     };
     assert_eq!(
         taken(&anything_but),
@@ -62,13 +62,7 @@ fn not_leaves_out_what_it_matches_whatever_takes_it() {
             "12.10.3"
         ]
     );
-    assert_eq!(
-        taken(&Versions {
-            taken: None,
-            not: None
-        }),
-        TAGS
-    );
+    assert_eq!(taken(&Versions::default()), TAGS);
 }
 
 #[test]

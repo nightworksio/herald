@@ -39,7 +39,9 @@ pub(crate) use packages::{
 pub(crate) use pulls::PullChoice;
 pub use pulls::{PULL_ACTIONS, PullAction, Pulls};
 pub(crate) use runs::RunChoice;
-pub use runs::{Conclusion, RUN_ACTIONS, RUN_FROM, RunAction, RunFrom, Runs};
+pub use runs::{
+    ChosenWorkflows, Conclusion, RUN_ACTIONS, RUN_FROM, RunAction, RunFrom, Runs, Workflows,
+};
 pub use signals::{EDITS_DEPTH, Signals, TAG_WINDOW};
 pub use teams::TeamsFrom;
 pub use transport::{FEED_PAGE, FEED_PAGES, GRAPHQL_BATCH, GRAPHQL_BATCH_ALLOWED, Transport};

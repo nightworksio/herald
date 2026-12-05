@@ -29,7 +29,7 @@ runs = { conclusions = ["failure", "timed_out", "startup_failure"], branches = [
 | `runs.conclusions` | how a finished run ended: `success`, `failure`, `cancelled`, `timed_out`, `skipped`, `action_required`, `neutral`, `startup_failure`, `stale` | every conclusion |
 | `runs.branches` | the branches or tags, as globs | every branch |
 | `runs.triggers` | what started the run, such as `push`, `pull_request` or `schedule` | every trigger |
-| `runs.workflows` | the workflow, pipeline, check suite's app or status context, as globs | every workflow |
+| `runs.workflows` | the workflow, pipeline, check suite's app or status context, as a list of globs, or a table of `glob`, those taken, and `not`, those left out ([README](../README.md#taking-by-name-less-what-not-names)) | every workflow |
 
 Where one of `actions`, `conclusions`, `triggers` or `branches` names a
 single value (a branch with no glob in it), a poll asks the forge for only

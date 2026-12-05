@@ -533,6 +533,12 @@ the owner takes private or internal repositories, as above. A route
 announcing each project as an actor of its own serves only the projects
 its `match` and its members' overrides take.
 
+### Taking by name, less what `not` names
+
+A route's `versions` and a source's `runs.workflows` choose by name the
+same way: what they take, less what their `not` names, whatever the rest
+takes.
+
 A route's `versions` takes only the events whose version it matches
 whole: a glob such as `"*.*.*"`, in which `*` stands for any run of
 characters and `?` for any one, or a table of `glob` or `regex`, a regular
@@ -548,6 +554,17 @@ That takes `2.8.4` and leaves out `2.8.4-alpine` and `latest`, as
 no event without a version and loads only where its kinds are versioned;
 a `not` holding a `not`, `glob` beside `regex`, or a regular expression
 herald cannot read or that compiles to more than 64 KiB does not load.
+
+A source's `runs.workflows` takes the runs of the workflows its globs
+name, every one where empty, or a table of `glob`, the globs taken (every
+workflow where absent), and `not`, the globs left out:
+
+```toml
+runs.workflows = { not = ["CodeQL", "stale"] }
+```
+
+That announces every workflow's runs but CodeQL's and stale's. A table
+naming neither does not load.
 
 ### Presets
 

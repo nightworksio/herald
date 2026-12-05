@@ -1,5 +1,6 @@
 //! The versions a route takes: a glob or a regular expression the whole
-//! version matches, less what its `not` matches (ADR-0003).
+//! version matches, less what its `not` matches, chosen as
+//! [`crate::Chosen`] chooses (ADR-0003).
 
 use regex::{Regex, RegexBuilder};
 
@@ -69,33 +70,24 @@ impl PartialEq for VersionPattern {
 
 impl Eq for VersionPattern {}
 
-/// The versions a route takes: those `taken` matches, every one where it
-/// is absent, but none `not` matches.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Versions {
-    /// What a version matches to be taken.
-    pub taken: Option<VersionPattern>,
-    /// What a version matches to be left out, whatever `taken` says.
-    pub not: Option<VersionPattern>,
+impl crate::Matches for VersionPattern {
+    fn matches(&self, version: &str) -> bool {
+        Self::matches(self, version)
+    }
 }
+
+/// The versions a route takes: those its `taken` pattern matches, every
+/// one where it has none, but none its `not` pattern matches.
+pub type Versions = crate::Chosen<VersionPattern>;
 
 impl Versions {
     /// The versions the glob `glob` matches.
     #[must_use]
     pub fn glob(glob: impl Into<String>) -> Self {
         Self {
-            taken: Some(VersionPattern::Glob(Pattern::new(glob))),
-            not: None,
+            taken: vec![VersionPattern::Glob(Pattern::new(glob))],
+            not: Vec::new(),
         }
-    }
-
-    /// Whether it takes `version`.
-    #[must_use]
-    pub fn takes(&self, version: &str) -> bool {
-        self.taken
-            .as_ref()
-            .is_none_or(|taken| taken.matches(version))
-            && !self.not.as_ref().is_some_and(|not| not.matches(version))
     }
 }
 

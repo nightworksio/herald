@@ -52,8 +52,8 @@ pub use options::{
     ALERT_ACTIONS, APPROVE_BOT_GITLAB, APPROVE_BOT_SHARED, APPROVE_BOT_UNREAD, APPROVE_BOTH,
     APPROVE_SIGN_IN_READS, APPROVE_SIGN_IN_UNREAD, APPROVE_TOKEN_GITLAB, APPROVE_TOKEN_UNREAD,
     APPROVE_UNSIGNED, APPROVE_UNSIGNED_GITLAB, AS_HERALD_GITLAB, AlertAction, Alerts, ApproveBot,
-    ApproveSignIn, ApproveToken, Approving, Conclusion, Discovery, EDITS_DEPTH, FEED_PAGE,
-    FEED_PAGES, FORGEJO_QUEUELESS, FORGEJO_RETRIES, FORGEJO_UNWRITTEN, GITHUB_APPS,
+    ApproveSignIn, ApproveToken, Approving, ChosenWorkflows, Conclusion, Discovery, EDITS_DEPTH,
+    FEED_PAGE, FEED_PAGES, FORGEJO_QUEUELESS, FORGEJO_RETRIES, FORGEJO_UNWRITTEN, GITHUB_APPS,
     GITHUB_FAST_FORWARD, GITHUB_SCOPES, GITLAB_APPROVE_SCOPE, GITLAB_SCOPES, GITLAB_UPDATES,
     GRAPHQL_BATCH, GRAPHQL_BATCH_ALLOWED, HandingOver, ISSUE_ACTIONS, IssueAction, Issues,
     KEEP_MEMBERS, KEY, MILESTONE_ACTIONS, MOST_CODEOWNERS_PATH, MOST_CODEOWNERS_PATHS, MOST_LISTED,
@@ -61,7 +61,7 @@ pub use options::{
     Members, MilestoneAction, Milestones, Override, PULL_ACTIONS, PackageVisibility, PullAction,
     Pulls, RUN_ACTIONS, RUN_FROM, RunAction, RunFrom, Runs, Severity, SignIn, Signals,
     SourceOptions, TAG_WINDOW, TeamsFrom, Tool, Transport, UNAPPROVING, Values, WARN_NONE,
-    WARN_UNREAD, Write,
+    WARN_UNREAD, Workflows, Write,
 };
 pub use polled::tag_event_of;
 pub use queue::{MOST_OPEN, MOST_PULLS, Opened, PAGE, PER_PULL, Queued, ReadPath, cost};
