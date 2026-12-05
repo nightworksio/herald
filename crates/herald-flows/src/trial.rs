@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 
 use herald_config::{Config, RouteConfig};
-use herald_core::{Delivery, Draft, Event, Kind, Problem, TemplateName, Templates, Visibility};
+use herald_core::{
+    Delivery, Draft, Event, Kind, Problem, Rendering, TemplateName, Templates, Visibility,
+};
 use herald_ports::{Clock, Http, Signer, Store};
 use jiff::Timestamp;
 
@@ -44,7 +46,7 @@ fn tested(
         occurred: now,
     });
     let mut posting = route.clone();
-    posting.route.template = Some(TemplateName::new(TESTED));
+    posting.route.rendering = Some(Rendering::Template(TemplateName::new(TESTED)));
     posting.route.delivery = Delivery::default();
     (drafted, posting)
 }

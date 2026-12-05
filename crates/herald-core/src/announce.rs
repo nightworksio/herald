@@ -17,6 +17,10 @@ const ELLIPSIS: &str = "…";
 /// Why a route that names no template renders nothing.
 const UNTEMPLATED: &str = "the route names no template; it publishes each event as an envelope";
 
+/// Why a route rendering each event by its kind's template renders an
+/// event of a kind it does not take.
+const UNKINDED: &str = "the route renders by each kind's template and has none for a";
+
 /// The name a template's title is compiled under.
 #[must_use]
 pub fn title_template(template: &TemplateName) -> String {
@@ -208,11 +212,17 @@ pub fn announce(
         group: subject.group,
         view: subject.view,
     };
-    let template = route.template.as_ref().ok_or_else(|| TemplateError {
+    let untemplated = |reason: String| TemplateError {
         name: route.id.as_str().to_owned(),
         line: None,
-        reason: UNTEMPLATED.to_owned(),
-    })?;
+        reason,
+    };
+    let template = route
+        .rendering
+        .as_ref()
+        .ok_or_else(|| untemplated(UNTEMPLATED.to_owned()))?
+        .of(event.kind())
+        .ok_or_else(|| untemplated(format!("{UNKINDED} \"{}\" event", event.kind())))?;
     let title = templates.render_line(&title_template(template), &context)?;
     let body = templates.render(&body_template(template), &context)?;
     let thread = match &route.delivery.thread {

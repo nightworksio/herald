@@ -228,7 +228,9 @@ pub(crate) struct RouteFile {
     pub(crate) destination: Spanned<String>,
     /// The template it renders with: one of `[templates]`, or
     /// `herald:<kind>`, the template herald ships for each kind, such as
-    /// `herald:release`; none on a route to a herald feed or push, which
+    /// `herald:release`; where absent, each event is rendered with
+    /// `herald:<kind>` of its kind, and a route taking a kind herald ships
+    /// none for names one. None on a route to a herald feed or push, which
     /// carries each event as an envelope.
     #[schemars(with = "Option<String>", example = "package-release")]
     pub(crate) template: Option<Spanned<String>>,

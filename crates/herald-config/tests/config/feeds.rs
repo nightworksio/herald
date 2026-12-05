@@ -69,7 +69,7 @@ fn a_feed_is_proved_by_the_instance_s_newest_key_and_its_route_renders_no_templa
             bound: Bound::Default,
         }
     );
-    assert_eq!(config.routes[0].route.template, None);
+    assert_eq!(config.routes[0].route.rendering, None);
     let destination = config.destinations.values().next().unwrap();
     assert_eq!(
         config.credential(destination),

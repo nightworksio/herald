@@ -7,8 +7,8 @@ use crate::marker::Marker;
 use crate::profile::fixtures::{DISCORD, MATRIX, PLAIN, SLACK};
 use crate::profile::{Features, Limits, MentionStyle, Pins, Threads};
 use crate::render::Form;
-use crate::route::Thread;
 use crate::route::tests::route_for;
+use crate::route::{Rendering, Thread};
 
 fn profile(title: usize, text: usize) -> Profile {
     Profile {
@@ -44,16 +44,24 @@ fn links() -> Vec<LinkSpec> {
     vec![LinkSpec::named("release"), LinkSpec::named("changelog")]
 }
 
+fn template_of(route: &Route) -> &TemplateName {
+    route
+        .rendering
+        .as_ref()
+        .and_then(|rendering| rendering.of(event().kind()))
+        .unwrap()
+}
+
 fn templates(route: &Route) -> Templates {
     Templates::compile(
         &[
             (
-                &title_template(route.template.as_ref().unwrap()),
+                &title_template(template_of(route)),
                 "📦 {{ event.project }} {{ event.attributes.version }}",
                 Form::Line,
             ),
             (
-                &body_template(route.template.as_ref().unwrap()),
+                &body_template(template_of(route)),
                 "{{ event.body }}",
                 Form::Markdown,
             ),
@@ -265,7 +273,7 @@ fn a_template_that_fails_fails_the_announcement() {
         "template package-release/title: template not found: template \"package-release/title\" does not exist"
     );
     let untemplated = Route {
-        template: None,
+        rendering: None,
         ..route.clone()
     };
     assert_eq!(
@@ -285,12 +293,30 @@ fn a_template_that_fails_fails_the_announcement() {
             route.id.as_str()
         )
     );
+    let unkinded = Route {
+        rendering: Some(Rendering::Kinds(BTreeMap::new())),
+        ..route.clone()
+    };
+    assert_eq!(
+        announce(
+            (&event()).into(),
+            &unkinded,
+            &broken,
+            &profile(256, 4096),
+            "0",
+            marks(),
+            &links()
+        )
+        .unwrap_err()
+        .to_string(),
+        format!(
+            "template {}: the route renders by each kind's template and has none for a \"{}\" event",
+            route.id.as_str(),
+            event().kind()
+        )
+    );
     let no_body = Templates::compile(
-        &[(
-            &title_template(route.template.as_ref().unwrap()),
-            "t",
-            Form::Line,
-        )],
+        &[(&title_template(template_of(&route)), "t", Form::Line)],
         crate::Sandbox::DEFAULT,
     )
     .unwrap();
@@ -310,16 +336,8 @@ fn a_template_that_fails_fails_the_announcement() {
     );
     let no_thread = Templates::compile(
         &[
-            (
-                &title_template(route.template.as_ref().unwrap()),
-                "t",
-                Form::Line,
-            ),
-            (
-                &body_template(route.template.as_ref().unwrap()),
-                "b",
-                Form::Markdown,
-            ),
+            (&title_template(template_of(&route)), "t", Form::Line),
+            (&body_template(template_of(&route)), "b", Form::Markdown),
         ],
         crate::Sandbox::DEFAULT,
     )

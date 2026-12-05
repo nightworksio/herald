@@ -7,8 +7,8 @@
 use herald_config::{Config, RECALL_TEMPLATE, RouteConfig};
 use herald_core::{
     AdvisedPost, AdvisedReports, Board, Cursor, Delivery, Identity, Key, MOST_ADVISED_REPORTS,
-    Route, RouteId, Showing, SourceName, Step, TemplateName, Visibility, advises, living_identity,
-    report_event,
+    Rendering, Route, RouteId, Showing, SourceName, Step, TemplateName, Visibility, advises,
+    living_identity, report_event,
 };
 use herald_ports::{Clock, Cursors, Http, Ledger, Recalls, Signer, Store, Versioned, Written};
 
@@ -231,7 +231,7 @@ fn recalling<'c, H>(
             id: post.route.clone(),
             filter: borrowed.config.route.filter.clone(),
             destination: post.destination.clone(),
-            template: Some(TemplateName::new(RECALL_TEMPLATE)),
+            rendering: Some(Rendering::Template(TemplateName::new(RECALL_TEMPLATE))),
             delivery: Delivery {
                 living: true,
                 ..Delivery::default()

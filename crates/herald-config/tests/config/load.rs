@@ -699,12 +699,21 @@ fn a_mistake_inside_a_section_is_named_by_its_key_path() {
             .contains("version: invalid type: string")
     );
     let untemplated = EXAMPLE.replace("template = \"package-release\"\n", "");
-    let error = errors(&untemplated);
-    assert!(
-        error.contains(
-            "routes[0].template: give the template the route renders with: template = \"<name>\""
-        ),
-        "{error}"
+    let config = load(
+        "herald.toml",
+        &untemplated,
+        &nothing,
+        &crate::common::kinds(),
+    )
+    .unwrap();
+    assert_eq!(
+        config.routes[0]
+            .route
+            .rendering
+            .as_ref()
+            .and_then(|rendering| rendering.of(&Kind::RELEASE))
+            .map(herald_core::TemplateName::as_str),
+        Some("herald:release")
     );
 }
 

@@ -62,8 +62,9 @@ fn templates(config: &Config) -> Vec<Option<&str>> {
         .map(|route| {
             route
                 .route
-                .template
+                .rendering
                 .as_ref()
+                .and_then(herald_core::Rendering::template)
                 .map(herald_core::TemplateName::as_str)
         })
         .collect()
@@ -145,10 +146,15 @@ fn a_template_no_template_names_is_refused_once_with_every_other_mistake() {
 }
 
 #[test]
-fn a_route_whose_dialect_has_no_template_of_its_own_still_names_one() {
-    let error = loaded(&route("posted", "chat", None, "mastodon = \"short\"")).unwrap_err();
-    assert!(
-        error.contains("routes[0].template: give the template the route renders with"),
-        "{error}"
+fn a_route_whose_dialect_has_no_template_of_its_own_renders_each_kind_by_herald_s() {
+    let config = loaded(&route("posted", "chat", None, "mastodon = \"short\"")).unwrap();
+    assert_eq!(
+        config.routes[0]
+            .route
+            .rendering
+            .as_ref()
+            .and_then(|rendering| rendering.of(&herald_core::Kind::RELEASE))
+            .map(herald_core::TemplateName::as_str),
+        Some("herald:release")
     );
 }

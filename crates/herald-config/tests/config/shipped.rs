@@ -114,7 +114,12 @@ fn each_kind_s_template_renders_every_sample_of_its_kind_on_every_destination() 
     for route in &config.routes {
         let kind = route.route.id.as_str().rsplit_once('-').unwrap().0;
         assert_eq!(
-            route.route.template.as_ref().map(TemplateName::as_str),
+            route
+                .route
+                .rendering
+                .as_ref()
+                .and_then(herald_core::Rendering::template)
+                .map(TemplateName::as_str),
             Some(format!("herald:{kind}").as_str())
         );
     }
@@ -188,5 +193,83 @@ fn each_kind_herald_ships_has_one_template_named_for_it_and_a_config_s_own_table
             "sample-project is out".to_owned(),
             "See the notes.".to_owned()
         )
+    );
+}
+
+/// A config whose route `kinds` takes from the forge `gate` and the app `ci`
+/// to Discord and names no template, with `tables` after it.
+fn untemplated(kinds: &str, tables: &str) -> String {
+    format!(
+        r#"version = 1
+
+[store]
+kind = "sqlite"
+
+[destinations.discord]
+kind = "discord"
+token = {{ secret = "HERALD_DISCORD_TOKEN" }}
+
+[sources.gate]
+kind = "github"
+repository = "nightworksio/herald"
+signals = ["release", "run"]
+
+[apps.ci]
+projects = ["herald"]
+
+[kinds.deploy]
+description = "A deploy."
+
+[[routes]]
+id = "news"
+sources = ["gate", "ci"]
+{kinds}destination = "discord"
+channel = "1566200000000000100"
+{tables}"#
+    )
+}
+
+#[test]
+fn a_route_naming_no_template_renders_each_kind_it_takes_by_the_one_herald_ships() {
+    let config = loaded(&untemplated("kinds = [\"release\", \"run\"]\n", ""));
+    assert_eq!(
+        config.routes[0].route.rendering,
+        Some(herald_core::Rendering::Kinds(
+            [Kind::RELEASE, Kind::RUN]
+                .into_iter()
+                .map(|kind| (kind.clone(), kind_template(&kind).unwrap().name()))
+                .collect()
+        ))
+    );
+    let error = load(
+        "herald.toml",
+        &untemplated(
+            "kinds = [\"release\", \"run\"]\n",
+            "\n[templates.\"herald:run\"]\ntitle = \"{{ event.title }}\"\nbody = \"{{ event.attributes.nothing.here }}\"\n",
+        ),
+        &nothing,
+        &crate::common::kinds(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("templates.herald:run.body: it does not render a sample run event"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_route_naming_no_template_is_refused_where_herald_ships_none_for_a_kind_it_takes() {
+    let error = load(
+        "herald.toml",
+        &untemplated("", ""),
+        &nothing,
+        &crate::common::kinds(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("routes[0].template: herald ships no template for \"deploy\", which the route takes; give the template the route renders with: template = \"<name>\", or take only kinds herald ships one for"),
+        "{error}"
     );
 }

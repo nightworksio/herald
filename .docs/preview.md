@@ -18,8 +18,9 @@ releases to discord, sample release (plain):
 
 Without a flag, each route renders every sample of each kind it takes:
 the kinds its `kinds` names, or else every kind its sources announce. A
-route that takes a report renders it showing a sample view, as the report
-shows its view.
+route that names no template renders each sample with `herald:<kind>`, the
+template herald ships for the sample's kind. A route that takes a report
+renders it showing a sample view, as the report shows its view.
 
 | Flag | What it renders |
 |------|-----------------|

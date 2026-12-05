@@ -286,7 +286,7 @@ pub(crate) fn rendered(
         destination: route.route.destination.clone(),
         against: None,
         event: Some(subject.event.clone()),
-        envelopes: route.route.template.is_none(),
+        envelopes: route.route.rendering.is_none(),
         rendered,
     }
 }
