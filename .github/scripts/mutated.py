@@ -1,9 +1,11 @@
-"""What a ci run mutates (ADR-0070). A pull request, a run started by hand, a
-release's gate and the weekly run mutate the whole workspace, a pull request's
-narrowed to its diff by its shards. The nightly run mutates the crates changed
-since the last green scheduled run on main, and every crate depending on one.
-Where that run cannot be found, or a change outside the crates may reach a
-build or a test, the nightly run mutates the whole workspace too. A push to
+"""What a ci run mutates (ADR-0070). A pull request, a run started by hand
+and the weekly run mutate the whole workspace, a pull request's narrowed to
+its diff by its shards. The nightly run mutates the crates changed since the
+nearest ancestor a green scheduled run on main ran at, and every crate
+depending on one; a release's gate, the crates changed since the nearest
+ancestor a green scheduled run or a green release ran at, and every crate
+depending on one. Where no such run is found, or a change outside the crates
+may reach a build or a test, they mutate the whole workspace too. A push to
 main mutates nothing. A run started by hand may name one shard, as K/N, and
 a regular expression of the mutants it mutates, as cargo-mutants' `--re`
 reads it (which keeps every mutant deleting a struct field); it then runs
@@ -30,7 +32,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 NIGHTLY = "17 2 * * 0-5"
 WEEKLY = "17 2 * * 6"
 WORKFLOW = "ci.yml"
+RELEASE = "release.yml"
 MAIN = "refs/heads/main"
+TAG = "refs/tags/v"
 RUNS_READ = 30
 RUNTIMES = ("herald-wasm", "herald-wasi", "herald-fastly")
 UNSHARDED = frozenset({"herald-wasi", "herald-fastly", "herald-spin"})
@@ -63,10 +67,25 @@ READ_INSIDE = (".github/workflows/ci.yml", ".github/scripts/install-tool.sh", ".
 UNREAD_FILES = frozenset({
     ".editorconfig", ".gitattributes", ".gitignore", ".gitleaks.toml",
     ".markdownlint.jsonc", ".sonarcloud.properties", "CODE_OF_CONDUCT.md",
-    "CONTRIBUTING.md", "Containerfile", "LICENSE-APACHE", "LICENSE-MIT",
+    "CHANGELOG.md", "CONTRIBUTING.md", "Containerfile", "LICENSE-APACHE", "LICENSE-MIT",
     "SECURITY.md", "action.yml", "cliff.toml", "lychee.toml", "osv-scanner.toml",
     "typos.toml",
 })
+
+
+class Basis(NamedTuple):
+    """The green runs a run mutates what changed since: `named`, what they
+    are, and `listings`, the GitHub API paths under the repository listing
+    them. Each mutated, with the green runs before it, the whole workspace
+    at its commit."""
+    named: str
+    listings: tuple[str, ...]
+
+
+SCHEDULED = f"actions/workflows/{WORKFLOW}/runs?event=schedule&status=success&branch=main&per_page={RUNS_READ}"
+RELEASED = f"actions/workflows/{RELEASE}/runs?event=push&status=success&per_page={RUNS_READ}"
+NIGHTLY_BASIS = Basis("green scheduled run", (SCHEDULED,))
+GATE_BASIS = Basis("green scheduled run or release", (SCHEDULED, RELEASED))
 
 
 class Shard(NamedTuple):
@@ -172,18 +191,19 @@ def dependents(metadata: dict, crates: frozenset[str]) -> frozenset[str]:
     return frozenset(reached)
 
 
-def last_green(runs: dict, present: Callable[[str], bool]) -> str | None:
-    """The head of the newest green scheduled run `runs` lists whose commit
-    this clone holds."""
-    return next((run["head_sha"] for run in runs.get("workflow_runs", []) if present(run["head_sha"])), None)
+def nearest_green(runs: list[dict], ancestry: list[str]) -> str | None:
+    """The nearest commit of `ancestry`, the run's own commit and its
+    ancestors, each before its parents, that one of `runs` ran at."""
+    ran = {entry["head_sha"] for entry in runs}
+    return next((sha for sha in ancestry if sha in ran), None)
 
 
-def nightly(green: str | None, paths: Callable[[str], list[str]], metadata: dict) -> Scope:
-    """The nightly run's scope, from `green`, the head of the last green
-    scheduled run, the paths changed since a commit, and the workspace."""
+def since(green: str | None, paths: list[str], metadata: dict, basis: Basis) -> Scope:
+    """The scope of a run from `green`, the commit of the nearest of its
+    `basis` runs, `paths`, the paths changed since it, and the workspace."""
     if green is None:
-        return whole("no green scheduled run on main is found, so the whole workspace is mutated")
-    found = changed(paths(green), members(metadata))
+        return whole(f"no {basis.named} is found at this commit or an ancestor, so the whole workspace is mutated")
+    found = changed(paths, members(metadata))
     if isinstance(found, str):
         return whole(f"{found} changed since {green} and may reach a build or a test, so the whole workspace is mutated")
     reached = dependents(metadata, found)
@@ -196,8 +216,16 @@ def run(*command: str) -> str:
     return subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True).stdout
 
 
-def present(sha: str) -> bool:
-    return subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=ROOT, capture_output=True).returncode == 0
+def greens(basis: Basis, repository: str) -> tuple[str | None, list[str]]:
+    """The commit of the nearest of `basis`' runs, and the paths changed since
+    it."""
+    runs = [
+        entry
+        for listing in basis.listings
+        for entry in json.loads(run("gh", "api", f"repos/{repository}/{listing}")).get("workflow_runs", [])
+    ]
+    green = nearest_green(runs, run("git", "rev-list", "--topo-order", "HEAD").split())
+    return green, run("git", "diff", "--name-only", green, "HEAD").splitlines() if green is not None else []
 
 
 def scope(event: str, schedule: str, ref: str) -> Scope:
@@ -207,16 +235,18 @@ def scope(event: str, schedule: str, ref: str) -> Scope:
         return whole("the weekly run mutates the whole workspace")
     if event == "pull_request":
         return whole("a pull_request run mutates the whole workspace narrowed to its diff")._replace(cut=PULL_REQUEST_CUT)
-    if event != "schedule" or schedule != NIGHTLY:
-        return whole(f"a {event or 'called'} run mutates the whole workspace, a pull request's narrowed to its diff")
-    repository = os.environ["GITHUB_REPOSITORY"]
-    listed = f"repos/{repository}/actions/workflows/{WORKFLOW}/runs?event=schedule&status=success&branch=main&per_page={RUNS_READ}"
+    if event == "push" and ref.startswith(TAG):
+        basis = GATE_BASIS
+    elif event == "schedule" and schedule == NIGHTLY:
+        basis = NIGHTLY_BASIS
+    else:
+        return whole(f"a {event or 'called'} run mutates the whole workspace")
     try:
-        runs = json.loads(run("gh", "api", listed))
-    except (subprocess.CalledProcessError, json.JSONDecodeError) as error:
-        return whole(f"the green scheduled runs could not be listed ({error}), so the whole workspace is mutated")
+        green, paths = greens(basis, os.environ["GITHUB_REPOSITORY"])
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as error:
+        return whole(f"the green runs or the history since them could not be read ({error}), so the whole workspace is mutated")
     metadata = json.loads(run("cargo", "metadata", "--format-version", "1", "--no-deps", "--locked"))
-    return nightly(last_green(runs, present), lambda green: run("git", "diff", "--name-only", green, "HEAD").splitlines(), metadata)
+    return since(green, paths, metadata, basis)
 
 
 def listed(arguments: list[str]) -> int | None:

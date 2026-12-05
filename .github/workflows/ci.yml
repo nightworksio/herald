@@ -7,8 +7,8 @@ on:
   pull_request:
   push:
     branches: [main]
-  # The nightly run mutates what changed since the last green scheduled run;
-  # the weekly run, and a run started by hand, the whole workspace
+  # The nightly run mutates what changed since the nearest green scheduled
+  # run; the weekly run, and a run started by hand, the whole workspace
   # (.github/scripts/mutated.py, ADR-0070).
   schedule:
     - cron: "17 2 * * 0-5"
@@ -25,8 +25,9 @@ on:
         description: "Only the mutants this regular expression matches, as cargo-mutants' --re reads it, and every mutant deleting a struct field, which cargo-mutants 27.1.0 lists whatever --re says"
         type: string
         default: ""
-  # The release runs the whole gate on the commit its tag was verified at,
-  # before it publishes (ADR-0012).
+  # The release runs every job of the gate on the commit its tag was verified
+  # at, before it publishes, mutating what changed since the nearest green
+  # scheduled run or release (ADR-0012, ADR-0070).
   workflow_call:
 
 permissions:
@@ -417,11 +418,13 @@ jobs:
           tail -n 1 "${RUNNER_TEMP}/fixtures.log"
 
   # What the mutants jobs mutate: a pull request its diff; the nightly run
-  # the crates changed since the last green scheduled run on main and their
-  # dependents; the weekly run, a run started by hand and a release's gate
-  # the whole workspace; a push to main nothing, its pull request having
-  # mutated its diff; and into how many shards, by the mutants it lists
-  # (ADR-0008, ADR-0070).
+  # the crates changed since the nearest ancestor a green scheduled run on
+  # main ran at, and their dependents; a release's gate the crates changed
+  # since the nearest ancestor a green scheduled run or release ran at, and
+  # their dependents; the weekly run and a run started by hand the whole
+  # workspace; a push to main nothing, its pull request having mutated its
+  # diff; and into how many shards, by the mutants it lists (ADR-0008,
+  # ADR-0070).
   mutants-scope:
     runs-on: ubuntu-latest
     timeout-minutes: 15

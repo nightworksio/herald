@@ -1,6 +1,6 @@
 # ADR-0012: A release is drafted by the bot, signed by the maintainer, and published after the full gate
 
-**Status:** Accepted
+**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md)
 **Date:** 2026-11-01
 
 ## Context
@@ -55,8 +55,11 @@ releases this way, and herald follows it.
      checks the tag still points at it, so nothing builds, judges, publishes
      or announces a tag read again by name, and no job is handed a commit
      to check out.
-   - **runs the full gate.** `ci.yml` runs on the tagged commit, mutating the
-     whole workspace (ADR-0008).
+   - **runs the full gate.** Every job of `ci.yml` runs on the tagged
+     commit (ADR-0008). Its mutation covers the crates changed since the
+     nearest ancestor of the commit, or the commit itself, that a green
+     scheduled run on `main` or a green release ran at, and their
+     dependents, and the whole workspace where none is found (ADR-0070).
    - **builds and attests.** Each of the six targets builds with
      `cargo build --locked --release`, into `herald-<target>.tar.gz`, or
      `.zip` on Windows. The wasi:http component and its Spin build join
@@ -119,3 +122,4 @@ secrets, and the tag ruleset.
 - [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md): the gate a release passes
 - [ADR-0009](0009-herald-ships-as-binaries-an-action-an-image-and-a-wasm-build.md): what a release holds; decision 2 is superseded in part
 - [ADR-0010](0010-herald-announces-itself-with-itself.md): the release announcing itself
+- [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md): what the gate mutates

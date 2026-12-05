@@ -1,6 +1,6 @@
 # ADR-0008: Every line is covered, no mutant survives, and every parser is fuzzed
 
-**Status:** Accepted; what a scheduled run mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md)
+**Status:** Accepted; what a scheduled run and a release's gate mutate amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md)
 **Date:** 2026-10-31
 
 ## Context
@@ -54,11 +54,12 @@ on their platform.
    CI only, cut into shards that run side by side.
    - **What a run mutates.** A pull request mutates what its diff touches,
      with `--in-diff` against its merge base. The nightly run mutates the
-     crates changed since the last green scheduled run and their
-     dependents, and the weekly run, a run started by hand and a release's
-     gate the whole workspace (ADR-0070). A push to `main` mutates nothing:
-     its pull request mutated its diff, and the next scheduled run mutates
-     it again.
+     crates changed since the nearest green scheduled run and their
+     dependents, a release's gate the crates changed since the nearest
+     green scheduled run or release and their dependents, and the weekly
+     run and a run started by hand the whole workspace (ADR-0070). A push
+     to `main` mutates nothing: its pull request mutated its diff, and the
+     next scheduled run mutates it again.
    - **A red scheduled run.** It fails on `main`: its status shows on the
      commit it ran at and in the run list, as any red run on `main` does,
      and is fixed before new work.
