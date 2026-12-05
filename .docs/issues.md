@@ -51,7 +51,9 @@ its `issue` link opens it.
 
 Its identity is `<host>/<repository id>/issue/<number>/opened` for its
 opening, which a webhook and a poll name alike, and
-`.../<action>/<unix seconds>` for what it did after.
+`.../<action>/<unix seconds>` for what it did after: `closed` dated when
+it closed, `reopened` when it last changed, so each closing and each
+reopening is its own event.
 
 ## How issues reach herald
 
@@ -60,8 +62,16 @@ opening, which a webhook and a poll name alike, and
 | Webhook | `issues` | Issue Hook (`issues_events`), Confidential Issue Hook | `issues` |
 | Poll | `/issues`, most recently updated first, pull requests left out | `/issues`, most recently updated first | `/issues?type=issues`, most recently updated first |
 
-A poll reads the listing under its validators and announces the openings
-and closings among the newest it lists; a reopened issue comes only by
-webhook, and doctor says so where the source names none. GitLab's webhook
-names only who acted, so an issue's author is known from its opening
-alone. An owner source announcing issues polls every member each round.
+A poll reads the listing under its validators, and its cursor keeps the
+state each issue it lists was in, for as many issues as `remembered`
+(ADR-0126). Among the newest it lists, an issue it never listed before
+announces its opening where it is open and its closing where it is
+closed; one it listed closed and now finds open announces its reopening,
+`reopened` as a webhook names it; one it listed open and finds open still
+announces nothing; and each closing is announced once. An issue whose
+state the cursor no longer keeps reads as one never listed. An issue closed
+and reopened between two polls is found open as it was, so that comes
+only by webhook, and doctor names it where the source names none.
+GitLab's webhook names only who acted, so an issue's author is known from
+its opening alone, while a poll names it on every action. An owner source
+announcing issues polls every member each round.

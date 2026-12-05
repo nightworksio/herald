@@ -86,7 +86,7 @@ const PULLS_POLLED: &str = "a poll announces the opening and the merge or close 
 /// owner's events or feed.
 const ISSUES_UNFOLLOWED: &str = "an owner source announcing issues polls every member each round; a webhook or a GitHub App delivers them as they change";
 /// What doctor says of a source announcing issues with no webhook.
-const ISSUES_POLLED: &str = "a poll announces the opening and the closing of the issues it lists, the newest; a reopened issue comes only by webhook";
+const ISSUES_POLLED: &str = "a poll announces the opening, closing and reopening of the issues it lists, the newest, by the state its cursor last saw each in; an issue closed and reopened between two polls comes only by webhook";
 /// What doctor says of a source announcing milestones: what a poll of them
 /// costs.
 const MILESTONES_COST: &str = "a poll asks each repository's open milestones once a round, conditionally, a page at a time up to milestones.most, and reads once each milestone that left the listing";
