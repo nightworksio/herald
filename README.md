@@ -677,6 +677,18 @@ prints a view now ([`.docs/queue.md`](.docs/queue.md)); a view's `decide` asks
 models only what its rules cannot tell ([`.docs/deciders.md`](.docs/deciders.md));
 a `[merge_queues.<name>]` table merges what a writer queues, by `herald merge-queue --apply` or the Action's `command: merge-queue` with `apply: true` on a schedule ([`.docs/merging.md`](.docs/merging.md)).
 
+### A package not yet published
+
+A registry source naming one `package` fails its poll where the registry
+has no such package. `unpublished = "wait"` reads that as nothing yet, for
+a package configured before its first release: each poll says it waits,
+and the first poll that finds versions announces them. The wait lasts
+`unpublished_window` ("30d", at most "365d") from the poll that first
+finds the package missing, and a poll past it fails. A package whose
+versions the source has seen fails once it is gone, either way, and
+`herald doctor --online` names a missing package as a note where its
+source waits and as a gap where it does not.
+
 ### Every package of a namespace
 
 A registry source gives its registry's namespace key in place of

@@ -80,6 +80,10 @@ pub struct Cursor {
     /// its routes, by the visibility the audience may see (ADR-0085).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub verdicts: BTreeMap<crate::Visibility, crate::ReleaseVerdict>,
+    /// When a poll first found its package not yet published, while its
+    /// source waits for the package's first version (ADR-0122).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unpublished: Option<Timestamp>,
 }
 
 /// When the proof of the newest envelope a source took of one identity from
@@ -185,6 +189,11 @@ pub struct Polled {
     /// edited event entering again at the top, so the digests watched
     /// before stay beside its own for every identity still seen.
     pub relisted: bool,
+    /// When a poll first found its package not yet published, where it
+    /// found it so: its source waits for the package's first version, and
+    /// a cursor's own mark is dropped once a poll finds the package
+    /// (ADR-0122).
+    pub unpublished: Option<Timestamp>,
 }
 
 impl Polled {
@@ -277,6 +286,7 @@ impl Cursor {
             advised: self.advised.clone(),
             pending: self.pending.clone(),
             verdicts: self.verdicts.clone(),
+            unpublished: polled.unpublished,
         }
     }
 
@@ -298,6 +308,7 @@ impl Cursor {
             sequence: self.sequence,
             log: self.log,
             ahead: self.ahead.clone(),
+            unpublished: self.unpublished,
             ..advanced
         }
     }

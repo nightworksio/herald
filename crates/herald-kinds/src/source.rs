@@ -400,14 +400,39 @@ impl Standing {
     }
 }
 
-/// What a source's own check of what it reaches found wrong: the key of its
-/// table to change, and why.
+/// What a source's own check of what it reaches found: the key of its
+/// table it is of, and why; a gap to change, or a note of what the source
+/// does as its options ask.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Probed {
     /// The key.
     pub key: &'static str,
     /// Why.
     pub why: String,
+    /// Whether it is a note rather than a gap.
+    pub note: bool,
+}
+
+impl Probed {
+    /// A gap at `key`, as `why` says.
+    #[must_use]
+    pub fn gap(key: &'static str, why: impl Into<String>) -> Self {
+        Self {
+            key,
+            why: why.into(),
+            note: false,
+        }
+    }
+
+    /// A note at `key`, as `why` says.
+    #[must_use]
+    pub fn note(key: &'static str, why: impl Into<String>) -> Self {
+        Self {
+            key,
+            why: why.into(),
+            note: true,
+        }
+    }
 }
 
 /// How a source is polled: as one, as each member an owner lists, or as
@@ -858,6 +883,12 @@ pub trait Poll: fmt::Debug + Send + Sync {
     /// How long a tag it finds waits for its Release before it is
     /// announced, where a tag waits (ADR-0032).
     fn tag_window(&self) -> Option<SignedDuration> {
+        None
+    }
+
+    /// How long it waits for its package's first version from the poll
+    /// that first finds the package missing, where it waits (ADR-0122).
+    fn unpublished_window(&self) -> Option<SignedDuration> {
         None
     }
 

@@ -146,6 +146,20 @@ pub fn polled_as(swept: &Swept, printed: Printed) -> Vec<Told> {
         Sweep::Unchanged => vec![Told::info(format!(
             "{source}: unchanged since the last poll"
         ))],
+        Sweep::Unpublished { until, cursor } => {
+            let tail = match cursor {
+                Remembered::Failed(stop) => {
+                    format!("; the cursor stays where it was: {}", why(stop))
+                }
+                Remembered::Advanced | Remembered::Kept => String::new(),
+            };
+            vec![Told::at(
+                standing(cursor),
+                format!(
+                    "{source}: its package is not published yet; it waits for the first version until {until}, as unpublished = \"wait\" asks{tail}"
+                ),
+            )]
+        }
         Sweep::Unkept(why) => vec![Told::warn(format!(
             "{source}: the installation token it reads with was minted but not kept, as {why}. This run reads with it; the next mints it again."
         ))],

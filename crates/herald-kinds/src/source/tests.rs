@@ -591,10 +591,7 @@ impl Poll for Probing {
     }
 
     fn probed<'a>(&'a self, _: &'a dyn DynHttp) -> Boxed<'a, Vec<Probed>> {
-        Box::pin(ready(vec![Probed {
-            key: "auth",
-            why: "refused".to_owned(),
-        }]))
+        Box::pin(ready(vec![Probed::gap("auth", "refused")]))
     }
 }
 
@@ -648,10 +645,7 @@ impl Expand for ProbingOwner {
     }
 
     fn probed<'a>(&'a self, _: &'a dyn DynHttp) -> Boxed<'a, Vec<Probed>> {
-        Box::pin(ready(vec![Probed {
-            key: "catalog",
-            why: "unlisted".to_owned(),
-        }]))
+        Box::pin(ready(vec![Probed::note("catalog", "unlisted")]))
     }
 }
 
@@ -668,7 +662,8 @@ fn a_source_s_own_check_finds_nothing_unless_its_poll_or_owner_checks_something(
         pollster::block_on(Polling::One(Arc::new(Probing)).probed(&http)),
         [Probed {
             key: "auth",
-            why: "refused".to_owned()
+            why: "refused".to_owned(),
+            note: false
         }]
     );
     let owner = ProbingOwner;
@@ -676,7 +671,8 @@ fn a_source_s_own_check_finds_nothing_unless_its_poll_or_owner_checks_something(
         pollster::block_on(Polling::Many(Arc::new(ProbingOwner)).probed(&http)),
         [Probed {
             key: "catalog",
-            why: "unlisted".to_owned()
+            why: "unlisted".to_owned(),
+            note: true
         }]
     );
     assert_eq!(owner.api(), "https://probing.example");

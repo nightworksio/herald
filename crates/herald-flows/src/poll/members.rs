@@ -282,6 +282,7 @@ static JOINED: Cursor = Cursor {
     advised: Vec::new(),
     pending: Vec::new(),
     verdicts: std::collections::BTreeMap::new(),
+    unpublished: None,
 };
 
 /// The members `chunk` polled together through `http`, as one request

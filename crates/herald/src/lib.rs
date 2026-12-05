@@ -822,6 +822,10 @@ fn halted(outcome: &Sweep) -> bool {
         | Sweep::Reported {
             cursor: Remembered::Kept | Remembered::Failed(_),
             ..
+        }
+        | Sweep::Unpublished {
+            cursor: Remembered::Kept | Remembered::Failed(_),
+            ..
         } => true,
         Sweep::Released { announced, .. } => announced.iter().any(|fresh| routed(&fresh.announced)),
         Sweep::Withdrawn { announced, .. } => routed(announced),

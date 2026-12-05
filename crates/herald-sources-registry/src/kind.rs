@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
-use herald_core::{Cursor, Kind, Polled, SecretRef, Visibility};
+use herald_core::{Cursor, Kind, Polled, SecretRef, Visibility, status};
 use herald_kinds::{
-    Credential, Fault, Host, Permit, Poll, Polling, SourceConfig, SourceKind, Unpolled,
+    Credential, Fault, Host, Permit, Poll, Polling, Probed, SourceConfig, SourceKind, Unpolled,
 };
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, Secret};
+use herald_ports::{Boxed, DynHttp, Erased, Http as _, Response, Secret};
+use jiff::{SignedDuration, Timestamp};
 
 use crate::namespace::Namespaced;
 use crate::{Package, Registry, RegistryOptions};
@@ -151,16 +152,19 @@ impl SourceConfig for RegistrySource {
                     &self.options,
                 ),
                 token,
+                waits: self.options.waits(),
             })),
         }
     }
 }
 
-/// A package's versions, polled with the token the config names.
+/// A package's versions, polled with the token the config names, waiting
+/// for its first version where `waits` gives how long (ADR-0122).
 #[derive(Debug)]
 pub(crate) struct Versions {
     pub(crate) package: Package,
     pub(crate) token: Option<Secret>,
+    pub(crate) waits: Option<SignedDuration>,
 }
 
 impl Poll for Versions {
@@ -172,28 +176,116 @@ impl Poll for Versions {
         self.package.reading().remembered
     }
 
+    fn unpublished_window(&self) -> Option<SignedDuration> {
+        self.waits
+    }
+
     fn polled<'a>(
         &'a self,
         http: &'a dyn DynHttp,
         cursor: Option<&'a Cursor>,
-        _: jiff::Timestamp,
+        now: Timestamp,
     ) -> Boxed<'a, Result<Option<Polled>, Unpolled>> {
         Box::pin(async move {
             let package = &self.package;
-            let bearer = bearer(package, http, self.token.as_ref()).await?;
-            let http = Erased(http);
-            let answer = http
-                .send(package.versions_request(cursor, bearer.as_ref()))
-                .await
-                .map_err(Unpolled::unreachable)?;
+            let answer = self.answer(http, cursor).await?;
             if Registry::unchanged(&answer) {
                 return Ok(None);
+            }
+            if let Some(window) = self.waits.filter(|_| unpublished(&answer, cursor)) {
+                return self.waiting(window, cursor, now).map(Some);
             }
             package
                 .versions(&answer)
                 .map(Some)
                 .map_err(Unpolled::unreadable)
         })
+    }
+
+    fn probed<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Vec<Probed>> {
+        Box::pin(self.check(http))
+    }
+}
+
+/// Whether `answer` says the registry has no such package, of which
+/// `cursor` has seen no version.
+fn unpublished(answer: &Response, cursor: Option<&Cursor>) -> bool {
+    answer.status == status::NOT_FOUND && cursor.is_none_or(|cursor| cursor.seen.is_empty())
+}
+
+impl Versions {
+    /// The registry's answer through `http` to the request for the
+    /// package's versions since `cursor`, with the bearer token its token
+    /// is exchanged for where the registry exchanges one.
+    async fn answer(
+        &self,
+        http: &dyn DynHttp,
+        cursor: Option<&Cursor>,
+    ) -> Result<Response, Unpolled> {
+        let bearer = bearer(&self.package, http, self.token.as_ref()).await?;
+        Erased(http)
+            .send(self.package.versions_request(cursor, bearer.as_ref()))
+            .await
+            .map_err(Unpolled::unreachable)
+    }
+
+    /// What a poll at `now` finds of a package the registry does not have
+    /// yet: nothing, marked with when a poll first found it missing, until
+    /// `window` from then has passed, and then a failure.
+    fn waiting(
+        &self,
+        window: SignedDuration,
+        cursor: Option<&Cursor>,
+        now: Timestamp,
+    ) -> Result<Polled, Unpolled> {
+        let since = cursor.and_then(|cursor| cursor.unpublished).unwrap_or(now);
+        if now.duration_since(since) > window {
+            return Err(Unpolled::Unreadable(format!(
+                "{} has had no package {} since {since}, past unpublished_window, {}; check package, or raise unpublished_window",
+                self.package.registry().kind(),
+                self.package.name(),
+                herald_core::Duration(window).written()
+            )));
+        }
+        Ok(Polled {
+            unpublished: Some(since),
+            ..Polled::default()
+        })
+    }
+
+    /// What reading the package's versions through `http` finds wrong: a
+    /// package the registry does not have, which a source waiting for its
+    /// first version is told of as a note.
+    async fn check(&self, http: &dyn DynHttp) -> Vec<Probed> {
+        let answer = match self.answer(http, None).await {
+            Ok(answer) => answer,
+            Err(unpolled) => {
+                return vec![Probed::gap("package", unpolled.into_reason())];
+            }
+        };
+        if answer.status == status::NOT_FOUND {
+            let registry = self.package.registry().kind();
+            let name = self.package.name();
+            return vec![match self.waits {
+                Some(window) => Probed::note(
+                    "unpublished",
+                    format!(
+                        "{registry} has no package {name} yet; the source waits for its first version up to {} from the poll that first finds it missing",
+                        herald_core::Duration(window).written()
+                    ),
+                ),
+                None => Probed::gap(
+                    "package",
+                    format!(
+                        "{registry} has no package {name}; check package, or set unpublished = \"wait\" where its first version is still to come"
+                    ),
+                ),
+            }];
+        }
+        match self.package.versions(&answer) {
+            Ok(_) => Vec::new(),
+            Err(error) => vec![Probed::gap("package", error.to_string())],
+        }
     }
 }
 

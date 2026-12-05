@@ -6,9 +6,11 @@ use herald_wire::Reading;
 use crate::Registry;
 
 mod namespace;
+mod unpublished;
 
 pub(crate) use namespace::CratesOwner;
 pub use namespace::{Declared, VendorListing};
+pub use unpublished::Unpublished;
 
 /// How Docker Hub lists a repository's tags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, schemars::JsonSchema)]
@@ -114,6 +116,17 @@ pub struct RegistryOptions {
     /// `last_updated`, the most recently pushed first, where unset, or
     /// `name`.
     pub ordering: Option<TagOrdering>,
+    /// What a source naming one package does while the registry answers
+    /// that it has no such package: `fail`, as on any other refusal, where
+    /// absent, or `wait`, finding nothing yet for `unpublished_window` and
+    /// announcing the package's first versions once they are published. A
+    /// package the source has seen versions of fails once it is gone,
+    /// either way.
+    pub unpublished: Option<Unpublished>,
+    /// How long `unpublished = "wait"` waits for the package's first
+    /// version, from the poll that first finds it missing, before the poll
+    /// fails; "30d" where absent, and at most "365d".
+    pub unpublished_window: Option<Duration>,
     /// How many of the newest versions the first poll announces; none where
     /// absent (ADR-0003).
     #[serde(default)]
@@ -139,6 +152,7 @@ impl RegistryOptions {
     /// is not a web address.
     pub fn check(&self, registry: Registry) -> Result<(), String> {
         self.namespace_check(registry)?;
+        self.unpublished_check()?;
         if let Some(package) = self
             .package
             .as_ref()

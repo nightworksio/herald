@@ -127,6 +127,25 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
             "gate: seen and remembered: 0"
         ]
     );
+    let until: jiff::Timestamp = "2026-12-06T09:00:00Z".parse().unwrap();
+    assert_eq!(
+        swept(Sweep::Unpublished {
+            until,
+            cursor: Remembered::Advanced,
+        }),
+        [
+            "gate: its package is not published yet; it waits for the first version until 2026-12-06T09:00:00Z, as unpublished = \"wait\" asks"
+        ]
+    );
+    assert_eq!(
+        swept(Sweep::Unpublished {
+            until,
+            cursor: Remembered::Failed(refused()),
+        }),
+        [
+            "gate: its package is not published yet; it waits for the first version until 2026-12-06T09:00:00Z, as unpublished = \"wait\" asks; the cursor stays where it was: no"
+        ]
+    );
 }
 
 fn fresh(held: Option<jiff::Timestamp>) -> Fresh {
@@ -724,6 +743,20 @@ fn a_poll_s_line_has_the_level_of_what_it_found() {
         (Sweep::Refused("upstream".to_owned()), Level::Warn),
         (Sweep::Ahead("upstream".to_owned()), Level::Warn),
         (Sweep::Stopped(refused()), Level::Error),
+        (
+            Sweep::Unpublished {
+                until: jiff::Timestamp::UNIX_EPOCH,
+                cursor: Remembered::Advanced,
+            },
+            Level::Info,
+        ),
+        (
+            Sweep::Unpublished {
+                until: jiff::Timestamp::UNIX_EPOCH,
+                cursor: Remembered::Failed(refused()),
+            },
+            Level::Error,
+        ),
         (polled(Remembered::Advanced), Level::Info),
         (polled(Remembered::Kept), Level::Warn),
         (polled(Remembered::Failed(refused())), Level::Error),

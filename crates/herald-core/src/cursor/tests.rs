@@ -52,6 +52,27 @@ fn an_advanced_cursor_takes_the_newest_mark_its_poll_gives_and_else_keeps_its_ow
 }
 
 #[test]
+fn an_advanced_cursor_takes_the_unpublished_mark_its_poll_gives_and_drops_its_own_otherwise() {
+    let then = Timestamp::constant(1_700_000_000, 0);
+    let waiting = Polled {
+        unpublished: Some(then),
+        ..Polled::default()
+    };
+    let cursor = Cursor::default().advanced(&waiting, 500);
+    assert_eq!(cursor.unpublished, Some(then));
+    assert_eq!(cursor.seen, Vec::<Identity>::new());
+    let published = Polled {
+        events: vec![event("first")],
+        ..Polled::default()
+    };
+    assert_eq!(cursor.advanced(&published, 500).unpublished, None);
+    let written = serde_json::to_string(&Cursor::default()).unwrap();
+    assert!(!written.contains("unpublished"), "{written}");
+    let read: Cursor = serde_json::from_str(&serde_json::to_string(&cursor).unwrap()).unwrap();
+    assert_eq!(read.unpublished, Some(then));
+}
+
+#[test]
 fn an_advanced_cursor_takes_the_sequence_its_pull_read_and_else_keeps_its_own() {
     let cursor = Cursor {
         sequence: Some(4),
@@ -131,6 +152,7 @@ fn an_advanced_cursor_keeps_the_newest_first_once_each_with_the_new_validators()
             ahead: Vec::new(),
             each: None,
             relisted: false,
+            unpublished: None,
         },
         500,
     );
@@ -162,6 +184,7 @@ fn an_advanced_cursor_keeps_the_newest_first_once_each_with_the_new_validators()
             advised: Vec::new(),
             pending: Vec::new(),
             verdicts: std::collections::BTreeMap::new(),
+            unpublished: None,
         }
     );
     assert_eq!(advanced.validators(Signal::Tag), Some(&tags));
@@ -730,6 +753,7 @@ fn what_a_peer_pushed_leaves_the_place_a_poll_keeps_as_it_was() {
         sequence: Some(7),
         log: Some(2),
         ahead: vec!["far".to_owned()],
+        unpublished: Some(Timestamp::UNIX_EPOCH),
         ..Cursor::default()
     };
     let pushed = Polled {
@@ -745,6 +769,7 @@ fn what_a_peer_pushed_leaves_the_place_a_poll_keeps_as_it_was() {
         sequence: Some(9),
         log: Some(4),
         newest: Some(Timestamp::MAX),
+        unpublished: Some(Timestamp::MAX),
         ..Polled::default()
     };
     let received = polled.received(&pushed, 10);

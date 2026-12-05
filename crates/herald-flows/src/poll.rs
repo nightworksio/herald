@@ -104,6 +104,16 @@ pub enum Sweep {
     /// round but not kept in the store, for this reason; the next run
     /// mints it again (ADR-0041).
     Unkept(String),
+    /// The source's registry has no such package yet, and the source waits
+    /// for its first version until a time, after which a poll that still
+    /// finds none fails (ADR-0122).
+    Unpublished {
+        /// When the wait ends.
+        until: Timestamp,
+        /// What became of the source's cursor, which keeps when the wait
+        /// began.
+        cursor: Remembered,
+    },
 }
 
 /// An event a poll announced, and what every route did with it.
@@ -142,6 +152,7 @@ pub(crate) struct Found {
     pub(crate) announced: Vec<Fresh>,
     pub(crate) advanced: Option<Cursor>,
     pub(crate) withdrawn: Vec<Sweep>,
+    pub(crate) unpublished: Option<Timestamp>,
 }
 
 /// Where a poll that found nothing to read stops.
@@ -191,14 +202,23 @@ pub(crate) async fn found<S: Store, C: Clock, G: Signer, H: Http>(
         window,
         member: None,
     });
-    announced_found(
+    let unpublished = polled
+        .as_ref()
+        .and_then(|polled| polled.unpublished)
+        .zip(poll.unpublished_window())
+        .map(|(since, window)| since.checked_add(window).unwrap_or(Timestamp::MAX));
+    let found = announced_found(
         (config, connected, ports),
         (source, within, holding),
         (polled, poll.remembered()),
         (cursor, since, backfill),
         holder,
     )
-    .await
+    .await?;
+    Ok(found.map(|found| Found {
+        unpublished,
+        ..found
+    }))
 }
 
 /// What `polled`, a poll's answer since `cursor`, holds that it has not
@@ -251,6 +271,7 @@ pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer, H: Http>(
         announced,
         advanced,
         withdrawn: Vec::new(),
+        unpublished: None,
     }))
 }
 
@@ -329,12 +350,15 @@ async fn sweep<S: Store, C: Clock, G: Signer, H: Http>(
         (Remembered::Advanced, Some(advanced)) => advanced.seen.len(),
         _ => record.as_ref().map_or(0, |record| record.value.seen.len()),
     };
-    let polled = Sweep::Polled {
-        first: record.is_none(),
-        found: found.count,
-        announced: found.announced,
-        cursor,
-        remembers,
+    let polled = match found.unpublished {
+        Some(until) => Sweep::Unpublished { until, cursor },
+        None => Sweep::Polled {
+            first: record.is_none(),
+            found: found.count,
+            announced: found.announced,
+            cursor,
+            remembers,
+        },
     };
     Ok(once(polled).chain(found.withdrawn).collect())
 }

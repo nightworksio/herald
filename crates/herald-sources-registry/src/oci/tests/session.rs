@@ -385,7 +385,8 @@ fn a_failure_is_unreachable_or_unreadable_and_a_doctor_s_finding_at_its_key() {
         Probed::from(unreachable),
         Probed {
             key: "registry",
-            why: "down".to_owned()
+            why: "down".to_owned(),
+            note: false
         }
     );
 }
