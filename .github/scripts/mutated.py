@@ -63,7 +63,12 @@ class Cut(NamedTuple):
 WHOLE_CUT = Cut(seconds_per_mutant=12, minutes=90, most=40)
 PULL_REQUEST_CUT = Cut(seconds_per_mutant=30, minutes=15, most=12)
 UNREAD_DIRECTORIES = (".docs/decisions/", ".github/", "fuzz/")
-READ_INSIDE = (".github/workflows/ci.yml", ".github/scripts/install-tool.sh", ".github/dogfood")
+READ_INSIDE = (
+    ".github/workflows/ci.yml",
+    ".github/scripts/install-tool.sh",
+    ".github/dogfood",
+    ".github/herald",
+)
 UNREAD_FILES = frozenset({
     ".editorconfig", ".gitattributes", ".gitignore", ".gitleaks.toml",
     ".markdownlint.jsonc", ".sonarcloud.properties", "CODE_OF_CONDUCT.md",

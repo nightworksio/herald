@@ -1,0 +1,79 @@
+#:schema ../../herald.schema.json
+version = 1
+
+[store]
+kind = "repo-variables"
+key = { secret = "HERALD_STORE_KEY" }
+token = { secret = "HERALD_VARIABLES_TOKEN" }
+
+[destinations.maintainers]
+kind = "discord"
+webhook = { secret = "HERALD_MAINTAINERS_WEBHOOK" }
+
+[sources.herald]
+kind = "github"
+repository = "nightworksio/herald"
+token = { secret = "GITHUB_TOKEN" }
+signals = ["run", "alert", "pull-request"]
+runs = { from = ["actions", "checks"], branches = ["main"], conclusions = ["failure", "timed_out", "startup_failure"] }
+alerts = { tools = ["code-scanning", "dependency-scanning"], severities = ["critical", "high", "medium"] }
+pulls = { actions = ["merged"], authors = ["dependabot[bot]"] }
+
+[sources.component]
+kind = "oci"
+registry = "https://ghcr.io"
+repository = "nightworksio/herald-component"
+
+[sources.chart]
+kind = "oci"
+registry = "https://ghcr.io"
+repository = "nightworksio/charts/herald"
+
+[sources.wasm-bindgen]
+kind = "crates-io"
+package = "wasm-bindgen"
+
+[views.bumps]
+sources = ["herald"]
+bots = "only"
+
+[reports.morning]
+view = "bumps"
+at = "09:00"
+days = ["mon", "tue", "wed", "thu", "fri"]
+zone = "Europe/Amsterdam"
+
+[presets.alerts]
+use = "herald:security-alerts-private"
+destination = "maintainers"
+sources = ["herald"]
+
+[[routes]]
+id = "red-main"
+sources = ["herald"]
+kinds = ["run"]
+destination = "maintainers"
+template = "herald:run"
+private = true
+
+[[routes]]
+id = "bumps-merged"
+sources = ["herald"]
+kinds = ["pull-request"]
+destination = "maintainers"
+template = "herald:pull-request"
+private = true
+
+[[routes]]
+id = "artefacts"
+sources = ["component", "chart", "wasm-bindgen"]
+destination = "maintainers"
+template = "herald:package-version"
+private = true
+
+[[routes]]
+id = "bumps"
+sources = ["morning"]
+destination = "maintainers"
+template = "herald:report"
+private = true

@@ -1,0 +1,75 @@
+# main and every tag are pushed to herald's mirror on GitLab.com on each push,
+# so herald's GitLab sources read a real project. The project's path is the
+# repository variable HERALD_GITLAB_PROJECT, such as nightworksio/herald, and
+# the gitlab-mirror environment holds HERALD_GITLAB_TOKEN, a project access
+# token of the Maintainer role with write_repository alone. Until both are
+# set, a run says so and pushes nothing. main is never force-pushed; tags
+# are, as a release line's tag moves.
+name: mirror
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror-unset:
+    name: mirror
+    if: vars.HERALD_GITLAB_PROJECT == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: echo "::notice::Nothing is mirrored until the repository variable HERALD_GITLAB_PROJECT is set."
+
+  mirror:
+    name: mirror
+    if: vars.HERALD_GITLAB_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The token lives in this environment, whose deployment-branch policy
+    # allows main and the version tags only.
+    environment: gitlab-mirror
+    permissions:
+      contents: read
+    steps:
+      - name: Check the environment's token is set
+        id: ready
+        env:
+          SET: ${{ secrets.HERALD_GITLAB_TOKEN != '' }}
+        run: |
+          if [[ "${SET}" == "true" ]]; then
+            echo "ready=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::notice::Nothing is mirrored until the gitlab-mirror environment's secret HERALD_GITLAB_TOKEN is set."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Push main and the tags to GitLab.com
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          PROJECT: ${{ vars.HERALD_GITLAB_PROJECT }}
+          TOKEN: ${{ secrets.HERALD_GITLAB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${PROJECT}" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*(/[A-Za-z0-9][A-Za-z0-9_.-]*)+$ ]]; then
+            echo "::error::HERALD_GITLAB_PROJECT names a GitLab project's full path, such as nightworksio/herald"
+            exit 1
+          fi
+          basic=$(printf 'oauth2:%s' "${TOKEN}" | base64 -w 0)
+          echo "::add-mask::${basic}"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://gitlab.com/.extraheader
+          export GIT_CONFIG_VALUE_0="Authorization: Basic ${basic}"
+          git push --atomic "https://gitlab.com/${PROJECT}.git" \
+            refs/remotes/origin/main:refs/heads/main '+refs/tags/*:refs/tags/*'

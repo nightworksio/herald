@@ -20,16 +20,17 @@ NightWorksIO Discord announcement channel `package-releases`:
 - each post pings an opt-in role for its package;
 - a pre-release is marked as one.
 
-herald's own releases go to the same channel, in the same form.
+Announcing herald's own releases in that channel, in the same form, is the
+job of NightWorksIO's public herald, which is configured and deployed outside
+this repository. The release's own announcement goes to a private channel.
 
 ## Decision
 
 1. **herald's repository carries its own `herald.toml`, which is the
    documented example.**
    - **What it routes.** It routes herald's releases and pre-releases into
-     `package-releases` (channel `1566184281406177531`) as the first user's
-     config does (ADR-0006): crossposted, threaded, package-first, pinging
-     herald's own opt-in role, with pre-releases marked.
+     the private channel `herald-test` (channel `1578866442697314354`):
+     threaded, package-first, the newest pinned, with pre-releases marked.
    - **Where the example comes from.** The guide's example is this file. A
      test holds the guide's copy to it, so the documented example is always
      one that runs.
@@ -41,7 +42,7 @@ herald's own releases go to the same channel, in the same form.
      the release, and then runs herald's own `action.yml` at the tagged
      commit. The Action downloads the binary that release just published and
      checks its checksum (ADR-0009).
-   - **What it announces.** It announces the release into `package-releases`,
+   - **What it announces.** It announces the release into `herald-test`,
      marked as a pre-release where it is one.
    - **A failed announcement.** A release whose own announcement fails is a
      failed release workflow.
@@ -61,7 +62,35 @@ herald's own releases go to the same channel, in the same form.
    herald's release threads after the config's `archive_after` and pinning
    the newest release.
 
-5. **php-mutation-gate consumes herald pinned by commit until herald's first
+5. **herald watches its own repository on a schedule.** Each hour
+   `herald-ci.yml` runs the Action with `command: poll` on
+   `.github/herald/ci.toml`, with the binary of herald's latest release.
+   - **What it announces.** Failed runs on `main`, of its own workflows and
+     of the check suites and statuses other services report; code scanning
+     and Dependabot alerts; Dependabot's merged pull requests; new tags of
+     `ghcr.io/nightworksio/herald-component` and `charts/herald`; new
+     versions of `wasm-bindgen`; and each weekday morning a report of the
+     bots' open pull requests. Each goes to the maintainers' private channel
+     through that channel's webhook, which posts there alone.
+   - **Where it keeps its records.** In the repository's variables
+     (`repo-variables`), sealed with `HERALD_STORE_KEY` and written with a
+     token minted for each run by an App that holds Variables: write alone.
+   - **Until it is set up.** A scheduled run is skipped until the repository
+     variable naming the App's client id is set, and polls nothing until the
+     `herald-ci` environment holds the App's key, the store key and the
+     webhook; neither is a failed run.
+   - **Checked in CI.** The config holds to the schema and passes
+     `herald doctor --layer actions`, as `herald.toml` does.
+
+6. **herald's repository is mirrored to GitLab.com.** On each push to `main`
+   or a version tag, `mirror.yml` pushes `main` and every tag to the GitLab
+   project the repository variable `HERALD_GITLAB_PROJECT` names, with a
+   project access token from the `gitlab-mirror` environment, so herald's
+   GitLab sources read a real project. `main` is never force-pushed there; a
+   tag is, as a release line's tag moves. Until the variable and the token
+   are set, a run pushes nothing and says so.
+
+7. **php-mutation-gate consumes herald pinned by commit until herald's first
    tag.** Its workflow calls herald's Action at a commit SHA, and the Action
    builds that commit (ADR-0009). Its `herald.toml` is the first user's config
    of ADR-0006, with the package's opt-in role.
