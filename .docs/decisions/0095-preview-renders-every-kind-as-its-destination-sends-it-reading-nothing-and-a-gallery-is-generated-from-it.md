@@ -71,10 +71,11 @@ Markdown; it has no website.
 6. **The gallery is published twice.** As the Markdown pages in the
    repository, and as a GitHub Pages site built from those same pages by a
    workflow: a build job on every pull request that touches them, and a
-   deploy job on `main` through GitHub's own Pages actions, with
-   `pages: write` and `id-token: write` on that job alone, which runs
-   only where the repository variable `HERALD_PAGES` is set, so `main`
-   stays green until Pages is switched on. The site holds
+   deploy job on `main` through GitHub's own Pages actions, on each push
+   to `main` that touches them and on a manual run of the workflow on
+   `main`, with `pages: write` and `id-token: write` on that job alone,
+   which runs only where the repository variable `HERALD_PAGES` is set,
+   so `main` stays green until Pages is switched on. The site holds
    only generated pages and herald's own stylesheet: no script, no
    analytics, no third-party asset.
 
@@ -94,7 +95,9 @@ Markdown; it has no website.
 - A change to a destination's output changes its golden files, its
   gallery entry and the site in one pull request.
 - The site is served once the repository's Pages source is set to GitHub
-  Actions, a repository setting.
+  Actions and `HERALD_PAGES` is set, both repository settings, and the
+  deploy job has run since: a manual run of the workflow on `main`
+  deploys the committed pages at once.
 
 ## Related
 
