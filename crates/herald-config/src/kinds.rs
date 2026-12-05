@@ -326,6 +326,7 @@ where
         at: At<'_>,
         read: &dyn Fn(&str) -> Result<String, String>,
     ) -> Option<Destination> {
+        let rest = loader.stood_in(rest, K::STAND_INS);
         let options = loader.typed::<K::Options>(rest, at.path)?;
         admitted(
             loader,
@@ -343,6 +344,7 @@ where
         placing: Placing<'_>,
     ) -> Option<(Placed, &'static str, bool)> {
         let options = destination.of::<K::Options>()?;
+        let rest = loader.stood_in(rest, K::ROUTE_STAND_INS);
         let route = loader.typed::<K::Route>(rest, at.path)?;
         let faults = K::placed(options, &route, placing);
         Some((Placed::new(route), K::LABEL, clean(loader, at, &faults)))
@@ -491,6 +493,7 @@ where
         at: At<'_>,
         read: &dyn Fn(&str) -> Result<String, String>,
     ) -> Option<Source> {
+        let rest = loader.stood_in(rest, K::STAND_INS);
         let file = loader.typed::<K::File>(rest, at.path)?;
         match K::checked(file).and_then(|options| K::read(options, read)) {
             Ok(options) => Some(Source::new(options)),

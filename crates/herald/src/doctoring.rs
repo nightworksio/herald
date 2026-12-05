@@ -58,6 +58,10 @@ pub(crate) struct DoctorArgs {
     /// queues that need it, and each host it calls, as lines (ADR-0100).
     #[arg(long, conflicts_with_all = ["online", "post"])]
     pub(crate) permissions: bool,
+    /// Also fail on each value still to fill: a whole string written
+    /// "<…>" in place of a value (ADR-0006).
+    #[arg(long)]
+    pub(crate) strict: bool,
 }
 
 /// The test messages `herald doctor --post` posts, kept in a store of their
@@ -209,6 +213,9 @@ struct Report<'a> {
     notes: &'a [String],
     /// What no run could get past.
     mistakes: &'a [String],
+    /// Each value still to fill, as a placeholder holds its place, with
+    /// what no run reads until it is filled.
+    unfilled: &'a [String],
     /// The instance among other heralds; null where the config takes no
     /// part among them.
     #[schemars(required)]
@@ -373,11 +380,12 @@ async fn rotating(
     }
 }
 
-/// The exit code `findings` call for (ADR-0002).
-pub(crate) fn code(findings: &Findings) -> u8 {
+/// The exit code `findings` call for, each value still to fill a stop
+/// where `strict` (ADR-0002).
+pub(crate) fn code(findings: &Findings, strict: bool) -> u8 {
     if !findings.mistakes.is_empty() {
         MISTAKEN
-    } else if findings.gaps.is_empty() {
+    } else if findings.gaps.is_empty() && !(strict && !findings.unfilled.is_empty()) {
         DONE
     } else {
         STOPPED
@@ -410,6 +418,7 @@ fn printed(
                 gaps: findings.gaps.iter().map(gapped_json).collect(),
                 notes: &findings.notes,
                 mistakes: &findings.mistakes,
+                unfilled: &findings.unfilled,
                 federation: shown.map(federation::FederationJson::from),
             };
             say_json(out, &serde_json::to_string(&report).unwrap_or_default());
@@ -424,6 +433,7 @@ fn printed(
                 .iter()
                 .cloned()
                 .chain(findings.gaps.iter().map(gapped))
+                .chain(findings.unfilled.iter().cloned())
                 .chain(findings.mistakes.iter().cloned())
                 .chain(shown.into_iter().flat_map(federation::lines))
             {
@@ -431,7 +441,7 @@ fn printed(
             }
         }
     }
-    code(findings)
+    code(findings, asked.strict)
 }
 
 /// `herald doctor` on `config`, read from `path`, as `asked`.

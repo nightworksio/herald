@@ -43,6 +43,22 @@ fn a_published_release_is_announced_once_and_kept_on_the_state_branch() {
 }
 
 #[test]
+fn a_route_holding_a_value_still_to_fill_is_left_out_of_the_run_and_said_so() {
+    let setup = setup(&CONFIG.replace(
+        "channel = \"1566200000000000100\"",
+        "channel = \"<the releases channel's id>\"",
+    ));
+    let run = herald(&setup, &World::default(), &ANNOUNCE);
+    assert_ne!(run.code, MISTAKEN, "{}", run.err);
+    assert!(
+        run.out.contains("routes[0].channel is still to fill: \"<the releases channel's id>\"; the route releases runs once it is.\n"),
+        "{}",
+        run.out
+    );
+    assert!(!run.out.contains("announced"), "{}", run.out);
+}
+
+#[test]
 fn a_refusal_stops_the_run_and_says_what_remains() {
     let setup = setup(CONFIG);
     let world = World::default();

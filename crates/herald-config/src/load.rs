@@ -54,6 +54,7 @@ pub(crate) struct Loader<'t> {
     specs: KindSpecs,
     errors: Vec<ConfigError>,
     regions: Vec<presets::Region>,
+    numbers: std::collections::BTreeMap<usize, usize>,
 }
 
 impl<'t> Loader<'t> {
@@ -67,6 +68,7 @@ impl<'t> Loader<'t> {
             specs: KindSpecs::default(),
             errors: Vec::new(),
             regions: Vec::new(),
+            numbers: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -315,6 +317,8 @@ pub fn load_with(
     let mut loader = Loader::new(file, text, kinds);
     let (root, syntax) = DeTable::parse_recoverable(text);
     let secret_keys = secret_keys(root.get_ref());
+    let found = unfilled::scanned(root.get_ref());
+    loader.numbers = unfilled::numbered(&found);
     let mut adopting = Vec::new();
     let (sections, expanded) = loader.expanding((root.into_inner(), &syntax), files, &mut adopting);
     let read = &contained(files, file, loader.allowed(sections.files, files));
@@ -394,6 +398,7 @@ pub fn load_with(
             sources,
             routes: routes.into_iter().map(|read| read.config).collect(),
             off,
+            unfilled: found.into_iter().map(|(_, value)| value).collect(),
             templates,
             apps,
             github_apps,
@@ -452,5 +457,6 @@ mod sources;
 mod status;
 mod store;
 mod templates;
+mod unfilled;
 mod views;
 mod written;

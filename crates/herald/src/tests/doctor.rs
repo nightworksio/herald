@@ -128,6 +128,21 @@ fn doctor_names_what_the_config_leaves_to_chance() {
 }
 
 #[test]
+fn doctor_lists_each_value_still_to_fill_and_stops_on_one_where_strict() {
+    let unfilled = setup(&CONFIG.replace(
+        "channel = \"1566200000000000100\"",
+        "channel = \"<the releases channel's id>\"",
+    ));
+    let line = "routes[0].channel is still to fill: \"<the releases channel's id>\"; the route releases runs once it is.\n";
+    assert_eq!(
+        doctored(&unfilled, &["doctor"]),
+        (DONE, format!("{READS}{DERIVED}{LISTED}{line}"))
+    );
+    assert_eq!(doctored(&unfilled, &["doctor", "--strict"]).0, STOPPED);
+    assert_eq!(doctored(&setup(CONFIG), &["doctor", "--strict"]).0, DONE);
+}
+
+#[test]
 fn doctor_names_a_pin_the_actions_cache_keeps_only_when_told() {
     let pinned = |keeps: &str| {
         let config = CONFIG

@@ -498,15 +498,18 @@ fn findings_extend_in_order() {
         gaps: vec![gap("a")],
         notes: vec!["one".to_owned()],
         mistakes: vec!["first".to_owned()],
+        unfilled: vec!["k".to_owned()],
     };
     findings.extend(Findings {
         gaps: vec![gap("b")],
         notes: vec!["two".to_owned()],
         mistakes: vec!["second".to_owned()],
+        unfilled: vec!["l".to_owned()],
     });
     assert_eq!(keyed(&findings), [("a", None), ("b", None)]);
     assert_eq!(findings.notes, ["one", "two"]);
     assert_eq!(findings.mistakes, ["first", "second"]);
+    assert_eq!(findings.unfilled, ["k", "l"]);
 }
 
 #[test]

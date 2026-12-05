@@ -779,6 +779,7 @@ mod merging;
 mod off;
 mod oidc;
 mod quiet;
+mod unfilled;
 
 #[test]
 fn doctor_says_what_each_destination_notes_of_itself() {

@@ -235,6 +235,11 @@ pub(crate) fn guid(id: &str) -> bool {
         })
 }
 
+/// The GUID standing in for the config's `n`th placeholder (ADR-0006).
+pub(crate) fn guid_stand_in(n: usize) -> String {
+    format!("00000000-0000-0000-0000-{}", herald_kinds::hex(n, 12))
+}
+
 /// Whether `tenant` is written as a tenant's id or domain: letters,
 /// digits, dots and hyphens.
 fn tenant_name(tenant: &str) -> bool {
@@ -261,6 +266,19 @@ pub(crate) fn base_url(base: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_stand_in_is_a_guid_a_tenant_and_a_conversation_as_teams_writes_one() {
+        for n in [0, 41, 99_999] {
+            assert!(guid(&guid_stand_in(n)));
+            assert!(tenant_name(&guid_stand_in(n)));
+            let route = RouteOptions {
+                conversation: Some(herald_kinds::named(n)),
+                ..RouteOptions::default()
+            };
+            assert_eq!(route.unwritten(), None);
+        }
+    }
 
     #[test]
     fn an_application_id_is_a_guid_and_a_tenant_an_id_or_a_domain() {

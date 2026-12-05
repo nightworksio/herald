@@ -198,6 +198,7 @@ async fn stopping(
         ControlFlow::Continue(run) => run,
         ControlFlow::Break(code) => return code,
     };
+    let log = log.unfilled(config.left_out());
     let done = {
         let out = &mut Logged::new(out, &log);
         out.told(&herald_compose::told::configured(&config));

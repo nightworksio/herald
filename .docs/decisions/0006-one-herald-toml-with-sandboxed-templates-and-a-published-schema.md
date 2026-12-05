@@ -1,6 +1,6 @@
 # ADR-0006: One `herald.toml`, with sandboxed templates and a published JSON Schema, validated before anything posts
 
-**Status:** Accepted; decision 1's one file extended with preset tables by [ADR-0092](0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md); decision 7's routes kept off amended in place on 2026-12-05
+**Status:** Accepted; decision 1's one file extended with preset tables by [ADR-0092](0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md); decision 7's routes kept off and values still to fill amended in place on 2026-12-05
 **Date:** 2026-10-31
 
 ## Context
@@ -142,6 +142,31 @@ template.
    and a merge queue
    ([ADR-0087](0087-a-pull-request-a-writer-queues-goes-to-its-forge-s-merge-queue-or-herald-s-own-proves-it-on-its-base-and-merges-it.md))
    take `off` alike.
+
+   A value still to fill is written as a placeholder: a whole string of
+   `<`, one or more characters none of which is `<`, `>` or a control
+   character, and `>`, such as `channel = "<the releases channel's id>"`.
+   A string holding one inside other text is no placeholder, and
+   `[templates]` holds none. The config loads with its placeholders:
+   - where the platform issues the key's value and herald checks its
+     shape (a channel, room, role, user, application or server id, a
+     public key, a client id, a workspace, tenant or organization id, an
+     email address), the kind that checks the key gives a value of its
+     shape, and the config is checked with that value in the
+     placeholder's place: one value for each placeholder text, so the same
+     placeholder stands in as the same value and two apart as two;
+   - elsewhere the placeholder is read as it is written, and a key that
+     checks its shape refuses it as it refuses any other text.
+
+   Each placeholder is listed with its key and what holds it: a route, a
+   board, a destination with every route to it, or else the config as a
+   whole. `herald doctor` lists each as a value still to fill
+   ([ADR-0002](0002-three-layers-of-support-and-a-doctor-that-names-the-gaps.md)).
+   A run (announce, poll, housekeep, serve) leaves out each route, board
+   and destination holding one, each route to such a destination and each
+   report only those routes took, and warns of each; a placeholder the
+   config as a whole holds stops the run before anything posts, naming
+   each.
 
 ## Alternatives considered
 

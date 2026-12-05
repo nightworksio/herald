@@ -17,6 +17,7 @@ pub use remembers::{Bound, Remembers};
 
 use crate::{
     Credential, Fault, Host, Itself, Most, Peering, Permit, Pull, Queue, QueueCost, Receive,
+    StandIn,
 };
 
 /// A GitHub App a source reads as: the App's name, the REST API the source
@@ -802,6 +803,10 @@ pub trait SourceKind: 'static {
     const HOSTS: &[Host];
     /// What its requests carry.
     const CARRIES: &[&str];
+
+    /// The keys of its table whose platform issues their value, each with
+    /// the value its placeholder stands in as (ADR-0006).
+    const STAND_INS: &[StandIn] = &[];
 
     /// The table it reads.
     type File;

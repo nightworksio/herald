@@ -16,6 +16,11 @@ releases to discord, sample release (plain):
     - a sample change
 ```
 
+A config holding values still to fill, each written as a placeholder
+such as `channel = "<the releases channel's id>"`, previews as any other:
+each route holding one renders, and `herald doctor` lists each placeholder
+([ADR-0006](decisions/0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md)).
+
 Without a flag, each route renders every sample of each kind it takes:
 the kinds its `kinds` names, or else every kind its sources announce. A
 route that names no template renders each sample with `herald:<kind>`, the

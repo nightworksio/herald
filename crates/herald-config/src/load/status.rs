@@ -36,6 +36,7 @@ impl Loader<'_> {
         (apps, sources): (&BTreeMap<String, App>, &BTreeMap<SourceName, Source>),
         server: &Server,
     ) -> Status {
+        let value = value.map(|value| self.stood_in(value, super::unfilled::STATUS));
         let Some(file) = value.and_then(|value| self.typed::<StatusFile>(value, "status")) else {
             return Status::default();
         };

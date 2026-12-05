@@ -27,6 +27,7 @@ mod samples;
 mod schema;
 mod shipped;
 mod status;
+mod unfilled;
 mod views;
 
 /// The name of herald's config file, as each driver reads it where it is
@@ -56,6 +57,7 @@ pub use samples::{SAMPLED, Sample, sample_boards, sample_origin, sampled, sample
 pub use schema::schema;
 pub use shipped::{KIND_TEMPLATES, KindTemplate, kind_template};
 pub use status::{Status, StatusAccess, StatusProxy, StatusSignIn};
+pub use unfilled::{Holder, Unfilled, placeholder};
 pub use views::{
     BUILT_IN_VIEW, DEQUEUED_TEMPLATE, NUDGE_TEMPLATE, QUEUE_TEMPLATE, READINESS_TEMPLATE,
     RECALL_TEMPLATE, RERUN_TEMPLATE, Report, Rule, ViewConfig, ViewMode,
