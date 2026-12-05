@@ -2,7 +2,7 @@
 //! leaving of herald's own queue and of the pull request in flight on each
 //! branch, read and written through an erased store (ADR-0068, ADR-0087).
 
-use herald_core::merging::{ChatKey, ChatMarks};
+use herald_core::merging::{ChatKey, ChatMarks, RuleMarks};
 use herald_core::merging::{Flight, FlightKey, GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{
     ApproveToken, ApproveTokenKey, Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed,
@@ -102,6 +102,19 @@ pub trait DynActions: Sync {
     fn put_chat_marks_boxed<'a>(
         &'a self,
         marks: &'a ChatMarks,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>>;
+
+    /// [`Actions::rule_marks`].
+    fn rule_marks_boxed<'a>(
+        &'a self,
+        key: &'a ChatKey,
+    ) -> Boxed<'a, Result<Option<Versioned<RuleMarks>>, StoreError>>;
+
+    /// [`Actions::put_rule_marks`].
+    fn put_rule_marks_boxed<'a>(
+        &'a self,
+        marks: &'a RuleMarks,
         expected: Option<Version>,
     ) -> Boxed<'a, Result<Written, StoreError>>;
 
@@ -231,6 +244,21 @@ impl<S: Store> DynActions for S {
         Box::pin(async move { self.actions().put_chat_marks(marks, expected).await })
     }
 
+    fn rule_marks_boxed<'a>(
+        &'a self,
+        key: &'a ChatKey,
+    ) -> Boxed<'a, Result<Option<Versioned<RuleMarks>>, StoreError>> {
+        Box::pin(async move { self.actions().rule_marks(key).await })
+    }
+
+    fn put_rule_marks_boxed<'a>(
+        &'a self,
+        marks: &'a RuleMarks,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>> {
+        Box::pin(async move { self.actions().put_rule_marks(marks, expected).await })
+    }
+
     fn approve_token_boxed<'a>(
         &'a self,
         key: &'a ApproveTokenKey,
@@ -343,6 +371,18 @@ impl Actions for Erased<'_, dyn DynStore + '_> {
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
         self.0.put_chat_marks_boxed(marks, expected).await
+    }
+
+    async fn rule_marks(&self, key: &ChatKey) -> Result<Option<Versioned<RuleMarks>>, StoreError> {
+        self.0.rule_marks_boxed(key).await
+    }
+
+    async fn put_rule_marks(
+        &self,
+        marks: &RuleMarks,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.0.put_rule_marks_boxed(marks, expected).await
     }
 
     async fn approve_token(

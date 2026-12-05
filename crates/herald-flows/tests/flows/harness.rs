@@ -343,6 +343,9 @@ pub(crate) enum Fault {
     ReadsChats,
     WritesChats,
     ChatsConflict,
+    ReadsRules,
+    WritesRules,
+    RulesConflict,
     SettlesNoAction,
     /// Every read of a pull request's leaving of herald's queue fails.
     ReadsLeft,

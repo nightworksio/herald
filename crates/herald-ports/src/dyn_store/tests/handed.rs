@@ -110,12 +110,13 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
         hand_off: None,
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: None,
     };
     let leaving = herald_core::merging::Leaving {
         left: herald_core::merging::Left::Unread,
         at: Timestamp::UNIX_EPOCH,
     };
-    let left = herald_core::merging::LeftRecord::of(&key, leaving);
+    let left = herald_core::merging::LeftRecord::of(&gesture, leaving);
     let flight = herald_core::merging::Flight {
         key: herald_core::merging::FlightKey {
             api: key.api.clone(),
@@ -141,6 +142,7 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
         api: "https://api.github.com".to_owned(),
         repository: "o/r".to_owned(),
     });
+    let rules = herald_core::merging::RuleMarks::new(chats.key.clone());
     assert_eq!(
         [
             answered(erased.gesture(&key)),
@@ -155,6 +157,8 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
             answered(erased.put_snoozed(&snoozed, None)),
             answered(erased.chat_marks(&chats.key)),
             answered(erased.put_chat_marks(&chats, None)),
+            answered(erased.rule_marks(&rules.key)),
+            answered(erased.put_rule_marks(&rules, None)),
         ],
         [
             "gesture",
@@ -168,7 +172,9 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
             "snoozed",
             "put_snoozed",
             "chat_marks",
-            "put_chat_marks"
+            "put_chat_marks",
+            "rule_marks",
+            "put_rule_marks"
         ]
         .map(|what| Some(refused(what)))
     );

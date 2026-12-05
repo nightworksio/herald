@@ -8,8 +8,8 @@
 use herald_config::MergeQueue;
 use herald_core::Rerun;
 use herald_core::merging::{
-    GestureRecord, Heads, Leaving, Left, Method, Own, Read, Step, StepKind, Stepped, UPDATE_PAUSE,
-    Updated, Verdict, failing, rerun, unvouched, verdict,
+    EnteredBy, GestureRecord, Heads, Leaving, Left, Method, Own, Read, Step, StepKind, Stepped,
+    UPDATE_PAUSE, Updated, Verdict, failing, rerun, unvouched, verdict,
 };
 use herald_kinds::{
     Branched, Done, Entered, Holds, Merge, MergeReader, MergeWriter, Methods, Plan, Proved,
@@ -24,6 +24,7 @@ use jiff::{SignedDuration, Timestamp};
 use super::flying::{claimed, leased};
 use super::handing::{Ready, Unfit, ready, ungestured};
 use super::left::told;
+use super::ruling;
 use super::taking::{after, holding, holds};
 use super::{
     Flow, Found, GONE, Handing, Judged, Next, RACED, UNNAMED, UNREAD_AGAIN, again, asked,
@@ -181,14 +182,16 @@ async fn made<S, C: Clock, G>(
     remade(read, queue, &head, from).await.ok()?.then_some(head)
 }
 
-/// Why `entered`'s gesture does not vouch for its head, where it does not,
-/// with `seen` the head herald first read with it and `own` what the
-/// queue recorded for it: neither by its own record nor carried to a head
-/// herald's own update made.
+/// Why `entered`'s gesture does not vouch for its head as of `now`, where
+/// it does not, with `seen` the head herald first read with it and `own`
+/// what the queue recorded for it: neither by its own record nor carried
+/// to a head herald's own update made, or, where a rule entered it, the
+/// rule no longer stands on it.
 async fn unstanding(
     read: (&dyn MergeReader, &dyn DynHttp),
     queue: &MergeQueue,
     (entered, seen, own): (&Entered, Option<&str>, Option<&Own>),
+    now: Timestamp,
 ) -> Result<Option<Left>, Unpolled> {
     let heads = Heads {
         then: entered.gesture.head.as_deref(),
@@ -196,10 +199,16 @@ async fn unstanding(
         seen,
         approved: entered.approved,
     };
-    let Some(left) = unvouched(queue.vouches, &heads, &entered.head) else {
+    if let Some(left) = unvouched(queue.vouches, &heads, &entered.head)
+        && !carried(read, queue, own, entered).await?
+    {
+        return Ok(Some(left));
+    }
+    let EnteredBy::Rule(name) = &entered.gesture.entered_by else {
         return Ok(None);
     };
-    Ok((!carried(read, queue, own, entered).await?).then_some(left))
+    let stands = ruling::stands(read, queue, (name, entered.number), now).await?;
+    Ok((!stands).then_some(Left::Removed))
 }
 
 /// The step a pull request read again right before it is due for, with
@@ -295,7 +304,7 @@ pub(super) async fn next(
         *flying = true;
         return Ok(Next::Held(step.clone()));
     }
-    if let Some(left) = unstanding(read, queue, (entered, seen, own)).await? {
+    if let Some(left) = unstanding(read, queue, (entered, seen, own), now).await? {
         return Ok(Next::Verdict(Verdict::Leaves(left)));
     }
     if *flying {
@@ -378,9 +387,7 @@ async fn settled<A: Actions>(
     Next::Acted(match (store.put_gesture(&record, Some(at)).await, why) {
         (Ok(Written::Written(_)), Some(why)) => Acted::Unsent(kind, why),
         (Ok(Written::Written(_)), None) => match leaving {
-            Some(leaving) if !told(store, &record.key, leaving).await => {
-                Acted::Untold(leaving.left)
-            }
+            Some(leaving) if !told(store, &record, leaving).await => Acted::Untold(leaving.left),
             _ => Acted::Stepped(kind, outcome),
         },
         (Ok(Written::Conflict) | Err(_), _) => Acted::Unrecorded(kind, outcome),
@@ -422,7 +429,7 @@ async fn leaving<A: Actions>(
     let leaving = Leaving { left, at: now };
     record.own.left = Some(leaving);
     match store.put_gesture(&record, version(kept)).await {
-        Ok(Written::Written(_)) if told(store, &record.key, leaving).await => {
+        Ok(Written::Written(_)) if told(store, &record, leaving).await => {
             Next::Acted(Acted::Left(left))
         }
         Ok(Written::Written(_)) => Next::Acted(Acted::Untold(left)),
@@ -501,7 +508,7 @@ async fn fresh_read(
     }
     let own = kept.map(|kept| &kept.value.own);
     let seen = kept.map(|kept| kept.value.seen.as_str());
-    match unstanding(read, queue, (&fresh, seen, own)).await {
+    match unstanding(read, queue, (&fresh, seen, own), now).await {
         Ok(Some(left)) => return Err(Ok(left)),
         Ok(None) => {}
         Err(error) => return Err(unread(error)),
@@ -790,7 +797,7 @@ pub(super) async fn stepped<S: Store, C: Clock, G: Signer, H: Http, A: Actions>(
             (Next::Verdict(Verdict::Leaves(left)), _, _) => {
                 let recorded = kept.as_ref().and_then(|kept| {
                     let leaving = kept.value.own.left?;
-                    Some((&kept.value.key, leaving))
+                    Some((&kept.value, leaving))
                 });
                 match recorded {
                     None => {

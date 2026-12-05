@@ -830,6 +830,7 @@ fn a_rule_alerts_on_a_pull_request_that_left_herald_s_own_queue_where_no_later_f
                 at: hours(-2),
                 reason: Dequeued::HeadMoved,
             },
+            entered_by: None,
         };
         pollster::block_on(store.inner.put_left_record(&left, None)).unwrap();
     }

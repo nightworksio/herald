@@ -314,6 +314,13 @@ pub(crate) fn chat_marks(key: &herald_core::merging::ChatKey) -> String {
     format!("chats/{}.json", segment(&key.to_string()))
 }
 
+/// Where the entries the rules made in the repository `key` are kept:
+/// every repository's in one directory, its key written as one segment
+/// (ADR-0124).
+pub(crate) fn rule_marks(key: &herald_core::merging::ChatKey) -> String {
+    format!("rules/{}.json", segment(&key.to_string()))
+}
+
 /// Where the snooze `key` of a rule's nudges of a pull request is kept:
 /// every snooze in one directory, its key written as one segment
 /// (ADR-0098).

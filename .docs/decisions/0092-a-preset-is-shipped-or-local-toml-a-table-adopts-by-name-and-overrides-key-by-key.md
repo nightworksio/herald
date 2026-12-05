@@ -1,6 +1,6 @@
 # ADR-0092: A preset is shipped or local TOML a table adopts by name and overrides key by key
 
-**Status:** Accepted
+**Status:** Accepted; `herald:merge-queue-small-team`'s `enter` widened to a list by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md)
 **Date:** 2026-11-27
 
 ## Context
@@ -42,7 +42,8 @@ already ships named content under a `herald:` prefix: the templates
    herald's own serial queue, which works on every forge and plan where a
    forge's queue or merge train may need a paid plan or not exist, and
    `method = "squash"`; the adopting table gives `runs` or `method` to
-   change either.
+   change either, and `enter`, one gesture or a list with rules among
+   them (ADR-0124).
    They are data in the binary, never fetched: a config gets the presets
    of the herald that reads it.
 4. **A local preset is a file in the config's directory.**

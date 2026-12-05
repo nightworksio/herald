@@ -5,11 +5,11 @@
 
 use std::collections::BTreeMap;
 
-use herald_core::merging::{ChatMark, Enter, MOST_ENTERED, Updated, Vouches};
+use herald_core::merging::{ChatMark, Enter, EnteredBy, MOST_ENTERED, RuleMark, Updated, Vouches};
 use herald_core::{MOST_RUNS, Permission};
 use herald_kinds::{
-    Branched, EnterAsked, Entered, Gesture, Holds, Marked, MergeReader, Methods, Plan, Proved,
-    TakenBack, Unpolled,
+    Branched, Candidate, EnterAsked, Entered, Gesture, Holds, Marked, MergeReader, Methods, Plan,
+    Proved, RuleAsked, TakenBack, Unpolled,
 };
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Request};
 use jiff::{SignedDuration, Timestamp};
@@ -22,6 +22,7 @@ mod forgejo;
 mod github;
 mod gitlab;
 mod owning;
+mod ruling;
 
 /// The word that, after a queue's comment command, takes a pull request
 /// out.
@@ -90,6 +91,12 @@ struct Opened {
     draft: bool,
     head: String,
     author: Option<String>,
+    /// Whether the forge marks its author's account as a bot, where it
+    /// says.
+    bot: Option<bool>,
+    /// Whether its head is on a fork, where the forge says so apart from
+    /// its head's repository.
+    forked: Option<bool>,
     labels: Vec<String>,
     head_repository: Option<String>,
     head_branch: Option<String>,
@@ -120,13 +127,39 @@ struct Review {
 /// whether it listed every one.
 type Reviews = (Vec<Review>, bool);
 
-/// The gesture that stands on a pull request, and whether its record was
-/// read whole.
-type Stood = (Mark, bool);
+/// Which of a queue's gestures made a mark: a rule by its name, as the
+/// queue's config holds it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Made<'a> {
+    /// A label, which anyone may take off.
+    Label,
+    /// A comment.
+    Comment,
+    /// A chat press herald keeps.
+    Chat,
+    /// The rule of this name, by an entry herald keeps.
+    Rule(&'a str),
+}
 
-/// Every mark on a pull request, whether they were read whole, and
-/// whether they are label marks.
-type Marks = (Vec<Mark>, bool, bool);
+impl Made<'_> {
+    /// Which gesture it is, as an entry says it entered by (ADR-0078).
+    fn entered_by(self) -> EnteredBy {
+        match self {
+            Self::Label => EnteredBy::Label,
+            Self::Comment => EnteredBy::Comment,
+            Self::Chat => EnteredBy::Chat,
+            Self::Rule(name) => EnteredBy::Rule(name.to_owned()),
+        }
+    }
+}
+
+/// The gesture that stands on a pull request, the gesture that made it,
+/// and whether its record was read whole.
+type Stood<'a> = (Mark, Made<'a>, bool);
+
+/// Every mark on a pull request, each with the gesture that made it, and
+/// whether they were read whole.
+type Marks<'a> = (Vec<(Mark, Made<'a>)>, bool);
 
 /// A comment, as the forge records it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -193,30 +226,51 @@ fn commanded(command: &str, body: &str) -> Option<(bool, Option<String>)> {
     }
 }
 
-/// The gesture that stands after the counted `marks`: the last that put
-/// the pull request in, unless a later mark took it out.
-fn standing(mut marks: Vec<Mark>) -> Option<Mark> {
-    marks.sort_by_key(|mark| mark.at);
-    marks.pop().filter(|mark| mark.into)
+/// The gesture that stands after the counted `marks`, of any of a queue's
+/// gestures: the last that put the pull request in, unless a later mark
+/// took it out.
+fn standing(mut marks: Vec<(Mark, Made<'_>)>) -> Option<(Mark, Made<'_>)> {
+    marks.sort_by_key(|(mark, _)| mark.at);
+    marks.pop().filter(|(mark, _)| mark.into)
 }
 
 /// Whether a gesture `asked` names may stand on `pull`: it holds the label
-/// a label gesture names, or herald keeps a chat gesture on it; any may
-/// hold a comment.
+/// a label gesture names, or herald keeps a chat gesture or a rule's entry
+/// on it; any may hold a comment.
 fn may_stand(asked: EnterAsked<'_>, pull: &Opened) -> bool {
-    match asked.enter {
+    asked.enter.iter().any(|enter| match enter {
         Enter::Label(label) => pull.labels.iter().any(|held| held == label),
         Enter::Comment(_) => true,
         Enter::Chat(_) => asked.chat.contains_key(&pull.number),
+        Enter::Rule(rule) => asked
+            .rules
+            .get(&pull.number)
+            .is_some_and(|marks| marks.iter().any(|mark| mark.rule == rule.name)),
+    })
+}
+
+/// The rule `name`'s entry `mark` as a mark on the forge would be: made by
+/// the rule, vouching for the head it entered.
+fn ruled(name: &str, mark: &RuleMark) -> Mark {
+    Mark {
+        id: Some(mark.id),
+        by: Actor {
+            login: herald_core::merging::ruled_by(name),
+            id: None,
+        },
+        at: mark.at,
+        into: mark.into,
+        named: Some(mark.head.clone()).filter(|_| mark.into),
     }
 }
 
 /// `mark` as the forge records it.
-fn marked(mark: Mark) -> Marked {
+fn marked((mark, made): (Mark, Made<'_>)) -> Marked {
     Marked {
         id: mark.id,
         by: mark.by.login,
         at: mark.at,
+        entered_by: made.entered_by(),
     }
 }
 
@@ -403,58 +457,77 @@ impl ForgeMergeReader {
         Ok(role)
     }
 
-    /// Every mark on `pull` under the gesture `asked` names, whoever made
-    /// it, with whether they were read whole and whether they are label
-    /// marks: a chat gesture's are those herald keeps.
-    async fn marks(
+    /// Every mark on `pull` under the gestures `asked` names, whoever made
+    /// it, each with the gesture that made it, and whether they were read
+    /// whole: a chat gesture's and a rule's are those herald keeps.
+    async fn marks<'a>(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
         pull: &Opened,
-        asked: EnterAsked<'_>,
-    ) -> Result<Marks, Unpolled> {
-        let ((marks, whole), labelled) = match asked.enter {
-            Enter::Label(label) => {
-                let marks = match self.forge() {
-                    Forge::GitHub => github::labelled(self, http, pull.number, label).await?,
-                    Forge::GitLab => gitlab::labelled(self, http, pull.number, label).await?,
-                    Forge::Forgejo => forgejo::labelled(self, http, pull.number, label).await?,
-                };
-                (marks, true)
-            }
-            Enter::Comment(command) => {
-                let (said, whole) = match self.forge() {
-                    Forge::GitHub => github::commented(self, http, pull.number).await?,
-                    Forge::GitLab => gitlab::commented(self, http, pull.number).await?,
-                    Forge::Forgejo => forgejo::commented(self, http, pull.number).await?,
-                };
-                ((comment_marks(said, command), whole), false)
-            }
-            Enter::Chat(_) => {
-                let kept = asked.chat.get(&pull.number).map_or(&[][..], Vec::as_slice);
-                let mut marks = Vec::with_capacity(kept.len());
-                for mark in kept {
-                    marks.push(self.chatted(http, mark).await?);
+        asked: EnterAsked<'a>,
+    ) -> Result<Marks<'a>, Unpolled> {
+        let mut all = Vec::new();
+        let mut whole = true;
+        for enter in asked.enter {
+            let (marks, made, read) = match enter {
+                Enter::Label(label) => {
+                    let (marks, read) = match self.forge() {
+                        Forge::GitHub => github::labelled(self, http, pull.number, label).await?,
+                        Forge::GitLab => gitlab::labelled(self, http, pull.number, label).await?,
+                        Forge::Forgejo => forgejo::labelled(self, http, pull.number, label).await?,
+                    };
+                    (marks, Made::Label, read)
                 }
-                ((marks, true), false)
-            }
-        };
-        Ok((marks, whole, labelled))
+                Enter::Comment(command) => {
+                    let (said, read) = match self.forge() {
+                        Forge::GitHub => github::commented(self, http, pull.number).await?,
+                        Forge::GitLab => gitlab::commented(self, http, pull.number).await?,
+                        Forge::Forgejo => forgejo::commented(self, http, pull.number).await?,
+                    };
+                    (comment_marks(said, command), Made::Comment, read)
+                }
+                Enter::Chat(_) => {
+                    let kept = asked.chat.get(&pull.number).map_or(&[][..], Vec::as_slice);
+                    let mut marks = Vec::with_capacity(kept.len());
+                    for mark in kept {
+                        marks.push(self.chatted(http, mark).await?);
+                    }
+                    (marks, Made::Chat, true)
+                }
+                Enter::Rule(rule) => {
+                    let kept = asked.rules.get(&pull.number).map_or(&[][..], Vec::as_slice);
+                    let marks = kept
+                        .iter()
+                        .filter(|mark| mark.rule == rule.name)
+                        .map(|mark| ruled(&rule.name, mark))
+                        .collect();
+                    (marks, Made::Rule(&rule.name), true)
+                }
+            };
+            whole &= read;
+            all.extend(marks.into_iter().map(|mark| (mark, made)));
+        }
+        Ok((all, whole))
     }
 
     /// Those of `marks` on `pull` that count: a gesture made by one who
     /// holds `least` or above, a label taken off by anyone, a cancel
-    /// comment by the author or one who holds a role.
-    async fn counted(
+    /// comment by the author or one who holds a role, and every mark a
+    /// rule made.
+    async fn counted<'a>(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
         pull: &Opened,
-        (marks, labelled, least): (Vec<Mark>, bool, Permission),
+        (marks, least): (Vec<(Mark, Made<'a>)>, Permission),
         roles: &mut BTreeMap<String, Holds>,
-    ) -> Result<Vec<Mark>, Unpolled> {
+    ) -> Result<Vec<(Mark, Made<'a>)>, Unpolled> {
         let mut counted = Vec::new();
-        for mark in marks {
-            let free = labelled || pull.author.as_deref() == Some(mark.by.login.as_str());
-            let counts = if mark.into {
+        for (mark, made) in marks {
+            let free =
+                made == Made::Label || pull.author.as_deref() == Some(mark.by.login.as_str());
+            let counts = if matches!(made, Made::Rule(_)) {
+                true
+            } else if mark.into {
                 self.role(http, &mark.by, roles)
                     .await?
                     .role()
@@ -463,7 +536,7 @@ impl ForgeMergeReader {
                 free || self.role(http, &mark.by, roles).await?.role().is_some()
             };
             if counts {
-                counted.push(mark);
+                counted.push((mark, made));
             }
         }
         Ok(counted)
@@ -495,18 +568,18 @@ impl ForgeMergeReader {
     /// The gesture that stands on `pull` under the gesture `asked` names,
     /// made by one who holds its least role or above, by who made it and
     /// when, with whether its record was read whole.
-    async fn gestured(
+    async fn gestured<'a>(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
         pull: &Opened,
-        asked: EnterAsked<'_>,
+        asked: EnterAsked<'a>,
         roles: &mut BTreeMap<String, Holds>,
-    ) -> Result<Option<Stood>, Unpolled> {
-        let (marks, whole, labelled) = self.marks(http, pull, asked).await?;
+    ) -> Result<Option<Stood<'a>>, Unpolled> {
+        let (marks, whole) = self.marks(http, pull, asked).await?;
         let counted = self
-            .counted(http, pull, (marks, labelled, asked.least), roles)
+            .counted(http, pull, (marks, asked.least), roles)
             .await?;
-        Ok(standing(counted).map(|mark| (mark, whole)))
+        Ok(standing(counted).map(|(mark, made)| (mark, made, whole)))
     }
 
     /// `pull` under the gesture `asked` names, with every mark on it,
@@ -519,21 +592,24 @@ impl ForgeMergeReader {
         asked: EnterAsked<'_>,
         roles: &mut BTreeMap<String, Holds>,
     ) -> Result<Option<TakenBack>, Unpolled> {
-        let (mut marks, whole, _) = self.marks(http, &pull, asked).await?;
-        if !marks.iter().any(|mark| mark.into) {
+        let (made, whole) = self.marks(http, &pull, asked).await?;
+        if !made.iter().any(|(mark, _)| mark.into) {
             return Ok(None);
         }
         let mut makers = BTreeMap::new();
-        for mark in &marks {
-            if !mark.by.login.is_empty() {
-                let held = self.role(http, &mark.by, roles).await?;
-                makers.insert(mark.by.login.clone(), held);
-            }
+        for (mark, made) in &made {
+            let held = match made {
+                Made::Rule(_) => Holds::Role(asked.least),
+                _ if mark.by.login.is_empty() => continue,
+                _ => self.role(http, &mark.by, roles).await?,
+            };
+            makers.insert(mark.by.login.clone(), held);
         }
-        marks.sort_by_key(|mark| mark.at);
+        let mut marks = made;
+        marks.sort_by_key(|(mark, _)| mark.at);
         marks.reverse();
-        let (gestures, cancels): (Vec<Mark>, Vec<Mark>) =
-            marks.into_iter().partition(|mark| mark.into);
+        let (gestures, cancels): (Vec<_>, Vec<_>) =
+            marks.into_iter().partition(|(mark, _)| mark.into);
         Ok(Some(TakenBack {
             number: pull.number,
             url: pull.url,
@@ -647,13 +723,16 @@ impl ForgeMergeReader {
             updated,
             ..
         } = asked;
-        let Some((mark, whole)) = self.gestured(http, &pull, asked, roles).await? else {
+        let Some((mark, made, whole)) = self.gestured(http, &pull, asked, roles).await? else {
             return Ok(None);
         };
         let Mark {
             id, by, at, named, ..
         } = mark;
-        let role = self.role(http, &by, roles).await?.role();
+        let role = match made {
+            Made::Rule(_) => Some(least),
+            _ => self.role(http, &by, roles).await?.role(),
+        };
         let pushes = self.pushes(http, &pull).await?;
         let (approved, reviewed) = if vouches == Vouches::Approved || updated == Updated::Approved {
             self.approved(http, &pull, (least, skew), roles).await?
@@ -668,6 +747,7 @@ impl ForgeMergeReader {
                 by: by.login,
                 at,
                 role,
+                entered_by: made.entered_by(),
             },
             arrived: arrived(&pushes.0),
             approved,
@@ -696,6 +776,19 @@ impl ForgeMergeReader {
             return Ok(None);
         };
         self.entry_of(http, pull, asked, &mut BTreeMap::new()).await
+    }
+
+    /// The base branch `branch`.
+    async fn branched(
+        &self,
+        http: &Erased<'_, dyn DynHttp + '_>,
+        branch: &str,
+    ) -> Result<Branched, Unpolled> {
+        match self.forge() {
+            Forge::GitHub => github::branch(self, http, branch).await,
+            Forge::GitLab => gitlab::branch(self, http, branch).await,
+            Forge::Forgejo => forgejo::branch(self, http, branch).await,
+        }
     }
 
     /// Each open pull request into `branch` a gesture `asked` names stands
@@ -738,14 +831,16 @@ impl MergeReader for ForgeMergeReader {
         http: &'a dyn DynHttp,
         branch: &'a str,
     ) -> Boxed<'a, Result<Branched, Unpolled>> {
-        Box::pin(async move {
-            let http = Erased(http);
-            match self.forge() {
-                Forge::GitHub => github::branch(self, &http, branch).await,
-                Forge::GitLab => gitlab::branch(self, &http, branch).await,
-                Forge::Forgejo => forgejo::branch(self, &http, branch).await,
-            }
-        })
+        Box::pin(async move { self.branched(&Erased(http), branch).await })
+    }
+
+    fn candidates<'a>(
+        &'a self,
+        http: &'a dyn DynHttp,
+        branch: &'a str,
+        asked: RuleAsked,
+    ) -> Boxed<'a, Result<Vec<Candidate>, Unpolled>> {
+        Box::pin(async move { self.candidates_of(&Erased(http), branch, asked).await })
     }
 
     fn entered<'a>(
@@ -765,11 +860,8 @@ impl MergeReader for ForgeMergeReader {
     ) -> Boxed<'a, Result<Proved, Unpolled>> {
         Box::pin(async move {
             let http = Erased(http);
-            match self.forge() {
-                Forge::GitHub => github::proved(self, &http, entered, branched).await,
-                Forge::GitLab => gitlab::proved(self, &http, entered, branched).await,
-                Forge::Forgejo => forgejo::proved(self, &http, entered, branched).await,
-            }
+            let pull = (entered.number, entered.head.as_str());
+            self.proving(&http, pull, branched).await
         })
     }
 

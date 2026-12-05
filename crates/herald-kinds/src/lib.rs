@@ -41,9 +41,9 @@ pub use interacts::{
 pub use itself::Itself;
 pub use kind::{DestinationKind, Fault, Inherited, Placing};
 pub use merging::{
-    Answered, Branched, Done, EnterAsked, Entered, Gesture, Holds, Marked, Merge, MergeAsked,
-    MergeReader, MergeWriter, Merging, Methods, Proved, Queued, TakenBack, UNCHATTED, Unmerged,
-    WriteWith,
+    Answered, Branched, Candidate, Done, EnterAsked, Entered, Gesture, Holds, Marked, Merge,
+    MergeAsked, MergeReader, MergeWriter, Merging, Methods, Proved, Queued, RuleAsked, TakenBack,
+    UNCHATTED, UNRULED, Unmerged, WriteWith,
 };
 pub use opening::{
     GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN, KvAt, Local, Opened, Opening, SqlAt, unopened,

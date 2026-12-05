@@ -287,6 +287,7 @@ fn an_update_herald_made_never_carries_the_gesture_to_its_head() {
                 }],
                 left: None,
             },
+            entered_by: None,
         };
         pollster::block_on(store.inner.put_gesture(&record, None)).unwrap();
         let forge = (kind.forge)("h8", 0);

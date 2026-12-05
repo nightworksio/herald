@@ -691,6 +691,7 @@ fn the_steps_of_a_source_s_merge_queues_say_what_they_did_and_one_left_undone_sa
         idle: Vec::new(),
         found: herald_flows::Found::Unread(None),
         cancels: herald_flows::Cancels::Read(Vec::new()),
+        ruled: Vec::new(),
     };
     assert_eq!(
         told::worked(&did(Did::Stepped(vec![unread]))),

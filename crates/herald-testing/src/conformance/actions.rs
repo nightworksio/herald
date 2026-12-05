@@ -1,6 +1,6 @@
 use herald_core::merging::{
     ChatKey, ChatMark, ChatMarks, Flight, FlightKey, GestureKey, GestureRecord, HandOff, HandedOff,
-    LeftKey, LeftRecord, Made,
+    LeftKey, LeftRecord, Made, RuleMark, RuleMarks,
 };
 use herald_core::{
     ApproveToken, ApproveTokenKey, Confirm, DestinationName, OFFER_BYTES, Offer, OfferId, Reran,
@@ -113,6 +113,7 @@ pub(super) fn gesture(key: GestureKey, outcome: Option<HandedOff>) -> GestureRec
         }),
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: None,
     }
 }
 
@@ -171,6 +172,7 @@ pub(super) fn left(number: u64, gesture: u64, reason: Dequeued) -> LeftRecord {
         },
         gesture,
         left: Left { at: NOON, reason },
+        entered_by: None,
     }
 }
 
@@ -434,6 +436,50 @@ pub(super) async fn chats<S: Actions>(store: &S, checks: &mut Checks) -> Result<
     checks.ensure(
         store.chat_marks(&chatting("o/s")).await?.is_none(),
         "the chat gestures of one repository were read for another",
+    );
+    Ok(())
+}
+
+/// Whether each repository's rule entries are kept apart and written with
+/// compare-and-set.
+pub(super) async fn rules<S: Actions>(store: &S, checks: &mut Checks) -> Result<(), StoreError> {
+    let mut marks = RuleMarks::new(chatting("o/r"));
+    checks.ensure(
+        store.rule_marks(&marks.key).await?.is_none(),
+        "a new store holds rule entries",
+    );
+    let version = checks.written(store.put_rule_marks(&marks, None).await?);
+    checks.ensure(
+        store.put_rule_marks(&marks, None).await? == Written::Conflict,
+        "rule entries were written as new over those that exist",
+    );
+    let first = marks.clone();
+    marks.mark(
+        7,
+        RuleMark {
+            id: 70,
+            rule: "upgrades".to_owned(),
+            head: "abc".to_owned(),
+            at: NOON,
+            into: true,
+        },
+    );
+    let next = checks.written(store.put_rule_marks(&marks, Some(version)).await?);
+    checks.ensure(
+        store.put_rule_marks(&first, Some(version)).await? == Written::Conflict,
+        "rule entries were written over a stale version",
+    );
+    checks.ensure(
+        store
+            .rule_marks(&marks.key)
+            .await?
+            .map(|read| (read.value, read.version))
+            == Some((marks, next)),
+        "rule entries did not read back as last written",
+    );
+    checks.ensure(
+        store.rule_marks(&chatting("o/s")).await?.is_none(),
+        "the rule entries of one repository were read for another",
     );
     Ok(())
 }

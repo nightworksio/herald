@@ -16,7 +16,7 @@ pub(super) const REVIEWS: &str = "a pull request's reviews";
 pub(super) const CHECKS: &str = "a commit's checks";
 
 /// What the paths a pull request's head changes are read as.
-pub(super) const FILES: &str = "a pull request's changed files";
+pub(crate) const FILES: &str = "a pull request's changed files";
 
 /// The state a commit status on Forgejo has while it runs.
 pub(super) const RUNNING: &str = "pending";
@@ -120,7 +120,7 @@ pub(super) fn reviews(
 
 /// The path, under a repository on `forge`, of pull request `number`'s
 /// changed files, the first page (ADR-0063).
-pub(super) fn files_path(forge: Forge, number: u64) -> String {
+pub(crate) fn files_path(forge: Forge, number: u64) -> String {
     let page = forge.api().page;
     match forge {
         Forge::GitLab => format!("/merge_requests/{number}/diffs?{page}={PAGE}"),
@@ -128,8 +128,9 @@ pub(super) fn files_path(forge: Forge, number: u64) -> String {
     }
 }
 
+/// A changed file, as any forge lists it.
 #[derive(Deserialize)]
-struct File {
+pub(crate) struct File {
     filename: Option<String>,
     previous_filename: Option<String>,
     new_path: Option<String>,
@@ -140,7 +141,12 @@ struct File {
 /// any forge, parsing no more than `parse` bytes: whole where the page is
 /// not full (ADR-0063).
 pub(super) fn files(body: &[u8], parse: usize) -> Result<Changed, SourceError> {
-    let listed: Vec<File> = herald_wire::read(FILES, parse, body)?;
+    herald_wire::read(FILES, parse, body).map(changed)
+}
+
+/// The paths the changed files `listed` change, or change from: whole
+/// where the page is not full (ADR-0063).
+pub(crate) fn changed(listed: Vec<File>) -> Changed {
     let whole = listed.len() < PAGE;
     let paths = listed
         .into_iter()
@@ -154,7 +160,7 @@ pub(super) fn files(body: &[u8], parse: usize) -> Result<Changed, SourceError> {
         })
         .flatten()
         .collect();
-    Ok(Changed { paths, whole })
+    Changed { paths, whole }
 }
 
 #[derive(Deserialize)]

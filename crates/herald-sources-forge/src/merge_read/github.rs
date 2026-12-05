@@ -85,6 +85,9 @@ const REQUIRED_CHECKS: &str = "required_status_checks";
 /// The activity of a branch deleted, which moves no head.
 const DELETION: &str = "branch_deletion";
 
+/// The type GitHub gives a bot's account.
+const BOT: &str = "Bot";
+
 /// The review states that neither approve nor ask for changes.
 const NEUTRAL: [&str; 2] = ["COMMENTED", "PENDING"];
 
@@ -92,6 +95,8 @@ const NEUTRAL: [&str; 2] = ["COMMENTED", "PENDING"];
 struct User {
     login: String,
     id: Option<u64>,
+    #[serde(default, rename = "type")]
+    kind: Option<String>,
 }
 
 impl From<User> for Actor {
@@ -157,7 +162,13 @@ impl From<Pull> for Opened {
             id: pull.node_id,
             draft: pull.draft,
             head: pull.head.sha,
+            bot: pull
+                .user
+                .as_ref()
+                .and_then(|user| user.kind.as_deref())
+                .map(|kind| kind == BOT),
             author: pull.user.map(|user| user.login),
+            forked: None,
             labels: pull.labels.into_iter().map(|label| label.name).collect(),
             head_repository: pull.head.repo.map(|repo| repo.full_name),
             head_branch: pull.head.branch,
@@ -747,19 +758,18 @@ fn branched(
     }
 }
 
-/// What proves `entered` green on `branched`: whether its head holds the
-/// base's, what GitHub's merge state says, and the newest check runs and
-/// statuses on its head, never whole where GitHub holds more of them than
-/// one page lists.
+/// What proves the pull request `number`, its head `head`, green on
+/// `branched`: whether its head holds the base's, what GitHub's merge state
+/// says, and the newest check runs and statuses on its head, never whole
+/// where GitHub holds more of them than one page lists.
 pub(super) async fn proved(
     reader: &ForgeMergeReader,
     http: &Erased<'_, dyn DynHttp + '_>,
-    entered: &Entered,
+    (number, head): (u64, &str),
     branched: &Branched,
 ) -> Result<Proved, Unpolled> {
-    let head = whole(&entered.head, "head")?;
+    let head = whole(head, "head")?;
     let base = whole(&branched.head, "head")?;
-    let number = entered.number;
     let compared: Compared = reader
         .needed(
             http,

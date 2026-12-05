@@ -232,6 +232,15 @@ mod merge_queues {
             Box::pin(async { Err(Unpolled::Unreadable("unasked".to_owned())) })
         }
 
+        fn candidates<'a>(
+            &'a self,
+            _: &'a dyn DynHttp,
+            _: &'a str,
+            _: herald_kinds::RuleAsked,
+        ) -> Boxed<'a, Result<Vec<herald_kinds::Candidate>, Unpolled>> {
+            Box::pin(async { Err(Unpolled::Unreadable("unasked".to_owned())) })
+        }
+
         fn entry<'a>(
             &'a self,
             _: &'a dyn DynHttp,

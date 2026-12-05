@@ -1,5 +1,6 @@
 use herald_core::merging::{
     ChatKey, ChatMarks, Flight, FlightKey, GestureKey, GestureRecord, LeftKey, LeftRecord,
+    RuleMarks,
 };
 use herald_core::{
     ApproveToken, ApproveTokenKey, Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey, Snoozed,
@@ -233,6 +234,38 @@ impl Actions for Faulty {
         }
     }
 
+    async fn rule_marks(&self, key: &ChatKey) -> Result<Option<Versioned<RuleMarks>>, StoreError> {
+        self.refuses()?;
+        let asked = match self.fault {
+            Fault::SharesRulesAcrossRepositories => chatting("o/r"),
+            _ => key.clone(),
+        };
+        self.inner.rule_marks(&asked).await
+    }
+
+    async fn put_rule_marks(
+        &self,
+        marks: &RuleMarks,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.refuses()?;
+        let current = self.inner.rule_marks(&marks.key).await?;
+        let version = current.as_ref().map(|current| current.version);
+        match self.fault {
+            Fault::OverwritesAnyRuleVersion if expected.is_none() => {
+                self.inner.put_rule_marks(marks, version).await
+            }
+            Fault::OverwritesAStaleRuleVersion if expected.is_some() => {
+                self.inner.put_rule_marks(marks, version).await
+            }
+            Fault::KeepsTheFirstRules if expected.is_some() => match current {
+                Some(current) => self.inner.put_rule_marks(&current.value, expected).await,
+                None => self.inner.put_rule_marks(marks, expected).await,
+            },
+            _ => self.inner.put_rule_marks(marks, expected).await,
+        }
+    }
+
     async fn approve_token(
         &self,
         key: &ApproveTokenKey,
@@ -411,6 +444,28 @@ fn a_store_that_breaks_its_promises_on_chat_gestures_is_refused() {
         (
             Fault::SharesChatsAcrossRepositories,
             "the chat gestures of one repository were read for another",
+        ),
+    ]);
+}
+
+#[test]
+fn a_store_that_breaks_its_promises_on_rule_entries_is_refused() {
+    refused(&[
+        (
+            Fault::OverwritesAnyRuleVersion,
+            "rule entries were written as new over those that exist",
+        ),
+        (
+            Fault::OverwritesAStaleRuleVersion,
+            "rule entries were written over a stale version",
+        ),
+        (
+            Fault::KeepsTheFirstRules,
+            "rule entries did not read back as last written",
+        ),
+        (
+            Fault::SharesRulesAcrossRepositories,
+            "the rule entries of one repository were read for another",
         ),
     ]);
 }

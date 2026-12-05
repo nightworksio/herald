@@ -73,7 +73,7 @@ fn a_queue_that_says_stay_leaves_it_in_when_the_role_is_lost() {
     let read = read(&store, &forge, "role_lost = \"stay\"\n");
     assert_eq!(
         read.iter().map(|cancel| &cancel.next).collect::<Vec<_>>(),
-        [&Undo::Stays]
+        [&Undo::Stays("role_lost")]
     );
     assert_eq!(dequeues(&forge), 0);
     assert_eq!(taken_out(&store), []);

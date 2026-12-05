@@ -1,6 +1,6 @@
 # ADR-0078: a pull request's merge queue entry is read with it and rides its row's visibility
 
-**Status:** Accepted
+**Status:** Accepted; the `dequeued` event's `entered_by` added by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md)
 **Date:** 2026-11-23
 
 ## Context
@@ -59,7 +59,9 @@ merge queue.
    that is a failure of it (checks-failed, checks-timed-out, conflict,
    invalid, protections); a list names other reasons. The `dequeued`
    event carries the rule, the reason, whether it is a failure, when it
-   left, the repository, number, author and bot, links the pull request,
+   left, the repository, number, author and bot, and, where it left
+   herald's own queue, what entered it (`entered_by`: `label`, `comment`,
+   `chat` or `rule:<name>`, ADR-0124), links the pull request,
    is seen as its repository is, and ships the `herald:dequeued`
    template. Its identity holds the time it left, so each departure
    alerts once.

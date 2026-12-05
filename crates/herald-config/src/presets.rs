@@ -115,7 +115,7 @@ fn method(generator: &mut SchemaGenerator) -> Schema {
 }
 
 fn enter(generator: &mut SchemaGenerator) -> Schema {
-    generator.subschema_for::<herald_core::merging::Enter>()
+    generator.subschema_for::<herald_core::merging::Enters>()
 }
 
 fn write(generator: &mut SchemaGenerator) -> Schema {
@@ -248,7 +248,7 @@ zone = "UTC"
 
 const MERGE_QUEUE_SMALL_TEAM: Preset = Preset {
     name: "herald:merge-queue-small-team",
-    described: "A merge queue on one base branch, which a writer enters a pull request into by a label or a comment.",
+    described: "A merge queue on one base branch, which a writer enters a pull request into by a label or a comment, or a rule by the facts herald reads of it.",
     parameters: &[
         Parameter {
             key: "source",
@@ -287,7 +287,7 @@ const MERGE_QUEUE_SMALL_TEAM: Preset = Preset {
         },
         Parameter {
             key: "enter",
-            described: "The gesture that enters a pull request: `{ label = \"herald:merge\" }` where not given, or another label or a comment's command.",
+            described: "The gestures that enter a pull request, one or a list: `{ label = \"herald:merge\" }` where not given, or another label, a comment's command, a chat gesture, or a rule such as `[{ label = \"herald:merge\" }, { rule = { name = \"upgrades\", bump = [\"patch\", \"minor\"], checks = \"green\" } }]`.",
             required: false,
             lands: Lands::MergeQueues,
             schema: enter,

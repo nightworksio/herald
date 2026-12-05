@@ -51,7 +51,7 @@ The view `queue` is built in: every source naming one repository, as
 | `group_by` | `turn`, `repository`, `author`, `area` or `nothing` | `turn` |
 | `deciding` | `herald`, `forge`, or `{ labels = [{ label = "…", state = "…" }] }` | `herald` |
 | `rules.*` | each of herald's rules, switched off by `false` | each on |
-| `bumps` | its own bump patterns, read before Dependabot's and Renovate's: `{package}`, `{to}` and `*`, ignoring case | none |
+| `bumps` | its own bump patterns, read before Dependabot's and Renovate's: `{package}`, `{to}`, `{from}` and `*`, ignoring case; `{from}` is read by a merge queue's rule to know a bump's size | none |
 | `most_open` | the most open pull requests it lists of each repository | `500` |
 | `most_pulls` | the most it reads in full where each takes requests of its own | `100` |
 | `mode` | `auto`, `live` or `kept` (below) | `auto` |
@@ -629,8 +629,10 @@ private = true
 ```
 
 The `dequeued` event carries `rule`, `reason`, `failure`, `left`,
-`repository`, `number`, `bot`, and `author` where the forge names it,
-and links the pull request as `pull`. Why a pull request left is known
+`repository`, `number`, `bot`, `author` where the forge names it, and
+`entered_by` where the pull request left herald's own queue: `label`,
+`comment`, `chat` or `rule:<name>`, what entered it. It links the pull
+request as `pull`. Why a pull request left is known
 where its source is read kept, from GitHub's `dequeued` webhook; its
 identity holds when it left, so each departure alerts once. It reaches
 only private routes for a private or internal repository, as a nudge

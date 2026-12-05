@@ -16,6 +16,7 @@ mod base;
 pub(crate) mod capacity;
 mod codeowners;
 mod detail;
+pub(crate) use detail::{FILES, File, changed, files_path};
 mod github;
 mod gitlab;
 mod listing;

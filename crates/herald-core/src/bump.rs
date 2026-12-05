@@ -6,6 +6,9 @@ use std::collections::HashSet;
 use std::fmt;
 use std::sync::LazyLock;
 
+use schemars::JsonSchema;
+use serde::Deserialize;
+
 /// The longest title a bump pattern reads, in characters.
 const LONGEST_TITLE: usize = 256;
 
@@ -36,7 +39,7 @@ impl Bumper {
     #[must_use]
     pub const fn patterns(self) -> &'static [&'static str] {
         match self {
-            Self::Dependabot => &["*bump {package} from * to {to}*"],
+            Self::Dependabot => &["*bump {package} from {from} to {to}*"],
             Self::Renovate => &[
                 "*update dependency {package} to {to}*",
                 "*update {package} to {to}*",
@@ -63,14 +66,18 @@ enum Part {
     Any,
     /// The package: a run of one character or more.
     Package,
-    /// The version: a run of characters other than whitespace, as long as
-    /// it goes.
+    /// The version it goes from: a run of characters other than
+    /// whitespace, as long as it goes.
+    From,
+    /// The version it goes to: a run of characters other than whitespace,
+    /// as long as it goes.
     To,
 }
 
 /// A pattern a bump's title is read by: `{package}` stands for the
-/// package, `{to}` for the version it goes to, `*` for any run of
-/// characters, and every other character for itself, ignoring ASCII case.
+/// package, `{from}` for the version it goes from, `{to}` for the version
+/// it goes to, `*` for any run of characters, and every other character
+/// for itself, ignoring ASCII case.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BumpPattern {
     written: String,
@@ -82,7 +89,7 @@ pub struct BumpPattern {
 pub enum NotABumpPattern {
     /// It names no `{package}`.
     NoPackage,
-    /// It names `{package}` or `{to}` more than once.
+    /// It names `{package}`, `{from}` or `{to}` more than once.
     Repeated(&'static str),
     /// It names a placeholder herald does not know.
     Unknown(String),
@@ -98,7 +105,7 @@ impl fmt::Display for NotABumpPattern {
             Self::Repeated(name) => write!(f, "a bump pattern names {{{name}}} once"),
             Self::Unknown(name) => write!(
                 f,
-                "a bump pattern names {{package}} and {{to}}, not {{{name}}}"
+                "a bump pattern names {{package}}, {{from}} and {{to}}, not {{{name}}}"
             ),
         }
     }
@@ -126,6 +133,7 @@ impl BumpPattern {
                     characters = after.chars();
                     match name.as_str() {
                         "package" => Part::Package,
+                        "from" => Part::From,
                         "to" => Part::To,
                         _ => return Err(NotABumpPattern::Unknown(name)),
                     }
@@ -134,7 +142,11 @@ impl BumpPattern {
             };
             parts.push(part);
         }
-        for (part, name) in [(Part::Package, "package"), (Part::To, "to")] {
+        for (part, name) in [
+            (Part::Package, "package"),
+            (Part::From, "from"),
+            (Part::To, "to"),
+        ] {
             if parts.iter().filter(|held| **held == part).count() > 1 {
                 return Err(NotABumpPattern::Repeated(name));
             }
@@ -157,12 +169,20 @@ impl BumpPattern {
     /// The bump `title` names, where the whole of it matches.
     #[must_use]
     pub fn read(&self, title: &str) -> Option<Bump> {
+        self.moved(title).map(|moved| moved.bump)
+    }
+
+    /// The bump `title` names and the version it goes from, where the
+    /// whole of it matches.
+    #[must_use]
+    pub fn moved(&self, title: &str) -> Option<Moved> {
         let text: Vec<char> = title.chars().take(LONGEST_TITLE).collect();
         let mut reading = Reading {
             parts: &self.parts,
             text: &text,
             failed: HashSet::new(),
             package: None,
+            from: None,
             to: None,
         };
         if !reading.matches(0, 0) {
@@ -170,8 +190,12 @@ impl BumpPattern {
         }
         let taken = |(start, end): (usize, usize)| text.get(start..end).map(String::from_iter);
         let package = reading.package.and_then(taken)?;
+        let from = reading.from.and_then(taken).map(|from| version(&from));
         let to = reading.to.and_then(taken).map(|to| version(&to));
-        Some(Bump { package, to })
+        Some(Moved {
+            bump: Bump { package, to },
+            from,
+        })
     }
 }
 
@@ -191,6 +215,7 @@ struct Reading<'a> {
     text: &'a [char],
     failed: HashSet<(usize, usize)>,
     package: Option<(usize, usize)>,
+    from: Option<(usize, usize)>,
     to: Option<(usize, usize)>,
 }
 
@@ -228,7 +253,7 @@ impl Reading<'_> {
                 }
                 matched
             }),
-            Part::To => {
+            Part::From | Part::To => {
                 let end = self
                     .text
                     .iter()
@@ -237,7 +262,11 @@ impl Reading<'_> {
                     .map_or(self.text.len(), |run| at + run);
                 let matched = end > at && self.matches(part + 1, end);
                 if matched {
-                    self.to = Some((at, end));
+                    if *wanted == Part::From {
+                        self.from = Some((at, end));
+                    } else {
+                        self.to = Some((at, end));
+                    }
                 }
                 matched
             }
@@ -253,6 +282,135 @@ pub struct Bump {
     pub package: String,
     /// The version it goes to.
     pub to: Option<String>,
+}
+
+/// How far a bump moves its package: the first part of its version that
+/// changes, of major, minor and patch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Size {
+    /// The patch part.
+    Patch,
+    /// The minor part.
+    Minor,
+    /// The major part.
+    Major,
+}
+
+impl Size {
+    /// Its name, as the config writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Patch => "patch",
+            Self::Minor => "minor",
+            Self::Major => "major",
+        }
+    }
+
+    /// The size of a move from `from` to `to`: none where either is not a
+    /// version of one to three dot-separated numbers, or they are one.
+    #[must_use]
+    pub fn of(from: &str, to: &str) -> Option<Self> {
+        let parts = |text: &str| -> Option<[u64; 3]> {
+            let mut parts = [0; 3];
+            let mut read = text.split('.');
+            for part in &mut parts {
+                if let Some(text) = read.next() {
+                    *part = text
+                        .bytes()
+                        .all(|byte| byte.is_ascii_digit())
+                        .then(|| text.parse().ok())??;
+                }
+            }
+            read.next().is_none().then_some(parts)
+        };
+        let (from, to) = (parts(from)?, parts(to)?);
+        let changed = from.iter().zip(to).position(|(from, to)| *from != to)?;
+        [Self::Major, Self::Minor, Self::Patch]
+            .get(changed)
+            .copied()
+    }
+}
+
+/// A bump read with the version it goes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Moved {
+    /// The bump.
+    pub bump: Bump,
+    /// The version it goes from, where the title names it.
+    pub from: Option<String>,
+}
+
+impl Moved {
+    /// How far it moves its package, where both versions are read and are
+    /// versions.
+    #[must_use]
+    pub fn size(&self) -> Option<Size> {
+        Size::of(self.from.as_deref()?, self.bump.to.as_deref()?)
+    }
+}
+
+/// A package a pull request bumps, and how far, where that is read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bumped {
+    /// The package.
+    pub package: String,
+    /// How far it moves; none where that is not read.
+    pub size: Option<Size>,
+}
+
+impl From<&Moved> for Bumped {
+    fn from(moved: &Moved) -> Self {
+        Self {
+            package: moved.bump.package.clone(),
+            size: moved.size(),
+        }
+    }
+}
+
+/// The line Dependabot opens its commit metadata with.
+const UPDATED: &str = "updated-dependencies:";
+
+/// The packages Dependabot's commit metadata in the commit message
+/// `message` says it bumps, each with its size where its `update-type`
+/// names one: none where the message holds no such metadata.
+#[must_use]
+pub fn dependabot(message: &str) -> Option<Vec<Bumped>> {
+    let mut lines = message.lines().skip_while(|line| line.trim() != UPDATED);
+    lines.next()?;
+    let mut bumped: Vec<Bumped> = Vec::new();
+    for line in lines {
+        let line = line.trim();
+        if line == "..." || line == "---" {
+            break;
+        }
+        if let Some(package) = line.strip_prefix("- dependency-name:") {
+            bumped.push(Bumped {
+                package: package.trim().to_owned(),
+                size: None,
+            });
+        } else if let Some(kind) = line.strip_prefix("update-type: version-update:semver-") {
+            if let Some(last) = bumped.last_mut() {
+                last.size = match kind.trim() {
+                    "major" => Some(Size::Major),
+                    "minor" => Some(Size::Minor),
+                    "patch" => Some(Size::Patch),
+                    _ => None,
+                };
+            }
+        }
+    }
+    (!bumped.is_empty()).then_some(bumped)
+}
+
+/// The bump and its start `title` names by the first of `own` that reads
+/// it, then by herald's shipped readers.
+#[must_use]
+pub fn read_moved(own: &[BumpPattern], title: &str) -> Option<Moved> {
+    own.iter()
+        .chain(SHIPPED.iter())
+        .find_map(|pattern| pattern.moved(title))
 }
 
 /// The bump `title` names by the first of `patterns` that reads it.

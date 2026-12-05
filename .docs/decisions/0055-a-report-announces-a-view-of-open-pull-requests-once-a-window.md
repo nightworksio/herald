@@ -1,6 +1,6 @@
 # ADR-0055: A report announces a view of open pull requests once a window
 
-**Status:** Accepted; `herald queue` withholding private repositories' rows too extended by [ADR-0069](0069-herald-s-commands-withhold-private-repositories-rows-unless-their-output-is-said-private.md); decision 1's authors' association and `not` amended in place on 2026-12-05
+**Status:** Accepted; `herald queue` withholding private repositories' rows too extended by [ADR-0069](0069-herald-s-commands-withhold-private-repositories-rows-unless-their-output-is-said-private.md); decision 1's authors' association and `not` amended in place on 2026-12-05; the bump patterns' `{from}` placeholder added by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md)
 **Date:** 2026-11-18
 
 ## Context
@@ -38,7 +38,9 @@ request's lifecycle, not its reviews or checks.
    carries its reason.
 3. **Bots batch by bump.** Dependabot's and Renovate's titles, and a
    view's own `{package}`/`{to}` patterns read first, gather the same bump
-   across repositories, with how many are green and how many failing.
+   across repositories, with how many are green and how many failing. A
+   pattern may also name `{from}`, the version the bump goes from, by
+   which a merge queue's rule reads a bump's size (ADR-0124).
 4. **Reads, by forge and credential.** GitHub with a token reads GraphQL;
    GitLab its merge request listing; GitHub without a token and Forgejo a
    REST listing, then each pull request's reviews and its head's checks,
