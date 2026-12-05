@@ -13,8 +13,7 @@ const DEPENDS: &str = "needed only where";
 
 /// What the requests no entry of a job's `permissions:` can grant its own
 /// token are said under.
-const CANNOT: &str =
-    "No entry grants the job's own token these; a credential other than GITHUB_TOKEN makes them:";
+const CANNOT: &str = "No entry grants the job's own token these:";
 
 /// What the requests no entry GitHub's pages name grants are said under.
 const UNNAMED: &str = "GitHub's pages name no entry for these:";
