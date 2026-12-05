@@ -19,6 +19,11 @@ const TEAM: (&str, u16, &str) = (
 );
 
 fn config(doctor: &str) -> Config {
+    viewed("", doctor)
+}
+
+/// The config whose report `daily` says `report`, with `doctor` after.
+fn viewed(report: &str, doctor: &str) -> Config {
     let text = format!(
         r#"version = 1
 [store]
@@ -35,6 +40,7 @@ kind = "github"
 repository = "o/closed"
 token = {{ secret = "HERALD_GITHUB_TOKEN" }}
 [reports.daily]
+{report}
 [run]
 routes = 1
 [[routes]]
@@ -131,6 +137,34 @@ fn routes_of(sweep: &Sweep) -> Vec<Vec<(String, bool)>> {
 }
 
 #[test]
+fn a_report_counts_the_pull_requests_its_view_shows_apart_from_those_it_read() {
+    let config = viewed(
+        "view = \"labelled\"\n[views.labelled]\nlabels = [\"ship\"]",
+        "",
+    );
+    let script = Script::answering(&[
+        (GRAPHQL, 200, &page("o/closed", "PRIVATE")),
+        (GRAPHQL, 200, &page("o/open", "PUBLIC")),
+        TEAM,
+        POSTED,
+    ]);
+    let swept = reported(&config, &healthy(), &script);
+    let Sweep::Reported {
+        window,
+        pulls,
+        shown,
+        ..
+    } = &swept[0].outcome
+    else {
+        panic!("{swept:?}");
+    };
+    assert_eq!(
+        (window.as_str(), *pulls, *shown),
+        ("report/daily/2026-10-31T09:00:00Z", 2, 0)
+    );
+}
+
+#[test]
 fn a_mixed_view_shows_a_public_route_only_the_public_rows_and_is_reported_once() {
     let config = config("");
     let store = healthy();
@@ -145,13 +179,15 @@ fn a_mixed_view_shows_a_public_route_only_the_public_rows_and_is_reported_once()
     assert_eq!(swept[0].source, SourceName::new("daily"));
     let Sweep::Reported {
         pulls,
+        shown,
         announced,
         cursor,
+        ..
     } = &swept[0].outcome
     else {
         panic!("{swept:?}");
     };
-    assert_eq!(*pulls, 2);
+    assert_eq!((*pulls, *shown), (2, 2));
     assert_eq!(*cursor, Remembered::Advanced);
     assert_eq!(
         announced[0].event.identity().as_str(),

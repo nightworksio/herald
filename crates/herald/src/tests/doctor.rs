@@ -27,8 +27,19 @@ const REFS: &str = "The Actions cache keeps records apart for each ref a run is 
 /// What `doctor` says of the git-branch store.
 const LISTED: &str = "Each kind of record is one directory on the branch, listed in one answer of GitHub's Git Trees API, which GitHub cuts short past its own limit: a directory that outgrows it can no longer be listed. Keep few records with the store's retention, or choose a database for many.\n";
 
-/// What `doctor` says of markers keyed by a destination's credential.
-const DERIVED: &str = "Each post's markers are keyed by its destination's credential, as no [markers] key is set. Rotating that credential forgets every earlier marker, so an announcement made before the rotation can be posted again on a store that has only markers. Set [markers] key = { secret = \"HERALD_MARKER_SECRET\" } to keep them.\n";
+/// What `doctor` says of markers keyed by a destination's credential, where
+/// rotating it `costs`.
+fn derived(costs: &str) -> String {
+    format!(
+        "Each post's markers are keyed by its destination's credential, as no [markers] key is set. Rotating that credential forgets every earlier marker, so {costs}. Set [markers] key = {{ secret = \"HERALD_MARKER_SECRET\" }} to keep them.\n"
+    )
+}
+
+/// What a derived marker key costs the markers store.
+const REPOSTED: &str = "the markers store can post again an announcement made before the rotation";
+
+/// What a derived marker key costs the route `releases` pinning by markers.
+const UNPINNED: &str = "the route releases leaves its pin from before the rotation pinned, as pin = \"markers\" finds that pin by its marker";
 
 #[test]
 fn doctor_judges_each_host_by_the_store_it_reads() {
@@ -116,7 +127,7 @@ fn doctor_names_the_stores_each_host_keeps_records_in() {
 fn doctor_names_what_the_config_leaves_to_chance() {
     assert_eq!(
         doctored(&setup(CONFIG), &["doctor", "--layer", "actions"]),
-        (DONE, format!("{READS}{DERIVED}{LISTED}"))
+        (DONE, format!("{READS}{LISTED}"))
     );
     let keyed = setup(&format!(
         "{CONFIG}[markers]\nkey = {{ secret = \"HERALD_MARKER_SECRET\" }}\n"
@@ -136,7 +147,7 @@ fn doctor_names_what_the_config_leaves_to_chance() {
         (
             STOPPED,
             format!(
-                "{READS}{DERIVED}[store] activity keeps up to 2000 entries a day, and the deno-kv store keeps at most 65536 bytes in a record, room for about 168 entries; each entry past what a day's record holds is counted, not kept.
+                "{READS}[store] activity keeps up to 2000 entries a day, and the deno-kv store keeps at most 65536 bytes in a record, room for about 168 entries; each entry past what a day's record holds is counted, not kept.
 store.kind: keeping records in deno-kv cannot be served: this herald keeps records in sqlite, postgres, d1, durable-object, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them. The serverless layer is the first that serves it.
 "
             )
@@ -153,10 +164,42 @@ fn doctor_lists_each_value_still_to_fill_and_stops_on_one_where_strict() {
     let line = "routes[0].channel is still to fill: \"<the releases channel's id>\"; the route releases runs once it is.\n";
     assert_eq!(
         doctored(&unfilled, &["doctor"]),
-        (DONE, format!("{READS}{DERIVED}{LISTED}{line}"))
+        (DONE, format!("{READS}{LISTED}{line}"))
     );
     assert_eq!(doctored(&unfilled, &["doctor", "--strict"]).0, STOPPED);
     assert_eq!(doctored(&setup(CONFIG), &["doctor", "--strict"]).0, DONE);
+}
+
+#[test]
+fn doctor_names_a_derived_marker_key_only_where_markers_are_read_back() {
+    let pinned = setup(&CONFIG.replace(
+        "template = \"release\"\n",
+        "template = \"release\"\npin = \"markers\"\n",
+    ));
+    assert_eq!(
+        doctored(&pinned, &["doctor", "--layer", "actions"]),
+        (DONE, format!("{READS}{}{LISTED}", derived(UNPINNED)))
+    );
+    let noted = |config: &str| {
+        herald(&setup(config), &World::default(), &["doctor"])
+            .out
+            .split_inclusive('\n')
+            .filter(|line| line.starts_with("Each post's markers"))
+            .map(ToOwned::to_owned)
+            .collect::<Vec<_>>()
+    };
+    let markers = CONFIG.replace(
+        "kind = \"git-branch\"\nkey = { secret = \"HERALD_STORE_KEY\" }",
+        MARKERS,
+    );
+    assert_eq!(noted(&markers), [derived(REPOSTED)]);
+    assert_eq!(
+        noted(&markers.replace(
+            "template = \"release\"\n",
+            "template = \"release\"\npin = \"markers\"\n",
+        )),
+        [derived(&format!("{REPOSTED}, and {UNPINNED}"))]
+    );
 }
 
 #[test]
@@ -178,14 +221,14 @@ fn doctor_names_a_pin_the_actions_cache_keeps_only_when_told() {
         (
             STOPPED,
             format!(
-                "{READS}{DERIVED}{REFS}routes[0].pin: a pin the store remembers cannot be served: the actions-cache store keeps no pins; add \"pins\" to its keeps, or set pin = \"markers\".
+                "{READS}{REFS}routes[0].pin: a pin the store remembers cannot be served: the actions-cache store keeps no pins; add \"pins\" to its keeps, or set pin = \"markers\".
 "
             )
         )
     );
     assert_eq!(
         pinned("keeps = [\"pins\"]"),
-        (DONE, format!("{READS}{DERIVED}{REFS}"))
+        (DONE, format!("{READS}{REFS}"))
     );
 }
 

@@ -75,7 +75,18 @@ fn a_config_on_a_store_that_keeps_records_has_no_gaps_and_notes_a_derived_marker
     let findings = doctored(&branch, &layer(&STORES));
     assert_eq!(findings.gaps, []);
     assert_eq!(findings.notes.len(), 1);
-    assert!(findings.notes[0].contains("Rotating that credential forgets every earlier marker"));
+    assert!(findings.notes[0].contains("forgets every earlier marker, so the route releases leaves its pin from before the rotation pinned"));
+    let mut twice = branch.clone();
+    let mut again = twice.routes[0].clone();
+    again.route.id = herald_core::RouteId::new("again");
+    twice.routes.push(again);
+    assert!(doctored(&twice, &layer(&STORES)).notes[0].contains("so the routes releases and again leave their pins from before the rotation pinned, as pin = \"markers\" finds those pins by their markers."));
+    let mut unpinned = branch;
+    unpinned.routes[0].route.delivery.pin = None;
+    assert_eq!(
+        doctored(&unpinned, &layer(&STORES)).notes,
+        Vec::<String>::new()
+    );
     let keyed = on(
         "git-branch",
         "[markers]\nkey = { secret = \"HERALD_MARKER_SECRET\" }\n",

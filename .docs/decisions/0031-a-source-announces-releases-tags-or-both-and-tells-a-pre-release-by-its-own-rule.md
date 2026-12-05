@@ -59,7 +59,7 @@ no one rule fits every repository.
    release's delivery or a CI run's release event, and doctor says that a
    source taking webhooks announces its tags when it is polled.
 7. **A template is dry-rendered against a tag's sample** as well as a
-   release's, where its kind names a signal (ADR-0006).
+   release's, where it takes the release kind (ADR-0006).
 
 ## Consequences
 

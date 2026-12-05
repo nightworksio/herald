@@ -110,7 +110,6 @@ fn preview_renders_every_sample_of_each_kind_each_route_takes_and_each_report_sh
         [
             "everything to discord, sample issue (plain):",
             "everything to discord, sample issue (long):",
-            "everything to discord, sample issue (no-body):",
             "everything to discord, sample release (plain):",
             "everything to discord, sample release (pre-release):",
             "everything to discord, sample release (long):",
@@ -123,23 +122,22 @@ fn preview_renders_every_sample_of_each_kind_each_route_takes_and_each_report_sh
         [
             "everything to discord, sample issue (plain):",
             "everything to discord, sample issue (long):",
-            "everything to discord, sample issue (no-body):",
         ]
     );
     let plain = previewed(KINDS, &["--sample", "plain"]);
     assert_eq!(
         plain.out,
-        "everything to discord, sample issue (plain):\n  title: issue: Sample project 1.2.0\n  part 1:\n    27 characters\neverything to discord, sample release (plain):\n  title: release: Sample project 1.2.0\n  part 1:\n    27 characters\nboard to discord, report daily (sample view):\n  title: queue of 2\n  part 1:\n    waiting\\-on\\-review\n"
+        "everything to discord, sample issue (plain):\n  title: issue: Issue #3 closed: A sample issue\n  part 1:\n    0 characters\neverything to discord, sample release (plain):\n  title: release: Sample project 1.2.0\n  part 1:\n    27 characters\nboard to discord, report daily (sample view):\n  title: queue of 2\n  part 1:\n    waiting\\-on\\-review\n"
     );
     let long = previewed(KINDS, &["--route", "everything", "--sample", "long"]);
     assert_eq!(
         long.out,
-        "everything to discord, sample issue (long):\n  title: issue: Sample project 1.2.0\n  part 1:\n    35999 characters\neverything to discord, sample release (long):\n  title: release: Sample project 1.2.0\n  part 1:\n    35999 characters\n"
+        "everything to discord, sample issue (long):\n  title: issue: Issue #3 closed: A sample issue\n  part 1:\n    35999 characters\neverything to discord, sample release (long):\n  title: release: Sample project 1.2.0\n  part 1:\n    35999 characters\n"
     );
     let bodiless = previewed(KINDS, &["--sample", "no-body"]);
     assert_eq!(
         bodiless.out,
-        "everything to discord, sample issue (no-body):\n  title: issue: Sample project 1.2.0\n  part 1:\n    0 characters\neverything to discord, sample release (no-body):\n  title: release: Sample project 1.2.0\n  part 1:\n    0 characters\n"
+        "everything to discord, sample release (no-body):\n  title: release: Sample project 1.2.0\n  part 1:\n    0 characters\n"
     );
     let prerelease = previewed(KINDS, &["--sample", "pre-release"]);
     assert_eq!(

@@ -34,7 +34,7 @@ renders it showing a sample view, as the report shows its view.
 |------|-----------------|
 | `--route <id>` | only that route |
 | `--kind <kind>` | only that kind's samples |
-| `--sample <name>` | only that sample of each kind: `plain`, `pre-release` (a kind that marks pre-releases), `long` (a body past every destination's limit) or `no-body` (a kind that names a signal) |
+| `--sample <name>` | only that sample of each kind: `plain`, `pre-release` (a kind that marks pre-releases), `long` (a body past every destination's limit) or `no-body` (a kind that names a signal and whose plain sample has a body, such as a release's tag) |
 | `--report <name>` | only that report, showing a sample view |
 | `--group <key>` | each route that groups, its samples as one group under the key ([one post for a release train](../README.md#one-post-for-a-release-train)) |
 | `--event <file> --from github\|gitlab\|forgejo` | a forge's event file (`-` for standard input), on each route that takes it, in place of a sample ([below](#an-event-file)) |
