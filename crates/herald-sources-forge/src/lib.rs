@@ -10,6 +10,7 @@ mod alerts;
 mod declared;
 mod delivered;
 mod events;
+mod first;
 mod folding;
 mod forge;
 mod forgejo;

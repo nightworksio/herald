@@ -51,6 +51,14 @@ impl Ran {
     }
 }
 
+/// Whether `cursor` keeps the validators of a listing a poll of runs reads.
+pub(crate) fn kept(cursor: &Cursor) -> bool {
+    cursor.validators(Signal::Run).is_some()
+        || [Ran::CheckSuite, Ran::Status]
+            .into_iter()
+            .any(|ran| cursor.listings.contains_key(ran.name()))
+}
+
 /// A run, as any forge describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ForgeRun {

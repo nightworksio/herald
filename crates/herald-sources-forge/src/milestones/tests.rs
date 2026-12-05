@@ -785,3 +785,15 @@ fn a_group_is_asked_only_of_a_project_a_group_holds() {
         "https://gitlab.com/api/v4/groups/a%2Fb/milestones"
     );
 }
+
+#[test]
+fn a_cursor_keeps_what_a_poll_of_milestones_leaves_where_it_keeps_either_listing() {
+    assert!(!super::kept(&Cursor::default()));
+    for listing in ["milestone", "milestone-group"] {
+        let cursor = Cursor {
+            listings: BTreeMap::from([(listing.to_owned(), Validators::default())]),
+            ..Cursor::default()
+        };
+        assert!(super::kept(&cursor), "{listing}");
+    }
+}

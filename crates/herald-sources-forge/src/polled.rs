@@ -496,6 +496,7 @@ impl Poll for Releases {
                 .events
                 .sort_by_key(|event| std::cmp::Reverse(event.occurred()));
             polled.watched = self.watched;
+            let polled = crate::first::signalled(polled, cursor, &self.signals);
             projected(originated(polled, &origin), self.project.clone()).map(Some)
         })
     }

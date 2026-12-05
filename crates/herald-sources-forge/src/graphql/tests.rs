@@ -508,7 +508,11 @@ fn a_member_watched_for_edits_is_asked_its_notes_and_read_in_full_once_one_chang
     let Ok(Some(polled)) = &changed[0] else {
         panic!("an edited release is read in full: {changed:?}");
     };
-    let found = herald_core::fresh(Some(&cursor), polled.events.clone(), 0);
+    let found = herald_core::fresh(
+        Some(&cursor),
+        polled.events.clone(),
+        (0, &std::collections::BTreeSet::new()),
+    );
     assert_eq!(found.len(), 1);
     assert!(found[0].edited());
     let unwatched = ScriptedHttp::new(vec![noted("## Fixed")]);

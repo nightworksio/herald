@@ -236,6 +236,12 @@ impl Listed {
 /// with, before its scanner's.
 const KEPT: &str = "alert/";
 
+/// Whether `cursor` keeps the validators of a listing a poll of alerts
+/// reads.
+pub(crate) fn kept(cursor: &Cursor) -> bool {
+    cursor.listings.keys().any(|name| name.starts_with(KEPT))
+}
+
 /// The name a poll keeps the validators of `scanner`'s listing under.
 fn kept_as(scanner: Scanner) -> String {
     format!("{KEPT}{}", scanner.segment())

@@ -110,11 +110,11 @@ pub struct SourceOptions {
     /// on the owner, or on the repository, where absent.
     #[schemars(with = "Option<std::num::NonZeroU64>")]
     pub installation: Option<std::num::NonZeroU64>,
-    /// How many of the newest releases, tags and package versions the first
-    /// poll announces;
-    /// none where absent (ADR-0003). For an owner, it applies to the members
-    /// the first listing finds; a member found later announces only what it
-    /// publishes after it was found.
+    /// How many of the newest events the first poll announces, and the
+    /// first poll of each signal but `package` the source takes later
+    /// (ADR-0127); none where absent (ADR-0003). For an owner, it applies
+    /// to the members the first listing finds; a member found later
+    /// announces only what it publishes after it was found.
     #[serde(default)]
     pub backfill: usize,
     /// The secret the forge signs its webhook deliveries to `herald server`

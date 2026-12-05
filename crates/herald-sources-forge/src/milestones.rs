@@ -335,6 +335,14 @@ impl Listing {
     }
 }
 
+/// Whether `cursor` keeps the validators of a listing a poll of milestones
+/// reads.
+pub(crate) fn kept(cursor: &Cursor) -> bool {
+    [Listing::Own, Listing::Group]
+        .into_iter()
+        .any(|listing| cursor.listings.contains_key(listing.kept()))
+}
+
 /// The ids `cursor` keeps under `key`, where it keeps any.
 fn kept_ids(cursor: Option<&Cursor>, key: &str) -> Option<Vec<u64>> {
     cursor

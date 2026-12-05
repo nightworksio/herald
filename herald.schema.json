@@ -8605,7 +8605,7 @@
               "$ref": "#/$defs/Zones"
             },
             "backfill": {
-              "description": "How many of the newest releases, tags and package versions the first\npoll announces;\nnone where absent (ADR-0003). For an owner, it applies to the members\nthe first listing finds; a member found later announces only what it\npublishes after it was found.",
+              "description": "How many of the newest events the first poll announces, and the\nfirst poll of each signal but `package` the source takes later\n(ADR-0127); none where absent (ADR-0003). For an owner, it applies\nto the members the first listing finds; a member found later\nannounces only what it publishes after it was found.",
               "type": "integer",
               "format": "uint",
               "default": 0,
@@ -8978,7 +8978,7 @@
               "$ref": "#/$defs/Zones"
             },
             "backfill": {
-              "description": "How many of the newest releases, tags and package versions the first\npoll announces;\nnone where absent (ADR-0003). For an owner, it applies to the members\nthe first listing finds; a member found later announces only what it\npublishes after it was found.",
+              "description": "How many of the newest events the first poll announces, and the\nfirst poll of each signal but `package` the source takes later\n(ADR-0127); none where absent (ADR-0003). For an owner, it applies\nto the members the first listing finds; a member found later\nannounces only what it publishes after it was found.",
               "type": "integer",
               "format": "uint",
               "default": 0,
@@ -9351,7 +9351,7 @@
               "$ref": "#/$defs/Zones"
             },
             "backfill": {
-              "description": "How many of the newest releases, tags and package versions the first\npoll announces;\nnone where absent (ADR-0003). For an owner, it applies to the members\nthe first listing finds; a member found later announces only what it\npublishes after it was found.",
+              "description": "How many of the newest events the first poll announces, and the\nfirst poll of each signal but `package` the source takes later\n(ADR-0127); none where absent (ADR-0003). For an owner, it applies\nto the members the first listing finds; a member found later\nannounces only what it publishes after it was found.",
               "type": "integer",
               "format": "uint",
               "default": 0,

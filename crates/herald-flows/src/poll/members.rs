@@ -249,6 +249,7 @@ async fn member<S: Store, C: Clock, G: Signer, H: Http>(
             };
             Sweep::Polled {
                 first,
+                begun: found.begun,
                 found: found.count,
                 announced: found.announced,
                 cursor,
@@ -282,6 +283,7 @@ static JOINED: Cursor = Cursor {
     advised: Vec::new(),
     pending: Vec::new(),
     verdicts: std::collections::BTreeMap::new(),
+    polled: std::collections::BTreeSet::new(),
 };
 
 /// The members `chunk` polled together through `http`, as one request

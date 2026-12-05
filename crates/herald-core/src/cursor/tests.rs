@@ -21,10 +21,13 @@ fn identities(events: &[Event]) -> Vec<&str> {
 fn a_new_source_announces_only_its_backfill() {
     let found = vec![event("c"), event("b"), event("a")];
     assert_eq!(
-        identities(&fresh(None, found.clone(), 0)),
+        identities(&fresh(None, found.clone(), (0, &BTreeSet::new()))),
         Vec::<&str>::new()
     );
-    assert_eq!(identities(&fresh(None, found, 2)), ["c", "b"]);
+    assert_eq!(
+        identities(&fresh(None, found, (2, &BTreeSet::new()))),
+        ["c", "b"]
+    );
 }
 
 #[test]
@@ -94,7 +97,10 @@ fn a_known_source_announces_what_its_cursor_has_not_seen() {
         ..Cursor::default()
     };
     let found = vec![event("c"), event("b"), event("a")];
-    assert_eq!(identities(&fresh(Some(&cursor), found, 0)), ["c"]);
+    assert_eq!(
+        identities(&fresh(Some(&cursor), found, (0, &BTreeSet::new()))),
+        ["c"]
+    );
 }
 
 #[test]
@@ -131,6 +137,8 @@ fn an_advanced_cursor_keeps_the_newest_first_once_each_with_the_new_validators()
             ahead: Vec::new(),
             each: None,
             relisted: false,
+            asked: BTreeSet::from([Signal::Tag]),
+            begun: BTreeSet::new(),
         },
         500,
     );
@@ -162,6 +170,7 @@ fn an_advanced_cursor_keeps_the_newest_first_once_each_with_the_new_validators()
             advised: Vec::new(),
             pending: Vec::new(),
             verdicts: std::collections::BTreeMap::new(),
+            polled: BTreeSet::from([Signal::Tag]),
         }
     );
     assert_eq!(advanced.validators(Signal::Tag), Some(&tags));
@@ -478,7 +487,7 @@ fn a_release_of_a_version_seen_only_as_a_tag_is_unseen_until_it_is_seen() {
         identities(&fresh(
             Some(&tagged),
             vec![release.clone(), signalled("v1", Signal::Release)],
-            0
+            (0, &BTreeSet::new())
         )),
         ["v2"]
     );
@@ -603,7 +612,7 @@ fn a_release_watched_whose_notes_change_is_fresh_again_marked_as_an_edit() {
     let found = fresh(
         Some(&cursor),
         vec![edited.clone(), released("b", "fixed notes"), event("d")],
-        0,
+        (0, &BTreeSet::new()),
     );
     assert_eq!(identities(&found), ["a", "d"]);
     assert!(found[0].edited() && !found[1].edited());
@@ -779,4 +788,55 @@ fn a_cursor_written_without_advised_posts_reads_with_none_and_keeps_them_once_wr
     };
     let written = serde_json::to_string(&posted).unwrap();
     assert_eq!(serde_json::from_str::<Cursor>(&written).unwrap(), posted);
+}
+
+#[test]
+fn of_a_signal_asked_for_the_first_time_only_the_newest_backfill_unseen_are_fresh() {
+    let cursor = Cursor {
+        seen: vec![Identity::new("b")],
+        ..Cursor::default()
+    };
+    let found = vec![
+        released("d", "notes"),
+        released("c", "notes"),
+        event("x"),
+        released("b", "notes"),
+        released("a", "notes"),
+    ];
+    let begun = BTreeSet::from([Signal::Release]);
+    assert_eq!(
+        identities(&fresh(Some(&cursor), found.clone(), (0, &begun))),
+        ["x"]
+    );
+    assert_eq!(
+        identities(&fresh(Some(&cursor), found.clone(), (1, &begun))),
+        ["d", "x"]
+    );
+    assert_eq!(
+        identities(&fresh(Some(&cursor), found.clone(), (3, &begun))),
+        ["d", "c", "x", "a"]
+    );
+    assert_eq!(
+        identities(&fresh(Some(&cursor), found, (0, &BTreeSet::new()))),
+        ["d", "c", "x", "a"]
+    );
+}
+
+#[test]
+fn a_cursor_keeps_the_signals_its_last_poll_asked_and_a_delivery_leaves_them() {
+    let asked = Polled {
+        asked: BTreeSet::from([Signal::Release, Signal::Issue]),
+        ..Polled::default()
+    };
+    let polled = Cursor::default().advanced(&asked, 500);
+    assert_eq!(polled.polled, asked.asked);
+    let written = serde_json::to_string(&polled).unwrap();
+    assert!(
+        written.contains(r#""polled":["release","issue"]"#),
+        "{written}"
+    );
+    assert_eq!(serde_json::from_str::<Cursor>(&written).unwrap(), polled);
+    assert_eq!(polled.received(&Polled::default(), 500).polled, asked.asked);
+    let bare = serde_json::to_string(&Cursor::default()).unwrap();
+    assert!(!bare.contains("polled"), "{bare}");
 }
