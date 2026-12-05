@@ -76,6 +76,7 @@ impl Keeping {
                 Uses::Announces => RunKind::Announce,
                 Uses::Polls => RunKind::Poll,
                 Uses::Serves => RunKind::Server,
+                Uses::Merges => RunKind::Merge,
             }),
             Self::Remembered => None,
         }

@@ -291,7 +291,12 @@ once.
     server` take the steps each round and as webhooks wake it; the server
     then reads that queue's write credential, and doctor says so, and
     says on every layer that does not run `herald server` that no step
-    of that queue is taken there. `"command"` is the default.
+    of that queue is taken there. `"command"` is the default. `herald
+    merge-queue` reads, beside its store's secrets, only the token of each
+    source a queue merges in, or the private key of the GitHub App it
+    reads as: no destination's credential, no marker key, no model's key
+    and no federation key, since it posts nothing; `--apply` reads a
+    queue's write credential as it takes a step.
 13. **The write credential.** `[merge_queues.<name>] write` is a token
     (`{ token = { secret } }`) or a GitHub App (`{ app }`), held apart
     from every credential herald reads with by ADR-0068's rules, and sent

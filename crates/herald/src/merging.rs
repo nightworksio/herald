@@ -34,7 +34,7 @@ pub(crate) async fn merging(
         vars,
         connect,
         Hosting::Actions,
-        Uses::Polls,
+        Uses::Merges,
         "merge-queue",
     )
     .await?;

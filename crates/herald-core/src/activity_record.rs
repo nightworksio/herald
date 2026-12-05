@@ -19,11 +19,19 @@ pub enum RunKind {
     Round,
     /// `herald server`, or a host answering its requests.
     Server,
+    /// `herald merge-queue`, reading or stepping the merge queues.
+    Merge,
 }
 
 impl RunKind {
     /// Every run.
-    pub const ALL: [Self; 4] = [Self::Announce, Self::Poll, Self::Round, Self::Server];
+    pub const ALL: [Self; 5] = [
+        Self::Announce,
+        Self::Poll,
+        Self::Round,
+        Self::Server,
+        Self::Merge,
+    ];
 
     /// The run as an entry names it.
     #[must_use]
@@ -33,6 +41,7 @@ impl RunKind {
             Self::Poll => "poll",
             Self::Round => "round",
             Self::Server => "server",
+            Self::Merge => "merge",
         }
     }
 }
