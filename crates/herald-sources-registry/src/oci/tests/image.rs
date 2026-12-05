@@ -9,8 +9,8 @@ use herald_testing::{ScriptedHttp, undeclared};
 use jiff::Timestamp;
 
 use super::super::image::{Image, invalid};
-use super::super::session::{Failure, Reached};
 use super::*;
+use herald_wire::oci::Failure;
 
 const REGISTRY: &str = "https://registry.example";
 
@@ -21,7 +21,7 @@ const PLATFORM: &str = "sha256:beef";
 fn image(options: &OciOptions, token: Option<Secret>) -> Image {
     let repository = options.repository.clone().unwrap_or_default();
     Image::new(
-        Arc::new(Reached::new(options, token)),
+        Arc::new(reaching(options, token)),
         options.repository_of(&repository),
         options.visibility(),
     )
@@ -203,7 +203,7 @@ fn a_first_poll_with_a_backfill_reads_the_last_page_of_tags_newest_first() {
     );
     assert_eq!(
         header(&http.requests()[1], "Accept").as_deref(),
-        Some(super::super::wire::MANIFESTS)
+        Some(herald_wire::oci::wire::MANIFESTS)
     );
     let event = &polled.events[0];
     assert_eq!(event.identity(), &identity("b"));

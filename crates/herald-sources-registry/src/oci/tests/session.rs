@@ -2,8 +2,8 @@ use herald_kinds::{Probed, Unpolled};
 use herald_ports::{HttpError, Method};
 use herald_testing::ScriptedHttp;
 
-use super::super::session::{Blob, Failure, Reached, Session};
 use super::*;
+use herald_wire::oci::{Blob, Failure, Reached, Session};
 
 const HUB_CHALLENGE: &str = r#"Bearer realm="https://auth.docker.io/token",service="registry.docker.io",scope="repository:library/caddy:pull""#;
 
@@ -24,11 +24,11 @@ fn hub(token: Option<Secret>) -> Reached {
         username: token.as_ref().map(|_| "me".to_owned()),
         ..of("https://registry-1.docker.io", "caddy")
     };
-    Reached::new(&options, token)
+    reaching(&options, token)
 }
 
 fn reached(options: &OciOptions) -> Reached {
-    Reached::new(options, None)
+    reaching(options, None)
 }
 
 fn sent(reached: &Reached, http: &ScriptedHttp, path: &str) -> Result<Response, Failure> {
@@ -80,7 +80,7 @@ fn an_anonymous_bearer_challenge_is_answered_from_the_trusted_realm_and_asked_ag
 #[test]
 fn a_bearer_challenge_takes_the_username_and_token_to_its_realm_and_the_session_s_scope_where_it_names_none()
  {
-    let reached = Reached::new(
+    let reached = reaching(
         &OciOptions {
             username: Some("me".to_owned()),
             token: Some(token()),
@@ -140,7 +140,7 @@ fn a_realm_neither_on_the_registry_nor_on_auth_s_origin_is_refused_at_auth() {
         );
         assert_eq!(http.requests().len(), 1);
     }
-    let trusting = super::super::session::Reached::new(
+    let trusting = reaching(
         &OciOptions {
             auth: Some("https://gitlab.example".to_owned()),
             ..of("https://registry.gitlab.example", "acme/app")
@@ -163,7 +163,7 @@ fn a_token_service_refusing_or_failing_says_which_key_to_look_at() {
     let refused = ScriptedHttp::new(vec![challenged(HUB_CHALLENGE), answer(401, "")]);
     assert_eq!(
         sent(&reached, &refused, "/v2/").unwrap_err(),
-        Failure::refused(
+        Failure::answered(
             "token",
             401,
             "the token service at https://auth.docker.io answered 401; check username and token"
@@ -195,7 +195,7 @@ fn a_credential_refused_after_its_challenge_is_answered_says_to_give_one_that_re
     ]);
     assert_eq!(
         sent(&reached, &http, "/v2/").unwrap_err(),
-        Failure::refused(
+        Failure::answered(
             "token",
             403,
             "the registry answered 403 with the credential its challenge asked for; give a username and token that may read repository:x:pull"
@@ -210,7 +210,7 @@ fn a_basic_challenge_takes_the_username_and_token_and_without_them_says_to_give_
         token: Some(token()),
         ..of("https://registry.example", "acme/app")
     };
-    let reached = Reached::new(&options, Some(read_token()));
+    let reached = reaching(&options, Some(read_token()));
     let http = ScriptedHttp::new(vec![
         challenged(r#"Basic realm="Registry""#),
         answer(200, "{}"),
@@ -220,7 +220,7 @@ fn a_basic_challenge_takes_the_username_and_token_and_without_them_says_to_give_
         header(&http.requests()[1], "Authorization").as_deref(),
         Some(format!("Basic {}", herald_core::basic("me", "secret")).as_str())
     );
-    let anonymous = Reached::new(&of("https://registry.example", "acme/app"), None);
+    let anonymous = reaching(&of("https://registry.example", "acme/app"), None);
     let http = ScriptedHttp::new(vec![challenged(r#"Basic realm="Registry""#)]);
     assert_eq!(
         sent(&anonymous, &http, "/v2/").unwrap_err(),
@@ -353,7 +353,7 @@ fn a_cdn_that_cannot_be_reached_fails_at_blobs() {
         blobs: Some(vec!["https://cdn.example/".to_owned()]),
         ..of("https://registry.example", "acme/app")
     };
-    let reached = Reached::new(&options, None);
+    let reached = reaching(&options, None);
     let http = ScriptedHttp::new(vec![redirect("https://cdn.example/a")]);
     let failure = blob(&reached, &http).err().unwrap();
     assert_eq!(failure.key, "blobs");
@@ -376,7 +376,7 @@ fn a_failure_is_unreachable_or_unreadable_and_a_doctor_s_finding_at_its_key() {
         Unpolled::Unreadable("refused".to_owned())
     );
     assert_eq!(
-        Unpolled::from(Failure::refused("token", 401, "refused")),
+        Unpolled::from(Failure::answered("token", 401, "refused")),
         Unpolled::Answered {
             status: 401,
             reason: "refused".to_owned()
@@ -402,7 +402,7 @@ fn a_failure_is_unreachable_or_unreadable_and_a_doctor_s_finding_at_its_key() {
         None
     );
     assert_eq!(
-        Probed::from(unreachable),
+        super::super::probed(unreachable),
         Probed {
             key: "registry",
             why: "down".to_owned(),

@@ -32,10 +32,11 @@ pub use milestones::{
 pub use owner::{
     KEEP_MEMBERS, KEY, MOST_LISTED, MOST_MEMBERS, MOST_MEMBERS_ALLOWED, Members, Values,
 };
-pub use packages::PackageVisibility;
 pub(crate) use packages::{
-    GITHUB_PACKAGE_TYPES, MOST_PACKAGES, MOST_PACKAGES_ALLOWED, MOVING, registry_host,
+    CONTAINER, GITHUB_PACKAGE_TYPES, MOST_PACKAGES, MOST_PACKAGES_ALLOWED, MOVING, image_name,
+    registry_host,
 };
+pub use packages::{PackageVisibility, PackagesThrough};
 pub(crate) use pulls::PullChoice;
 pub use pulls::{PULL_ACTIONS, PullAction, Pulls};
 pub(crate) use runs::RunChoice;
@@ -344,7 +345,8 @@ pub struct SourceOptions {
     /// container.
     pub package_types: Option<Vec<String>>,
     /// The packages announced, as globs as `include` writes them; every
-    /// package where absent.
+    /// package where absent. Beside `packages_through = "registry"`, each
+    /// image's whole name.
     #[serde(default)]
     pub packages: Vec<String>,
     /// The container tags that move from one image to the next, which are
@@ -367,6 +369,13 @@ pub struct SourceOptions {
     /// reaches only `private` routes under `[doctor] private_to_public =
     /// "refuse"`.
     pub package_visibility: Option<PackageVisibility>,
+    /// Where the package signal reads versions: "api", the forge's
+    /// packages API, where absent; or "registry", each image `packages`
+    /// names, the repository's owner's on `registry`, read through the OCI
+    /// Distribution API with an anonymous pull token, so a public image
+    /// needs no token. "registry" is GitHub's, on a source naming one
+    /// repository.
+    pub packages_through: Option<PackagesThrough>,
     /// Which runs are announced where the signals take "run": what they
     /// are read from, what they did, how they ended, and their branches,
     /// triggers and workflows; every finished run of the forge's own CI

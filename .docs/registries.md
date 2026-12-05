@@ -94,7 +94,10 @@ owner = "nightworksio"
 token = { secret = "GITHUB_TOKEN" }
 ```
 
-GitHub lists packages only with a token that may read them. `api` names a
+GitHub lists packages only with a token that may read them; an image a
+repository's source names is read with none through the registry, where
+its `packages_through = "registry"`, or by an `oci` source of
+`https://ghcr.io`. `api` names a
 GitHub Enterprise Server or a GHE.com tenant, and `registry` the host the
 images are named on (ghcr.io, or `containers.<host>` beside `api`, where
 absent). `include` and `exclude` choose images by name, `visibility`

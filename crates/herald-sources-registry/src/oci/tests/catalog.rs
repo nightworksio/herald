@@ -7,13 +7,13 @@ use herald_testing::ScriptedHttp;
 use jiff::SignedDuration;
 
 use super::super::catalog::Catalogued;
-use super::super::session::{Failure, Reached};
 use super::*;
+use herald_wire::oci::Failure;
 
 const REGISTRY: &str = "https://registry.example";
 
 fn catalog(options: &OciOptions, token: Option<Secret>) -> Catalogued {
-    Catalogued::new(Arc::new(Reached::new(options, token)), options)
+    Catalogued::new(Arc::new(reaching(options, token)), options)
 }
 
 fn names(names: &[&str]) -> Response {
@@ -310,7 +310,7 @@ fn checking_a_catalog_checks_its_first_repository_and_nothing_where_it_lists_non
 #[test]
 fn a_failure_unlists_the_catalog_as_its_poll_would_fail() {
     assert_eq!(
-        Unlisted::from(Failure::at("catalog", "refused")),
+        super::super::catalog::unlisted(Failure::at("catalog", "refused")),
         Unlisted::Failed(Unpolled::Unreadable("refused".to_owned()))
     );
 }

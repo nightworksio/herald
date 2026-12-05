@@ -3,21 +3,17 @@ use std::sync::Arc;
 
 use herald_core::{
     Attribute, Cursor, Draft, Event, Identity, Kind, Origin, PACKAGE, PACKAGE_TYPE, Polled,
-    Problem, RELEASE_LINK, Visibility, prerelease_version, status, unreserved, versioned,
+    Problem, RELEASE_LINK, Visibility, prerelease_version, versioned,
 };
 use herald_kinds::{Poll, Probed, Unpolled};
-use herald_ports::{Boxed, DynHttp, Response};
+use herald_ports::{Boxed, DynHttp};
+use herald_wire::oci::wire;
+use herald_wire::oci::{Dated, Failure, Reached, Repository};
 use herald_wire::{SourceError, answered};
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 
-use super::session::{Blob, Failure, Reached, Session};
-use super::wire::{self, Manifested};
+use super::probed;
 use crate::docker_hub;
-
-/// How far past the round's time a tag's time may fall before it is not
-/// believed, as whoever pushes an image writes its `created` and the
-/// registry its `Date`.
-const AHEAD: SignedDuration = SignedDuration::from_mins(5);
 
 /// The kind of package a container image is.
 const CONTAINER: &str = "container";
@@ -30,23 +26,6 @@ pub(crate) struct Image {
     pub(crate) visibility: Visibility,
 }
 
-/// What reading a tag's manifest found of when its image was created.
-#[derive(Debug, Default)]
-struct Dated {
-    /// The time the image says it was created, past the epoch.
-    created: Option<Timestamp>,
-    /// When the registry answered for the tag.
-    seen: Option<Timestamp>,
-    /// Where its config blob was redirected that the source may not reach.
-    redirected: Option<String>,
-}
-
-/// One tag's listing: each tag, and when the registry answered it.
-struct Listed {
-    tags: Vec<String>,
-    answered: Option<Timestamp>,
-}
-
 impl Image {
     /// The image `name` of `reached`, seen as `visibility`.
     pub(crate) fn new(reached: Arc<Reached>, name: String, visibility: Visibility) -> Self {
@@ -57,12 +36,12 @@ impl Image {
         }
     }
 
-    fn session<'a>(&'a self, http: &'a dyn DynHttp) -> Session<'a> {
-        Session::new(
-            &self.reached,
-            http,
-            format!("repository:{}:pull", self.name),
-        )
+    /// The repository as the registry reaches it.
+    fn repository(&self) -> Repository<'_> {
+        Repository {
+            reached: &self.reached,
+            name: &self.name,
+        }
     }
 
     /// The name its events give as their project: the repository's, without
@@ -93,115 +72,15 @@ impl Image {
         ))
     }
 
-    /// Every tag the repository lists, page by page, those that move left
-    /// out.
-    async fn listed(&self, session: &mut Session<'_>) -> Result<Listed, Failure> {
-        let reading = self.reached.reading;
-        let page = self.reached.listed_page;
-        let mut tags: Vec<String> = Vec::new();
-        let mut known = BTreeSet::new();
-        let mut answered_at = None;
-        loop {
-            let last = tags
-                .last()
-                .map(|last| format!("&last={}", unreserved(last)))
-                .unwrap_or_default();
-            let path = format!("/v2/{}/tags/list?n={page}{last}", self.name);
-            let request = session.get(&path).accepting(herald_core::media::JSON);
-            let answer = session.send(request).await?;
-            answered(wire::TAGS, &answer).map_err(|error| Failure::read("repository", &error))?;
-            answered_at = answered_at.or_else(|| answer.date());
-            let listed = wire::tags(reading.parse, &answer.body)
-                .map_err(|error| Failure::read("repository", &error))?;
-            if let Some(repeated) = listed.iter().find(|tag| known.contains(*tag)) {
-                return Err(Failure::at(
-                    "registry",
-                    format!(
-                        "the registry listed {}'s tag \"{repeated}\" twice; it does not page its tags by last",
-                        self.name
-                    ),
-                ));
-            }
-            let more =
-                !listed.is_empty() && (wire::next(answer.header("link")) || listed.len() >= page);
-            known.extend(listed.iter().cloned());
-            tags.extend(listed);
-            if tags.len() > self.reached.most_tags {
-                return Err(Failure::at(
-                    "most_tags",
-                    format!(
-                        "{} lists more than {} tags, most_tags; raise it, or name another repository",
-                        self.name, self.reached.most_tags
-                    ),
-                ));
-            }
-            if !more {
-                break;
-            }
-        }
-        tags.retain(|tag| !self.reached.moving.iter().any(|glob| glob.matches(tag)));
-        Ok(Listed {
-            tags,
-            answered: answered_at,
-        })
-    }
-
-    fn manifest(&self, session: &Session<'_>, reference: &str) -> herald_ports::Request {
-        session
-            .get(&format!("/v2/{}/manifests/{reference}", self.name))
-            .accepting(wire::MANIFESTS)
-    }
-
-    /// When the image `tag` names was created, as its manifest, its first
-    /// platform's manifest or its config says; nothing where the tag is
-    /// gone.
-    async fn dated(&self, session: &mut Session<'_>, tag: &str) -> Result<Option<Dated>, Failure> {
-        let answer = session.send(self.manifest(session, tag)).await?;
-        if answer.status == status::NOT_FOUND {
-            return Ok(None);
-        }
-        let mut dated = Dated {
-            seen: answer.date(),
-            ..Dated::default()
-        };
-        let mut manifested = self.manifested(&answer)?;
-        if let Manifested::Platform(digest) = &manifested {
-            let answer = session.send(self.manifest(session, digest)).await?;
-            manifested = self.manifested(&answer)?;
-        }
-        match manifested {
-            Manifested::Created(created) => dated.created = Some(created),
-            Manifested::Platform(_) => {}
-            Manifested::Config(digest) => {
-                let request = session.get(&format!("/v2/{}/blobs/{digest}", self.name));
-                match session.blob(request).await? {
-                    Blob::Read(answer) => {
-                        answered(wire::CONFIG, &answer)
-                            .and_then(|()| wire::created(self.reached.reading.parse, &answer.body))
-                            .map(|created| dated.created = created)
-                            .map_err(|error| Failure::read("repository", &error))?;
-                    }
-                    Blob::Redirected(origin) => dated.redirected = Some(origin),
-                }
-            }
-        }
-        Ok(Some(dated))
-    }
-
-    fn manifested(&self, answer: &Response) -> Result<Manifested, Failure> {
-        answered(wire::MANIFEST, answer)
-            .and_then(|()| wire::manifested(self.reached.reading.parse, &answer.body))
-            .map_err(|error| Failure::read("repository", &error))
-    }
-
     async fn poll(
         &self,
         http: &dyn DynHttp,
         cursor: Option<&Cursor>,
         now: Timestamp,
     ) -> Result<Polled, Failure> {
-        let mut session = self.session(http);
-        let listed = self.listed(&mut session).await?;
+        let repository = self.repository();
+        let mut session = repository.session(http);
+        let listed = repository.listed(&mut session).await?;
         let seen: BTreeSet<&Identity> = cursor.iter().flat_map(|cursor| &cursor.seen).collect();
         let identified: Vec<(Identity, &String)> = listed
             .tags
@@ -235,16 +114,11 @@ impl Image {
             ..Polled::default()
         };
         let mark = cursor.and_then(|cursor| cursor.newest);
-        let latest = now.checked_add(AHEAD).unwrap_or(now);
         for (identity, tag) in read {
-            let Some(dated) = self.dated(&mut session, tag).await? else {
+            let Some(dated) = repository.dated(&mut session, tag).await? else {
                 continue;
             };
-            let believed = |time: Option<Timestamp>| time.filter(|time| *time <= latest);
-            let occurred = believed(dated.created)
-                .or_else(|| believed(dated.seen))
-                .or_else(|| believed(listed.answered))
-                .unwrap_or(now);
+            let occurred = dated.occurred(listed.answered, now);
             if mark.is_none_or(|mark| occurred >= mark) {
                 polled.events.push(self.event(tag, occurred)?);
             } else {
@@ -295,22 +169,23 @@ impl Image {
     /// may not trust, a credential the registry refuses, or a config blob
     /// redirected to an origin `blobs` does not name.
     pub(crate) async fn check(&self, http: &dyn DynHttp) -> Vec<Probed> {
-        let mut session = self.session(http);
+        let repository = self.repository();
+        let mut session = repository.session(http);
         let request = session.get(&format!("/v2/{}/tags/list?n=1", self.name));
         let answer = match session.send(request).await {
             Ok(answer) => answer,
-            Err(failure) => return vec![failure.into()],
+            Err(failure) => return vec![probed(failure)],
         };
         let tag = answered(wire::TAGS, &answer)
             .and_then(|()| wire::tags(self.reached.reading.parse, &answer.body));
         let tag = match tag {
             Ok(tags) => tags.into_iter().next(),
-            Err(error) => return vec![Failure::read("repository", &error).into()],
+            Err(error) => return vec![probed(Failure::read("repository", &error))],
         };
         let Some(tag) = tag else {
             return Vec::new();
         };
-        match self.dated(&mut session, &tag).await {
+        match repository.dated(&mut session, &tag).await {
             Ok(Some(Dated {
                 redirected: Some(origin),
                 ..
@@ -322,7 +197,7 @@ impl Image {
                 ),
             )],
             Ok(_) => Vec::new(),
-            Err(failure) => vec![failure.into()],
+            Err(failure) => vec![probed(failure)],
         }
     }
 }

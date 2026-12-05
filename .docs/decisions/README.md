@@ -52,7 +52,7 @@ no separate requirements document, and there are no requirement IDs.
 | [0032](0032-a-tag-waits-for-its-release-in-a-held-record-for-its-window.md) | A tag waits for its Release in a held record, for its window | Accepted; extended by [0033](0033-a-ci-run-for-a-tag-announces-the-tag-or-holds-it.md) |
 | [0033](0033-a-ci-run-for-a-tag-announces-the-tag-or-holds-it.md) | A CI run for a tag announces the tag, or holds it | Accepted |
 | [0034](0034-a-post-is-edited-to-a-late-or-edited-release.md) | A post is edited to a late or edited release | Accepted |
-| [0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md) | A source announces the versions of its repositories' packages | Accepted; extended by [0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md) |
+| [0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md) | A source announces the versions of its repositories' packages | Accepted; extended by [0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md); decision 12, a GitHub repository source reading the images it names through the registry, added in place on 2026-12-06 |
 | [0036](0036-a-route-announces-each-project-as-an-actor-of-its-own.md) | A route announces each project as an actor of its own | Accepted |
 | [0037](0037-gitlab-owners-poll-through-graphql-and-forgejo-owners-follow-their-feed.md) | GitLab owners poll through GraphQL, and Forgejo owners follow their feed | Accepted |
 | [0038](0038-a-route-matches-each-event-by-its-origin.md) | A route matches each event by its origin | Accepted; extended by [0050](0050-a-forge-source-announces-its-ci-runs-and-a-route-matches-by-attributes.md) |

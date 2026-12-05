@@ -425,20 +425,26 @@ fn every_request_a_registry_source_makes_is_declared_where_its_config_needs_it()
 }
 
 #[test]
-fn every_path_a_registry_source_declares_is_written_in_its_code() {
-    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+fn every_path_a_registry_source_declares_is_written_in_its_code_or_the_wire_it_reads_with() {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let src = manifest.join("src");
+    let wire = manifest.join("../herald-wire/src");
     let paths = [
         PackagistKind::PERMITS,
         CratesIoKind::PERMITS,
         NpmKind::PERMITS,
         DockerHubKind::PERMITS,
+        PyPiKind::PERMITS,
         crate::OciKind::PERMITS,
     ]
     .into_iter()
     .flatten()
     .flat_map(|permit| permit.calls)
     .map(|call| call.path);
-    assert_eq!(unwritten(paths, &[&src]).unwrap(), Vec::<String>::new());
+    assert_eq!(
+        unwritten(paths, &[&src, &wire]).unwrap(),
+        Vec::<String>::new()
+    );
 }
 
 const SINCE: &str = "2026-01-02T00:00:00Z";

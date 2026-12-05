@@ -654,7 +654,24 @@ take `<forge host>/<type>/<owner>/<package>/<version>`.
 
 GitHub and Forgejo list an owner's packages, of which the source keeps
 those linked to its repository; GitHub answers only with a token that may
-read packages. An owner source lists them once a round for all its
+read packages. A GitHub repository source reads the images it names
+through the registry instead, with no token, where `packages_through =
+"registry"`: each of `packages`, an image's whole name, the repository's
+owner's on `registry`, read with an anonymous pull token, as an `oci`
+source reads one, so a public image needs no classic token:
+
+```toml
+[sources.herald]
+kind = "github"
+repository = "nightworksio/herald"
+signals = ["release", "package"]
+packages = ["herald"]
+packages_through = "registry"
+```
+
+A private image, which the registry refuses an anonymous pull, needs the
+packages API and its token. `herald doctor --permissions` names which way
+each source reads. An owner source lists them once a round for all its
 members, and polls each member the listing names even where it follows
 the owner's events. A package is seen as the stricter of its own visibility
 (GitHub's package visibility, the project's on GitLab, the owner's on

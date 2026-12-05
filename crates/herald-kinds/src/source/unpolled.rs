@@ -4,6 +4,7 @@ use std::fmt;
 
 use herald_core::status::{lasting, succeeded};
 use herald_wire::SourceError;
+use herald_wire::oci::Failure;
 
 /// Why a poll found nothing to read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,6 +85,24 @@ impl From<SourceError> for Unpolled {
             SourceError::RateLimited { reason } => Self::RateLimited(reason),
             SourceError::Answered { status, .. } => Self::answered(status, error),
             error => Self::unreadable(error),
+        }
+    }
+}
+
+impl From<Failure> for Unpolled {
+    fn from(failure: Failure) -> Self {
+        match failure {
+            Failure {
+                unreachable: true,
+                why,
+                ..
+            } => Self::Unreachable(why),
+            Failure {
+                status: Some(status),
+                why,
+                ..
+            } => Self::answered(status, why),
+            Failure { why, .. } => Self::Unreadable(why),
         }
     }
 }

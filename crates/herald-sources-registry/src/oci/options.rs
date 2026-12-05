@@ -2,24 +2,20 @@ use std::num::NonZeroUsize;
 
 use herald_core::{
     Address, Duration, Glob, KEEP_MEMBERS, MOST_LISTED, MOST_MEMBERS, MOST_MEMBERS_ALLOWED,
-    SecretRef, Selection, Size, Visibility, path_of_names, web_url,
+    SecretRef, Selection, Size, Visibility, web_url,
 };
+use herald_ports::Secret;
 use herald_wire::Reading;
+use herald_wire::oci::{
+    GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS, Reach, Reached, names_repository, origin_of,
+};
 use jiff::SignedDuration;
 
-use super::session::origin_of;
 use crate::Declared;
 use crate::docker_hub;
 
-/// The most tags a repository's listing reads where `most_tags` is absent.
-pub(crate) const MOST_TAGS: NonZeroUsize = NonZeroUsize::new(10_000).unwrap();
-
 /// The most `most_tags` may be.
 pub(crate) const MOST_TAGS_ALLOWED: usize = 100_000;
-
-/// How many tags or repositories one page of a listing asks for where
-/// `listed_page` is absent.
-pub(crate) const LISTED_PAGE: usize = 1_000;
 
 /// The most `listed_page` may be.
 pub(crate) const LISTED_PAGE_ALLOWED: usize = 10_000;
@@ -40,12 +36,6 @@ const DOCKER_HUB_BLOBS: [&str; 2] = [
     "https://production.cloudfront.docker.com",
     "https://production.cloudflare.docker.com",
 ];
-
-/// GitHub's container registry.
-const GHCR: &str = "ghcr.io";
-
-/// Where GitHub's container registry redirects a blob to.
-const GHCR_BLOBS: [&str; 1] = ["https://pkg-containers.githubusercontent.com"];
 
 /// The tags that move where `moving` is absent.
 const MOVING: [&str; 1] = ["latest"];
@@ -326,6 +316,27 @@ impl OciOptions {
         )
     }
 
+    /// The registry it reaches, asked with `token` beside `username`.
+    pub(crate) fn reached(&self, token: Option<Secret>) -> Reached {
+        Reached::new(
+            Reach {
+                registry: self.registry(),
+                auth: self.auth(),
+                blobs: self.blobs(),
+                name: self.registry_name(),
+                docker_hub: self.docker_hub(),
+                username: self.username.clone(),
+                reading: self.reading(),
+                listed_page: self.listed_page(),
+                most_tags: self.most_tags().get(),
+                moving: self.moving().unwrap_or_default(),
+                visibility: self.visibility(),
+                backfill: self.backfill,
+            },
+            token,
+        )
+    }
+
     /// The key that bounds how many identities the cursor remembers.
     #[must_use]
     pub const fn remembering_key(&self) -> &'static str {
@@ -517,10 +528,4 @@ impl OciOptions {
             .check(herald_wire::PARSE_LIMIT)
             .map_err(|error| (key, error))
     }
-}
-
-/// Whether `repository` is written as a registry names a repository: names
-/// of letters, digits, '.', '_' and '-', joined by '/'.
-pub(crate) fn names_repository(repository: &str) -> bool {
-    path_of_names(repository, 1..=usize::MAX)
 }

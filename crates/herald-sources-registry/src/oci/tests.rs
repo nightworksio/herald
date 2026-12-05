@@ -9,7 +9,6 @@ mod catalog;
 mod image;
 mod options;
 mod session;
-mod wire;
 
 /// When the registry answers, in each answer's `Date`.
 pub(super) const DATE: &str = "Tue, 17 Nov 2026 12:00:00 GMT";
@@ -48,6 +47,11 @@ pub(super) fn token() -> SecretRef {
 /// The token named `TOKEN`, read as `secret`.
 pub(super) fn read_token() -> Secret {
     Secret::new("TOKEN", "secret")
+}
+
+/// The registry `options` name, asked with `token`.
+pub(super) fn reaching(options: &OciOptions, token: Option<Secret>) -> herald_wire::oci::Reached {
+    options.reached(token)
 }
 
 /// The options of a source of `repository` on the registry at `registry`.

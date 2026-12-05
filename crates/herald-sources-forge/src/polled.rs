@@ -535,7 +535,7 @@ impl Releases {
                 list: &self.list,
                 repository: self.visibility,
             };
-            Some(packaged_of(http, &asking, (&repository, &described), cursor).await?)
+            Some(packaged_of(http, &asking, (&repository, &described), (cursor, now)).await?)
         } else {
             None
         };
@@ -614,6 +614,10 @@ impl Releases {
 impl Poll for Releases {
     fn api(&self) -> &str {
         self.origin.api()
+    }
+
+    fn bases(&self) -> &[String] {
+        self.packaging.bases()
     }
 
     fn remembered(&self) -> usize {

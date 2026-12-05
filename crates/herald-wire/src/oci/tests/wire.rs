@@ -1,7 +1,7 @@
-use herald_wire::SourceError;
+use crate::SourceError;
 use jiff::Timestamp;
 
-use super::super::wire::{
+use crate::oci::wire::{
     Challenge, Manifested, catalog, challenge, created, issued, manifested, names_digest,
     names_tag, next, tags,
 };
