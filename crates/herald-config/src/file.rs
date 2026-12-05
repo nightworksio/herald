@@ -16,12 +16,14 @@ mod federation;
 mod quiet;
 mod records;
 mod status;
+mod versions;
 
 pub(crate) use apps::{AppFile, OidcFile};
 pub(crate) use federation::{FederationFile, PagesFile};
 pub(crate) use quiet::{QuietFile, QuietsFile, RouteQuietFile};
 pub(crate) use records::{ActivityFile, Keep, RecordsFile};
 pub(crate) use status::{AccessFile, FlowFile, ProxyFile, SignInFile, StatusFile};
+pub(crate) use versions::{ChosenVersionsFile, VersionsFile};
 
 /// `[markers]`: the installation's marker key (ADR-0011).
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -218,11 +220,15 @@ pub(crate) struct RouteFile {
     /// Which pre-releases it takes.
     #[serde(default)]
     pub(crate) prereleases: Prereleases,
-    /// The versions it takes, as a pattern in which `*` stands for any run
-    /// of characters and `?` for any one, such as `"*.*.*"`, which leaves
-    /// out a Docker Hub tag such as `latest`; every version where absent.
-    #[schemars(with = "Option<String>")]
-    pub(crate) versions: Option<Spanned<String>>,
+    /// The versions it takes: a glob the whole version matches, in which
+    /// `*` stands for any run of characters and `?` for any one, such as
+    /// `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; or a
+    /// table of `glob` or `regex`, a regular expression the whole version
+    /// matches, and `not`, what is left out, such as `{ regex =
+    /// '\d+\.\d+\.\d+' }` or `{ glob = "*.*.*", not = "*-*" }`; every
+    /// version where absent.
+    #[schemars(with = "Option<VersionsFile>")]
+    pub(crate) versions: Option<Spanned<VersionsFile>>,
     /// The destination it announces to.
     #[schemars(with = "String", example = RouteFile::DESTINATION)]
     pub(crate) destination: Spanned<String>,

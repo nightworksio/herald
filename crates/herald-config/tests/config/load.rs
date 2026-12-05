@@ -2,7 +2,7 @@
 //! key and fix.
 
 use herald_config::{ConfiguredStore, load, schema};
-use herald_core::{Kind, Pinning, Prereleases};
+use herald_core::{Kind, Pattern, Pinning, Prereleases, VersionPattern, Versions};
 use herald_sources_forge::Forge;
 
 const EXAMPLE: &str = r#"#:schema https://raw.githubusercontent.com/nightworksio/herald/main/herald.schema.json
@@ -349,8 +349,10 @@ fn a_route_s_versions_pattern_is_read_and_refused_where_its_kinds_carry_none() {
         "kinds = [\"release\"]\nversions = \"v*.*.*\"",
     );
     let config = load("herald.toml", &text, &nothing, &crate::common::kinds()).unwrap();
-    let versions = config.routes[0].route.filter.versions.as_ref().unwrap();
-    assert_eq!(versions.as_str(), "v*.*.*");
+    assert_eq!(
+        config.routes[0].route.filter.versions,
+        Some(Versions::glob("v*.*.*"))
+    );
     let unannounced = text.replace("kinds = [\"release\"]", "kinds = [\"release\", \"run\"]");
     let refused = errors(&unannounced);
     assert!(
@@ -372,6 +374,73 @@ fn a_route_s_versions_pattern_is_read_and_refused_where_its_kinds_carry_none() {
         "{unplaced}"
     );
     assert!(!unplaced.contains("routes[0].versions"), "{unplaced}");
+}
+
+#[test]
+fn a_route_s_versions_take_a_glob_or_a_regex_less_what_not_names_and_are_checked_as_they_load() {
+    let versions = |written: &str| {
+        EXAMPLE.replace(
+            "kinds = [\"release\"]",
+            &format!("kinds = [\"release\"]\nversions = {written}"),
+        )
+    };
+    let taken = |written: &str| {
+        load(
+            "herald.toml",
+            &versions(written),
+            &nothing,
+            &crate::common::kinds(),
+        )
+        .unwrap()
+        .routes[0]
+            .route
+            .filter
+            .versions
+            .clone()
+            .unwrap()
+    };
+    let chosen = taken(r#"{ regex = '\d+\.\d+\.\d+', not = "*-*" }"#);
+    assert_eq!(
+        chosen.taken,
+        Some(VersionPattern::regex(r"\d+\.\d+\.\d+").unwrap())
+    );
+    assert_eq!(chosen.not, Some(VersionPattern::Glob(Pattern::new("*-*"))));
+    assert!(chosen.takes("2.8.4") && !chosen.takes("2.8.4-alpine") && !chosen.takes("v2.8.4"));
+    let left_out = taken(r#"{ not = { regex = "latest|.*-alpine" } }"#);
+    assert_eq!(left_out.taken, None);
+    assert!(left_out.takes("2.8") && !left_out.takes("latest"));
+    assert_eq!(taken(r#"{ glob = "v*" }"#), Versions::glob("v*"));
+    for (written, said) in [
+        (
+            r#"{ glob = "*", regex = ".*" }"#,
+            "routes[0].versions.regex: glob and regex both choose versions; give one of them",
+        ),
+        (
+            r#"{ regex = "(1" }"#,
+            "routes[0].versions.regex: \"(1\" takes no versions, as it is no regular expression herald reads: ",
+        ),
+        (
+            r#"{ not = { regex = "(1" } }"#,
+            "routes[0].versions.not.regex: \"(1\" takes no versions, as it is no regular expression herald reads: ",
+        ),
+        (
+            r#"{ glob = "*", not = { glob = "a", not = "b" } }"#,
+            "routes[0].versions.not.not: a not holds no not of its own; write what it never takes beside it",
+        ),
+        (
+            r#"{ glob = "*", not = {} }"#,
+            "routes[0].versions.not: not names no versions, so it would leave out none; give glob or regex, or remove it",
+        ),
+        (
+            "{}",
+            "routes[0].versions: versions names none, so it would take every version; give glob, regex or not, or remove versions",
+        ),
+    ] {
+        let refused = errors(&versions(written));
+        assert!(refused.contains(said), "{written}: {refused}");
+    }
+    let unknown = errors(&versions(r#"{ pattern = "*" }"#));
+    assert!(unknown.contains("routes[0]"), "{unknown}");
 }
 
 #[test]

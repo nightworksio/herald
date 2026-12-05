@@ -533,6 +533,22 @@ the owner takes private or internal repositories, as above. A route
 announcing each project as an actor of its own serves only the projects
 its `match` and its members' overrides take.
 
+A route's `versions` takes only the events whose version it matches
+whole: a glob such as `"*.*.*"`, in which `*` stands for any run of
+characters and `?` for any one, or a table of `glob` or `regex`, a regular
+expression, with `not`, written as `versions` is, for what is left out
+whatever the rest takes:
+
+```toml
+versions = { glob = "*.*.*", not = "*-*" }
+```
+
+That takes `2.8.4` and leaves out `2.8.4-alpine` and `latest`, as
+`versions = { regex = '\d+\.\d+\.\d+' }` does. A route with `versions` takes
+no event without a version and loads only where its kinds are versioned;
+a `not` holding a `not`, `glob` beside `regex`, or a regular expression
+herald cannot read or that compiles to more than 64 KiB does not load.
+
 ### Presets
 
 A `[presets.<name>]` table adopts a preset herald ships, or a local one beside `herald.toml`:

@@ -1,6 +1,6 @@
 # ADR-0003: Every source becomes one neutral event, parsed without I/O
 
-**Status:** Accepted; the `kind`, `version` and `prerelease` fields superseded by [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md), under which a kind is data and an event carries its kind's attributes; the registry and forge host in an identity extended by [ADR-0023](0023-urls-are-read-one-way-in-the-core-text-is-escaped-one-way-and-a-registry-names-its-events-by-its-kind.md); a forge source that names an owner extended by [ADR-0029](0029-an-owner-source-polls-each-repository-it-takes-on-its-own.md); a forge source's tags and its pre-release rule extended by [ADR-0031](0031-a-source-announces-releases-tags-or-both-and-tells-a-pre-release-by-its-own-rule.md); decision 4 extended by [ADR-0127](0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md), under which a signal a source takes later is first polled as a new source is; `page` extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll reads a listing back until it reaches what the poll before read
+**Status:** Accepted; the `kind`, `version` and `prerelease` fields superseded by [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md), under which a kind is data and an event carries its kind's attributes; the registry and forge host in an identity extended by [ADR-0023](0023-urls-are-read-one-way-in-the-core-text-is-escaped-one-way-and-a-registry-names-its-events-by-its-kind.md); a forge source that names an owner extended by [ADR-0029](0029-an-owner-source-polls-each-repository-it-takes-on-its-own.md); a forge source's tags and its pre-release rule extended by [ADR-0031](0031-a-source-announces-releases-tags-or-both-and-tells-a-pre-release-by-its-own-rule.md); decision 4 extended by [ADR-0127](0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md), under which a signal a source takes later is first polled as a new source is; `page` extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll reads a listing back until it reaches what the poll before read; a route's `versions` taking a regular expression and `not` amended in place on 2026-12-05
 **Date:** 2026-10-31
 
 ## Context
@@ -47,10 +47,16 @@ GitHub release should render a Forgejo release unchanged.
    - **`herald-sources-registry`** parses Packagist's `p2` metadata, crates.io's
      versions API, the npm registry's packument, and Docker Hub's tags API.
      A poll reads a package's 30 newest versions. A yanked crate and an
-     unpublished npm version are not versions. A route's `versions` pattern,
-     such as `"*.*.*"`, takes only the versions that match it, so a Docker Hub
-     tag that moves, such as `latest`, stays quiet; doctor notes a route that
-     takes Docker Hub tags without one.
+     unpublished npm version are not versions. A route's `versions` takes only
+     the versions it matches whole, so a Docker Hub tag that moves, such as
+     `latest`, stays quiet; doctor notes a route that takes Docker Hub tags
+     without one. It is a glob, such as `"*.*.*"`, or a table of `glob` or
+     `regex`, a regular expression, beside `not`, written as `versions` is
+     and holding no `not` of its own, which leaves out what it matches
+     whatever the rest takes, so `{ glob = "*.*.*", not = "*-*" }` leaves out
+     variant tags such as `2.8.4-alpine`. Each regular expression compiles,
+     within 64 KiB, as the config loads, and a route whose `versions` names
+     nothing, gives `glob` beside `regex`, or nests a `not` does not load.
    - **`herald-sources-feed`** parses RSS 2.0, RSS 1.0 and Atom 1.0. An
      entry's HTML is converted to Markdown: paragraphs, headings, emphasis,
      code, lists, quotes and links to the web or mail are kept, scripts,
