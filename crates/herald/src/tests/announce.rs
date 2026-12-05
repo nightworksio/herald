@@ -55,7 +55,7 @@ fn a_refusal_stops_the_run_and_says_what_remains() {
     assert_eq!(stopped.code, STOPPED);
     assert_eq!(
         stopped.out,
-        "releases: stopped: Discord refused it with 403: 50013 Missing Permissions; check what herald's credential is allowed to do there. Landed: nothing. The next run sends what remains: post.\n"
+        "releases: stopped: Discord refused it with 403: 50013 Missing Permissions: herald cannot post each announcement without Send Messages in the channel; herald doctor --online names each permission the route lacks; check what herald's credential is allowed to do there. Landed: nothing. The next run sends what remains: post.\n"
     );
 }
 

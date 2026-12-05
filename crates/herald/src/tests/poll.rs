@@ -69,7 +69,7 @@ fn a_poll_that_stops_says_what_the_next_poll_does() {
     assert!(
         refused
             .out
-            .starts_with("cli: 2 found, 1 new; a route stopped, so the next poll offers them again\ncli v2: releases: stopped: Discord refused it with 403: 50013 Missing Permissions; check what herald's credential is allowed to do there"),
+            .starts_with("cli: 2 found, 1 new; a route stopped, so the next poll offers them again\ncli v2: releases: stopped: Discord refused it with 403: 50013 Missing Permissions: herald cannot post each announcement without Send Messages in the channel; herald doctor --online names each permission the route lacks; check what herald's credential is allowed to do there"),
         "{}",
         refused.out
     );
