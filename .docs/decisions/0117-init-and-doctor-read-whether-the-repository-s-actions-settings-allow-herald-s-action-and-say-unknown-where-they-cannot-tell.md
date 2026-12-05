@@ -36,7 +36,10 @@ having said why.
    `nightworksio/herald` at any ref. The API is GitHub's own for
    `github.com`, `https://api.<host>` for a GHE.com tenant, and for a
    GitHub Enterprise Server the `api` of a GitHub source whose host is the
-   origin's; `init` reads at the API it asks for.
+   origin's. `init` reads at the API it asks for where that is GitHub's
+   own or a GHE.com tenant's, or where the operator gave it, by `--api` or
+   by answering the question; an API `--yes` took from the origin's host
+   alone is not sent the token, and the settings are said to be unknown.
 2. **A mistake only where the settings plainly refuse.** These are
    mistakes: Actions turned off for the repository; `local_only` on
    GitHub's own API for an action of another owner; a `selected` list
@@ -77,7 +80,7 @@ having said why.
 |--------|------------|
 | A first release's workflow failing at its start on a refused action | `init` says the refusal before it writes, and `doctor --online` says it after |
 | herald misjudging a setting it cannot read | It says unknown and why, never allowed or refused |
-| The token's reach | Every request is a `GET` with the token in `GITHUB_TOKEN`; nothing is written |
+| The token's reach | Every request is a `GET` with the token in `GITHUB_TOKEN`, sent only to GitHub's own API, a GHE.com tenant's, or an API the operator or the config named; nothing is written |
 
 ## Related
 
