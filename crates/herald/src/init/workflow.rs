@@ -245,9 +245,7 @@ impl Workflow<'_> {
             "      - uses: {}\n        with:\n          persist-credentials: false",
             self.ci.action(checkout())
         );
-        let herald = herald_core::repository!()
-            .strip_prefix("https://github.com/")
-            .unwrap_or_default();
+        let herald = crate::actions_policy::herald_action();
         let _ = write!(
             text,
             "      - uses: {}",

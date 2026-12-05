@@ -1,7 +1,8 @@
+use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_core::status;
-use herald_ports::{Http, Method, Response, Secret, StoreError};
+use herald_ports::{Boxed, Http, Method, Response, Secret, StoreError};
 use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
 use herald_wire::github::{self, GITHUB};
 use jiff::Timestamp;
@@ -14,26 +15,55 @@ use crate::name;
 /// The most variables GitHub lists in one page.
 const PAGE: usize = 30;
 
-/// Where the records are kept: a repository's Actions variables, reached
-/// with a token that may write them.
+/// Where the records are kept: a repository's Actions variables.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepoVariables {
     api: String,
     repository: String,
-    token: Secret,
     lease: LockLease,
     patience: LockPatience,
 }
 
+/// What mints a token that may write the variables, good for minutes yet,
+/// each time it is asked (ADR-0118).
+pub type Mint<'a> = Arc<dyn Fn() -> Boxed<'a, Result<Secret, String>> + Send + Sync + 'a>;
+
+/// What the store writes the variables with.
+#[derive(Clone)]
+pub enum Writer<'a> {
+    /// A token the config names.
+    Token(Secret),
+    /// A token of a GitHub App, minted as the store writes (ADR-0118).
+    Minted(Mint<'a>),
+}
+
+impl fmt::Debug for Writer<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Token(token) => f.debug_tuple("Token").field(token).finish(),
+            Self::Minted(_) => f.write_str("Minted"),
+        }
+    }
+}
+
+impl Writer<'_> {
+    /// The token a request carries now.
+    async fn token(&self) -> Result<Secret, StoreError> {
+        match self {
+            Self::Token(token) => Ok(token.clone()),
+            Self::Minted(mint) => (**mint)().await.map_err(StoreError::unavailable),
+        }
+    }
+}
+
 impl RepoVariables {
     /// The variables of `repository` (`owner/name`), reached at `api` or
-    /// GitHub's own API with `token`.
+    /// GitHub's own API.
     #[must_use]
-    pub fn new(repository: &str, token: Secret, api: Option<&str>) -> Self {
+    pub fn new(repository: &str, api: Option<&str>) -> Self {
         Self {
             api: github::api(api),
             repository: repository.to_owned(),
-            token,
             lease: LockLease::DEFAULT,
             patience: LockPatience::DEFAULT,
         }
@@ -56,14 +86,21 @@ impl RepoVariables {
         &self.api
     }
 
-    /// The store kept in the variables, reached through `http`, taking its
-    /// lock as `holder`, a value no other run takes it as.
+    /// The store kept in the variables, reached through `http` with what
+    /// `writer` gives, taking its lock as `holder`, a value no other run
+    /// takes it as.
     #[must_use]
-    pub fn store<H: Http>(self, http: H, holder: impl Into<String>) -> RepoVariablesStore<H> {
+    pub fn store<'a, H: Http>(
+        self,
+        http: H,
+        holder: impl Into<String>,
+        writer: Writer<'a>,
+    ) -> RepoVariablesStore<'a, H> {
         RecordStore::new(VariableRecords {
             variables: self,
             http,
             holder: holder.into(),
+            writer,
             sighted: Arc::default(),
         })
     }
@@ -72,10 +109,11 @@ impl RepoVariables {
 /// [`RepoVariables`] reached through `Http`: where a [`RepoVariablesStore`]
 /// keeps its records.
 #[derive(Debug, Clone)]
-pub struct VariableRecords<H> {
+pub struct VariableRecords<'a, H> {
     variables: RepoVariables,
     http: H,
     holder: String,
+    writer: Writer<'a>,
     sighted: Arc<Mutex<Option<(Variable, usize)>>>,
 }
 
@@ -90,7 +128,7 @@ enum Lock {
 }
 
 /// The store [`RepoVariables`] keep.
-pub type RepoVariablesStore<H> = RecordStore<VariableRecords<H>>;
+pub type RepoVariablesStore<'a, H> = RecordStore<VariableRecords<'a, H>>;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 struct Variable {
@@ -109,7 +147,7 @@ struct Listed {
 fn answered(response: &Response) -> StoreError {
     if response.status == status::FORBIDDEN {
         return StoreError::unavailable(
-            "GitHub answered 403: the token cannot write the repository's variables; give the store a token with the Variables permission",
+            "GitHub answered 403: the token cannot write the repository's variables; give the store a token with the Variables permission, or its App Variables: write on the repository",
         );
     }
     StoreError::answered(GITHUB, response.status)
@@ -123,7 +161,7 @@ fn done(response: &Response) -> Result<Wrote, StoreError> {
     }
 }
 
-impl<H: Http> VariableRecords<H> {
+impl<H: Http> VariableRecords<'_, H> {
     async fn send(
         &self,
         method: Method,
@@ -137,7 +175,7 @@ impl<H: Http> VariableRecords<H> {
                 "{}/repos/{}/actions/variables{path}",
                 variables.api, variables.repository
             ),
-            variables.token.clone(),
+            self.writer.token().await?,
         );
         if let Some(body) = body {
             request = request.body(body.to_string());
@@ -296,7 +334,7 @@ struct Change<'a> {
     replacing: Option<&'a str>,
 }
 
-impl<H: Http> RecordBackend for VariableRecords<H> {
+impl<H: Http> RecordBackend for VariableRecords<'_, H> {
     fn one_at_a_time(&self) -> bool {
         true
     }

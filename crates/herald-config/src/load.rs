@@ -54,6 +54,7 @@ pub(crate) struct Loader<'t> {
     specs: KindSpecs,
     errors: Vec<ConfigError>,
     regions: Vec<presets::Region>,
+    store_at: Range<usize>,
 }
 
 impl<'t> Loader<'t> {
@@ -67,6 +68,7 @@ impl<'t> Loader<'t> {
             specs: KindSpecs::default(),
             errors: Vec::new(),
             regions: Vec::new(),
+            store_at: 0..0,
         }
     }
 }

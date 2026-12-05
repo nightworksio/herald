@@ -1,15 +1,22 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{GITHUB_TOKEN, Local, Opened, Opening, StoreConfig, StoreKind};
-use herald_ports::RecordOptions;
+use herald_kinds::{GITHUB_TOKEN, Local, Opened, Opening, StoreApp, StoreConfig, StoreKind};
+use herald_ports::{Boxed, RecordOptions, Secret};
+use herald_wire::github;
 
-use crate::{LockLease, RepoVariables, StoreOptions};
+use crate::{LockLease, RepoVariables, StoreOptions, Writer};
 
 /// What repository variables hold at most (ADR-0005).
-const CROWDED: &str = "Each record is a repository variable: a repository holds at most 500, and a run is handed at most 256 KB of them, so many records can crowd out the repository's own variables. Its token needs the repository's Variables permission, which no workflow's GITHUB_TOKEN can be given.";
+const CROWDED: &str = "Each record is a repository variable: a repository holds at most 500, and a run is handed at most 256 KB of them, so many records can crowd out the repository's own variables.";
 /// Why the job's own token keeps no records here (ADR-0002).
-const UNWRITABLE: &str = "a workflow's GITHUB_TOKEN cannot write the repository's variables; give a token with the repository's Variables permission";
+const UNWRITABLE: &str = "a workflow's GITHUB_TOKEN cannot write the repository's variables; give a token with the repository's Variables permission, or app, a GitHub App herald mints one for";
+/// Why a store naming no credential, or both, is refused (ADR-0118).
+const ONE_WRITER: &str =
+    "the store writes with token or with app's minted tokens; give one of them";
+/// Why a token is minted for the store.
+const NEEDS_TOKEN: &str =
+    "the repo-variables store needs a token with the repository's Variables permission";
 
 /// The repository's variables, as a kind of store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,15 +46,49 @@ impl StoreConfig for StoreOptions {
     }
 
     fn named(&self) -> Vec<&str> {
-        vec![self.token.secret.as_str()]
+        self.token
+            .iter()
+            .map(|token| token.secret.as_str())
+            .collect()
     }
 
     fn note(&self) -> Option<&'static str> {
         Some(CROWDED)
     }
 
+    fn writes_with(&self) -> Option<String> {
+        Some(match (&self.token, &self.app) {
+            (Some(token), _) => format!(
+                "The repo-variables store writes with the token in {}, which needs the repository's Variables permission.",
+                token.secret
+            ),
+            (None, Some(app)) => format!(
+                "The repo-variables store writes with installation tokens herald mints as the GitHub App {app}, each holding Variables: write on the repository alone."
+            ),
+            (None, None) => ONE_WRITER.to_owned(),
+        })
+    }
+
+    fn app(&self) -> Option<StoreApp<'_>> {
+        self.app.as_deref().map(|app| StoreApp {
+            app,
+            api: github::api(self.api.as_deref()),
+        })
+    }
+
+    fn checked(&self) -> Result<(), (&'static str, String)> {
+        match (&self.token, &self.app) {
+            (Some(_), None) | (None, Some(_)) => Ok(()),
+            (Some(_), Some(_)) => Err(("app", ONE_WRITER.to_owned())),
+            (None, None) => Err(("token", ONE_WRITER.to_owned())),
+        }
+    }
+
     fn withheld(&self) -> Option<(&'static str, &'static str)> {
-        (self.token.secret == GITHUB_TOKEN).then_some(("token", UNWRITABLE))
+        self.token
+            .as_ref()
+            .filter(|token| token.secret == GITHUB_TOKEN)
+            .map(|_| ("token", UNWRITABLE))
     }
 
     fn loosened(&self) -> Vec<(&'static str, &'static str)> {
@@ -69,17 +110,26 @@ impl StoreConfig for StoreOptions {
     ) -> Local<'s, Result<Opened<'o>, String>> {
         Box::pin(async move {
             let repository = opening.repository(self.repository.as_deref())?;
-            let token = opening
-                .secret(
-                    self.token.secret.as_str(),
-                    "the repo-variables store needs a token with the repository's Variables permission",
-                )
-                .await?;
-            let variables = RepoVariables::new(repository, token, self.api.as_deref())
+            let writer = match (&self.app, &self.token) {
+                (Some(app), None) => {
+                    let minting = Arc::clone(&opening);
+                    let (app, repository) = (app.clone(), repository.to_owned());
+                    Writer::Minted(Arc::new(move || -> Boxed<'o, Result<Secret, String>> {
+                        let minting = Arc::clone(&minting);
+                        let (app, repository) = (app.clone(), repository.clone());
+                        Box::pin(async move { minting.variables_token(&app, &repository).await })
+                    }))
+                }
+                _ => {
+                    let token = self.token.as_ref().ok_or(ONE_WRITER)?;
+                    Writer::Token(opening.secret(token.secret.as_str(), NEEDS_TOKEN).await?)
+                }
+            };
+            let variables = RepoVariables::new(repository, self.api.as_deref())
                 .locked(self.lock_lease, self.lock_patience);
             let http = opening.connect(variables.api())?;
             Ok(Opened::Kept(Box::new(
-                variables.store(http, opening.nonce()).with(options),
+                variables.store(http, opening.nonce(), writer).with(options),
             )))
         })
     }
@@ -101,7 +151,8 @@ mod tests {
     #[test]
     fn its_options_are_a_repo_variables_store() {
         let options = StoreOptions {
-            token: secret("T"),
+            token: Some(secret("T")),
+            app: None,
             repository: None,
             api: None,
             key: secret("K"),
@@ -118,17 +169,66 @@ mod tests {
         assert!(!options.reads_posts());
         assert_eq!(options.most_record(), Some(MOST_RECORD));
         assert_eq!(options.withheld(), None);
+        assert_eq!(options.app(), None);
+        assert_eq!(options.checked(), Ok(()));
+        assert_eq!(
+            options.writes_with().as_deref(),
+            Some(
+                "The repo-variables store writes with the token in T, which needs the repository's Variables permission."
+            )
+        );
         let job = StoreOptions {
-            token: secret("GITHUB_TOKEN"),
+            token: Some(secret("GITHUB_TOKEN")),
             ..options
         };
         assert_eq!(job.withheld(), Some(("token", UNWRITABLE)));
     }
 
     #[test]
+    fn an_app_writes_in_place_of_a_token_and_one_of_them_is_given() {
+        let options = StoreOptions {
+            token: None,
+            app: Some("variables".to_owned()),
+            repository: None,
+            api: Some("https://ghe.example/api/v3/".to_owned()),
+            key: secret("K"),
+            lock_lease: LockLease::DEFAULT,
+            lock_patience: LockPatience::DEFAULT,
+        };
+        assert_eq!(options.checked(), Ok(()));
+        assert_eq!(options.named(), Vec::<&str>::new());
+        assert_eq!(options.withheld(), None);
+        assert_eq!(
+            options.app(),
+            Some(StoreApp {
+                app: "variables",
+                api: "https://ghe.example/api/v3".to_owned(),
+            })
+        );
+        assert_eq!(
+            options.writes_with().as_deref(),
+            Some(
+                "The repo-variables store writes with installation tokens herald mints as the GitHub App variables, each holding Variables: write on the repository alone."
+            )
+        );
+        let both = StoreOptions {
+            token: Some(secret("T")),
+            ..options.clone()
+        };
+        assert_eq!(both.checked(), Err(("app", ONE_WRITER.to_owned())));
+        let neither = StoreOptions {
+            app: None,
+            ..options
+        };
+        assert_eq!(neither.checked(), Err(("token", ONE_WRITER.to_owned())));
+        assert_eq!(neither.writes_with().as_deref(), Some(ONE_WRITER));
+    }
+
+    #[test]
     fn its_lock_names_each_setting_above_its_default() {
         let options = StoreOptions {
-            token: secret("T"),
+            token: Some(secret("T")),
+            app: None,
             repository: None,
             api: None,
             key: secret("K"),

@@ -214,9 +214,16 @@ impl Config {
         )
     }
 
-    /// `secrets` with the store's and each model's.
+    /// `secrets` with the store's, its App's key where it writes as one,
+    /// and each model's.
     fn secrets_beside<'a>(&'a self, mut secrets: BTreeSet<&'a str>) -> BTreeSet<&'a str> {
         secrets.extend(self.store.secrets());
+        secrets.extend(
+            self.store
+                .app()
+                .and_then(|written| self.github_apps.get(written.app))
+                .map(|app| app.private_key.secret.as_str()),
+        );
         secrets.extend(
             self.models
                 .values()

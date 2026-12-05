@@ -390,3 +390,47 @@ fn an_import_s_token_holds_secrets_write_and_hooks_read_on_the_one_repository_an
     assert_eq!(pollster::block_on(dropped(&scripted, API, &token)), Ok(()));
     assert_eq!(scripted.requests()[0].method, Method::Delete);
 }
+
+#[test]
+fn the_variables_store_s_token_holds_variables_write_on_the_one_repository_alone() {
+    let narrowed = keeping_variables("r");
+    assert_eq!(
+        serde_json::from_str::<Value>(narrowed.body()).unwrap(),
+        json!({ "permissions": { "variables": "write" }, "repositories": ["r"] })
+    );
+    assert_eq!(VARIABLES_PERMISSIONS.titled, "Variables: write");
+    let held = |permissions: &Value, repositories: &Value| {
+        let scripted = ScriptedHttp::new(vec![answer(
+            201,
+            &narrowed_token(permissions, repositories),
+        )]);
+        pollster::block_on(minted_narrowed(
+            &scripted,
+            (API, Installation::Repository("o/r"), Some(9)),
+            ("herald", &jwt_of()),
+            &narrowed,
+        ))
+    };
+    let one = json!([{ "name": "r" }]);
+    assert!(matches!(
+        held(&json!({ "variables": "write", "metadata": "read" }), &one),
+        Ok(Ok(_))
+    ));
+    for (permissions, repositories) in [
+        (json!({ "variables": "read" }), one.clone()),
+        (
+            json!({ "variables": "write", "secrets": "write" }),
+            one.clone(),
+        ),
+        (
+            json!({ "variables": "write" }),
+            json!([{ "name": "r" }, { "name": "s" }]),
+        ),
+    ] {
+        let refused = held(&permissions, &repositories);
+        assert!(
+            matches!(refused, Ok(Err(ref wide)) if wide.to_string().contains("holds other than variables: write")),
+            "{permissions} {repositories}: {refused:?}"
+        );
+    }
+}

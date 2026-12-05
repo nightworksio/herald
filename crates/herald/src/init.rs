@@ -18,11 +18,16 @@ use tokio::io::AsyncBufRead;
 use self::remote::Remote;
 pub(crate) use self::tested::Trying;
 use self::trigger::Trigger;
-use self::workflow::{Ci, GITLAB_CI, RELEASED, Released, UNIMAGED, Workflow, labelled, pinnable};
+use self::workflow::{
+    Ci, GITLAB_CI, RELEASED, Released, UNIMAGED, Workflow, checkout, labelled, pinnable,
+};
 use self::written::{First, Kept, STORE_KEY, STORE_TOKEN};
+use crate::actions_policy::{Run, herald_action, judged};
 use crate::asking::{Asking, NONE, Question};
 use crate::cli::CONFIG;
 use crate::{DONE, STOPPED};
+use herald_compose::GITHUB_TOKEN;
+use herald_ports::Secret;
 
 mod made;
 pub(crate) mod remote;
@@ -191,9 +196,10 @@ pub(crate) async fn initialising(
         trigger::said(added.as_ref(), &mut asking);
         return Ok(DONE);
     }
+    let allowed = allowed((forge, api.as_deref(), &repository), &ran, trying).await;
     let written = finish(
         &files,
-        (&first, variant, &ran),
+        (&first, variant, &ran, &allowed),
         (trigger, added.as_ref()),
         random,
         &mut asking,
@@ -756,19 +762,61 @@ fn shown(files: &[(String, String)]) -> String {
     }
 }
 
-/// `files`, the config first, shown, then each written to its path once
-/// confirmed, with each secret `first` names said: its name, where the
-/// forge keeps it and how it is made; then how herald runs, as `ran` and
-/// `trigger` say, and what the operator adds to the release's workflow.
+/// What the Actions settings of `repository` on `forge`, at `api` or the
+/// forge's own, say of the actions the GitHub workflow `ran` names, read
+/// with the token in `trying`'s `GITHUB_TOKEN`: a line each (ADR-0117).
+async fn allowed(
+    (forge, api, repository): (Forge, Option<&str>, &str),
+    ran: &Ran,
+    trying: &Trying<'_>,
+) -> Vec<String> {
+    let Ran::Workflow {
+        ci: Ci::Actions,
+        commit,
+        ..
+    } = ran
+    else {
+        return Vec::new();
+    };
+    let token = crate::var(trying.vars, GITHUB_TOKEN).map(|token| Secret::new(GITHUB_TOKEN, token));
+    let (action, pin) = checkout().split_once('@').unwrap_or_default();
+    let runs = [
+        Run {
+            action: herald_action(),
+            reference: Some(commit.as_str()),
+        },
+        Run {
+            action,
+            reference: pin.split_whitespace().next(),
+        },
+    ];
+    let api = api.map_or_else(|| forge.api_at(forge.public_host()), ToOwned::to_owned);
+    let findings = judged(trying.connect, (&api, repository), token, &runs).await;
+    findings
+        .notes
+        .into_iter()
+        .chain(findings.mistakes)
+        .collect()
+}
+
+/// `files`, the config first, shown, then what the repository's Actions
+/// settings say of the workflow's actions, `allowed`; then each file
+/// written to its path once confirmed, with each secret `first` names
+/// said: its name, where the forge keeps it and how it is made; then how
+/// herald runs, as `ran` and `trigger` say, and what the operator adds to
+/// the release's workflow.
 async fn finish(
     files: &[(String, String)],
-    (first, variant, ran): (&First<'_>, &Variant, &Ran),
+    (first, variant, ran, allowed): (&First<'_>, &Variant, &Ran, &[String]),
     (trigger, added): (Option<Trigger>, Option<&(String, String)>),
     random: impl FnOnce() -> Option<String>,
     asking: &mut Asking<'_>,
 ) -> Result<u8, String> {
     asking.say("");
     let _ = write!(asking.out, "{}", shown(files));
+    for line in allowed {
+        asking.say(line);
+    }
     let paths = files
         .iter()
         .map(|(path, _)| path.as_str())

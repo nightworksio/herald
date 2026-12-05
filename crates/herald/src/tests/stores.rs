@@ -476,3 +476,84 @@ fn each_nonce_the_native_binary_gives_is_new() {
     let native = stores::Native::new(&vars, &connector);
     assert_ne!(native.nonce(), native.nonce());
 }
+
+/// The config keeping its records in the repository's variables, written
+/// as the GitHub App `variables`, whose installation on cli/cli mints a
+/// token holding `permissions`.
+fn written_as_an_app(permissions: &str) -> (Setup, World) {
+    let config = CONFIG.replace(
+        "kind = \"git-branch\"",
+        "kind = \"repo-variables\"\napp = \"variables\"",
+    ) + "[github_apps.variables]\nclient_id = \"Iv23liABCDEF\"\nprivate_key = { secret = \"HERALD_VARIABLES_KEY\" }\n";
+    let mut setup = setup(&config);
+    setup.vars.insert(
+        "HERALD_VARIABLES_KEY".to_owned(),
+        super::activitypub::pkcs8(),
+    );
+    let world = World::default();
+    {
+        let mut state = world.state.lock().unwrap();
+        state.forge.insert(
+            "/repos/cli/cli/installation".to_owned(),
+            (200, r#"{"id":42}"#.to_owned()),
+        );
+        state.forge.insert(
+            "/app/installations/42/access_tokens".to_owned(),
+            (
+                201,
+                format!(
+                    r#"{{"token":"ghs_variables","expires_at":"2099-01-01T00:00:00Z","permissions":{permissions},"repositories":[{{"name":"cli"}}]}}"#
+                ),
+            ),
+        );
+    }
+    (setup, world)
+}
+
+#[test]
+fn a_release_is_announced_once_through_variables_written_with_a_token_minted_for_them_alone() {
+    let (setup, world) = written_as_an_app(r#"{"variables":"write","metadata":"read"}"#);
+    discord(
+        &world,
+        &[(
+            "/channels/1566200000000000100/messages",
+            200,
+            r#"{"id":"1"}"#,
+        )],
+    );
+    let first = herald(&setup, &world, &ANNOUNCE);
+    assert_eq!(
+        (first.code, first.out.as_str(), first.err.as_str()),
+        (DONE, "releases: announced (post)\n", "")
+    );
+    let state = world.state.lock().unwrap();
+    let minted = state
+        .seen
+        .iter()
+        .filter(|line| *line == "POST https://api.github.com/app/installations/42/access_tokens")
+        .count();
+    assert_eq!(minted, 1, "{:?}", state.seen);
+    assert!(!state.variables.is_empty());
+}
+
+#[test]
+fn a_token_minted_holding_more_than_variables_write_is_revoked_and_never_written_with() {
+    let (setup, world) = written_as_an_app(r#"{"variables":"write","secrets":"write"}"#);
+    let run = herald(&setup, &world, &ANNOUNCE);
+    let said = format!("{}{}", run.out, run.err);
+    assert_ne!(run.code, DONE, "{said}");
+    assert!(
+        said.contains("holds other than variables: write on the one repository"),
+        "{said}"
+    );
+    let state = world.state.lock().unwrap();
+    assert!(state.variables.is_empty());
+    assert!(
+        state
+            .seen
+            .iter()
+            .any(|line| line == "DELETE https://api.github.com/installation/token"),
+        "{:?}",
+        state.seen
+    );
+}

@@ -130,6 +130,32 @@ GitLab's documentation says a tag that a CI job's release creates starts
 a tag pipeline
 ([Skip multiple pipelines when creating a release](https://docs.gitlab.com/user/project/releases/release_cicd_examples/#skip-multiple-pipelines-when-creating-a-release)).
 
+## The repository's Actions settings
+
+Before it asks to write a GitHub workflow, `herald init` reads whether the
+repository's Actions settings let the workflow run `nightworksio/herald`
+at its pinned commit and the checkout at its pin, with the token in
+`GITHUB_TOKEN` (a classic token reads them with the `repo` scope).
+`herald doctor --online`, run beside a config whose repository's `origin`
+is on GitHub, a GHE.com tenant or a GitHub Enterprise Server a GitHub
+source reads, reads the same for `nightworksio/herald` at any ref. Each
+says (ADR-0117):
+
+- that the settings allow it;
+- a mistake where they plainly refuse it: Actions turned off, only the
+  owner's own actions allowed on GitHub.com, or a list of allowed actions
+  that names it in no pattern or blocks it with a `!` pattern; allowing
+  the pattern `nightworksio/herald@*` mends it;
+- unknown, and why, where herald cannot tell: a pattern naming it at some
+  refs or in some letter cases alone, verified creators allowed, only the
+  enterprise's own actions allowed on GitHub Enterprise Server or GHE.com,
+  or settings the token may not read. Where the repository's cannot be
+  read, its organization's are said beside, as the organization's;
+- that every action must be pinned by its full commit id, where the
+  settings say so.
+
+Neither reads anything in a GitHub Actions run, nor `herald init --print`.
+
 ## The test message
 
 Once the config is written, `herald init` shows the test message as
@@ -538,3 +564,27 @@ once, with no history, such as with `git switch --orphan herald-state`, an
 empty commit and a push. On GitLab Self-Managed and GitLab Dedicated, a
 run in the project's CI/CD reaches its own instance; elsewhere the store's
 `api` names it (ADR-0103).
+
+### `repo-variables`
+
+The store writes the repository's Actions variables with `token`, a
+secret holding a token with the repository's Variables permission, which
+no workflow's `GITHUB_TOKEN` can be given, or with `app`, a
+`[github_apps.<name>]` table. With `app`, herald mints the App's
+installation token itself, holding `variables: write` on the store's
+repository alone, keeps it in memory and mints the next one five minutes
+before it expires; a token GitHub answers holding more is revoked unused.
+The App is installed on the repository with the Variables repository
+permission set to Read and write, and mints at the store's `api`.
+`herald doctor` says which of the two the store writes with (ADR-0118).
+
+```toml
+[store]
+kind = "repo-variables"
+app = "variables"
+key = { secret = "HERALD_STORE_KEY" }
+
+[github_apps.variables]
+client_id = "Iv23liABCDEF"
+private_key = { secret = "HERALD_VARIABLES_KEY" }
+```
