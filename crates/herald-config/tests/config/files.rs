@@ -211,6 +211,23 @@ fn a_file_in_a_directory_files_allowed_names_is_read() {
 }
 
 #[test]
+fn a_config_names_files_where_it_reads_one_or_lists_a_directory_for_them() {
+    let (unnamed, _) = loading(CONFIG, "");
+    assert!(!unnamed.unwrap().names_files);
+    let (read, _) = loading(
+        &naming("templates.release.file", "body.md"),
+        "{{ event.body }}",
+    );
+    assert!(read.unwrap().names_files);
+    let (listed, asked) = hosted(
+        &format!("{CONFIG}\n[files]\nallowed = [\"/etc/herald\"]\n"),
+        "",
+    );
+    assert!(asked.is_empty(), "{asked:?}");
+    assert!(listed.unwrap().names_files);
+}
+
+#[test]
 fn files_allowed_never_reaches_past_what_the_host_lists_and_never_says_what_it_refuses() {
     for widened in [
         "/",

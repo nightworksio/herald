@@ -90,8 +90,8 @@ impl JsonSchema for RouteSchema {
 }
 
 /// A table adopting a preset: one of the shipped presets with its
-/// parameters, or a local preset's file, either with any key its tables
-/// write.
+/// parameters, or a local preset's file, either with any key a table it
+/// writes takes.
 struct PresetSchema;
 
 impl JsonSchema for PresetSchema {
@@ -144,7 +144,7 @@ impl JsonSchema for PresetSchema {
             "required": ["use"],
         }));
         schemars::json_schema!({
-            "description": "A table adopting a preset by `use`, given its parameters and any key its tables write.",
+            "description": "A table adopting a preset by `use`, given its parameters and any key a table it writes takes.",
             "oneOf": variants,
         })
     }

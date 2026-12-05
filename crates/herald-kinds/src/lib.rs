@@ -43,7 +43,7 @@ pub use kind::{DestinationKind, Fault, Inherited, Placing};
 pub use merging::{
     Answered, Branched, Candidate, Done, EnterAsked, Entered, Gesture, Holds, Marked, Merge,
     MergeAsked, MergeReader, MergeWriter, Merging, Methods, Proved, Queued, RuleAsked, TakenBack,
-    UNCHATTED, UNRULED, Unmerged, WriteWith,
+    UNCHATTED, UNRULED, Unmerged, WRITERS_UNSAID, WriteWith, Writers, WritingApp,
 };
 pub use opening::{
     GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN, KvAt, Local, Opened, Opening, SqlAt, unopened,

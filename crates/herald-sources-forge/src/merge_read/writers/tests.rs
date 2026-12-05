@@ -1,0 +1,213 @@
+use herald_kinds::{MergeReader, WRITERS_UNSAID, Writers, WritingApp};
+use herald_ports::Response;
+use herald_testing::ScriptedHttp;
+use serde_json::json;
+
+use super::super::tests::{ok, reader, refused};
+use super::{Writes, written};
+use crate::Forge;
+
+fn raw(text: &str) -> Response {
+    Response {
+        status: 200,
+        headers: Vec::new(),
+        body: text.as_bytes().to_vec(),
+    }
+}
+
+const JOB_WRITES: &str =
+    "on: push\njobs:\n  bump:\n    permissions:\n      contents: write\n    runs-on: x\n";
+
+const READS_ALL: &str = "on: push\npermissions: read-all\njobs:\n  test:\n    runs-on: x\n";
+
+const UNSET: &str = "on: push\njobs:\n  test:\n    runs-on: x\n";
+
+fn listing() -> Response {
+    ok(&json!([
+        { "path": ".github/workflows/bump.yml", "type": "file", "size": 80 },
+        { "path": ".github/workflows/test.yml", "type": "file", "size": 60 },
+        { "path": ".github/workflows/unset.yaml", "type": "file", "size": 40 },
+        { "path": ".github/workflows/README.md", "type": "file", "size": 10 },
+        { "path": ".github/workflows/shared", "type": "dir", "size": 0 },
+    ]))
+}
+
+fn installations() -> Response {
+    ok(&json!({
+        "total_count": 2,
+        "installations": [
+            {
+                "id": 7,
+                "app_id": 70,
+                "app_slug": "bot",
+                "client_id": "Iv23bot",
+                "repository_selection": "all",
+                "permissions": { "contents": "write", "metadata": "read" },
+            },
+            {
+                "id": 8,
+                "app_id": 80,
+                "app_slug": "reader",
+                "repository_selection": "selected",
+                "permissions": { "contents": "read" },
+            },
+        ],
+    }))
+}
+
+fn defaults(access: &str) -> Response {
+    ok(
+        &json!({ "default_workflow_permissions": access, "can_approve_pull_request_reviews": false }),
+    )
+}
+
+fn read(forge: Forge, answers: Vec<Response>) -> (ScriptedHttp, Writers) {
+    let http = ScriptedHttp::new(answers);
+    let writers = pollster::block_on(reader(forge).writers(&http, "main"));
+    (http, writers)
+}
+
+#[test]
+fn each_workflow_whose_jobs_may_write_contents_and_each_app_installed_with_contents_write_is_named()
+{
+    let (http, writers) = read(
+        Forge::GitHub,
+        vec![
+            defaults("read"),
+            listing(),
+            raw(JOB_WRITES),
+            raw(READS_ALL),
+            raw(UNSET),
+            installations(),
+        ],
+    );
+    assert_eq!(
+        writers,
+        Writers {
+            workflows: vec![".github/workflows/bump.yml".to_owned()],
+            apps: vec![WritingApp {
+                name: "bot".to_owned(),
+                id: 70,
+                client_id: Some("Iv23bot".to_owned()),
+                installation: 7,
+                every: true,
+            }],
+            unread: Vec::new(),
+        }
+    );
+    let urls: Vec<String> = http
+        .requests()
+        .iter()
+        .map(|request| request.url.expose().to_owned())
+        .collect();
+    assert_eq!(
+        urls,
+        [
+            "https://api.github.com/repos/o/r/actions/permissions/workflow",
+            "https://api.github.com/repos/o/r/contents/.github/workflows?ref=main",
+            "https://api.github.com/repos/o/r/contents/.github/workflows/bump.yml?ref=main",
+            "https://api.github.com/repos/o/r/contents/.github/workflows/test.yml?ref=main",
+            "https://api.github.com/repos/o/r/contents/.github/workflows/unset.yaml?ref=main",
+            "https://api.github.com/orgs/o/installations?per_page=100",
+        ]
+    );
+    assert_eq!(
+        crate::declared::undeclared(Forge::GitHub, "https://api.github.com", &http.called()),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_workflow_setting_no_permissions_writes_where_the_repository_s_default_does() {
+    let (_, writers) = read(
+        Forge::GitHub,
+        vec![
+            defaults("write"),
+            listing(),
+            raw(JOB_WRITES),
+            raw(READS_ALL),
+            raw(UNSET),
+            installations(),
+        ],
+    );
+    assert_eq!(
+        writers.workflows,
+        [".github/workflows/bump.yml", ".github/workflows/unset.yaml"]
+    );
+    assert_eq!(writers.unread, Vec::<String>::new());
+}
+
+#[test]
+fn what_github_would_not_say_is_named_unread_with_why() {
+    let (_, writers) = read(
+        Forge::GitHub,
+        vec![
+            refused(403),
+            listing(),
+            raw(JOB_WRITES),
+            raw("on: [push\n"),
+            raw(UNSET),
+            refused(404),
+        ],
+    );
+    assert_eq!(writers.workflows, [".github/workflows/bump.yml"]);
+    assert_eq!(writers.apps, Vec::new());
+    assert_eq!(writers.unread.len(), 3, "{:?}", writers.unread);
+    assert!(
+        writers.unread[0].starts_with(
+            ".github/workflows/test.yml could not be read: it is a file which is not YAML"
+        ),
+        "{:?}",
+        writers.unread
+    );
+    assert!(
+        writers.unread[1].starts_with(
+            "whether .github/workflows/unset.yaml may write: it sets no permissions, so it takes the repository's default, and the repository's default workflow permissions could not be read: the forge refused"
+        ),
+        "{:?}",
+        writers.unread
+    );
+    assert_eq!(
+        writers.unread[2],
+        "the Apps installed on the repository's owner could not be read: GitHub lists an organization's Apps to its owners alone and a user's to that user alone, and named none here"
+    );
+}
+
+#[test]
+fn a_job_s_permissions_stand_in_place_of_the_workflow_s() {
+    for (text, writes) in [
+        (
+            "permissions: write-all\njobs:\n  a:\n    runs-on: x\n",
+            Writes::Yes,
+        ),
+        (
+            "permissions: write-all\njobs:\n  a:\n    permissions:\n      contents: read\n",
+            Writes::No,
+        ),
+        (
+            "permissions:\n  contents: write\njobs:\n  a:\n    permissions: {}\n  b:\n    runs-on: x\n",
+            Writes::Yes,
+        ),
+        (
+            "permissions:\n  pull-requests: write\njobs:\n  a:\n    runs-on: x\n",
+            Writes::No,
+        ),
+        (
+            "jobs:\n  a:\n    permissions:\n      contents: read\n  b:\n    runs-on: x\n",
+            Writes::ByDefault,
+        ),
+        ("on: push\n", Writes::No),
+        ("", Writes::No),
+    ] {
+        assert_eq!(written(text), Ok(writes), "{text}");
+    }
+}
+
+#[test]
+fn a_forge_whose_reader_names_no_other_writer_says_so_and_asks_nothing() {
+    for forge in [Forge::GitLab, Forge::Forgejo] {
+        let (http, writers) = read(forge, Vec::new());
+        assert_eq!(writers.unread, [WRITERS_UNSAID]);
+        assert_eq!(http.requests().len(), 0);
+    }
+}

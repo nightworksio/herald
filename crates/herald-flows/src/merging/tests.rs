@@ -273,6 +273,42 @@ pub(super) fn queue(runs: Runs) -> MergeQueue {
     }
 }
 
+#[test]
+fn herald_s_own_queue_vouches_by_the_forge_s_signature_where_updated_is_signed_and_provable() {
+    let apps = std::collections::BTreeMap::new();
+    let signed = MergeQueue {
+        write: Some(herald_core::merging::Write {
+            token: None,
+            app: Some("merge".to_owned()),
+            installation: std::num::NonZeroU64::new(9),
+        }),
+        ..queue(Runs::Herald)
+    };
+    assert_eq!(
+        crate::prepare::signing(&apps, &signed),
+        Some(crate::prepare::Signing {
+            app: None,
+            installation: Some(9),
+        })
+    );
+    for unsigned in [
+        queue(Runs::Forge),
+        MergeQueue {
+            updated: herald_core::merging::Updated::Never,
+            ..queue(Runs::Herald)
+        },
+        MergeQueue {
+            forge: Merging {
+                api: "https://ghe.example/api/v3".to_owned(),
+                ..queue(Runs::Herald).forge
+            },
+            ..queue(Runs::Herald)
+        },
+    ] {
+        assert_eq!(crate::prepare::signing(&apps, &unsigned), None);
+    }
+}
+
 pub(super) fn base() -> Branched {
     Branched {
         visibility: Visibility::Public,

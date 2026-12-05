@@ -2,10 +2,12 @@
 //! a `[presets.<name>]` table adopts by its name, and the parameters it
 //! takes.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
+use crate::kinds::Kinds;
 use crate::shipped::{alert_body, event_body, release_title, titled};
 
 /// A preset herald ships.
@@ -84,6 +86,26 @@ pub const SHIPPED: &[Preset] = &[
 #[must_use]
 pub fn shipped(name: &str) -> Option<&'static Preset> {
     SHIPPED.iter().find(|preset| preset.name == name)
+}
+
+/// The keys a table of the section `section` of `herald.toml` takes, as
+/// its schema names them; a route's are those it takes whatever its
+/// destination's kind.
+pub(crate) fn taken(section: &str) -> BTreeSet<String> {
+    let schema = match section {
+        "routes" => schemars::schema_for!(crate::file::RouteFile),
+        "templates" => schemars::schema_for!(crate::file::TemplateFile),
+        "views" => schemars::schema_for!(crate::views::ViewFile),
+        "reports" => schemars::schema_for!(crate::views::ReportFile),
+        "rules" => schemars::schema_for!(crate::views::RuleSchema),
+        "merge_queues" => schemars::schema_for!(crate::merging::MergeQueueFile),
+        _ => return BTreeSet::new(),
+    };
+    schema
+        .get("properties")
+        .and_then(serde_json::Value::as_object)
+        .map(|properties| properties.keys().cloned().collect())
+        .unwrap_or_default()
 }
 
 fn name(generator: &mut SchemaGenerator) -> Schema {
@@ -322,10 +344,12 @@ body = ""#,
 };
 
 /// The settings reference's section on the presets herald ships: each
-/// one's parameters and the tables it expands to.
-pub(crate) fn reference() -> String {
+/// one's parameters, the tables whose keys it takes besides, each
+/// destination kind's own route options where it writes a route, and the
+/// tables it expands to, `kinds` naming the destination kinds.
+pub(crate) fn reference(kinds: &Kinds) -> String {
     let mut out = String::from(
-        "\n## Shipped presets\n\nEach preset herald ships, the parameters a `[presets.<name>]` table gives it, and the tables it expands to, each named `<name>-` and then as written here.\n",
+        "\n## Shipped presets\n\nEach preset herald ships, the parameters a `[presets.<name>]` table gives it, the keys it takes besides, and the tables it expands to, each named `<name>-` and then as written here.\n",
     );
     for preset in SHIPPED {
         let _ = write!(
@@ -345,9 +369,42 @@ pub(crate) fn reference() -> String {
                 parameter.key, parameter.described
             );
         }
+        let sections: Vec<String> = toml::from_str::<toml::Table>(preset.tables)
+            .map(|tables| tables.keys().cloned().collect())
+            .unwrap_or_default();
+        let linked: Vec<String> = sections
+            .iter()
+            .map(|section| format!("[`{section}`](#{section})"))
+            .collect();
+        let _ = writeln!(
+            out,
+            "\nIt also takes each key a table it writes takes, of {}, written into each such table.",
+            linked.join(", ")
+        );
+        if sections.iter().any(|section| section == "routes") {
+            routed(kinds, &mut out);
+        }
         let _ = write!(out, "\n```toml\n{}```\n", preset.tables);
     }
     out
+}
+
+/// The route options of each of `kinds`' destination kinds, which a preset
+/// writing a route takes, as a table written to `out`.
+fn routed(kinds: &Kinds, out: &mut String) {
+    let options = kinds.preset_route_options();
+    if options.is_empty() {
+        return;
+    }
+    out.push_str(
+        "\nIts routes take their destination kind's own route options too:\n\n| Destination kind | Route options |\n|---|---|\n",
+    );
+    for kind in options {
+        let mut taken = kind.taken;
+        taken.sort_unstable();
+        let taken: Vec<String> = taken.iter().map(|key| format!("`{key}`")).collect();
+        let _ = writeln!(out, "| `{}` | {} |", kind.kind, taken.join(", "));
+    }
 }
 
 #[cfg(test)]

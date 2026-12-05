@@ -399,7 +399,8 @@ fn loaded(
     let (mut loader, found) = Loader::reading((file, text, kinds), &root, (reads, host));
     let mut adopting = Vec::new();
     let (sections, expanded) = loader.expanding((root, syntax), files, &mut adopting);
-    let read = &contained(files, file, loader.allowed(sections.files, files));
+    let reached = std::cell::Cell::new(false);
+    let read = &contained(files, file, loader.allowed(sections.files, files), &reached);
     loader.version(sections.version);
     loader.specs = loader.declared(sections.kinds);
     let (store, kept) = loader.store(sections.store).unzip();
@@ -444,10 +445,9 @@ fn loaded(
     let compiled = loader.compiled(&templates, &routes, render);
     let server = loader.server_section(sections.server, store.as_ref());
     let mut apps = loader.app_routes(listed, &routes, (&server, &federation, &peers));
-    let schedule = loader.schedule(sections.schedule);
     let http = loader.http_section(sections.http, &destinations, read);
     let (announce, run) = (loader.announce(sections.announce), loader.run(sections.run));
-    let doctor = loader.doctor(sections.doctor);
+    let (schedule, doctor) = (loader.schedule(sections.schedule), loader.doctor(sections.doctor));
     let status = loader.status(sections.status, (&apps, &sources), &server, store.as_ref());
     let (cli, log) = (loader.cli(sections.cli), loader.log(sections.log));
     loader.guarded((&sources, &source_spans), &destinations, &routes, doctor);
@@ -493,6 +493,7 @@ fn loaded(
         log,
         kinds: std::mem::take(&mut loader.specs),
         secret_keys: secrets.clone(),
+        names_files: reached.get(),
     };
     written::apart(config, loader, (&source_spans, &queues.spans))
 }

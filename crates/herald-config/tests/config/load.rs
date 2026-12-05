@@ -764,7 +764,7 @@ fn the_committed_schema_is_the_one_the_types_generate() {
 #[test]
 fn the_committed_settings_reference_is_the_one_the_schema_generates() {
     assert_eq!(
-        herald_config::reference(&schema(&crate::common::kinds())),
+        herald_config::reference(&schema(&crate::common::kinds()), &crate::common::kinds()),
         include_str!("../../../../.docs/settings.md"),
         "regenerate it: cargo run -p herald-compose --example settings > .docs/settings.md"
     );

@@ -1,6 +1,6 @@
 # ADR-0087: a pull request a writer queues goes to its forge's merge queue, or herald's own proves it on its base and merges it
 
-**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02; decision 12's Action amended in place on 2026-12-05; decision 1's queue kept off amended in place on 2026-12-05; decisions 3, 5, 6, 11 and 14 extended with the rule gesture by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md)
+**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02; decision 7's other writers doctor names amended in place on 2026-12-05; decision 12's Action amended in place on 2026-12-05; decision 1's queue kept off amended in place on 2026-12-05; decisions 3, 5, 6, 11 and 14 extended with the rule gesture by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md)
 **Date:** 2026-11-24
 
 ## Context
@@ -220,7 +220,14 @@ once.
    and its reads' round trips; a commit pushed after that read is never
    vouched for, and a head no read within `update_wait` finds moved
    records nothing, so the pull request leaves as `head-moved` once it
-   moves. GitLab's rebase and
+   moves. `herald doctor --online` reads, with the source's read
+   credential, who besides herald may write such a commit: each workflow
+   file on the queue's branch whose jobs' token may write the repository's
+   contents (by a job's `permissions`, else the workflow's, else the
+   repository's default workflow permissions) and each App installed on
+   the owner with Contents write but the one herald's own write credential
+   is, and names them, and what GitHub would not say, where `"signed"`
+   vouches for more than herald's own update. GitLab's rebase and
    Forgejo give no such proof (Forgejo's API cannot tell the instance's
    signature from an author's), so there it vouches for none. `"never"`: the pull request leaves as `head-moved`
    and a new gesture queues it. `"approved"`: where herald's record names

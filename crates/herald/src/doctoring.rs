@@ -483,7 +483,9 @@ pub(crate) async fn doctoring(
     };
     let mut findings = findings(config, (asked, wrangler), vars, connect).await;
     findings.notes.extend(unread);
-    findings.notes.extend(crate::reach(path, vars));
+    if config.names_files {
+        findings.notes.extend(crate::reach(path, vars));
+    }
     let secrets = EnvSecrets::from_vars(vars.clone());
     let mut shown = herald_flows::federation(
         config,

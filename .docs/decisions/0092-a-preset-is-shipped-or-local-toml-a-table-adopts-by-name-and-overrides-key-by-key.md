@@ -1,6 +1,6 @@
 # ADR-0092: A preset is shipped or local TOML a table adopts by name and overrides key by key
 
-**Status:** Accepted; `herald:merge-queue-small-team`'s `enter` widened to a list by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md)
+**Status:** Accepted; `herald:merge-queue-small-team`'s `enter` widened to a list by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md); decision 2's keys of the tables a preset writes, decision 6's reference and decision 8's doctor note amended in place on 2026-12-05
 **Date:** 2026-11-27
 
 ## Context
@@ -28,12 +28,19 @@ already ships named content under a `herald:` prefix: the templates
    ```
 
 2. **Parameters and overrides.** Each preset declares its parameters, each
-   with a type, a recommended default and a description. Any key the
-   preset writes may be given in the adopting table, and the table's
-   value wins. A key the preset neither takes nor writes is an error that
-   lists the keys it does. What a preset makes is named
-   `<table name>-<part>`, so two uses of one preset never collide; a clash
-   with a hand-written name is a load error.
+   with a type, a recommended default and a description. Any key a table
+   the preset writes takes may be given in the adopting table: a parameter
+   lands in the tables it names; another key lands in each table that
+   writes it, and the table's value wins; else in each table of the one
+   section whose tables take it, such as a merge queue's `updated`, `wait`,
+   `may_fail` or `vouches`; else in each route, where a destination kind's
+   own route options, such as `channel`, land. A key the tables of two of
+   its sections take and none writes, such as `release` of a view and of a
+   rule, is refused naming those sections, and `herald preset eject` writes
+   the tables out to give it in the one meant. A key no table the preset
+   writes takes is an error that lists the keys it does. What a preset
+   makes is named `<table name>-<part>`, so two uses of one preset never
+   collide; a clash with a hand-written name is a load error.
 3. **The shipped presets** are `herald:announce-releases`,
    `herald:review-reminders`, `herald:merge-queue-small-team` and
    `herald:security-alerts-private`; the last writes `private = true`, and
@@ -103,8 +110,10 @@ already ships named content under a `herald:` prefix: the templates
    the preset's key, never a line of shipped TOML the operator cannot see.
 6. **The schema and the settings reference** hold `presets.<name>`, with
    `use` and each shipped preset's parameters keyed on `use`, and a
-   "Presets" section showing each shipped preset's expansion, generated
-   from the same declarations.
+   "Presets" section showing each shipped preset's expansion, the sections
+   whose keys it takes besides, and, for a preset writing a route, each
+   destination kind's own route options, generated from the same
+   declarations.
 7. **This extends ADR-0006 decision 1**: one file, which a preset table
    expands as it loads.
 8. **Every file the config names lies beside it or in a directory
@@ -123,7 +132,9 @@ already ships named content under a `herald:` prefix: the templates
    JavaScript object of files, the WASI component) lets it name none. A
    directory outside the bound stops the load; the error names
    `files.allowed`, its line and why, and never the path written there.
-   `herald doctor` says what the bound is and where the host took it from.
+   `herald doctor` says what the bound is and where the host took it from,
+   for a config that names such a file or lists a directory, or that could
+   not be read.
    The loader keeps each directory as the host resolved it, and a file is
    read within that resolved directory, never the path as written, so a
    link re-pointed after the load reaches nothing new. As the file is read
