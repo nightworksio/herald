@@ -91,7 +91,7 @@ pub struct Config {
 
 /// What a run does, and so which of the config's secrets it reads
 /// (ADR-0006).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Uses {
     /// A run that announces, keeps house or decides follows: each
     /// destination's credential and the marker key.
@@ -102,11 +102,29 @@ pub enum Uses {
     /// destination answers commands with and each webhook is signed with
     /// among them.
     Serves,
+    /// A run that reads or steps the merge queues: the token of each
+    /// source a queue merges in, or the private key of the GitHub App it
+    /// reads as, alone; a step reads its queue's write credential as it
+    /// takes it (ADR-0087).
+    Merges,
 }
 
 impl Uses {
     /// Every use, once each.
-    pub const ALL: [Self; 3] = [Self::Announces, Self::Polls, Self::Serves];
+    pub const ALL: [Self; 4] = [Self::Announces, Self::Polls, Self::Serves, Self::Merges];
+
+    /// Whether a run that so uses the config may announce: reach its
+    /// destinations, sign markers and write the instance's documents.
+    #[must_use]
+    pub const fn announces(self) -> bool {
+        !matches!(self, Self::Merges)
+    }
+
+    /// Whether a run that so uses the config asks its models.
+    #[must_use]
+    pub const fn asks(self) -> bool {
+        matches!(self, Self::Polls | Self::Serves)
+    }
 }
 
 impl Config {
@@ -237,16 +255,21 @@ impl Config {
     /// its store's, which the store reads as it opens, once each.
     #[must_use]
     pub fn secrets_used(&self, uses: Uses) -> BTreeSet<&str> {
-        let destinations = self.destinations.values().flat_map(|destination| {
-            let mut named: Vec<&SecretRef> = self.credential(destination).into_iter().collect();
-            named.extend(destination.reads());
-            if uses == Uses::Serves {
-                named.extend(destination.secret_refs());
-            }
-            named
-        });
-        let sources = self.sources.values().flat_map(|source| match uses {
+        let destinations = self
+            .destinations
+            .values()
+            .filter(|_| uses.announces())
+            .flat_map(|destination| {
+                let mut named: Vec<&SecretRef> = self.credential(destination).into_iter().collect();
+                named.extend(destination.reads());
+                if uses == Uses::Serves {
+                    named.extend(destination.secret_refs());
+                }
+                named
+            });
+        let sources = self.sources_used(uses).flat_map(|(_, source)| match uses {
             Uses::Serves => source.secret_refs(),
+            Uses::Merges => source.token().into_iter().collect(),
             Uses::Polls => source
                 .token()
                 .into_iter()
@@ -259,30 +282,28 @@ impl Config {
             Uses::Announces => Vec::new(),
         });
         let apps = self.github_apps.iter().flat_map(|(name, app)| {
-            let read = self.sources.values().any(|source| {
+            let read = self.sources_used(uses).any(|(_, source)| {
                 source
                     .installed()
                     .is_some_and(|installed| installed.app == name)
             });
-            let key = (uses >= Uses::Polls && read).then_some(&app.private_key);
+            let key = read.then_some(&app.private_key);
             let webhook = app.webhook.as_ref().filter(|_| uses == Uses::Serves);
             key.into_iter().chain(webhook)
         });
-        let instance = self
-            .federation
-            .keys
-            .iter()
-            .filter(|_| uses == Uses::Serves || self.federation.pages.is_some());
+        let instance = self.federation.keys.iter().filter(|_| {
+            uses.announces() && (uses == Uses::Serves || self.federation.pages.is_some())
+        });
         let pages = self
             .federation
             .pages
             .iter()
-            .filter(|pages| uses != Uses::Serves && pages.branch.is_some())
+            .filter(|pages| matches!(uses, Uses::Announces | Uses::Polls) && pages.branch.is_some())
             .map(Pages::token_name);
         let models = self
             .models
             .values()
-            .filter(|_| uses >= Uses::Polls)
+            .filter(|_| uses.asks())
             .flat_map(crate::ModelConfig::secret_refs);
         let status = match &self.status.access {
             crate::StatusAccess::SignIn(sign_in) if uses == Uses::Serves => {
@@ -295,11 +316,25 @@ impl Config {
             .chain(sources)
             .chain(apps)
             .chain(instance)
-            .chain(self.marker_key.as_ref())
+            .chain(self.marker_key.as_ref().filter(|_| uses.announces()))
             .chain(status)
             .map(|named| named.secret.as_str())
             .chain(pages)
             .collect()
+    }
+
+    /// Each source a run that `uses` the config reads: every one where it
+    /// polls or serves, each a merge queue merges in where it merges, none
+    /// where it announces.
+    pub fn sources_used(&self, uses: Uses) -> impl Iterator<Item = (&SourceName, &Source)> {
+        self.sources.iter().filter(move |(name, _)| match uses {
+            Uses::Announces => false,
+            Uses::Polls | Uses::Serves => true,
+            Uses::Merges => self
+                .merge_queues
+                .values()
+                .any(|queue| queue.source == **name),
+        })
     }
 
     /// The secret `destination` is reached with: its own credential, or for
