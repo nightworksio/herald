@@ -1,6 +1,6 @@
 # ADR-0012: A release is drafted by the bot, signed by the maintainer, and published after the full gate
 
-**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's check before announcing and decision 4's `release` input amended in place on 2026-12-05
+**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's check before announcing and decision 4's `release` input and commit pins amended in place on 2026-12-05
 **Date:** 2026-11-01
 
 ## Context
@@ -90,9 +90,13 @@ releases this way, and herald follows it.
    line, leaving out drafts and pre-releases, and downloads and checks that
    release as it does at a version's tag. Its `release` input takes a line
    too, resolved the same way, or `latest`, the release GitHub marks latest;
-   either is downloaded and checked as a version is. This supersedes in part
-   ADR-0009, decision 2, under which every ref other than a version's tag
-   built from source.
+   either is downloaded and checked as a version is. Called at a commit with
+   no `release` input, it runs the release whose tag is on that commit, the
+   newest where several are, so a pin a bot moves to a newer release's
+   commit runs that release, and the binary's attestation must name that
+   commit as well as the tag; a commit no published release is on builds
+   from source. This supersedes in part ADR-0009, decision 2, under which
+   every ref other than a version's tag built from source.
 
 ## Alternatives considered
 

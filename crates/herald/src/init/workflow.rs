@@ -93,6 +93,13 @@ impl Ci {
         }
     }
 
+    /// Whether herald's Action, pinned to a release's commit, runs that
+    /// release with no `release` input: GitHub names the pin as
+    /// `github.action_ref`, so a moved pin moves the release with it.
+    const fn follows_its_pin(self) -> bool {
+        matches!(self, Self::Actions)
+    }
+
     /// How a step names an Action of GitHub's at `reference`: by itself on
     /// GitHub, by its full URL elsewhere.
     fn action(self, reference: &str) -> String {
@@ -189,7 +196,7 @@ impl Workflow<'_> {
         if let Some(config) = self.config {
             with.push(format!("config: {}", serde_json::Value::from(config)));
         }
-        if let Some(release) = self.release {
+        if let (Some(release), false) = (self.release, self.ci.follows_its_pin()) {
             with.push(format!("release: {release}"));
         }
         if !with.is_empty() {
@@ -247,6 +254,28 @@ mod tests {
             checkout()
         )));
         assert!(!text.contains("schedule"));
+    }
+
+    #[test]
+    fn a_github_workflow_runs_the_release_its_pin_is_on() {
+        let workflow = Workflow {
+            ci: Ci::Actions,
+            commit: &"c".repeat(40),
+            release: Some("v0.1.0"),
+            runner: "ubuntu-latest",
+            config: None,
+            secrets: &["HERALD_SLACK_WEBHOOK"],
+            polls: false,
+        };
+        let text = workflow.text();
+        assert!(
+            text.contains(&format!(
+                "      - uses: nightworksio/herald@{} # v0.1.0\n        env:\n",
+                "c".repeat(40)
+            )),
+            "{text}"
+        );
+        assert!(!text.contains("release: v0.1.0"), "{text}");
     }
 
     #[test]

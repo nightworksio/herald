@@ -30,9 +30,12 @@ config, and `herald doctor` judges it.
 - `--action` is the commit of `nightworksio/herald` the Action is pinned
   to, by its full 40-character id. A release build of herald pins its own
   commit where `--action` is absent, and the workflow then runs that
-  release's attested binary; any other build has no default, so `--yes`
-  alone refuses and says to give `--action`. An Action pinned to a commit
-  that is not a release's builds herald from that commit on each run.
+  release's attested binary: on GitHub the Action finds the release its
+  pinned commit is, so a pin moved to another release's commit runs that
+  release, and on Forgejo the workflow names it as the Action's `release`.
+  Any other build has no default, so `--yes` alone refuses and says to
+  give `--action`. An Action pinned to a commit that is not a release's
+  builds herald from that commit on each run.
 - `--runs-on` is the runner label of the job: `ubuntu-latest` on GitHub
   and `docker` on Forgejo where absent.
 - GitLab runs herald's release container image pinned by digest, which no

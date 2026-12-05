@@ -86,41 +86,10 @@ runs:
       shell: bash
       env:
         RELEASE: ${{ steps.source.outputs.release }}
+        COMMIT: ${{ steps.source.outputs.commit }}
         ACTION_REPOSITORY: ${{ github.action_repository || github.repository }}
         GH_TOKEN: ${{ inputs.token }}
-      run: |
-        case "$RUNNER_OS/$RUNNER_ARCH" in
-          Linux/X64) archive=herald-x86_64-unknown-linux-musl.tar.gz ;;
-          Linux/ARM64) archive=herald-aarch64-unknown-linux-musl.tar.gz ;;
-          macOS/X64) archive=herald-x86_64-apple-darwin.tar.gz ;;
-          macOS/ARM64) archive=herald-aarch64-apple-darwin.tar.gz ;;
-          Windows/X64) archive=herald-x86_64-pc-windows-msvc.zip ;;
-          Windows/ARM64) archive=herald-aarch64-pc-windows-msvc.zip ;;
-          *) echo "::error::herald has no binary for $RUNNER_OS on $RUNNER_ARCH"; exit 1 ;;
-        esac
-        directory="$RUNNER_TEMP/herald"
-        mkdir -p "$directory"
-        gh release download "$RELEASE" --repo "$ACTION_REPOSITORY" \
-          --pattern "$archive" --pattern SHA256SUMS --dir "$directory"
-        cd "$directory"
-        listed=$(awk -v name="$archive" '$2 == name || $2 == "*" name { print $1 }' SHA256SUMS)
-        if command -v sha256sum > /dev/null; then
-          downloaded=$(sha256sum < "$archive" | cut -d ' ' -f 1)
-        else
-          downloaded=$(shasum --algorithm 256 < "$archive" | cut -d ' ' -f 1)
-        fi
-        if [[ -z "$listed" || "$downloaded" != "$listed" ]]; then
-          echo "::error::$archive's SHA-256 is $downloaded, and SHA256SUMS lists ${listed:-none}"
-          exit 1
-        fi
-        gh attestation verify "$archive" --repo "$ACTION_REPOSITORY" \
-          --signer-workflow "$ACTION_REPOSITORY/.github/workflows/release-build.yml" \
-          --source-ref "refs/tags/$RELEASE" --deny-self-hosted-runners
-        tar -xf "$archive"
-        binary="$directory/herald"
-        [[ "$RUNNER_OS" == Windows ]] && binary="$binary.exe"
-        echo "binary=$binary" >> "$GITHUB_OUTPUT"
-        echo "herald $RELEASE, checked against the release's SHA256SUMS and its attested provenance."
+      run: bash "$GITHUB_ACTION_PATH/.github/action/download.sh"
 
     - name: Key the build by its exact sources
       id: sources

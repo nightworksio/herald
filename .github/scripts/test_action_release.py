@@ -75,13 +75,18 @@ class Release(unittest.TestCase):
         }
         return subprocess.run(["bash", str(RELEASE)], env=env, capture_output=True, text=True, check=False)
 
-    def runs(self, release: str = "", ref: str = "") -> str:
+    def outputs(self, release: str = "", ref: str = "") -> dict:
         chose = self.chosen(release, ref)
         self.assertEqual(chose.returncode, 0, chose.stdout + chose.stderr)
         lines = self.output.read_text().splitlines()
-        self.assertEqual(len(lines), 1, lines)
-        self.assertTrue(lines[0].startswith("release="), lines)
-        return lines[0].removeprefix("release=")
+        self.assertEqual([line.split("=", 1)[0] for line in lines], ["release", "commit"], lines)
+        return dict(line.split("=", 1) for line in lines)
+
+    def runs(self, release: str = "", ref: str = "") -> str:
+        written = self.outputs(release, ref)
+        from_pin = not release and len(ref) == 40 and written["release"] != ""
+        self.assertEqual(written["commit"], ref if from_pin else "", written)
+        return written["release"]
 
     def refused(self, said: str, release: str = "", ref: str = ""):
         chose = self.chosen(release, ref)
@@ -139,9 +144,67 @@ class Latest(Release):
         self.refused("herald's latest release is not a release such as v0.1.0", "latest")
 
 
+PINNED = "a" * 40
+OTHER = "b" * 40
+
+
+def tag(name: str, at: str) -> dict:
+    return {"name": name, "commit": {"sha": at}}
+
+
+class Commit(Release):
+    def setUp(self):
+        super().setUp()
+        self.answer({
+            f"repos/{REPOSITORY}/tags?per_page=100": [
+                tag("v0.1", PINNED), tag("v0.1.10", PINNED), tag("v0.1.10-rc.1", PINNED), tag("v0.1.9", OTHER),
+            ],
+            f"repos/{REPOSITORY}/releases?per_page=100": [
+                release("v0.1.10"), release("v0.1.10-rc.1", prerelease=True), release("v0.1.9"),
+            ],
+        })
+
+    def test_a_pinned_commit_runs_the_newest_release_on_it(self):
+        self.assertEqual(self.runs(ref=PINNED), "v0.1.10")
+        self.assertEqual(self.runs(ref=OTHER), "v0.1.9")
+
+    def test_a_pre_release_on_the_commit_is_run_where_it_is_the_only_one(self):
+        self.answer({
+            f"repos/{REPOSITORY}/tags?per_page=100": [tag("v0.2.0-rc.1", PINNED)],
+            f"repos/{REPOSITORY}/releases?per_page=100": [release("v0.2.0-rc.1", prerelease=True)],
+        })
+        self.assertEqual(self.runs(ref=PINNED), "v0.2.0-rc.1")
+
+    def test_a_draft_or_a_tag_with_no_release_is_built_from_source(self):
+        self.answer({
+            f"repos/{REPOSITORY}/tags?per_page=100": [tag("v0.3.0", PINNED), tag("v0.4.0", PINNED)],
+            f"repos/{REPOSITORY}/releases?per_page=100": [release("v0.3.0", draft=True)],
+        })
+        self.assertEqual(self.runs(ref=PINNED), "")
+
+    def test_a_commit_no_release_is_on_is_built_from_source(self):
+        self.assertEqual(self.runs(ref="c" * 40), "")
+
+    def test_the_release_input_wins_over_the_commit(self):
+        self.assertEqual(self.runs("v0.1.9", ref=PINNED), "v0.1.9")
+        self.assertEqual(self.asked_paths(), [])
+
+    def test_a_failed_read_fails_rather_than_building(self):
+        self.answer({f"repos/{REPOSITORY}/tags?per_page=100": [tag("v0.1.10", PINNED)]})
+        chose = self.chosen(ref=PINNED)
+        self.assertEqual(chose.returncode, 1, chose.stdout + chose.stderr)
+        self.assertEqual(self.output.read_text(), "")
+        self.answer({})
+        chose = self.chosen(ref=PINNED)
+        self.assertEqual(chose.returncode, 1, chose.stdout + chose.stderr)
+        self.assertEqual(self.output.read_text(), "")
+
+
 class Build(Release):
-    def test_a_branch_or_no_ref_is_built_from_source(self):
+    def test_a_branch_a_short_commit_or_no_ref_is_built_from_source(self):
         self.assertEqual(self.runs(ref="main"), "")
+        self.assertEqual(self.runs(ref="latest"), "")
+        self.assertEqual(self.runs(ref="a" * 7), "")
         self.assertEqual(self.runs(), "")
         self.assertEqual(self.asked_paths(), [])
 
