@@ -8,7 +8,7 @@ use herald_ports::{Boxed, DynHttp, Erased, Http as _, Response, Secret};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::namespace::Namespaced;
-use crate::{Package, Registry, RegistryOptions};
+use crate::{Package, Registry, RegistryOptions, docker_hub};
 
 /// A package's versions on a registry: the registry, and the options its
 /// table reads into.
@@ -109,6 +109,17 @@ impl SourceConfig for RegistrySource {
 
     fn moving_tags(&self) -> bool {
         self.registry.moving_tags()
+    }
+
+    fn notes(&self) -> Vec<&'static str> {
+        let anonymous = self.registry == Registry::DockerHub
+            && self.options.namespace_of(self.registry).is_some()
+            && self.options.token.is_none();
+        if anonymous {
+            vec![docker_hub::ANONYMOUS_NOTE]
+        } else {
+            Vec::new()
+        }
     }
 
     fn origins(&self) -> bool {

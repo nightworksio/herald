@@ -278,6 +278,31 @@ fn a_namespace_source_is_polled_as_its_packages_and_names_no_project() {
     };
     assert!(!DockerHubKind::checked(hub(None)).unwrap().unlisted());
     assert!(DockerHubKind::checked(hub(Some("HUB"))).unwrap().unlisted());
+    assert_eq!(
+        DockerHubKind::checked(hub(None)).unwrap().notes(),
+        [docker_hub::ANONYMOUS_NOTE]
+    );
+    assert!(
+        docker_hub::ANONYMOUS_NOTE.contains(&format!("at most {} ", docker_hub::ANONYMOUS_LISTED))
+    );
+    assert!(
+        DockerHubKind::checked(hub(Some("HUB")))
+            .unwrap()
+            .notes()
+            .is_empty()
+    );
+    assert!(
+        NpmKind::checked(scope(None, None))
+            .unwrap()
+            .notes()
+            .is_empty()
+    );
+    assert!(
+        DockerHubKind::checked(named("library/caddy", None))
+            .unwrap()
+            .notes()
+            .is_empty()
+    );
     assert!(
         !NpmKind::checked(options(Some("NPM_TOKEN")))
             .unwrap()

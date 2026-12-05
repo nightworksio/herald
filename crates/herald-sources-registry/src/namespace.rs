@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use herald_core::{Listed, Listing, Origin, Owner, Selection, Visibility, media, status};
-use herald_kinds::{Expand, Expanded, Poll, Unlisted, Unpolled};
+use herald_kinds::{Expand, Expanded, Poll, Probed, Unlisted, Unpolled};
 use herald_ports::{
     Boxed, DynHttp, Erased, Http as _, Method, Request, Response, Secret, SecretText,
 };
@@ -198,7 +198,7 @@ impl Namespaced {
             if asked.is_some() && answer.status == status::NOT_MODIFIED {
                 return Ok(Expanded::Unchanged);
             }
-            self.answered(&answer)?;
+            self.answered(&answer, bearer.is_some())?;
             let page = self.page(&answer)?;
             if let Some((name, _)) = page
                 .packages
@@ -252,22 +252,89 @@ impl Namespaced {
         })
     }
 
-    /// Whether `answer` is a listing: npm's refusal to list an
-    /// organization says how to list it.
-    fn answered(&self, answer: &Response) -> Result<(), Unlisted> {
-        let refused = [status::UNAUTHORIZED, status::FORBIDDEN, status::NOT_FOUND];
-        if self.registry == Registry::Npm && refused.contains(&answer.status) {
-            return Err(Unlisted::Failed(Unpolled::Unreadable(format!(
-                "npm answered {} to the listing of the organization {}; give a token that may read it, or name its packages one by one with package",
-                answer.status, self.namespace
-            ))));
+    /// Whether `answer` is a listing, asked with a token where `signed`
+    /// says: npm's refusal to list an organization, and Docker Hub's to
+    /// list a namespace without a sign-in, say how to list it.
+    fn answered(&self, answer: &Response, signed: bool) -> Result<(), Unlisted> {
+        let denied = [status::UNAUTHORIZED, status::FORBIDDEN];
+        let said = match self.registry {
+            Registry::Npm
+                if denied.contains(&answer.status) || answer.status == status::NOT_FOUND =>
+            {
+                Some(format!(
+                    "npm answered {} to the listing of the organization {}; give a token that may read it, or name its packages one by one with package",
+                    answer.status, self.namespace
+                ))
+            }
+            Registry::DockerHub if !signed && denied.contains(&answer.status) => Some(format!(
+                "Docker Hub answered {} to the listing of the namespace {}, as it lists at most {} of a namespace's repositories without a sign-in; give username and token, or name its repositories one by one with package",
+                answer.status,
+                self.namespace,
+                docker_hub::ANONYMOUS_LISTED
+            )),
+            _ => None,
+        };
+        match said {
+            Some(said) => Err(Unlisted::Failed(Unpolled::Unreadable(said))),
+            None => answered(self.registry.listing(), answer).map_err(failed),
         }
-        answered(self.registry.listing(), answer).map_err(failed)
     }
 }
 
 fn failed(error: SourceError) -> Unlisted {
     Unlisted::Failed(Unpolled::unreadable(error))
+}
+
+/// Why a listing failed, in plain words.
+fn said(unlisted: Unlisted) -> String {
+    match unlisted {
+        Unlisted::Over(said) => said,
+        Unlisted::Failed(unpolled) => unpolled.into_reason(),
+    }
+}
+
+impl Namespaced {
+    /// What reading the first page of a Docker Hub namespace's listing
+    /// through `http` finds wrong: a token Docker Hub does not exchange, a
+    /// refused listing, or a namespace holding more repositories than
+    /// Docker Hub lists without a sign-in where the source gives none.
+    async fn check(&self, http: &dyn DynHttp) -> Vec<Probed> {
+        if self.registry != Registry::DockerHub {
+            return Vec::new();
+        }
+        let key = self.registry.namespace_key();
+        let bearer = match bearer(&self.asker, http, self.token.as_ref()).await {
+            Ok(bearer) => bearer,
+            Err(unpolled) => {
+                return vec![Probed::gap("token", unpolled.into_reason())];
+            }
+        };
+        let request = self.request(self.page_url(1, None), bearer.as_ref(), None);
+        let answer = match Erased(http).send(request).await {
+            Ok(answer) => answer,
+            Err(error) => {
+                return vec![Probed::gap(key, error.to_string())];
+            }
+        };
+        let count = self.answered(&answer, bearer.is_some()).and_then(|()| {
+            docker_hub::counted(self.options.reading(self.registry).parse, &answer.body)
+                .map_err(failed)
+        });
+        match count {
+            Ok(count) if bearer.is_none() && count > docker_hub::ANONYMOUS_LISTED => {
+                vec![Probed::gap(
+                    "token",
+                    format!(
+                        "the namespace {} holds {count} repositories, and Docker Hub lists at most {} of them without a sign-in; give username and token",
+                        self.namespace,
+                        docker_hub::ANONYMOUS_LISTED
+                    ),
+                )]
+            }
+            Ok(_) => Vec::new(),
+            Err(unlisted) => vec![Probed::gap(key, said(unlisted))],
+        }
+    }
 }
 
 impl Expand for Namespaced {
@@ -331,6 +398,10 @@ impl Expand for Namespaced {
 
     fn takes(&self, package: &Listed) -> bool {
         self.selection.takes(package)
+    }
+
+    fn probed<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Vec<Probed>> {
+        Box::pin(self.check(http))
     }
 
     fn fingerprint(&self) -> String {
