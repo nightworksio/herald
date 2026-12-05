@@ -148,11 +148,12 @@ fn each_kind_s_template_renders_every_sample_of_its_kind_on_every_destination() 
             ),
             (
                 "sample-project: Pull request #1 merged: Add a sample".to_owned(),
-                "- by sample-author\n- add-a-sample into main\n- labels: enhancement\n".to_owned()
+                "- by sample\\-author\n- add\\-a\\-sample into main\n- labels: enhancement\n"
+                    .to_owned()
             ),
             (
                 "sample-project: Issue #3 closed: A sample issue".to_owned(),
-                "- by sample-author\n- labels: bug\n".to_owned()
+                "- by sample\\-author\n- labels: bug\n".to_owned()
             ),
         ]
     );
