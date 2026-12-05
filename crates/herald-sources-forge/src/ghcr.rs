@@ -20,6 +20,7 @@ use herald_wire::{PARSE_LIMIT, Reading, SourceError};
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
+use crate::declared::github::{PACKAGES_DOCUMENTED, PACKAGES_WHY};
 use crate::forge::{OWNER, authorized, whole};
 use crate::options::{
     MOST_PACKAGES, MOST_PACKAGES_ALLOWED, MOVING, PackageVisibility, SourceOptions, registry_host,
@@ -207,13 +208,8 @@ impl SourceKind for GhcrKind {
     const PERMITS: &[Permit] = &[Permit {
         feature: "list the owner's container images and each image's versions",
         platform_permission: &["a personal access token (classic) with `read:packages`"],
-        why: "GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two",
-        documented: &[
-            "https://docs.github.com/en/rest/packages/packages#about-github-packages",
-            "https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens",
-            "https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens",
-            "https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages",
-        ],
+        why: PACKAGES_WHY,
+        documented: PACKAGES_DOCUMENTED,
         when: When::Always,
         calls: &[
             Call {

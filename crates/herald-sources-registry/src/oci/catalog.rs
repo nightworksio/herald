@@ -5,15 +5,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use herald_core::{Listed, Listing, Origin, Owner, Selection, unreserved};
-use herald_kinds::{Expand, Expanded, Poll, Probed, Unlisted, Unpolled};
+use herald_kinds::{Expand, Expanded, Poll, Probed, Unlisted};
 use herald_ports::{Boxed, DynHttp};
 use herald_wire::answered;
+use herald_wire::oci::wire;
+use herald_wire::oci::{Failure, Reached, Session};
 use jiff::SignedDuration;
 
 use super::image::Image;
 use super::options::OciOptions;
-use super::session::{Failure, Reached, Session};
-use super::wire;
+use super::unpolled;
 
 /// The scope of a token that reads the catalog.
 const SCOPE: &str = "registry:catalog:*";
@@ -76,12 +77,12 @@ impl Catalogued {
             let request = session
                 .get(&format!("/v2/_catalog?n={page}{last}"))
                 .accepting(herald_core::media::JSON);
-            let answer = session.send(request).await.map_err(Unlisted::from)?;
+            let answer = session.send(request).await.map_err(unlisted)?;
             let listed = answered(wire::CATALOG, &answer)
                 .and_then(|()| wire::catalog(self.reached.reading.parse, &answer.body))
-                .map_err(|error| Unlisted::from(Failure::read("catalog", &error)))?;
+                .map_err(|error| unlisted(Failure::read("catalog", &error)))?;
             if let Some(repeated) = listed.iter().find(|name| known.contains(*name)) {
-                return Err(Unlisted::from(Failure::at(
+                return Err(unlisted(Failure::at(
                     "catalog",
                     format!(
                         "the registry's catalog named \"{repeated}\" twice; it does not page its catalog by last"
@@ -211,8 +212,7 @@ impl Expand for Catalogued {
     }
 }
 
-impl From<Failure> for Unlisted {
-    fn from(failure: Failure) -> Self {
-        Self::Failed(Unpolled::from(failure))
-    }
+/// Why a listing failed, as `failure` says.
+pub(crate) fn unlisted(failure: Failure) -> Unlisted {
+    Unlisted::Failed(unpolled(failure))
 }

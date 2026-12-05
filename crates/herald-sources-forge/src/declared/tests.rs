@@ -13,11 +13,13 @@ fn paths(permits: &'static [Permit]) -> impl Iterator<Item = &'static str> {
 }
 
 #[test]
-fn every_path_each_forge_declares_is_in_its_code() {
-    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+fn every_path_each_forge_declares_is_in_its_code_or_the_wire_it_reads_registries_with() {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let src = manifest.join("src");
+    let wire = manifest.join("../herald-wire/src");
     for permits in [github::PERMITS, gitlab::PERMITS, forgejo::PERMITS] {
         assert_eq!(
-            unwritten(paths(permits), &[&src]).unwrap(),
+            unwritten(paths(permits), &[&src, &wire]).unwrap(),
             Vec::<String>::new()
         );
     }

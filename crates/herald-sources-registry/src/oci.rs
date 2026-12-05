@@ -5,22 +5,20 @@ use std::sync::Arc;
 
 use herald_core::{Kind, SecretRef};
 use herald_kinds::{
-    Bound, Call, Credential, Fault, Host, Permit, Polling, Remembers, Source, SourceConfig,
-    SourceKind, UNDOCUMENTED, When,
+    Bound, Call, Credential, Fault, Host, Permit, Polling, Probed, Remembers, Source, SourceConfig,
+    SourceKind, UNDOCUMENTED, Unpolled, When,
 };
 use herald_ports::{Method, Secret};
+use herald_wire::oci::Failure;
 
 mod catalog;
 mod image;
 mod options;
-mod session;
-mod wire;
 
 pub use options::OciOptions;
 
 use catalog::Catalogued;
 use image::Image;
-use session::Reached;
 
 /// The kind's name, as a source's `kind` in `herald.toml` writes it.
 const KIND: &str = "oci";
@@ -144,7 +142,7 @@ impl OciSource {
     fn image(&self, repository: &str, token: Option<Secret>) -> Image {
         let options = &self.options;
         Image::new(
-            Arc::new(Reached::new(options, token)),
+            Arc::new(options.reached(token)),
             options.repository_of(repository),
             options.visibility(),
         )
@@ -229,11 +227,25 @@ impl SourceConfig for OciSource {
         match &self.options.repository {
             Some(repository) => Polling::One(Arc::new(self.image(repository, token))),
             None => Polling::Many(Arc::new(Catalogued::new(
-                Arc::new(Reached::new(&self.options, token)),
+                Arc::new(self.options.reached(token)),
                 &self.options,
             ))),
         }
     }
+}
+
+/// Why a poll found nothing to read, as `failure` says.
+fn unpolled(failure: Failure) -> Unpolled {
+    if failure.unreachable {
+        Unpolled::Unreachable(failure.why)
+    } else {
+        Unpolled::Unreadable(failure.why)
+    }
+}
+
+/// What `failure` says the source's own check found wrong.
+fn probed(failure: Failure) -> Probed {
+    Probed::gap(failure.key, failure.why)
 }
 
 #[cfg(test)]

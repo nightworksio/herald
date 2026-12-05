@@ -19,22 +19,22 @@ use jiff::Timestamp;
 use serde::Deserialize;
 
 use crate::forge::{Repository, api_of};
-use crate::options::{PackageVisibility, SourceOptions};
+use crate::options::{CONTAINER, PackageVisibility, SourceOptions};
 use crate::{Forge, Origin, Token};
 
 mod gitlab;
 mod owners;
+mod pulls;
 
 pub(crate) use owners::OwnerPackages;
 
 /// How GitHub names an organization as a repository's owner.
 const ORGANIZATION: &str = "Organization";
-/// The type of package a container image is.
-const CONTAINER: &str = "container";
 
 /// What a source announces of a repository's packages: their types and
 /// names, the container tags never announced, the registry its images are
-/// named on, and how much one listing reads.
+/// named on, how much one listing reads, and the images it reads through
+/// the registry with the base URLs that reaches, where it reads there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Packaging {
     types: Option<Vec<String>>,
@@ -44,6 +44,8 @@ pub(crate) struct Packaging {
     most: NonZeroUsize,
     listed_page: NonZeroUsize,
     seen: PackageVisibility,
+    pulled: Vec<String>,
+    bases: Vec<String>,
 }
 
 impl Packaging {
@@ -53,6 +55,17 @@ impl Packaging {
             (forge == Forge::GitHub)
                 .then(|| herald_wire::github::containers(&api_of(forge, options)))
         });
+        let pulled = if options.pulls() {
+            options.packages.clone()
+        } else {
+            Vec::new()
+        };
+        let bases = match registry.as_deref() {
+            Some(registry) if !pulled.is_empty() => std::iter::once(api_of(forge, options))
+                .chain(pulls::reached(registry).asked())
+                .collect(),
+            _ => Vec::new(),
+        };
         Self {
             types: options.package_types.clone(),
             packages: options.packages().unwrap_or_default(),
@@ -61,7 +74,16 @@ impl Packaging {
             most: options.most_packages(),
             listed_page: options.listed_page.unwrap_or(forge.api().listed_page),
             seen: options.package_visibility.unwrap_or_default(),
+            pulled,
+            bases,
         }
+    }
+
+    /// Every base URL a poll of its packages asks, the API's first, where
+    /// it asks more than the API: the registry's and its blobs' hosts,
+    /// where it reads images through the registry.
+    pub(crate) fn bases(&self) -> &[String] {
+        &self.bases
     }
 
     /// Whether it announces packages of the type `kind`.
@@ -177,6 +199,13 @@ struct Described {
 }
 
 impl Described {
+    /// The repository's owner, as `what` describes it.
+    fn holder(&self, what: &str) -> Result<&Holder, Unpolled> {
+        self.owner
+            .as_ref()
+            .ok_or_else(|| Unpolled::Unreadable(format!("{what} names no owner")))
+    }
+
     /// Who may see the repository, as `forge` describes it: private where
     /// it does not say.
     fn visibility(&self, forge: Forge) -> Visibility {
@@ -335,12 +364,13 @@ impl Asking<'_> {
 }
 
 /// The package versions of `repository`, which the forge describes in
-/// `described`, asked through `http` as `asking` says, since `cursor`.
+/// `described`, asked through `http` as `asking` says, since `cursor`, in
+/// the round at `now`.
 pub(crate) async fn packaged_of(
     http: &Erased<'_, dyn DynHttp + '_>,
     asking: &Asking<'_>,
     (repository, described): (&Repository, &Response),
-    cursor: Option<&Cursor>,
+    (cursor, now): (Option<&Cursor>, Timestamp),
 ) -> Result<Packaged, Unpolled> {
     if matches!(asking.list, PackageList::Kept) {
         return Ok(Packaged::kept(cursor));
@@ -350,41 +380,56 @@ pub(crate) async fn packaged_of(
     let named: Described =
         crate::wire::read(what, &described.body).map_err(Unpolled::unreadable)?;
     let mut found = Packaged::default();
-    let versions = if forge == Forge::GitLab {
-        let path = named
-            .path_with_namespace
-            .as_deref()
-            .ok_or_else(|| Unpolled::Unreadable(format!("{what} names no full path")))?;
-        let visibility = named.visibility(forge);
+    let versions = if asking.packaging.pulled.is_empty() {
         asking
-            .gitlab(http, (repository, path, visibility), cursor, &mut found)
+            .listed_versions(http, (repository, &named), cursor, &mut found)
             .await?
     } else {
+        let holder = named.holder(what)?;
+        asking
+            .pulled(http, &holder.login, (cursor, now), &mut found)
+            .await?
+    };
+    let seen = asking.repository.unwrap_or_else(|| named.visibility(forge));
+    asking.finished((&repository.name, seen, versions), cursor, found)
+}
+
+impl Asking<'_> {
+    /// The versions of `repository`'s packages, described as `named`, its
+    /// forge's packages API lists, asked through `http` since `cursor`.
+    async fn listed_versions(
+        &self,
+        http: &Erased<'_, dyn DynHttp + '_>,
+        (repository, named): (&Repository, &Described),
+        cursor: Option<&Cursor>,
+        found: &mut Packaged,
+    ) -> Result<Vec<Found>, Unpolled> {
+        let forge = self.origin.forge();
+        let what = forge.api().repository;
+        if forge == Forge::GitLab {
+            let path = named
+                .path_with_namespace
+                .as_deref()
+                .ok_or_else(|| Unpolled::Unreadable(format!("{what} names no full path")))?;
+            let visibility = named.visibility(forge);
+            return self
+                .gitlab(http, (repository, path, visibility), cursor, found)
+                .await;
+        }
         let id = repository.id.to_string();
-        let owned = if let PackageList::Owners(owned) = asking.list {
+        let owned = if let PackageList::Owners(owned) = self.list {
             Arc::clone(owned)
         } else {
-            let holder = named
-                .owner
-                .as_ref()
-                .ok_or_else(|| Unpolled::Unreadable(format!("{what} names no owner")))?;
+            let holder = named.holder(what)?;
             let owner = if holder.kind.as_deref() == Some(ORGANIZATION) {
                 Owner::Organization
             } else {
                 Owner::User
             };
-            Arc::new(
-                asking
-                    .listed(http, (&holder.login, owner), Some(&id))
-                    .await?,
-            )
+            Arc::new(self.listed(http, (&holder.login, owner), Some(&id)).await?)
         };
-        asking
-            .versions(http, (&owned, &id), cursor, &mut found)
-            .await?
-    };
-    let seen = asking.repository.unwrap_or_else(|| named.visibility(forge));
-    asking.finished((&repository.name, seen, versions), cursor, found)
+        self.versions(http, (&owned, &id), cursor, found).await
+    }
 }
 
 /// The package versions of `member`, an owner's member, from `owned`, the

@@ -392,6 +392,10 @@ impl Poll for Releases {
         self.origin.api()
     }
 
+    fn bases(&self) -> &[String] {
+        self.packaging.bases()
+    }
+
     fn remembered(&self) -> usize {
         self.origin.reading().remembered
     }
@@ -452,7 +456,7 @@ impl Poll for Releases {
                     list: &self.list,
                     repository: self.visibility,
                 };
-                Some(packaged_of(&http, &asking, (&repository, &described), cursor).await?)
+                Some(packaged_of(&http, &asking, (&repository, &described), (cursor, now)).await?)
             } else {
                 None
             };

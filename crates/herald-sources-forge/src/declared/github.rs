@@ -6,8 +6,9 @@ use herald_wire::github_app::{MERGE_PERMISSIONS, RERUN_PERMISSIONS, UPDATE_PERMI
 
 use super::{
     ADVISORIES, ALERTS, APP, APPROVE_SIGN_IN, BASE, CAPACITY, CODEOWNERS, FILES, FLAKY, FORGE_RUNS,
-    HEADER, HERALD_RUNS, ISSUE_ROWS, ISSUES, MERGE_QUEUE, MILESTONES, OWNER, OWNER_VIEW, PACKAGES,
-    PULLS, RELEASES, RETRIES, RUN, RUNS, SIGN_IN, TAGS, TEAMS, VIEW, WRITE_APP, call,
+    HEADER, HERALD_RUNS, ISSUE_ROWS, ISSUES, LISTED_PACKAGES, MERGE_QUEUE, MILESTONES, OWNER,
+    OWNER_VIEW, PULLED_PACKAGES, PULLS, RELEASES, RETRIES, RUN, RUNS, SIGN_IN, TAGS, TEAMS, VIEW,
+    WRITE_APP, call,
 };
 
 const RELEASE_DOCS: &str =
@@ -47,6 +48,20 @@ const SECRET_SCANNING: When = When::All(&[
 /// When the status page signs a viewer in through the source.
 const STATUS_SIGN_IN: When =
     When::Depends("the source being the one `[status] sign_in.source` names");
+
+/// Why GitHub's packages API takes what it does, for a source listing an
+/// owner's packages.
+pub(crate) const PACKAGES_WHY: &str = "GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two. GitHub's list of the endpoints a GitHub App installation token may call names an owner's packages and their versions, and a job's `GITHUB_TOKEN` is such a token, but no page names what it needs for them, and herald has not read them with one";
+
+/// The pages [`PACKAGES_WHY`] reads.
+pub(crate) const PACKAGES_DOCUMENTED: &[&str] = &[
+    "https://docs.github.com/en/rest/packages/packages#about-github-packages",
+    "https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens",
+    "https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens",
+    "https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages",
+    "https://docs.github.com/en/rest/authentication/endpoints-available-for-github-app-installation-access-tokens",
+    "https://docs.github.com/en/actions/concepts/security/github_token",
+];
 
 /// What a GitHub source may do.
 pub(crate) const PERMITS: &[Permit] = &[
@@ -97,19 +112,30 @@ pub(crate) const PERMITS: &[Permit] = &[
     Permit {
         feature: "list the owner's packages of each type and each one's versions",
         platform_permission: &["a classic token's `read:packages`"],
-        why: "GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two",
-        documented: &[
-            "https://docs.github.com/en/rest/packages/packages#about-github-packages",
-            "https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens",
-            "https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens",
-            "https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages",
-        ],
-        when: PACKAGES,
+        why: PACKAGES_WHY,
+        documented: PACKAGES_DOCUMENTED,
+        when: LISTED_PACKAGES,
         calls: &[
             call(Method::Get, "/orgs/{}/packages"),
             call(Method::Get, "/users/{}/packages"),
             call(Method::Get, "/orgs/{}/packages/{}/{}/versions"),
             call(Method::Get, "/users/{}/packages/{}/{}/versions"),
+        ],
+    },
+    Permit {
+        feature: "read the tags of each image `packages` names, their manifests and config blobs, through the container registry",
+        platform_permission: &[],
+        why: "GitHub's container registry serves a public image to an anonymous pull, and herald asks it with no credential, for a token of the scope `repository:<owner>/<image>:pull`",
+        documented: &[
+            "https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry",
+            "https://distribution.github.io/distribution/spec/auth/scope/#resource-actions",
+        ],
+        when: PULLED_PACKAGES,
+        calls: &[
+            call(Method::Get, "/token"),
+            call(Method::Get, "/v2/*/tags/list"),
+            call(Method::Get, "/v2/*/manifests/{}"),
+            call(Method::Get, "/v2/*/blobs/{}"),
         ],
     },
     Permit {
@@ -620,6 +646,10 @@ pub(crate) const HOSTS: &[Host] = &[
         when: When::Always,
     },
     Host {
+        origin: "https://{registry}, ghcr.io beside api.github.com and containers.<host> beside any other api where unset, and https://pkg-containers.githubusercontent.com, where ghcr.io redirects a config blob",
+        when: PULLED_PACKAGES,
+    },
+    Host {
         origin: "{sign_in.web=https://github.com}",
         when: SIGN_IN,
     },
@@ -636,6 +666,7 @@ pub(crate) const HOSTS: &[Host] = &[
 /// What a GitHub source's requests carry.
 pub(crate) const CARRIES: &[&str] = &[
     "the token as `Authorization: Bearer`, GitHub's `Accept` and API version headers, and herald's `User-Agent`",
+    "nothing of the token to the container registry, which it asks with no credential, and nothing of herald's on a blob's redirect",
     "the repository's or owner's name, and a pull request's, tag's, run's or job's number or name, in the path",
     "a GraphQL query and its variables, naming the repository, a pull request's node id and its head",
     "the validators GitHub last answered, so an unchanged answer costs nothing",

@@ -25,6 +25,17 @@ const PACKAGES: When = When::Any(&[
     When::Has("signals", "package"),
     When::Has("repositories.*.signals", "package"),
 ]);
+/// Where it reads its packages through the forge's packages API, which
+/// `packages_through` names where it is not set.
+const LISTED_PACKAGES: When = When::All(&[
+    PACKAGES,
+    When::Any(&[
+        When::Unset("packages_through"),
+        When::Is("packages_through", "api"),
+    ]),
+]);
+/// Where it reads the images it names through the container registry.
+const PULLED_PACKAGES: When = When::All(&[PACKAGES, When::Is("packages_through", "registry")]);
 /// Where it takes the `alert` signal.
 const ALERTS: When = When::Any(&[
     When::Has("signals", "alert"),
