@@ -1,6 +1,6 @@
 # ADR-0087: a pull request a writer queues goes to its forge's merge queue, or herald's own proves it on its base and merges it
 
-**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02
+**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02; decision 12's Action amended in place on 2026-12-05
 **Date:** 2026-11-24
 
 ## Context
@@ -282,7 +282,12 @@ once.
     merge-queue [queue]` prints each queue's entries with the verdict and
     the step that comes next, reading no write credential. `--apply`
     takes those steps, and is meant to run on a schedule or a CI job of
-    the base repository's own. `applied_by = "server"` lets `herald
+    the base repository's own. herald's Action runs it as `command:
+    merge-queue` with `queue`, `apply` (`false` by default: the dry run)
+    and `private`, or as `args` lines, and refuses `apply: true` and an
+    `--apply` line in a job a `pull_request` or `pull_request_target`
+    event starts, which may run a pull request's code (ADR-0009).
+    `applied_by = "server"` lets `herald
     server` take the steps each round and as webhooks wake it; the server
     then reads that queue's write credential, and doctor says so, and
     says on every layer that does not run `herald server` that no step

@@ -207,6 +207,14 @@ fn a_config_without_a_merge_queue_says_how_to_add_one() {
             "no merge queue is configured; add a [merge_queues.<name>] table"
         )
     );
+    let named = herald(&setup, &world, &["merge-queue", "app"]);
+    assert!(
+        named
+            .err
+            .contains("no merge queue is named \"app\"; the merge queues are none"),
+        "{}",
+        named.err
+    );
 }
 
 #[test]

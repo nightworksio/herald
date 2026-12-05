@@ -359,7 +359,8 @@ jobs:
   # twice against the recorded-fixture server, and the second run must send
   # nothing (ADR-0010), on every pull request and in the release's gate. The
   # Actions cache's prefix is this run's own, so a re-run starts from no
-  # records.
+  # records. It runs herald's arguments as args lines, and on a pull request
+  # refuses a write step asked by apply or by args (ADR-0009).
   dogfood:
     name: dogfood ${{ matrix.store }}
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
@@ -409,6 +410,52 @@ jobs:
         with:
           config: ${{ runner.temp }}/herald.toml
           tag: v0.0.0-dogfood
+      - name: Dry-run the merge queues as herald's arguments, one to a line
+        if: matrix.store == 'markers'
+        uses: ./ # zizmor: ignore[self-repository]
+        env:
+          HERALD_DISCORD_TOKEN: ci-discord-token
+          HERALD_MARKER_SECRET: ci-marker-secret
+        with:
+          config: ${{ runner.temp }}/herald.toml
+          args: |
+            merge-queue
+            --private
+      - name: Refuse the apply input in a pull request's job
+        id: refused-apply
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: ./ # zizmor: ignore[self-repository]
+        with:
+          config: ${{ runner.temp }}/herald.toml
+          command: merge-queue
+          apply: true
+      - name: Refuse an args line --apply in a pull request's job
+        id: refused-args
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: ./ # zizmor: ignore[self-repository]
+        with:
+          config: ${{ runner.temp }}/herald.toml
+          args: |
+            merge-queue
+            --apply
+      - name: Check both were refused for the write step
+        if: github.event_name == 'pull_request'
+        env:
+          APPLY: ${{ steps.refused-apply.outcome }}
+          APPLY_REFUSED: ${{ steps.refused-apply.outputs.refused }}
+          ARGS: ${{ steps.refused-args.outcome }}
+          ARGS_REFUSED: ${{ steps.refused-args.outputs.refused }}
+        run: |
+          refused() {
+            local outcome="$1" said="$2"
+            [[ "$outcome" == failure && "$said" == "herald takes no write step (--apply) in a job a pull_request event starts, "* ]]
+          }
+          if ! refused "${APPLY}" "${APPLY_REFUSED}" || ! refused "${ARGS}" "${ARGS_REFUSED}"; then
+            echo "::error::the apply input ended ${APPLY} (${APPLY_REFUSED:-no refusal}) and the args line --apply ${ARGS} (${ARGS_REFUSED:-no refusal}); each is refused for its write step in a pull request's job."
+            exit 1
+          fi
       - name: Check every exchange was made, and nothing else
         run: |
           if ! curl -fsS http://127.0.0.1:8787/__done; then

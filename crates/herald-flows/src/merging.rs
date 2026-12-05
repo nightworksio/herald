@@ -348,14 +348,10 @@ fn named<'c>(config: &'c Config, name: Option<&str>) -> Result<Vec<&'c str>, Sto
             .get_key_value(name)
             .map(|(name, _)| vec![name.as_str()])
             .ok_or_else(|| {
+                let names: Vec<&str> = config.merge_queues.keys().map(String::as_str).collect();
                 Stop::Source(format!(
                     "no merge queue is named \"{name}\"; the merge queues are {}",
-                    config
-                        .merge_queues
-                        .keys()
-                        .map(|name| format!("\"{name}\""))
-                        .collect::<Vec<_>>()
-                        .join(", ")
+                    herald_core::quoted_list(&names)
                 ))
             }),
         None => Ok(config.merge_queues.keys().map(String::as_str).collect()),

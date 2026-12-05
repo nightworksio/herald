@@ -319,14 +319,10 @@ pub async fn queue<S: Store, C: Clock, G: Signer, H: Http>(
     (name, printed): (&str, Printed),
 ) -> Result<Board, Stop> {
     let Some(view) = config.views.get(name) else {
-        let names: Vec<String> = config
-            .views
-            .keys()
-            .map(|name| format!("\"{name}\""))
-            .collect();
+        let names: Vec<&str> = config.views.keys().map(String::as_str).collect();
         return Err(Stop::Source(format!(
             "no view is named \"{name}\"; the views are {}",
-            names.join(", ")
+            herald_core::quoted_list(&names)
         )));
     };
     let flow = (config, connected, ports);

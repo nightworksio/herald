@@ -13,8 +13,20 @@ branding:
 
 inputs:
   command:
-    description: What to run, announce (the run's release), poll (every source for what it has not seen) or housekeep (archive and lock threads that fell due).
-    default: announce
+    description: What to run, announce (the run's release), poll (every source for what it has not seen), housekeep (archive and lock threads that fell due) or merge-queue (each merge queue's entries and next steps, taken where apply says); announce where neither it nor args is given.
+    default: ""
+  args:
+    description: herald's arguments in place of command, one to a line, each passed as it is after --config and never read by a shell, such as the lines merge-queue, app-main and --apply. A line --apply is refused in a job a pull_request or pull_request_target event starts.
+    default: ""
+  queue:
+    description: The merge queue merge-queue reads, as [merge_queues.<name>] names it; every queue where not given.
+    default: ""
+  apply:
+    description: true to take merge-queue's steps with the queue's write credential; refused in a job a pull_request or pull_request_target event starts, which may run a pull request's code. false, the default, writes nothing and reads no write credential.
+    default: "false"
+  private:
+    description: true to say the run's output is private, so announce, poll and merge-queue name a private repository's events and entries in the log (ADR-0069).
+    default: "false"
   config:
     description: The config to read.
     default: herald.toml
@@ -25,7 +37,7 @@ inputs:
     description: The release whose binary to run, such as v0.1.0; the ref the Action is called at where that names a release or a release line.
     default: ""
   tag:
-    description: A release of the run's repository to announce, by its tag, where the run's event is not that release.
+    description: A release of the run's repository for announce to announce, by its tag, where the run's event is not that release.
     default: ""
   log-level:
     description: The least grave line the log writes, debug, info, warn or error; HERALD_LOG_LEVEL, then the config's [log] level, where not given.
@@ -34,9 +46,26 @@ inputs:
     description: How the log writes each line, text or json; HERALD_LOG_FORMAT, then the config's [log] format, where not given.
     default: ""
 
+outputs:
+  refused:
+    description: Why the Action refused its inputs, before it fetched or built herald; empty where it did not.
+    value: ${{ steps.inputs.outputs.refused }}
+
 runs:
   using: composite
   steps:
+    - name: Check the inputs
+      id: inputs
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+        ARGS: ${{ inputs.args }}
+        TAG: ${{ inputs.tag }}
+        QUEUE: ${{ inputs.queue }}
+        APPLY: ${{ inputs.apply }}
+        PRIVATE: ${{ inputs.private }}
+      run: bash "$GITHUB_ACTION_PATH/.github/action/run.sh" check
+
     - name: Choose a release or a build
       id: source
       shell: bash
@@ -188,15 +217,12 @@ runs:
         HERALD: ${{ steps.download.outputs.binary || steps.build.outputs.binary }}
         GITHUB_TOKEN: ${{ inputs.token }}
         COMMAND: ${{ inputs.command }}
+        ARGS: ${{ inputs.args }}
         CONFIG: ${{ inputs.config }}
         TAG: ${{ inputs.tag }}
+        QUEUE: ${{ inputs.queue }}
+        APPLY: ${{ inputs.apply }}
+        PRIVATE: ${{ inputs.private }}
         LOG_LEVEL: ${{ inputs.log-level }}
         LOG_FORMAT: ${{ inputs.log-format }}
-      run: |
-        case "$COMMAND" in
-          announce) set -- announce --from github ${TAG:+--release "$TAG"} ;;
-          poll) set -- poll ;;
-          housekeep) set -- housekeep ;;
-          *) echo "::error::herald's command input is announce, poll or housekeep"; exit 1 ;;
-        esac
-        "$HERALD" --config "$CONFIG" ${LOG_LEVEL:+--log-level "$LOG_LEVEL"} ${LOG_FORMAT:+--log-format "$LOG_FORMAT"} "$@"
+      run: bash "$GITHUB_ACTION_PATH/.github/action/run.sh" run
