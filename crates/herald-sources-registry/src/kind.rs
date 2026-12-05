@@ -9,7 +9,7 @@ use herald_wire::back::{Back, Held, Next, Reach, read};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::namespace::Namespaced;
-use crate::{Package, Registry, RegistryOptions, docker_hub};
+use crate::{Lister, Package, Registry, RegistryOptions, docker_hub};
 
 /// A package's versions on a registry: the registry, and the options its
 /// table reads into.
@@ -90,6 +90,13 @@ registry_kind!(
     "A repository's tags on Docker Hub.",
     docker_hub
 );
+registry_kind!(
+    PyPiKind,
+    Registry::PyPi,
+    "PyPI",
+    "A project's versions on PyPI, or on any Python index serving the Simple API.",
+    pypi
+);
 
 impl SourceConfig for RegistrySource {
     fn kind(&self) -> &'static str {
@@ -130,7 +137,8 @@ impl SourceConfig for RegistrySource {
     fn unlisted(&self) -> bool {
         self.options.namespace_of(self.registry).is_some()
             && (self.options.listed_visibility() != Visibility::Public
-                || (self.registry.lists_visibility() && self.options.token.is_some()))
+                || (self.registry.lister().is_some_and(Lister::lists_visibility)
+                    && self.options.token.is_some()))
     }
 
     fn projects(&self) -> Vec<String> {
@@ -149,10 +157,12 @@ impl SourceConfig for RegistrySource {
         let token = token.and_then(Credential::named);
         match (
             &self.options.package,
-            self.options.namespace_of(self.registry),
+            self.registry
+                .lister()
+                .zip(self.options.namespace_of(self.registry)),
         ) {
-            (None, Some(namespace)) => Polling::Many(Arc::new(Namespaced::new(
-                self.registry,
+            (None, Some((lister, namespace))) => Polling::Many(Arc::new(Namespaced::new(
+                lister,
                 namespace,
                 &self.options,
                 token,

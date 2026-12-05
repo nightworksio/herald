@@ -234,7 +234,7 @@ pub use standings::{Standings, Stood, Went};
 pub use subscription::Subscription;
 pub use symbols::Symbols;
 pub use token::KeptToken;
-pub use version::prerelease_version;
+pub use version::{pep440_prerelease, prerelease_version};
 pub use versions::{MOST_VERSIONS_COMPILED, VersionPattern, Versions};
 pub use waits::{WaitOptions, Waits};
 pub use withdrawal::{reissued, withdrawal};

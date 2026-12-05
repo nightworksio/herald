@@ -28,9 +28,10 @@ fn each_registry_is_a_kind_of_source_named_as_the_config_spells_it() {
             PackagistKind::NAME,
             CratesIoKind::NAME,
             NpmKind::NAME,
-            DockerHubKind::NAME
+            DockerHubKind::NAME,
+            PyPiKind::NAME
         ],
-        ["packagist", "crates-io", "npm", "docker-hub"]
+        ["packagist", "crates-io", "npm", "docker-hub", "pypi"]
     );
     for (checked, registry) in [
         (
@@ -42,6 +43,10 @@ fn each_registry_is_a_kind_of_source_named_as_the_config_spells_it() {
         (
             DockerHubKind::checked(named("library/nginx", None)),
             Registry::DockerHub,
+        ),
+        (
+            PyPiKind::checked(named("python-dateutil", None)),
+            Registry::PyPi,
         ),
     ] {
         let source = checked.unwrap();

@@ -40,9 +40,9 @@ impl TagOrdering {
 #[serde(deny_unknown_fields)]
 pub struct RegistryOptions {
     /// The package, as the registry names it: `vendor/name` on Packagist,
-    /// a crate's name, an npm package's name such as `@scope/name`, or a
+    /// a crate's name, an npm package's name such as `@scope/name`, a
     /// Docker Hub repository such as `library/caddy`, where an official
-    /// image may leave out `library/`.
+    /// image may leave out `library/`, or a PyPI project's name.
     #[schemars(example = "vendor/name")]
     pub package: Option<String>,
     /// The npm scope whose packages the source takes, each polled on its
@@ -104,13 +104,16 @@ pub struct RegistryOptions {
     pub listing_api: Option<String>,
     /// The registry's base URL, for a mirror or a private registry that
     /// answers as the public one does; the public registry's where absent.
+    /// A Python index's is its Simple API's, such as
+    /// `https://pypi.org/simple`.
     pub api: Option<String>,
     /// A token for a private package: npm's, sent as a bearer token;
     /// Private Packagist's Composer token, sent as HTTP Basic with the user
-    /// `token`; or a Docker Hub personal access token, exchanged with
-    /// `username` for a bearer token. crates.io takes none.
+    /// `token`; a Docker Hub personal access token, exchanged with
+    /// `username` for a bearer token; or a private Python index's, sent as
+    /// HTTP Basic with `username`. crates.io takes none.
     pub token: Option<SecretRef>,
-    /// The Docker Hub account `token` belongs to.
+    /// The Docker Hub or private Python index account `token` belongs to.
     pub username: Option<String>,
     /// How Docker Hub lists a repository's tags for a poll:
     /// `last_updated`, the most recently pushed first, where unset, or
@@ -147,8 +150,8 @@ pub struct RegistryOptions {
     /// absent, and at least `page`.
     #[schemars(with = "Option<NonZeroUsize>")]
     pub remembered: Option<NonZeroUsize>,
-    /// The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm, where absent, and at most four
-    /// times that.
+    /// The most of an answer parsed; "4MiB", "16MiB" on Packagist and
+    /// "32MiB" on npm and PyPI, where absent, and at most four times that.
     pub parse: Option<Size>,
 }
 
@@ -174,9 +177,11 @@ impl RegistryOptions {
         }
         match (registry.names_its_account(), &self.username, &self.token) {
             (true, None, Some(_)) | (true, Some(_), None) => {
-                return Err(
-                    "Docker Hub exchanges a personal access token with its account's username; give both token and username".to_owned(),
-                );
+                return Err(match registry {
+                    Registry::DockerHub => "Docker Hub exchanges a personal access token with its account's username; give both token and username",
+                    _ => "a private Python index takes its token as HTTP Basic with the account's username; give both token and username",
+                }
+                .to_owned());
             }
             (false, Some(_), _) => {
                 return Err(format!(

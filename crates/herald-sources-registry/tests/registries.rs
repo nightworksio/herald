@@ -1,5 +1,5 @@
-//! Packagist's, crates.io's, npm's and Docker Hub's answers, read from what
-//! each registry sends.
+//! Packagist's, crates.io's, npm's, Docker Hub's and PyPI's answers, read
+//! from what each registry sends.
 
 #[cfg(test)]
 mod registries {
@@ -17,11 +17,12 @@ mod registries {
     const NPM: &str = include_str!("../fixtures/npm-left-pad.json");
     const DOCKER_HUB: &str = include_str!("../fixtures/docker-hub-caddy.json");
 
-    const REGISTRIES: [Registry; 4] = [
+    const REGISTRIES: [Registry; 5] = [
         Registry::Packagist,
         Registry::CratesIo,
         Registry::Npm,
         Registry::DockerHub,
+        Registry::PyPi,
     ];
 
     fn package(registry: Registry, name: &str, api: Option<&str>) -> Package {
@@ -449,22 +450,30 @@ mod registries {
     #[test]
     fn what_each_registry_is_and_takes_is_named() {
         let kinds: Vec<&str> = REGISTRIES.iter().map(|registry| registry.kind()).collect();
-        assert_eq!(kinds, ["packagist", "crates-io", "npm", "docker-hub"]);
+        assert_eq!(
+            kinds,
+            ["packagist", "crates-io", "npm", "docker-hub", "pypi"]
+        );
         let tokens: Vec<bool> = REGISTRIES
             .iter()
             .map(|registry| registry.takes_token())
             .collect();
-        assert_eq!(tokens, [true, false, true, true]);
+        assert_eq!(tokens, [true, false, true, true, true]);
         let accounts: Vec<bool> = REGISTRIES
             .iter()
             .map(|registry| registry.names_its_account())
             .collect();
-        assert_eq!(accounts, [false, false, false, true]);
+        assert_eq!(accounts, [false, false, false, true, true]);
+        let exchanged: Vec<bool> = REGISTRIES
+            .iter()
+            .map(|registry| registry.exchanges_its_token())
+            .collect();
+        assert_eq!(exchanged, [false, false, false, true, false]);
         let moving: Vec<bool> = REGISTRIES
             .iter()
             .map(|registry| registry.moving_tags())
             .collect();
-        assert_eq!(moving, [false, false, false, true]);
+        assert_eq!(moving, [false, false, false, true, false]);
     }
 
     #[test]
@@ -479,6 +488,7 @@ mod registries {
             "jiff",
             "@nightworksio/herald",
             "library/caddy",
+            "python-dateutil",
         ];
         for (registry, name) in REGISTRIES.into_iter().zip(names) {
             assert_eq!(
@@ -494,6 +504,7 @@ mod registries {
         assert_eq!(options("left-pad", None).check(Registry::Npm), Ok(()));
         assert_eq!(options("caddy", None).check(Registry::DockerHub), Ok(()));
         assert!(options("@scope", None).check(Registry::Npm).is_err());
+        assert!(options("-dateutil", None).check(Registry::PyPi).is_err());
         let refused: Vec<String> = REGISTRIES
             .iter()
             .map(|registry| options("a/../b", None).check(*registry).unwrap_err())
@@ -503,6 +514,7 @@ mod registries {
             "the crate's name",
             "the package's name, or @scope/name",
             "the repository, such as library/caddy or caddy",
+            "the project's name, beginning and ending with a letter or digit",
         ];
         assert_eq!(
             refused,
@@ -554,6 +566,74 @@ mod registries {
             .versions(&Back::alone(answer(200, &prerelease.to_string())), None)
             .unwrap();
         assert!(polled.events[0].prerelease());
+    }
+
+    fn simple(files: &serde_json::Value) -> String {
+        json!({
+            "meta": {"api-version": "1.4", "_last-serial": 1},
+            "name": "python-dateutil",
+            "versions": ["2.8.2", "2.9.0rc1"],
+            "files": files,
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn pypi_s_versions_take_the_normalised_name_and_tell_a_pep_440_pre_release() {
+        let dateutil = package(Registry::PyPi, "Python_Dateutil", None);
+        let request = dateutil.versions_request(None, None);
+        assert_eq!(
+            request.url.redacted(),
+            "https://pypi.org/simple/python-dateutil/"
+        );
+        assert!(request.headers.iter().any(|(name, value)| name == "Accept"
+            && value.redacted() == "application/vnd.pypi.simple.v1+json"));
+        let files = json!([
+            {"filename": "python-dateutil-2.8.2.tar.gz", "url": "u", "hashes": {}, "upload-time": "2021-07-08T10:00:00Z"},
+            {"filename": "python_dateutil-2.9.0rc1-py3-none-any.whl", "url": "u", "hashes": {}, "upload-time": "2024-02-29T10:00:00Z"},
+        ]);
+        let polled = dateutil.versions(&answer(200, &simple(&files))).unwrap();
+        let found: Vec<(&str, bool)> = polled
+            .events
+            .iter()
+            .map(|event| (event.identity().as_str(), event.prerelease()))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("pypi/python-dateutil/2.9.0rc1", true),
+                ("pypi/python-dateutil/2.8.2", false)
+            ]
+        );
+        assert_eq!(polled.events[0].project(), "Python_Dateutil");
+        assert_eq!(
+            polled.events[1].link("release"),
+            Some("https://pypi.org/project/python-dateutil/2.8.2/")
+        );
+        assert_eq!(polled.etag.as_deref(), Some("\"6abc0fc9-14ab6\""));
+        let private = Package::new(
+            Registry::PyPi,
+            "dateutil",
+            &RegistryOptions {
+                api: Some("https://pypi.example/simple".to_owned()),
+                username: Some("ci".to_owned()),
+                ..RegistryOptions::default()
+            },
+        );
+        let asked = private.versions_request(None, Some(&Secret::new("PYPI_TOKEN", "t0k")));
+        assert_eq!(
+            asked.url.redacted(),
+            "https://pypi.example/simple/dateutil/"
+        );
+        assert!(
+            asked
+                .headers
+                .iter()
+                .any(|(name, value)| name == "Authorization"
+                    && value.redacted() == "Basic «secret:PYPI_TOKEN»")
+        );
+        let polled = private.versions(&answer(200, &simple(&files))).unwrap();
+        assert_eq!(polled.events[0].link("release"), None);
     }
 
     proptest! {
