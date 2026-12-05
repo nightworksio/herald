@@ -10,7 +10,7 @@ use serde::{Deserialize, Deserializer};
 
 use crate::namespace::Page;
 use crate::package::{Api, RegistryVersion};
-use herald_kinds::{Call, Host, Permit, UNDOCUMENTED, When};
+use herald_kinds::{Call, Host, Job, Permit, UNDOCUMENTED, When};
 use herald_ports::Method;
 
 /// What npm's listing of an organization's packages is called.
@@ -136,6 +136,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "the registry serves a public package's metadata with no credential",
         documented: &["https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md#getpackage"],
         when: When::Set("package"),
+        job: Job::Apart,
         calls: &[PACKAGE],
     },
     Permit {
@@ -147,6 +148,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.npmjs.com/using-private-packages-in-a-ci-cd-workflow#create-a-new-access-token",
         ],
         when: When::All(&[When::Set("package"), When::Set("token")]),
+        job: Job::Apart,
         calls: &[PACKAGE],
     },
     Permit {
@@ -158,6 +160,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.npmjs.com/about-access-tokens",
         ],
         when: When::Set("scope"),
+        job: Job::Apart,
         calls: &[Call {
             method: Method::Get,
             path: "/-/org/{}/package",

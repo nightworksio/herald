@@ -1,6 +1,6 @@
 //! What a GitLab source may do (ADR-0100).
 
-use herald_kinds::{Host, Permit, UNDOCUMENTED, When};
+use herald_kinds::{Host, Job, Permit, UNDOCUMENTED, When};
 use herald_ports::Method;
 
 use super::{
@@ -64,6 +64,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: When::Always,
+        job: Job::Apart,
         calls: &[call(Method::Get, "/api/v4/projects/{}")],
     },
     Permit {
@@ -76,6 +77,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: RELEASES,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/projects/{}/releases"),
             call(Method::Get, "/api/v4/projects/{}/releases/*"),
@@ -90,6 +92,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: TAGS,
+        job: Job::Apart,
         calls: &[call(Method::Get, "/api/v4/projects/{}/repository/tags")],
     },
     Permit {
@@ -105,6 +108,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: PACKAGES,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/projects/{}/packages"),
             call(Method::Get, "/api/v4/projects/{}/registry/repositories"),
@@ -127,6 +131,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: When::Any(&[RUNS, CAPACITY, FLAKY, BASE]),
+        job: Job::Apart,
         calls: &[call(Method::Get, "/api/v4/projects/{}/pipelines")],
     },
     Permit {
@@ -138,6 +143,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: When::Any(&[FLAKY, BASE, SIGN_IN]),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/projects/{}/pipelines/{}/jobs"),
             call(Method::Get, "/api/v4/projects/{}/jobs/{}"),
@@ -155,6 +161,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.gitlab.com/api/graphql/#token-authentication",
         ],
         when: When::Any(&[ALERTS, ADVISORIES]),
+        job: Job::Apart,
         calls: &[call(Method::Post, "/api/graphql")],
     },
     Permit {
@@ -163,6 +170,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "GitLab's GraphQL page gives `read_api` and `api` its queries; a CI job token cannot ask it",
         documented: &["https://docs.gitlab.com/api/graphql/#token-authentication"],
         when: When::All(&[OWNER, BATCHED]),
+        job: Job::Apart,
         calls: &[call(Method::Post, "/api/graphql")],
     },
     Permit {
@@ -174,6 +182,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: When::Any(&[PULLS, VIEW, MERGE_QUEUE, SIGN_IN, APPROVING]),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/projects/{}/merge_requests"),
             call(Method::Get, "/api/v4/projects/{}/merge_requests/{}"),
@@ -191,6 +200,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: When::Any(&[ISSUES, ISSUE_ROWS]),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/projects/{}/issues"),
             call(Method::Get, "/api/v4/groups/{}/issues"),
@@ -205,6 +215,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: When::Any(&[MILESTONES, HEADER, ISSUE_ROWS]),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/projects/{}/milestones"),
             call(Method::Get, "/api/v4/projects/{}/milestones/{}"),
@@ -219,6 +230,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: GROUP_MILESTONES,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/groups/{}/milestones"),
             call(Method::Get, "/api/v4/groups/{}/milestones/{}"),
@@ -233,6 +245,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: COUNTS,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/projects/{}/issues_statistics"),
             call(Method::Get, "/api/v4/groups/{}/issues_statistics"),
@@ -248,6 +261,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: OWNER,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/groups/{}/projects"),
             call(Method::Get, "/api/v4/users/{}/projects"),
@@ -264,6 +278,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.gitlab.com/user/permissions/#project-repositories",
         ],
         when: When::Any(&[When::Set("members"), CODEOWNERS]),
+        job: Job::Apart,
         calls: &[call(
             Method::Get,
             "/api/v4/projects/{}/repository/files/{}/raw",
@@ -279,6 +294,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: When::Any(&[CODEOWNERS, MERGE_QUEUE, AS_HERALD]),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/users"),
             call(Method::Get, "/api/v4/groups/{}"),
@@ -294,6 +310,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: MEMBER_HOOKS,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/projects/{}/hooks"),
             call(Method::Post, "/api/v4/projects/{}/hooks"),
@@ -311,6 +328,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             MEMBER_HOOKS,
             When::All(&[AS_TOKEN, When::Is("approve_token.expiry", "true")]),
         ]),
+        job: Job::Apart,
         calls: &[call(Method::Get, "/api/v4/personal_access_tokens/self")],
     },
     Permit {
@@ -322,6 +340,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: OWNER_VIEW,
+        job: Job::Apart,
         calls: &[call(Method::Get, "/api/v4/groups/{}/merge_requests")],
     },
     Permit {
@@ -333,6 +352,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: FILES,
+        job: Job::Apart,
         calls: &[call(
             Method::Get,
             "/api/v4/projects/{}/merge_requests/{}/diffs",
@@ -346,6 +366,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "GitLab's merge trains page names those roles and tiers",
         documented: &["https://docs.gitlab.com/api/merge_trains/", SCOPES],
         when: When::Any(&[When::Is("view.queue", "true"), MERGE_QUEUE]),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/projects/{}/merge_trains"),
             call(Method::Get, "/api/v4/projects/{}/merge_trains/{}"),
@@ -365,6 +386,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: TEAMS,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/groups/{}/descendant_groups"),
             call(Method::Get, "/api/v4/groups/{}/members"),
@@ -385,6 +407,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: When::Any(&[MERGE_QUEUE, AS_HERALD]),
+        job: Job::Apart,
         calls: &[
             call(
                 Method::Get,
@@ -415,6 +438,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: FORGE_RUNS,
+        job: Job::Apart,
         calls: &[call(
             Method::Post,
             "/api/v4/projects/{}/merge_trains/merge_requests/{}",
@@ -434,6 +458,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.gitlab.com/api/metadata/",
         ],
         when: FORGE_RUNS,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/version"),
             call(
@@ -455,6 +480,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: HERALD_RUNS,
+        job: Job::Apart,
         calls: &[call(
             Method::Put,
             "/api/v4/projects/{}/merge_requests/{}/rebase",
@@ -470,6 +496,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: HERALD_RUNS,
+        job: Job::Apart,
         calls: &[call(
             Method::Put,
             "/api/v4/projects/{}/merge_requests/{}/merge",
@@ -487,6 +514,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: When::Any(&[RETRIES, When::All(&[SIGN_IN, When::Set("write")])]),
+        job: Job::Apart,
         calls: &[call(Method::Post, "/api/v4/projects/{}/jobs/{}/retry")],
     },
     Permit {
@@ -501,6 +529,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.gitlab.com/api/oauth2/#revoke-a-token",
         ],
         when: SIGNED_IN,
+        job: Job::Apart,
         calls: &[
             call(Method::Post, "/oauth/authorize_device"),
             call(Method::Post, "/oauth/token"),
@@ -519,6 +548,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.gitlab.com/api/projects/#retrieve-a-project",
         ],
         when: STATUS_SIGN_IN,
+        job: Job::Apart,
         calls: &[
             call(Method::Post, "/oauth/authorize_device"),
             call(Method::Post, "/oauth/token"),
@@ -535,6 +565,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: When::Any(&[SIGNED_IN, AS_TOKEN, AS_HERALD]),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v4/user"),
             call(Method::Get, "/api/v4/users/{}"),
@@ -550,6 +581,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: AS_HERALD,
+        job: Job::Apart,
         calls: &[
             call(
                 Method::Get,
@@ -570,6 +602,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             SCOPES,
         ],
         when: APPROVING,
+        job: Job::Apart,
         calls: &[call(
             Method::Post,
             "/api/v4/projects/{}/merge_requests/{}/approve",

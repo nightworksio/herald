@@ -1,7 +1,7 @@
 //! What a Mastodon or ActivityPub destination may do at its server
 //! (ADR-0100).
 
-use herald_kinds::{Call, Host, Permit, UNDOCUMENTED, When};
+use herald_kinds::{Call, Host, Job, Permit, UNDOCUMENTED, When};
 use herald_ports::Method;
 
 const STATUS: &str = "/api/v1/statuses/{}";
@@ -22,6 +22,7 @@ pub(crate) const MASTODON_PERMITS: &[Permit] = &[
             "https://docs.joinmastodon.org/methods/statuses/#delete",
         ],
         when: When::Always,
+        job: Job::Apart,
         calls: &[
             Call {
                 method: Method::Post,
@@ -43,6 +44,7 @@ pub(crate) const MASTODON_PERMITS: &[Permit] = &[
         why: "Mastodon shows an account's private statuses only with it",
         documented: &["https://docs.joinmastodon.org/methods/accounts/#statuses"],
         when: When::Always,
+        job: Job::Apart,
         calls: &[Call {
             method: Method::Get,
             path: "/api/v1/accounts/{}/statuses",
@@ -54,6 +56,7 @@ pub(crate) const MASTODON_PERMITS: &[Permit] = &[
         why: "Mastodon asks it to read the token's own account",
         documented: &["https://docs.joinmastodon.org/methods/accounts/#verify_credentials"],
         when: When::Always,
+        job: Job::Apart,
         calls: &[VERIFY_CREDENTIALS],
     },
     Permit {
@@ -62,6 +65,7 @@ pub(crate) const MASTODON_PERMITS: &[Permit] = &[
         why: "Mastodon serves its instance's description to anyone",
         documented: &["https://docs.joinmastodon.org/methods/instance/#v2"],
         when: When::Always,
+        job: Job::Apart,
         calls: &[Call {
             method: Method::Get,
             path: "/api/v2/instance",
@@ -88,6 +92,7 @@ pub(crate) const ACTOR_PERMITS: &[Permit] = &[Permit {
     why: "ActivityPub names no permission for posting to an inbox; the receiving server checks the request's HTTP signature",
     documented: &["https://www.w3.org/TR/activitypub/#delivery"],
     when: When::Always,
+    job: Job::Apart,
     calls: &[Call {
         method: Method::Post,
         path: "/*",

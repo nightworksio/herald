@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{Local, Opened, Opening, StoreConfig, StoreKind};
+use herald_kinds::{
+    Entry, GITHUB_TOKEN, JobPermission, Local, Opened, Opening, StoreConfig, StoreKind,
+};
 use herald_ports::RecordOptions;
 
 use crate::{GitBranch, StoreOptions};
@@ -45,6 +47,18 @@ impl StoreConfig for StoreOptions {
 
     fn note(&self) -> Option<&'static str> {
         Some(LISTED)
+    }
+
+    fn job(&self) -> &'static [Entry] {
+        let token = self
+            .token
+            .as_ref()
+            .map_or(GITHUB_TOKEN, |token| token.secret.as_str());
+        if token == GITHUB_TOKEN {
+            &[Entry::write(JobPermission::Contents)]
+        } else {
+            &[]
+        }
     }
 
     fn open<'s, 'o: 's>(
@@ -102,5 +116,24 @@ mod tests {
         assert_eq!(options.kept_by(RecordKind::Notes), None);
         assert!(!options.reads_posts());
         assert_eq!(options.most_record(), Some(MOST_RECORD));
+        assert!(options.job().is_empty());
+    }
+
+    #[test]
+    fn the_job_s_own_token_keeps_its_records_with_contents_write() {
+        let write = [Entry::write(JobPermission::Contents)];
+        let absent = StoreOptions {
+            repository: None,
+            branch: None,
+            token: None,
+            api: None,
+            key: secret("K"),
+        };
+        assert_eq!(absent.job(), write);
+        let named = StoreOptions {
+            token: Some(secret(GITHUB_TOKEN)),
+            ..absent
+        };
+        assert_eq!(named.job(), write);
     }
 }

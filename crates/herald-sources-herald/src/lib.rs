@@ -18,8 +18,8 @@ use std::sync::Arc;
 
 use herald_core::{Grant, Kind, SecretRef};
 use herald_kinds::{
-    Bound, Call, Credential, Fault, Host, Peering, Permit, Polling, Receive, Remembers, Source,
-    SourceConfig, SourceKind, When,
+    Bound, Call, Credential, Fault, Host, Job, Peering, Permit, Polling, Receive, Remembers,
+    Source, SourceConfig, SourceKind, When,
 };
 use herald_peers::feed::{IDENTITY_MOST, PAGE_MOST, PROJECT_MOST};
 use herald_ports::Method;
@@ -63,6 +63,7 @@ impl SourceKind for HeraldKind {
             why: UNCREDENTIALED,
             documented: &[],
             when: When::Set("peer"),
+            job: Job::Apart,
             calls: &[Call {
                 method: Method::Get,
                 path: "/herald/v1/feeds/{}",
@@ -74,6 +75,7 @@ impl SourceKind for HeraldKind {
             why: UNCREDENTIALED,
             documented: &[],
             when: When::Set("url"),
+            job: Job::Apart,
             calls: &[Call {
                 method: Method::Get,
                 path: "/*",
@@ -85,6 +87,7 @@ impl SourceKind for HeraldKind {
             why: UNCREDENTIALED,
             documented: &[],
             when: When::Set("static"),
+            job: Job::Apart,
             calls: &[
                 Call {
                     method: Method::Get,

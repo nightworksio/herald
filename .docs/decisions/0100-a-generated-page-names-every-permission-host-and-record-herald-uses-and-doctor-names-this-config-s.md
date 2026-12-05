@@ -39,6 +39,27 @@ permission.
 4. **`herald doctor --permissions`** prints the same for this config
    alone: each credential, the least permission each route and feature
    needs, and each host it reaches.
+5. **A GitHub Actions job's own token.** Each permit also says which
+   credential makes its requests in a GitHub Actions job (`Permit::job`):
+   never the job's own token, the job itself, the source's `token`, or a
+   `write` credential. Where that credential can be the job's
+   `GITHUB_TOKEN`, it names the entries of the workflow's `permissions:`
+   that grant it, each checked against GitHub's workflow syntax page and
+   its "Permissions required for GitHub Apps" tables; where no entry can
+   (secret scanning alerts, an owner's other repositories, organization
+   teams and alerts, the token being limited to the workflow's
+   repository) or none is named (Metadata, which `permissions:` has no
+   key for; the GraphQL API; packages), it says so with why, and no entry
+   is guessed. `.docs/security.md` shows them as a GitHub Actions column
+   for each kind with such a permit. `herald doctor --permissions --for
+   actions` prints the `permissions:` block one config needs: `contents:
+   read` for the checkout of the config, each entry of each request the
+   config has `GITHUB_TOKEN` make (a source whose `token` names it and that
+   reads as no App, a `write` credential naming it, the job itself), each
+   the store needs (a git-branch store pushing with it needs `contents:
+   write`) and `contents: write` where `[federation.pages]` commits with
+   it; each key at the most access any of them needs and with what needs
+   it, then each request no entry grants.
 
 ## Alternatives
 
@@ -52,6 +73,8 @@ permission.
 - An undeclared call fails CI before it ships.
 - A reviewer reads one page for what herald may do, where it goes and
   what it keeps.
+- A workflow grants herald's job the least its config needs, read from
+  the same tables as the page.
 
 ## Related
 

@@ -65,10 +65,11 @@ fn a_permit_the_platform_documents_none_for_is_said_so_and_a_pipe_is_escaped() {
         why: "no page names one",
         documented: &["https://example.test/a", "https://example.test/b"],
         when: herald_kinds::When::Set("merge_queue"),
+        job: Job::Apart,
         calls: &[],
     };
     assert_eq!(
-        row(&permit),
+        row(&permit, false),
         "| enqueue \\| jump | not documented by the platform | `merge_queue` set | no page names one [1](https://example.test/a) [2](https://example.test/b) The platform documents none, so it may need a permission herald cannot name. |\n"
     );
     let bare = Permit {
@@ -78,7 +79,21 @@ fn a_permit_the_platform_documents_none_for_is_said_so_and_a_pipe_is_escaped() {
         ..permit
     };
     assert_eq!(
-        row(&bare),
+        row(&bare, false),
         "| post | none beyond the credential | `merge_queue` set | no page names one |\n"
+    );
+    let alerts = Permit {
+        job: Job::Token(herald_kinds::Grant::Entries(&[herald_kinds::Entry::read(
+            herald_kinds::JobPermission::VulnerabilityAlerts,
+        )])),
+        ..bare
+    };
+    assert_eq!(
+        row(&alerts, true),
+        "| post | none beyond the credential | `vulnerability-alerts: read` | `merge_queue` set | no page names one |\n"
+    );
+    assert_eq!(
+        row(&bare, true),
+        "| post | none beyond the credential | never the job's token | `merge_queue` set | no page names one |\n"
     );
 }

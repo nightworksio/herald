@@ -155,8 +155,8 @@ async fn stopping(
         Reading::Doctor(asked) => Some(asked),
         _ => None,
     };
-    if doctored.is_some_and(|asked| asked.permissions) {
-        return needed(&cli.config, vars, out, err);
+    if let Some(asked) = doctored.filter(|asked| asked.permissions) {
+        return needed(&cli.config, vars, asked.job, out, err);
     }
     let destined = match &reading {
         Reading::Preview(flags) => flags.destination.as_deref(),
@@ -549,26 +549,32 @@ fn rewrite(path: &str, text: String) -> Result<(), String> {
 }
 
 /// `herald doctor --permissions` on the config at `path`, read on a host
-/// whose environment is `vars`; a config holding a mistake is refused as
-/// every command refuses it.
+/// whose environment is `vars`, for the job's own token of the CI `job`
+/// where it names one; a config holding a mistake is refused as every
+/// command refuses it.
 fn needed(
     path: &str,
     vars: &BTreeMap<String, String>,
+    job: Option<doctoring::TokenOf>,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
-    let tables = text(path).and_then(|text| {
+    let read = text(path).and_then(|text| {
         let directory = Path::new(path).parent().unwrap_or(Path::new(""));
         let beside = Beside::new(directory, vars)?;
         let tables =
             herald_config::tables(path, &text, &beside).map_err(|errors| errors.to_string())?;
-        loaded(path, &text, vars)?;
-        Ok(tables)
+        Ok((tables, loaded(path, &text, vars)?))
     });
-    match tables {
-        Ok(tables) => {
-            let kinds = herald_compose::kinds();
-            permissions::print(&herald_config::needs(&tables, &kinds), out);
+    match read {
+        Ok((tables, config)) => {
+            let needs = herald_config::needs(&tables, &herald_compose::kinds());
+            match job {
+                Some(doctoring::TokenOf::Actions) => {
+                    permissions::print_job(&herald_config::granted(&config, &needs), out);
+                }
+                None => permissions::print(&needs, out),
+            }
             DONE
         }
         Err(message) => {

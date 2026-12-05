@@ -30,6 +30,8 @@ mod files;
 #[cfg(test)]
 mod github_apps;
 #[cfg(test)]
+mod granted;
+#[cfg(test)]
 mod grants;
 #[cfg(test)]
 mod grouping;

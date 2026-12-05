@@ -5,7 +5,7 @@ use std::sync::Arc;
 use herald_core::{RecordKind, SecretRef};
 use herald_ports::RecordOptions;
 
-use crate::{Itself, Local, Opened, Opening};
+use crate::{Entry, Itself, Local, Opened, Opening};
 
 /// The `[store]` table in `herald.toml`, read: what every kind of store's
 /// options are to the config and the flows that read it.
@@ -93,6 +93,12 @@ pub trait StoreConfig: fmt::Debug + Send + Sync + Itself {
     /// costs, for the doctor to name.
     fn loosened(&self) -> Vec<(&'static str, &'static str)> {
         Vec::new()
+    }
+
+    /// Each entry of a GitHub Actions job's `permissions:` the job's own
+    /// token needs to keep the records; none where it keeps none.
+    fn job(&self) -> &'static [Entry] {
+        &[]
     }
 
     /// It, opened through `opening`, keeping its records as `options` say:

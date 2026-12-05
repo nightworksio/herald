@@ -140,7 +140,7 @@ host = "smtp.example"
 
 #[test]
 fn a_permit_is_needed_surely_where_any_table_decides_it_else_where_it_depends() {
-    use herald_kinds::{Permit, When};
+    use herald_kinds::{Job, Permit, When};
     const DEPENDS: When = When::Depends("an organization");
     const VIEWED: When = When::Any(&[When::Set("pin"), When::All(&[When::Set("view"), DEPENDS])]);
     let permit = |when| Permit {
@@ -149,6 +149,7 @@ fn a_permit_is_needed_surely_where_any_table_decides_it_else_where_it_depends() 
         why: "w",
         documented: &[],
         when,
+        job: Job::Apart,
         calls: &[],
     };
     let empty = toml::Table::new();

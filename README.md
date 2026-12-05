@@ -1031,7 +1031,9 @@ Secrets are named in the config and never written in it, redacted in every
 log, error and dry run, and every inbound request is verified before it is
 parsed ([ADR-0007](.docs/decisions/0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md)).
 [`.docs/security.md`](.docs/security.md) names every permission, host and
-record herald uses, and `herald doctor --permissions` those a config needs.
+record herald uses, `herald doctor --permissions` those a config needs, and
+`herald doctor --permissions --for actions` the `permissions:` block a GitHub
+Actions job grants its own `GITHUB_TOKEN` for it.
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Contributing

@@ -58,6 +58,17 @@ pub(crate) struct DoctorArgs {
     /// queues that need it, and each host it calls, as lines (ADR-0100).
     #[arg(long, conflicts_with_all = ["online", "post"])]
     pub(crate) permissions: bool,
+    /// With `--permissions`, print instead the `permissions:` a job of this
+    /// CI grants its own token for the config (ADR-0100).
+    #[arg(long = "for", value_enum, requires = "permissions")]
+    pub(crate) job: Option<TokenOf>,
+}
+
+/// The CI whose job's own token `--for` prints the `permissions:` for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum TokenOf {
+    /// GitHub Actions, whose job's own token is `GITHUB_TOKEN`.
+    Actions,
 }
 
 /// The test messages `herald doctor --post` posts, kept in a store of their
