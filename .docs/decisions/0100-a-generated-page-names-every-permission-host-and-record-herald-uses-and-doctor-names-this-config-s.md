@@ -38,7 +38,9 @@ permission.
    README's "Security" and SECURITY.md link it.
 4. **`herald doctor --permissions`** prints the same for this config
    alone: each credential, the least permission each route and feature
-   needs, and each host it reaches.
+   needs, and each host it reaches. A board's living route is a route
+   there (ADR-0056), and it pins where it sets no `pin`, as the route
+   itself does.
 
 ## Alternatives
 

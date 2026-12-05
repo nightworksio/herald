@@ -5,10 +5,11 @@ use herald_core::{
 };
 use herald_ports::{Credential, Http, HttpError, Learned, Request};
 
+use crate::acts::Act;
 use crate::interact::MESSAGE;
 use crate::look::Look;
 use crate::options::RouteOptions;
-use crate::read::{failure, read};
+use crate::read::{read, refusal};
 use crate::request::{chore, step};
 use crate::unpin::unpinned;
 
@@ -153,7 +154,8 @@ impl Discord {
             Ok(request) => request,
             Err(refusal) => return Ok(Sent::Refused(refusal.to_string())),
         };
-        Ok(read(self, step_to_take, &http.send(request).await?))
+        let act = Act::of(self, step_to_take, entry);
+        Ok(read(self, (step_to_take, act), &http.send(request).await?))
     }
 
     /// Does `housekeeping` to the thread `thread`. A lock unarchives the
@@ -173,8 +175,9 @@ impl Discord {
             Ok(requests) => requests,
             Err(refusal) => return Ok(Sent::Refused(refusal.to_string())),
         };
+        let act = Some(Act::chore(housekeeping));
         for request in requests {
-            if let Some(failure) = failure(&http.send(request).await?, self.waits) {
+            if let Some(failure) = refusal(&http.send(request).await?, self.waits, act) {
                 return Ok(failure);
             }
         }

@@ -50,7 +50,8 @@ pub use opening::{
     Opening, SqlAt, unopened,
 };
 pub use permit::{
-    Call, Decision, Declared, Host, Permit, SECRET_URL, Setting, UNDOCUMENTED, When, call, declares,
+    Call, Decision, Declared, Host, PINS, Permit, SECRET_URL, Setting, UNDOCUMENTED, When, call,
+    declares,
 };
 pub use placement::{Placed, Placement};
 pub use pulling::{Instance, Origin, Peering, PublicKey, Pull, Pulling, Receive, Trust, Unpulled};

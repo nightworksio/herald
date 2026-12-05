@@ -7,6 +7,7 @@
 //! request built from the announcement and the steps already landed, and
 //! each response is read back into the facts the ledger records.
 
+mod acts;
 mod audience;
 mod config;
 mod declared;

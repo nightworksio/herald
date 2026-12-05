@@ -2,7 +2,7 @@
 //! bot scopes Slack's method page lists for it in public and private
 //! channels. The app manifest asks for every scope they name.
 
-use herald_kinds::{Call, Host, Permit, SECRET_URL, When};
+use herald_kinds::{Call, Host, PINS, Permit, SECRET_URL, When};
 use herald_ports::Method;
 
 /// A Web API method and the bot scopes it needs.
@@ -145,7 +145,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         platform_permission: PINS_ADD.scopes,
         why: "Slack asks it to pin or unpin a message",
         documented: &[],
-        when: When::All(&[TOKEN, When::Set("pin")]),
+        when: When::All(&[TOKEN, PINS]),
         calls: &[PINS_ADD.call, PINS_REMOVE.call],
     },
     Permit {
@@ -153,7 +153,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         platform_permission: PINS_LIST.scopes,
         why: "Slack asks it to read a channel's pins",
         documented: &[],
-        when: When::All(&[TOKEN, When::Set("pin")]),
+        when: When::All(&[TOKEN, PINS]),
         calls: &[PINS_LIST.call],
     },
     Permit {

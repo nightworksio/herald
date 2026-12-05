@@ -65,8 +65,8 @@ JSON document, which [`herald-doctor.schema.json`](herald-doctor.schema.json)
 describes. Both show the instance among other heralds
 ([federation](.docs/federation.md)). `--online` also reads every secret and
 asks each destination, with nothing posted, whether it takes its credential and
-grants what each route needs: a Discord bot's permissions for the route's
-features, a Slack bot token's scopes, a Matrix bot's power level in its room, a
+grants what each route needs: a Discord bot's permissions in the route's
+channel as Discord resolves them, a Slack bot token's scopes, a Matrix bot's power level in its room, a
 Mastodon server's own character limit against the route's `limit`, and a Slack
 incoming webhook by an empty post Slack refuses before anything reaches the
 channel. `--online --post` also posts one test message to each route's

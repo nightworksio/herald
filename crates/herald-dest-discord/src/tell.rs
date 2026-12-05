@@ -7,8 +7,9 @@ use herald_kinds::Telling;
 use herald_ports::{Http, HttpError, Method, Request, Response};
 use serde_json::{Map, Value, json};
 
+use crate::acts::Act;
 use crate::discord::Discord;
-use crate::read::failure;
+use crate::read::refusal;
 use crate::request::{channel, endpoint, json, open_thread, recorded};
 
 /// The body of a message holding `telling`'s line and mentioning no one,
@@ -36,9 +37,9 @@ fn posted(discord: &Discord, channel: &str, body: &Value) -> Result<Request, Dec
     ))
 }
 
-/// What Discord's `response` says of a line.
-fn read(discord: &Discord, response: &Response) -> Sent {
-    failure(response, discord.waits).unwrap_or_else(|| Sent::Landed(Facts::default()))
+/// What Discord's `response` to the bot's `act` says of a line.
+fn read(discord: &Discord, act: Act, response: &Response) -> Sent {
+    refusal(response, discord.waits, Some(act)).unwrap_or_else(|| Sent::Landed(Facts::default()))
 }
 
 /// The requests telling `telling`'s line, each sent once the one before it
@@ -67,12 +68,16 @@ pub(crate) async fn told<H: Http>(
         Ok(planned) => planned,
         Err(declined) => return Ok(Sent::Refused(declined.to_string())),
     };
+    let act = match telling.line {
+        ActLine::Reply => Act::Reply,
+        ActLine::Thread | ActLine::Channel | ActLine::None => Act::TellInThread,
+    };
     let first = http.send(line.clone()).await?;
     let (Some(start), status::NOT_FOUND) = (start, first.status) else {
-        return Ok(read(discord, &first));
+        return Ok(read(discord, act, &first));
     };
-    let start = read(discord, &http.send(start).await?);
-    Ok(match (read(discord, &http.send(line).await?), start) {
+    let start = read(discord, Act::OpenThreadToTell, &http.send(start).await?);
+    Ok(match (read(discord, act, &http.send(line).await?), start) {
         (Sent::Landed(facts), _) => Sent::Landed(facts),
         (unsent, Sent::Landed(_)) => unsent,
         (_, unstarted) => unstarted,

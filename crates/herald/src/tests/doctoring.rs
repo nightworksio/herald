@@ -478,3 +478,52 @@ fn doctor_names_each_signed_peer_and_the_keys_it_handed_over_to() {
         unopened.out
     );
 }
+
+#[test]
+fn online_doctor_names_the_permission_a_channel_withholds_from_the_bot_s_role() {
+    let world = World::default();
+    let guild = "1566200000000000900";
+    let channel = json!({
+        "id": "1566200000000000100",
+        "type": 5,
+        "guild_id": guild,
+        "permission_overwrites": [
+            { "id": guild, "type": 0, "allow": "0", "deny": (1u64 << 11).to_string() },
+            { "id": "1566200000000000902", "type": 0, "allow": (1u64 << 11).to_string(), "deny": "0" },
+        ],
+    });
+    let server = json!({
+        "id": guild,
+        "owner_id": "1",
+        "roles": [
+            { "id": guild, "name": "@everyone", "permissions": (1u64 << 10).to_string() },
+            { "id": "1566200000000000901", "name": "Herald", "permissions": (1u64 << 11).to_string() },
+            { "id": "1566200000000000902", "name": "Satellites", "permissions": "0" },
+        ],
+    });
+    discord(
+        &world,
+        &[
+            ("/users/@me", 200, r#"{"id":"1566200000000000999"}"#),
+            ("/channels/1566200000000000100", 200, &channel.to_string()),
+            (&format!("/guilds/{guild}"), 200, &server.to_string()),
+            (
+                &format!("/guilds/{guild}/members/1566200000000000999"),
+                200,
+                r#"{"roles":["1566200000000000901"]}"#,
+            ),
+            (
+                &format!("/guilds/{guild}/onboarding"),
+                200,
+                r#"{"default_channel_ids":[],"prompts":[]}"#,
+            ),
+        ],
+    );
+    let run = herald(&setup(CONFIG), &world, &["doctor", "--online"]);
+    assert_eq!(run.code, STOPPED, "{}", run.out);
+    assert!(
+        run.out.contains("routes[0].channel: announcing on the route releases cannot be served: the bot lacks Send Messages in the channel, so herald cannot post each announcement; give the bot's role Send Messages there"),
+        "{}",
+        run.out
+    );
+}

@@ -87,11 +87,11 @@ pub struct Tables {
     pub destinations: toml::Table,
     /// Each source's table, by name.
     pub sources: toml::Table,
-    /// Each route's table.
+    /// Each route's table, each board's living route among them.
     pub routes: Vec<toml::Table>,
     /// Each view's table, by name.
     pub views: toml::Table,
-    /// Each report's table, by name.
+    /// Each report's table, each board's among them, by name.
     pub reports: toml::Table,
     /// Each rule's table, by name.
     pub rules: toml::Table,
@@ -101,8 +101,8 @@ pub struct Tables {
 
 /// The tables the config `text`, read from the file named `file`, names its
 /// destinations, sources, routes, views, reports, rules and merge queues
-/// with, a local preset read through
-/// `files`.
+/// with, a local preset read through `files`, each board's report and
+/// living route among the reports and routes.
 ///
 /// # Errors
 ///
@@ -112,7 +112,9 @@ pub fn tables(file: &str, text: &str, files: &dyn Files) -> Result<Tables, Error
     let mut loader = Loader::new(file, text, &kinds);
     let (root, syntax) = DeTable::parse_recoverable(text);
     let mut adopting = Vec::new();
-    let (sections, expanded) = loader.expanding((root.into_inner(), &syntax), files, &mut adopting);
+    let (mut sections, expanded) =
+        loader.expanding((root.into_inner(), &syntax), files, &mut adopting);
+    let boards = loader.boards(sections.boards.take(), (expanded.reports, expanded.routes));
     if !loader.errors.is_empty() {
         return Err(loader.failed());
     }
@@ -128,12 +130,7 @@ pub fn tables(file: &str, text: &str, files: &dyn Files) -> Result<Tables, Error
         .and_then(|value| value.try_into::<Vec<toml::Value>>().ok())
         .unwrap_or_default()
         .into_iter()
-        .chain(
-            expanded
-                .routes
-                .into_iter()
-                .filter_map(|(_, route)| plain(route)),
-        )
+        .chain(boards.routes.into_iter().filter_map(|(_, route)| plain(route)))
         .filter_map(|route| route.try_into::<toml::Table>().ok())
         .collect();
     let section = |value: Option<Value<'_>>, parts: Vec<Part<'_>>| {
@@ -150,7 +147,7 @@ pub fn tables(file: &str, text: &str, files: &dyn Files) -> Result<Tables, Error
         sources: table(sections.sources),
         routes,
         views: section(sections.views, expanded.views),
-        reports: section(sections.reports, expanded.reports),
+        reports: section(sections.reports, boards.reports),
         rules: section(sections.rules, expanded.rules),
         merge_queues: section(sections.merge_queues, expanded.merge_queues),
     })
