@@ -552,6 +552,25 @@ sends nothing more; its refusal names by place, such as `to[1]` or
 `bcc[0]`, which recipients received it and which missed it, and no
 address.
 
+### `git-branch`
+
+A token that may push to the repository's `herald-state` branch
+(`branch`): a fine-grained token or GitHub App limited to the one
+repository with Contents: read and write, a classic token's `repo`, or a
+workflow's own `GITHUB_TOKEN` with `contents: write`
+(<https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps#repository-permissions-for-contents>,
+<https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents>).
+`token` is the secret `GITHUB_TOKEN` where absent, and `repository` the
+run's own (`GITHUB_REPOSITORY`); a run outside the repository's own
+Actions names `repository`. Before its first write a run reads the
+branch's reference; where there is none it makes the branch from a commit
+of its own with no parent, holding one `README.md`, so none of the
+repository's files or workflows ride on it. GitHub refuses a reference
+that exists, so of two runs making it at once one names it and the other
+writes on it. GitHub makes no reference in an empty repository
+(<https://docs.github.com/en/rest/git/refs#create-a-reference>), so one
+first commit on any branch comes before herald's first write (ADR-0005).
+
 ### `forgejo-branch`
 
 A token that may push to the repository's `herald-state` branch: an
@@ -559,8 +578,10 @@ access token limited to the one repository, with `write:repository`
 (<https://forgejo.org/docs/latest/user/token-scope/>). herald's first
 write makes the branch in an empty repository; in one that holds other
 branches it is made once, with no history, such as with
-`git switch --orphan herald-state`, an empty commit and a push
-(ADR-0090).
+`git switch --orphan herald-state`, an empty commit and a push, as
+Forgejo's API makes a new branch only from an existing one (`new_branch`
+of `POST /repos/{owner}/{repo}/contents`) and makes no tree, commit or
+reference of its own (ADR-0090).
 
 ### `gitlab-branch`
 
@@ -574,7 +595,10 @@ project, so the fine-grained token reaches the least. A CI/CD job token
 cannot create commits through the API. herald's first write makes the
 branch in an empty project; in one that holds other branches it is made
 once, with no history, such as with `git switch --orphan herald-state`, an
-empty commit and a push. On GitLab Self-Managed and GitLab Dedicated, a
+empty commit and a push, as GitLab's commits API starts a new branch
+from `start_branch` or `start_sha` alone
+(<https://docs.gitlab.com/api/commits/#create-a-commit-with-multiple-files-and-actions>).
+On GitLab Self-Managed and GitLab Dedicated, a
 run in the project's CI/CD reaches its own instance; elsewhere the store's
 `api` names it (ADR-0103).
 

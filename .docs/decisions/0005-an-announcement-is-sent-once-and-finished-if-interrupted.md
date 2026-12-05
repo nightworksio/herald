@@ -104,6 +104,15 @@ all still has the destination, and the destination holds the posts.
    `Kv`, and the rest over `Http`. The driver supplies the connection
    (ADR-0001).
 
+   The `git-branch` store makes its branch. Before its first write a run
+   reads the branch's reference through GitHub's Git references API. Where
+   there is none, it makes one commit with no parent, holding only a
+   `README.md`, and names it by creating the reference. GitHub refuses a
+   reference that exists, so of two runs making the branch at once one
+   names it and the other writes on that one's branch. GitHub makes no
+   reference in an empty repository, so there a first commit on any branch
+   comes before herald's first write.
+
    Every write to `actions-cache` uploads every record it keeps, and each
    generation counts against the cache's quota. So by default it keeps only
    the ledger, cursors, schedules and deliveries. Its `keeps` setting adds any

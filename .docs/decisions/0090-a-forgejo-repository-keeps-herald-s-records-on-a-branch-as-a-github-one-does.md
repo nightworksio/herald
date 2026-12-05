@@ -53,7 +53,12 @@ would replace a record someone else changed since herald read it.
    an empty repository. In a repository that holds other branches it is
    made once, with no history, so none of the repository's files or
    workflows ride on it, such as with `git switch --orphan herald-state`,
-   an empty commit and a push; until then a write says so.
+   an empty commit and a push; until then a write says so. Forgejo's API
+   makes a new branch only from an existing one (`new_branch` of
+   `POST /repos/{owner}/{repo}/contents`), and its Git API reads trees,
+   commits and references but makes none, so herald cannot make the
+   branch with no history itself, as `git-branch` does on GitHub
+   (ADR-0005).
 4. **Reads are bounded.** A record is read whole through the contents API,
    at most 1 MB, as git-branch's are, and one Forgejo answered only in part,
    as an instance answers a file past its `[api] DEFAULT_MAX_BLOB_SIZE`,
