@@ -56,7 +56,7 @@ no separate requirements document, and there are no requirement IDs.
 | [0036](0036-a-route-announces-each-project-as-an-actor-of-its-own.md) | A route announces each project as an actor of its own | Accepted |
 | [0037](0037-gitlab-owners-poll-through-graphql-and-forgejo-owners-follow-their-feed.md) | GitLab owners poll through GraphQL, and Forgejo owners follow their feed | Accepted |
 | [0038](0038-a-route-matches-each-event-by-its-origin.md) | A route matches each event by its origin | Accepted; extended by [0050](0050-a-forge-source-announces-its-ci-runs-and-a-route-matches-by-attributes.md) |
-| [0039](0039-a-registry-source-takes-every-package-of-a-namespace.md) | A registry source takes every package of a namespace | Accepted |
+| [0039](0039-a-registry-source-takes-every-package-of-a-namespace.md) | A registry source takes every package of a namespace | Accepted; decision 3's Docker Hub sign-in for a namespace past 100 repositories amended in place on 2026-12-05 |
 | [0040](0040-a-ghcr-source-announces-an-owner-s-images-as-their-repositories-projects.md) | A ghcr source announces an owner's images as their repositories' projects | Accepted; decision 3's template reading the image's name amended in place on 2026-12-05 |
 | [0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) | An owner learns of its repositories by push, and reads as a GitHub App | Accepted |
 | [0042](0042-an-oci-source-announces-an-image-s-tags-on-any-registry.md) | An oci source announces an image's tags on any registry | Accepted |

@@ -720,7 +720,11 @@ one by one. Packagist lists a vendor through `/packages/list.json` at
 beside `api`, and never sends its token there; `listing = "composer"`
 lists a Composer repository's `packages.json` at `api` instead, as
 Private Packagist and Satis serve it. crates.io and Docker Hub list page
-by page, `listed_page` (100, at most 100) to a page. A Packagist or
+by page, `listed_page` (100, at most 100) to a page. Docker Hub lists at
+most 100 of a namespace's repositories without a sign-in, so a larger
+namespace needs `username` and `token`, a personal access token that may
+read public repositories; `herald doctor --online` counts the namespace's
+repositories and checks the token's exchange. A Packagist or
 Docker Hub listing that names a package outside the vendor or namespace
 fails, keeping the packages last listed, and `herald doctor --online`
 names it. A listed name that is not a package's name, as

@@ -38,10 +38,32 @@ pub(crate) fn exchanged(response: &herald_ports::Response) -> Option<String> {
 /// What Docker Hub's listing of a namespace's repositories is called.
 pub(crate) const REPOSITORIES: &str = "Docker Hub's repositories of a namespace";
 
+/// The most of a namespace's repositories Docker Hub lists to a request
+/// without a sign-in: a page past them is refused.
+pub(crate) const ANONYMOUS_LISTED: usize = 100;
+
+/// What doctor says of a namespace source without a sign-in.
+pub(crate) const ANONYMOUS_NOTE: &str = "Docker Hub lists at most 100 of a namespace's repositories without a sign-in, so a namespace holding more fails its listing until the source gives username and token; herald doctor --online counts them.";
+
 #[derive(Deserialize)]
 struct Repositories {
     results: Vec<Repository>,
     next: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Counted {
+    count: usize,
+}
+
+/// How many repositories the namespace whose listing's page is `body`
+/// holds, as the page says.
+///
+/// # Errors
+///
+/// Where the page says no count.
+pub(crate) fn counted(limit: usize, body: &[u8]) -> Result<usize, SourceError> {
+    read::<Counted>(REPOSITORIES, limit, body).map(|counted| counted.count)
 }
 
 #[derive(Deserialize)]
@@ -223,8 +245,8 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "list a namespace's repositories",
-        platform_permission: &["Repo Read-only"],
-        why: "Docker Hub lists public repositories with no credential, and private ones to a token that may read them",
+        platform_permission: &["Repo Public Read-only", "Repo Read-only"],
+        why: "Docker Hub lists at most 100 of a namespace's public repositories with no credential, all of them to a token that may read public repositories, and private ones to a token that may read them",
         documented: &[
             "https://docs.docker.com/reference/api/hub/latest/",
             "https://docs.docker.com/security/access-tokens/reference/#personal-access-token-permissions",
