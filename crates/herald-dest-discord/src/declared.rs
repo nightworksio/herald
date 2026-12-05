@@ -1,9 +1,12 @@
 //! What a Discord destination may do at Discord (ADR-0100).
 
-use herald_kinds::{Call, Host, Permit, SECRET_URL, UNDOCUMENTED, When, call};
+use herald_kinds::{Call, Host, PINS, Permit, SECRET_URL, UNDOCUMENTED, When, call};
 use herald_ports::Method;
 
-use crate::permissions::names;
+use crate::permissions::{
+    CREATE_PUBLIC_THREADS, MANAGE_ROLES, MANAGE_THREADS, PIN_MESSAGES, READ_MESSAGE_HISTORY,
+    SEND_MESSAGES, SEND_MESSAGES_IN_THREADS, VIEW_CHANNEL,
+};
 
 const TOKEN: When = When::Set("token");
 const ACT_IN_THREAD: When = When::All(&[
@@ -39,7 +42,7 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "see the route's channel",
-        platform_permission: &[names::VIEW_CHANNEL],
+        platform_permission: &[VIEW_CHANNEL.name],
         why: "Discord denies a bot every permission in a channel it may not view",
         documented: &[
             "https://discord.com/developers/docs/topics/permissions#implicit-permissions",
@@ -49,7 +52,7 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "post each announcement, open a forum's post for it and publish it to an announcement channel's followers",
-        platform_permission: &[names::SEND_MESSAGES],
+        platform_permission: &[SEND_MESSAGES.name],
         why: "Discord asks it to post in a channel, to open a forum's post, and to crosspost a message the bot posted",
         documented: &[
             "https://discord.com/developers/docs/resources/message#create-message",
@@ -65,7 +68,7 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "post the further parts of a long announcement, and an action's line, in the announcement's thread",
-        platform_permission: &[names::SEND_MESSAGES_IN_THREADS],
+        platform_permission: &[SEND_MESSAGES_IN_THREADS.name],
         why: "Discord asks it to post in a thread",
         documented: &[
             "https://discord.com/developers/docs/topics/permissions#permissions-bitwise-permission-flags",
@@ -78,7 +81,7 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "open a thread from an announcement",
-        platform_permission: &[names::CREATE_PUBLIC_THREADS],
+        platform_permission: &[CREATE_PUBLIC_THREADS.name],
         why: "Discord's permissions name it for opening a public thread; the endpoint's page names none",
         documented: &[
             "https://discord.com/developers/docs/topics/permissions#permissions-bitwise-permission-flags",
@@ -91,36 +94,47 @@ pub(crate) const PERMITS: &[Permit] = &[
         )],
     },
     Permit {
-        feature: "rename, archive and lock the threads it opened, and pin a forum's post",
-        platform_permission: &[names::MANAGE_THREADS],
-        why: "Discord asks it to edit a thread's name, archive, lock or pinned flag",
+        feature: "lock the threads it opened, change one once it is locked, and pin a forum's post",
+        platform_permission: &[MANAGE_THREADS.name],
+        why: "Discord asks it to lock a thread, to change a locked thread or a message in it, and to set a thread's pinned flag; the thread's opener renames and archives it without it",
         documented: &[
             "https://discord.com/developers/docs/resources/channel#modify-channel",
             "https://discord.com/developers/docs/topics/threads#editing-&-deleting-threads",
+            "https://discord.com/developers/docs/topics/threads#locked-threads",
         ],
         when: When::All(&[
             TOKEN,
             When::Any(&[
-                When::Set("thread"),
-                When::All(&[When::Set("forum"), When::Set("pin")]),
+                When::Set("thread.lock_after"),
+                When::All(&[When::Set("forum"), PINS]),
             ]),
         ]),
         calls: &[call(Method::Patch, CHANNEL)],
     },
     Permit {
+        feature: "rename and archive the threads it opened",
+        platform_permission: &[],
+        why: "Discord lets a thread's opener rename and archive it",
+        documented: &[
+            "https://discord.com/developers/docs/topics/threads#editing-&-deleting-threads",
+        ],
+        when: When::All(&[TOKEN, When::Set("thread")]),
+        calls: &[call(Method::Patch, CHANNEL)],
+    },
+    Permit {
         feature: "pin each announcement and unpin the route's earlier one",
-        platform_permission: &[names::PIN_MESSAGES],
+        platform_permission: &[PIN_MESSAGES.name],
         why: "Discord asks it to pin or unpin a message",
         documented: &[
             "https://discord.com/developers/docs/resources/message#pin-message",
             "https://discord.com/developers/docs/resources/message#unpin-message",
         ],
-        when: When::All(&[TOKEN, When::Set("pin")]),
+        when: When::All(&[TOKEN, PINS]),
         calls: &[call(Method::Put, PIN), call(Method::Delete, PIN)],
     },
     Permit {
         feature: "read its posts and pins back by their markers, and reply to an announcement with an action's line",
-        platform_permission: &[names::READ_MESSAGE_HISTORY],
+        platform_permission: &[READ_MESSAGE_HISTORY.name],
         why: "Discord returns a channel's messages and pins only with it, and asks it for a reply",
         documented: &[
             "https://discord.com/developers/docs/resources/message#get-channel-messages",
@@ -173,7 +187,7 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "give and take a subscriber's opt-in role, and create one",
-        platform_permission: &[names::MANAGE_ROLES],
+        platform_permission: &[MANAGE_ROLES.name],
         why: "Discord asks it to change a member's roles and the server's, below the bot's highest role",
         documented: &[
             "https://discord.com/developers/docs/resources/guild#add-guild-member-role",

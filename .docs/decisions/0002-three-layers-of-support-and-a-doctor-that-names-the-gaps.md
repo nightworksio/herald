@@ -79,7 +79,10 @@ nothing happened.
    unservable, and 2 when the config is invalid. `--format json` prints the
    same findings as JSON. `--online` also resolves every secret, asks each
    destination whether its credentials are accepted, and checks that the bot
-   holds the permissions each route needs.
+   holds the permissions each route needs. A Discord bot's are resolved in
+   each routed channel from its roles and the channel's overwrites, as
+   Discord resolves them, and each one a route's steps need and the channel
+   withholds is named (ADR-0004).
 
 5. **Every command runs doctor's checks first.** `announce`, `poll` and
    `housekeep` print the same gaps, as warnings on Actions, and then serve
