@@ -262,7 +262,8 @@ fn a_merge_round_steps_the_rounds_queues_and_the_server_s_on_the_host_serving_th
             usize::from(stepped),
             "{queued} {serving}"
         );
-        let names = applied(&config(queued), Applier::Round { serving });
+        let loaded = config(queued);
+        let names = applied(&loaded, Applier::Round { serving });
         assert_eq!(names.len(), usize::from(stepped));
     }
     let (store, forge) = (healthy(), scripted());
