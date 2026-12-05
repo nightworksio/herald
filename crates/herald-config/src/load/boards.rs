@@ -15,17 +15,27 @@ pub(super) type Boarded<'i> = (String, String, Value<'i>);
 /// A board's route, as where it is written and its keys.
 pub(super) type BoardRoute<'i> = (String, Value<'i>);
 
+/// The boards a config writes: each one's report and living route, after
+/// those presets wrote, and the names of those kept off.
+pub(super) struct Boards<'i> {
+    /// Each report, those presets wrote first.
+    pub(super) reports: Vec<Boarded<'i>>,
+    /// Each board's route, those presets wrote first.
+    pub(super) routes: Vec<BoardRoute<'i>>,
+    /// The name of each board kept off.
+    pub(super) off: Vec<String>,
+}
+
 impl Loader<'_> {
     /// Each board of `[boards]`: its report, and its living route, whose
     /// id is the board's name, whose one source is its report, and which
     /// renders `herald:queue` where it names no template; each after
-    /// `reports` and `routes`, which presets wrote. Then the names of the
-    /// boards kept off.
+    /// `reports` and `routes`, which presets wrote.
     pub(super) fn boards<'i>(
         &mut self,
         value: Option<Value<'i>>,
         (mut reports, mut routes): (Vec<Boarded<'i>>, Vec<BoardRoute<'i>>),
-    ) -> (Vec<Boarded<'i>>, Vec<BoardRoute<'i>>, Vec<String>) {
+    ) -> Boards<'i> {
         let mut off = Vec::new();
         for (name, value) in self.named(value, "boards") {
             let path = format!("boards.{name}");
@@ -69,6 +79,10 @@ impl Loader<'_> {
             reports.push((path.clone(), name, report));
             routes.push((path, spanned(DeValue::Table(route))));
         }
-        (reports, routes, off)
+        Boards {
+            reports,
+            routes,
+            off,
+        }
     }
 }

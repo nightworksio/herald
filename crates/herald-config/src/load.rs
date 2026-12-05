@@ -18,7 +18,7 @@ use crate::files::{Files, contained};
 use crate::kinds::{At, Kinds};
 use herald_core::position;
 use herald_core::quoted_list as list;
-use secrets::secret_keys;
+use secrets::{Secrets, secret_keys};
 
 pub(crate) type Value<'i> = Spanned<DeValue<'i>>;
 
@@ -56,6 +56,7 @@ pub(crate) struct Loader<'t> {
     regions: Vec<presets::Region>,
     numbers: std::collections::BTreeMap<usize, usize>,
     store_at: String,
+    reads: Vec<variables::Read>,
 }
 
 impl<'t> Loader<'t> {
@@ -71,13 +72,37 @@ impl<'t> Loader<'t> {
             regions: Vec::new(),
             numbers: std::collections::BTreeMap::new(),
             store_at: crate::layers::STORE.to_owned(),
+            reads: Vec::new(),
         }
+    }
+}
+
+impl<'t> Loader<'t> {
+    /// A loader of the file `file` holding `text`, reading kinds by
+    /// `kinds`, the values `reads` from the host's environment, and the
+    /// store of the host `host` where it reads its own; with each value
+    /// still to fill `root`, the file's table, writes.
+    fn reading(
+        (file, text, kinds): (&'t str, &'t str, &'t Kinds),
+        root: &DeTable<'_>,
+        (reads, host): (&[variables::Read], Option<&str>),
+    ) -> (Self, Vec<(usize, crate::Unfilled)>) {
+        let mut loader = Self::new(file, text, kinds);
+        loader.reads = reads.to_vec();
+        if let Some(host) = host {
+            loader.store_at = crate::layers::stored_at(host);
+        }
+        let found = unfilled::scanned(root, reads);
+        loader.numbers = unfilled::numbered(&found);
+        (loader, found)
     }
 }
 
 impl Loader<'_> {
     fn error(&mut self, span: &Range<usize>, path: &str, message: impl Into<String>) {
-        let message = message.into();
+        let Some(message) = self.read_at(span, message.into()) else {
+            return;
+        };
         let (at, message) = match self.regions.iter().find(|region| region.holds(span.start)) {
             Some(region) => region.told(span.start, message),
             None => (span.start, message),
@@ -317,12 +342,15 @@ pub fn load_with(
     kinds: &Kinds,
 ) -> Result<Config, Errors> {
     let (root, syntax) = DeTable::parse_recoverable(text);
-    let mut root = root.into_inner();
+    let root = root.into_inner();
     let mut layering = Loader::new(file, text, kinds);
+    let secrets = secret_keys(&root);
+    let (mut root, reads) = layering.environment(root, (files, &secrets));
     let stores = layering.layered(root.remove(crate::layers::LAYERS));
     let mut errors = layering.errors;
     let mut read = |root: DeTable<'_>, host: Option<&str>| {
-        loaded((file, text), (root, &syntax), files, kinds, host).map_err(|failed| {
+        let written = (file, text, reads.as_slice(), &secrets);
+        loaded(written, (root, &syntax), files, kinds, host).map_err(|failed| {
             for error in failed.errors {
                 if !errors.contains(&error) {
                     errors.push(error);
@@ -358,22 +386,17 @@ pub fn load_with(
 }
 
 /// The config `root`, the file `file` holding `text` with its syntax's
-/// mistakes `syntax`, holds, read through `files` by `kinds`, as the host
-/// `host` reads it where its store is the host's own.
+/// mistakes `syntax` and the values `reads` it reads from the host's
+/// environment, holds, read through `files` by `kinds`, as the host `host`
+/// reads it where its store is the host's own.
 fn loaded(
-    (file, text): (&str, &str),
+    (file, text, reads, secrets): (&str, &str, &[variables::Read], &Secrets),
     (root, syntax): (DeTable<'_>, &[toml::de::Error]),
     files: &dyn Files,
     kinds: &Kinds,
     host: Option<&str>,
 ) -> Result<Config, Errors> {
-    let mut loader = Loader::new(file, text, kinds);
-    if let Some(host) = host {
-        loader.store_at = crate::layers::stored_at(host);
-    }
-    let secret_keys = secret_keys(&root);
-    let found = unfilled::scanned(&root);
-    loader.numbers = unfilled::numbered(&found);
+    let (mut loader, found) = Loader::reading((file, text, kinds), &root, (reads, host));
     let mut adopting = Vec::new();
     let (sections, expanded) = loader.expanding((root, syntax), files, &mut adopting);
     let read = &contained(files, file, loader.allowed(sections.files, files));
@@ -397,25 +420,23 @@ fn loaded(
     let tasks = loader.tasks(sections.tasks, &models);
     let people = loader.people(sections.people, &destinations);
     let views = loader.views(sections.views, expanded.views, &sources, &tasks);
-    let (mut merge_queues, queue_spans, queues_off) =
-        loader.merge_queues(sections.merge_queues, expanded.merge_queues, &sources);
-    let (boarded, boards, boards_off) =
-        loader.boards(sections.boards, (expanded.reports, expanded.routes));
+    let mut queues = loader.merge_queues(sections.merge_queues, expanded.merge_queues, &sources);
+    let boards = loader.boards(sections.boards, (expanded.reports, expanded.routes));
     let named = listed.keys().map(String::as_str).collect();
-    let mut reports = loader.reports(sections.reports, boarded, &views, (&sources, &named));
+    let mut reports = loader.reports(sections.reports, boards.reports, &views, (&sources, &named));
     let rules = loader.sectioned(sections.rules, "rules", expanded.rules);
     let rules = loader.rules(rules, &views, (&sources, &named), &reports);
     let github_apps = loader.apps_of(
         sections.github_apps,
         store.as_ref(),
         (&sources, &source_spans),
-        (&merge_queues, &queue_spans),
+        (&queues.queues, &queues.spans),
     );
     let routes = loader.every_route(
         sections.routes,
         (&destinations, &quiets),
         &sources,
-        (route::Others::of(&listed, &reports, &rules), boards),
+        (route::Others::of(&listed, &reports, &rules), boards.routes),
         &templates,
     );
     loader.kept(store.as_ref(), &destinations, (&routes, &templates));
@@ -424,8 +445,7 @@ fn loaded(
     let server = loader.server_section(sections.server, store.as_ref());
     let mut apps = loader.app_routes(listed, &routes, (&server, &federation, &peers));
     let schedule = loader.schedule(sections.schedule);
-    let http = loader.http_section(sections.http, read);
-    loader.waits(&destinations, &http);
+    let http = loader.http_section(sections.http, &destinations, read);
     let (announce, run) = (loader.announce(sections.announce), loader.run(sections.run));
     let doctor = loader.doctor(sections.doctor);
     let status = loader.status(sections.status, (&apps, &sources), &server);
@@ -434,58 +454,47 @@ fn loaded(
     let (true, Some(store), Some(templates)) = (loader.errors.is_empty(), store, compiled) else {
         return Err(loader.failed());
     };
-    let (routes_off, routes): (Vec<route::Read>, Vec<route::Read>) =
-        routes.into_iter().partition(|read| read.off);
-    let off = off::kept_off(
-        routes_off.iter().map(|read| read.config.route.id.clone()),
-        boards_off,
-        queues_off,
-    );
-    off::taken_out(&off, &mut merge_queues, &mut reports, &mut apps);
-    written::apart(
-        Config {
-            store,
-            retention,
-            attempts,
-            render,
-            marker_key,
-            destinations: destinations::unspanned(destinations),
-            sources,
-            routes: routes.into_iter().map(|read| read.config).collect(),
-            off,
-            unfilled: found.into_iter().map(|(_, value)| value).collect(),
-            layers: crate::Layers {
-                on: host.map(str::to_owned),
-                each: std::collections::BTreeMap::new(),
-            },
-            templates,
-            apps,
-            github_apps,
-            views,
-            merge_queues,
-            reports,
-            rules,
-            models,
-            tasks,
-            teams,
-            people,
-            schedule,
-            server,
-            federation,
-            peers,
-            http,
-            announce,
-            run,
-            doctor,
-            cli,
-            status,
-            log,
-            kinds: std::mem::take(&mut loader.specs),
-            secret_keys,
-        },
-        loader,
-        (&source_spans, &queue_spans),
-    )
+    let (off, routes) = off::kept_off(routes, boards.off, queues.off);
+    off::taken_out(&off, &mut queues.queues, &mut reports, &mut apps);
+    let config = Config {
+        store,
+        retention,
+        attempts,
+        render,
+        marker_key,
+        destinations: destinations::unspanned(destinations),
+        sources,
+        routes,
+        off,
+        unfilled: found.into_iter().map(|(_, value)| value).collect(),
+        variables: variables::variables(reads),
+        layers: crate::Layers::read_on(host),
+        templates,
+        apps,
+        github_apps,
+        views,
+        merge_queues: queues.queues,
+        reports,
+        rules,
+        models,
+        tasks,
+        teams,
+        people,
+        schedule,
+        server,
+        federation,
+        peers,
+        http,
+        announce,
+        run,
+        doctor,
+        cli,
+        status,
+        log,
+        kinds: std::mem::take(&mut loader.specs),
+        secret_keys: secrets.clone(),
+    };
+    written::apart(config, loader, (&source_spans, &queues.spans))
 }
 
 mod apps;
@@ -518,5 +527,6 @@ mod status;
 mod store;
 mod templates;
 mod unfilled;
+mod variables;
 mod views;
 mod written;

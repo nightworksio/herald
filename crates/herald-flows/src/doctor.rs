@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use herald_config::{Config, Guard, KeyCache, RouteConfig, Server, Unfilled};
+use herald_config::{Config, Guard, KeyCache, RouteConfig, Server, Unfilled, Variable};
 use herald_core::{
     Edits, Features, Inbound, LateRelease, Pinning, Pins, RecordKind, Sandbox, Signal, Threads,
     Withdraw,
@@ -918,6 +918,13 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
         .mistakes
         .extend(Claimed::of_config(config).collisions(false));
     findings.unfilled = config.unfilled.iter().map(Unfilled::line).collect();
+    findings.notes.extend(
+        config
+            .variables
+            .iter()
+            .filter(|read| read.set)
+            .map(Variable::line),
+    );
     findings
 }
 

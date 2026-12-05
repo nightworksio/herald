@@ -61,6 +61,14 @@ route, board and destination holding one, warning of each, and a
 placeholder outside them stops the run
 ([ADR-0006](decisions/0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md)).
 
+A value that is no secret may instead be read from the host's environment,
+written `{ env = "NAME" }`, such as `channel = { env = "RELEASES_CHANNEL" }`
+read from a repository variable, which a workflow step maps into its `env`
+as `RELEASES_CHANNEL: ${{ vars.RELEASES_CHANNEL }}`. Where the variable is
+not set, or is empty, the value is still to fill, as a placeholder is, and
+doctor names the variable. A secret's key, and a variable the config names
+as a secret, refuse it.
+
 `off = true` keeps a route, a board or a merge queue off: it is loaded and
 checked as though it were on, `herald doctor` names it, and nothing
 announces, posts or steps for it.

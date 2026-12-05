@@ -1,6 +1,6 @@
 # ADR-0006: One `herald.toml`, with sandboxed templates and a published JSON Schema, validated before anything posts
 
-**Status:** Accepted; decision 1's one file extended with preset tables by [ADR-0092](0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md); decision 7's routes kept off and values still to fill amended in place on 2026-12-05
+**Status:** Accepted; decision 1's one file extended with preset tables by [ADR-0092](0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md); decision 4's values read from the environment and decision 7's routes kept off and values still to fill amended in place on 2026-12-05
 **Date:** 2026-10-31
 
 ## Context
@@ -90,6 +90,27 @@ template.
    serverless platform, and a mounted file or the environment in a container.
    A plain string where a secret belongs is refused, with the fix in the
    message (ADR-0007).
+
+   A value that is no secret may be read from the host's environment,
+   written `{ env = "NAME" }`: a repository variable of Actions, a Worker's
+   variable, or the environment of a process. `NAME` is letters, digits
+   and `_`, not starting with a digit. `{ env = "NAME" }` is read wherever
+   `herald.toml` writes text or one of a key's fixed words, but at a
+   `kind`, a secret, a secret's name and a preset's `use`; a preset's own
+   tables are read as they are written. The variable's value is read as
+   text, and checked as the key checks any text:
+   - a secret's key refuses it, saying that a secret is never read from a
+     variable;
+   - a variable the config names as a secret, `{ secret = "NAME" }`
+     anywhere, is refused, so no secret is read into a value herald
+     prints;
+   - a variable not set, or empty, is a value still to fill (decision 7),
+     standing in as `<NAME>`, and its line names the variable;
+   - a mistake in the value says the variable it is read from.
+
+   `herald doctor` notes each value read from a variable set, and
+   `herald preview` names each value read, set or not, on standard error.
+   `herald.schema.json` lets each such key take `{ env = "NAME" }`.
 
 5. **The JSON Schema is generated from the types and published.**
    - **The schemas.** `herald.schema.json`, for the config, and

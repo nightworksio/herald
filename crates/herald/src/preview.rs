@@ -109,7 +109,9 @@ struct Named {
 }
 
 /// Each route's templates rendered as `flags` say, standard input read
-/// from `input` where `--event -` names it (ADR-0095).
+/// from `input` where `--event -` names it, after a line on standard error
+/// for each value the config reads from the host's environment (ADR-0095,
+/// ADR-0006).
 pub(super) async fn previewing(
     config: &Config,
     flags: &Flags,
@@ -129,6 +131,9 @@ pub(super) async fn previewing(
         name: flags.event_name.as_deref(),
         printed: herald_core::Printed::of(flags.private, config.cli.private),
     });
+    for read in config.read_from_env() {
+        say(err, &read);
+    }
     shown_as(config, (asked, flags.format), (file, input), (out, err)).await
 }
 
