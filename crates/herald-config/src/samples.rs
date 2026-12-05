@@ -6,45 +6,82 @@ use herald_core::{
 };
 use jiff::Timestamp;
 
+mod shapes;
+
 /// Noon on 31 October 2026, when every sample happened.
 pub const SAMPLED: Timestamp = Timestamp::constant(1_793_448_000, 0);
 /// The lines of a sample's long body, past every destination's limit.
 const LONG: usize = 2_000;
+/// The project every sample is of.
+const SAMPLE_PROJECT: &str = "sample-project";
+/// The repository every sample is of.
+const SAMPLE_REPOSITORY: &str = "sample-owner/sample-project";
+/// Who opened the pull request a sample is about.
+const SAMPLE_AUTHOR: &str = "sample-author";
+/// The title of the pull request a sample is about.
+const SAMPLE_PULL: &str = "Add a sample";
+/// The branch a sample's pull request merges into and its run is on.
+const SAMPLE_BRANCH: &str = "main";
 
-/// The signal a sample of the kind `kind` is of: a package version's, or
-/// a Release's.
-fn signal_of(kind: &Kind) -> Signal {
-    if *kind == Kind::PACKAGE_VERSION {
-        Signal::Package
-    } else {
-        Signal::Release
+/// The signal whose events are of the kind `kind`, where one is: a
+/// release kind's is a Release's.
+fn signal_of(kind: &Kind) -> Option<Signal> {
+    Signal::ALL
+        .into_iter()
+        .find(|signal| signal.kind() == *kind)
+}
+
+/// The sample value of `spec`'s attribute `name`, of the type `ty`, where
+/// the kind's shape gives it none.
+fn unshaped(spec: &KindSpec, name: &str, ty: AttributeType) -> Attribute {
+    match ty {
+        AttributeType::Text if name == VERSION => Attribute::Text("v1.2.0".to_owned()),
+        AttributeType::Text if name == SIGNAL => {
+            Attribute::Text(signal_of(&spec.kind).map_or_else(
+                || format!("sample {name}"),
+                |signal| signal.name().to_owned(),
+            ))
+        }
+        AttributeType::Text => Attribute::Text(format!("sample {name}")),
+        AttributeType::Flag => Attribute::Flag(false),
+        AttributeType::Number => Attribute::Number(1.into()),
+        AttributeType::Url => Attribute::Text(format!("https://example.org/{name}")),
     }
 }
 
+/// The plain sample of the kind `spec` describes: shaped as its source
+/// writes it where herald ships the kind, and else a sample of each
+/// attribute under a title and body naming the kind.
 fn draft(spec: &KindSpec) -> Draft {
+    let shape = shapes::shape(&spec.kind);
+    let given = |name: &str| {
+        shape
+            .and_then(|shape| shape.given.iter().find(|(given, _)| *given == name))
+            .map(|(_, value)| value.attribute())
+    };
     let attributes = spec
         .attributes
         .iter()
         .map(|(name, attribute)| {
-            let sample = match attribute.ty {
-                AttributeType::Text if name == VERSION => Attribute::Text("v1.2.0".to_owned()),
-                AttributeType::Text if name == SIGNAL => {
-                    Attribute::Text(signal_of(&spec.kind).name().to_owned())
-                }
-                AttributeType::Text => Attribute::Text(format!("sample {name}")),
-                AttributeType::Flag => Attribute::Flag(false),
-                AttributeType::Number => Attribute::Number(1.into()),
-                AttributeType::Url => Attribute::Text(format!("https://example.org/{name}")),
-            };
+            let sample = given(name).unwrap_or_else(|| unshaped(spec, name, attribute.ty));
             (name.clone(), sample)
         })
         .collect();
+    let (title, body) = shape.map_or_else(
+        || {
+            (
+                format!("A sample {} event", spec.kind),
+                format!("The sample {} event's text.", spec.kind),
+            )
+        },
+        |shape| (shape.title.to_owned(), shape.body.to_owned()),
+    );
     Draft {
         identity: format!("sample/{}", spec.kind),
         kind: spec.kind.clone(),
-        project: "sample-project".to_owned(),
-        title: "Sample project 1.2.0".to_owned(),
-        body: "## Added\n\n- a sample change".to_owned(),
+        project: SAMPLE_PROJECT.to_owned(),
+        title,
+        body,
         links: spec
             .links
             .iter()
@@ -68,13 +105,13 @@ fn draft(spec: &KindSpec) -> Draft {
 pub fn sample_boards() -> [Board; 3] {
     let opened = SAMPLED - jiff::SignedDuration::from_hours(15 * 24);
     let pull = Pull {
-        project: "sample-project".to_owned(),
-        repository: "sample-owner/sample-project".to_owned(),
+        project: SAMPLE_PROJECT.to_owned(),
+        repository: SAMPLE_REPOSITORY.to_owned(),
         visibility: Visibility::Public,
         number: 1,
-        title: "Add a sample".to_owned(),
+        title: SAMPLE_PULL.to_owned(),
         url: "https://github.com/sample-owner/sample-project/pull/1".to_owned(),
-        author: Some("sample-author".to_owned()),
+        author: Some(SAMPLE_AUTHOR.to_owned()),
         bot: false,
         draft: false,
         labels: vec!["sample-label".to_owned()],
@@ -123,9 +160,9 @@ pub fn sample_boards() -> [Board; 3] {
         reviewed: true,
     });
     full.overviews.bases = vec![herald_core::Based {
-        repository: "sample-owner/sample-project".to_owned(),
+        repository: SAMPLE_REPOSITORY.to_owned(),
         visibility: herald_core::Visibility::Public,
-        branch: "main".to_owned(),
+        branch: SAMPLE_BRANCH.to_owned(),
         read: herald_core::BaseRead::Checked(herald_core::Checks::Failed(vec![
             "sample-check".to_owned(),
         ])),
@@ -134,7 +171,7 @@ pub fn sample_boards() -> [Board; 3] {
         holds: vec![
             herald_core::Held::Shown(herald_core::Holding {
                 held_by: herald_core::HeldBy::Blocked(herald_core::Blocker::Failed),
-                repository: "sample-owner/sample-project".to_owned(),
+                repository: SAMPLE_REPOSITORY.to_owned(),
                 holder: herald_core::Holder::Pull {
                     number: 1,
                     url: "https://github.com/sample-owner/sample-project/pull/1".to_owned(),
@@ -144,9 +181,9 @@ pub fn sample_boards() -> [Board; 3] {
             }),
             herald_core::Held::Shown(herald_core::Holding {
                 held_by: herald_core::HeldBy::Blocked(herald_core::Blocker::Base),
-                repository: "sample-owner/sample-project".to_owned(),
+                repository: SAMPLE_REPOSITORY.to_owned(),
                 holder: herald_core::Holder::Base {
-                    branch: "main".to_owned(),
+                    branch: SAMPLE_BRANCH.to_owned(),
                 },
                 named: vec!["sample-check".to_owned()],
                 more: 0,
@@ -166,7 +203,7 @@ fn issued(full: &Board) -> Board {
     let mut issued = full.clone();
     issued.overviews.header = Some(herald_core::Header {
         milestones: vec![herald_core::OpenMilestone {
-            repository: "sample-owner/sample-project".to_owned(),
+            repository: SAMPLE_REPOSITORY.to_owned(),
             visibility: Visibility::Public,
             title: "v2.0".to_owned(),
             url: Some("https://github.com/sample-owner/sample-project/milestone/1".to_owned()),
@@ -175,7 +212,7 @@ fn issued(full: &Board) -> Board {
             counts: Some((1, 2)),
         }],
         issues: Some(vec![herald_core::OpenIssue {
-            repository: "sample-owner/sample-project".to_owned(),
+            repository: SAMPLE_REPOSITORY.to_owned(),
             visibility: Visibility::Public,
             number: 3,
             title: "A sample issue".to_owned(),
@@ -199,7 +236,7 @@ pub fn sample_origin() -> Origin {
         forge: "github".to_owned(),
         host: "github.com".to_owned(),
         owner: "sample-owner".to_owned(),
-        repository: "sample-owner/sample-project".to_owned(),
+        repository: SAMPLE_REPOSITORY.to_owned(),
         id: "1".to_owned(),
         topics: vec!["sample-topic".to_owned()],
         properties: BTreeMap::from([("team".to_owned(), vec!["sample".to_owned()])]),
@@ -235,7 +272,8 @@ pub enum Sample {
     Prerelease,
     /// The one whose body runs past every destination's limit.
     Long,
-    /// The one with no body, where the kind names a signal.
+    /// The one with no body, where the kind names a signal and its plain
+    /// sample has one.
     Bodiless,
 }
 
@@ -258,8 +296,9 @@ impl Sample {
 /// The sample events of the kind `spec` describes, every template is
 /// dry-rendered against: a plain one, a pre-release where the kind marks
 /// one, one with a long body (ADR-0006), and one with no body where the
-/// kind names a signal: a tag's (ADR-0031), or a package version's
-/// (ADR-0035).
+/// kind names a signal and its plain sample has a body: a release kind's is
+/// a tag's (ADR-0031), and every other kind's is of its own signal, such as
+/// a package version's (ADR-0035) or a run's.
 #[must_use]
 pub fn samples(spec: &KindSpec) -> Vec<Event> {
     sampled(spec).into_iter().map(|(_, event)| event).collect()
@@ -284,13 +323,14 @@ pub fn sampled(spec: &KindSpec) -> Vec<(Sample, Event)> {
         body: "- a sample change\n".repeat(LONG),
         ..plain.clone()
     };
-    let tagged = spec.attributes.contains_key(SIGNAL).then(|| {
+    let bodiless = (spec.attributes.contains_key(SIGNAL) && !plain.body.is_empty()).then(|| {
         let mut attributes = plain.attributes.clone();
-        let signal = match signal_of(&spec.kind) {
-            Signal::Release => Signal::Tag,
-            other => other,
-        };
-        attributes.insert(SIGNAL.to_owned(), Attribute::Text(signal.name().to_owned()));
+        if signal_of(&spec.kind) == Some(Signal::Release) {
+            attributes.insert(
+                SIGNAL.to_owned(),
+                Attribute::Text(Signal::Tag.name().to_owned()),
+            );
+        }
         Draft {
             attributes,
             body: String::new(),
@@ -301,7 +341,7 @@ pub fn sampled(spec: &KindSpec) -> Vec<(Sample, Event)> {
         (Sample::Plain, Some(plain)),
         (Sample::Prerelease, prerelease),
         (Sample::Long, Some(long)),
-        (Sample::Bodiless, tagged),
+        (Sample::Bodiless, bodiless),
     ]
     .into_iter()
     .filter_map(|(sample, draft)| Some((sample, Event::normalise(draft?).ok()?)))
@@ -310,7 +350,7 @@ pub fn sampled(spec: &KindSpec) -> Vec<(Sample, Event)> {
 
 #[cfg(test)]
 mod tests {
-    use herald_core::KindSpecs;
+    use herald_core::{CONCLUSION, KindSpecs, NUMBER, WORKFLOW};
 
     use super::*;
 
@@ -386,6 +426,43 @@ mod tests {
         let release = samples(kinds.get(&Kind::RELEASE).unwrap());
         assert_eq!(release[0].version(), Some("v1.2.0"));
         assert_eq!(release[1].version(), Some("v1.2.0-rc.1"));
+    }
+
+    #[test]
+    fn each_kind_herald_ships_has_samples_shaped_as_its_source_writes_them() {
+        let kinds = KindSpecs::default();
+        for spec in kinds.iter().filter(|spec| spec.kind != Kind::REPORT) {
+            assert!(shapes::shape(&spec.kind).is_some(), "{}", spec.kind);
+            for event in samples(spec) {
+                assert_eq!(spec.check(event.attributes()), Ok(()), "{}", spec.kind);
+            }
+        }
+        let run = &samples(kinds.get(&Kind::RUN).unwrap());
+        assert_eq!(
+            (run[0].title(), run[0].body(), run[0].signal()),
+            ("CI failed on main", "Add a sample", Some(Signal::Run))
+        );
+        assert_eq!(
+            [CONCLUSION, WORKFLOW].map(|name| run[0].attribute(name).cloned()),
+            [
+                Some(Attribute::Text("failure".to_owned())),
+                Some(Attribute::Text("CI".to_owned()))
+            ]
+        );
+        assert_eq!(
+            run[0].attribute(NUMBER),
+            Some(&Attribute::Number(42.into()))
+        );
+        assert_eq!(
+            (run.len(), run[2].body(), run[2].signal()),
+            (3, "", Some(Signal::Run))
+        );
+        let pulled = samples(kinds.get(&Kind::PULL_REQUEST).unwrap());
+        assert_eq!(
+            (pulled.len(), pulled[0].title(), pulled[0].body()),
+            (2, "Pull request #1 merged: Add a sample", "")
+        );
+        assert_eq!(pulled[0].signal(), Some(Signal::PullRequest));
     }
 
     #[test]

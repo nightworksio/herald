@@ -79,10 +79,15 @@ after a month.
      `herald/marker-key/v1` under the destination's own credential: the bot
      token, or the webhook URL. A newcomer needs no second secret to start.
    - **What doctor says.** Doctor names a missing `HERALD_MARKER_SECRET`
-     (ADR-0002). Where the fallback is in use, it says so plainly, and says
-     what it costs: rotating that token forgets every earlier marker, so a
-     rerun of an announcement made before the rotation posts it again on a
-     store that has only markers.
+     (ADR-0002). Where the fallback is in use and herald reads markers back
+     to decide what to do, it says so plainly, and says what rotating that
+     credential costs, as it forgets every earlier marker:
+     - on the `markers` store, a rerun of an announcement made before the
+       rotation posts it again;
+     - on a route with `pin = "markers"`, the pin made before the rotation
+       is no longer found, and stays pinned.
+
+     A config that uses neither gets no note.
 
 4. **A route that pins keeps one pin, found as its config says.** A route's
    `pin` is `"markers"` or `"store"`, and pinning is off where it is absent.
@@ -152,8 +157,8 @@ user the bot is before it reads the channel, and so does the unpin step
 under `markers`.
 
 **A rotated credential under the fallback forgets earlier markers.** Doctor
-says so wherever the fallback is in use, and `HERALD_MARKER_SECRET` removes
-the cost.
+says so wherever the fallback is in use on the `markers` store or a route
+that pins by markers, and `HERALD_MARKER_SECRET` removes the cost.
 
 **Routes sharing a channel keep a pin each.** A forum, which holds one, is
 pinned by the route that posted last.

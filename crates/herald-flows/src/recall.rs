@@ -414,7 +414,9 @@ async fn recalled<S: Store, C: Clock, G: Signer, H: Http>(
         return (true, None);
     };
     let sweep = Sweep::Reported {
+        window: event.identity().clone(),
         pulls: 0,
+        shown: 0,
         announced: vec![Fresh {
             event: event.seen_as(Visibility::Private),
             announced,

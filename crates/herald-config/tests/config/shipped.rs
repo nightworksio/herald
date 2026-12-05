@@ -139,21 +139,20 @@ fn each_kind_s_template_renders_every_sample_of_its_kind_on_every_destination() 
                 body.to_owned()
             ),
             (
-                "sample-project: Sample project 1.2.0".to_owned(),
-                body.to_owned()
+                "sample-project: A sample entry".to_owned(),
+                "The sample entry's text.".to_owned()
             ),
             (
-                "sample-project: Sample project 1.2.0".to_owned(),
-                "Severity: sample severity.".to_owned()
+                "sample-project: Code scanning alert #1 opened: A sample finding".to_owned(),
+                "Severity: high.".to_owned()
             ),
             (
-                "sample-project: Sample project 1.2.0".to_owned(),
-                "- by sample author\n- sample head into sample base\n- labels: sample labels\n"
-                    .to_owned()
+                "sample-project: Pull request #1 merged: Add a sample".to_owned(),
+                "- by sample-author\n- add-a-sample into main\n- labels: enhancement\n".to_owned()
             ),
             (
-                "sample-project: Sample project 1.2.0".to_owned(),
-                "- by sample author\n- labels: sample labels\n".to_owned()
+                "sample-project: Issue #3 closed: A sample issue".to_owned(),
+                "- by sample-author\n- labels: bug\n".to_owned()
             ),
         ]
     );

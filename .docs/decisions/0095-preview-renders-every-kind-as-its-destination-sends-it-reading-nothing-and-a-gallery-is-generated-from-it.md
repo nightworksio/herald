@@ -29,7 +29,12 @@ Markdown; it has no website.
    what each source made of it, naming neither the path given, the name
    given nor anything the file holds. `--sample <name>` picks a shipped
    sample payload; `--report <name>` renders a report's template against a
-   sample view built from fixtures.
+   sample view built from fixtures. Each kind herald ships has samples
+   written as its source or rule writes its events: a run's title names its
+   workflow, how it ended and its branch, and its `workflow`, `conclusion`
+   and `number` hold values a run carries; a pull request's title names its
+   number and what it did. A kind a config declares has a sample of each of
+   its attributes under a title naming the kind.
 2. **Three formats.** `--format text` (the default, today's output);
    `wire`, the exact request body each destination's own request builder
    writes (Block Kit, embed, Matrix event, Adaptive Card, MIME message),
