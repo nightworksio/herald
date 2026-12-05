@@ -608,11 +608,13 @@ fn beside_config(config: &mut Config, directory: &Path) {
 }
 
 /// The files a config in `directory` names, each read from beside it or
-/// from a directory `[files] allowed` names within `reach`.
+/// from a directory `[files] allowed` names within `reach`, and the
+/// variables it reads from `vars`.
 struct Beside<'a> {
     directory: &'a Path,
     own: Option<PathBuf>,
     reach: Reach,
+    vars: &'a BTreeMap<String, String>,
 }
 
 impl<'a> Beside<'a> {
@@ -623,7 +625,7 @@ impl<'a> Beside<'a> {
     ///
     /// Where [`FILES_ALLOWED`] lists a directory that is not absolute or
     /// not one on this host, naming none of it.
-    fn new(directory: &'a Path, vars: &BTreeMap<String, String>) -> Result<Self, String> {
+    fn new(directory: &'a Path, vars: &'a BTreeMap<String, String>) -> Result<Self, String> {
         let own = canonical(dotted(directory));
         let reach = match var(vars, FILES_ALLOWED) {
             Some(listed) => Reach::Listed(
@@ -646,6 +648,7 @@ impl<'a> Beside<'a> {
             directory,
             own,
             reach,
+            vars,
         })
     }
 
@@ -739,6 +742,10 @@ impl herald_config::Files for Beside<'_> {
 
     fn resolved(&self, directory: &str) -> Option<String> {
         canonical(Path::new(directory)).map(|resolved| resolved.display().to_string())
+    }
+
+    fn variable(&self, name: &str) -> Option<String> {
+        var(self.vars, name).map(str::to_owned)
     }
 }
 

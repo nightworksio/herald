@@ -10,6 +10,7 @@ use herald_kinds::{StandIn, named};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
+use super::variables::{Read, unset};
 use super::{Loader, Value};
 use crate::unfilled::{Holder, Unfilled, placeholder};
 
@@ -32,17 +33,26 @@ pub(super) const PERSON: &[StandIn] = &[StandIn {
 }];
 
 /// The section the file writes its templates in, whose text is never a
-/// placeholder.
+/// placeholder, though a variable it reads that is not set is a value
+/// still to fill.
 const TEMPLATES: &str = "templates";
 
 /// Each placeholder `root`, the file's table, writes, in the order the file
-/// writes them, each with where it is written, its key and what holds it;
-/// `[templates]` aside.
-pub(super) fn scanned(root: &DeTable<'_>) -> Vec<(usize, Unfilled)> {
+/// writes them, each with where it is written, its key, the variable of
+/// `reads` not set that it stands in for, and what holds it; in
+/// `[templates]`, only each variable not set.
+pub(super) fn scanned(root: &DeTable<'_>, reads: &[Read]) -> Vec<(usize, Unfilled)> {
     let mut found = Vec::new();
     for (key, value) in root {
         let section = key.get_ref().as_ref();
         if section == TEMPLATES {
+            let mut written = Vec::new();
+            found_in(value, section, &Holder::Config, &mut written);
+            found.extend(
+                written
+                    .into_iter()
+                    .filter(|(at, _)| unset(reads, *at).is_some()),
+            );
             continue;
         }
         match (section, value.get_ref()) {
@@ -71,6 +81,9 @@ pub(super) fn scanned(root: &DeTable<'_>) -> Vec<(usize, Unfilled)> {
         }
     }
     found.sort_by_key(|(at, _)| *at);
+    for (at, value) in &mut found {
+        value.variable = unset(reads, *at).map(str::to_owned);
+    }
     found
 }
 
@@ -93,6 +106,7 @@ fn found_in(value: &Value<'_>, path: &str, holder: &Holder, found: &mut Vec<(usi
             Unfilled {
                 key: path.to_owned(),
                 placeholder: text.as_ref().to_owned(),
+                variable: None,
                 holder: holder.clone(),
             },
         )),

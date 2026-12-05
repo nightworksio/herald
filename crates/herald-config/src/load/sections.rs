@@ -2,11 +2,12 @@
 //! the version checked, and the sections read in one step from their file
 //! shape.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::path::{Component, Path};
 
-use herald_core::SecretRef;
-use herald_kinds::ConfiguredStore;
+use herald_core::{DestinationName, SecretRef};
+use herald_kinds::{ConfiguredStore, Destination};
 use herald_ports::Outbound;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
@@ -259,15 +260,18 @@ impl Loader<'_> {
     }
 
     /// `[http]` as the file writes it, or as shipped, its CA file read
-    /// through `read`.
+    /// through `read`, and every wait `destinations` set held against it.
     pub(super) fn http_section(
         &mut self,
         value: Option<Value<'_>>,
+        destinations: &BTreeMap<DestinationName, (Destination, Range<usize>)>,
         read: &dyn Fn(&str) -> Result<String, String>,
     ) -> Outbound {
-        value
+        let http = value
             .and_then(|value| self.typed::<HttpFile>(value, "http"))
             .map(|file| self.http(file, read))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        self.waits(destinations, &http);
+        http
     }
 }

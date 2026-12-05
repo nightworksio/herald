@@ -15,6 +15,17 @@ pub struct Layers {
     pub each: BTreeMap<String, Config>,
 }
 
+impl Layers {
+    /// The layers of a config read on the host `host`, where its store is
+    /// the host's own, before each other host's config is read.
+    pub(crate) fn read_on(host: Option<&str>) -> Self {
+        Self {
+            on: host.map(str::to_owned),
+            each: BTreeMap::new(),
+        }
+    }
+}
+
 impl Config {
     /// The config the host named `host` reads: the one read with its own
     /// store, where `[layers.<host>]` names one, holding each other host's;

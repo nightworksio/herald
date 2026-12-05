@@ -35,9 +35,12 @@ pub struct Config {
     pub routes: Vec<RouteConfig>,
     /// The routes, boards and merge queues it keeps off.
     pub off: crate::Off,
-    /// Each value still to fill, written as a placeholder, in the order
-    /// the file writes them; a run reads [`Config::filled`] (ADR-0006).
+    /// Each value still to fill, in the order the file writes them; a run
+    /// reads [`Config::filled`] (ADR-0006).
     pub unfilled: Vec<crate::Unfilled>,
+    /// Each value read from the host's environment, in the order the file
+    /// writes them (ADR-0006).
+    pub variables: Vec<crate::Variable>,
     /// The hosts reading a store of their own, each with its config.
     pub layers: crate::Layers,
     /// Every template, compiled: each template's title and body, and each

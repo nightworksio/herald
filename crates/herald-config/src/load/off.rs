@@ -3,26 +3,30 @@
 
 use std::collections::BTreeMap;
 
-use herald_core::RouteId;
-
-use crate::config::App;
+use super::route::Read;
+use crate::config::{App, RouteConfig};
 use crate::views::Report;
 use crate::{MergeQueue, Off};
 
-/// What is kept off: the routes of `routes`, those of `boards` aside, each
-/// of `boards`, and each of `merge_queues`.
+/// What is kept off: each of `routes` saying `off = true`, those of
+/// `boards` aside, each of `boards`, and each of `merge_queues`; with each
+/// route on.
 pub(super) fn kept_off(
-    routes: impl Iterator<Item = RouteId>,
+    routes: Vec<Read>,
     boards: Vec<String>,
     merge_queues: Vec<String>,
-) -> Off {
-    Off {
-        routes: routes
+) -> (Off, Vec<RouteConfig>) {
+    let (off, on): (Vec<Read>, Vec<Read>) = routes.into_iter().partition(|read| read.off);
+    let off = Off {
+        routes: off
+            .into_iter()
+            .map(|read| read.config.route.id)
             .filter(|id| !boards.iter().any(|board| board == id.as_str()))
             .collect(),
         boards,
         merge_queues,
-    }
+    };
+    (off, on.into_iter().map(|read| read.config).collect())
 }
 
 /// `merge_queues`, `reports` and `apps` with what `off` keeps off taken out:

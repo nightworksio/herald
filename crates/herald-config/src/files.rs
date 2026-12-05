@@ -128,7 +128,7 @@ pub enum Unread {
 
 /// How a host reads the files a config names: a template's, a member
 /// list's, a block list's and a CA file through `read`, and a local preset
-/// through `read_inside`.
+/// through `read_inside`; and the variables it reads through `variable`.
 pub trait Files {
     /// The text of the file at `path`, as the config names it, where it is
     /// a file inside `within` and, where `within` is a directory
@@ -157,6 +157,13 @@ pub trait Files {
     /// The directory at the path given, every link followed, where it is
     /// one.
     fn resolved(&self, _directory: &str) -> Option<String> {
+        None
+    }
+
+    /// The value of the variable `name` in this host's environment, which
+    /// the config reads where it writes `{ env = "NAME" }` (ADR-0006),
+    /// where it is set.
+    fn variable(&self, _name: &str) -> Option<String> {
         None
     }
 }

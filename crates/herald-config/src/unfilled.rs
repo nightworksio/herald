@@ -1,5 +1,6 @@
-//! A value still to fill: a whole string written `"<…>"`, which the config
-//! is checked with and no run reads (ADR-0006).
+//! A value still to fill: a whole string written `"<…>"`, or one read from
+//! a variable not set on the host, which the config is checked with and no
+//! run reads (ADR-0006).
 
 use std::collections::BTreeSet;
 
@@ -31,8 +32,11 @@ pub fn placeholder(text: &str) -> bool {
 pub struct Unfilled {
     /// The key it is written at, such as `routes[2].channel`.
     pub key: String,
-    /// The placeholder written there, such as `<the channel's id>`.
+    /// The placeholder written there, such as `<the channel's id>`, or
+    /// `<NAME>` where it reads the variable `NAME`.
     pub placeholder: String,
+    /// The variable it reads, not set on the host, where it reads one.
+    pub variable: Option<String>,
     /// What holds it, and so what no run reads until it is filled.
     pub holder: Holder,
 }
@@ -63,10 +67,16 @@ impl Unfilled {
             }
             Holder::Config => "herald runs".to_owned(),
         };
-        format!(
-            "{} is still to fill: \"{}\"; {waits} once it is.",
-            self.key, self.placeholder
-        )
+        match &self.variable {
+            Some(name) => format!(
+                "{} is still to fill: it reads the variable {name}, which is not set; {waits} once it is.",
+                self.key
+            ),
+            None => format!(
+                "{} is still to fill: \"{}\"; {waits} once it is.",
+                self.key, self.placeholder
+            ),
+        }
     }
 }
 
@@ -177,6 +187,7 @@ mod tests {
             Unfilled {
                 key: "k".to_owned(),
                 placeholder: "<v>".to_owned(),
+                variable: None,
                 holder,
             }
             .line()
@@ -196,6 +207,16 @@ mod tests {
         assert_eq!(
             line(Holder::Config),
             "k is still to fill: \"<v>\"; herald runs once it is."
+        );
+        let read = Unfilled {
+            key: "k".to_owned(),
+            placeholder: "<V>".to_owned(),
+            variable: Some("V".to_owned()),
+            holder: Holder::Config,
+        };
+        assert_eq!(
+            read.line(),
+            "k is still to fill: it reads the variable V, which is not set; herald runs once it is."
         );
     }
 }

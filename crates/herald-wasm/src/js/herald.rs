@@ -1,6 +1,8 @@
 use std::rc::Rc;
 
-use herald_compose::{Artefact, Composed, Hosting, SocketReach, asked_query, public_address, told};
+use herald_compose::{
+    Artefact, Composed, Host as _, Hosting, SocketReach, asked_query, public_address, told,
+};
 use herald_config::{Files, Reach, Server, UNCONTAINED, Unread, Uses, Within, load_with};
 use herald_flows::{Admission, Inbound};
 use js_sys::{Array, Function, Promise, Uint8Array};
@@ -94,6 +96,35 @@ impl Files for Given<'_> {
     }
 }
 
+/// The files `files` gives a config, on the host `host`, whose variables it
+/// reads.
+struct Hosted<'a> {
+    files: Given<'a>,
+    host: &'a JsHost,
+}
+
+impl Files for Hosted<'_> {
+    fn read(&self, name: &str, within: Within<'_>) -> Result<String, Unread> {
+        self.files.read(name, within)
+    }
+
+    fn read_inside(&self, name: &str) -> Result<String, String> {
+        self.files.read_inside(name)
+    }
+
+    fn reach(&self) -> Reach {
+        self.files.reach()
+    }
+
+    fn resolved(&self, directory: &str) -> Option<String> {
+        self.files.resolved(directory)
+    }
+
+    fn variable(&self, name: &str) -> Option<String> {
+        self.host.var(name).map(str::to_owned)
+    }
+}
+
 #[wasm_bindgen]
 impl Herald {
     /// herald composed on `host` from the config `config`, each file it
@@ -115,17 +146,16 @@ impl Herald {
     ) -> Result<Herald, JsError> {
         let hosting =
             Hosting::running(&hosting, Artefact::Module).map_err(|error| JsError::new(&error))?;
-        let loaded = load_with(CONFIG, &config, &Given(&files), &herald_compose::kinds())
+        let host = JsHost::new(host);
+        let given = Hosted {
+            files: Given(&files),
+            host: &host,
+        };
+        let loaded = load_with(CONFIG, &config, &given, &herald_compose::kinds())
             .map_err(|errors| JsError::new(&errors.to_string()))?;
-        let composed = Composed::new(
-            JsHost::new(host),
-            loaded,
-            hosting,
-            Uses::Serves,
-            hosting.name(),
-        )
-        .await
-        .map_err(|error| JsError::new(&error))?;
+        let composed = Composed::new(host, loaded, hosting, Uses::Serves, hosting.name())
+            .await
+            .map_err(|error| JsError::new(&error))?;
         Ok(Self {
             composed: Rc::new(composed),
         })

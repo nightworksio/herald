@@ -7,9 +7,12 @@ use toml::de::{DeTable, DeValue};
 
 use super::Value;
 
+/// The secrets a file names, each by its name, with each key that names it.
+pub(super) type Secrets = BTreeMap<String, Vec<String>>;
+
 /// Every secret `table` names as `{ secret = "NAME" }`, by its name, with
 /// each key that names it.
-pub(super) fn secret_keys(table: &DeTable<'_>) -> BTreeMap<String, Vec<String>> {
+pub(super) fn secret_keys(table: &DeTable<'_>) -> Secrets {
     let mut found = BTreeMap::new();
     for (key, value) in table {
         named_secrets(key.get_ref(), value, &mut found);

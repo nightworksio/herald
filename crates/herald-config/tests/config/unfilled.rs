@@ -90,6 +90,7 @@ fn unfilled(key: &str, placeholder: &str, holder: Holder) -> Unfilled {
     Unfilled {
         key: key.to_owned(),
         placeholder: placeholder.to_owned(),
+        variable: None,
         holder,
     }
 }

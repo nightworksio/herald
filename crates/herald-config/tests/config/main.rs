@@ -93,6 +93,8 @@ mod unfilled;
 #[cfg(test)]
 mod unknown;
 #[cfg(test)]
+mod variables;
+#[cfg(test)]
 mod views;
 #[cfg(test)]
 mod withdrawing;

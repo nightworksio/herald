@@ -20,6 +20,9 @@ A config holding values still to fill, each written as a placeholder
 such as `channel = "<the releases channel's id>"`, previews as any other:
 each route holding one renders, and `herald doctor` lists each placeholder
 ([ADR-0006](decisions/0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md)).
+Each value read from the environment, written `{ env = "NAME" }`, is named
+on standard error with its variable before the routes render, saying where
+the variable is not set.
 
 Without a flag, each route renders every sample of each kind it takes:
 the kinds its `kinds` names, or else every kind its sources announce. A

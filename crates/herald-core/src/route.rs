@@ -69,7 +69,7 @@ impl SecretRef {
 
 /// How a secret is written, for an error that never repeats what was written
 /// in its place.
-const SECRET_FORM: &str = "a secret is written as { secret = \"NAME\" }, naming where the platform keeps it, never as its value";
+pub const SECRET_FORM: &str = "a secret is written as { secret = \"NAME\" }, naming where the platform keeps it, never as its value";
 
 /// How serde names a field the config leaves out, which holds no value to
 /// repeat.

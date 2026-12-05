@@ -292,6 +292,32 @@ fn preview_names_only_what_the_config_has_where_a_flag_names_nothing_of_it() {
 }
 
 #[test]
+fn preview_tells_on_standard_error_each_value_read_from_the_host_s_environment() {
+    let mut setup = setup(&KINDS.replacen(
+        "channel = \"1566200000000000100\"",
+        "channel = { env = \"EVERYTHING_CHANNEL\" }",
+        1,
+    ));
+    setup.vars.insert(
+        "EVERYTHING_CHANNEL".to_owned(),
+        "1566200000000000100".to_owned(),
+    );
+    let run = herald(
+        &setup,
+        &World::default(),
+        &["preview", "--route", "everything"],
+    );
+    assert_eq!(run.code, DONE, "{}", run.err);
+    assert!(
+        run.err
+            .contains("routes[0].channel is read from the variable EVERYTHING_CHANNEL.\n"),
+        "{}",
+        run.err
+    );
+    assert!(!run.out.contains("EVERYTHING_CHANNEL"), "{}", run.out);
+}
+
+#[test]
 fn preview_reads_no_secret_and_opens_no_connection() {
     unread(
         KINDS,
