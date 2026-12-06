@@ -31,6 +31,17 @@ on where a channel carries several, and who sees each answer.
    Doctor names a transport the layer cannot carry: an endpoint where none is
    served, and a session anywhere but `herald server`.
 
+   `herald doctor --online` opens each session a destination holds once, as
+   `herald server` opens it: Socket Mode by `apps.connections.open` with the
+   app-level token, the gateway as the bot, and a sync. It sends what taking
+   the session up needs, such as Discord's identify, takes up and
+   acknowledges no command, and leaves the session once its platform takes
+   it up: Slack's `hello`, Discord's `READY`, or the sync's answer. A
+   refused credential, a connection that does not open, a platform that
+   closes or stops it, and no take-up within `[server] silence` are each a
+   gap saying why. No finding holds the token, or the query of the address
+   Slack answers, which carries its ticket.
+
 2. **Every request is verified and admitted before it is read** (ADR-0007,
    ADR-0013): a Discord interaction by its Ed25519 signature, a Slack request
    by its HMAC, a Matrix transaction by the homeserver's token and admitted

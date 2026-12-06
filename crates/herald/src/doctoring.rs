@@ -13,8 +13,9 @@ use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{
     Announced, EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier,
     approve_bot_doctored, approve_tokens_doctored, doctor, egress_guarded, handed_over,
-    kept_tokens, keys, online, recalls, shared, trial,
+    kept_tokens, keys, online, opened_sessions, recalls, shared, trial,
 };
+use herald_native::{NativeSockets, TokioTimer};
 use herald_ports::{Clock as _, Keyring, Secrets as _, Store};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -23,7 +24,7 @@ use super::cli::{Layer, Running};
 use super::output::{say, say_json};
 use super::serving::hosting;
 use super::stores::{Native, composed};
-use super::{Connect, DONE, MISTAKEN, STOPPED, place};
+use super::{Connect, DONE, MISTAKEN, STOPPED, place, worded};
 
 mod federation;
 
@@ -45,8 +46,9 @@ pub(crate) struct DoctorArgs {
     /// How to print what it finds.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     pub(crate) format: Format,
-    /// Also read every secret, and ask each destination whether it takes
-    /// its credential and grants what each route needs, posting nothing.
+    /// Also read every secret, ask each destination whether it takes its
+    /// credential and grants what each route needs, and open each session a
+    /// destination holds until its platform takes it up, posting nothing.
     #[arg(long)]
     pub(crate) online: bool,
     /// Also post one test message to each route's destination, kept apart
@@ -324,6 +326,13 @@ async fn findings(
                 .notes
                 .push(format!("No destination is asked, as {why}.")),
         }
+        if config
+            .destinations
+            .values()
+            .any(|destination| destination.carried().is_some_and(|carried| !carried.posted))
+        {
+            findings.extend(sessions(config, vars, connect).await);
+        }
         if config.github_apps.values().any(|app| app.store_token) {
             findings.extend(keeping(config, asked.layer.0, vars, connect).await);
         }
@@ -336,6 +345,30 @@ async fn findings(
         }
     }
     findings
+}
+
+/// Whether each session a destination of `config` holds is taken up,
+/// opened once through the sockets `herald server` opens, each waited on
+/// for at most `[server] silence`.
+async fn sessions(
+    config: &Config,
+    vars: &BTreeMap<String, String>,
+    connect: Connect<'_>,
+) -> Findings {
+    async {
+        let silence = std::time::Duration::try_from(config.server.silence).unwrap_or_default();
+        let sockets = worded(NativeSockets::under(config.session_domains(), silence))?;
+        let native = Native::new(vars, connect);
+        let composed = Composed::dry(native, config.clone(), Uses::Serves, place(vars)).await?;
+        Ok::<_, String>(
+            opened_sessions(composed.connected(), &sockets, (&TokioTimer, silence)).await,
+        )
+    }
+    .await
+    .unwrap_or_else(|why| Findings {
+        notes: vec![format!("No session is opened, as {why}.")],
+        ..Findings::default()
+    })
 }
 
 /// Whether the store `config` keeps records in on `hosting` keeps the

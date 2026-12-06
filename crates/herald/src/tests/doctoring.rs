@@ -216,6 +216,11 @@ fn online_doctor_asks_each_destination_and_reads_every_secret() {
         "{}",
         unread.out
     );
+    assert!(
+        !unread.out.contains("No session is opened"),
+        "{}",
+        unread.out
+    );
     let unreachable = setup(&CONFIG.replace(
         "kind = \"discord\"\n",
         "kind = \"discord\"\napi = \"https://unreachable.example/api/v10\"\n",
@@ -227,6 +232,58 @@ fn online_doctor_asks_each_destination_and_reads_every_secret() {
         ),
         "{}",
         unconnected.out
+    );
+}
+
+#[test]
+fn online_doctor_opens_each_session_and_names_an_app_token_slack_refuses() {
+    let world = World::default();
+    world.state.lock().unwrap().discord = vec![
+        ("/users/@me".to_owned(), 200, "{}".to_owned()),
+        (
+            "/channels/1566200000000000100".to_owned(),
+            200,
+            "{}".to_owned(),
+        ),
+        (
+            "/apps.connections.open".to_owned(),
+            200,
+            r#"{"ok": false, "error": "missing_scope", "needed": "connections:write"}"#.to_owned(),
+        ),
+    ];
+    let socketed = format!(
+        "{CONFIG}[destinations.slack]\nkind = \"slack\"\ntoken = {{ secret = \"HERALD_DISCORD_TOKEN\" }}\n[destinations.slack.interactions]\nvia = \"socket\"\napp = {{ secret = \"HERALD_DISCORD_TOKEN\" }}\n"
+    );
+    let run = herald(&setup(&socketed), &world, &["doctor", "--online"]);
+    assert!(
+        run.out.contains("destinations.slack.interactions: carrying commands over the session of the destination \"slack\" cannot be served: Slack's Socket Mode could not be opened: Slack opened no Socket Mode connection: missing_scope."),
+        "{}",
+        run.out
+    );
+    assert!(!run.out.contains("discord-token"), "{}", run.out);
+    assert!(
+        world
+            .state
+            .lock()
+            .unwrap()
+            .seen
+            .contains(&"POST https://slack.com/api/apps.connections.open".to_owned())
+    );
+    let unset = socketed.replace(
+        "app = { secret = \"HERALD_DISCORD_TOKEN\" }",
+        "app = { secret = \"HERALD_UNSET_APP\" }",
+    );
+    let unopened = herald(&setup(&unset), &World::default(), &["doctor", "--online"]);
+    assert!(
+        unopened.out.contains("No session is opened, as "),
+        "{}",
+        unopened.out
+    );
+    let offline = herald(&setup(&socketed), &World::default(), &["doctor"]);
+    assert!(
+        !offline.out.contains("Socket Mode could not be opened"),
+        "{}",
+        offline.out
     );
 }
 

@@ -23,6 +23,7 @@ mod peers;
 mod pressing;
 mod quiet;
 mod recalls;
+mod sessions;
 mod status;
 mod tasks;
 mod teams;
@@ -38,6 +39,7 @@ pub use merging::unsigned;
 pub use online::{kept_tokens, keys, online, secrets};
 pub use peers::{granted, handed_over, shared};
 pub use recalls::recalls;
+pub use sessions::opened_sessions;
 pub use teams::forge_teams;
 
 /// A feature the config asks for that this herald cannot serve (ADR-0002).
