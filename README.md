@@ -52,7 +52,7 @@ enough to start.
 | Layer | Runs as | Adds |
 |-------|---------|------|
 | Actions-only | the CLI in GitHub Actions | announcements from forge events, scheduled polling and thread housekeeping |
-| Serverless | Cloudflare Workers, AWS Lambda, Vercel, Netlify or Deno Deploy | the HTTP API, verified webhooks, slash commands and buttons, Matrix commands, the ActivityPub actor |
+| Serverless | Cloudflare Workers, AWS Lambda, Vercel or Netlify | the HTTP API, verified webhooks, slash commands and buttons, Matrix commands, the ActivityPub actor |
 | Container | a signed multi-arch image on GHCR, under Compose, Kubernetes or Helm | the same endpoint, with SQLite on a volume or Postgres |
 
 `herald doctor` names every feature a config asks for that the layer it runs in
