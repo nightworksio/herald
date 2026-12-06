@@ -72,7 +72,12 @@ const composed = composeOnce(compose);
 
 const HOLD_AGAIN = 60_000;
 
-const WOKEN = "woken";
+const WOKEN = "herald_woken";
+
+function woken(sql) {
+  sql.exec(`CREATE TABLE IF NOT EXISTS ${WOKEN} (id TEXT NOT NULL)`);
+  return sql.exec(`SELECT id FROM ${WOKEN}`).toArray()[0]?.id;
+}
 
 function object(env, binding, name) {
   const objects = bound(env, { binding });
@@ -113,16 +118,22 @@ export class HeraldObject extends DurableObject {
   }
 
   async wake() {
-    await this.ctx.storage.put(WOKEN, crypto.randomUUID());
+    const sql = this.ctx.storage.sql;
+    woken(sql);
+    this.ctx.storage.transactionSync(() => {
+      sql.exec(`DELETE FROM ${WOKEN}`);
+      sql.exec(`INSERT INTO ${WOKEN} (id) VALUES (?)`, crypto.randomUUID());
+    });
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now());
   }
 
   async alarm() {
-    const woken = await this.ctx.storage.get(WOKEN);
-    if (woken === undefined) return this.hold();
+    const sql = this.ctx.storage.sql;
+    const woke = woken(sql);
+    if (woke === undefined) return this.hold();
     this.waking ??= compose(this.env);
     said(await (await this.waking).wake());
-    if ((await this.ctx.storage.get(WOKEN)) === woken) await this.ctx.storage.delete(WOKEN);
+    sql.exec(`DELETE FROM ${WOKEN} WHERE id = ?`, woke);
   }
 
   transaction(statements) {
