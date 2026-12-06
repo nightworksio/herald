@@ -249,10 +249,12 @@ impl World {
     ) -> T {
         let clock = FakeClock::at(self.now.get());
         let signer = Signing(self.sized, self.broken);
+        let entries = herald_flows::Entries::default();
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
             recorded: self.missed.as_ref().map(|missed| herald_flows::Recorded {
                 run: herald_core::RunKind::Server,
+                entries: &entries,
                 missed,
                 refusing: &self.refusing,
             }),
@@ -275,7 +277,7 @@ impl World {
             secrets: &held,
             connect: &connect,
         };
-        act(&Serving {
+        let done = act(&Serving {
             config: &self.config,
             connected: &self.connected,
             ports: &ports,
@@ -286,7 +288,9 @@ impl World {
             admission,
             merging: self.stepping.then_some(&handing),
             pressing: self.pressing.then_some(&presses),
-        })
+        });
+        pollster::block_on(herald_flows::entries_kept(&self.config, &ports));
+        done
     }
 
     pub(crate) fn answer(&self, inbound: &Inbound<'_>) -> Answered {

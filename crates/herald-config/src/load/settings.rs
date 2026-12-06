@@ -437,7 +437,7 @@ impl Loader<'_> {
             })
     }
 
-    pub(super) fn run(&mut self, value: Option<Value<'_>>) -> Run {
+    pub(super) fn run(&mut self, value: Option<Value<'_>>, spare: SignedDuration) -> Run {
         value
             .and_then(|value| self.typed::<RunFile>(value, "run"))
             .map_or_else(Run::default, |file| Run {
@@ -451,7 +451,21 @@ impl Loader<'_> {
                     "run.failing_polls",
                     &Run::FAILING_POLLS_MOST.to_string(),
                 ),
+                deadline: file
+                    .deadline
+                    .map_or(Run::DEADLINE, |deadline| self.deadline(&deadline, spare)),
             })
+    }
+
+    fn deadline(&mut self, deadline: &Spanned<Duration>, spare: SignedDuration) -> SignedDuration {
+        if deadline.get_ref().0 <= spare {
+            self.error(
+                &deadline.span(),
+                "run.deadline",
+                "no source would start; make deadline longer than [server.work] spare",
+            );
+        }
+        deadline.get_ref().0
     }
 
     pub(super) fn render(&mut self, value: Option<Value<'_>>) -> Sandbox {

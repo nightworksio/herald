@@ -230,7 +230,7 @@ fn a_run_near_its_host_s_time_limit_starts_no_send() {
             landed: Vec::new(),
             remaining: all(),
             reason: Stop::Limit(
-                "10s was left before the host stops the work, no more than the 10s a send needs, so the next run sends the rest"
+                "10s was left of the run's time, no more than the 10s a send needs, so the next run sends the rest"
                     .to_owned()
             ),
         }

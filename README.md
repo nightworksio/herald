@@ -298,6 +298,16 @@ another in the file's order. `failing_polls` (3, at most 12) sets how many of a 
 `gitlab-branch`, `repo-variables`, `actions-cache` and `markers` stores, which
 write one record at a time, routes and sources always go one at a time.
 
+`[run] deadline` ("15m") sets how long after it starts a poll takes work, on
+every host; set it below the job's or the host's own timeout. Once no more
+than `[server.work] spare` of it is left, a poll takes no new source, event
+or send: it finishes what it is sending, keeps its cursors and activity,
+says "The poll stopped at its deadline", exits 0 and leaves the rest to the
+next poll. `herald doctor` says the deadline.
+It prints each source's lines as that source finishes, and writes its
+activity record and what each project last announced once rather than
+for each event ([ADR-0133](.docs/decisions/0133-a-run-writes-its-activity-once-a-poll-keeps-what-each-project-last-announced-once-stops-at-its-deadline-and-tells-each-source-as-it-finishes.md)).
+
 Each source sets how a poll reads it: `backfill`, how many of the newest
 releases, versions or entries the first poll announces, and the first poll of a signal a forge source takes later ([ADR-0127](.docs/decisions/0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md)), none where absent;
 `page` (30), how many of the newest releases, versions or entries one page

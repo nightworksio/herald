@@ -7,6 +7,7 @@
 //! way to reach each base URL and what stops a server, so it runs the same
 //! under test as on a runner.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::future::Future;
@@ -19,10 +20,12 @@ use std::time::Duration;
 use clap::Parser as _;
 use herald_config::{Config, FILES_ALLOWED, Reach, Unread, Uses, Within, load_with};
 use herald_core::Printed;
-use herald_flows::{Announced, Chored, Outcome, Remembered, Sweep, Swept};
+use herald_environment::SystemClock;
+use herald_flows::{Announced, Chored, Outcome, Remembered, Stop, Sweep, Swept};
 use herald_native::random_secret;
-use herald_ports::{Scrubber, Secret};
+use herald_ports::{Clock as _, Scrubber, Secret};
 use herald_sources_forge::Forge;
+use jiff::{SignedDuration, Timestamp};
 use same_file::Handle;
 
 mod announce;
@@ -69,8 +72,8 @@ use cli::{Activitypub, Cli, Command, Reading, RunForge, Running, Tokens};
 use doctoring::DoctorArgs;
 use herald_compose::Log;
 use herald_compose::told::{chored, polled_as, skipped, why};
-use herald_compose::{GITHUB_TOKEN, Hosting};
-use output::{Logged, Scrubbing, hidden, masked, say, warned};
+use herald_compose::{GITHUB_TOKEN, Hosting, Told};
+use output::{Logged, Scrubbing, hidden, masked, say, warned, warning};
 use preview::previewing;
 use serving::serving;
 use stores::composed;
@@ -178,12 +181,7 @@ async fn stopping(
     masked(&hidden, vars, if json { &mut *err } else { &mut *out });
     let out = &mut Scrubbing::new(out, scrubber.clone());
     let err = &mut Scrubbing::new(err, scrubber.clone());
-    let log = match Log::of(
-        &config.log,
-        |name| var(vars, name),
-        scrubber,
-        herald_environment::SystemClock,
-    ) {
+    let log = match Log::of(&config.log, |name| var(vars, name), scrubber, SystemClock) {
         Ok(log) => log.flagged(cli.log_level, cli.log_format),
         Err(message) => {
             say(err, &message);
@@ -264,7 +262,7 @@ fn guarded<'c>(
             .timed(vars.get(TIMEOUT_MS).map(String::as_str)),
     );
     let hidden = hidden(config, vars);
-    let scrubber = config.log.scrubber().timed(herald_environment::SystemClock);
+    let scrubber = config.log.scrubber().timed(SystemClock);
     for secret in &hidden {
         scrubber.keep(secret);
     }
@@ -784,41 +782,68 @@ async fn polling(
         place(vars),
     )
     .await?;
-    let swept = composed.poll().await;
+    let began = SystemClock.now();
+    let swept = {
+        let live = RefCell::new(&mut *out);
+        composed
+            .poll_heard(&|swept: &Swept| live.borrow_mut().all(polled_as(swept, printed)))
+            .await
+    };
     if swept.is_empty() {
         out.info("The config names no source to poll.");
     }
-    let code = swept_as(&swept, printed, out);
-    Ok(code.max(pages::logged(&composed, out).await))
+    let run = (config.run.deadline, config.server.work.spare);
+    if let Some(line) = deadline_told(&swept, (began, SystemClock.now()), run) {
+        warning("herald poll", (&line, Told::warn(line.clone())), vars, out);
+    }
+    Ok(stopped_by(&swept).max(pages::logged(&composed, out).await))
 }
 
 /// The code a round of `swept` ends a run with, each told as a poll tells
 /// it, its events named as `printed` says.
 fn swept_as(swept: &[Swept], printed: Printed, out: &mut Logged<'_>) -> u8 {
-    let mut code = DONE;
     for swept in swept {
-        if halted(&swept.outcome) {
-            code = STOPPED;
-        }
         out.all(polled_as(swept, printed));
     }
-    code
+    stopped_by(swept)
+}
+
+/// The code a round of `swept` ends a run with: stopped where one of them
+/// did.
+fn stopped_by(swept: &[Swept]) -> u8 {
+    if swept.iter().any(|swept| halted(&swept.outcome)) {
+        STOPPED
+    } else {
+        DONE
+    }
+}
+
+/// Whether a stop failed: one at the run's limit hands what is left to the
+/// next run (ADR-0133).
+const fn failed(stop: &Stop) -> bool {
+    !matches!(stop, Stop::Limit(_))
 }
 
 /// Whether `outcome` stops the run: a failed sweep, once as many polls of
-/// its source in a row failed as `[run] failing_polls` lets (ADR-0125); a
-/// route that stopped, so the cursor of what it polled or reported was
-/// kept; or a route it released or withdrew through that stopped.
+/// its source in a row failed as `[run] failing_polls` lets (ADR-0125); the
+/// cursor of what it polled or reported kept, as a route stopped; or a route
+/// it announced, released or withdrew through that stopped, for any reason
+/// but the run's limit (ADR-0133).
 fn halted(outcome: &Sweep) -> bool {
     let routed = |announced: &[Announced]| {
-        announced
-            .iter()
-            .any(|announced| matches!(announced.outcome, Outcome::Stopped { .. }))
+        announced.iter().any(|announced| {
+            matches!(&announced.outcome, Outcome::Stopped { reason, .. } if failed(reason))
+        })
     };
     if outcome.failed() {
         return outcome.fails_the_run();
     }
     match outcome {
+        Sweep::Polled {
+            cursor: Remembered::Limited(_),
+            announced,
+            ..
+        } => announced.iter().any(|fresh| routed(&fresh.announced)),
         Sweep::Polled {
             cursor: Remembered::Kept,
             ..
@@ -835,6 +860,38 @@ fn halted(outcome: &Sweep) -> bool {
         Sweep::Withdrawn { announced, .. } => routed(announced),
         _ => false,
     }
+}
+
+/// The line saying a poll that `began` stopped at its `deadline`, where one
+/// of `swept` met the run's limit once no more than `spare` was left of it
+/// at `now` (ADR-0133).
+fn deadline_told(
+    swept: &[Swept],
+    (began, now): (Timestamp, Timestamp),
+    (deadline, spare): (SignedDuration, SignedDuration),
+) -> Option<String> {
+    let reached = now
+        .duration_since(began)
+        .checked_add(spare)
+        .is_none_or(|spent| spent >= deadline);
+    (reached && swept.iter().any(|swept| limited(&swept.outcome))).then(|| {
+        format!(
+            "The poll stopped at its deadline, {deadline:#} after it began; the rest waits for the next poll."
+        )
+    })
+}
+
+/// Whether `outcome` met the run's limit, which leaves the rest to the
+/// next poll (ADR-0133).
+const fn limited(outcome: &Sweep) -> bool {
+    matches!(
+        outcome,
+        Sweep::Stopped(Stop::Limit(_))
+            | Sweep::Polled {
+                cursor: Remembered::Limited(_),
+                ..
+            }
+    )
 }
 
 async fn housekeeping(

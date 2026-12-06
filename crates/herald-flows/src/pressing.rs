@@ -96,7 +96,7 @@ pub async fn press<S: Store, C: Clock, G: Signer, H: Http>(
         pull: kept.pull,
         answer: kept.answer,
     };
-    recorded(config, ports, did).await;
+    recorded(ports, did);
     answer
 }
 

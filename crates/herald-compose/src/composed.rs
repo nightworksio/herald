@@ -6,10 +6,11 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use herald_config::{Config, Uses, Work};
 use herald_core::{Board, Printed, RouteId, RunKind, status};
 use herald_flows::{
-    Admission, Budget, Connected, Handing, Housekept, Inbound, Job, Keys, Missed, Orphaned, Place,
-    Ports, Presses, Publishing, Recorded, RefusalCounts, Requests, Room, Round, Running, Serving,
-    Sessions, Stop, Swept, Taker, Worked, answer, housekeep_announcing, orphans, orphans_cleared,
-    poll, prepare, publish, queue, refusal, report, stood, unplaced, work,
+    Admission, Budget, Connected, Entries, Handing, Housekept, Inbound, Job, Keys, Missed,
+    Orphaned, Place, Ports, Presses, Publishing, Recorded, RefusalCounts, Requests, Room, Round,
+    Running, Serving, Sessions, Stop, Swept, Taker, Worked, answer, entries_kept,
+    housekeep_announcing, orphans, orphans_cleared, poll_heard, prepare, publish, queue, refusal,
+    report, stood, unplaced, work,
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
 use herald_ports::{
@@ -474,13 +475,33 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     }
 
     /// Every source polled, then every report due announced, where no poll
-    /// is running; none where one is.
+    /// is running; none where one is. No source or event is taken past
+    /// `[run] deadline` after the poll starts (ADR-0133).
     pub async fn poll(&self) -> Vec<Swept> {
+        self.poll_heard(&|_: &Swept| {}).await
+    }
+
+    /// [`Composed::poll`], each sweep heard by `heard` as soon as it is
+    /// done (ADR-0133); a failed one once the round is over, with how many
+    /// polls of its source in a row failed as kept then (ADR-0125).
+    pub async fn poll_heard<F: Fn(&Swept)>(&self, heard: &F) -> Vec<Swept> {
         let Some(_running) = Running::start(&self.polling) else {
             return Vec::new();
         };
-        self.through(Admission::Once, self.round_started(), Polling)
-            .await
+        let started = Started {
+            until: Some(
+                self.host
+                    .clock()
+                    .now()
+                    .checked_add(self.config.run.deadline)
+                    .unwrap_or(Timestamp::MAX),
+            ),
+            ..self.round_started()
+        };
+        let held = self.deadlines.hold(started.until);
+        let swept = self.through(Admission::Once, started, Polling(heard)).await;
+        drop(held);
+        swept
     }
 
     /// The static signed log `[federation.pages]` names written where it
@@ -633,6 +654,7 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
         let composed = self.composed;
         let host = &composed.host;
         let work = &composed.config.server.work;
+        let entries = Entries::default();
         let ports = Ports {
             store,
             clock: host.clock(),
@@ -650,6 +672,7 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
             },
             recorded: self.started.kind.map(|run| Recorded {
                 run,
+                entries: &entries,
                 missed: &composed.missed,
                 refusing: &composed.refusing,
             }),
@@ -672,7 +695,9 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
             pressing: self.pressing,
         };
         let run = format!("{}/{}", composed.run, host.nonce());
-        self.work.through(&serving, &run).await
+        let done = self.work.through(&serving, &run).await;
+        entries_kept(&composed.config, &ports).await;
+        done
     }
 }
 
@@ -722,9 +747,9 @@ impl<H: Host> Through<H> for Working {
     }
 }
 
-struct Polling;
+struct Polling<'h, F>(&'h F);
 
-impl<H: Host> Through<H> for Polling {
+impl<H: Host, F: Fn(&Swept)> Through<H> for Polling<'_, F> {
     type Done = Vec<Swept>;
 
     async fn through<S: Store, K: Keyring>(
@@ -732,15 +757,24 @@ impl<H: Host> Through<H> for Polling {
         serving: &ServingOn<'_, H, S, K>,
         run: &str,
     ) -> Vec<Swept> {
-        let swept = poll(
-            serving.config,
-            serving.connected,
-            serving.ports,
+        let live = |swept: &Swept| {
+            if !swept.outcome.failed() {
+                (self.0)(swept);
+            }
+        };
+        let swept = poll_heard(
+            (serving.config, serving.connected, serving.ports),
             serving.verifier,
             run,
+            &live,
         )
         .await;
-        stood(serving.config, serving.ports, swept).await
+        let swept = stood(serving.config, serving.ports, swept).await;
+        swept
+            .iter()
+            .filter(|swept| swept.outcome.failed())
+            .for_each(self.0);
+        swept
     }
 }
 

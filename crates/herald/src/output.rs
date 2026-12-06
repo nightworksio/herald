@@ -176,17 +176,28 @@ pub(crate) fn masked(hidden: &[Secret], vars: &BTreeMap<String, String>, out: &m
 /// Each gap as a warning, annotated on GitHub Actions and logged
 /// elsewhere.
 pub(crate) fn warned(gaps: &[Gap], vars: &BTreeMap<String, String>, out: &mut Logged<'_>) {
-    let actions = on_actions(vars);
     for gap in gaps {
         let line = gapped(gap);
-        if actions {
-            say(
-                out.out(),
-                &format!("::warning title=herald doctor::{}", escaped(&line)),
-            );
-        } else {
-            out.told(&Told::warn(format!("warning: {line}")));
-        }
+        let logged = Told::warn(format!("warning: {line}"));
+        warning("herald doctor", (&line, logged), vars, out);
+    }
+}
+
+/// `line` as a warning annotation titled `title` on GitHub Actions, and
+/// `logged` elsewhere.
+pub(crate) fn warning(
+    title: &str,
+    (line, logged): (&str, Told),
+    vars: &BTreeMap<String, String>,
+    out: &mut Logged<'_>,
+) {
+    if on_actions(vars) {
+        say(
+            out.out(),
+            &format!("::warning title={title}::{}", escaped(line)),
+        );
+    } else {
+        out.told(&logged);
     }
 }
 

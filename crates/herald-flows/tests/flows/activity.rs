@@ -6,7 +6,9 @@ use herald_core::{
     ActivityBounds, ActivityDay, Happened, Happening, OfRepository, Routed, Routing, RunKind,
     Unadmitted, Visibility,
 };
-use herald_flows::{Announced, Job, Missed, Outcome, Ports, Recorded, announce, prepare};
+use herald_flows::{
+    Announced, Job, Missed, Outcome, Ports, Recorded, announce, entries_kept, prepare,
+};
 use herald_ports::Activity as _;
 use herald_testing::{FakeClock, FakeSigner};
 
@@ -42,18 +44,21 @@ fn polled(
         budget: herald_flows::Budget::UNBOUNDED,
         recorded: Some(Recorded {
             run: RunKind::Poll,
+            entries: &herald_flows::Entries::default(),
             missed,
             refusing: &herald_flows::RefusalCounts::default(),
         }),
     };
-    pollster::block_on(announce(
+    let announced = pollster::block_on(announce(
         config,
         &connected,
         &ports,
         &herald_core::SourceName::new(source),
         &event(version),
         "r1",
-    ))
+    ));
+    pollster::block_on(entries_kept(config, &ports));
+    announced
 }
 
 fn days(store: &Failing) -> Vec<ActivityDay> {
@@ -146,6 +151,7 @@ fn a_private_event_is_kept_as_private() {
         budget: herald_flows::Budget::UNBOUNDED,
         recorded: Some(Recorded {
             run: RunKind::Announce,
+            entries: &herald_flows::Entries::default(),
             missed: &missed,
             refusing: &herald_flows::RefusalCounts::default(),
         }),
@@ -159,6 +165,7 @@ fn a_private_event_is_kept_as_private() {
         &private,
         "r1",
     ));
+    pollster::block_on(entries_kept(&config, &ports));
     let entries: Vec<Happened> = days(&store).remove(0).entries;
     assert_eq!(entries[0].run, RunKind::Announce);
     assert!(
@@ -192,6 +199,7 @@ fn a_private_event_is_kept_as_private() {
         &event("v2").from_origin(origin),
         "r1",
     ));
+    pollster::block_on(entries_kept(&config, &ports));
     let entries: Vec<Happened> = days(&store).remove(0).entries;
     let Happening::Event { origin, .. } = &entries[1].did else {
         panic!("{entries:?}");
@@ -441,4 +449,141 @@ fn a_day_keeps_no_more_entries_than_a_record_of_its_store_holds() {
     assert!(day.entries.len() > 100, "{}", day.entries.len());
     assert_eq!(day.entries.len() as u64 + day.more, 400);
     assert_eq!(missed.taken(), None);
+}
+
+/// Each of `versions`, from `source`, announced by one run at the time
+/// `clock` tells, moved on by `step` after each, then the run's entries
+/// written: how often the store's record was written before they were, and
+/// how often in all.
+fn one_run(
+    (config, store): (&herald_config::Config, &Failing),
+    clock: &FakeClock,
+    (source, versions): (&str, &[&str]),
+    step: jiff::SignedDuration,
+) -> (u32, u32) {
+    let prepared = pollster::block_on(prepare(
+        config,
+        &secrets(),
+        &FakeSigner,
+        herald_config::Uses::Polls,
+    ))
+    .unwrap();
+    let connected = prepared
+        .connect(|_| Ok::<_, ()>(Script::default()))
+        .unwrap();
+    let missed = Missed::default();
+    let ports = Ports {
+        streams: &herald_ports::Unstreamed,
+        store,
+        clock,
+        signer: &FakeSigner,
+        budget: herald_flows::Budget::UNBOUNDED,
+        recorded: Some(Recorded {
+            run: RunKind::Poll,
+            entries: &herald_flows::Entries::default(),
+            missed: &missed,
+            refusing: &herald_flows::RefusalCounts::default(),
+        }),
+    };
+    for version in versions {
+        pollster::block_on(announce(
+            config,
+            &connected,
+            &ports,
+            &herald_core::SourceName::new(source),
+            &event(version),
+            "r1",
+        ));
+        clock.advance(step);
+    }
+    let before = *store.activity_writes.lock().unwrap();
+    pollster::block_on(entries_kept(config, &ports));
+    assert_eq!(missed.taken(), None);
+    (before, *store.activity_writes.lock().unwrap())
+}
+
+#[test]
+fn a_run_writes_its_day_s_record_once_however_many_events_it_announced() {
+    let (store, config) = (healthy(), config(""));
+    let clock = FakeClock::at(NOON);
+    let versions = ["v1", "v2", "v3"];
+    assert_eq!(
+        one_run(
+            (&config, &store),
+            &clock,
+            ("elsewhere", &versions),
+            jiff::SignedDuration::from_secs(1)
+        ),
+        (0, 1)
+    );
+    let expected: Vec<Happening> = versions
+        .iter()
+        .map(|version| event_of("elsewhere", version, Vec::new()))
+        .collect();
+    assert_eq!(kept(&store), expected);
+    assert_eq!(
+        one_run(
+            (&config, &store),
+            &clock,
+            ("elsewhere", &[]),
+            jiff::SignedDuration::ZERO
+        ),
+        (1, 1),
+        "a run that gathered nothing writes nothing"
+    );
+}
+
+#[test]
+fn a_run_that_crosses_midnight_keeps_each_entry_in_its_own_day() {
+    let (store, config) = (healthy(), config(""));
+    let before_midnight = NOON
+        .checked_add(jiff::SignedDuration::from_secs(12 * 3600 - 30))
+        .unwrap();
+    let clock = FakeClock::at(before_midnight);
+    assert_eq!(
+        one_run(
+            (&config, &store),
+            &clock,
+            ("elsewhere", &["v1", "v2"]),
+            jiff::SignedDuration::from_mins(1)
+        ),
+        (0, 2)
+    );
+    let days = days(&store);
+    let kept: Vec<(String, usize)> = days
+        .iter()
+        .map(|day| (day.day.clone(), day.entries.len()))
+        .collect();
+    let after_midnight = before_midnight
+        .checked_add(jiff::SignedDuration::from_mins(1))
+        .unwrap();
+    assert_eq!(
+        kept,
+        [
+            (herald_core::utc_day(before_midnight), 1),
+            (herald_core::utc_day(after_midnight), 1)
+        ]
+    );
+    assert_ne!(kept[0].0, kept[1].0);
+}
+
+#[test]
+fn a_run_s_entries_are_bounded_one_by_one_when_its_day_is_written() {
+    let store = healthy();
+    let mut config = config("");
+    config.retention.activity = Some(ActivityBounds {
+        most: 2,
+        ..ActivityBounds::default()
+    });
+    let missed = Missed::default();
+    polled(&config, &store, ("elsewhere", "v0"), &missed);
+    let clock = FakeClock::at(NOON);
+    one_run(
+        (&config, &store),
+        &clock,
+        ("elsewhere", &["v1", "v2", "v3"]),
+        jiff::SignedDuration::ZERO,
+    );
+    let days = days(&store);
+    assert_eq!((days[0].entries.len(), days[0].more), (2, 2));
 }

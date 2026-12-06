@@ -13,7 +13,9 @@ use herald_ports::{
 };
 use jiff::Timestamp;
 
-use crate::announce::{Announced, Outcome, Ports, Stop, Within, announce_within, at_once};
+use crate::announce::{
+    Announced, Later, Outcome, Ports, Stop, Within, announced_within, at_once, latests_kept,
+};
 use crate::installations;
 use crate::prepare::{Connected, PreparedSource};
 
@@ -142,27 +144,19 @@ pub enum Sweep {
 }
 
 impl Sweep {
-    /// Whether it is a failure of its source's poll: the source not read,
-    /// or what it read not remembered (ADR-0125).
+    /// Whether it is a failure of its source's poll: the source not read
+    /// for any reason but the run's limit (ADR-0133), or what it read not
+    /// remembered (ADR-0125).
     #[must_use]
     pub const fn failed(&self) -> bool {
-        matches!(
-            self,
-            Self::Stopped(_)
-                | Self::Failed { .. }
-                | Self::Polled {
-                    cursor: Remembered::Failed(_),
-                    ..
-                }
-                | Self::Reported {
-                    cursor: Remembered::Failed(_),
-                    ..
-                }
-                | Self::Unpublished {
-                    cursor: Remembered::Failed(_),
-                    ..
-                }
-        )
+        match self {
+            Self::Stopped(Stop::Limit(_)) => false,
+            Self::Stopped(_) | Self::Failed { .. } => true,
+            Self::Polled { cursor, .. }
+            | Self::Reported { cursor, .. }
+            | Self::Unpublished { cursor, .. } => matches!(cursor, Remembered::Failed(_)),
+            _ => false,
+        }
     }
 
     /// Whether a failed sweep fails the run: its source's forge refused
@@ -214,6 +208,10 @@ pub enum Remembered {
     /// It could not be written, for this reason, so the next poll offers the
     /// same events again.
     Failed(Stop),
+    /// It stays as it was, as the run's time or requests ran out before
+    /// every event found was taken, for this reason, so the next poll
+    /// offers the rest again (ADR-0133).
+    Limited(Stop),
 }
 
 pub(crate) fn stored(error: impl std::fmt::Display) -> Stop {
@@ -222,13 +220,13 @@ pub(crate) fn stored(error: impl std::fmt::Display) -> Stop {
 
 /// What one poll found and announced, the signals it asked for the first
 /// time since its cursor, and the cursor to remember where every route has
-/// its events.
+/// its events, or why it stays as it was.
 pub(crate) struct Found {
     pub(crate) count: usize,
     pub(crate) begun: BTreeSet<Signal>,
     pub(crate) cut: bool,
     pub(crate) announced: Vec<Fresh>,
-    pub(crate) advanced: Option<Cursor>,
+    pub(crate) advanced: Result<Cursor, Remembered>,
     pub(crate) withdrawn: Vec<Sweep>,
     pub(crate) unpublished: Option<Timestamp>,
 }
@@ -302,7 +300,10 @@ async fn found<S: Store, C: Clock, G: Signer, H: Http>(
 /// What `polled`, a poll's answer since `cursor`, holds that it has not
 /// seen, each event announced as `source`'s under `holder` within `within`,
 /// with the cursor to remember, holding `remembered` identities, where
-/// every route has its events; nothing where it says nothing changed.
+/// every route has its events; nothing where it says nothing changed. What
+/// each project last announced is kept once for every event, before the
+/// cursor; where the run's time or requests run out, no further event is
+/// taken and the cursor stays, so the next poll offers the rest (ADR-0133).
 pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (source, within, holding): (&SourceName, Within<'_>, Option<Holding<'_>>),
@@ -315,8 +316,14 @@ pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer, H: Http>(
     };
     let fresh_events = unseen(cursor, &releases.events, since, (backfill, &releases.begun));
     let mut announced = Vec::new();
+    let mut later = Later::new();
     let mut settled = true;
+    let mut limited = None;
     for event in fresh_events.into_iter().rev() {
+        if let Err(stop) = taking(config, ports).await {
+            limited = Some(stop);
+            break;
+        }
         if let Some(holding) = holding
             && let Some(due) = held(ports, (source, holding), &event).await?
         {
@@ -327,23 +334,44 @@ pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer, H: Http>(
             });
             continue;
         }
-        let outcomes =
-            announce_within(config, connected, ports, source, &event, within, holder).await;
+        let outcomes = announced_within(
+            (config, connected, ports),
+            (source, &event, within),
+            holder,
+            Some(&mut later),
+        )
+        .await;
         settled &= !outcomes
             .iter()
             .any(|outcome| matches!(outcome.outcome, Outcome::Stopped { .. }));
+        let limit = outcomes.iter().find_map(|outcome| match &outcome.outcome {
+            Outcome::Stopped {
+                reason: reason @ Stop::Limit(_),
+                ..
+            } => Some(reason.clone()),
+            _ => None,
+        });
         announced.push(Fresh {
             event,
             announced: outcomes,
             held: None,
         });
+        if limit.is_some() {
+            crate::recorded::entries_kept(config, ports).await;
+            limited = limit;
+            break;
+        }
     }
-    let advanced = settled.then(|| {
-        cursor
+    let kept = latests_kept(ports.store, &later, config.announce.latest_attempts).await;
+    let advanced = match (kept, limited) {
+        (Err(stop), _) => Err(Remembered::Failed(stop)),
+        (Ok(()), Some(stop)) => Err(Remembered::Limited(stop)),
+        (Ok(()), None) if settled => Ok(cursor
             .cloned()
             .unwrap_or_default()
-            .advanced(&releases, remembered)
-    });
+            .advanced(&releases, remembered)),
+        (Ok(()), None) => Err(Remembered::Kept),
+    };
     Ok(Some(Found {
         count: releases.events.len(),
         begun: cursor.map_or_else(BTreeSet::new, |_| releases.begun.clone()),
@@ -353,6 +381,20 @@ pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer, H: Http>(
         withdrawn: Vec::new(),
         unpublished: None,
     }))
+}
+
+/// Whether the run's budget lets a poll take one more source or event, and
+/// else the stop, the run's activity entries kept first so a run stopped
+/// there keeps what it did (ADR-0133).
+pub(crate) async fn taking<S: Store, C: Clock, G>(
+    config: &Config,
+    ports: &Ports<'_, S, C, G>,
+) -> Result<(), Stop> {
+    let taken = ports.budget.allows(ports.clock.now(), 1);
+    if taken.is_err() {
+        crate::recorded::entries_kept(config, ports).await;
+    }
+    taken
 }
 
 /// What became of a write of a cursor.
@@ -385,7 +427,7 @@ async fn sweep<S: Store, C: Clock, G: Signer, H: Http>(
     run: &str,
 ) -> Result<Vec<Sweep>, Stop> {
     let ports = flow.2;
-    ports.budget.allows(ports.clock.now(), 1)?;
+    taking(flow.0, ports).await?;
     let record = record.map_err(stored)?;
     let cursor = record.as_ref().map(|record| &record.value);
     let holder = format!("{run}/{}", source.name.as_str());
@@ -419,7 +461,7 @@ async fn sweep<S: Store, C: Clock, G: Signer, H: Http>(
         return Ok(vec![Sweep::Unchanged]);
     };
     let cursor = match &found.advanced {
-        Some(advanced) => {
+        Ok(advanced) => {
             let expected = record.as_ref().map(|record| record.version);
             let written = ports
                 .store
@@ -428,10 +470,10 @@ async fn sweep<S: Store, C: Clock, G: Signer, H: Http>(
                 .await;
             remembered(written, "the source's cursor")
         }
-        None => Remembered::Kept,
+        Err(unadvanced) => unadvanced.clone(),
     };
     let remembers = match (&cursor, &found.advanced) {
-        (Remembered::Advanced, Some(advanced)) => advanced.seen.len(),
+        (Remembered::Advanced, Ok(advanced)) => advanced.seen.len(),
         _ => record.as_ref().map_or(0, |record| record.value.seen.len()),
     };
     let polled = match found.unpublished {
@@ -500,8 +542,21 @@ pub async fn poll<S: Store, C: Clock, G: Signer, H: Http>(
     verifier: &dyn DynVerifier,
     run: &str,
 ) -> Vec<Swept> {
-    let mut swept = polled(config, connected, ports, verifier, (run, None)).await;
-    swept.extend(crate::report::reported((config, connected, ports), run).await);
+    poll_heard((config, connected, ports), verifier, run, &|_: &Swept| {}).await
+}
+
+/// [`poll`], each sweep heard by `heard` as soon as it is done, so a run
+/// stopped part-way has told what it did (ADR-0133).
+pub async fn poll_heard<S: Store, C: Clock, G: Signer, H: Http, F: Fn(&Swept)>(
+    (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
+    verifier: &dyn DynVerifier,
+    run: &str,
+    heard: &F,
+) -> Vec<Swept> {
+    let mut swept = polled(config, connected, ports, verifier, (run, None), heard).await;
+    let reported = crate::report::reported((config, connected, ports), run).await;
+    reported.iter().for_each(heard);
+    swept.extend(reported);
     swept
 }
 
@@ -590,18 +645,20 @@ async fn released_held<S: Store, C: Clock, G: Signer, H: Http>(
 /// [`poll`], sweeping the source `only` alone where it names one, as a
 /// webhook of a tag asks (ADR-0032); every owner is still listed, so each
 /// member's project is checked against every other's.
-pub(crate) async fn polled<S: Store, C: Clock, G: Signer, H: Http>(
+pub(crate) async fn polled<S: Store, C: Clock, G: Signer, H: Http, F: Fn(&Swept)>(
     config: &Config,
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
     verifier: &dyn DynVerifier,
     (run, only): (&str, Option<&SourceName>),
+    heard: &F,
 ) -> Vec<Swept> {
     let flow = (config, connected, ports);
     let polling = |name: &SourceName| only.is_none_or(|only| only == name);
     let mut released = released_held(flow, run).await;
     let (unminted, noted) = minting(flow, polling).await;
     released.extend(noted);
+    released.iter().for_each(heard);
     let minted = |source: &PreparedSource| !unminted.contains_key(&source.name);
     let at_once = at_once(ports.store, config.run.sources).get();
     let owners: Vec<(&SourceName, Result<members::Owning, Vec<Swept>>)> = stream::iter(
@@ -663,16 +720,29 @@ pub(crate) async fn polled<S: Store, C: Clock, G: Signer, H: Http>(
     let swept: Vec<Vec<Swept>> =
         stream::iter(rounds.into_iter().map(|(source, http, round)| async move {
             match round {
-                Round::One(reader, cursor) => sweep(flow, (source, *cursor), reader, http, run)
-                    .await
-                    .unwrap_or_else(|stop| vec![Sweep::Stopped(stop)])
-                    .into_iter()
-                    .map(|outcome| swept(&source.name, outcome))
-                    .collect(),
-                Round::Many(expand, Ok(owning)) => {
-                    members::finished(flow, (source, expand, http), (*owning, claims), run).await
+                Round::One(reader, cursor) => {
+                    let one: Vec<Swept> = sweep(flow, (source, *cursor), reader, http, run)
+                        .await
+                        .unwrap_or_else(|stop| vec![Sweep::Stopped(stop)])
+                        .into_iter()
+                        .map(|outcome| swept(&source.name, outcome))
+                        .collect();
+                    one.iter().for_each(heard);
+                    one
                 }
-                Round::Many(_, Err(stopped)) => stopped,
+                Round::Many(expand, Ok(owning)) => {
+                    members::finished(
+                        flow,
+                        (source, expand, http),
+                        (*owning, claims),
+                        (run, heard),
+                    )
+                    .await
+                }
+                Round::Many(_, Err(stopped)) => {
+                    stopped.iter().for_each(heard);
+                    stopped
+                }
             }
         }))
         .buffered(at_once)

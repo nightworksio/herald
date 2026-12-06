@@ -229,7 +229,7 @@ async fn member<S: Store, C: Clock, G: Signer, H: Http>(
             let seen = |cursor: Option<&Cursor>| cursor.map_or(0, |cursor| cursor.seen.len());
             let remembered_before = seen(held.membership.cursor.as_ref());
             let cursor = match found.advanced {
-                Some(cursor) => {
+                Ok(cursor) => {
                     held.membership.cursor = Some(cursor);
                     remembered(
                         ports
@@ -240,7 +240,7 @@ async fn member<S: Store, C: Clock, G: Signer, H: Http>(
                         "the member's cursor",
                     )
                 }
-                None => Remembered::Kept,
+                Err(unadvanced) => unadvanced,
             };
             let remembers = if cursor == Remembered::Advanced {
                 seen(held.membership.cursor.as_ref())
@@ -290,17 +290,18 @@ static JOINED: Cursor = Cursor {
 };
 
 /// The members `chunk` polled together through `http`, as one request
-/// where the source batches them, and each announced in turn.
-async fn chunk<S: Store, C: Clock, G: Signer, H: Http>(
+/// where the source batches them, and each announced in turn, each
+/// member's sweep heard by `heard` once it is done.
+async fn chunk<S: Store, C: Clock, G: Signer, H: Http, F: Fn(&Swept)>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     source: &PreparedSource,
     (expand, http, rounded): (&dyn Expand, &H, &Rounded),
     (chunk, first): (Vec<Held>, Timestamp),
-    run: &str,
+    (run, heard): (&str, &F),
 ) -> Vec<Swept> {
     let ports = flow.2;
     let polled: Vec<Result<Option<Polled>, Stop>> =
-        if let Err(stop) = ports.budget.allows(ports.clock.now(), 1) {
+        if let Err(stop) = super::taking(flow.0, ports).await {
             vec![Err(stop); chunk.len()]
         } else {
             let asked: Vec<(&Listed, Option<&Cursor>)> = chunk
@@ -324,7 +325,9 @@ async fn chunk<S: Store, C: Clock, G: Signer, H: Http>(
         };
     let mut swept = Vec::new();
     for (held, polled) in chunk.into_iter().zip(polled) {
-        swept.push(member(flow, (source, expand), (held, first), polled, run).await);
+        let one = member(flow, (source, expand), (held, first), polled, run).await;
+        heard(&one);
+        swept.push(one);
     }
     swept
 }
@@ -621,12 +624,13 @@ fn told(source: &SourceName, member: Option<&str>, outcome: Sweep) -> Swept {
 /// `claims` finds another announcing as withheld, every member it changed
 /// written, then its listing, and each member it takes polled. The listing
 /// is written only once every member it changed is, so a listing the next
-/// round finds unchanged never hides a member.
-pub(super) async fn finished<S: Store, C: Clock, G: Signer, H: Http>(
+/// round finds unchanged never hides a member. Each sweep is heard by
+/// `heard` as it is done.
+pub(super) async fn finished<S: Store, C: Clock, G: Signer, H: Http, F: Fn(&Swept)>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (source, expand, http): (&PreparedSource, &dyn Expand, &H),
     (owning, claims): (Owning, &Claims),
-    run: &str,
+    (run, heard): (&str, &F),
 ) -> Vec<Swept> {
     let (config, _, ports) = flow;
     let Owning {
@@ -638,6 +642,7 @@ pub(super) async fn finished<S: Store, C: Clock, G: Signer, H: Http>(
         refused,
     } = owning;
     if refused {
+        swept.iter().for_each(heard);
         return swept;
     }
     let told = |outcome| told(&source.name, None, outcome);
@@ -711,10 +716,19 @@ pub(super) async fn finished<S: Store, C: Clock, G: Signer, H: Http>(
             Sweep::Unchanged,
         )
     }));
+    swept.iter().for_each(heard);
     let polled: Vec<Vec<Swept>> = stream::iter(
         chunked(takers, expand.batch().get())
             .into_iter()
-            .map(|held| chunk(flow, source, (expand, http, &rounded), (held, first), run)),
+            .map(|held| {
+                chunk(
+                    flow,
+                    source,
+                    (expand, http, &rounded),
+                    (held, first),
+                    (run, heard),
+                )
+            }),
     )
     .buffered(at_once(ports.store, config.run.sources).get())
     .collect()

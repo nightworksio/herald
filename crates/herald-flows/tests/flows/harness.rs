@@ -370,6 +370,7 @@ pub(crate) struct Failing {
     pub(crate) inner: FakeStore,
     pub(crate) writes: Mutex<u32>,
     pub(crate) landings: Mutex<u32>,
+    pub(crate) activity_writes: Mutex<u32>,
 }
 
 pub(crate) fn healthy() -> Failing {
@@ -378,6 +379,7 @@ pub(crate) fn healthy() -> Failing {
         inner: FakeStore::default(),
         writes: Mutex::new(0),
         landings: Mutex::new(0),
+        activity_writes: Mutex::new(0),
     }
 }
 

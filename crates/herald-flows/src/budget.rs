@@ -12,7 +12,8 @@ use crate::announce::Stop;
 /// where both leave their spare.
 #[derive(Debug, Clone, Copy)]
 pub struct Budget<'a> {
-    /// When the host stops the work, where it does.
+    /// When the host stops the work, or the run's deadline falls, where
+    /// either does.
     pub until: Option<Timestamp>,
     /// How much time must be left for a send to start.
     pub spare: SignedDuration,
@@ -61,7 +62,7 @@ impl Budget<'_> {
             && !now.checked_add(self.spare).is_ok_and(|ready| ready < until)
         {
             return Err(Stop::Limit(format!(
-                "{:#} was left before the host stops the work, no more than the {:#} a send needs, so the next run sends the rest",
+                "{:#} was left of the run's time, no more than the {:#} a send needs, so the next run sends the rest",
                 until.duration_since(now).max(SignedDuration::ZERO),
                 self.spare
             )));
@@ -251,12 +252,12 @@ mod tests {
         };
         assert_eq!(budget(11).allows(NOW, 1), Ok(()));
         assert!(
-            matches!(budget(10).allows(NOW, 1), Err(Stop::Limit(said)) if said.starts_with("10s was left before the host stops the work, no more than the 10s"))
+            matches!(budget(10).allows(NOW, 1), Err(Stop::Limit(said)) if said.starts_with("10s was left of the run's time, no more than the 10s"))
         );
         assert_eq!(
             budget(-5).allows(NOW, 1),
             Err(Stop::Limit(
-                "0s was left before the host stops the work, no more than the 10s a send needs, so the next run sends the rest"
+                "0s was left of the run's time, no more than the 10s a send needs, so the next run sends the rest"
                     .to_owned()
             ))
         );

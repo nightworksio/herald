@@ -599,7 +599,7 @@ fn a_poll_near_its_host_s_time_limit_asks_no_source_and_keeps_its_cursor() {
     assert_eq!(
         swept_within(&config(""), &store, &script, &secrets(), budget),
         Sweep::Stopped(Stop::Limit(
-            "0s was left before the host stops the work, no more than the 0s a send needs, so the next run sends the rest"
+            "0s was left of the run's time, no more than the 0s a send needs, so the next run sends the rest"
                 .to_owned()
         ))
     );
@@ -607,6 +607,7 @@ fn a_poll_near_its_host_s_time_limit_asks_no_source_and_keeps_its_cursor() {
     assert_eq!(cursor(&store), None);
 }
 
+mod deadline;
 mod issues;
 mod origin;
 mod signals;

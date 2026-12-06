@@ -703,8 +703,9 @@ pub(crate) struct LogFile {
     pub(crate) scrub_warn_past: Option<NonZeroUsize>,
 }
 
-/// `[run]`: how many routes and sources a run goes through at once, and
-/// how many polls of a source in a row may fail before one fails the run.
+/// `[run]`: how many routes and sources a run goes through at once, how
+/// many polls of a source in a row may fail before one fails the run, and
+/// how long a poll takes work.
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[serde(rename = "Run")]
@@ -721,6 +722,12 @@ pub(crate) struct RunFile {
     /// (ADR-0125).
     #[schemars(with = "Option<NonZeroU32>")]
     pub(crate) failing_polls: Option<Spanned<NonZeroU32>>,
+    /// How long after its start a poll takes work; "15m" where absent, on
+    /// every host. No source, event or send starts once less than
+    /// `[server.work] spare` is left, and the next poll takes the rest; set
+    /// it below the job's or the host's own timeout.
+    #[schemars(with = "Option<Duration>")]
+    pub(crate) deadline: Option<Spanned<Duration>>,
 }
 
 /// Where `herald server` keeps the keys inbound activities are checked with.
@@ -886,8 +893,9 @@ pub(crate) struct WorkFile {
     /// other host.
     #[schemars(with = "Option<Duration>")]
     pub(crate) after: Option<Spanned<Duration>>,
-    /// How much of `after` must be left for a send to start; "10s" where
-    /// absent, and less than `after`.
+    /// How much of `after`, and of a poll's `[run] deadline`, must be left
+    /// for a source, an event or a send to start; "10s" where absent, and
+    /// less than both.
     pub(crate) spare: Option<Duration>,
     /// The most outbound requests a request and the work it leaves may
     /// make, counted from when herald began answering it; where absent,

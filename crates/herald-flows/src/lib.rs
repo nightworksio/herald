@@ -104,7 +104,8 @@ pub use merging::{
 };
 pub use orphans::{Orphaned, orphans, orphans_cleared};
 pub use poll::{
-    Fresh, Remembered, Sweep, Swept, announce_held, held_or_announced, next_due, poll, release_due,
+    Fresh, Remembered, Sweep, Swept, announce_held, held_or_announced, next_due, poll, poll_heard,
+    release_due,
 };
 pub use prepare::{
     Asking, Connected, PrepareError, Prepared, PreparedPages, UnreadSecret, prepare,
@@ -117,7 +118,7 @@ pub use preview::{
     wired,
 };
 pub use publishing::{Publishing, publish};
-pub use recorded::{Missed, Recorded, RefusalCounts};
+pub use recorded::{Entries, Missed, Recorded, RefusalCounts, entries_kept};
 pub use report::{queue, report};
 pub use room::{Place, Room, Running};
 pub use round::{ROUND_SECRET, Round};

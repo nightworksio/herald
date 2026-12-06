@@ -59,6 +59,10 @@ fn refused() -> Stop {
     Stop::Refused("no".to_owned())
 }
 
+fn limit() -> Stop {
+    Stop::Limit("the run's time ran out".to_owned())
+}
+
 #[test]
 fn an_owner_s_listing_says_who_joined_and_left_and_each_member_is_named() {
     let listed = |joined: &[&str], left: &[&str]| {
@@ -176,6 +180,21 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
             "gate: its package is not published yet; it waits for the first version until 2026-12-06T09:00:00Z, as unpublished = \"wait\" asks; the cursor stays where it was: no"
         ]
     );
+    assert_eq!(
+        swept(Sweep::Polled {
+            first: false,
+            begun: BTreeSet::new(),
+            cut: false,
+            found: 3,
+            announced: Vec::new(),
+            cursor: Remembered::Limited(limit()),
+            remembers: 2,
+        }),
+        [
+            "gate: 3 found, 0 new; the run's limit came before every one was taken: the run's time ran out. The next poll offers the rest again",
+            "gate: seen and remembered: 2"
+        ]
+    );
 }
 
 fn fresh(held: Option<jiff::Timestamp>) -> Fresh {
@@ -280,6 +299,12 @@ fn a_report_says_its_window_how_many_it_shows_and_where_its_cursor_stands() {
         reported(Vec::new(), Remembered::Failed(Stop::Store("no".to_owned()))),
         [
             "gate:  reports 3 open pull requests; the window is not remembered: no. The next round reports it again"
+        ]
+    );
+    assert_eq!(
+        reported(Vec::new(), Remembered::Limited(limit())),
+        [
+            "gate:  reports 3 open pull requests; the run's limit came first: the run's time ran out. The next round reports the window again"
         ]
     );
 }
@@ -792,8 +817,10 @@ fn a_poll_s_line_has_the_level_of_what_it_found() {
             },
             Level::Error,
         ),
+        (Sweep::Stopped(limit()), Level::Warn),
         (polled(Remembered::Advanced), Level::Info),
         (polled(Remembered::Kept), Level::Warn),
+        (polled(Remembered::Limited(limit())), Level::Warn),
         (polled(Remembered::Failed(refused())), Level::Error),
         (
             Sweep::Listed {
@@ -886,6 +913,14 @@ fn an_announcement_and_a_chore_have_the_level_of_what_became_of_them() {
                 reason: refused(),
             },
             Level::Error,
+        ),
+        (
+            Outcome::Stopped {
+                landed: Vec::new(),
+                remaining: vec![Step::Post],
+                reason: limit(),
+            },
+            Level::Warn,
         ),
     ] {
         assert_eq!(told::report(&announced(outcome.clone())).level, level);

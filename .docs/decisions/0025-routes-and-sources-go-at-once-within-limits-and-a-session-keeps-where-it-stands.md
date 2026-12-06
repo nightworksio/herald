@@ -1,6 +1,6 @@
 # ADR-0025: Routes and sources go at once within limits, and a session keeps where it stands
 
-**Status:** Accepted
+**Status:** Accepted; decision 3 extended for a poll by [ADR-0133](0133-a-run-writes-its-activity-once-a-poll-keeps-what-each-project-last-announced-once-stops-at-its-deadline-and-tells-each-source-as-it-finishes.md)
 **Date:** 2026-11-13
 
 ## Context

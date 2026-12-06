@@ -298,6 +298,7 @@ async fn findings(
     let secrets = EnvSecrets::from_vars(vars.clone());
     let here = here(vars, &secrets, asked.online).await;
     let mut findings = doctor(config, &asked.layer.0.layer(), &Hosting::layers(), &here);
+    findings.notes.insert(0, deadlined(config));
     findings.extend(herald_flows::secrets(config, &secrets, &here).await);
     findings.extend(keys(config, &secrets, &RingSigner::default()).await);
     findings.extend(herald_flows::granted(config, SystemClock.now()));
@@ -449,6 +450,14 @@ fn printed(
         }
     }
     code(findings)
+}
+
+/// How long a poll takes work, as `[run] deadline` says (ADR-0133).
+fn deadlined(config: &Config) -> String {
+    format!(
+        "A poll takes sources, events and sends for {:#} after it starts, as [run] deadline says, and the next poll takes the rest; keep it below the job's or the host's own timeout.",
+        config.run.deadline
+    )
 }
 
 /// `herald doctor` on `config`, read from `path`, as `asked`.
