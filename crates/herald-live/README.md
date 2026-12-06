@@ -300,12 +300,6 @@ Spin check announces.
 
 ### Hosts without a check
 
-- **Vercel:** `herald-wasm-vercel.tar.gz`'s function imports
-  `@vercel/functions`, which Vercel installs only where a `package.json`
-  names it, and the archive holds none.
-- **Netlify:** `netlify.toml`'s `included_files` are relative to the base
-  directory it sits in, `netlify/`, while `herald-wasm-netlify.tar.gz` keeps
-  `pkg/` and the modules the functions import beside that directory.
 - **Fastly Compute:** the release ships no Fastly package; the service is
   built with `fastly compute build`.
 

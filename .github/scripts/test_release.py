@@ -253,8 +253,9 @@ class CheckPrinted(unittest.TestCase):
 
 
 SHIM = {
-    "vercel/vercel.json": "",
-    "vercel/api/herald.mjs": 'import { a } from "../../host.mjs";\nimport { b } from "../../databases.mjs";\nimport { waitUntil } from "@vercel/functions";',
+    "worker/wrangler.toml": "",
+    "worker/worker.mjs": 'import { DurableObject } from "cloudflare:workers";\nimport { a } from "../host.mjs";\nimport config from "./herald.toml";',
+    "worker/sql.mjs": 'import { b } from "../databases.mjs";',
     "host.mjs": 'import init from "./pkg/herald_wasm.js";\nexport { Herald } from "./pkg/herald_wasm.js";',
     "databases.mjs": 'const { Database } = await import("bun:sqlite");\nawait import("./host.mjs");',
     "files.mjs": 'import { Herald } from "./host.mjs";',
@@ -266,19 +267,19 @@ SHIM = {
 class WasmArchives(unittest.TestCase):
     def test_an_archive_holds_the_platform_the_bindings_and_what_they_import(self):
         self.assertEqual(
-            release.archived("vercel", SHIM),
-            ["databases.mjs", "host.mjs", "pkg/herald_wasm.js", "pkg/herald_wasm_bg.wasm", "vercel/api/herald.mjs", "vercel/vercel.json"],
+            release.archived("worker", SHIM),
+            ["databases.mjs", "host.mjs", "pkg/herald_wasm.js", "pkg/herald_wasm_bg.wasm", "worker/sql.mjs", "worker/worker.mjs", "worker/wrangler.toml"],
         )
 
     def test_a_missing_import_is_refused(self):
         files = {k: v for k, v in SHIM.items() if k != "host.mjs"}
-        with self.assertRaisesRegex(release.Refused, "imports ../../host.mjs"):
-            release.archived("vercel", files)
+        with self.assertRaisesRegex(release.Refused, "imports ../host.mjs"):
+            release.archived("worker", files)
 
     def test_an_archive_without_bindings_is_refused(self):
         files = {k: v for k, v in SHIM.items() if not k.startswith("pkg/")}
         with self.assertRaisesRegex(release.Refused, "deploy/build.sh"):
-            release.archived("vercel", files)
+            release.archived("worker", files)
 
     def test_an_unknown_platform_is_refused(self):
         with self.assertRaisesRegex(release.Refused, "deploy/deno holds no file"):
@@ -291,11 +292,38 @@ class WasmArchives(unittest.TestCase):
             for path in deploy.rglob("*")
             if path.is_file() and "node_modules" not in path.parts
         }
-        files["pkg/herald_wasm.js"] = ""
-        for platform in release.PLATFORMS:
-            held = release.archived(platform, files)
-            self.assertIn("host.mjs", held)
-            self.assertIn("pkg/herald_wasm.js", held)
+        for bindings in (release.BINDINGS, release.MODEL_BINDINGS):
+            files[f"{bindings}/herald_wasm.js"] = ""
+            files[f"{bindings}/herald_wasm_bg.wasm"] = ""
+        for archive in release.ARCHIVES:
+            with self.subTest(archive=archive):
+                held = release.sources(archive, files)
+                self.assertIn("host.mjs", held)
+                self.assertIn("pkg/herald_wasm.js", held)
+        self.assertEqual(release.sources("worker-models", files)["pkg/herald_wasm_bg.wasm"], "pkg-models/herald_wasm_bg.wasm")
+        self.assertEqual(release.sources("worker", files)["pkg/herald_wasm_bg.wasm"], "pkg/herald_wasm_bg.wasm")
+
+    def test_the_worker_archives_hold_the_worker_and_its_bindings_but_no_config(self):
+        files = {
+            "worker/worker.mjs": 'import module from "../pkg/herald_wasm_bg.wasm";\nimport config from "./herald.toml";',
+            "worker/wrangler.toml": "",
+            "deno/main.ts": "",
+            "pkg/herald_wasm_bg.wasm": "",
+            "pkg-models/herald_wasm_bg.wasm": "",
+        }
+        expected = {
+            "pkg/herald_wasm_bg.wasm": "pkg-models/herald_wasm_bg.wasm",
+            "worker/worker.mjs": "worker/worker.mjs",
+            "worker/wrangler.toml": "worker/wrangler.toml",
+        }
+        self.assertEqual(release.sources("worker-models", files), expected)
+        self.assertEqual(release.sources("worker", files), {**expected, "pkg/herald_wasm_bg.wasm": "pkg/herald_wasm_bg.wasm"})
+
+    def test_an_unknown_archive_or_one_without_its_bindings_is_refused(self):
+        with self.assertRaisesRegex(release.Refused, "no wasm archive is named"):
+            release.sources("lambda", SHIM)
+        with self.assertRaisesRegex(release.Refused, "deploy/pkg-models holds no file"):
+            release.sources("worker-models", {"worker/worker.mjs": "", "pkg/herald_wasm.js": ""})
 
 
 SECURITY = """# Security

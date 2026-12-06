@@ -8,6 +8,7 @@
 .DS_Store
 __pycache__/
 /deploy/pkg/
+/deploy/pkg-models/
 /deploy/tests/pkg-conformance/
 /deploy/tests/node_modules/
 /deploy/component/*.wasm

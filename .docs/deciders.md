@@ -6,8 +6,10 @@ task asks its models in turn. Rules come first, a model answers only among
 the options the config wrote, and every answer is kept with the model that
 gave it ([ADR-0057](decisions/0057-a-view-asks-a-model-only-what-its-rules-cannot-tell-and-keeps-every-answer.md)).
 
-Only a build with the `models` feature asks models; release artefacts are
-built without it, and there every task answers unknown.
+Only a build with the `models` feature asks models, and elsewhere every task
+answers unknown. Of the release artefacts, `herald-wasm-worker-models.tar.gz`
+alone is built with it
+([ADR-0131](decisions/0131-a-release-ships-the-worker-s-archive-and-one-archive-of-it-built-with-the-models-feature.md)).
 
 ```toml
 [models.jev]

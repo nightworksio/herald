@@ -1,6 +1,6 @@
 # ADR-0057: A view asks a model only what its rules cannot tell, and keeps every answer
 
-**Status:** Accepted
+**Status:** Accepted; point 7 amended by [ADR-0131](0131-a-release-ships-the-worker-s-archive-and-one-archive-of-it-built-with-the-models-feature.md)
 **Date:** 2026-11-18
 
 ## Context
@@ -56,9 +56,11 @@ model is shown is untrusted.
 6. **Private data needs an opt-in.** No model is shown a private or
    internal repository's pull request unless it says `private = true`,
    on this machine or elsewhere; with none, the task answers unknown.
-7. **Off in release artefacts.** `herald-models` is always built and
-   tested with fake models; the `models` feature of `herald-compose` and
-   `herald` lets a build ask them, and release artefacts leave it off.
+7. **Off in release artefacts but one.** `herald-models` is always built
+   and tested with fake models; the `models` feature of `herald-compose`,
+   `herald` and `herald-wasm` lets a build ask them. Of the release
+   artefacts, `herald-wasm-worker-models.tar.gz` alone is built with it
+   (ADR-0131); every other leaves it off.
 8. **Doctor** names which view asks which task of which models and what
    each is shown, which models may see private data, a model reached over
    plain HTTP, a model id that moves, a store that keeps no decisions,
@@ -71,3 +73,7 @@ model is shown is untrusted.
   that gave it.
 - A decision costs one request per pull request and task the first time
   its input is seen, and none while it stands.
+
+## Related
+
+- [ADR-0131](0131-a-release-ships-the-worker-s-archive-and-one-archive-of-it-built-with-the-models-feature.md): the one release artefact built with the `models` feature

@@ -1,6 +1,6 @@
 # ADR-0009: herald ships as signed binaries, an Action, an image and a wasm build, from GitHub alone until 1.0
 
-**Status:** Accepted; decision 2 superseded in part by [ADR-0012](0012-a-release-is-drafted-by-the-bot-signed-by-the-maintainer-and-published-after-the-full-gate.md); its signed outputs extended with bundles and SBOMs by [ADR-0101](0101-every-release-file-carries-a-github-attestation-and-an-sbom-built-and-attested-in-a-reusable-workflow.md); decision 2's commands amended in place on 2026-12-05
+**Status:** Accepted; decision 2 superseded in part by [ADR-0012](0012-a-release-is-drafted-by-the-bot-signed-by-the-maintainer-and-published-after-the-full-gate.md); its signed outputs extended with bundles and SBOMs by [ADR-0101](0101-every-release-file-carries-a-github-attestation-and-an-sbom-built-and-attested-in-a-reusable-workflow.md); decision 2's commands amended in place on 2026-12-05; its wasm archives extended to the Worker by [ADR-0131](0131-a-release-ships-the-worker-s-archive-and-one-archive-of-it-built-with-the-models-feature.md); its wasm archives for Vercel and Netlify withdrawn by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md)
 **Date:** 2026-10-31
 
 ## Context
@@ -142,3 +142,5 @@ and Docker Hub are unclaimed by herald.
 - [ADR-0010](0010-herald-announces-itself-with-itself.md): the release that announces itself
 - [ADR-0012](0012-a-release-is-drafted-by-the-bot-signed-by-the-maintainer-and-published-after-the-full-gate.md): how a release is drafted, signed and published, and the Action at a release line
 - [ADR-0068](0068-an-operator-signed-in-at-the-forge-re-runs-a-planned-job-once.md) and [ADR-0087](0087-a-pull-request-a-writer-queues-goes-to-its-forge-s-merge-queue-or-herald-s-own-proves-it-on-its-base-and-merges-it.md): the write steps the Action refuses in a pull request's job
+- [ADR-0131](0131-a-release-ships-the-worker-s-archive-and-one-archive-of-it-built-with-the-models-feature.md): the Worker's archives
+- [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md): no Vercel or Netlify archive

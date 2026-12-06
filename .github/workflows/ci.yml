@@ -227,10 +227,10 @@ jobs:
   # warning, and its JavaScript glue passes its tests under Node. Every
   # JavaScript host in deploy/ answers, runs its rounds and keeps its records
   # on its own runtime: the Worker under Miniflare, over D1 and a Durable
-  # Object's SQLite storage, with its crons and held sessions; Vercel and
-  # Netlify over Postgres; Node and Bun over SQLite; Deno over Deno KV. Each
-  # of their databases and key-value stores passes the conformance suite of
-  # its port, and the SQLite and Postgres databases keep their waits.
+  # Object's SQLite storage, with its crons and held sessions; Node and Bun
+  # over SQLite; Deno over Deno KV. Each of their databases and key-value
+  # stores passes the conformance suite of its port, and the SQLite and
+  # Postgres databases keep their waits.
   wasm:
     if: *whole-run
     runs-on: ubuntu-latest
@@ -249,7 +249,11 @@ jobs:
       - run: .github/scripts/install-tool.sh wasm-bindgen-test-runner
       - run: cargo clippy --locked --target wasm32-unknown-unknown -p herald-wasm --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-unknown-unknown -p herald-wasm --features conformance --all-targets -- -D warnings
+      - run: cargo clippy --locked --target wasm32-unknown-unknown -p herald-wasm --features models --all-targets -- -D warnings
       - run: cargo test --locked --target wasm32-unknown-unknown -p herald-wasm
+        env:
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner
+      - run: cargo test --locked --target wasm32-unknown-unknown -p herald-wasm --features models
         env:
           CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner
       - run: .github/scripts/install-tool.sh wasm-bindgen
@@ -262,7 +266,6 @@ jobs:
       - run: npm ci --ignore-scripts --prefix deploy/tests
       - run: node --test deploy/tests/worker.test.mjs
       - run: node --test deploy/tests/databases.test.mjs
-      - run: node --test deploy/tests/serverless.test.mjs
       - run: .github/scripts/install-tool.sh deno
       - run: deno test --allow-read --allow-net --allow-sys deploy/tests/vetted.deno.test.ts
       - run: deno test --unstable-kv --allow-read --allow-write --allow-net --allow-env --allow-sys --allow-run deploy/tests/entry.deno.test.ts

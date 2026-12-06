@@ -295,27 +295,27 @@ fn each_layer_says_what_asks_it_for_rounds_and_where_the_schedule_disagrees() {
     );
     let rounded = "HERALD_ROUND_SECRET: rounds of polling and housekeeping is served only where its setting is made: on the fastly layer a round runs only when a request holding HERALD_ROUND_SECRET asks for it, and none is set.".to_owned();
     assert!(notes(&config(""), fastly()).contains(&rounded));
-    let vercel = Layer {
-        name: "vercel",
-        round_secrets: &["HERALD_ROUND_SECRET", "CRON_SECRET"],
+    let scheduled = Layer {
+        name: "scheduled",
+        round_secrets: &["HERALD_ROUND_SECRET", "SCHEDULER_SECRET"],
         ..worker()
     };
-    let cron = Here {
-        round_secrets: BTreeSet::from(["CRON_SECRET".to_owned()]),
+    let scheduler = Here {
+        round_secrets: BTreeSet::from(["SCHEDULER_SECRET".to_owned()]),
         ..Here::default()
     };
     assert!(
-        !on(&config(""), &vercel, &cron)
+        !on(&config(""), &scheduled, &scheduler)
             .notes
             .iter()
             .any(|note| note.starts_with("HERALD_ROUND_SECRET"))
     );
     assert!(
-        on(&config(""), &vercel, &Here::default())
+        on(&config(""), &scheduled, &Here::default())
             .notes
             .iter()
             .any(|note| note
-                .contains("a request holding HERALD_ROUND_SECRET or CRON_SECRET asks for it"))
+                .contains("a request holding HERALD_ROUND_SECRET or SCHEDULER_SECRET asks for it"))
     );
     assert!(
         !notes(&schedule("poll = \"5m\""), server())

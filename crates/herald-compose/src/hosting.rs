@@ -17,10 +17,6 @@ pub enum Hosting {
     Worker,
     /// Deno, or Deno Deploy.
     Deno,
-    /// A Vercel function.
-    Vercel,
-    /// A Netlify function.
-    Netlify,
     /// `herald lambda`, as an AWS Lambda function.
     Lambda,
     /// `herald server` as an Azure Functions custom handler.
@@ -82,8 +78,6 @@ const LAMBDA_PORTS: &str =
     "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-resource-limits.html";
 /// Where Microsoft says Azure's platform services reach no port 25.
 const AZURE_PORTS: &str = "https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-network/troubleshoot-outbound-smtp-connectivity";
-/// Where Vercel says its functions reach no port 25.
-const VERCEL_PORTS: &str = "https://vercel.com/kb/guide/serverless-functions-and-smtp";
 
 /// What is known of a Worker's `startTls()`: Cloudflare's page
 /// <https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/>
@@ -98,10 +92,6 @@ const DENO_UPGRADE: &str = "Deno's public source hands bytes the server sent bef
 /// <https://bun.com/docs/runtime/nodejs-compat> marks its `node:tls`
 /// partly implemented.
 const BUN_UPGRADE: &str = "on Node the TLS socket takes over the connection's own handle, so bytes the server sent before the upgrade, which herald did not read, reach the TLS handshake, which refuses them; herald has not verified what Bun, whose node:tls its documentation marks partly implemented, does with them";
-
-/// The secret Vercel's cron sends, which herald takes as the round secret
-/// where that is unset.
-pub const CRON_SECRET: &str = "CRON_SECRET";
 
 /// The rounds a host's own scheduler asks for: a poll every `poll`, and
 /// housekeeping every `housekeep`.
@@ -121,12 +111,10 @@ const fn shipped(by: &'static str) -> Rounds {
 impl Hosting {
     /// Every host, in ADR-0002's order: those with no endpoint, the
     /// serverless ones, and those that hold their endpoint open.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 10] = [
         Self::Actions,
         Self::Worker,
         Self::Deno,
-        Self::Vercel,
-        Self::Netlify,
         Self::Lambda,
         Self::Azure,
         Self::Wasi,
@@ -144,8 +132,6 @@ impl Hosting {
             Self::Actions => "actions",
             Self::Worker => "worker",
             Self::Deno => "deno",
-            Self::Vercel => "vercel",
-            Self::Netlify => "netlify",
             Self::Lambda => "lambda",
             Self::Azure => "azure",
             Self::Wasi => "wasi",
@@ -163,8 +149,6 @@ impl Hosting {
             Self::Actions => "The CLI, on GitHub Actions or anywhere else",
             Self::Worker => "The wasm module on a Cloudflare Worker",
             Self::Deno => "The wasm module on Deno",
-            Self::Vercel => "The wasm module as a Vercel function",
-            Self::Netlify => "The wasm module as a Netlify function",
             Self::Lambda => "`herald lambda`, as an AWS Lambda function",
             Self::Azure => "`herald server` as an Azure Functions custom handler",
             Self::Wasi => "The WASI component on a `wasi:http` host",
@@ -201,9 +185,7 @@ impl Hosting {
     pub const fn artefact(self) -> Artefact {
         match self {
             Self::Actions | Self::Lambda | Self::Azure | Self::Server => Artefact::Native,
-            Self::Worker | Self::Deno | Self::Vercel | Self::Netlify | Self::Node => {
-                Artefact::Module
-            }
+            Self::Worker | Self::Deno | Self::Node => Artefact::Module,
             Self::Wasi | Self::Spin => Artefact::Component,
             Self::Fastly => Artefact::Compute,
         }
@@ -221,7 +203,7 @@ impl Hosting {
             ],
             Self::Worker => &[Offer::D1, Offer::DurableObject, Offer::Streams],
             Self::Deno => &[Offer::DenoKv, Offer::Streams],
-            Self::Vercel | Self::Netlify | Self::Lambda => &[Offer::Postgres, Offer::Streams],
+            Self::Lambda => &[Offer::Postgres, Offer::Streams],
             Self::Azure | Self::Server => &[Offer::Sqlite, Offer::Postgres, Offer::Streams],
             Self::Spin => &[Offer::Sqlite, Offer::Postgres],
             Self::Wasi => &[],
@@ -245,8 +227,7 @@ impl Hosting {
             Self::Worker => blocks(WORKER_PORTS),
             Self::Lambda => blocks(LAMBDA_PORTS),
             Self::Azure => blocks(AZURE_PORTS),
-            Self::Vercel => blocks(VERCEL_PORTS),
-            Self::Deno | Self::Netlify => Smtp::Undocumented,
+            Self::Deno => Smtp::Undocumented,
             Self::Actions | Self::Node | Self::Server => Smtp::Open,
             Self::Wasi | Self::Spin | Self::Fastly => Smtp::Unoffered,
         }
@@ -266,8 +247,6 @@ impl Hosting {
             | Self::Server
             | Self::Lambda
             | Self::Azure
-            | Self::Vercel
-            | Self::Netlify
             | Self::Wasi
             | Self::Spin
             | Self::Fastly => Upgrade::Known,
@@ -297,8 +276,6 @@ impl Hosting {
             Self::Spin => vec![Speaks::Spin],
             Self::Actions
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Lambda
             | Self::Azure
             | Self::Wasi
@@ -316,8 +293,6 @@ impl Hosting {
             Self::Node | Self::Server => Tier::Container,
             Self::Worker
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Lambda
             | Self::Azure
             | Self::Wasi
@@ -354,8 +329,6 @@ impl Hosting {
             Self::Actions
             | Self::Worker
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Lambda
             | Self::Azure
             | Self::Node
@@ -370,8 +343,6 @@ impl Hosting {
             Self::Actions => Rounds::Workflow,
             Self::Worker => shipped("the cron triggers in deploy/worker/wrangler.toml"),
             Self::Deno => shipped("Deno.cron in deploy/deno/main.ts"),
-            Self::Vercel => shipped("Vercel cron, as deploy/vercel/vercel.json sets it,"),
-            Self::Netlify => shipped("the scheduled functions in deploy/netlify/functions"),
             Self::Lambda => platform(
                 "the Rounds schedule in deploy/lambda/template.yaml",
                 POLLED,
@@ -388,12 +359,10 @@ impl Hosting {
     #[must_use]
     pub const fn round_secrets(self) -> &'static [&'static str] {
         match self {
-            Self::Vercel => &[ROUND_SECRET, CRON_SECRET],
             Self::Wasi | Self::Spin | Self::Fastly => &[ROUND_SECRET],
             Self::Actions
             | Self::Worker
             | Self::Deno
-            | Self::Netlify
             | Self::Lambda
             | Self::Azure
             | Self::Node
@@ -409,8 +378,6 @@ impl Hosting {
             Self::Actions
             | Self::Worker
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Lambda
             | Self::Wasi
             | Self::Spin
@@ -426,8 +393,6 @@ impl Hosting {
             Self::Worker => Some(WORKER_AFTER),
             Self::Actions
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Lambda
             | Self::Azure
             | Self::Wasi
@@ -447,8 +412,6 @@ impl Hosting {
             Self::Actions
             | Self::Worker
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Lambda
             | Self::Azure
             | Self::Wasi
@@ -526,11 +489,11 @@ mod tests {
                 hosting.smtp(),
                 Smtp::Blocks { ports: [25], source } if source.starts_with("https://")
             )),
-            ["worker", "vercel", "lambda", "azure"]
+            ["worker", "lambda", "azure"]
         );
         assert_eq!(
             named(|hosting| hosting.smtp() == Smtp::Undocumented),
-            ["deno", "netlify"]
+            ["deno"]
         );
         assert_eq!(Hosting::Server.layer().smtp, Smtp::Open);
     }
@@ -640,8 +603,6 @@ mod tests {
                 "The CLI, on GitHub Actions or anywhere else",
                 "The wasm module on a Cloudflare Worker",
                 "The wasm module on Deno",
-                "The wasm module as a Vercel function",
-                "The wasm module as a Netlify function",
                 "`herald lambda`, as an AWS Lambda function",
                 "`herald server` as an Azure Functions custom handler",
                 "The WASI component on a `wasi:http` host",
@@ -657,10 +618,7 @@ mod tests {
     fn an_artefact_runs_only_on_its_own_hosts() {
         assert_eq!(
             Hosting::running("server", Artefact::Module),
-            Err(
-                "server is no host herald knows; it runs on worker, deno, vercel, netlify, node"
-                    .to_owned()
-            )
+            Err("server is no host herald knows; it runs on worker, deno, node".to_owned())
         );
         assert_eq!(
             Hosting::running("worker", Artefact::Component),
@@ -698,8 +656,6 @@ mod tests {
             ),
             (Hosting::Worker, with(&["d1", "durable-object"])),
             (Hosting::Deno, with(&["deno-kv"])),
-            (Hosting::Vercel, with(&["postgres"])),
-            (Hosting::Netlify, with(&["postgres"])),
             (Hosting::Lambda, with(&["postgres"])),
             (Hosting::Azure, with(&["sqlite", "postgres"])),
             (Hosting::Wasi, with(&[])),
@@ -741,23 +697,9 @@ mod tests {
             &[][..],
             Memory::PerRequest,
         );
-        for hosting in [
-            Hosting::Worker,
-            Hosting::Deno,
-            Hosting::Netlify,
-            Hosting::Lambda,
-        ] {
+        for hosting in [Hosting::Worker, Hosting::Deno, Hosting::Lambda] {
             assert_eq!(described(hosting), served);
         }
-        assert_eq!(
-            described(Hosting::Vercel),
-            (
-                Tier::Serverless,
-                Egress::Checked,
-                &[ROUND_SECRET, CRON_SECRET][..],
-                Memory::PerRequest
-            )
-        );
         assert_eq!(
             described(Hosting::Azure),
             (Tier::Serverless, Egress::Checked, &[][..], Memory::Lasting)
@@ -786,7 +728,7 @@ mod tests {
 
     #[test]
     fn each_platform_s_deploy_files_ask_for_rounds_as_its_host_says() {
-        let shipped: [(Hosting, &str, &[&str]); 5] = [
+        let shipped: [(Hosting, &str, &[&str]); 3] = [
             (
                 Hosting::Worker,
                 "deploy/worker/wrangler.toml",
@@ -796,19 +738,6 @@ mod tests {
                 Hosting::Deno,
                 "deploy/deno/main.ts",
                 &[include_str!("../../../deploy/deno/main.ts")],
-            ),
-            (
-                Hosting::Vercel,
-                "deploy/vercel/vercel.json",
-                &[include_str!("../../../deploy/vercel/vercel.json")],
-            ),
-            (
-                Hosting::Netlify,
-                "deploy/netlify/functions",
-                &[
-                    include_str!("../../../deploy/netlify/functions/poll.mjs"),
-                    include_str!("../../../deploy/netlify/functions/housekeep.mjs"),
-                ],
             ),
             (
                 Hosting::Azure,
@@ -842,8 +771,6 @@ mod tests {
             (Hosting::Worker, "`worker/`"),
             (Hosting::Deno, "`deno/`"),
             (Hosting::Node, "`node/`"),
-            (Hosting::Vercel, "`vercel/`"),
-            (Hosting::Netlify, "`netlify/`"),
             (Hosting::Lambda, "`lambda/`"),
             (Hosting::Azure, "`azure/`"),
             (Hosting::Wasi, "`component/`"),
