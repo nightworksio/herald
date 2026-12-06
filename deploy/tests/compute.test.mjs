@@ -224,14 +224,34 @@ test("the component says it is up from its config alone, before it opens a store
   assert.equal(rest, "");
 });
 
-test("the component keeps records in Spin's SQLite", async () => {
+test("the component keeps records in Spin's SQLite, its secret a Spin variable", async () => {
   run(
     "spin",
-    ["up", "--listen=127.0.0.1:8102", "--env", `HERALD_ROUND_SECRET=${SECRET}`],
+    ["up", "--listen=127.0.0.1:8102", "--variable", `herald_round_secret=${SECRET}`],
     "deploy/spin",
   );
   await up("http://127.0.0.1:8102");
   await answers("http://127.0.0.1:8102");
+});
+
+test("on Spin a variable comes before the environment, which gives what no variable holds", async () => {
+  run(
+    "spin",
+    [
+      "up",
+      "--listen=127.0.0.1:8109",
+      "--variable",
+      `herald_round_secret=${SECRET}`,
+      "--env",
+      "HERALD_ROUND_SECRET=not-the-round-secret",
+    ],
+    "deploy/spin",
+  );
+  run("spin", ["up", "--listen=127.0.0.1:8110", "--env", `HERALD_ROUND_SECRET=${SECRET}`], "deploy/spin");
+  await up("http://127.0.0.1:8109");
+  await answers("http://127.0.0.1:8109");
+  await up("http://127.0.0.1:8110");
+  await answers("http://127.0.0.1:8110");
 });
 
 test("Spin's own SQLite and Postgres keep every record a store keeps", async () => {

@@ -72,6 +72,22 @@ and Azure's timers call the function to poll.
    timer, so each runs a round when an HTTP request holding `HERALD_ROUND_SECRET`
    asks; with the secret unset no request does. Every other host answers
    that request too, at `POST /herald/round/<kind>`.
+
+   **On Spin, a variable or a secret is first a Spin application variable.**
+   The `spin` build reads each through Spin's `variables` interface
+   (`fermyon:spin/variables@2.0.0`), named in lower case, as Spin names its
+   variables: `HERALD_DISCORD_TOKEN` is `herald_discord_token`. Where the
+   component is given no variable by that name, or an empty one, it reads
+   its environment, as every `wasi:http` host does: the component's
+   `environment` in `spin.toml`, or `spin up --env`. A secret whose
+   variable Spin's provider cannot read is a secret that could not be read,
+   never one taken from the environment; a setting whose variable cannot be
+   read is read from the environment. A secret is declared with
+   `secret = true` in `spin.toml`'s `[variables]`, given to the component in
+   `[component.herald.variables]`, and set by `spin up --variable`,
+   `SPIN_VARIABLE_<NAME>`, a Vault or Azure Key Vault provider, or the
+   platform's own command, so it never sits in the manifest a platform is
+   sent.
 4. **Every driver shares one composition.** `herald-compose`, a layer of
    its own between flows and native, holds the `Host` trait a platform
    implements: its `Http`, secrets, clock, signer and verifier, its

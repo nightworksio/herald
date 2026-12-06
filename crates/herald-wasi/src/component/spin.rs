@@ -1,5 +1,5 @@
-//! The databases Spin offers and the models it runs, through its own
-//! stable interfaces.
+//! The databases Spin offers, the models it runs and the application
+//! variables it holds, through its own stable interfaces.
 
 use std::future::{Future, ready};
 
@@ -11,6 +11,7 @@ use jiff::SignedDuration;
 use herald_spin::llm;
 use herald_spin::postgres as pg;
 use herald_spin::sqlite;
+use herald_spin::variables;
 
 const UNKEPT: &str = "a column of a type herald keeps no records in";
 
@@ -227,5 +228,24 @@ impl Infer for SpinLlm {
             Ok(inferred) => Ok(inferred.text.into_bytes()),
             Err(error) => Err(InferError::failed(format!("{error:?}"))),
         })
+    }
+}
+
+/// The name of the Spin application variable that holds herald's `name`:
+/// in lower case, as Spin names its variables, so `HERALD_DISCORD_TOKEN` is
+/// `herald_discord_token`.
+fn spin_name(name: &str) -> String {
+    name.to_ascii_lowercase()
+}
+
+/// The Spin application variable herald's variable or secret `name` is
+/// read from (ADR-0017): its value, `None` where the component is given no
+/// variable by that name or the name is not one Spin takes, or why Spin
+/// could not read it.
+pub(super) fn variable(name: &str) -> Result<Option<String>, String> {
+    match variables::get(&spin_name(name)) {
+        Ok(value) => Ok(Some(value)),
+        Err(variables::Error::InvalidName(_) | variables::Error::Undefined(_)) => Ok(None),
+        Err(variables::Error::Provider(reason) | variables::Error::Other(reason)) => Err(reason),
     }
 }

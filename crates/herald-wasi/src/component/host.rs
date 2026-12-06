@@ -1,28 +1,80 @@
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
 
+use elsa::sync::FrozenMap;
 use herald_compose::{EGRESS_GUARDED, Host, KvAt, Reaching, SqlAt, UNOFFERED, Unoffered, plain};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
 
-use herald_ports::{Base, Outbound};
+use herald_ports::{Base, Outbound, Secret, SecretError, Secrets};
 
 use super::http::WasiHttp;
 
-/// A `wasi:http` host: its environment, and what reaches out through it.
+/// Where a host holds variables beside its environment: the value it holds
+/// by a name, `None` where it holds none, or why it could not be read.
+pub(super) type Variables = fn(&str) -> Result<Option<String>, String>;
+
+/// The variables the host the component is built for holds beside its
+/// environment: Spin's application variables in a build with the `spin`
+/// feature, and none in another.
+#[cfg(feature = "spin")]
+pub(super) const VARIABLES: Option<Variables> = Some(super::spin::variable);
+#[cfg(not(feature = "spin"))]
+pub(super) const VARIABLES: Option<Variables> = None;
+
+/// The variable `name` `variables` hold, where there are any.
+fn held(variables: Option<Variables>, name: &str) -> Result<Option<String>, String> {
+    variables.map_or(Ok(None), |variables| variables(name))
+}
+
+/// Secrets read from the host's variables, and from its environment and
+/// the files the environment names where its variables hold none by the
+/// name (ADR-0007, ADR-0017).
+pub(super) struct WasiSecrets {
+    variables: Option<Variables>,
+    environment: EnvSecrets,
+}
+
+impl Secrets for WasiSecrets {
+    fn secret(&self, name: &str) -> impl Future<Output = Result<Secret, SecretError>> + Send {
+        let holding = held(self.variables, name);
+        let name = name.to_owned();
+        async move {
+            match holding {
+                Ok(Some(value)) if !value.is_empty() => Ok(Secret::new(name, value)),
+                Ok(_) => self.environment.secret(&name).await,
+                Err(reason) => Err(SecretError::Unavailable { name, reason }),
+            }
+        }
+    }
+}
+
+/// A `wasi:http` host: its variables and environment, and what reaches out
+/// through it.
 pub(super) struct WasiHost {
     vars: BTreeMap<String, String>,
-    secrets: EnvSecrets,
+    variables: Option<Variables>,
+    read: FrozenMap<String, Box<str>>,
+    secrets: WasiSecrets,
     signer: RingSigner,
 }
 
 impl WasiHost {
-    /// The host whose environment is `vars`, as `(name, value)`.
-    pub(super) fn new(vars: impl IntoIterator<Item = (String, String)>) -> Self {
+    /// The host whose environment is `vars`, as `(name, value)`, holding
+    /// `variables` beside it where it holds any.
+    pub(super) fn new(
+        vars: impl IntoIterator<Item = (String, String)>,
+        variables: Option<Variables>,
+    ) -> Self {
         let vars: BTreeMap<String, String> = vars.into_iter().collect();
         Self {
-            secrets: EnvSecrets::from_vars(vars.clone()),
+            secrets: WasiSecrets {
+                variables,
+                environment: EnvSecrets::from_vars(vars.clone()),
+            },
             signer: RingSigner::default(),
+            read: FrozenMap::default(),
+            variables,
             vars,
         }
     }
@@ -39,7 +91,7 @@ type Database = Unoffered;
 
 impl Host for WasiHost {
     type Http = WasiHttp;
-    type Secrets = EnvSecrets;
+    type Secrets = WasiSecrets;
     type Clock = SystemClock;
     type Signer = RingSigner;
     type Verifier = RingVerifier;
@@ -53,13 +105,22 @@ impl Host for WasiHost {
     }
 
     fn var(&self, name: &str) -> Option<&str> {
-        self.vars
-            .get(name)
-            .map(String::as_str)
-            .filter(|value| !value.is_empty())
+        if let Some(read) = self.read.get(name) {
+            return Some(read);
+        }
+        match held(self.variables, name) {
+            Ok(Some(value)) if !value.is_empty() => {
+                Some(self.read.insert(name.to_owned(), value.into_boxed_str()))
+            }
+            _ => self
+                .vars
+                .get(name)
+                .map(String::as_str)
+                .filter(|value| !value.is_empty()),
+        }
     }
 
-    fn secrets(&self) -> &EnvSecrets {
+    fn secrets(&self) -> &WasiSecrets {
         &self.secrets
     }
 
