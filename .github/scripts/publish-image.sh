@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Pushes one of herald's GHCR artefacts for the release TAG and signs it with
 # cosign: `server`, the multi-arch image of the musl archives in archives/;
-# `component`, the wasi:http component and its Spin build in dist/; `chart`,
+# `component`, the wasi:http component, its Spin build and its build for a
+# Spin host with neither SQLite nor models in dist/; `chart`,
 # the Helm chart. Each digest, and the server's SPDX and CycloneDX SBOMs, is
 # written to GITHUB_OUTPUT. A prerelease takes its own version's tag alone; a
 # release also moves its minor and major tags. With DRY_RUN=true it builds the
@@ -52,7 +53,7 @@ case "${artefact}" in
     printf 'digest=%s\nspdx=%s\ncdx=%s\n' "${digest}" "${spdx}" "${cdx}" >> "${GITHUB_OUTPUT}"
     ;;
   component)
-    for variant in component component-spin; do
+    for variant in component component-spin component-spin-postgres; do
       [[ -s "dist/herald-${variant}.wasm" ]] || { echo "dist/herald-${variant}.wasm is missing" >&2; exit 1; }
       if dry; then continue; fi
       for tag in "${tags[@]}"; do

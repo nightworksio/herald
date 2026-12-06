@@ -71,7 +71,13 @@ SECURITY = "SECURITY.md"
 VERIFYING = "## Verifying a release"
 BLOCK = re.compile(r"```sh\n(.*?)```", re.S)
 PLACEHOLDER = re.compile(r"<([a-z]+)>")
-PACKAGES = ("herald", "herald-component", "herald-component-spin", "charts/herald")
+PACKAGES = (
+    "herald",
+    "herald-component",
+    "herald-component-spin",
+    "herald-component-spin-postgres",
+    "charts/herald",
+)
 SCRIPTS = (".mjs", ".js", ".ts")
 SUMS = "SHA256SUMS"
 UNSHIPPED = (".sigstore.json", ".spdx.json", ".cdx.json")

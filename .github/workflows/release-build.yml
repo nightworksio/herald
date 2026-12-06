@@ -2,7 +2,8 @@ name: release-build
 
 # Every release file, built from the run's commit with cargo auditable, with
 # its SPDX and CycloneDX SBOMs (ADR-0101, ADR-0009): the six targets' archives,
-# the wasi:http component and its Spin build, the wasm module's archive per
+# the wasi:http component, its Spin build and its build for a Spin host with
+# neither SQLite nor models, the wasm module's archive per
 # platform, the Worker's also with the `models` feature (ADR-0131), and
 # SHA256SUMS over them all. With `publish`, each file is
 # attested here, the bundles are laid beside the files, and the image, the
@@ -140,13 +141,14 @@ jobs:
         run: .github/scripts/still-tagged.sh
       - run: .github/scripts/install-tool.sh cargo-auditable
       - run: .github/scripts/install-tool.sh wasm-bindgen
-      - name: Build the wasi:http component and its Spin build
+      - name: Build the wasi:http component and its Spin builds
         run: |
           set -euo pipefail
           mkdir -p dist
-          for variant in component component-spin; do
+          for variant in component component-spin component-spin-postgres; do
             features=()
             [[ "${variant}" == "component-spin" ]] && features=(--features spin)
+            [[ "${variant}" == "component-spin-postgres" ]] && features=(--features spin-postgres)
             cargo auditable build --locked --release --target wasm32-wasip2 --package herald-wasi "${features[@]}"
             cp target/wasm32-wasip2/release/herald_wasi.wasm "dist/herald-${variant}.wasm"
           done
@@ -213,6 +215,11 @@ jobs:
             crate: herald-wasi
           - file: herald-component-spin.wasm
             stem: herald-component-spin
+            artifact: herald-wasm
+            member: ""
+            crate: herald-wasi
+          - file: herald-component-spin-postgres.wasm
+            stem: herald-component-spin-postgres
             artifact: herald-wasm
             member: ""
             crate: herald-wasi
@@ -411,7 +418,7 @@ jobs:
       - run: .github/scripts/publish-image.sh component
       - run: .github/scripts/publish-image.sh chart
 
-  # The server image, the wasi:http component and its Spin build, and the Helm
+  # The server image, the wasi:http component and its Spin builds, and the Helm
   # chart, each pushed to GHCR, signed keylessly with cosign and attested; the
   # image also with its SPDX and CycloneDX SBOMs (ADR-0009). A prerelease takes
   # its own version's tag alone.
@@ -465,7 +472,7 @@ jobs:
       - name: Build and push the server image
         id: server
         run: .github/scripts/publish-image.sh server
-      - name: Push the wasi:http component and its Spin build
+      - name: Push the wasi:http component and its Spin builds
         id: component
         run: .github/scripts/publish-image.sh component
       - name: Package and push the Helm chart
@@ -497,6 +504,11 @@ jobs:
         with:
           subject-name: ${{ env.REGISTRY }}/herald-component-spin
           subject-digest: ${{ steps.component.outputs.component_spin }}
+          push-to-registry: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/herald-component-spin-postgres
+          subject-digest: ${{ steps.component.outputs.component_spin_postgres }}
           push-to-registry: true
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:

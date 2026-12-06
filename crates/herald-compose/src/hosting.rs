@@ -26,6 +26,9 @@ pub enum Hosting {
     Wasi,
     /// Spin, whose component host offers SQLite and Postgres.
     Spin,
+    /// A Spin host that offers Postgres and neither SQLite nor models, as
+    /// Akamai Functions, running the component built with `spin-postgres`.
+    SpinPostgres,
     /// Fastly Compute.
     Fastly,
     /// Node or Bun, on a host of its own.
@@ -111,7 +114,7 @@ const fn shipped(by: &'static str) -> Rounds {
 impl Hosting {
     /// Every host, in ADR-0002's order: those with no endpoint, the
     /// serverless ones, and those that hold their endpoint open.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Actions,
         Self::Worker,
         Self::Deno,
@@ -119,6 +122,7 @@ impl Hosting {
         Self::Azure,
         Self::Wasi,
         Self::Spin,
+        Self::SpinPostgres,
         Self::Fastly,
         Self::Node,
         Self::Server,
@@ -136,6 +140,7 @@ impl Hosting {
             Self::Azure => "azure",
             Self::Wasi => "wasi",
             Self::Spin => "spin",
+            Self::SpinPostgres => "spin-postgres",
             Self::Fastly => "fastly",
             Self::Node => "node",
             Self::Server => "server",
@@ -153,6 +158,9 @@ impl Hosting {
             Self::Azure => "`herald server` as an Azure Functions custom handler",
             Self::Wasi => "The WASI component on a `wasi:http` host",
             Self::Spin => "The WASI component on Spin",
+            Self::SpinPostgres => {
+                "The spin-postgres component on a Spin host without SQLite or models, as Akamai Functions"
+            }
             Self::Fastly => "herald on Fastly Compute",
             Self::Node => "The wasm module on Node or Bun",
             Self::Server => "`herald server`, in a container or on any host",
@@ -186,7 +194,7 @@ impl Hosting {
         match self {
             Self::Actions | Self::Lambda | Self::Azure | Self::Server => Artefact::Native,
             Self::Worker | Self::Deno | Self::Node => Artefact::Module,
-            Self::Wasi | Self::Spin => Artefact::Component,
+            Self::Wasi | Self::Spin | Self::SpinPostgres => Artefact::Component,
             Self::Fastly => Artefact::Compute,
         }
     }
@@ -204,6 +212,7 @@ impl Hosting {
             Self::Worker => &[Offer::D1, Offer::DurableObject, Offer::Streams],
             Self::Deno => &[Offer::DenoKv, Offer::Streams],
             Self::Lambda => &[Offer::Postgres, Offer::Streams],
+            Self::SpinPostgres => &[Offer::Postgres],
             Self::Azure | Self::Server => &[Offer::Sqlite, Offer::Postgres, Offer::Streams],
             Self::Spin => &[Offer::Sqlite, Offer::Postgres],
             Self::Wasi => &[],
@@ -229,7 +238,7 @@ impl Hosting {
             Self::Azure => blocks(AZURE_PORTS),
             Self::Deno => Smtp::Undocumented,
             Self::Actions | Self::Node | Self::Server => Smtp::Open,
-            Self::Wasi | Self::Spin | Self::Fastly => Smtp::Unoffered,
+            Self::Wasi | Self::Spin | Self::SpinPostgres | Self::Fastly => Smtp::Unoffered,
         }
     }
 
@@ -249,6 +258,7 @@ impl Hosting {
             | Self::Azure
             | Self::Wasi
             | Self::Spin
+            | Self::SpinPostgres
             | Self::Fastly => Upgrade::Known,
         }
     }
@@ -279,6 +289,7 @@ impl Hosting {
             | Self::Lambda
             | Self::Azure
             | Self::Wasi
+            | Self::SpinPostgres
             | Self::Fastly
             | Self::Node
             | Self::Server => Vec::new(),
@@ -297,6 +308,7 @@ impl Hosting {
             | Self::Azure
             | Self::Wasi
             | Self::Spin
+            | Self::SpinPostgres
             | Self::Fastly => Tier::Serverless,
         }
     }
@@ -325,7 +337,7 @@ impl Hosting {
     #[must_use]
     pub const fn egress(self) -> Egress {
         match self {
-            Self::Wasi | Self::Spin | Self::Fastly => Egress::Unchecked,
+            Self::Wasi | Self::Spin | Self::SpinPostgres | Self::Fastly => Egress::Unchecked,
             Self::Actions
             | Self::Worker
             | Self::Deno
@@ -350,7 +362,7 @@ impl Hosting {
             ),
             Self::Azure => shipped("the poll and housekeep timer triggers in deploy/azure"),
             Self::Node | Self::Server => Rounds::Scheduled,
-            Self::Wasi | Self::Spin | Self::Fastly => Rounds::Asked,
+            Self::Wasi | Self::Spin | Self::SpinPostgres | Self::Fastly => Rounds::Asked,
         }
     }
 
@@ -359,7 +371,7 @@ impl Hosting {
     #[must_use]
     pub const fn round_secrets(self) -> &'static [&'static str] {
         match self {
-            Self::Wasi | Self::Spin | Self::Fastly => &[ROUND_SECRET],
+            Self::Wasi | Self::Spin | Self::SpinPostgres | Self::Fastly => &[ROUND_SECRET],
             Self::Actions
             | Self::Worker
             | Self::Deno
@@ -381,6 +393,7 @@ impl Hosting {
             | Self::Lambda
             | Self::Wasi
             | Self::Spin
+            | Self::SpinPostgres
             | Self::Fastly => Memory::PerRequest,
         }
     }
@@ -397,6 +410,7 @@ impl Hosting {
             | Self::Azure
             | Self::Wasi
             | Self::Spin
+            | Self::SpinPostgres
             | Self::Fastly
             | Self::Node
             | Self::Server => None,
@@ -416,6 +430,7 @@ impl Hosting {
             | Self::Azure
             | Self::Wasi
             | Self::Spin
+            | Self::SpinPostgres
             | Self::Node
             | Self::Server => None,
         }
@@ -482,7 +497,7 @@ mod tests {
         );
         assert_eq!(
             named(|hosting| hosting.smtp() == Smtp::Unoffered),
-            ["wasi", "spin", "fastly"]
+            ["wasi", "spin", "spin-postgres", "fastly"]
         );
         assert_eq!(
             named(|hosting| matches!(
@@ -607,6 +622,7 @@ mod tests {
                 "`herald server` as an Azure Functions custom handler",
                 "The WASI component on a `wasi:http` host",
                 "The WASI component on Spin",
+                "The spin-postgres component on a Spin host without SQLite or models, as Akamai Functions",
                 "herald on Fastly Compute",
                 "The wasm module on Node or Bun",
                 "`herald server`, in a container or on any host",
@@ -622,7 +638,7 @@ mod tests {
         );
         assert_eq!(
             Hosting::running("worker", Artefact::Component),
-            Err("worker is no host herald knows; it runs on wasi, spin".to_owned())
+            Err("worker is no host herald knows; it runs on wasi, spin, spin-postgres".to_owned())
         );
         assert_eq!(
             Hosting::running("spin", Artefact::Compute),
@@ -660,6 +676,7 @@ mod tests {
             (Hosting::Azure, with(&["sqlite", "postgres"])),
             (Hosting::Wasi, with(&[])),
             (Hosting::Spin, with(&["sqlite", "postgres"])),
+            (Hosting::SpinPostgres, with(&["postgres"])),
             (Hosting::Fastly, with(&["fastly-kv"])),
             (Hosting::Node, with(&["sqlite", "postgres", "deno-kv"])),
             (Hosting::Server, with(&["sqlite", "postgres"])),
@@ -687,7 +704,12 @@ mod tests {
             &[ROUND_SECRET][..],
             Memory::PerRequest,
         );
-        for hosting in [Hosting::Wasi, Hosting::Spin, Hosting::Fastly] {
+        for hosting in [
+            Hosting::Wasi,
+            Hosting::Spin,
+            Hosting::SpinPostgres,
+            Hosting::Fastly,
+        ] {
             assert_eq!(described(hosting), unchecked);
             assert_eq!(hosting.rounds(), Rounds::Asked);
         }
@@ -765,6 +787,23 @@ mod tests {
     }
 
     #[test]
+    fn each_spin_manifest_names_its_host_and_gives_only_what_that_host_offers() {
+        let spin = include_str!("../../../deploy/spin/spin.toml");
+        let postgres = include_str!("../../../deploy/spin/spin-postgres.toml");
+        assert!(spin.contains(&format!("HERALD_HOST = \"{}\"", Hosting::Spin.name())));
+        assert!(postgres.contains(&format!(
+            "herald_host = {{ default = \"{}\" }}",
+            Hosting::SpinPostgres.name()
+        )));
+        assert!(postgres.contains("herald_host = \"{{ herald_host }}\""));
+        assert!(postgres.contains("key_value_stores = [\"default\"]"));
+        assert!(!postgres.contains("sqlite_databases") && !postgres.contains("ai_models"));
+        assert!(!postgres.contains("environment"));
+        assert!(!Hosting::SpinPostgres.offers(Offer::Sqlite));
+        assert!(Hosting::SpinPostgres.runs().is_empty());
+    }
+
+    #[test]
     fn the_deploy_readme_lists_the_stores_each_host_keeps_records_in() {
         let readme = include_str!("../../../deploy/README.md");
         let shims = [
@@ -775,6 +814,7 @@ mod tests {
             (Hosting::Azure, "`azure/`"),
             (Hosting::Wasi, "`component/`"),
             (Hosting::Spin, "`spin/`"),
+            (Hosting::SpinPostgres, "`spin/spin-postgres.toml`"),
             (Hosting::Fastly, "`fastly/`"),
             (Hosting::Server, "`compose/`, `kubernetes/`, `helm/herald/`"),
         ];

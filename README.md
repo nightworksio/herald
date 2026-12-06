@@ -58,7 +58,7 @@ enough to start.
 `herald doctor` names every feature a config asks for that the layer it runs in
 cannot serve, before anything posts, with the first layer that serves it.
 `--layer` names the host to check for: `actions`, `server`, `lambda`, `azure`,
-`worker`, `deno`, `node`, `wasi`, `spin` or `fastly`. It
+`worker`, `deno`, `node`, `wasi`, `spin`, `spin-postgres` or `fastly`. It
 says what asks each host for rounds, and where `[schedule]` disagrees with the
 cron its deploy files ship. `--format json` prints the same findings as one
 JSON document, which [`herald-doctor.schema.json`](herald-doctor.schema.json)

@@ -1,6 +1,6 @@
 # ADR-0009: herald ships as signed binaries, an Action, an image and a wasm build, from GitHub alone until 1.0
 
-**Status:** Accepted; decision 2 superseded in part by [ADR-0012](0012-a-release-is-drafted-by-the-bot-signed-by-the-maintainer-and-published-after-the-full-gate.md); its signed outputs extended with bundles and SBOMs by [ADR-0101](0101-every-release-file-carries-a-github-attestation-and-an-sbom-built-and-attested-in-a-reusable-workflow.md); decision 2's commands amended in place on 2026-12-05; its wasm archives extended to the Worker by [ADR-0131](0131-a-release-ships-the-worker-s-archive-and-one-archive-of-it-built-with-the-models-feature.md); its wasm archives for Vercel and Netlify withdrawn by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 2's Action extended with a deploy and herald on the PATH by [ADR-0136](0136-the-action-deploys-a-worker-or-a-deno-deploy-app-from-the-release-s-attested-archive-and-puts-herald-on-the-path.md)
+**Status:** Accepted; decision 2 superseded in part by [ADR-0012](0012-a-release-is-drafted-by-the-bot-signed-by-the-maintainer-and-published-after-the-full-gate.md); its signed outputs extended with bundles and SBOMs by [ADR-0101](0101-every-release-file-carries-a-github-attestation-and-an-sbom-built-and-attested-in-a-reusable-workflow.md); decision 2's commands amended in place on 2026-12-05; its wasm archives extended to the Worker by [ADR-0131](0131-a-release-ships-the-worker-s-archive-and-one-archive-of-it-built-with-the-models-feature.md); its wasm archives for Vercel and Netlify withdrawn by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 2's Action extended with a deploy and herald on the PATH by [ADR-0136](0136-the-action-deploys-a-worker-or-a-deno-deploy-app-from-the-release-s-attested-archive-and-puts-herald-on-the-path.md); decision 4's components extended with the build for a Spin host with neither SQLite nor models in place on 2026-12-06
 **Date:** 2026-10-31
 
 ## Context
@@ -76,8 +76,10 @@ destination, store and layer is built before the first tag.
 
 4. **The wasm build, the components, and the deploy templates.**
    - **The components.** Each release pushes the `wasi:http` component
-     (ADR-0017) to GHCR as an OCI artifact, `herald-component`, and its Spin
-     build as `herald-component-spin`, signed and attested as the image is,
+     (ADR-0017) to GHCR as an OCI artifact, `herald-component`, its Spin
+     build as `herald-component-spin`, and its build for a Spin host with
+     neither SQLite nor models, as Akamai Functions, as
+     `herald-component-spin-postgres`, signed and attested as the image is,
      for wasmCloud, Spin and the other hosts that pull components from a
      registry.
    - **The wasm build.** It serves Deno Deploy, Vercel and Netlify. Each

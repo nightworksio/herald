@@ -19,6 +19,7 @@ minutes on Lambda), and where the config's `[schedule]` disagrees with it.
 | Azure Functions | `azure/` | `sqlite`, `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | timer triggers |
 | `wasmtime serve`, wasmCloud and other `wasi:http` hosts | `component/` | `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
 | Spin | `spin/` | `sqlite`, `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
+| Spin with neither SQLite nor models, as Akamai Functions | `spin/spin-postgres.toml` | `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
 | Fastly Compute | `fastly/` | `fastly-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
 | A container, Compose, Kubernetes and Helm | `compose/`, `kubernetes/`, `helm/herald/` | `sqlite`, `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | the config's `[schedule]` |
 
@@ -282,15 +283,18 @@ call them this way from any scheduler.
 ## `wasi:http` hosts
 
 Each release pushes the component as an OCI artifact,
-`ghcr.io/nightworksio/herald-component`, and its Spin build as
-`ghcr.io/nightworksio/herald-component-spin`, each signed and attested as the
-image is. Fetch one with `wkg oci pull`, or build it with `cargo build --release --target wasm32-wasip2 -p herald-wasi`, which
+`ghcr.io/nightworksio/herald-component`, its Spin build as
+`ghcr.io/nightworksio/herald-component-spin`, and its build for a Spin host
+with neither SQLite nor models as
+`ghcr.io/nightworksio/herald-component-spin-postgres`, each signed and
+attested as the image is. Fetch one with `wkg oci pull`, or build it with `cargo build --release --target wasm32-wasip2 -p herald-wasi`, which
 needs a clang that targets wasm. Run `wasmtime serve -Scli --dir=. herald_wasi.wasm`
 beside `herald.toml`, passing secrets with `--env`. `HERALD_CONFIG` names another
 config file, and `HERALD_TIMEOUT_MS` bounds each request herald sends in place
 of the config's `[http] total`. `HERALD_HOST` names the host the component runs
 on, which decides the stores it opens and what it serves: `wasi` where unset,
-and `spin` in `spin/spin.toml`. A component refuses a name that is not a host
+`spin` in `spin/spin.toml`, and `spin-postgres` in `spin/spin-postgres.toml`.
+A component refuses a name that is not a host
 it runs on.
 
 ## Fetching on others' behalf where herald cannot resolve names
@@ -311,7 +315,12 @@ names, and `postgres` connects to the store's URL. A component built with this
 feature runs on Spin alone. Built with `--features spin-postgres` in its place,
 it reads Spin's variables and keeps records in `postgres` or a store that needs
 only HTTP, and imports neither Spin's SQLite nor its models interface, for a
-Spin host that offers neither.
+Spin host that offers neither: the host `spin-postgres`, which
+`herald doctor --layer spin-postgres` checks a config against. Run it with
+`spin up -f spin-postgres.toml` from `spin/`, which names the host and the
+config as variables rather than in `environment`, admits any Postgres server
+in `allowed_outbound_hosts` beside any HTTPS origin, and gives the component
+the key-value store `default`.
 
 The Spin build reads each variable and secret first from the Spin application
 variables the component is given, named in lower case: `HERALD_DISCORD_TOKEN`

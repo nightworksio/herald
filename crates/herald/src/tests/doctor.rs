@@ -38,17 +38,25 @@ fn doctor_names_the_stores_each_host_keeps_records_in() {
             "store.kind: keeping records in sqlite cannot be served: this herald keeps records in {kinds}; set [store] kind to one of them. The actions layer is the first that serves it."
         ))
     };
-    let named: Vec<(&str, Option<String>)> = ["node", "worker", "deno", "wasi", "spin", "fastly"]
-        .into_iter()
-        .map(|host| {
-            let (_, out) = doctored(&sqlite, &["doctor", "--layer", host]);
-            let line = out
-                .lines()
-                .find(|line| line.starts_with("store.kind: "))
-                .map(ToOwned::to_owned);
-            (host, line)
-        })
-        .collect();
+    let named: Vec<(&str, Option<String>)> = [
+        "node",
+        "worker",
+        "deno",
+        "wasi",
+        "spin",
+        "spin-postgres",
+        "fastly",
+    ]
+    .into_iter()
+    .map(|host| {
+        let (_, out) = doctored(&sqlite, &["doctor", "--layer", host]);
+        let line = out
+            .lines()
+            .find(|line| line.starts_with("store.kind: "))
+            .map(ToOwned::to_owned);
+        (host, line)
+    })
+    .collect();
     assert_eq!(
         named,
         [
@@ -72,6 +80,12 @@ fn doctor_names_the_stores_each_host_keeps_records_in() {
                 )
             ),
             ("spin", None),
+            (
+                "spin-postgres",
+                unserved(
+                    "postgres, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers or repo-variables"
+                )
+            ),
             (
                 "fastly",
                 unserved(
