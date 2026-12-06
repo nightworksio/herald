@@ -77,7 +77,7 @@ pollster = "1"
 ring = "0.17"
 crypto_box = { version = "0.9.1", default-features = false, features = ["getrandom", "salsa20", "seal"] }
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
-rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rpassword = "7"
 same-file = "1"
