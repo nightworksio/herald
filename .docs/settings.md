@@ -1,6 +1,6 @@
 # herald.toml settings
 
-Every key `herald.toml` takes, generated from [`herald.schema.json`](../herald.schema.json). Regenerate it with `cargo run -p herald-compose --example settings > .docs/settings.md`.
+Every key `herald.toml` takes, generated from [`herald.schema.json`](../herald.schema.json). Regenerate it with `cargo run -p herald-compose --example settings > .docs/settings.md`. A `string` setting, and one of fixed words, but a `kind` and a `use`, may instead be written `{ env = "NAME" }`: the value of the host's variable `NAME`, still to fill where it is not set or is empty (ADR-0006).
 
 ## `announce`
 
@@ -85,11 +85,12 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.subscribe` | table | The opt-in role members subscribe to, where the route offers one. |
 | `boards.<name>.subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
@@ -155,11 +156,12 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; where absent, each event is rendered with `herald:<kind>` of its kind, and a route taking a kind herald ships none for names one. None on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -219,11 +221,12 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `boards.<name>.room` | string | The room's id, such as `!abcdefg:matrix.org`, which the bot has joined. |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; where absent, each event is rendered with `herald:<kind>` of its kind, and a route taking a kind herald ships none for names one. None on a route to a herald feed or push, which carries each event as an envelope. |
@@ -283,11 +286,12 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.subscribe` | table | How the route offers subscribing, where it mentions its subscribers. |
 | `boards.<name>.subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
@@ -348,11 +352,12 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.subscribe` | table | How the bot's route offers subscribing, where it mentions its subscribers: each member subscribed is mentioned by their Microsoft Entra object id. |
 | `boards.<name>.subscribe.button` | boolean | Whether each announcement carries a button that subscribes, or unsubscribes a member already subscribed. |
@@ -415,11 +420,12 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `boards.<name>.separately` | boolean | Whether each recipient is sent a message of its own, naming it alone; one message goes to them all where unset. |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; where absent, each event is rendered with `herald:<kind>` of its kind, and a route taking a kind herald ships none for names one. None on a route to a herald feed or push, which carries each event as an envelope. |
@@ -482,11 +488,12 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; where absent, each event is rendered with `herald:<kind>` of its kind, and a route taking a kind herald ships none for names one. None on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -545,11 +552,12 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; where absent, each event is rendered with `herald:<kind>` of its kind, and a route taking a kind herald ships none for names one. None on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -607,11 +615,12 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `boards.<name>.off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `boards.<name>.pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `boards.<name>.prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `boards.<name>.private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `boards.<name>.quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `boards.<name>.snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `boards.<name>.template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; where absent, each event is rendered with `herald:<kind>` of its kind, and a route taking a kind herald ships none for names one. None on a route to a herald feed or push, which carries each event as an envelope. |
 | `boards.<name>.templates` | table | The template it renders with in place of `template` where its destination's dialect is one of these, each keyed by the kind of destination that writes the dialect, such as `{ mastodon = "release-short" }`. Each is Markdown, converted to the dialect as `template` is; `template` where its destination's dialect has none. |
@@ -677,7 +686,33 @@ Discord, by bot token or webhook.
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `discord`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `discord`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet.urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet.urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet.urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet.urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet.urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -691,7 +726,33 @@ Discord, by bot token or webhook.
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `discord`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `discord`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet[].urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet[].urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet[].urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet[].urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet[].urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -730,7 +791,33 @@ An account on a server speaking the Mastodon client API.
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `mastodon`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `mastodon`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet.urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet.urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet.urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet.urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet.urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -744,7 +831,33 @@ An account on a server speaking the Mastodon client API.
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `mastodon`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `mastodon`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet[].urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet[].urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet[].urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet[].urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet[].urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -801,7 +914,33 @@ A bot account on a Matrix homeserver.
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `matrix`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `matrix`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet.urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet.urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet.urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet.urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet.urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -815,7 +954,33 @@ A bot account on a Matrix homeserver.
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `matrix`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `matrix`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet[].urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet[].urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet[].urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet[].urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet[].urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -872,7 +1037,33 @@ Slack, by bot token or webhook.
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `slack`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `slack`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet.urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet.urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet.urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet.urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet.urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -886,7 +1077,33 @@ Slack, by bot token or webhook.
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `slack`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `slack`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet[].urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet[].urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet[].urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet[].urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet[].urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -940,7 +1157,33 @@ Microsoft Teams, by Workflows webhook or as a bot.
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `teams`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `teams`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet.urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet.urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet.urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet.urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet.urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -954,7 +1197,33 @@ Microsoft Teams, by Workflows webhook or as a bot.
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `teams`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `teams`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet[].urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet[].urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet[].urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet[].urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet[].urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1020,7 +1289,33 @@ Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microso
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `email`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `email`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet.urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet.urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet.urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet.urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet.urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1034,7 +1329,33 @@ Email, one message per announcement, through Amazon SES, Mailgun, Gmail, Microso
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `email`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `email`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet[].urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet[].urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet[].urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet[].urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet[].urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1103,7 +1424,33 @@ herald's own ActivityPub actors, on its domain.
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `activitypub`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `activitypub`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet.urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet.urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet.urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet.urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet.urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1117,7 +1464,33 @@ herald's own ActivityPub actors, on its domain.
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `activitypub`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `activitypub`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet[].urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet[].urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet[].urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet[].urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet[].urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1154,7 +1527,33 @@ A feed of herald's own, served on the [federation] domain: each event as an enve
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `herald`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `herald`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet.urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet.urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet.urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet.urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet.urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1168,7 +1567,33 @@ A feed of herald's own, served on the [federation] domain: each event as an enve
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `herald`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `herald`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet[].urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet[].urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet[].urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet[].urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet[].urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1199,7 +1624,33 @@ A peer's herald source each event is pushed to: an envelope proved by the instan
 | `destinations.<name>.quiet.deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet.most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet.urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet.urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `herald-push`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet.urgent[]` of kind `herald-push`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet.urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet.urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet.urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet.urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet.urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet.urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet.urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet.urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet.urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet.weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet.zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1213,7 +1664,33 @@ A peer's herald source each event is pushed to: an envelope proved by the instan
 | `destinations.<name>.quiet[].deliver` | [QuietDeliver](#quietdeliver) | How what was held is announced when the quiet hours end: as one group through the route's template (`one`, where absent), or one by one in the order it came (`each`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].edits` | [QuietEdits](#quietedits) | Whether an edit of a post the route made before goes through (`send`, where absent) or is held too (`hold`); the windows of a list that give it give it alike. |
 | `destinations.<name>.quiet[].most` | integer | How many held events one announcement takes, the rest in the next: 50 where absent, from 1 to 100; the windows of a list that give it give it alike. |
-| `destinations.<name>.quiet[].urgent` | array of [Kind](#kind) | The kinds never held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+| `destinations.<name>.quiet[].urgent` | array of tables | What is never held, each a kind, or a match written as a route's `match` is, such as `{ attributes = { severity = ["critical"] } }`, which keeps every event it takes from being held: `["alert"]` where absent; the windows of a list that give it give it alike. Quiet hours a preset writes keep urgent each kind its route's destination keeps urgent, or `alert` where the destination keeps no quiet hours. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `herald-push`: A kind, such as `"alert"`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | [Kind](#kind) | A kind, such as `"alert"`. |
+
+### `destinations.<name>.quiet[].urgent[]` of kind `herald-push`: A match, written as a route's `match` is
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `destinations.<name>.quiet[].urgent[]` | table | A match, written as a route's `match` is. |
+| `destinations.<name>.quiet[].urgent[].areas` | array of string | The areas, as globs ignoring case, any one of which the pull request an event is of falls in, each matching an area one of the route's sources names; an event whose areas are not known is not taken, and under `not` is never taken (ADR-0072). |
+| `destinations.<name>.quiet[].urgent[].attributes` | table | The attributes of the event's kind, every one of which it carries with one of the values given for it, as text and ignoring case, such as `conclusion = ["failure", "timed_out"]`; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].attributes.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].forges` | array of string | The forges and registries taken, as a source's `kind` names them. |
+| `destinations.<name>.quiet[].urgent[].hosts` | array of string | The hosts taken, such as `github.com` or `ghe.example`. |
+| `destinations.<name>.quiet[].urgent[].owners` | array of string | The owners taken: accounts, organizations, groups, or a registry's scopes, vendors and namespaces, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].projects` | array of string | The projects taken, as globs, ignoring case. |
+| `destinations.<name>.quiet[].urgent[].properties` | table | The custom properties, every one of which a repository holds with one of the values given for it; any value where none is given. |
+| `destinations.<name>.quiet[].urgent[].properties.<name>` | array of string |  |
+| `destinations.<name>.quiet[].urgent[].repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
+| `destinations.<name>.quiet[].urgent[].topics` | array of string | The topics, any one of which a repository holds. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `destinations.<name>.quiet[].weekends` | boolean | Whether Saturday and Sunday are also quiet all day; false where absent. |
 | `destinations.<name>.quiet[].zone` | string | The IANA time zone `between` and `days` are read in, such as "Europe/Amsterdam": "UTC" where absent. |
 
@@ -1338,6 +1815,491 @@ The kinds of event the config declares beside those herald ships, by name; its a
 | `kinds.<name>.private` | boolean | Whether its events belong in private places only, so a route taking them must say whether its place is private (`[doctor] private_kinds`). |
 | `kinds.<name>.versioned` | boolean | Whether its events carry a version, as `attributes.version`, and may be pre-releases, as `attributes.prerelease`. |
 
+## `layers`
+
+The store each host named keeps its records in where it is not `[store]`'s, such as `[layers.worker.store]`, by the host's name as `herald doctor --layer` writes it (ADR-0002).
+
+### `layers.<name>.store` of kind `sqlite`
+
+A SQLite file, on a volume or a persistent disk.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | A SQLite file, on a volume or a persistent disk. |
+
+### `layers.<name>.store.activity` of kind `sqlite`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `layers.<name>.store.activity` of kind `sqlite`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | table | Kept, within these bounds. |
+| `layers.<name>.store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `layers.<name>.store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `layers.<name>.store.busy` | [Duration](#duration) | How long a transaction waits for another process to let go of the file; 5s where absent. |
+| `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
+| `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
+| `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
+| `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
+| `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
+| `layers.<name>.store.key.secret` | string | The secret's name. |
+| `layers.<name>.store.kind` | string |  |
+| `layers.<name>.store.path` | string | The database file, relative to `herald.toml`; `herald.sqlite` beside it where absent. |
+
+### `layers.<name>.store` of kind `postgres`
+
+A Postgres database.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | A Postgres database. |
+
+### `layers.<name>.store.activity` of kind `postgres`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `layers.<name>.store.activity` of kind `postgres`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | table | Kept, within these bounds. |
+| `layers.<name>.store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `layers.<name>.store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `layers.<name>.store.connect_timeout` | [Duration](#duration) | How long making a connection may take; 10s where absent. |
+| `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
+| `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
+| `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
+| `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
+| `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
+| `layers.<name>.store.key.secret` | string | The secret's name. |
+| `layers.<name>.store.kind` | string |  |
+| `layers.<name>.store.statement_timeout` | [Duration](#duration) | How long one statement may run before the database cancels it; 30s where absent. |
+| `layers.<name>.store.url` | table | The secret holding the database's connection URL, such as `postgres://herald:…@db.example/herald`. herald reaches it over TLS unless the URL sets `sslmode=disable`. |
+| `layers.<name>.store.url.secret` | string | The secret's name. |
+
+### `layers.<name>.store` of kind `d1`
+
+Cloudflare D1, through the Worker's binding.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | Cloudflare D1, through the Worker's binding. |
+
+### `layers.<name>.store.activity` of kind `d1`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `layers.<name>.store.activity` of kind `d1`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | table | Kept, within these bounds. |
+| `layers.<name>.store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `layers.<name>.store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `layers.<name>.store.binding` | string | The Worker's binding to the database, as `wrangler.toml` names it; `HERALD_DB` where absent. |
+| `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
+| `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
+| `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
+| `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
+| `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
+| `layers.<name>.store.key.secret` | string | The secret's name. |
+| `layers.<name>.store.kind` | string |  |
+| `layers.<name>.store.token` | table | The secret holding a token of `tokens`, which the CLI presents at the Worker's store endpoint to reach the store from anywhere but the Worker (ADR-0119); `HERALD_STORE_TOKEN` where absent. |
+| `layers.<name>.store.token.secret` | string | The secret's name. |
+| `layers.<name>.store.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token the Worker's store endpoint, `/herald/store`, takes, written `sha256:` and 64 lowercase hex digits, as `herald token store` prints it, each sent as `Authorization: Bearer <token>`: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record the store keeps, sealed ones as sealed (ADR-0119). A token is rotated by adding the new one before the old one is removed. With none, the Worker serves no store endpoint. |
+
+### `layers.<name>.store` of kind `durable-object`
+
+The storage of herald's Cloudflare Durable Object, through the Worker's binding.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | The storage of herald's Cloudflare Durable Object, through the Worker's binding. |
+
+### `layers.<name>.store.activity` of kind `durable-object`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `layers.<name>.store.activity` of kind `durable-object`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | table | Kept, within these bounds. |
+| `layers.<name>.store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `layers.<name>.store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `layers.<name>.store.binding` | string | The Worker's binding to herald's Durable Object namespace, as `wrangler.toml` names it; `HERALD` where absent. |
+| `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
+| `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
+| `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
+| `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
+| `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
+| `layers.<name>.store.key.secret` | string | The secret's name. |
+| `layers.<name>.store.kind` | string |  |
+| `layers.<name>.store.object` | string | The name of the object that keeps the records; `herald` where absent. |
+| `layers.<name>.store.token` | table | The secret holding a token of `tokens`, which the CLI presents at the Worker's store endpoint to reach the store from anywhere but the Worker (ADR-0119); `HERALD_STORE_TOKEN` where absent. |
+| `layers.<name>.store.token.secret` | string | The secret's name. |
+| `layers.<name>.store.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token the Worker's store endpoint, `/herald/store`, takes, written `sha256:` and 64 lowercase hex digits, as `herald token store` prints it, each sent as `Authorization: Bearer <token>`: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record the store keeps, sealed ones as sealed (ADR-0119). A token is rotated by adding the new one before the old one is removed. With none, the Worker serves no store endpoint. |
+
+### `layers.<name>.store` of kind `deno-kv`
+
+Deno KV, on Deno Deploy or wherever a database is opened.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | Deno KV, on Deno Deploy or wherever a database is opened. |
+
+### `layers.<name>.store.activity` of kind `deno-kv`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `layers.<name>.store.activity` of kind `deno-kv`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | table | Kept, within these bounds. |
+| `layers.<name>.store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `layers.<name>.store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
+| `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
+| `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
+| `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
+| `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
+| `layers.<name>.store.key.secret` | string | The secret's name. |
+| `layers.<name>.store.kind` | string |  |
+| `layers.<name>.store.path` | string | The database `Deno.openKv` opens: a path or a URL; the deployment's own where absent. |
+| `layers.<name>.store.prefix` | string | The key every record is kept under, its parts split at `/`; `herald` where absent. |
+
+### `layers.<name>.store` of kind `fastly-kv`
+
+A Fastly KV Store, on Fastly Compute.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | A Fastly KV Store, on Fastly Compute. |
+
+### `layers.<name>.store.activity` of kind `fastly-kv`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `layers.<name>.store.activity` of kind `fastly-kv`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | table | Kept, within these bounds. |
+| `layers.<name>.store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `layers.<name>.store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
+| `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
+| `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
+| `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
+| `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
+| `layers.<name>.store.key.secret` | string | The secret's name. |
+| `layers.<name>.store.kind` | string |  |
+| `layers.<name>.store.prefix` | string | The key every record is kept under, its parts split at `/`; `herald` where absent. |
+| `layers.<name>.store.store` | string | The KV Store the service is linked to, by name; `herald` where absent. |
+| `layers.<name>.store.tombstone` | [Duration](#duration) | How long a deleted record's mark is kept before Fastly expires it, so a write that read the record before it was deleted fails; "1h" where absent. |
+
+### `layers.<name>.store` of kind `dynamodb`
+
+An AWS DynamoDB table.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | An AWS DynamoDB table. |
+| `layers.<name>.store.access_key_id` | table | The secret holding the access key's id; `AWS_ACCESS_KEY_ID` where absent, as a Lambda's role provides it. |
+| `layers.<name>.store.access_key_id.secret` | string | The secret's name. |
+
+### `layers.<name>.store.activity` of kind `dynamodb`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `layers.<name>.store.activity` of kind `dynamodb`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | table | Kept, within these bounds. |
+| `layers.<name>.store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `layers.<name>.store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `layers.<name>.store.endpoint` | string | The endpoint's base URL, for DynamoDB Local or another endpoint; the region's own where absent. |
+| `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
+| `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
+| `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
+| `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
+| `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
+| `layers.<name>.store.key.secret` | string | The secret's name. |
+| `layers.<name>.store.kind` | string |  |
+| `layers.<name>.store.region` | string | The region, such as `eu-west-1`; the `AWS_REGION` the platform sets where absent. |
+| `layers.<name>.store.secret_access_key` | table | The secret holding the secret access key; `AWS_SECRET_ACCESS_KEY` where absent. |
+| `layers.<name>.store.secret_access_key.secret` | string | The secret's name. |
+| `layers.<name>.store.session_token` | table | The secret holding a session token, sent where it is set; `AWS_SESSION_TOKEN` where absent. |
+| `layers.<name>.store.session_token.secret` | string | The secret's name. |
+| `layers.<name>.store.table` | string | The table, with the string partition key `directory` and the string sort key `name`; `herald` where absent. |
+
+### `layers.<name>.store` of kind `git-branch`
+
+One file per record on a `herald-state` branch.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | One file per record on a `herald-state` branch. |
+
+### `layers.<name>.store.activity` of kind `git-branch`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `layers.<name>.store.activity` of kind `git-branch`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | table | Kept, within these bounds. |
+| `layers.<name>.store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `layers.<name>.store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.api` | string | The API's base URL, for a GitHub Enterprise Server; GitHub's own API where absent. |
+| `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `layers.<name>.store.branch` | string | The branch the records are kept on; `herald-state` where absent. |
+| `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
+| `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
+| `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
+| `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
+| `layers.<name>.store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the repository could otherwise forge records herald trusts (ADR-0005). |
+| `layers.<name>.store.key.secret` | string | The secret's name. |
+| `layers.<name>.store.kind` | string |  |
+| `layers.<name>.store.repository` | string | The repository, as `owner/name`; the run's own where absent. |
+| `layers.<name>.store.token` | table | The secret holding a token that may push to the branch; `GITHUB_TOKEN` where absent. |
+| `layers.<name>.store.token.secret` | string | The secret's name. |
+
+### `layers.<name>.store` of kind `forgejo-branch`
+
+One file per record on a `herald-state` branch of a Forgejo repository.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | One file per record on a `herald-state` branch of a Forgejo repository. |
+
+### `layers.<name>.store.activity` of kind `forgejo-branch`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `layers.<name>.store.activity` of kind `forgejo-branch`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | table | Kept, within these bounds. |
+| `layers.<name>.store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `layers.<name>.store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.api` | string | The API's base URL, such as a Forgejo's `https://forge.example/api/v1`. Where absent, it is the run's own, as Forgejo Actions sets `GITHUB_API_URL`, when the store names no repository, and Codeberg's when it names one. |
+| `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `layers.<name>.store.branch` | string | The branch the records are kept on; `herald-state` where absent. herald's first write makes it in an empty repository; in one that holds other branches it is made once, with no history, such as with `git switch --orphan herald-state`. |
+| `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
+| `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
+| `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
+| `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
+| `layers.<name>.store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the repository could otherwise forge records herald trusts (ADR-0005). |
+| `layers.<name>.store.key.secret` | string | The secret's name. |
+| `layers.<name>.store.kind` | string |  |
+| `layers.<name>.store.repository` | string | The repository, as `owner/name`; the run's own where absent. |
+| `layers.<name>.store.token` | table | The secret holding a token that may push to the branch; `GITHUB_TOKEN`, as Forgejo Actions sets it, where absent. |
+| `layers.<name>.store.token.secret` | string | The secret's name. |
+
+### `layers.<name>.store` of kind `gitlab-branch`
+
+Numbered versions of each record on a `herald-state` branch of a GitLab project.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | Numbered versions of each record on a `herald-state` branch of a GitLab project. |
+
+### `layers.<name>.store.activity` of kind `gitlab-branch`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `layers.<name>.store.activity` of kind `gitlab-branch`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | table | Kept, within these bounds. |
+| `layers.<name>.store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `layers.<name>.store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.api` | string | The REST API's base URL, such as a GitLab Self-Managed or GitLab Dedicated instance's `https://gitlab.example/api/v4`. Where absent, it is the run's own, as GitLab CI/CD sets `CI_API_V4_URL`, when the store names no repository, and GitLab.com's when it names one. |
+| `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `layers.<name>.store.branch` | string | The branch the records are kept on; `herald-state` where absent. herald's first write makes it in an empty project; in one that holds other branches it is made once, with no history, such as with `git switch --orphan herald-state`. |
+| `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
+| `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
+| `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
+| `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
+| `layers.<name>.store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the project could otherwise forge records herald trusts (ADR-0005). |
+| `layers.<name>.store.key.secret` | string | The secret's name. |
+| `layers.<name>.store.kind` | string |  |
+| `layers.<name>.store.repository` | string | The project, by its path such as `group/name`; the run's own, as GitLab CI/CD sets `CI_PROJECT_PATH`, where absent. |
+| `layers.<name>.store.token` | table | The secret holding a token that may create commits on the branch through GitLab's REST API: a fine-grained personal access token with the project's Commit: Create, Branch: Read and Repository: Read, or a project access token with the `api` scope, which reaches every API call its role may make in the project. A CI/CD job token cannot create commits through the API. |
+| `layers.<name>.store.token.secret` | string | The secret's name. |
+
+### `layers.<name>.store` of kind `markers`
+
+The destinations' own posts.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | The destinations' own posts. |
+| `layers.<name>.store.kind` | string |  |
+
+### `layers.<name>.store` of kind `actions-cache`
+
+Generations of the GitHub Actions cache.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | Generations of the GitHub Actions cache. |
+
+### `layers.<name>.store.activity` of kind `actions-cache`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `layers.<name>.store.activity` of kind `actions-cache`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | table | Kept, within these bounds. |
+| `layers.<name>.store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `layers.<name>.store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
+| `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
+| `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
+| `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
+| `layers.<name>.store.keeps` | array of [RecordKind](#recordkind) | What it keeps besides the ledger, cursors, schedules and deliveries: any of "subscriptions", "pins", "notes", "latest" and "keys". Each is rewritten with every other record on every write, and counts against the cache's quota; none where absent. |
+| `layers.<name>.store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the repository could otherwise forge records herald trusts (ADR-0005). |
+| `layers.<name>.store.key.secret` | string | The secret's name. |
+| `layers.<name>.store.kind` | string |  |
+| `layers.<name>.store.prefix` | string | What every generation's key starts with, so two configs in one repository keep their records apart; `herald-state` where absent. |
+
+### `layers.<name>.store` of kind `repo-variables`
+
+The repository's variables.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store` | table | The repository's variables. |
+
+### `layers.<name>.store.activity` of kind `repo-variables`: `false` keeps none; `true` keeps it as where absent
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | boolean | `false` keeps none; `true` keeps it as where absent. |
+
+### `layers.<name>.store.activity` of kind `repo-variables`: Kept, within these bounds
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.activity` | table | Kept, within these bounds. |
+| `layers.<name>.store.activity.most` | integer | The most entries a day keeps, from 1 to 10000, and no more than one record of the store holds; the rest are counted. 2000 where absent. |
+| `layers.<name>.store.activity.refusals_every` | [Duration](#duration) | How often, at most, the requests refused at one place for one reason are written, those refused between counted and written with the next, from "1m" to "1h"; "1m" where absent (ADR-0104). |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `layers.<name>.store.api` | string | The API's base URL, for a GitHub Enterprise Server; GitHub's own API where absent. |
+| `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
+| `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
+| `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
+| `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
+| `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
+| `layers.<name>.store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the repository could otherwise forge records herald trusts (ADR-0005). |
+| `layers.<name>.store.key.secret` | string | The secret's name. |
+| `layers.<name>.store.kind` | string |  |
+| `layers.<name>.store.lock_lease` | [LockLease](#locklease) | How long the store's lock holds before it is taken as abandoned. |
+| `layers.<name>.store.lock_patience` | [LockPatience](#lockpatience) | How many times a lock with no time to judge its age by is found held, unchanged, before it is taken as abandoned. |
+| `layers.<name>.store.repository` | string | The repository, as `owner/name`; the run's own where absent. |
+| `layers.<name>.store.token` | table | The secret holding a token with the repository's Variables permission; the job's own token cannot write variables. |
+| `layers.<name>.store.token.secret` | string | The secret's name. |
+
 ## `log`
 
 What herald's log writes, and the secrets kept out of everything herald writes.
@@ -1366,39 +2328,18 @@ The merge queues, by name: each a base branch whose pull requests a writer queue
 |---------|------|--------------|
 | `merge_queues.<name>.applied_by` | [AppliedBy](#appliedby) | Where its steps are taken: "command", by `herald merge-queue --apply`; "rounds", by each merge round on any host; "server", by the host serving herald's endpoint, in its merge rounds and as a webhook of its source wakes it. The run taking them reads the write credential. "command" where absent. |
 | `merge_queues.<name>.branch` | string | The base branch it merges into; one table per branch. |
-
-### `merge_queues.<name>.enter`: A label of this name added to the pull request
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
-| `merge_queues.<name>.enter` | table | A label of this name added to the pull request. |
-| `merge_queues.<name>.enter.label` | string |  |
-
-### `merge_queues.<name>.enter`: A comment on the pull request whose whole body, trimmed, is this command
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
-| `merge_queues.<name>.enter` | table | A comment on the pull request whose whole body, trimmed, is this command. |
-| `merge_queues.<name>.enter.comment` | string |  |
-
-### `merge_queues.<name>.enter`: Where true, a chat user's press of Queue that herald records, made by a person the operator names, signed in at the forge (ADR-0098)
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
-| `merge_queues.<name>.enter` | table | Where true, a chat user's press of Queue that herald records, made by a person the operator names, signed in at the forge (ADR-0098). |
-| `merge_queues.<name>.enter.chat` | boolean |  |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
+| `merge_queues.<name>.enter` | [MergeEnters](#mergeenters) | The gesture that queues a pull request, or a list of them, any of which queues it: `{ label = "<name>" }`; `{ comment = "<command>" }`, a comment whose whole body is the command; `{ chat = true }`, a chat user's press of Queue; or `{ rule = { name = "<name>", ... } }`, a rule herald judges each open pull request by, entering the head it holds for (ADR-0124). `{ label = "herald:merge" }` where absent. |
 | `merge_queues.<name>.least` | [Permission](#permission) | The least role the person who queues holds on the repository: "write" (GitHub write, GitLab Developer, Forgejo write, or above), "maintain" or "admin"; "write" where absent. |
 | `merge_queues.<name>.may_fail` | array of string | The checks, by name, that may be red or missing on the branch; never one the forge requires. |
 | `merge_queues.<name>.message` | [Message](#message) | The commit message: "forge", the forge's own for the method, or "pull", the pull request's title and body, with "merge" or "squash" alone; "forge" where absent. |
 | `merge_queues.<name>.method` | [Method](#method) | How it merges: "merge", "squash", "rebase", "fast-forward", or "repository", the repository's one allowed method. A queue without it does not start. |
+| `merge_queues.<name>.off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and taking no step; on where absent. |
 | `merge_queues.<name>.repository` | string | The repository it merges in, by full path, where the source is an owner; the source's own where absent. |
 | `merge_queues.<name>.retries` | table | The checks whose failed job is re-run, at most `times` on one head, before the pull request leaves; none where absent, and none on Forgejo. |
 | `merge_queues.<name>.retries.checks` | array of string | The checks, by name, whose failed job is re-run. |
 | `merge_queues.<name>.retries.times` | integer | The most re-runs on one head. |
 | `merge_queues.<name>.role_lost` | [RoleLost](#rolelost) | What becomes of a pull request herald handed to the forge's queue, or found already there, once the person whose gesture it is no longer holds `least` (a lower role, none, or an account since deleted), whether or not a cancel herald does not carry out stands: "take-out", taken out on herald's next applying run, which says why; "stay", left in the forge's queue and said so. Refused with `runs = "herald"`. "take-out" where absent. |
+| `merge_queues.<name>.rule_lost` | [RoleLost](#rolelost) | What becomes of a pull request a rule entered and herald handed to the forge's queue, once the rule no longer holds for its head: "take-out", taken out on herald's next applying run, which says why; "stay", left in the forge's queue and said so. Refused with `runs = "herald"`, where a rule that stops holding takes the pull request out, and without a rule. "take-out" where absent. |
 | `merge_queues.<name>.runs` | [MergeRuns](#mergeruns) | Who runs it: "forge" hands each pull request to the forge's merge queue or merge train; "herald" runs herald's own serial queue, also where the forge has one. "forge" where absent. |
 | `merge_queues.<name>.signer` | string | The committer a GitHub Enterprise Server or GHE.com instance's web flow signs the commits it makes for, as its signature names it: the operator vouches that it is the instance's own identity, never a user's. With `updated = "signed"` it lets a gesture vouch for the head herald's own update made there; github.com's own, `noreply@github.com`, where absent there; herald's own queue on GitHub alone. |
 | `merge_queues.<name>.skew` | [Duration](#duration) | How far apart the forge's stamps of a gesture and of a push may be, its services' clocks never quite agreeing: a push stamped up to this before a gesture, or before a GitLab approval, counts as after it, so the gesture vouches for no head that push may have brought; "5s" where absent. |
@@ -1497,36 +2438,13 @@ The presets the config adopts, by name: each expanded into the tables it writes,
 | `presets.<name>.use` | string | The preset it adopts. |
 | `presets.<name>.zone` | string | The IANA time zone `at` and `days` are read in, such as "Europe/Amsterdam". |
 
-### `presets.<name>`: `herald:merge-queue-small-team`: A merge queue on one base branch, which a writer enters a pull request into by a label or a comment
+### `presets.<name>`: `herald:merge-queue-small-team`: A merge queue on one base branch, which a writer enters a pull request into by a label or a comment, or a rule by the facts herald reads of it
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `presets.<name>` | table | `herald:merge-queue-small-team`: A merge queue on one base branch, which a writer enters a pull request into by a label or a comment. |
+| `presets.<name>` | table | `herald:merge-queue-small-team`: A merge queue on one base branch, which a writer enters a pull request into by a label or a comment, or a rule by the facts herald reads of it. |
 | `presets.<name>.branch` | string | The base branch it merges into, such as `main`. |
-
-### `presets.<name>.enter`: A label of this name added to the pull request
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
-| `presets.<name>.enter` | table | A label of this name added to the pull request. |
-| `presets.<name>.enter.label` | string |  |
-
-### `presets.<name>.enter`: A comment on the pull request whose whole body, trimmed, is this command
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
-| `presets.<name>.enter` | table | A comment on the pull request whose whole body, trimmed, is this command. |
-| `presets.<name>.enter.comment` | string |  |
-
-### `presets.<name>.enter`: Where true, a chat user's press of Queue that herald records, made by a person the operator names, signed in at the forge (ADR-0098)
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
-| `presets.<name>.enter` | table | Where true, a chat user's press of Queue that herald records, made by a person the operator names, signed in at the forge (ADR-0098). |
-| `presets.<name>.enter.chat` | boolean |  |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
+| `presets.<name>.enter` | [MergeEnters](#mergeenters) | The gestures that enter a pull request, one or a list: `{ label = "herald:merge" }` where not given, or another label, a comment's command, a chat gesture, or a rule such as `[{ label = "herald:merge" }, { rule = { name = "upgrades", bump = ["patch", "minor"], checks = "green" } }]`. |
 | `presets.<name>.method` | [Method](#method) | How it merges: `squash` where not given; `merge`, `rebase`, `fast-forward`, or `repository`, the repository's one allowed method. |
 | `presets.<name>.runs` | [MergeRuns](#mergeruns) | Who runs it: `herald`, herald's own serial queue, which works on every forge and plan, where not given; or `forge`, the forge's own merge queue or merge train. |
 | `presets.<name>.source` | string | The source whose repository it merges in, of kind `github`, `gitlab` or `forgejo`, as `[sources]` names it. |
@@ -1624,11 +2542,12 @@ Which events go where, rendered how.
 | `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].subscribe` | table | The opt-in role members subscribe to, where the route offers one. |
@@ -1691,11 +2610,12 @@ Which events go where, rendered how.
 | `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; where absent, each event is rendered with `herald:<kind>` of its kind, and a route taking a kind herald ships none for names one. None on a route to a herald feed or push, which carries each event as an envelope. |
@@ -1752,11 +2672,12 @@ Which events go where, rendered how.
 | `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `routes[].room` | string | The room's id, such as `!abcdefg:matrix.org`, which the bot has joined. |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
@@ -1813,11 +2734,12 @@ Which events go where, rendered how.
 | `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].subscribe` | table | How the route offers subscribing, where it mentions its subscribers. |
@@ -1875,11 +2797,12 @@ Which events go where, rendered how.
 | `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].subscribe` | table | How the bot's route offers subscribing, where it mentions its subscribers: each member subscribed is mentioned by their Microsoft Entra object id. |
@@ -1939,11 +2862,12 @@ Which events go where, rendered how.
 | `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `routes[].separately` | boolean | Whether each recipient is sent a message of its own, naming it alone; one message goes to them all where unset. |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
@@ -2003,11 +2927,12 @@ Which events go where, rendered how.
 | `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; where absent, each event is rendered with `herald:<kind>` of its kind, and a route taking a kind herald ships none for names one. None on a route to a herald feed or push, which carries each event as an envelope. |
@@ -2063,11 +2988,12 @@ Which events go where, rendered how.
 | `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; where absent, each event is rendered with `herald:<kind>` of its kind, and a route taking a kind herald ships none for names one. None on a route to a herald feed or push, which carries each event as an envelope. |
@@ -2122,11 +3048,12 @@ Which events go where, rendered how.
 | `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
+| `routes[].off` | boolean | Whether it is kept off: loaded and checked as though it were on, listed by doctor, and announcing nothing; on where absent. On a board, neither its report nor its route runs. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
 | `routes[].pin` | [Pin](#pin) | Whether to pin each announcement in place of the route's earlier pin, and how the earlier pin is found: `true` finds it by its marker, as "markers" does, and `false` pins nothing. A living route pins its post where absent and the destination pins. |
 | `routes[].prereleases` | [Prereleases](#prereleases) | Which pre-releases it takes. |
 | `routes[].private` | boolean | Whether its place is private, so it may take a private or internal repository's events; a place is public where absent, and a config sending such events to it does not load (`[doctor] private_to_public`). A route taking a private kind, such as `alert`, says it either way: `false` sends them to a public place on purpose (`[doctor] private_kinds`). |
-| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind `urgent` names, never waits (ADR-0096). |
+| `routes[].quiet` | [RouteQuietHours](#routequiethours) | Its quiet hours, in place of its destination's: one window, a list of them, or `false` to keep none where its destination keeps some. What comes in them is held and announced when they end; an alert, or a kind or an event a match `urgent` names takes, never waits (ADR-0096). |
 | `routes[].snooze` | array of [Duration](#duration) | The lengths a snooze offers, a button each: `["1d", "7d"]` where absent, one to three, each once, whole hours from "1h" to "30d" (ADR-0105). |
 | `routes[].sources` | array of string | The sources it takes events from. |
 | `routes[].template` | string | The template it renders with: one of `[templates]`, or `herald:<kind>`, the template herald ships for each kind, such as `herald:release`; where absent, each event is rendered with `herald:<kind>` of its kind, and a route taking a kind herald ships none for names one. None on a route to a herald feed or push, which carries each event as an envelope. |
@@ -3404,6 +4331,7 @@ The views of open pull requests reports and `herald queue` show, by name; `queue
 | `views.<name>.advisories_from` | [AdvisoriesFromFile](#advisoriesfromfile) | Which repositories its advisories overview reads: "owner", where absent, its organization's or group's own listings, and a user's members one by one, the newest pushed first; "shown", those it shows a pull request of; or "members", its owner's newest pushed. A view that filters its repositories by name reads those it holds one by one, the first by name. A one-repository source reads its repository. |
 | `views.<name>.advisory_repositories` | integer | The most repositories its advisories overview reads one by one: 20 where absent, from 1 to 100. Each costs three requests on GitHub and one on GitLab, and their order one more. |
 | `views.<name>.areas` | array of string | The areas, any one of which a pull request it shows falls in, by name, each a glob ignoring case that matches an area one of its sources names; every pull request where empty (ADR-0071). |
+| `views.<name>.author_association` | array of [Association](#association) | The associations, any one of which the author of a pull request it shows has with its repository, as GitHub names them; every pull request where empty. A view naming any reads GitHub's sources alone, the one forge that names them. |
 | `views.<name>.authors` | array of string | The authors it shows, by login, each a glob ignoring case; every one where empty. |
 | `views.<name>.bots` | [Bots](#bots) | What it does with a bot's pull requests: "batch" where absent. |
 | `views.<name>.broken_at` | integer | How many open pull requests one check fails on before the base they merge into reads as broken: 3 where absent (ADR-0065). |
@@ -3445,6 +4373,9 @@ The views of open pull requests reports and `herald queue` show, by name; `queue
 | `views.<name>.most_advisories` | integer | The most open advisories its overview reads, a page of 100 a request: 1000 where absent, at most 10000. Past it the section says more were open. |
 | `views.<name>.most_open` | integer | The most open pull requests it lists of each repository: 500 where absent. |
 | `views.<name>.most_pulls` | integer | The most it reads in full where each takes requests of its own, as on Forgejo and on GitHub without a token, those past it read as unknown; and on GitHub with a token, predicting conflicts, the most whose renamed files' old paths it reads, those past it read with their paths not whole: 100 where absent. |
+| `views.<name>.not` | table | What it leaves out of what the rest of it shows. |
+| `views.<name>.not.author_association` | array of [Association](#association) | The associations with its repository whose authors' pull requests it leaves out, as GitHub names them. A view naming any reads GitHub's sources alone, the one forge that names them. |
+| `views.<name>.not.authors` | array of string | The authors it leaves out, by login, each a glob ignoring case. |
 | `views.<name>.overviews` | array of [OverviewName](#overviewname) | The overviews it shows beside its rows, such as `["capacity"]`: none where absent (ADR-0066). |
 | `views.<name>.queue` | boolean | Whether it reads each pull request's entry in its forge's merge queue: its position, state, when it entered and the forge's estimate, on GitHub with a token in the query that reads it, at no request of its own; false where absent. Without it a row still says whether a pull request is in the queue where its forge does. A row shows the entry, and why it last left where a webhook said, as it shows the rest of the pull request (ADR-0078). |
 | `views.<name>.reconcile` | [Duration](#duration) | How long kept mode waits at least before listing a source's open pull requests again, each page conditional on its last answer; every round where absent. |
@@ -3541,6 +4472,10 @@ How long a quiet thread stays open before Discord archives it: one of the four l
 ### AreaPaths
 
 Where a route narrowing by areas reads the paths a pull request's head changes, which its event's areas are those of (ADR-0072).
+
+### Association
+
+How the author of a pull request is associated with its repository, as GitHub names it.
 
 ### Attempts
 
@@ -3717,6 +4652,10 @@ How the homeserver carries commands to herald.
 ### MemberHooks
 
 Who registers a project webhook on each member of a GitLab owner.
+
+### MergeEnters
+
+A gesture that queues a pull request, or a list of them, any of which queues it.
 
 ### MergeRuns
 
@@ -3976,7 +4915,7 @@ A source's `areas` as the schema shows it.
 
 ## Shipped presets
 
-Each preset herald ships, the parameters a `[presets.<name>]` table gives it, and the tables it expands to, each named `<name>-` and then as written here.
+Each preset herald ships, the parameters a `[presets.<name>]` table gives it, the keys it takes besides, and the tables it expands to, each named `<name>-` and then as written here.
 
 ### `herald:announce-releases`
 
@@ -3989,6 +4928,22 @@ Each release of its sources, announced once to its destination with its notes.
 | `prereleases` | optional | Which pre-releases it announces: `include`, `exclude` or `only`. |
 | `title` | optional | The template of each announcement's title. |
 | `body` | optional | The template of each announcement's body. |
+
+It also takes each key a table it writes takes, of [`routes`](#routes), [`templates`](#templates), written into each such table.
+
+Its routes take their destination kind's own route options too:
+
+| Destination kind | Route options |
+|---|---|
+| `discord` | `channel`, `forum`, `subscribe`, `viewers` |
+| `mastodon` | `content_warning`, `language`, `limit`, `link_length`, `title`, `visibility` |
+| `matrix` | `room` |
+| `slack` | `channel`, `subscribe` |
+| `teams` | `conversation`, `subscribe`, `threads` |
+| `email` | `bcc`, `cc`, `separately`, `to` |
+| `activitypub` | `actor`, `content_warning`, `language`, `visibility` |
+| `herald` |  |
+| `herald-push` |  |
 
 ```toml
 [[routes]]
@@ -4015,6 +4970,22 @@ Each open pull request waiting on review past each of its stages, nudged at 09:0
 | `days` | optional | The days it nudges on. |
 | `zone` | optional | The IANA time zone `at` and `days` are read in, such as "Europe/Amsterdam". |
 
+It also takes each key a table it writes takes, of [`routes`](#routes), [`rules`](#rules), [`views`](#views), written into each such table.
+
+Its routes take their destination kind's own route options too:
+
+| Destination kind | Route options |
+|---|---|
+| `discord` | `channel`, `forum`, `subscribe`, `viewers` |
+| `mastodon` | `content_warning`, `language`, `limit`, `link_length`, `title`, `visibility` |
+| `matrix` | `room` |
+| `slack` | `channel`, `subscribe` |
+| `teams` | `conversation`, `subscribe`, `threads` |
+| `email` | `bcc`, `cc`, `separately`, `to` |
+| `activitypub` | `actor`, `content_warning`, `language`, `visibility` |
+| `herald` |  |
+| `herald-push` |  |
+
 ```toml
 [[routes]]
 id = "reminders"
@@ -4034,7 +5005,7 @@ zone = "UTC"
 
 ### `herald:merge-queue-small-team`
 
-A merge queue on one base branch, which a writer enters a pull request into by a label or a comment.
+A merge queue on one base branch, which a writer enters a pull request into by a label or a comment, or a rule by the facts herald reads of it.
 
 | Parameter | Given | What it sets |
 |---|---|---|
@@ -4043,7 +5014,9 @@ A merge queue on one base branch, which a writer enters a pull request into by a
 | `method` | optional | How it merges: `squash` where not given; `merge`, `rebase`, `fast-forward`, or `repository`, the repository's one allowed method. |
 | `write` | always | The credential its steps are made with, held apart from every one herald reads with: `{ token = { secret = "NAME" } }` or `{ app = "<github_apps name>" }`. |
 | `runs` | optional | Who runs it: `herald`, herald's own serial queue, which works on every forge and plan, where not given; or `forge`, the forge's own merge queue or merge train. |
-| `enter` | optional | The gesture that enters a pull request: `{ label = "herald:merge" }` where not given, or another label or a comment's command. |
+| `enter` | optional | The gestures that enter a pull request, one or a list: `{ label = "herald:merge" }` where not given, or another label, a comment's command, a chat gesture, or a rule such as `[{ label = "herald:merge" }, { rule = { name = "upgrades", bump = ["patch", "minor"], checks = "green" } }]`. |
+
+It also takes each key a table it writes takes, of [`merge_queues`](#merge_queues), written into each such table.
 
 ```toml
 [merge_queues.queue]
@@ -4061,6 +5034,22 @@ Each security alert of its sources, announced to its destination, which its rout
 | `sources` | always | The sources whose events its routes take, as `[sources]` names them. |
 | `title` | optional | The template of each announcement's title. |
 | `body` | optional | The template of each announcement's body. |
+
+It also takes each key a table it writes takes, of [`routes`](#routes), [`templates`](#templates), written into each such table.
+
+Its routes take their destination kind's own route options too:
+
+| Destination kind | Route options |
+|---|---|
+| `discord` | `channel`, `forum`, `subscribe`, `viewers` |
+| `mastodon` | `content_warning`, `language`, `limit`, `link_length`, `title`, `visibility` |
+| `matrix` | `room` |
+| `slack` | `channel`, `subscribe` |
+| `teams` | `conversation`, `subscribe`, `threads` |
+| `email` | `bcc`, `cc`, `separately`, `to` |
+| `activitypub` | `actor`, `content_warning`, `language`, `visibility` |
+| `herald` |  |
+| `herald-push` |  |
 
 ```toml
 [[routes]]

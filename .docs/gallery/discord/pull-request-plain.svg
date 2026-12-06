@@ -10,10 +10,10 @@
   <text x="16" y="36" class="destination">discord</text>
   <rect x="16" y="44" width="688" height="148" rx="6" fill="#ffffff" stroke="#d0d7de"/>
   <rect x="16" y="44" width="4" height="148" fill="#e39a26"/>
-  <text x="32" y="80" class="title">sample-project: Sample project 1.2.0</text>
-  <text x="32" y="100" xml:space="preserve">- by sample author</text>
-  <text x="32" y="120" xml:space="preserve">- sample head into sample base</text>
-  <text x="32" y="140" xml:space="preserve">- labels\: sample labels</text>
+  <text x="32" y="80" class="title">sample-project: Pull request #1 merged: Add a sample</text>
+  <text x="32" y="100" xml:space="preserve">- by sample\-author</text>
+  <text x="32" y="120" xml:space="preserve">- add\-a\-sample into main</text>
+  <text x="32" y="140" xml:space="preserve">- labels\: enhancement</text>
   <rect x="32" y="156" width="64" height="20" rx="4" fill="#ffffff" stroke="#8c959f"/>
   <text x="64" y="171" class="button" text-anchor="middle">pull</text>
 </svg>

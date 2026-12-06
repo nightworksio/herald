@@ -313,11 +313,9 @@ package-version to teams, sample package-version (no-body):
 
 ```text
 feed-entry to teams, sample feed-entry (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample entry
   part 1:
-    **Added**
-    
-    - a sample change
+    The sample entry\'s text\.
 ```
 
 ```text
@@ -327,7 +325,7 @@ feed-entry to teams, sample feed-entry (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Read","type":"Action.OpenUrl","url":"https://example.org/entry"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Read","type":"Action.OpenUrl","url":"https://example.org/entry"}],"body":[{"size":"Large","text":"sample\\-project\\: A sample entry","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"The sample entry\\'s text\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ### long
@@ -336,7 +334,7 @@ feed-entry to teams, sample feed-entry (plain):
 
 ```text
 feed-entry to teams, sample feed-entry (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample entry
   part 1:
     - a sample change
     - a sample change
@@ -385,7 +383,7 @@ feed-entry to teams, sample feed-entry (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Read","type":"Action.OpenUrl","url":"https://example.org/entry"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Read","type":"Action.OpenUrl","url":"https://example.org/entry"}],"body":[{"size":"Large","text":"sample\\-project\\: A sample entry","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
   chunk 1:
     POST «secret:HERALD_TEAMS_WEBHOOK»
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -421,11 +419,9 @@ feed-entry to teams, sample feed-entry (long):
 
 ```text
 message to teams, sample message (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample message
   part 1:
-    **Added**
-    
-    - a sample change
+    What the sample app says\.
 ```
 
 ```text
@@ -435,8 +431,7 @@ message to teams, sample message (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"…
-… cut here; `herald preview --destination teams --kind message --sample plain --format wire` prints it all
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project\\: A sample message","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"What the sample app says\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ### long
@@ -445,7 +440,7 @@ message to teams, sample message (plain):
 
 ```text
 message to teams, sample message (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample message
   part 1:
     - a sample change
     - a sample change
@@ -494,7 +489,7 @@ message to teams, sample message (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- …
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"Release","type":"Action.OpenUrl","url":"https://example.org/release"},{"title":"Changelog","type":"Action.OpenUrl","url":"https://example.org/changelog"}],"body":[{"size":"Large","text":"sample\\-project\\: A sample message","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
   chunk 1:
     POST «secret:HERALD_TEAMS_WEBHOOK»
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -530,11 +525,9 @@ message to teams, sample message (long):
 
 ```text
 run to teams, sample run (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
-    **Added**
-    
-    - a sample change
+    Add a sample
 ```
 
 ```text
@@ -544,7 +537,7 @@ run to teams, sample run (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample\\-project\\: CI failed on main","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Add a sample","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ### long
@@ -553,7 +546,7 @@ run to teams, sample run (plain):
 
 ```text
 run to teams, sample run (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
     - a sample change
     - a sample change
@@ -602,7 +595,7 @@ run to teams, sample run (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\…
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample\\-project\\: CI failed on main","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
   chunk 1:
     POST «secret:HERALD_TEAMS_WEBHOOK»
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -636,7 +629,7 @@ run to teams, sample run (long):
 
 ```text
 run to teams, sample run (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
 ```
 
@@ -647,7 +640,7 @@ run to teams, sample run (no-body):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample\\-project\\: CI failed on main","type":"TextBlock","weight":"Bolder","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ## alert
@@ -658,9 +651,9 @@ run to teams, sample run (no-body):
 
 ```text
 alert to teams, sample alert (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Code scanning alert #1 opened: A sample finding
   part 1:
-    Severity\: sample severity\.
+    Severity\: high\.
 ```
 
 ```text
@@ -670,7 +663,7 @@ alert to teams, sample alert (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"alert","type":"Action.OpenUrl","url":"https://example.org/alert"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Severity\\: sample severity\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"alert","type":"Action.OpenUrl","url":"https://example.org/alert"}],"body":[{"size":"Large","text":"sample\\-project\\: Code scanning alert \\#​1 opened\\: A sample finding","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Severity\\: high\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ### long
@@ -679,9 +672,9 @@ alert to teams, sample alert (plain):
 
 ```text
 alert to teams, sample alert (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Code scanning alert #1 opened: A sample finding
   part 1:
-    Severity\: sample severity\.
+    Severity\: high\.
 ```
 
 ```text
@@ -691,28 +684,7 @@ alert to teams, sample alert (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"alert","type":"Action.OpenUrl","url":"https://example.org/alert"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Severity\\: sample severity\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
-```
-
-### no-body
-
-![alert (no-body) on teams](teams/alert-no-body.svg)
-
-```text
-alert to teams, sample alert (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    Severity\: sample severity\.
-```
-
-```text
-alert to teams, sample alert (no-body):
-  post:
-    POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json; charset=utf-8
-    
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"alert","type":"Action.OpenUrl","url":"https://example.org/alert"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Severity\\: sample severity\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"alert","type":"Action.OpenUrl","url":"https://example.org/alert"}],"body":[{"size":"Large","text":"sample\\-project\\: Code scanning alert \\#​1 opened\\: A sample finding","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Severity\\: high\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ## pull-request
@@ -723,11 +695,11 @@ alert to teams, sample alert (no-body):
 
 ```text
 pull-request to teams, sample pull-request (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Pull request #1 merged: Add a sample
   part 1:
-    - by sample author
-    - sample head into sample base
-    - labels\: sample labels
+    - by sample\-author
+    - add\-a\-sample into main
+    - labels\: enhancement
 ```
 
 ```text
@@ -737,7 +709,7 @@ pull-request to teams, sample pull-request (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample author\n- sample head into sample base\n- labels\\: sample labels","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample\\-project\\: Pull request \\#​1 merged\\: Add a sample","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample\\-author\n- add\\-a\\-sample into main\n- labels\\: enhancement","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ### long
@@ -746,11 +718,11 @@ pull-request to teams, sample pull-request (plain):
 
 ```text
 pull-request to teams, sample pull-request (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Pull request #1 merged: Add a sample
   part 1:
-    - by sample author
-    - sample head into sample base
-    - labels\: sample labels
+    - by sample\-author
+    - add\-a\-sample into main
+    - labels\: enhancement
 ```
 
 ```text
@@ -760,30 +732,7 @@ pull-request to teams, sample pull-request (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample author\n- sample head into sample base\n- labels\\: sample labels","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
-```
-
-### no-body
-
-![pull-request (no-body) on teams](teams/pull-request-no-body.svg)
-
-```text
-pull-request to teams, sample pull-request (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    - by sample author
-    - sample head into sample base
-    - labels\: sample labels
-```
-
-```text
-pull-request to teams, sample pull-request (no-body):
-  post:
-    POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json; charset=utf-8
-    
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample author\n- sample head into sample base\n- labels\\: sample labels","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample\\-project\\: Pull request \\#​1 merged\\: Add a sample","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample\\-author\n- add\\-a\\-sample into main\n- labels\\: enhancement","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ## issue
@@ -794,10 +743,10 @@ pull-request to teams, sample pull-request (no-body):
 
 ```text
 issue to teams, sample issue (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Issue #3 closed: A sample issue
   part 1:
-    - by sample author
-    - labels\: sample labels
+    - by sample\-author
+    - labels\: bug
 ```
 
 ```text
@@ -807,7 +756,7 @@ issue to teams, sample issue (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"issue","type":"Action.OpenUrl","url":"https://example.org/issue"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample author\n- labels\\: sample labels","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"issue","type":"Action.OpenUrl","url":"https://example.org/issue"}],"body":[{"size":"Large","text":"sample\\-project\\: Issue \\#​3 closed\\: A sample issue","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample\\-author\n- labels\\: bug","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ### long
@@ -816,10 +765,10 @@ issue to teams, sample issue (plain):
 
 ```text
 issue to teams, sample issue (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Issue #3 closed: A sample issue
   part 1:
-    - by sample author
-    - labels\: sample labels
+    - by sample\-author
+    - labels\: bug
 ```
 
 ```text
@@ -829,29 +778,7 @@ issue to teams, sample issue (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"issue","type":"Action.OpenUrl","url":"https://example.org/issue"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample author\n- labels\\: sample labels","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
-```
-
-### no-body
-
-![issue (no-body) on teams](teams/issue-no-body.svg)
-
-```text
-issue to teams, sample issue (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    - by sample author
-    - labels\: sample labels
-```
-
-```text
-issue to teams, sample issue (no-body):
-  post:
-    POST «secret:HERALD_TEAMS_WEBHOOK»
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json; charset=utf-8
-    
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"issue","type":"Action.OpenUrl","url":"https://example.org/issue"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample author\n- labels\\: sample labels","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"issue","type":"Action.OpenUrl","url":"https://example.org/issue"}],"body":[{"size":"Large","text":"sample\\-project\\: Issue \\#​3 closed\\: A sample issue","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- by sample\\-author\n- labels\\: bug","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ## milestone
@@ -862,11 +789,9 @@ issue to teams, sample issue (no-body):
 
 ```text
 milestone to teams, sample milestone (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
-    **Added**
-    
-    - a sample change
+    The sample milestone\'s description\.
 ```
 
 ```text
@@ -876,7 +801,7 @@ milestone to teams, sample milestone (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Milestone v1\\.2\\.0 closed\\: 3 of 3 closed\\, due 2026\\-12\\-01","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"The sample milestone\\'s description\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ### pre-release
@@ -885,11 +810,9 @@ milestone to teams, sample milestone (plain):
 
 ```text
 milestone to teams, sample milestone (pre-release):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
-    **Added**
-    
-    - a sample change
+    The sample milestone\'s description\.
 ```
 
 ```text
@@ -899,7 +822,7 @@ milestone to teams, sample milestone (pre-release):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Milestone v1\\.2\\.0 closed\\: 3 of 3 closed\\, due 2026\\-12\\-01","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"The sample milestone\\'s description\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ### long
@@ -908,7 +831,7 @@ milestone to teams, sample milestone (pre-release):
 
 ```text
 milestone to teams, sample milestone (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
     - a sample change
     - a sample change
@@ -957,7 +880,7 @@ milestone to teams, sample milestone (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Milestone v1\\.2\\.0 closed\\: 3 of 3 closed\\, due 2026\\-12\\-01","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- …
   chunk 1:
     POST «secret:HERALD_TEAMS_WEBHOOK»
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -991,7 +914,7 @@ milestone to teams, sample milestone (long):
 
 ```text
 milestone to teams, sample milestone (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
 ```
 
@@ -1002,7 +925,7 @@ milestone to teams, sample milestone (no-body):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Milestone v1\\.2\\.0 closed\\: 3 of 3 closed\\, due 2026\\-12\\-01","type":"TextBlock","weight":"Bolder","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ## report
@@ -1056,9 +979,9 @@ report to teams, report daily (sample view):
 
 ```text
 nudge to teams, sample nudge (plain):
-  title: sample repository#1 has waited sample waited
+  title: sample-owner/sample-project#1 has waited sample waited
   part 1:
-    Sample project 1\.2\.0\: sample turn \(sample reason\)\, waiting on sample waiting\_on\.
+    Add a sample\: sample turn \(sample reason\)\, waiting on sample waiting\_on\.
 ```
 
 ```text
@@ -1068,7 +991,7 @@ nudge to teams, sample nudge (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample repository\\#​1 has waited sample waited","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Sample project 1\\.2\\.0\\: sample turn \\(sample reason\\)\\, waiting on sample waiting\\_on\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample\\-owner\\/sample\\-project\\#​1 has waited sample waited","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Add a sample\\: sample turn \\(sample reason\\)\\, waiting on sample waiting\\_on\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ### long
@@ -1077,9 +1000,9 @@ nudge to teams, sample nudge (plain):
 
 ```text
 nudge to teams, sample nudge (long):
-  title: sample repository#1 has waited sample waited
+  title: sample-owner/sample-project#1 has waited sample waited
   part 1:
-    Sample project 1\.2\.0\: sample turn \(sample reason\)\, waiting on sample waiting\_on\.
+    Add a sample\: sample turn \(sample reason\)\, waiting on sample waiting\_on\.
 ```
 
 ```text
@@ -1089,7 +1012,7 @@ nudge to teams, sample nudge (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample repository\\#​1 has waited sample waited","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Sample project 1\\.2\\.0\\: sample turn \\(sample reason\\)\\, waiting on sample waiting\\_on\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample\\-owner\\/sample\\-project\\#​1 has waited sample waited","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Add a sample\\: sample turn \\(sample reason\\)\\, waiting on sample waiting\\_on\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ## rerun
@@ -1100,7 +1023,7 @@ nudge to teams, sample nudge (long):
 
 ```text
 rerun to teams, sample rerun (plain):
-  title: sample repository#1: sample check looks flaky
+  title: sample-owner/sample-project#1: sample check looks flaky
   part 1:
     sample check failed then passed on one head 1 times\; it fails on sample head\. A re\-run of run sample run\_id would call sample call\.
 ```
@@ -1112,7 +1035,7 @@ rerun to teams, sample rerun (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"},{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample repository\\#​1\\: sample check looks flaky","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"sample check failed then passed on one head 1 times\\; it fails on sample head\\. A re\\-run of run sample run\\_id would call sample call\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","…
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"},{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample\\-owner\\/sample\\-project\\#​1\\: sample check looks flaky","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"sample check failed then passed on one head 1 times\\; it fails on sample head\\. A re\\-run of run sample run\\_id would call sample call\\.","type":"TextBlock","wrap":true}],"type":"…
 … cut here; `herald preview --destination teams --kind rerun --sample plain --format wire` prints it all
 ```
 
@@ -1122,7 +1045,7 @@ rerun to teams, sample rerun (plain):
 
 ```text
 rerun to teams, sample rerun (long):
-  title: sample repository#1: sample check looks flaky
+  title: sample-owner/sample-project#1: sample check looks flaky
   part 1:
     sample check failed then passed on one head 1 times\; it fails on sample head\. A re\-run of run sample run\_id would call sample call\.
 ```
@@ -1134,7 +1057,7 @@ rerun to teams, sample rerun (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"},{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample repository\\#​1\\: sample check looks flaky","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"sample check failed then passed on one head 1 times\\; it fails on sample head\\. A re\\-run of run sample run\\_id would call sample call\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","…
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"},{"title":"run","type":"Action.OpenUrl","url":"https://example.org/run"}],"body":[{"size":"Large","text":"sample\\-owner\\/sample\\-project\\#​1\\: sample check looks flaky","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"sample check failed then passed on one head 1 times\\; it fails on sample head\\. A re\\-run of run sample run\\_id would call sample call\\.","type":"TextBlock","wrap":true}],"type":"…
 … cut here; `herald preview --destination teams --kind rerun --sample long --format wire` prints it all
 ```
 
@@ -1146,9 +1069,9 @@ rerun to teams, sample rerun (long):
 
 ```text
 dequeued to teams, sample dequeued (plain):
-  title: sample repository#1 left the merge queue
+  title: sample-owner/sample-project#1 left the merge queue
   part 1:
-    Sample project 1\.2\.0 left the merge queue at sample left\: sample reason\.
+    Add a sample left the merge queue at sample left\: sample reason\.
 ```
 
 ```text
@@ -1158,7 +1081,7 @@ dequeued to teams, sample dequeued (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample repository\\#​1 left the merge queue","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Sample project 1\\.2\\.0 left the merge queue at sample left\\: sample reason\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample\\-owner\\/sample\\-project\\#​1 left the merge queue","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Add a sample left the merge queue at sample left\\: sample reason\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ### long
@@ -1167,9 +1090,9 @@ dequeued to teams, sample dequeued (plain):
 
 ```text
 dequeued to teams, sample dequeued (long):
-  title: sample repository#1 left the merge queue
+  title: sample-owner/sample-project#1 left the merge queue
   part 1:
-    Sample project 1\.2\.0 left the merge queue at sample left\: sample reason\.
+    Add a sample left the merge queue at sample left\: sample reason\.
 ```
 
 ```text
@@ -1179,7 +1102,7 @@ dequeued to teams, sample dequeued (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample repository\\#​1 left the merge queue","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Sample project 1\\.2\\.0 left the merge queue at sample left\\: sample reason\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"pull","type":"Action.OpenUrl","url":"https://example.org/pull"}],"body":[{"size":"Large","text":"sample\\-owner\\/sample\\-project\\#​1 left the merge queue","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Add a sample left the merge queue at sample left\\: sample reason\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ## readiness
@@ -1190,9 +1113,9 @@ dequeued to teams, sample dequeued (long):
 
 ```text
 readiness to teams, sample readiness (plain):
-  title: sample view is not ready
+  title: queue is not ready
   part 1:
-    1 still hold the release of sample view back\; sample milestone\_title is due in 1 days\, on sample due\.
+    1 still hold the release of queue back\; sample milestone\_title is due in 1 days\, on sample due\.
 ```
 
 ```text
@@ -1202,7 +1125,7 @@ readiness to teams, sample readiness (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample view is not ready","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"1 still hold the release of sample view back\\; sample milestone\\_title is due in 1 days\\, on sample due\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"queue is not ready","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"1 still hold the release of queue back\\; sample milestone\\_title is due in 1 days\\, on sample due\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
 ### long
@@ -1211,9 +1134,9 @@ readiness to teams, sample readiness (plain):
 
 ```text
 readiness to teams, sample readiness (long):
-  title: sample view is not ready
+  title: queue is not ready
   part 1:
-    1 still hold the release of sample view back\; sample milestone\_title is due in 1 days\, on sample due\.
+    1 still hold the release of queue back\; sample milestone\_title is due in 1 days\, on sample due\.
 ```
 
 ```text
@@ -1223,5 +1146,5 @@ readiness to teams, sample readiness (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample view is not ready","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"1 still hold the release of sample view back\\; sample milestone\\_title is due in 1 days\\, on sample due\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"queue is not ready","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"1 still hold the release of queue back\\; sample milestone\\_title is due in 1 days\\, on sample due\\.","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
