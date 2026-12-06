@@ -7,7 +7,7 @@ use crate::Signals;
 
 /// Whether `cursor` keeps what a poll of `signal` leaves: the validators of
 /// its listing, or for the releases those of their listing or the digests
-/// of those it watches.
+/// of those it watches; nothing for the deployments, which no poll reads.
 fn kept(cursor: &Cursor, signal: Signal) -> bool {
     match signal {
         Signal::Release => {
@@ -19,6 +19,7 @@ fn kept(cursor: &Cursor, signal: Signal) -> bool {
         Signal::PullRequest => cursor.listings.contains_key(crate::pulls::KEPT),
         Signal::Issue => cursor.listings.contains_key(crate::issues::KEPT),
         Signal::Milestone => crate::milestones::kept(cursor),
+        Signal::Deployment => false,
     }
 }
 

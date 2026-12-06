@@ -122,6 +122,12 @@ pub trait SourceConfig: fmt::Debug + Send + Sync + Itself {
         Vec::new()
     }
 
+    /// Whether its deployments are each announced as one post edited to
+    /// each state it reaches (ADR-0130).
+    fn deployments_edited(&self) -> bool {
+        false
+    }
+
     /// The projects its events are announced as, where its options name
     /// them.
     fn projects(&self) -> Vec<String> {

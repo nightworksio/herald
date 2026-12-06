@@ -227,7 +227,7 @@ fn preview_names_only_what_the_config_has_where_a_flag_names_nothing_of_it() {
         ),
         (
             "--kind",
-            "--kind names no kind; the kinds are release, package-version, feed-entry, message, run, alert, pull-request, issue, milestone, report, nudge, rerun, dequeued, readiness",
+            "--kind names no kind; the kinds are release, package-version, feed-entry, message, run, alert, pull-request, issue, milestone, deployment, report, nudge, rerun, dequeued, readiness",
         ),
         (
             "--sample",

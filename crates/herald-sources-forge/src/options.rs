@@ -20,6 +20,10 @@ pub use approving::{
     WARN_UNREAD,
 };
 pub use codeowners::{MOST_CODEOWNERS_PATH, MOST_CODEOWNERS_PATHS};
+pub(crate) use deployments::DeploymentChoice;
+pub use deployments::{
+    DEPLOYMENT_STATES, DeploymentAnnounce, DeploymentState, Deployments, FORGEJO_UNDEPLOYED,
+};
 pub use discovery::Discovery;
 pub use hooks::MemberHooks;
 pub(crate) use issues::IssueChoice;
@@ -400,6 +404,11 @@ pub struct SourceOptions {
     /// what they did, their titles, and whether their counts and a GitLab
     /// group's milestones are read; every milestone closed where absent.
     pub milestones: Option<Milestones>,
+    /// Which deployments are announced where the signals take
+    /// "deployment": their environments and states, whether they went to
+    /// production, and whether each state ends in a post of its own or
+    /// edits one; each state a deployment ends in, to any environment, where absent (ADR-0130).
+    pub deployments: Option<Deployments>,
     /// The credential an operator's `herald rerun --apply` re-runs a
     /// planned job with, apart from `token` and `app`: never read by a
     /// poll, a report or the server (ADR-0068). A stolen write credential
@@ -556,6 +565,7 @@ impl SourceOptions {
         self.pulls_check()?;
         self.issues_check(forge)?;
         self.milestones_check(forge)?;
+        self.deployments_check(forge)?;
         self.write_check(forge)?;
         self.approve_check(forge)?;
         self.update_check(forge)?;
@@ -594,6 +604,7 @@ mod alerts;
 mod app;
 mod approving;
 mod codeowners;
+mod deployments;
 mod discovery;
 mod hooks;
 mod issues;

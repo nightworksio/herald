@@ -110,6 +110,16 @@ const GITHUB_COUNTS: &str =
 /// What doctor says of a GitLab source announcing pull requests or issues
 /// through a webhook.
 const GITLAB_AUTHORS: &str = "GitLab's merge request and issue webhooks name only who acted, so an author is known from the opening alone, and pulls.authors and issues.authors take no other webhook event";
+/// What doctor says of a source announcing deployments: how they reach it.
+const DEPLOYMENTS_HOOKED: &str = "deployments come by webhook, the repository's, the owner's or a GitHub App's, or by herald announce --from github in a workflow run on deployment or deployment_status; a poll reads none";
+/// What doctor says of a GitHub source announcing deployments.
+const GITHUB_DEPLOYMENTS: &str = "GitHub sends no webhook and starts no workflow run for a deployment's inactive state, so none is announced; a GitHub App receives deployment events only with Deployments: read";
+/// What doctor says of a GitLab source announcing deployments.
+const GITLAB_DEPLOYMENTS: &str = "GitLab's Deployment Hook names no reference, so a deployment it delivers carries no ref or version, and its commit is the short SHA; approved and rejected come on GitLab Premium and Ultimate from 19.3";
+/// What doctor says of a source announcing each deployment as one post
+/// edited to each state.
+const DEPLOYMENTS_EDITED: &str = "deployments.announce = \"each\" edits one post to each state a deployment reaches, where the route's destination edits; elsewhere its first state's post stays as it was";
+
 /// What doctor says of a source reading checks by polling.
 const CHECKS_POLLED: &str = "a poll reads the check suites and statuses of one commit, the newest of the one branch runs.branches names or of the default branch; a webhook delivers every commit's";
 
@@ -241,6 +251,7 @@ impl SourceConfig for ForgeSource {
         let pulled = self.options.may_take(Signal::PullRequest);
         let issued = self.options.may_take(Signal::Issue);
         let milestoned = self.options.may_take(Signal::Milestone);
+        let deployed = self.options.may_take(Signal::Deployment);
         let chosen = self.options.milestone_choice();
         let counted = milestoned && chosen.counts;
         let overdue = milestoned && chosen.actions.contains(&MilestoneAction::Overdue);
@@ -274,6 +285,10 @@ impl SourceConfig for ForgeSource {
                 (pulled || issued) && hooked && self.forge == Forge::GitLab,
                 GITLAB_AUTHORS,
             ),
+            (deployed, DEPLOYMENTS_HOOKED),
+            (deployed && self.forge == Forge::GitHub, GITHUB_DEPLOYMENTS),
+            (deployed && self.forge == Forge::GitLab, GITLAB_DEPLOYMENTS),
+            (self.deployments_edited(), DEPLOYMENTS_EDITED),
             (checked && self.options.webhook.is_none(), CHECKS_POLLED),
             (pushed && self.options.webhook.is_none(), UNPUSHED),
             (pushed && self.forge == Forge::GitLab, GITLAB_UNPUSHED),
@@ -316,6 +331,11 @@ impl SourceConfig for ForgeSource {
             .into_iter()
             .filter(|signal| self.options.may_take(*signal))
             .collect()
+    }
+
+    fn deployments_edited(&self) -> bool {
+        self.options.may_take(Signal::Deployment)
+            && self.options.deployment_choice().announce == crate::DeploymentAnnounce::Each
     }
 
     fn tag_window(&self) -> Option<jiff::SignedDuration> {
@@ -379,6 +399,11 @@ impl SourceConfig for ForgeSource {
         }
         if self.forge.milestone_delivery(headers) {
             return self.milestoned(payload).map_err(|error| error.to_string());
+        }
+        if let Some(name) = self.forge.deployment_event(headers) {
+            return self
+                .deployed((name, payload))
+                .map_err(|error| error.to_string());
         }
         if let Some(name) = self.forge.issue_event(headers) {
             return self
@@ -709,6 +734,14 @@ const UNCHOSEN_MILESTONE: &str = "the milestone is not one the source's mileston
 /// Why a milestone delivery announces nothing where it names no project.
 const UNPROJECTED_MILESTONE: &str = "a GitLab group's own milestone webhook names no project; milestones.group reads the group's milestones by polling";
 
+/// Why a deployment delivery announces nothing where the source announces
+/// no deployments of its repository.
+const UNDEPLOYED: &str = "the source announces no deployments of the repository";
+/// Why a deployment delivery announces nothing where the source does not
+/// announce that deployment in the state it reached.
+const UNCHOSEN_DEPLOYMENT: &str =
+    "the deployment, in the state it reached, is not one the source's deployments announce";
+
 /// What a delivery of a signal names: what it is read as, the signal, the
 /// repository's full path, id and description, and the event it makes
 /// where the source's choice announces it.
@@ -823,6 +856,27 @@ impl ForgeSource {
             event: found.event,
         };
         self.signalled(signalled, (UNMILESTONED, UNCHOSEN_MILESTONE))
+    }
+
+    /// What the deployment delivery `payload`, of the event named `name`,
+    /// asks the source to announce.
+    fn deployed(&self, (name, payload): (&str, &[u8])) -> Result<Hooked, SourceError> {
+        let what = crate::deployments::hooked_what(self.forge);
+        let found = crate::deployments::delivered(
+            self.forge,
+            (name, payload),
+            &self.options.deployment_choice(),
+        )?;
+        let (id, delivered) = crate::delivered::delivered(self.forge, what, payload)?;
+        let signalled = Signalled {
+            what,
+            signal: Signal::Deployment,
+            path: found.path,
+            id,
+            delivered,
+            event: found.event,
+        };
+        self.signalled(signalled, (UNDEPLOYED, UNCHOSEN_DEPLOYMENT))
     }
 
     /// What the delivery `signalled` asks the source to announce: its event

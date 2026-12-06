@@ -89,6 +89,54 @@ fn a_release_s_post_is_edited_to_its_edited_notes_only_where_the_route_takes_edi
 }
 
 #[test]
+fn a_deployment_s_post_is_edited_to_each_state_it_reaches_where_the_destination_edits() {
+    let queued = Revision::of(Some(Signal::Deployment), ["web to production: queued"]);
+    let entry = posted(queued.clone());
+    let succeeded = Revision::of(Some(Signal::Deployment), ["web to production: success"]);
+    assert_eq!(
+        revise(&entry, &succeeded, &Delivery::default(), true),
+        Revise::Edit
+    );
+    assert_eq!(
+        revise(&entry, &succeeded, &Delivery::default(), false),
+        Revise::Keep
+    );
+    assert_eq!(
+        revise(&entry, &queued, &Delivery::default(), true),
+        Revise::Keep
+    );
+    assert_eq!(
+        revise(&posted(release()), &succeeded, &Delivery::default(), true),
+        Revise::Keep
+    );
+}
+
+#[test]
+fn a_deployment_s_post_is_never_edited_back_to_a_state_reached_before_the_one_it_shows() {
+    let at = |seconds: i64, state: &str| Revision {
+        reached: Some(Timestamp::from_second(seconds).unwrap()),
+        ..Revision::of(Some(Signal::Deployment), [state])
+    };
+    let entry = posted(at(20, "success"));
+    let delivery = Delivery::default();
+    assert_eq!(
+        revise(&entry, &at(10, "in_progress"), &delivery, true),
+        Revise::Keep
+    );
+    assert_eq!(
+        revise(&entry, &at(20, "inactive"), &delivery, true),
+        Revise::Edit
+    );
+    assert_eq!(
+        revise(&entry, &at(30, "inactive"), &delivery, true),
+        Revise::Edit
+    );
+    let untimed = Revision::of(Some(Signal::Deployment), ["in_progress"]);
+    assert_eq!(revise(&entry, &untimed, &delivery, true), Revise::Edit);
+    assert!(untimed.since(&at(20, "success")));
+}
+
+#[test]
 fn a_post_never_landed_or_never_revised_is_kept_as_it_is() {
     let edit = late(LateRelease::Edit);
     let unposted = Entry::new(key()).revising(tag());

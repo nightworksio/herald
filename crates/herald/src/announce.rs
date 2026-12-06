@@ -13,7 +13,8 @@ use herald_flows::{
 };
 use herald_ports::{Base, Keyring, Outbound, Store};
 use herald_sources_forge::{
-    Forge, ForgeSource, Signals, SourceOptions, ci_milestone, ci_run, of_a_milestone, of_a_run,
+    Forge, ForgeSource, Signals, SourceOptions, ci_deployment, ci_milestone, ci_run,
+    of_a_deployment, of_a_milestone, of_a_run,
 };
 
 use super::output::Logged;
@@ -131,6 +132,9 @@ async fn released(
     if tag.is_none() && forge == Forge::GitHub && of_a_run(forge, name) {
         return ran(options, (forge, &signals), (name, vars), out);
     }
+    if tag.is_none() && forge == Forge::GitHub && of_a_deployment(forge, name) {
+        return deployed(options, (forge, &signals), (name, vars), out);
+    }
     if tag.is_none() && forge == Forge::GitHub && of_a_milestone(forge, name) {
         return milestoned(options, (forge, &signals), vars, out);
     }
@@ -205,6 +209,30 @@ fn milestoned(
     let event = ci_milestone((forge, options), &payload).map_err(|error| error.to_string())?;
     if event.is_none() {
         out.info("The milestone is not one the source's milestones announce; nothing to announce.");
+    }
+    Ok(event)
+}
+
+/// The deployment a GitHub Actions run's own `deployment` or
+/// `deployment_status` event `name` names: its event where `signals` take
+/// deployments and the source's `deployments` choose it.
+fn deployed(
+    options: &SourceOptions,
+    (forge, signals): (Forge, &Signals),
+    (name, vars): (&str, &BTreeMap<String, String>),
+    out: &mut Logged<'_>,
+) -> Result<Option<Event>, String> {
+    if !signals.takes(Signal::Deployment) {
+        out.info(format!(
+            "The run's event is {name}, and the source announces no deployments of the repository; nothing to announce."
+        ));
+        return Ok(None);
+    }
+    let payload = event_file(vars)?;
+    let event =
+        ci_deployment((forge, options), (name, &payload)).map_err(|error| error.to_string())?;
+    if event.is_none() {
+        out.info("The deployment, in the state it reached, is not one the source's deployments announce; nothing to announce.");
     }
     Ok(event)
 }

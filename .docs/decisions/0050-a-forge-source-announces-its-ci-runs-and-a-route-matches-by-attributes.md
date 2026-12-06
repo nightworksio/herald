@@ -1,6 +1,6 @@
 # ADR-0050: A forge source announces its CI runs, and a route matches by attributes
 
-**Status:** Accepted; decision 3's `workflows` leaving out what its `not` names amended in place on 2026-12-05
+**Status:** Accepted; the one vocabulary extended to deployments' states by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); decision 3's `workflows` leaving out what its `not` names amended in place on 2026-12-05
 **Date:** 2026-11-17
 
 ## Context

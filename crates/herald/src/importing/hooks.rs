@@ -152,7 +152,7 @@ const MEMBERS: &str = "herald announces no members";
 /// Why a push's or a creation's tag maps alone.
 const TAG_PART: &str = "a tag is announced; a branch's push or creation has no equivalent";
 /// What every event takes.
-const EVERY: &str = "releases, tags, packages, runs, alerts, pull requests, issues and milestones are announced; pushes, comments, reviews, deployments and the rest have no equivalent";
+const EVERY: &str = "releases, tags, packages, runs, alerts, pull requests, issues, milestones and deployments are announced; pushes, comments, reviews and the rest have no equivalent";
 
 /// What GitHub's webhook event `name` maps to; none where herald does not
 /// know it.
@@ -172,7 +172,7 @@ fn github_event(name: &str) -> Option<Maps> {
         "registry_package" | "package" => Maps::To(Signal::Package),
         "*" => Maps::Every,
         "delete" => Maps::No("herald announces no deleted branch or tag"),
-        "deployment" | "deployment_status" => Maps::No("herald announces no deployments"),
+        "deployment" | "deployment_status" => Maps::To(Signal::Deployment),
         "pull_request_review" | "pull_request_review_comment" | "pull_request_review_thread" => {
             Maps::No(REVIEWS)
         }
@@ -252,10 +252,7 @@ const GITLAB_FLAGS: [(&str, Maps); 19] = [
         "wiki_page_events",
         Maps::No("herald announces no wiki pages"),
     ),
-    (
-        "deployment_events",
-        Maps::No("herald announces no deployments"),
-    ),
+    ("deployment_events", Maps::To(Signal::Deployment)),
     (
         "feature_flag_events",
         Maps::No("herald announces no feature flags"),

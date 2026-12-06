@@ -147,6 +147,11 @@ fn what_a_poll_keeps_of_each_signal_tells_a_cursor_naming_none_that_it_polled_it
         assert!(kept(&cursor, signal), "{signal:?}");
         assert!(!kept(&Cursor::default(), signal), "{signal:?}");
     }
+    let deployed = Cursor {
+        signals: BTreeMap::from([(Signal::Deployment, Validators::default())]),
+        ..Cursor::default()
+    };
+    assert!(!kept(&deployed, Signal::Deployment));
 }
 
 #[test]

@@ -186,7 +186,7 @@ fn interactions_written_wrongly_are_refused_by_key() {
             &bot("template = \"missing\""),
             "channel = \"1566200000000000100\"",
         ),
-        "destinations.discord.interactions.template: no template is named \"missing\"; the templates are \"herald:alert\", \"herald:dequeued\", \"herald:feed-entry\", \"herald:issue\", \"herald:message\", \"herald:milestone\", \"herald:nudge\", \"herald:package-version\", \"herald:pull-request\", \"herald:queue\", \"herald:readiness\", \"herald:recalled\", \"herald:release\", \"herald:report\", \"herald:rerun\", \"herald:run\", \"t\"",
+        "destinations.discord.interactions.template: no template is named \"missing\"; the templates are \"herald:alert\", \"herald:deployment\", \"herald:dequeued\", \"herald:feed-entry\", \"herald:issue\", \"herald:message\", \"herald:milestone\", \"herald:nudge\", \"herald:package-version\", \"herald:pull-request\", \"herald:queue\", \"herald:readiness\", \"herald:recalled\", \"herald:release\", \"herald:report\", \"herald:rerun\", \"herald:run\", \"t\"",
     );
     refused(
         &config("markers", &bot(""), "channel = \"1566200000000000100\""),

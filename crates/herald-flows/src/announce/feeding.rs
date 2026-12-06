@@ -45,10 +45,8 @@ impl<S: Store, C: herald_ports::Clock, G: Signer, H> Run<'_, S, C, G, H> {
             Ok(envelope) => envelope,
             Err(why) => return stopped(Stop::Refused(why.to_string())),
         };
-        let revision = Revision::of(
-            event.signal(),
-            [canonical(&envelope).unwrap_or_default().as_str()],
-        );
+        let revision =
+            Revision::rendered(event, [canonical(&envelope).unwrap_or_default().as_str()]);
         if let Some(unrevised) = self.unrevised(entry.as_ref(), event, &revision) {
             return unrevised;
         }

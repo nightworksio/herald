@@ -5,10 +5,7 @@ use herald_ports::Method;
 use herald_wire::github_app::{MERGE_PERMISSIONS, RERUN_PERMISSIONS, UPDATE_PERMISSIONS};
 
 use super::{
-    ADVISORIES, ALERTS, APP, APPROVE_SIGN_IN, BASE, CAPACITY, CODEOWNERS, FILES, FLAKY, FORGE_RUNS,
-    GHCR_PULLED_PACKAGES, HEADER, HERALD_RUNS, ISSUE_ROWS, ISSUES, LISTED_PACKAGES, MERGE_QUEUE,
-    MILESTONES, OWNER, OWNER_VIEW, PULLED_PACKAGES, PULLS, RELEASES, RETRIES, RUN, RUNS, SIGN_IN,
-    TAGS, TEAMS, VIEW, WRITE_APP, call,
+    ADVISORIES, ALERTS, APP, APPROVE_SIGN_IN, BASE, CAPACITY, CODEOWNERS, DEPLOYMENTS, FILES, FLAKY, FORGE_RUNS, GHCR_PULLED_PACKAGES, HEADER, HERALD_RUNS, ISSUES, ISSUE_ROWS, LISTED_PACKAGES, MERGE_QUEUE, MILESTONES, OWNER, OWNER_VIEW, PULLED_PACKAGES, PULLS, RELEASES, RETRIES, RUN, RUNS, SIGN_IN, TAGS, TEAMS, VIEW, WRITE_APP, call,
 };
 
 const RELEASE_DOCS: &str =
@@ -286,6 +283,17 @@ pub(crate) const PERMITS: &[Permit] = &[
             call(Method::Get, "/repos/{}/{}/milestones"),
             call(Method::Get, "/repos/{}/{}/milestones/{}"),
         ],
+    },
+    Permit {
+        feature: "receive its deployment and deployment_status events through a GitHub App",
+        platform_permission: &["Deployments: read"],
+        why: "GitHub's deployment and deployment_status events reach a GitHub App only with at least read access to Deployments; a repository's own webhook needs no permission of herald",
+        documented: &[
+            "https://docs.github.com/en/webhooks/webhook-events-and-payloads#deployment",
+            "https://docs.github.com/en/webhooks/webhook-events-and-payloads#deployment_status",
+        ],
+        when: DEPLOYMENTS,
+        calls: &[],
     },
     Permit {
         feature: "list the owner's repositories",

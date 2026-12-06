@@ -342,6 +342,7 @@ fn kind_of(signal: Signal) -> &'static str {
         Signal::PullRequest => "pull-request",
         Signal::Issue => "issue",
         Signal::Milestone => "milestone",
+        Signal::Deployment => "deployment",
     }
 }
 

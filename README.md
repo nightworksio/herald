@@ -702,11 +702,10 @@ took packages remembers the versions it first finds without announcing
 them. GitLab's image tags carry no time in their listing, so a new source
 remembers the tags it first finds without announcing any. GitHub's `registry_package` and `package` webhooks and Forgejo's `package` webhook poll the source at once.
 
-### CI runs, alerts, pull requests, issues and milestones
+### CI runs, alerts, pull requests, issues, milestones and deployments
 
-A forge source's `signals` also take `run`, `alert`, `pull-request`,
-`issue` and `milestone`, each announced by webhook and poll with one vocabulary on every
-forge, narrowed per source and matched by a route's `match.attributes`:
+A forge source's `signals` also take `run`, `alert`, `pull-request`, `issue`, `milestone` and `deployment`,
+each announced with one vocabulary on every forge, narrowed per source and matched by a route's `match.attributes`:
 
 - `run`: CI runs, from GitHub Actions, GitLab pipelines, Forgejo Actions,
   and GitHub's check suites and statuses. [`.docs/runs.md`](.docs/runs.md)
@@ -718,6 +717,7 @@ forge, narrowed per source and matched by a route's `match.attributes`:
   review and merged, with a `bot` attribute. [`.docs/pulls.md`](.docs/pulls.md)
 - `issue`: issues opened, closed and reopened. [`.docs/issues.md`](.docs/issues.md)
 - `milestone`: milestones closed, opened, reopened, deleted and overdue, overdue found only by a poll. [`.docs/milestones.md`](.docs/milestones.md)
+- `deployment`: GitHub's and GitLab's deployments, in the state each reached; a `version` groups a release train into one post. [`.docs/deployments.md`](.docs/deployments.md)
 
 ### The queue
 
