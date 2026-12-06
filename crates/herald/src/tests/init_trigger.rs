@@ -102,10 +102,34 @@ fn a_token_it_cannot_classify_is_a_doubt_said_and_release_unasked() {
 }
 
 #[test]
+fn dispatch_without_a_step_making_the_release_names_where_its_step_goes() {
+    let directory = tempfile::tempdir().unwrap();
+    git(directory.path(), "git@github.com:owner/app.git");
+    let commit = commit();
+    let (done, out) = init(
+        directory.path(),
+        &slack(&commit, &["--trigger", "dispatch", "--print", "--yes"]),
+        "",
+        None,
+    );
+    assert_eq!(done, Ok(crate::DONE));
+    assert!(
+        out.contains("Add this step to the end of the job that makes the release in the workflow that makes the release, and give that job actions: write in its permissions"),
+        "{out}"
+    );
+}
+
+#[test]
 fn a_workflow_directory_init_cannot_read_through_is_a_doubt() {
     let directory = tempfile::tempdir().unwrap();
     git(directory.path(), "git@github.com:owner/app.git");
-    std::fs::create_dir_all(directory.path().join(".github/workflows/release.yml")).unwrap();
+    std::fs::create_dir_all(
+        directory
+            .path()
+            .join(".github/workflows")
+            .join("release.yml"),
+    )
+    .unwrap();
     let commit = commit();
     let (done, out) = init(
         directory.path(),

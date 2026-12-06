@@ -187,6 +187,32 @@ fn each_known_step_is_read_with_its_token_and_its_line() {
         (
             one_job(
                 "release",
+                "      - run: gh api --method GET repos/o/r/releases -f per_page=1\n",
+            ),
+            None,
+        ),
+        (
+            one_job(
+                "release",
+                "      - env:\n          TOKEN: ${{ github.token }}\n        run: |\n          curl -H \"Authorization: token $TOKEN\" --data=@body.json https://api.github.com/repos/o/r/releases\n",
+            ),
+            Some(making("release", 12, "curl", Token::Own)),
+        ),
+        (
+            one_job(
+                "release",
+                "      - run: curl --request=POST https://api.github.com/repos/o/r/releases\n",
+            ),
+            Some(making(
+                "release",
+                9,
+                "curl",
+                other("no token init can read"),
+            )),
+        ),
+        (
+            one_job(
+                "release",
                 "      - uses: actions/checkout@v6\n      - run: cargo test\n",
             ),
             None,
@@ -209,6 +235,10 @@ fn a_secret_s_name_alike_the_run_s_own_token_is_another_and_a_value_is_never_sai
     );
     assert_eq!(
         classified("ghp_written_into_the_file"),
+        Token::Other("a value written in the workflow".to_owned())
+    );
+    assert_eq!(
+        classified("ghp_${{ secrets.SUFFIX }}"),
         Token::Other("a value written in the workflow".to_owned())
     );
 }
