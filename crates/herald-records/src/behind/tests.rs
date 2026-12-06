@@ -192,7 +192,7 @@ fn the_endpoint_runs_nothing_for_a_statement_not_herald_s_or_a_body_that_is_no_t
         assert!(matches!(refused, Unserved::Unread(_)), "{refused:?}");
         assert_eq!(refused.status(), status::BAD_REQUEST);
     }
-    assert!(sql.sent().is_empty());
+    assert_eq!(sql.sent().len(), 0);
 }
 
 #[test]

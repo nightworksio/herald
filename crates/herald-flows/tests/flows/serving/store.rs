@@ -131,7 +131,7 @@ fn the_store_is_refused_without_a_store_token_even_to_a_status_token_and_runs_no
         ..get("/herald/store")
     });
     assert_eq!(fetched.reply.status, 405);
-    assert!(world.kept.as_ref().unwrap().sent().is_empty());
+    assert_eq!(world.kept.as_ref().unwrap().sent().len(), 0);
 }
 
 #[test]
@@ -152,7 +152,7 @@ fn a_statement_not_herald_s_or_a_body_that_is_no_transaction_runs_nothing() {
         ),
         "{unread:?}"
     );
-    assert!(world.kept.as_ref().unwrap().sent().is_empty());
+    assert_eq!(world.kept.as_ref().unwrap().sent().len(), 0);
 }
 
 #[test]
