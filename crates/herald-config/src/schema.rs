@@ -634,6 +634,7 @@ pub fn schema(kinds: &Kinds) -> String {
             }),
         );
     }
+    let root = Schema::try_from(root).unwrap_or_default();
     format!(
         "{}\n",
         serde_json::to_string_pretty(&root).unwrap_or_default()
