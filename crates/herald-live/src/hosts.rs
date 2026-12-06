@@ -22,8 +22,10 @@ use crate::wait::{SETTLE, eventually};
 pub(crate) const DEPLOY: &str = "HERALD_LIVE_DEPLOY";
 /// The directories of the deploy tree no host is deployed with.
 const LEFT_OUT: [&str; 2] = ["tests", "node_modules"];
-/// What herald answers where it is up.
-const UP: &str = "herald is up";
+/// Where herald answers whether it is up.
+pub(crate) const HEALTH: &str = "/healthz";
+/// What herald answers there where it is up.
+pub(crate) const UP: &str = "herald is up";
 /// The project the app's events are of.
 const PROJECT: &str = "herald-live";
 /// The app the checks announce as.
@@ -336,8 +338,8 @@ private = true
 /// That herald deployed at `base` says it is up.
 pub(crate) fn answers(base: &str) -> Result<(), Failure> {
     let api = Api::new(base)?;
-    eventually(SETTLE, &format!("{UP} at {base}/healthz"), || {
-        let answer = api.get("/healthz", &[])?;
+    eventually(SETTLE, &format!("{UP} at {base}{HEALTH}"), || {
+        let answer = api.get(HEALTH, &[])?;
         Ok((answer.status == 200 && answer.text().contains(UP)).then_some(()))
     })
 }
