@@ -1055,6 +1055,147 @@ milestone to slack, sample milestone (no-body):
     {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"<https://example.org/milestone>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n<https://example.org/milestone>","unfurl_links":false,"unfurl_media":false}
 ```
 
+## deployment
+
+### plain
+
+![deployment (plain) on slack](slack/deployment-plain.svg)
+
+```text
+deployment to slack, sample deployment (plain):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    *Added*
+    
+    • a sample change
+    • commit sample commit
+    • by sample creator
+```
+
+```text
+deployment to slack, sample deployment (plain):
+  post:
+    POST «secret:HERALD_SLACK_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"*Added*\n\n• a sample change\n• commit sample commit\n• by sample creator","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/environment>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n*Added*\n\n• a sample change\n• commit sample commit\n• by sample creator\n\n<https://example.org/environment>","unfurl_links":false,"unfurl_media":false}
+```
+
+### long
+
+![deployment (long) on slack](slack/deployment-long.svg)
+
+```text
+deployment to slack, sample deployment (long):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+    • a sample change
+… cut here; `herald preview --destination slack --kind deployment --sample long` prints it all
+```
+
+```text
+deployment to slack, sample deployment (long):
+  post:
+    POST «secret:HERALD_SLACK_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
+  chunk 1:
+    POST «secret:HERALD_SLACK_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
+  chunk 2:
+    POST «secret:HERALD_SLACK_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
+  chunk 3:
+    POST «secret:HERALD_SLACK_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
+  chunk 4:
+    POST «secret:HERALD_SLACK_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
+  chunk 5:
+    POST «secret:HERALD_SLACK_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"blocks":[{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
+  chunk 6:
+    POST «secret:HERALD_SLACK_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+… cut here; `herald preview --destination slack --kind deployment --sample long --format wire` prints it all
+```
+
+### no-body
+
+![deployment (no-body) on slack](slack/deployment-no-body.svg)
+
+```text
+deployment to slack, sample deployment (no-body):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    • commit sample commit
+    • by sample creator
+```
+
+```text
+deployment to slack, sample deployment (no-body):
+  post:
+    POST «secret:HERALD_SLACK_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• commit sample commit\n• by sample creator","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/environment>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n• commit sample commit\n• by sample creator\n\n<https://example.org/environment>","unfurl_links":false,"unfurl_media":false}
+```
+
 ## report
 
 ### daily

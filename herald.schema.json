@@ -132,7 +132,7 @@
       }
     },
     "run": {
-      "description": "How many routes and sources a run goes through at once, and how many\npolls of a source in a row may fail before one fails the run.",
+      "description": "How many routes and sources a run goes through at once, how many\npolls of a source in a row may fail before one fails the run, and\nhow long a poll takes work.",
       "$ref": "#/$defs/Run"
     },
     "schedule": {
@@ -430,8 +430,8 @@
           "$ref": "#/$defs/Thread"
         },
         "versions": {
-          "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-          "type": "string"
+          "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+          "$ref": "#/$defs/Versions"
         },
         "visibility": {
           "description": "Who sees each Note on the timelines.",
@@ -1098,8 +1098,8 @@
               "$ref": "#/$defs/Thread"
             },
             "versions": {
-              "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-              "type": "string"
+              "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+              "$ref": "#/$defs/Versions"
             },
             "view": {
               "description": "The view it shows: \"queue\", every source's open pull requests, where\nabsent.",
@@ -1299,8 +1299,8 @@
               "minimum": 1
             },
             "versions": {
-              "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-              "type": "string"
+              "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+              "$ref": "#/$defs/Versions"
             },
             "view": {
               "description": "The view it shows: \"queue\", every source's open pull requests, where\nabsent.",
@@ -1479,8 +1479,8 @@
               "$ref": "#/$defs/Thread"
             },
             "versions": {
-              "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-              "type": "string"
+              "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+              "$ref": "#/$defs/Versions"
             },
             "view": {
               "description": "The view it shows: \"queue\", every source's open pull requests, where\nabsent.",
@@ -1656,8 +1656,8 @@
               "$ref": "#/$defs/Thread"
             },
             "versions": {
-              "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-              "type": "string"
+              "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+              "$ref": "#/$defs/Versions"
             },
             "view": {
               "description": "The view it shows: \"queue\", every source's open pull requests, where\nabsent.",
@@ -1836,8 +1836,8 @@
               "type": "boolean"
             },
             "versions": {
-              "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-              "type": "string"
+              "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+              "$ref": "#/$defs/Versions"
             },
             "view": {
               "description": "The view it shows: \"queue\", every source's open pull requests, where\nabsent.",
@@ -2020,8 +2020,8 @@
               "$ref": "#/$defs/Addresses"
             },
             "versions": {
-              "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-              "type": "string"
+              "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+              "$ref": "#/$defs/Versions"
             },
             "view": {
               "description": "The view it shows: \"queue\", every source's open pull requests, where\nabsent.",
@@ -2203,8 +2203,8 @@
               "$ref": "#/$defs/Thread"
             },
             "versions": {
-              "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-              "type": "string"
+              "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+              "$ref": "#/$defs/Versions"
             },
             "view": {
               "description": "The view it shows: \"queue\", every source's open pull requests, where\nabsent.",
@@ -2377,8 +2377,8 @@
               "$ref": "#/$defs/Thread"
             },
             "versions": {
-              "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-              "type": "string"
+              "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+              "$ref": "#/$defs/Versions"
             },
             "view": {
               "description": "The view it shows: \"queue\", every source's open pull requests, where\nabsent.",
@@ -2545,8 +2545,8 @@
               "$ref": "#/$defs/Thread"
             },
             "versions": {
-              "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-              "type": "string"
+              "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+              "$ref": "#/$defs/Versions"
             },
             "view": {
               "description": "The view it shows: \"queue\", every source's open pull requests, where\nabsent.",
@@ -2615,6 +2615,51 @@
           "const": "members"
         }
       ]
+    },
+    "ChosenVersions": {
+      "description": "The versions a route takes, chosen by a glob or a regular expression,\nless what `not` names.",
+      "type": "object",
+      "properties": {
+        "glob": {
+          "description": "A glob the whole version matches, in which `*` stands for any run of\ncharacters and `?` for any one; exclusive with `regex`.",
+          "type": "string"
+        },
+        "not": {
+          "description": "The versions left out, whatever `glob` or `regex` takes, written as\n`versions` is and holding no `not` of its own, such as `not = {\nregex = '.*-(alpine|builder)' }`.",
+          "$ref": "#/$defs/Versions"
+        },
+        "regex": {
+          "description": "A regular expression the whole version matches, such as\n`'\\d+\\.\\d+\\.\\d+'`, which leaves out `2.8.4-alpine` and `latest`;\nexclusive with `glob`. Every version where both are absent.",
+          "type": "string",
+          "examples": [
+            "\\d+\\.\\d+\\.\\d+"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ChosenWorkflows": {
+      "description": "The workflows taken by glob, less those `not` names.",
+      "type": "object",
+      "properties": {
+        "glob": {
+          "description": "The globs of the workflows taken; every one where absent.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "not": {
+          "description": "The globs of the workflows left out, whatever `glob` takes, such as\n`[\"codeql\", \"stale\"]`.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "Cli": {
       "description": "`[cli]`: what herald's commands print.",
@@ -2938,6 +2983,116 @@
           "$ref": "#/$defs/LabelledLink"
         }
       ]
+    },
+    "DeploymentAnnounce": {
+      "description": "How a deployment is announced.",
+      "oneOf": [
+        {
+          "description": "Once for each state it ends in, each a post of its own.",
+          "type": "string",
+          "const": "final"
+        },
+        {
+          "description": "As one post, edited to each state it reaches, where the destination\nedits.",
+          "type": "string",
+          "const": "each"
+        }
+      ]
+    },
+    "DeploymentState": {
+      "description": "The state a deployment reached, in GitHub's words where GitHub has one,\nwhich every forge's deployment is read as.",
+      "oneOf": [
+        {
+          "description": "It waits to start: GitLab's `created`.",
+          "type": "string",
+          "const": "queued"
+        },
+        {
+          "description": "It is pending: GitHub's `pending`, and a deployment made with no\nstatus yet.",
+          "type": "string",
+          "const": "pending"
+        },
+        {
+          "description": "It waits for an approval or a manual action: GitLab's `blocked`.",
+          "type": "string",
+          "const": "waiting"
+        },
+        {
+          "description": "It runs: GitLab's `running`.",
+          "type": "string",
+          "const": "in_progress"
+        },
+        {
+          "description": "It deployed.",
+          "type": "string",
+          "const": "success"
+        },
+        {
+          "description": "It failed: GitLab's `failed`.",
+          "type": "string",
+          "const": "failure"
+        },
+        {
+          "description": "It could not run.",
+          "type": "string",
+          "const": "error"
+        },
+        {
+          "description": "A newer deployment to its environment took its place.",
+          "type": "string",
+          "const": "inactive"
+        },
+        {
+          "description": "It was cancelled: GitLab's `canceled`.",
+          "type": "string",
+          "const": "cancelled"
+        },
+        {
+          "description": "It was skipped, on GitLab.",
+          "type": "string",
+          "const": "skipped"
+        },
+        {
+          "description": "Someone approved it, on GitLab Premium and Ultimate.",
+          "type": "string",
+          "const": "approved"
+        },
+        {
+          "description": "Someone rejected it, on GitLab Premium and Ultimate.",
+          "type": "string",
+          "const": "rejected"
+        }
+      ]
+    },
+    "Deployments": {
+      "description": "Which deployments a source announces, where its signals take\n\"deployment\".",
+      "type": "object",
+      "properties": {
+        "announce": {
+          "description": "How a deployment is announced: once for each state it ends in\n(\"final\"), or as one post edited to each state it reaches, as an\nedited Release's is (\"each\"), where the destination edits; \"final\"\nwhere absent.",
+          "$ref": "#/$defs/DeploymentAnnounce"
+        },
+        "environments": {
+          "description": "The environments, as globs as `include` writes them, one of which a\ndeployment announced went to; every environment where empty.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "production": {
+          "description": "Whether only deployments to a production environment are announced\n(true), or only the others (false); both where absent. GitHub's\n`production_environment` says which, and where it is absent the\nenvironment named `production` is, as GitHub's own default; a\nGitLab environment is where its tier is `production`.",
+          "type": "boolean"
+        },
+        "states": {
+          "description": "The states a deployment is announced in: `queued`, `pending`,\n`waiting`, `in_progress`, `success`, `failure`, `error`,\n`inactive`, and GitLab's `cancelled`, `skipped`, `approved` and\n`rejected`; where absent, the states a deployment ends in\n(`success`, `failure`, `error`, `cancelled`, `skipped`) under\n`announce = \"final\"`, and every state under `announce = \"each\"`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeploymentState"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "Dequeued": {
       "description": "Why a pull request left its forge's queue or herald's own.",
@@ -3906,8 +4061,8 @@
           "$ref": "#/$defs/Thread"
         },
         "versions": {
-          "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-          "type": "string"
+          "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+          "$ref": "#/$defs/Versions"
         },
         "viewers": {
           "description": "The ids of the roles, and of any member a permission overwrite of\ntheir own lets in, expected to view the channel: an advisories\nsection is sent there only where every role but `@everyone` that may\nview it is listed here, an Administrator role and the bot's own role\nincluded, and no member it does not list is let in by an overwrite;\nthe server's owner sees every channel and is not checked (ADR-0067).",
@@ -4193,8 +4348,8 @@
           "$ref": "#/$defs/Addresses"
         },
         "versions": {
-          "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-          "type": "string"
+          "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+          "$ref": "#/$defs/Versions"
         },
         "vouch_unchecked": {
           "description": "Whether the operator vouches that its place is private where herald\ncannot check who may read it, as for a Discord or Slack route reached\nby a webhook: with `private = true` it is then shown a view's\nadvisories on the operator's word, which doctor lists. Refused on a\nroute herald checks before each run's first advisory send, and on\none that posts where anyone may read. False where absent.",
@@ -4894,8 +5049,8 @@
           "$ref": "#/$defs/Thread"
         },
         "versions": {
-          "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-          "type": "string"
+          "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+          "$ref": "#/$defs/Versions"
         },
         "vouch_unchecked": {
           "description": "Whether the operator vouches that its place is private where herald\ncannot check who may read it, as for a Discord or Slack route reached\nby a webhook: with `private = true` it is then shown a view's\nadvisories on the operator's word, which doctor lists. Refused on a\nroute herald checks before each run's first advisory send, and on\none that posts where anyone may read. False where absent.",
@@ -5059,8 +5214,8 @@
           "$ref": "#/$defs/Thread"
         },
         "versions": {
-          "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-          "type": "string"
+          "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+          "$ref": "#/$defs/Versions"
         },
         "vouch_unchecked": {
           "description": "Whether the operator vouches that its place is private where herald\ncannot check who may read it, as for a Discord or Slack route reached\nby a webhook: with `private = true` it is then shown a view's\nadvisories on the operator's word, which doctor lists. Refused on a\nroute herald checks before each run's first advisory send, and on\none that posts where anyone may read. False where absent.",
@@ -5628,8 +5783,8 @@
           "minimum": 1
         },
         "versions": {
-          "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-          "type": "string"
+          "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+          "$ref": "#/$defs/Versions"
         },
         "visibility": {
           "description": "Who sees each status.",
@@ -5981,8 +6136,8 @@
           "$ref": "#/$defs/Thread"
         },
         "versions": {
-          "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-          "type": "string"
+          "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+          "$ref": "#/$defs/Versions"
         },
         "vouch_unchecked": {
           "description": "Whether the operator vouches that its place is private where herald\ncannot check who may read it, as for a Discord or Slack route reached\nby a webhook: with `private = true` it is then shown a view's\nadvisories on the operator's word, which doctor lists. Refused on a\nroute herald checks before each run's first advisory send, and on\none that posts where anyone may read. False where absent.",
@@ -6337,7 +6492,7 @@
       "additionalProperties": false
     },
     "Missing": {
-      "description": "What a poll makes of the repository, project or package its source\nnames answered as not found.",
+      "description": "What a poll makes of the repository or project its source\nnames answered as not found.",
       "oneOf": [
         {
           "description": "A failed poll, counted towards `[run] failing_polls`.",
@@ -6626,6 +6781,21 @@
           "description": "The package's own, whatever its repository's.",
           "type": "string",
           "const": "package"
+        }
+      ]
+    },
+    "PackagesThrough": {
+      "description": "Where a source reads its packages' versions.",
+      "oneOf": [
+        {
+          "description": "The forge's packages API, which lists the owner's packages and\nnames the repository each is linked to.",
+          "type": "string",
+          "const": "api"
+        },
+        {
+          "description": "The container registry: each image `packages` names, the\nrepository's owner's, read on ghcr.io with the source's token where\nit has one, and with an anonymous pull token otherwise.",
+          "type": "string",
+          "const": "registry"
         }
       ]
     },
@@ -7863,9 +8033,13 @@
       "additionalProperties": false
     },
     "Run": {
-      "description": "`[run]`: how many routes and sources a run goes through at once, and\nhow many polls of a source in a row may fail before one fails the run.",
+      "description": "`[run]`: how many routes and sources a run goes through at once, how\nmany polls of a source in a row may fail before one fails the run, and\nhow long a poll takes work.",
       "type": "object",
       "properties": {
+        "deadline": {
+          "description": "How long after its start a poll takes work; \"15m\" where absent, on\nevery host. No source, event or send starts once no more than\n`[server.work] spare` is left, and the next poll takes the rest; set\nit below the job's or the host's own timeout.",
+          "$ref": "#/$defs/Duration"
+        },
         "failing_polls": {
           "description": "How many polls of a source in a row may fail, each told as a\nwarning, before a failed poll of it fails the run; 3 where absent,\nat most 12, and 1 fails the run at a source's first failed poll\n(ADR-0125).",
           "type": "integer",
@@ -7964,12 +8138,8 @@
           }
         },
         "workflows": {
-          "description": "The workflows, pipelines, check suites' apps or status contexts\nwhose runs are announced, as globs as `include` writes them; every\none where empty.",
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "string"
-          }
+          "description": "The workflows, pipelines, check suites' apps or status contexts\nwhose runs are announced, as globs as `include` writes them: a list\nof those taken, every one where empty, or a table of `glob`, those\ntaken, every one where absent, and `not`, those left out whatever\n`glob` takes.",
+          "$ref": "#/$defs/Workflows"
         }
       },
       "additionalProperties": false
@@ -8261,6 +8431,11 @@
           "description": "A milestone opened, closed, reopened or deleted.",
           "type": "string",
           "const": "milestone"
+        },
+        {
+          "description": "A deployment to an environment, as each of its states is reported.",
+          "type": "string",
+          "const": "deployment"
         }
       ]
     },
@@ -8485,8 +8660,8 @@
           "$ref": "#/$defs/Thread"
         },
         "versions": {
-          "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-          "type": "string"
+          "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+          "$ref": "#/$defs/Versions"
         },
         "vouch_unchecked": {
           "description": "Whether the operator vouches that its place is private where herald\ncannot check who may read it, as for a Discord or Slack route reached\nby a webhook: with `private = true` it is then shown a view's\nadvisories on the operator's word, which doctor lists. Refused on a\nroute herald checks before each run's first advisory send, and on\none that posts where anyone may read. False where absent.",
@@ -8637,6 +8812,10 @@
               "description": "The branch a repository's CODEOWNERS file is read at: \"base\", the\nbranch each pull request merges into, or \"default\", the\nrepository's default branch; where absent, the one the forge\napplies: \"base\" on GitHub and GitLab, \"default\" on Forgejo (Gitea\napplies \"base\": set it there) (ADR-0073).",
               "$ref": "#/$defs/CodeownersRef"
             },
+            "deployments": {
+              "description": "Which deployments are announced where the signals take\n\"deployment\": their environments and states, whether they went to\nproduction, and whether each state ends in a post of its own or\nedits one; each state a deployment ends in, to any environment, where absent (ADR-0130).",
+              "$ref": "#/$defs/Deployments"
+            },
             "discovery": {
               "description": "How an owner source finds the repositories that join or leave it:\nlisting the owner each round (\"list\"), or only where it holds no\nlisting, its selection changed or a delivery said the owner's\nrepositories changed (\"push\"); \"list\" where absent.",
               "$ref": "#/$defs/Discovery"
@@ -8776,7 +8955,7 @@
               "minimum": 1
             },
             "moving": {
-              "description": "The container tags that move from one image to the next, which are\nnever announced, as globs as `include` writes them; `[\"latest\"]`\nwhere absent.",
+              "description": "The container tags that move from one image to the next, which are\nnever announced, as globs as `include` writes them; `[\"latest\",\n\"sha256-*\"]` where absent, as a `sha256-<digest>` tag holds a\nsignature or attestation and names no version.",
               "type": "array",
               "items": {
                 "type": "string"
@@ -8801,12 +8980,16 @@
               "$ref": "#/$defs/PackageVisibility"
             },
             "packages": {
-              "description": "The packages announced, as globs as `include` writes them; every\npackage where absent.",
+              "description": "The packages announced, as globs as `include` writes them; every\npackage where absent. Beside `packages_through = \"registry\"`, each\nimage's whole name.",
               "type": "array",
               "default": [],
               "items": {
                 "type": "string"
               }
+            },
+            "packages_through": {
+              "description": "Where the package signal reads versions: \"api\", the forge's\npackages API, where absent; or \"registry\", each image `packages`\nnames, the repository's owner's on `registry`, read through the OCI\nDistribution API: on ghcr.io with the source's token, sent to\nghcr.io's token service alone, where it has one, and with an\nanonymous pull token otherwise, so a public image needs no token.\n\"registry\" is GitHub's, on a source naming one repository.",
+              "$ref": "#/$defs/PackagesThrough"
             },
             "page": {
               "description": "How many of the newest items one page of each listing a poll reads\nasks for: releases, tags, runs, pull requests, issues, alerts and\npackage versions; 30 where absent.",
@@ -9020,6 +9203,10 @@
               "description": "The branch a repository's CODEOWNERS file is read at: \"base\", the\nbranch each pull request merges into, or \"default\", the\nrepository's default branch; where absent, the one the forge\napplies: \"base\" on GitHub and GitLab, \"default\" on Forgejo (Gitea\napplies \"base\": set it there) (ADR-0073).",
               "$ref": "#/$defs/CodeownersRef"
             },
+            "deployments": {
+              "description": "Which deployments are announced where the signals take\n\"deployment\": their environments and states, whether they went to\nproduction, and whether each state ends in a post of its own or\nedits one; each state a deployment ends in, to any environment, where absent (ADR-0130).",
+              "$ref": "#/$defs/Deployments"
+            },
             "discovery": {
               "description": "How an owner source finds the repositories that join or leave it:\nlisting the owner each round (\"list\"), or only where it holds no\nlisting, its selection changed or a delivery said the owner's\nrepositories changed (\"push\"); \"list\" where absent.",
               "$ref": "#/$defs/Discovery"
@@ -9159,7 +9346,7 @@
               "minimum": 1
             },
             "moving": {
-              "description": "The container tags that move from one image to the next, which are\nnever announced, as globs as `include` writes them; `[\"latest\"]`\nwhere absent.",
+              "description": "The container tags that move from one image to the next, which are\nnever announced, as globs as `include` writes them; `[\"latest\",\n\"sha256-*\"]` where absent, as a `sha256-<digest>` tag holds a\nsignature or attestation and names no version.",
               "type": "array",
               "items": {
                 "type": "string"
@@ -9184,12 +9371,16 @@
               "$ref": "#/$defs/PackageVisibility"
             },
             "packages": {
-              "description": "The packages announced, as globs as `include` writes them; every\npackage where absent.",
+              "description": "The packages announced, as globs as `include` writes them; every\npackage where absent. Beside `packages_through = \"registry\"`, each\nimage's whole name.",
               "type": "array",
               "default": [],
               "items": {
                 "type": "string"
               }
+            },
+            "packages_through": {
+              "description": "Where the package signal reads versions: \"api\", the forge's\npackages API, where absent; or \"registry\", each image `packages`\nnames, the repository's owner's on `registry`, read through the OCI\nDistribution API: on ghcr.io with the source's token, sent to\nghcr.io's token service alone, where it has one, and with an\nanonymous pull token otherwise, so a public image needs no token.\n\"registry\" is GitHub's, on a source naming one repository.",
+              "$ref": "#/$defs/PackagesThrough"
             },
             "page": {
               "description": "How many of the newest items one page of each listing a poll reads\nasks for: releases, tags, runs, pull requests, issues, alerts and\npackage versions; 30 where absent.",
@@ -9403,6 +9594,10 @@
               "description": "The branch a repository's CODEOWNERS file is read at: \"base\", the\nbranch each pull request merges into, or \"default\", the\nrepository's default branch; where absent, the one the forge\napplies: \"base\" on GitHub and GitLab, \"default\" on Forgejo (Gitea\napplies \"base\": set it there) (ADR-0073).",
               "$ref": "#/$defs/CodeownersRef"
             },
+            "deployments": {
+              "description": "Which deployments are announced where the signals take\n\"deployment\": their environments and states, whether they went to\nproduction, and whether each state ends in a post of its own or\nedits one; each state a deployment ends in, to any environment, where absent (ADR-0130).",
+              "$ref": "#/$defs/Deployments"
+            },
             "discovery": {
               "description": "How an owner source finds the repositories that join or leave it:\nlisting the owner each round (\"list\"), or only where it holds no\nlisting, its selection changed or a delivery said the owner's\nrepositories changed (\"push\"); \"list\" where absent.",
               "$ref": "#/$defs/Discovery"
@@ -9542,7 +9737,7 @@
               "minimum": 1
             },
             "moving": {
-              "description": "The container tags that move from one image to the next, which are\nnever announced, as globs as `include` writes them; `[\"latest\"]`\nwhere absent.",
+              "description": "The container tags that move from one image to the next, which are\nnever announced, as globs as `include` writes them; `[\"latest\",\n\"sha256-*\"]` where absent, as a `sha256-<digest>` tag holds a\nsignature or attestation and names no version.",
               "type": "array",
               "items": {
                 "type": "string"
@@ -9567,12 +9762,16 @@
               "$ref": "#/$defs/PackageVisibility"
             },
             "packages": {
-              "description": "The packages announced, as globs as `include` writes them; every\npackage where absent.",
+              "description": "The packages announced, as globs as `include` writes them; every\npackage where absent. Beside `packages_through = \"registry\"`, each\nimage's whole name.",
               "type": "array",
               "default": [],
               "items": {
                 "type": "string"
               }
+            },
+            "packages_through": {
+              "description": "Where the package signal reads versions: \"api\", the forge's\npackages API, where absent; or \"registry\", each image `packages`\nnames, the repository's owner's on `registry`, read through the OCI\nDistribution API: on ghcr.io with the source's token, sent to\nghcr.io's token service alone, where it has one, and with an\nanonymous pull token otherwise, so a public image needs no token.\n\"registry\" is GitHub's, on a source naming one repository.",
+              "$ref": "#/$defs/PackagesThrough"
             },
             "page": {
               "description": "How many of the newest items one page of each listing a poll reads\nasks for: releases, tags, runs, pull requests, issues, alerts and\npackage versions; 30 where absent.",
@@ -9773,7 +9972,7 @@
               "minimum": 1
             },
             "moving": {
-              "description": "Globs of the tags never announced, as they move from one image to\nthe next; `[\"latest\"]` where absent.",
+              "description": "Globs of the tags never announced, as they move from one image to\nthe next or name no version; `[\"latest\", \"sha256-*\"]` where absent,\nas a `sha256-<digest>` tag holds a signature or attestation.",
               "type": "array",
               "items": {
                 "type": "string"
@@ -9804,7 +10003,7 @@
               "$ref": "#/$defs/Size"
             },
             "project": {
-              "description": "The project an image linked to a repository is announced as: a\ntemplate over the repository's `repository.*`, as an owner source\nrenders it; the repository's name where absent. An image linked to\nnone is announced as its own name.",
+              "description": "The project an image linked to a repository is announced as: a\ntemplate over the repository's `repository.*`, as an owner source\nrenders it, and the image's name as `image`; the repository's name\nwhere absent. An image linked to none is announced as its own name.",
               "type": "string"
             },
             "registry": {
@@ -9841,7 +10040,7 @@
           "type": "object",
           "properties": {
             "api": {
-              "description": "The registry's base URL, for a mirror or a private registry that\nanswers as the public one does; the public registry's where absent.",
+              "description": "The registry's base URL, for a mirror or a private registry that\nanswers as the public one does; the public registry's where absent.\nA Python index's is its Simple API's, such as\n`https://pypi.org/simple`.",
               "type": "string"
             },
             "backfill": {
@@ -9889,10 +10088,6 @@
               "description": "The base URL serving Packagist's `/packages/list.json` for a vendor\nsource; `https://packagist.org` where absent.",
               "type": "string"
             },
-            "missing": {
-              "description": "What a poll makes of its package answered as not found (404): a\nfailed poll (\"fail\"), counted towards `[run] failing_polls`; or\nnothing yet (\"wait\"), read again at the next poll and never a failed\npoll, which `herald doctor --online` names. A namespace source takes\nnone. \"fail\" where absent (ADR-0129).",
-              "$ref": "#/$defs/Missing"
-            },
             "most_listed": {
               "description": "The most packages a namespace's listing reads before `include` and\n`exclude`; 10000 where absent. A namespace listing more is refused\nfor the round.",
               "type": "integer",
@@ -9921,7 +10116,7 @@
               ]
             },
             "package": {
-              "description": "The package, as the registry names it: `vendor/name` on Packagist,\na crate's name, an npm package's name such as `@scope/name`, or a\nDocker Hub repository such as `library/caddy`, where an official\nimage may leave out `library/`.",
+              "description": "The package, as the registry names it: `vendor/name` on Packagist,\na crate's name, an npm package's name such as `@scope/name`, a\nDocker Hub repository such as `library/caddy`, where an official\nimage may leave out `library/`, or a PyPI project's name.",
               "type": "string",
               "examples": [
                 "vendor/name"
@@ -9940,7 +10135,7 @@
               "minimum": 1
             },
             "parse": {
-              "description": "The most of an answer parsed; \"4MiB\", \"16MiB\" on Packagist and \"32MiB\" on npm, where absent, and at most four\ntimes that.",
+              "description": "The most of an answer parsed; \"4MiB\", \"16MiB\" on Packagist and\n\"32MiB\" on npm and PyPI, where absent, and at most four times that.",
               "$ref": "#/$defs/Size"
             },
             "remembered": {
@@ -9957,8 +10152,16 @@
               ]
             },
             "token": {
-              "description": "A token for a private package: npm's, sent as a bearer token;\nPrivate Packagist's Composer token, sent as HTTP Basic with the user\n`token`; or a Docker Hub personal access token, exchanged with\n`username` for a bearer token. crates.io takes none.",
+              "description": "A token for a private package: npm's, sent as a bearer token;\nPrivate Packagist's Composer token, sent as HTTP Basic with the user\n`token`; a Docker Hub personal access token, exchanged with\n`username` for a bearer token; or a private Python index's, sent as\nHTTP Basic with `username`. crates.io takes none.",
               "$ref": "#/$defs/SecretRef"
+            },
+            "unpublished": {
+              "description": "What a source naming one package does while the registry answers\nthat it has no such package: `fail`, as on any other refusal, where\nabsent, or `wait`, finding nothing yet for `unpublished_window` and\nannouncing the package's first versions once they are published. A\npackage the source has seen versions of fails once it is gone,\neither way.",
+              "$ref": "#/$defs/Unpublished"
+            },
+            "unpublished_window": {
+              "description": "How long `unpublished = \"wait\"` waits for the package's first\nversion, from the poll that first finds it missing, before the poll\nfails; \"30d\" where absent, and at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "unscoped": {
               "description": "Whether an npm scope source also takes the packages its\norganization owns outside the scope.",
@@ -9966,7 +10169,7 @@
               "default": false
             },
             "username": {
-              "description": "The Docker Hub account `token` belongs to.",
+              "description": "The Docker Hub or private Python index account `token` belongs to.",
               "type": "string"
             },
             "vendor": {
@@ -9974,7 +10177,7 @@
               "type": "string"
             },
             "visibility": {
-              "description": "Who may see a namespace's packages where its listing does not say:\n`public` declares them public. Where absent, they are public when\nthe source has no token and private when it has one, which a token\nmay list.",
+              "description": "Who may see the source's packages, where a namespace's listing does\nnot say: `public` declares them public. Where absent, they are\npublic when the source has no token and private when it has one,\nwhich a token may read.",
               "$ref": "#/$defs/Declared"
             }
           },
@@ -9988,7 +10191,7 @@
           "type": "object",
           "properties": {
             "api": {
-              "description": "The registry's base URL, for a mirror or a private registry that\nanswers as the public one does; the public registry's where absent.",
+              "description": "The registry's base URL, for a mirror or a private registry that\nanswers as the public one does; the public registry's where absent.\nA Python index's is its Simple API's, such as\n`https://pypi.org/simple`.",
               "type": "string"
             },
             "backfill": {
@@ -10036,10 +10239,6 @@
               "description": "The base URL serving Packagist's `/packages/list.json` for a vendor\nsource; `https://packagist.org` where absent.",
               "type": "string"
             },
-            "missing": {
-              "description": "What a poll makes of its package answered as not found (404): a\nfailed poll (\"fail\"), counted towards `[run] failing_polls`; or\nnothing yet (\"wait\"), read again at the next poll and never a failed\npoll, which `herald doctor --online` names. A namespace source takes\nnone. \"fail\" where absent (ADR-0129).",
-              "$ref": "#/$defs/Missing"
-            },
             "most_listed": {
               "description": "The most packages a namespace's listing reads before `include` and\n`exclude`; 10000 where absent. A namespace listing more is refused\nfor the round.",
               "type": "integer",
@@ -10068,7 +10267,7 @@
               ]
             },
             "package": {
-              "description": "The package, as the registry names it: `vendor/name` on Packagist,\na crate's name, an npm package's name such as `@scope/name`, or a\nDocker Hub repository such as `library/caddy`, where an official\nimage may leave out `library/`.",
+              "description": "The package, as the registry names it: `vendor/name` on Packagist,\na crate's name, an npm package's name such as `@scope/name`, a\nDocker Hub repository such as `library/caddy`, where an official\nimage may leave out `library/`, or a PyPI project's name.",
               "type": "string",
               "examples": [
                 "vendor/name"
@@ -10087,7 +10286,7 @@
               "minimum": 1
             },
             "parse": {
-              "description": "The most of an answer parsed; \"4MiB\", \"16MiB\" on Packagist and \"32MiB\" on npm, where absent, and at most four\ntimes that.",
+              "description": "The most of an answer parsed; \"4MiB\", \"16MiB\" on Packagist and\n\"32MiB\" on npm and PyPI, where absent, and at most four times that.",
               "$ref": "#/$defs/Size"
             },
             "remembered": {
@@ -10104,8 +10303,16 @@
               ]
             },
             "token": {
-              "description": "A token for a private package: npm's, sent as a bearer token;\nPrivate Packagist's Composer token, sent as HTTP Basic with the user\n`token`; or a Docker Hub personal access token, exchanged with\n`username` for a bearer token. crates.io takes none.",
+              "description": "A token for a private package: npm's, sent as a bearer token;\nPrivate Packagist's Composer token, sent as HTTP Basic with the user\n`token`; a Docker Hub personal access token, exchanged with\n`username` for a bearer token; or a private Python index's, sent as\nHTTP Basic with `username`. crates.io takes none.",
               "$ref": "#/$defs/SecretRef"
+            },
+            "unpublished": {
+              "description": "What a source naming one package does while the registry answers\nthat it has no such package: `fail`, as on any other refusal, where\nabsent, or `wait`, finding nothing yet for `unpublished_window` and\nannouncing the package's first versions once they are published. A\npackage the source has seen versions of fails once it is gone,\neither way.",
+              "$ref": "#/$defs/Unpublished"
+            },
+            "unpublished_window": {
+              "description": "How long `unpublished = \"wait\"` waits for the package's first\nversion, from the poll that first finds it missing, before the poll\nfails; \"30d\" where absent, and at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "unscoped": {
               "description": "Whether an npm scope source also takes the packages its\norganization owns outside the scope.",
@@ -10113,7 +10320,7 @@
               "default": false
             },
             "username": {
-              "description": "The Docker Hub account `token` belongs to.",
+              "description": "The Docker Hub or private Python index account `token` belongs to.",
               "type": "string"
             },
             "vendor": {
@@ -10121,7 +10328,7 @@
               "type": "string"
             },
             "visibility": {
-              "description": "Who may see a namespace's packages where its listing does not say:\n`public` declares them public. Where absent, they are public when\nthe source has no token and private when it has one, which a token\nmay list.",
+              "description": "Who may see the source's packages, where a namespace's listing does\nnot say: `public` declares them public. Where absent, they are\npublic when the source has no token and private when it has one,\nwhich a token may read.",
               "$ref": "#/$defs/Declared"
             }
           },
@@ -10135,7 +10342,7 @@
           "type": "object",
           "properties": {
             "api": {
-              "description": "The registry's base URL, for a mirror or a private registry that\nanswers as the public one does; the public registry's where absent.",
+              "description": "The registry's base URL, for a mirror or a private registry that\nanswers as the public one does; the public registry's where absent.\nA Python index's is its Simple API's, such as\n`https://pypi.org/simple`.",
               "type": "string"
             },
             "backfill": {
@@ -10183,10 +10390,6 @@
               "description": "The base URL serving Packagist's `/packages/list.json` for a vendor\nsource; `https://packagist.org` where absent.",
               "type": "string"
             },
-            "missing": {
-              "description": "What a poll makes of its package answered as not found (404): a\nfailed poll (\"fail\"), counted towards `[run] failing_polls`; or\nnothing yet (\"wait\"), read again at the next poll and never a failed\npoll, which `herald doctor --online` names. A namespace source takes\nnone. \"fail\" where absent (ADR-0129).",
-              "$ref": "#/$defs/Missing"
-            },
             "most_listed": {
               "description": "The most packages a namespace's listing reads before `include` and\n`exclude`; 10000 where absent. A namespace listing more is refused\nfor the round.",
               "type": "integer",
@@ -10215,7 +10418,7 @@
               ]
             },
             "package": {
-              "description": "The package, as the registry names it: `vendor/name` on Packagist,\na crate's name, an npm package's name such as `@scope/name`, or a\nDocker Hub repository such as `library/caddy`, where an official\nimage may leave out `library/`.",
+              "description": "The package, as the registry names it: `vendor/name` on Packagist,\na crate's name, an npm package's name such as `@scope/name`, a\nDocker Hub repository such as `library/caddy`, where an official\nimage may leave out `library/`, or a PyPI project's name.",
               "type": "string",
               "examples": [
                 "vendor/name"
@@ -10234,7 +10437,7 @@
               "minimum": 1
             },
             "parse": {
-              "description": "The most of an answer parsed; \"4MiB\", \"16MiB\" on Packagist and \"32MiB\" on npm, where absent, and at most four\ntimes that.",
+              "description": "The most of an answer parsed; \"4MiB\", \"16MiB\" on Packagist and\n\"32MiB\" on npm and PyPI, where absent, and at most four times that.",
               "$ref": "#/$defs/Size"
             },
             "remembered": {
@@ -10251,8 +10454,16 @@
               ]
             },
             "token": {
-              "description": "A token for a private package: npm's, sent as a bearer token;\nPrivate Packagist's Composer token, sent as HTTP Basic with the user\n`token`; or a Docker Hub personal access token, exchanged with\n`username` for a bearer token. crates.io takes none.",
+              "description": "A token for a private package: npm's, sent as a bearer token;\nPrivate Packagist's Composer token, sent as HTTP Basic with the user\n`token`; a Docker Hub personal access token, exchanged with\n`username` for a bearer token; or a private Python index's, sent as\nHTTP Basic with `username`. crates.io takes none.",
               "$ref": "#/$defs/SecretRef"
+            },
+            "unpublished": {
+              "description": "What a source naming one package does while the registry answers\nthat it has no such package: `fail`, as on any other refusal, where\nabsent, or `wait`, finding nothing yet for `unpublished_window` and\nannouncing the package's first versions once they are published. A\npackage the source has seen versions of fails once it is gone,\neither way.",
+              "$ref": "#/$defs/Unpublished"
+            },
+            "unpublished_window": {
+              "description": "How long `unpublished = \"wait\"` waits for the package's first\nversion, from the poll that first finds it missing, before the poll\nfails; \"30d\" where absent, and at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "unscoped": {
               "description": "Whether an npm scope source also takes the packages its\norganization owns outside the scope.",
@@ -10260,7 +10471,7 @@
               "default": false
             },
             "username": {
-              "description": "The Docker Hub account `token` belongs to.",
+              "description": "The Docker Hub or private Python index account `token` belongs to.",
               "type": "string"
             },
             "vendor": {
@@ -10268,7 +10479,7 @@
               "type": "string"
             },
             "visibility": {
-              "description": "Who may see a namespace's packages where its listing does not say:\n`public` declares them public. Where absent, they are public when\nthe source has no token and private when it has one, which a token\nmay list.",
+              "description": "Who may see the source's packages, where a namespace's listing does\nnot say: `public` declares them public. Where absent, they are\npublic when the source has no token and private when it has one,\nwhich a token may read.",
               "$ref": "#/$defs/Declared"
             }
           },
@@ -10282,7 +10493,7 @@
           "type": "object",
           "properties": {
             "api": {
-              "description": "The registry's base URL, for a mirror or a private registry that\nanswers as the public one does; the public registry's where absent.",
+              "description": "The registry's base URL, for a mirror or a private registry that\nanswers as the public one does; the public registry's where absent.\nA Python index's is its Simple API's, such as\n`https://pypi.org/simple`.",
               "type": "string"
             },
             "backfill": {
@@ -10330,9 +10541,156 @@
               "description": "The base URL serving Packagist's `/packages/list.json` for a vendor\nsource; `https://packagist.org` where absent.",
               "type": "string"
             },
-            "missing": {
-              "description": "What a poll makes of its package answered as not found (404): a\nfailed poll (\"fail\"), counted towards `[run] failing_polls`; or\nnothing yet (\"wait\"), read again at the next poll and never a failed\npoll, which `herald doctor --online` names. A namespace source takes\nnone. \"fail\" where absent (ADR-0129).",
-              "$ref": "#/$defs/Missing"
+            "most_listed": {
+              "description": "The most packages a namespace's listing reads before `include` and\n`exclude`; 10000 where absent. A namespace listing more is refused\nfor the round.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "most_members": {
+              "description": "The most packages `include` and `exclude` may keep; 1000 where\nabsent, and at most 100000. A namespace keeping more is refused for\nthe round.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "namespace": {
+              "description": "The Docker Hub namespace whose repositories the source takes, each\npolled on its own; exclusive with `package`.",
+              "type": "string"
+            },
+            "ordering": {
+              "description": "How Docker Hub lists a repository's tags for a poll:\n`last_updated`, the most recently pushed first, where unset, or\n`name`.",
+              "$ref": "#/$defs/TagOrdering"
+            },
+            "owner": {
+              "description": "The crates.io owner whose crates the source takes, each polled on\nits own, as crates.io writes owners: `user:<login>` or\n`team:github:<org>:<team>`; exclusive with `package`.",
+              "type": "string",
+              "examples": [
+                "user:<login>"
+              ]
+            },
+            "package": {
+              "description": "The package, as the registry names it: `vendor/name` on Packagist,\na crate's name, an npm package's name such as `@scope/name`, a\nDocker Hub repository such as `library/caddy`, where an official\nimage may leave out `library/`, or a PyPI project's name.",
+              "type": "string",
+              "examples": [
+                "vendor/name"
+              ]
+            },
+            "page": {
+              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "pages": {
+              "description": "The most pages of crates.io's or Docker Hub's versions one poll\nreads, a page after the first read only where the one before holds\nnothing the poll before had read; 4 where absent, and at most 16. A\nfirst poll reads one. A poll that stops there before it reaches\nwhat the poll before had read says so, and `herald status` and\n`herald doctor` name the source (ADR-0128).",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "parse": {
+              "description": "The most of an answer parsed; \"4MiB\", \"16MiB\" on Packagist and\n\"32MiB\" on npm and PyPI, where absent, and at most four times that.",
+              "$ref": "#/$defs/Size"
+            },
+            "remembered": {
+              "description": "How many identities the cursor remembers, newest first; 500 where\nabsent, and at least `page`.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "scope": {
+              "description": "The npm scope whose packages the source takes, each polled on its\nown, such as `@acme`; exclusive with `package`.",
+              "type": "string",
+              "examples": [
+                "@acme"
+              ]
+            },
+            "token": {
+              "description": "A token for a private package: npm's, sent as a bearer token;\nPrivate Packagist's Composer token, sent as HTTP Basic with the user\n`token`; a Docker Hub personal access token, exchanged with\n`username` for a bearer token; or a private Python index's, sent as\nHTTP Basic with `username`. crates.io takes none.",
+              "$ref": "#/$defs/SecretRef"
+            },
+            "unpublished": {
+              "description": "What a source naming one package does while the registry answers\nthat it has no such package: `fail`, as on any other refusal, where\nabsent, or `wait`, finding nothing yet for `unpublished_window` and\nannouncing the package's first versions once they are published. A\npackage the source has seen versions of fails once it is gone,\neither way.",
+              "$ref": "#/$defs/Unpublished"
+            },
+            "unpublished_window": {
+              "description": "How long `unpublished = \"wait\"` waits for the package's first\nversion, from the poll that first finds it missing, before the poll\nfails; \"30d\" where absent, and at most \"365d\".",
+              "$ref": "#/$defs/Duration"
+            },
+            "unscoped": {
+              "description": "Whether an npm scope source also takes the packages its\norganization owns outside the scope.",
+              "type": "boolean",
+              "default": false
+            },
+            "username": {
+              "description": "The Docker Hub or private Python index account `token` belongs to.",
+              "type": "string"
+            },
+            "vendor": {
+              "description": "The Packagist vendor whose packages the source takes, each polled\non its own; exclusive with `package`.",
+              "type": "string"
+            },
+            "visibility": {
+              "description": "Who may see the source's packages, where a namespace's listing does\nnot say: `public` declares them public. Where absent, they are\npublic when the source has no token and private when it has one,\nwhich a token may read.",
+              "$ref": "#/$defs/Declared"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "A project's versions on PyPI, or on any Python index serving the Simple API.",
+          "type": "object",
+          "properties": {
+            "api": {
+              "description": "The registry's base URL, for a mirror or a private registry that\nanswers as the public one does; the public registry's where absent.\nA Python index's is its Simple API's, such as\n`https://pypi.org/simple`.",
+              "type": "string"
+            },
+            "backfill": {
+              "description": "How many of the newest versions the first poll announces; none where\nabsent (ADR-0003).",
+              "type": "integer",
+              "format": "uint",
+              "default": 0,
+              "minimum": 0
+            },
+            "exclude": {
+              "description": "Globs of the package names a namespace source leaves out, whatever\n`include` says.",
+              "type": "array",
+              "default": [],
+              "items": {
+                "type": "string"
+              }
+            },
+            "include": {
+              "description": "Globs of the package names a namespace source takes; every name\nwhere empty.",
+              "type": "array",
+              "default": [],
+              "items": {
+                "type": "string"
+              }
+            },
+            "keep_members": {
+              "description": "How long a package that left the namespace is kept, with its\ncursor, before it is forgotten; \"30d\" where absent.",
+              "$ref": "#/$defs/Duration"
+            },
+            "kind": {
+              "type": "string",
+              "const": "pypi"
+            },
+            "listed_page": {
+              "description": "How many packages one page of a namespace's listing asks for, where\nthe registry pages it; the most it allows where absent.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "listing": {
+              "description": "How a Packagist vendor's packages are listed: `packagist`, through\n`/packages/list.json` at `listing_api`, where absent, or\n`composer`, through a Composer repository's `packages.json` at\n`api`.",
+              "$ref": "#/$defs/VendorListing"
+            },
+            "listing_api": {
+              "description": "The base URL serving Packagist's `/packages/list.json` for a vendor\nsource; `https://packagist.org` where absent.",
+              "type": "string"
             },
             "most_listed": {
               "description": "The most packages a namespace's listing reads before `include` and\n`exclude`; 10000 where absent. A namespace listing more is refused\nfor the round.",
@@ -10362,7 +10720,7 @@
               ]
             },
             "package": {
-              "description": "The package, as the registry names it: `vendor/name` on Packagist,\na crate's name, an npm package's name such as `@scope/name`, or a\nDocker Hub repository such as `library/caddy`, where an official\nimage may leave out `library/`.",
+              "description": "The package, as the registry names it: `vendor/name` on Packagist,\na crate's name, an npm package's name such as `@scope/name`, a\nDocker Hub repository such as `library/caddy`, where an official\nimage may leave out `library/`, or a PyPI project's name.",
               "type": "string",
               "examples": [
                 "vendor/name"
@@ -10381,7 +10739,7 @@
               "minimum": 1
             },
             "parse": {
-              "description": "The most of an answer parsed; \"4MiB\", \"16MiB\" on Packagist and \"32MiB\" on npm, where absent, and at most four\ntimes that.",
+              "description": "The most of an answer parsed; \"4MiB\", \"16MiB\" on Packagist and\n\"32MiB\" on npm and PyPI, where absent, and at most four times that.",
               "$ref": "#/$defs/Size"
             },
             "remembered": {
@@ -10398,8 +10756,16 @@
               ]
             },
             "token": {
-              "description": "A token for a private package: npm's, sent as a bearer token;\nPrivate Packagist's Composer token, sent as HTTP Basic with the user\n`token`; or a Docker Hub personal access token, exchanged with\n`username` for a bearer token. crates.io takes none.",
+              "description": "A token for a private package: npm's, sent as a bearer token;\nPrivate Packagist's Composer token, sent as HTTP Basic with the user\n`token`; a Docker Hub personal access token, exchanged with\n`username` for a bearer token; or a private Python index's, sent as\nHTTP Basic with `username`. crates.io takes none.",
               "$ref": "#/$defs/SecretRef"
+            },
+            "unpublished": {
+              "description": "What a source naming one package does while the registry answers\nthat it has no such package: `fail`, as on any other refusal, where\nabsent, or `wait`, finding nothing yet for `unpublished_window` and\nannouncing the package's first versions once they are published. A\npackage the source has seen versions of fails once it is gone,\neither way.",
+              "$ref": "#/$defs/Unpublished"
+            },
+            "unpublished_window": {
+              "description": "How long `unpublished = \"wait\"` waits for the package's first\nversion, from the poll that first finds it missing, before the poll\nfails; \"30d\" where absent, and at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "unscoped": {
               "description": "Whether an npm scope source also takes the packages its\norganization owns outside the scope.",
@@ -10407,7 +10773,7 @@
               "default": false
             },
             "username": {
-              "description": "The Docker Hub account `token` belongs to.",
+              "description": "The Docker Hub or private Python index account `token` belongs to.",
               "type": "string"
             },
             "vendor": {
@@ -10415,7 +10781,7 @@
               "type": "string"
             },
             "visibility": {
-              "description": "Who may see a namespace's packages where its listing does not say:\n`public` declares them public. Where absent, they are public when\nthe source has no token and private when it has one, which a token\nmay list.",
+              "description": "Who may see the source's packages, where a namespace's listing does\nnot say: `public` declares them public. Where absent, they are\npublic when the source has no token and private when it has one,\nwhich a token may read.",
               "$ref": "#/$defs/Declared"
             }
           },
@@ -10500,7 +10866,7 @@
               "minimum": 1
             },
             "moving": {
-              "description": "Globs of the tags that move, such as `latest`, which are never\nannounced; `[\"latest\"]` where absent.",
+              "description": "Globs of the tags that move, such as `latest`, or that name no\nversion, which are never announced; `[\"latest\", \"sha256-*\"]` where\nabsent, as a `sha256-<digest>` tag holds a signature or\nattestation.",
               "type": "array",
               "items": {
                 "type": "string"
@@ -10546,6 +10912,14 @@
             "token": {
               "description": "A token or password for a private repository, sent with `username`.\nAnonymous where absent.",
               "$ref": "#/$defs/SecretRef"
+            },
+            "unpublished": {
+              "description": "What a source naming one repository does while the registry answers\nthat it has no such repository: `fail`, as on any other refusal,\nwhere absent, or `wait`, finding nothing yet for\n`unpublished_window` and announcing the repository's first tags once\nthey are pushed. A repository the source has seen tags of fails once\nit is gone, either way.",
+              "$ref": "#/$defs/Unpublished"
+            },
+            "unpublished_window": {
+              "description": "How long `unpublished = \"wait\"` waits for the repository's first\ntag, from the poll that first finds it missing, before the poll\nfails; \"30d\" where absent, and at most \"365d\".",
+              "$ref": "#/$defs/Duration"
             },
             "username": {
               "description": "The account `token` belongs to, sent with it as HTTP Basic to the\nregistry's token service, or to the registry where it asks for\nBasic.",
@@ -11968,8 +12342,8 @@
           "type": "boolean"
         },
         "versions": {
-          "description": "The versions it takes, as a pattern in which `*` stands for any run\nof characters and `?` for any one, such as `\"*.*.*\"`, which leaves\nout a Docker Hub tag such as `latest`; every version where absent.",
-          "type": "string"
+          "description": "The versions it takes: a glob the whole version matches, in which\n`*` stands for any run of characters and `?` for any one, such as\n`\"*.*.*\"`, which leaves out a Docker Hub tag such as `latest`; or a\ntable of `glob` or `regex`, a regular expression the whole version\nmatches, and `not`, what is left out, such as `{ regex =\n'\\d+\\.\\d+\\.\\d+' }` or `{ glob = \"*.*.*\", not = \"*-*\" }`; every\nversion where absent.",
+          "$ref": "#/$defs/Versions"
         },
         "vouch_unchecked": {
           "description": "Whether the operator vouches that its place is private where herald\ncannot check who may read it, as for a Discord or Slack route reached\nby a webhook: with `private = true` it is then shown a view's\nadvisories on the operator's word, which doctor lists. Refused on a\nroute herald checks before each run's first advisory send, and on\none that posts where anyone may read. False where absent.",
@@ -12184,6 +12558,21 @@
         }
       ]
     },
+    "Unpublished": {
+      "description": "What a source naming one package or repository does where its registry\nanswers that it has no such package or repository.",
+      "oneOf": [
+        {
+          "description": "The poll fails, as it does on any answer that is not its versions.",
+          "type": "string",
+          "const": "fail"
+        },
+        {
+          "description": "The poll finds nothing yet, for `unpublished_window` from the poll\nthat first finds it missing, and announces its first versions once\nthe registry has them.",
+          "type": "string",
+          "const": "wait"
+        }
+      ]
+    },
     "Update": {
       "description": "How a pull request's branch is brought up to date with its base.",
       "oneOf": [
@@ -12248,6 +12637,19 @@
     "Version": {
       "type": "integer",
       "const": 1
+    },
+    "Versions": {
+      "description": "The versions a route takes: a glob, or a table naming a glob or a\nregular expression and what it leaves out.",
+      "anyOf": [
+        {
+          "description": "A glob the whole version matches, in which `*` stands for any run of\ncharacters and `?` for any one, such as `\"*.*.*\"`, which leaves out\na Docker Hub tag such as `latest`.",
+          "type": "string"
+        },
+        {
+          "description": "A glob or a regular expression, and what is left out.",
+          "$ref": "#/$defs/ChosenVersions"
+        }
+      ]
     },
     "View": {
       "description": "`[views.<name>]`: which open pull requests a report, `herald queue` and\nevery other surface shows, and how.",
@@ -12538,7 +12940,7 @@
           "minimum": 1
         },
         "spare": {
-          "description": "How much of `after` must be left for a send to start; \"10s\" where\nabsent, and less than `after`.",
+          "description": "How much of `after`, and of a poll's `[run] deadline`, must be left\nfor a source, an event or a send to start; \"10s\" where absent, and\nless than both.",
           "$ref": "#/$defs/Duration"
         },
         "spare_requests": {
@@ -12549,6 +12951,22 @@
         }
       },
       "additionalProperties": false
+    },
+    "Workflows": {
+      "description": "The workflows whose runs a source announces: a list of globs, or a\ntable of the globs taken and those left out.",
+      "anyOf": [
+        {
+          "description": "The globs of the workflows taken, such as `[\"ci\", \"release*\"]`;\nevery one where empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "description": "The globs taken, and those left out.",
+          "$ref": "#/$defs/ChosenWorkflows"
+        }
+      ]
     },
     "Write": {
       "description": "A write credential, apart from the one a source reads with (ADR-0068).",

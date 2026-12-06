@@ -100,7 +100,23 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
-| `boards.<name>.versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `boards.<name>.versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
+| `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.viewers` | array of string | The ids of the roles, and of any member a permission overwrite of their own lets in, expected to view the channel: an advisories section is sent there only where every role but `@everyone` that may view it is listed here, an Administrator role and the bot's own role included, and no member it does not list is let in by an overwrite; the server's owner sees every channel and is not checked (ADR-0067). |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
@@ -167,7 +183,23 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
 | `boards.<name>.title` | integer | The longest title, a status's first line, in characters; 100 where unset. |
-| `boards.<name>.versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `boards.<name>.versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
+| `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.visibility` | [Visibility](#visibility) | Who sees each status. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
@@ -230,7 +262,23 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
-| `boards.<name>.versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `boards.<name>.versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
+| `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `boards.<name>.withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -294,7 +342,23 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
-| `boards.<name>.versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `boards.<name>.versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
+| `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `boards.<name>.withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -359,7 +423,23 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
 | `boards.<name>.threads` | boolean | Whether the bot posts each overflow part as a reply in its post's thread, through Microsoft's `replyChains`, which Microsoft marks as a preview; each part is posted on its own where unset. |
-| `boards.<name>.versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `boards.<name>.versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
+| `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `boards.<name>.withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -424,7 +504,23 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
 | `boards.<name>.to` | [Addresses](#addresses) | The addresses written in each message's `To` field. |
-| `boards.<name>.versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `boards.<name>.versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
+| `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `boards.<name>.withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -488,7 +584,23 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
-| `boards.<name>.versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `boards.<name>.versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
+| `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.visibility` | [Audience](#audience) | Who sees each Note on the timelines. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
@@ -550,7 +662,23 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
-| `boards.<name>.versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `boards.<name>.versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
+| `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `boards.<name>.withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -611,7 +739,23 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
-| `boards.<name>.versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `boards.<name>.versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
+| `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `boards.<name>.withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -1634,7 +1778,23 @@ Which events go where, rendered how.
 | `routes[].thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
-| `routes[].versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `routes[].versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | table | A glob or a regular expression, and what is left out. |
+| `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `routes[].viewers` | array of string | The ids of the roles, and of any member a permission overwrite of their own lets in, expected to view the channel: an advisories section is sent there only where every role but `@everyone` that may view it is listed here, an Administrator role and the bot's own role included, and no member it does not list is let in by an overwrite; the server's owner sees every channel and is not checked (ADR-0067). |
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -1698,7 +1858,23 @@ Which events go where, rendered how.
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
 | `routes[].title` | integer | The longest title, a status's first line, in characters; 100 where unset. |
-| `routes[].versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `routes[].versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | table | A glob or a regular expression, and what is left out. |
+| `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `routes[].visibility` | [Visibility](#visibility) | Who sees each status. |
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -1758,7 +1934,23 @@ Which events go where, rendered how.
 | `routes[].thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
-| `routes[].versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `routes[].versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | table | A glob or a regular expression, and what is left out. |
+| `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
 
@@ -1819,7 +2011,23 @@ Which events go where, rendered how.
 | `routes[].thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
-| `routes[].versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `routes[].versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | table | A glob or a regular expression, and what is left out. |
+| `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
 
@@ -1881,7 +2089,23 @@ Which events go where, rendered how.
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
 | `routes[].threads` | boolean | Whether the bot posts each overflow part as a reply in its post's thread, through Microsoft's `replyChains`, which Microsoft marks as a preview; each part is posted on its own where unset. |
-| `routes[].versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `routes[].versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | table | A glob or a regular expression, and what is left out. |
+| `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
 
@@ -1943,7 +2167,23 @@ Which events go where, rendered how.
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
 | `routes[].to` | [Addresses](#addresses) | The addresses written in each message's `To` field. |
-| `routes[].versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `routes[].versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | table | A glob or a regular expression, and what is left out. |
+| `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
 
@@ -2004,7 +2244,23 @@ Which events go where, rendered how.
 | `routes[].thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
-| `routes[].versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `routes[].versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | table | A glob or a regular expression, and what is left out. |
+| `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `routes[].visibility` | [Audience](#audience) | Who sees each Note on the timelines. |
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -2063,7 +2319,23 @@ Which events go where, rendered how.
 | `routes[].thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
-| `routes[].versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `routes[].versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | table | A glob or a regular expression, and what is left out. |
+| `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
 
@@ -2121,7 +2393,23 @@ Which events go where, rendered how.
 | `routes[].thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
-| `routes[].versions` | string | The versions it takes, as a pattern in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; every version where absent. |
+
+### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
+
+### `routes[].versions`: A glob or a regular expression, and what is left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `routes[].versions` | table | A glob or a regular expression, and what is left out. |
+| `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
+| `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
 
@@ -2149,10 +2437,11 @@ The rules routes name among their sources, by name: each a view watched once a w
 
 ## `run`
 
-How many routes and sources a run goes through at once, and how many polls of a source in a row may fail before one fails the run.
+How many routes and sources a run goes through at once, how many polls of a source in a row may fail before one fails the run, and how long a poll takes work.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `run.deadline` | [Duration](#duration) | How long after its start a poll takes work; "15m" where absent, on every host. No source, event or send starts once no more than `[server.work] spare` is left, and the next poll takes the rest; set it below the job's or the host's own timeout. |
 | `run.failing_polls` | integer | How many polls of a source in a row may fail, each told as a warning, before a failed poll of it fails the run; 3 where absent, at most 12, and 1 fails the run at a source's first failed poll (ADR-0125). |
 | `run.routes` | integer | How many routes an event is announced to at once; 4 where absent, and 1 announces to one route after another in the file's order. |
 | `run.sources` | integer | How many sources a poll reads at once; 4 where absent, and 1 reads one source after another. |
@@ -2204,7 +2493,7 @@ How `herald server` listens, and what it takes on at once.
 | `server.work` | table | How the work a request leaves keeps within its host's limits. |
 | `server.work.after` | [Duration](#duration) | How long the work may run after the answer; where absent, Cloudflare Workers' 30 seconds of `waitUntil` there, and unbounded on every other host. |
 | `server.work.requests` | integer | The most outbound requests a request and the work it leaves may make, counted from when herald began answering it; where absent, Fastly Compute's 32 backend requests there (set 10 on a trial), and unbounded on every other host. |
-| `server.work.spare` | [Duration](#duration) | How much of `after` must be left for a send to start; "10s" where absent, and less than `after`. |
+| `server.work.spare` | [Duration](#duration) | How much of `after`, and of a poll's `[run] deadline`, must be left for a source, an event or a send to start; "10s" where absent, and less than both. |
 | `server.work.spare_requests` | integer | How many of `requests` must be left for a send to start: the send, and the writes after it where the store writes over HTTP; 4 where absent, and fewer than `requests`. |
 
 ## `sources`
@@ -2246,6 +2535,11 @@ A GitHub repository's releases, tags and packages.
 | `sources.<name>.backfill` | integer | How many of the newest events the first poll announces, and the first poll of each signal but `package` the source takes later (ADR-0127); none where absent (ADR-0003). For an owner, it applies to the members the first listing finds; a member found later announces only what it publishes after it was found. |
 | `sources.<name>.codeowners` | array of string | Where a repository's CODEOWNERS file is looked for, in order, the first found read: at most 8 paths in the repository; where absent, the forge's own places in its own order: GitHub `.github/`, the root, `docs/`; GitLab the root, `docs/`, `.gitlab/`; Forgejo the root, `docs/`, `.gitea/`, `.forgejo/` (ADR-0073). |
 | `sources.<name>.codeowners_ref` | [CodeownersRef](#codeownersref) | The branch a repository's CODEOWNERS file is read at: "base", the branch each pull request merges into, or "default", the repository's default branch; where absent, the one the forge applies: "base" on GitHub and GitLab, "default" on Forgejo (Gitea applies "base": set it there) (ADR-0073). |
+| `sources.<name>.deployments` | table | Which deployments are announced where the signals take "deployment": their environments and states, whether they went to production, and whether each state ends in a post of its own or edits one; each state a deployment ends in, to any environment, where absent (ADR-0130). |
+| `sources.<name>.deployments.announce` | [DeploymentAnnounce](#deploymentannounce) | How a deployment is announced: once for each state it ends in ("final"), or as one post edited to each state it reaches, as an edited Release's is ("each"), where the destination edits; "final" where absent. |
+| `sources.<name>.deployments.environments` | array of string | The environments, as globs as `include` writes them, one of which a deployment announced went to; every environment where empty. |
+| `sources.<name>.deployments.production` | boolean | Whether only deployments to a production environment are announced (true), or only the others (false); both where absent. GitHub's `production_environment` says which, and where it is absent the environment named `production` is, as GitHub's own default; a GitLab environment is where its tier is `production`. |
+| `sources.<name>.deployments.states` | array of [DeploymentState](#deploymentstate) | The states a deployment is announced in: `queued`, `pending`, `waiting`, `in_progress`, `success`, `failure`, `error`, `inactive`, and GitLab's `cancelled`, `skipped`, `approved` and `rejected`; where absent, the states a deployment ends in (`success`, `failure`, `error`, `cancelled`, `skipped`) under `announce = "final"`, and every state under `announce = "each"`. |
 | `sources.<name>.discovery` | [Discovery](#discovery) | How an owner source finds the repositories that join or leave it: listing the owner each round ("list"), or only where it holds no listing, its selection changed or a delivery said the owner's repositories changed ("push"); "list" where absent. |
 | `sources.<name>.edits_depth` | integer | How many of the newest Releases a poll watches for an edit of their name or notes, where a route taking the source edits them (`edits = "release"`); 30 where absent, and at most `page`. |
 | `sources.<name>.exclude` | array of string | The names left out, as `include` writes them, whatever `include` says. |
@@ -2298,11 +2592,12 @@ A GitHub repository's releases, tags and packages.
 | `sources.<name>.most_listed` | integer | The most repositories a listing reads before the filters; 10000 where absent. A listing over it refuses the source for the round. |
 | `sources.<name>.most_members` | integer | The most members the filters may keep; 1000 where absent, and at most 100000. A selection over it refuses the source for the round. |
 | `sources.<name>.most_packages` | integer | The most entries one listing of packages reads; 1000 where absent, and at most 100000. A listing over it refuses the source for the round. |
-| `sources.<name>.moving` | array of string | The container tags that move from one image to the next, which are never announced, as globs as `include` writes them; `["latest"]` where absent. |
+| `sources.<name>.moving` | array of string | The container tags that move from one image to the next, which are never announced, as globs as `include` writes them; `["latest", "sha256-*"]` where absent, as a `sha256-<digest>` tag holds a signature or attestation and names no version. |
 | `sources.<name>.owner` | string | The organization, GitLab group or user whose repositories are the source's members, each polled on its own, in place of `repository`. |
 | `sources.<name>.package_types` | array of string | The types of package announced where the signals take "package", as the forge names them, such as `["container", "npm"]`; every type where absent. GitHub's are npm, maven, rubygems, docker, nuget and container. |
 | `sources.<name>.package_visibility` | [PackageVisibility](#packagevisibility) | Who may see a package's version: the stricter of the package's own visibility and its repository's ("stricter"), or the package's own ("package"); "stricter" where absent. A version not everyone may see reaches only `private` routes under `[doctor] private_to_public = "refuse"`. |
-| `sources.<name>.packages` | array of string | The packages announced, as globs as `include` writes them; every package where absent. |
+| `sources.<name>.packages` | array of string | The packages announced, as globs as `include` writes them; every package where absent. Beside `packages_through = "registry"`, each image's whole name. |
+| `sources.<name>.packages_through` | [PackagesThrough](#packagesthrough) | Where the package signal reads versions: "api", the forge's packages API, where absent; or "registry", each image `packages` names, the repository's owner's on `registry`, read through the OCI Distribution API: on ghcr.io with the source's token, sent to ghcr.io's token service alone, where it has one, and with an anonymous pull token otherwise, so a public image needs no token. "registry" is GitHub's, on a source naming one repository. |
 | `sources.<name>.page` | integer | How many of the newest items one page of each listing a poll reads asks for: releases, tags, runs, pull requests, issues, alerts and package versions; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of each listing one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll, and the first poll of a signal taken later, read one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB" where absent, and at most four times that. |
@@ -2334,7 +2629,23 @@ A GitHub repository's releases, tags and packages.
 | `sources.<name>.runs.conclusions` | array of [Conclusion](#conclusion) | How a finished run ended for it to be announced; every conclusion where empty. |
 | `sources.<name>.runs.from` | array of [RunFrom](#runfrom) | What runs are read from: "actions", the forge's own CI, and on GitHub "checks", the check suites and commit statuses other CI services report; `["actions"]` where absent. |
 | `sources.<name>.runs.triggers` | array of string | What started the runs announced, as the forge names it, such as `push` or `schedule`; GitLab's `merge_request_event` is written `pull_request`. Every trigger where empty. |
-| `sources.<name>.runs.workflows` | array of string | The workflows, pipelines, check suites' apps or status contexts whose runs are announced, as globs as `include` writes them; every one where empty. |
+
+### `sources.<name>.runs.workflows` of kind `github`: The globs of the workflows taken, such as `["ci", "release*"]`; every one where empty
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `sources.<name>.runs.workflows` | array of string | The globs of the workflows taken, such as `["ci", "release*"]`; every one where empty. |
+
+### `sources.<name>.runs.workflows` of kind `github`: The globs taken, and those left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `sources.<name>.runs.workflows` | table | The globs taken, and those left out. |
+| `sources.<name>.runs.workflows.glob` | array of string | The globs of the workflows taken; every one where absent. |
+| `sources.<name>.runs.workflows.not` | array of string | The globs of the workflows left out, whatever `glob` takes, such as `["codeql", "stale"]`. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `sources.<name>.sign_in` | table | How an operator signs in at the forge to apply a re-run, by its OAuth device flow; herald reads their permission on the repository with it right before each call (ADR-0068). |
 | `sources.<name>.sign_in.client_id` | string | The client id of the GitHub App, OAuth application or GitLab application with the device flow turned on; never that of the App a `write` names. A private GitHub repository needs a GitHub App's client id: its user token holds that App's read permissions alone. A GitHub App must be installed on the repository's account and hold no permission but read, its account permissions among them. |
 | `sources.<name>.sign_in.least` | [Permission](#permission) | The least the operator must be allowed on the repository: "write" (GitHub's write role, GitLab's Developer role, or above), "maintain" or "admin"; "write" where absent. |
@@ -2395,6 +2706,11 @@ A GitLab project's releases, tags and packages.
 | `sources.<name>.backfill` | integer | How many of the newest events the first poll announces, and the first poll of each signal but `package` the source takes later (ADR-0127); none where absent (ADR-0003). For an owner, it applies to the members the first listing finds; a member found later announces only what it publishes after it was found. |
 | `sources.<name>.codeowners` | array of string | Where a repository's CODEOWNERS file is looked for, in order, the first found read: at most 8 paths in the repository; where absent, the forge's own places in its own order: GitHub `.github/`, the root, `docs/`; GitLab the root, `docs/`, `.gitlab/`; Forgejo the root, `docs/`, `.gitea/`, `.forgejo/` (ADR-0073). |
 | `sources.<name>.codeowners_ref` | [CodeownersRef](#codeownersref) | The branch a repository's CODEOWNERS file is read at: "base", the branch each pull request merges into, or "default", the repository's default branch; where absent, the one the forge applies: "base" on GitHub and GitLab, "default" on Forgejo (Gitea applies "base": set it there) (ADR-0073). |
+| `sources.<name>.deployments` | table | Which deployments are announced where the signals take "deployment": their environments and states, whether they went to production, and whether each state ends in a post of its own or edits one; each state a deployment ends in, to any environment, where absent (ADR-0130). |
+| `sources.<name>.deployments.announce` | [DeploymentAnnounce](#deploymentannounce) | How a deployment is announced: once for each state it ends in ("final"), or as one post edited to each state it reaches, as an edited Release's is ("each"), where the destination edits; "final" where absent. |
+| `sources.<name>.deployments.environments` | array of string | The environments, as globs as `include` writes them, one of which a deployment announced went to; every environment where empty. |
+| `sources.<name>.deployments.production` | boolean | Whether only deployments to a production environment are announced (true), or only the others (false); both where absent. GitHub's `production_environment` says which, and where it is absent the environment named `production` is, as GitHub's own default; a GitLab environment is where its tier is `production`. |
+| `sources.<name>.deployments.states` | array of [DeploymentState](#deploymentstate) | The states a deployment is announced in: `queued`, `pending`, `waiting`, `in_progress`, `success`, `failure`, `error`, `inactive`, and GitLab's `cancelled`, `skipped`, `approved` and `rejected`; where absent, the states a deployment ends in (`success`, `failure`, `error`, `cancelled`, `skipped`) under `announce = "final"`, and every state under `announce = "each"`. |
 | `sources.<name>.discovery` | [Discovery](#discovery) | How an owner source finds the repositories that join or leave it: listing the owner each round ("list"), or only where it holds no listing, its selection changed or a delivery said the owner's repositories changed ("push"); "list" where absent. |
 | `sources.<name>.edits_depth` | integer | How many of the newest Releases a poll watches for an edit of their name or notes, where a route taking the source edits them (`edits = "release"`); 30 where absent, and at most `page`. |
 | `sources.<name>.exclude` | array of string | The names left out, as `include` writes them, whatever `include` says. |
@@ -2447,11 +2763,12 @@ A GitLab project's releases, tags and packages.
 | `sources.<name>.most_listed` | integer | The most repositories a listing reads before the filters; 10000 where absent. A listing over it refuses the source for the round. |
 | `sources.<name>.most_members` | integer | The most members the filters may keep; 1000 where absent, and at most 100000. A selection over it refuses the source for the round. |
 | `sources.<name>.most_packages` | integer | The most entries one listing of packages reads; 1000 where absent, and at most 100000. A listing over it refuses the source for the round. |
-| `sources.<name>.moving` | array of string | The container tags that move from one image to the next, which are never announced, as globs as `include` writes them; `["latest"]` where absent. |
+| `sources.<name>.moving` | array of string | The container tags that move from one image to the next, which are never announced, as globs as `include` writes them; `["latest", "sha256-*"]` where absent, as a `sha256-<digest>` tag holds a signature or attestation and names no version. |
 | `sources.<name>.owner` | string | The organization, GitLab group or user whose repositories are the source's members, each polled on its own, in place of `repository`. |
 | `sources.<name>.package_types` | array of string | The types of package announced where the signals take "package", as the forge names them, such as `["container", "npm"]`; every type where absent. GitHub's are npm, maven, rubygems, docker, nuget and container. |
 | `sources.<name>.package_visibility` | [PackageVisibility](#packagevisibility) | Who may see a package's version: the stricter of the package's own visibility and its repository's ("stricter"), or the package's own ("package"); "stricter" where absent. A version not everyone may see reaches only `private` routes under `[doctor] private_to_public = "refuse"`. |
-| `sources.<name>.packages` | array of string | The packages announced, as globs as `include` writes them; every package where absent. |
+| `sources.<name>.packages` | array of string | The packages announced, as globs as `include` writes them; every package where absent. Beside `packages_through = "registry"`, each image's whole name. |
+| `sources.<name>.packages_through` | [PackagesThrough](#packagesthrough) | Where the package signal reads versions: "api", the forge's packages API, where absent; or "registry", each image `packages` names, the repository's owner's on `registry`, read through the OCI Distribution API: on ghcr.io with the source's token, sent to ghcr.io's token service alone, where it has one, and with an anonymous pull token otherwise, so a public image needs no token. "registry" is GitHub's, on a source naming one repository. |
 | `sources.<name>.page` | integer | How many of the newest items one page of each listing a poll reads asks for: releases, tags, runs, pull requests, issues, alerts and package versions; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of each listing one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll, and the first poll of a signal taken later, read one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB" where absent, and at most four times that. |
@@ -2483,7 +2800,23 @@ A GitLab project's releases, tags and packages.
 | `sources.<name>.runs.conclusions` | array of [Conclusion](#conclusion) | How a finished run ended for it to be announced; every conclusion where empty. |
 | `sources.<name>.runs.from` | array of [RunFrom](#runfrom) | What runs are read from: "actions", the forge's own CI, and on GitHub "checks", the check suites and commit statuses other CI services report; `["actions"]` where absent. |
 | `sources.<name>.runs.triggers` | array of string | What started the runs announced, as the forge names it, such as `push` or `schedule`; GitLab's `merge_request_event` is written `pull_request`. Every trigger where empty. |
-| `sources.<name>.runs.workflows` | array of string | The workflows, pipelines, check suites' apps or status contexts whose runs are announced, as globs as `include` writes them; every one where empty. |
+
+### `sources.<name>.runs.workflows` of kind `gitlab`: The globs of the workflows taken, such as `["ci", "release*"]`; every one where empty
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `sources.<name>.runs.workflows` | array of string | The globs of the workflows taken, such as `["ci", "release*"]`; every one where empty. |
+
+### `sources.<name>.runs.workflows` of kind `gitlab`: The globs taken, and those left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `sources.<name>.runs.workflows` | table | The globs taken, and those left out. |
+| `sources.<name>.runs.workflows.glob` | array of string | The globs of the workflows taken; every one where absent. |
+| `sources.<name>.runs.workflows.not` | array of string | The globs of the workflows left out, whatever `glob` takes, such as `["codeql", "stale"]`. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `sources.<name>.sign_in` | table | How an operator signs in at the forge to apply a re-run, by its OAuth device flow; herald reads their permission on the repository with it right before each call (ADR-0068). |
 | `sources.<name>.sign_in.client_id` | string | The client id of the GitHub App, OAuth application or GitLab application with the device flow turned on; never that of the App a `write` names. A private GitHub repository needs a GitHub App's client id: its user token holds that App's read permissions alone. A GitHub App must be installed on the repository's account and hold no permission but read, its account permissions among them. |
 | `sources.<name>.sign_in.least` | [Permission](#permission) | The least the operator must be allowed on the repository: "write" (GitHub's write role, GitLab's Developer role, or above), "maintain" or "admin"; "write" where absent. |
@@ -2544,6 +2877,11 @@ A Forgejo or Gitea repository's releases, tags and packages.
 | `sources.<name>.backfill` | integer | How many of the newest events the first poll announces, and the first poll of each signal but `package` the source takes later (ADR-0127); none where absent (ADR-0003). For an owner, it applies to the members the first listing finds; a member found later announces only what it publishes after it was found. |
 | `sources.<name>.codeowners` | array of string | Where a repository's CODEOWNERS file is looked for, in order, the first found read: at most 8 paths in the repository; where absent, the forge's own places in its own order: GitHub `.github/`, the root, `docs/`; GitLab the root, `docs/`, `.gitlab/`; Forgejo the root, `docs/`, `.gitea/`, `.forgejo/` (ADR-0073). |
 | `sources.<name>.codeowners_ref` | [CodeownersRef](#codeownersref) | The branch a repository's CODEOWNERS file is read at: "base", the branch each pull request merges into, or "default", the repository's default branch; where absent, the one the forge applies: "base" on GitHub and GitLab, "default" on Forgejo (Gitea applies "base": set it there) (ADR-0073). |
+| `sources.<name>.deployments` | table | Which deployments are announced where the signals take "deployment": their environments and states, whether they went to production, and whether each state ends in a post of its own or edits one; each state a deployment ends in, to any environment, where absent (ADR-0130). |
+| `sources.<name>.deployments.announce` | [DeploymentAnnounce](#deploymentannounce) | How a deployment is announced: once for each state it ends in ("final"), or as one post edited to each state it reaches, as an edited Release's is ("each"), where the destination edits; "final" where absent. |
+| `sources.<name>.deployments.environments` | array of string | The environments, as globs as `include` writes them, one of which a deployment announced went to; every environment where empty. |
+| `sources.<name>.deployments.production` | boolean | Whether only deployments to a production environment are announced (true), or only the others (false); both where absent. GitHub's `production_environment` says which, and where it is absent the environment named `production` is, as GitHub's own default; a GitLab environment is where its tier is `production`. |
+| `sources.<name>.deployments.states` | array of [DeploymentState](#deploymentstate) | The states a deployment is announced in: `queued`, `pending`, `waiting`, `in_progress`, `success`, `failure`, `error`, `inactive`, and GitLab's `cancelled`, `skipped`, `approved` and `rejected`; where absent, the states a deployment ends in (`success`, `failure`, `error`, `cancelled`, `skipped`) under `announce = "final"`, and every state under `announce = "each"`. |
 | `sources.<name>.discovery` | [Discovery](#discovery) | How an owner source finds the repositories that join or leave it: listing the owner each round ("list"), or only where it holds no listing, its selection changed or a delivery said the owner's repositories changed ("push"); "list" where absent. |
 | `sources.<name>.edits_depth` | integer | How many of the newest Releases a poll watches for an edit of their name or notes, where a route taking the source edits them (`edits = "release"`); 30 where absent, and at most `page`. |
 | `sources.<name>.exclude` | array of string | The names left out, as `include` writes them, whatever `include` says. |
@@ -2596,11 +2934,12 @@ A Forgejo or Gitea repository's releases, tags and packages.
 | `sources.<name>.most_listed` | integer | The most repositories a listing reads before the filters; 10000 where absent. A listing over it refuses the source for the round. |
 | `sources.<name>.most_members` | integer | The most members the filters may keep; 1000 where absent, and at most 100000. A selection over it refuses the source for the round. |
 | `sources.<name>.most_packages` | integer | The most entries one listing of packages reads; 1000 where absent, and at most 100000. A listing over it refuses the source for the round. |
-| `sources.<name>.moving` | array of string | The container tags that move from one image to the next, which are never announced, as globs as `include` writes them; `["latest"]` where absent. |
+| `sources.<name>.moving` | array of string | The container tags that move from one image to the next, which are never announced, as globs as `include` writes them; `["latest", "sha256-*"]` where absent, as a `sha256-<digest>` tag holds a signature or attestation and names no version. |
 | `sources.<name>.owner` | string | The organization, GitLab group or user whose repositories are the source's members, each polled on its own, in place of `repository`. |
 | `sources.<name>.package_types` | array of string | The types of package announced where the signals take "package", as the forge names them, such as `["container", "npm"]`; every type where absent. GitHub's are npm, maven, rubygems, docker, nuget and container. |
 | `sources.<name>.package_visibility` | [PackageVisibility](#packagevisibility) | Who may see a package's version: the stricter of the package's own visibility and its repository's ("stricter"), or the package's own ("package"); "stricter" where absent. A version not everyone may see reaches only `private` routes under `[doctor] private_to_public = "refuse"`. |
-| `sources.<name>.packages` | array of string | The packages announced, as globs as `include` writes them; every package where absent. |
+| `sources.<name>.packages` | array of string | The packages announced, as globs as `include` writes them; every package where absent. Beside `packages_through = "registry"`, each image's whole name. |
+| `sources.<name>.packages_through` | [PackagesThrough](#packagesthrough) | Where the package signal reads versions: "api", the forge's packages API, where absent; or "registry", each image `packages` names, the repository's owner's on `registry`, read through the OCI Distribution API: on ghcr.io with the source's token, sent to ghcr.io's token service alone, where it has one, and with an anonymous pull token otherwise, so a public image needs no token. "registry" is GitHub's, on a source naming one repository. |
 | `sources.<name>.page` | integer | How many of the newest items one page of each listing a poll reads asks for: releases, tags, runs, pull requests, issues, alerts and package versions; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of each listing one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll, and the first poll of a signal taken later, read one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB" where absent, and at most four times that. |
@@ -2632,7 +2971,23 @@ A Forgejo or Gitea repository's releases, tags and packages.
 | `sources.<name>.runs.conclusions` | array of [Conclusion](#conclusion) | How a finished run ended for it to be announced; every conclusion where empty. |
 | `sources.<name>.runs.from` | array of [RunFrom](#runfrom) | What runs are read from: "actions", the forge's own CI, and on GitHub "checks", the check suites and commit statuses other CI services report; `["actions"]` where absent. |
 | `sources.<name>.runs.triggers` | array of string | What started the runs announced, as the forge names it, such as `push` or `schedule`; GitLab's `merge_request_event` is written `pull_request`. Every trigger where empty. |
-| `sources.<name>.runs.workflows` | array of string | The workflows, pipelines, check suites' apps or status contexts whose runs are announced, as globs as `include` writes them; every one where empty. |
+
+### `sources.<name>.runs.workflows` of kind `forgejo`: The globs of the workflows taken, such as `["ci", "release*"]`; every one where empty
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `sources.<name>.runs.workflows` | array of string | The globs of the workflows taken, such as `["ci", "release*"]`; every one where empty. |
+
+### `sources.<name>.runs.workflows` of kind `forgejo`: The globs taken, and those left out
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `sources.<name>.runs.workflows` | table | The globs taken, and those left out. |
+| `sources.<name>.runs.workflows.glob` | array of string | The globs of the workflows taken; every one where absent. |
+| `sources.<name>.runs.workflows.not` | array of string | The globs of the workflows left out, whatever `glob` takes, such as `["codeql", "stale"]`. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `sources.<name>.sign_in` | table | How an operator signs in at the forge to apply a re-run, by its OAuth device flow; herald reads their permission on the repository with it right before each call (ADR-0068). |
 | `sources.<name>.sign_in.client_id` | string | The client id of the GitHub App, OAuth application or GitLab application with the device flow turned on; never that of the App a `write` names. A private GitHub repository needs a GitHub App's client id: its user token holds that App's read permissions alone. A GitHub App must be installed on the repository's account and hold no permission but read, its account permissions among them. |
 | `sources.<name>.sign_in.least` | [Permission](#permission) | The least the operator must be allowed on the repository: "write" (GitHub's write role, GitLab's Developer role, or above), "maintain" or "admin"; "write" where absent. |
@@ -2672,13 +3027,13 @@ A GitHub owner's container images, each announced as the project of the reposito
 | `sources.<name>.keep_members` | [Duration](#duration) | How long an image that left the owner is kept, with its cursor; "30d" where absent. |
 | `sources.<name>.kind` | string |  |
 | `sources.<name>.most_packages` | integer | The most images a listing reads before it refuses the round; 1000 where absent, and at most 100000. |
-| `sources.<name>.moving` | array of string | Globs of the tags never announced, as they move from one image to the next; `["latest"]` where absent. |
+| `sources.<name>.moving` | array of string | Globs of the tags never announced, as they move from one image to the next or name no version; `["latest", "sha256-*"]` where absent, as a `sha256-<digest>` tag holds a signature or attestation. |
 | `sources.<name>.owner` | string | The GitHub organization or user whose container images the source takes. |
 | `sources.<name>.package_visibility` | [PackageVisibility](#packagevisibility) | Who may see an image linked to a repository: `stricter`, the stricter of the image's visibility and its repository's, where absent, or `package`, the image's own. |
 | `sources.<name>.page` | integer | How many of an image's newest versions one page a poll reads asks for; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of an image's versions one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll reads one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB" where absent, and at most four times that. |
-| `sources.<name>.project` | string | The project an image linked to a repository is announced as: a template over the repository's `repository.*`, as an owner source renders it; the repository's name where absent. An image linked to none is announced as its own name. |
+| `sources.<name>.project` | string | The project an image linked to a repository is announced as: a template over the repository's `repository.*`, as an owner source renders it, and the image's name as `image`; the repository's name where absent. An image linked to none is announced as its own name. |
 | `sources.<name>.registry` | string | The registry's host the images are named on, in their identities; ghcr.io beside api.github.com, and `containers.<host>` beside a GitHub Enterprise Server or a GHE.com tenant, where absent. |
 | `sources.<name>.remembered` | integer | How many identities each image's cursor remembers; 500 where absent, and at least `page`. |
 | `sources.<name>.token` | table | A token that may read the owner's packages, which GitHub asks for even for public images. |
@@ -2692,7 +3047,7 @@ A package's versions on Packagist.
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `sources.<name>` | table | A package's versions on Packagist. |
-| `sources.<name>.api` | string | The registry's base URL, for a mirror or a private registry that answers as the public one does; the public registry's where absent. |
+| `sources.<name>.api` | string | The registry's base URL, for a mirror or a private registry that answers as the public one does; the public registry's where absent. A Python index's is its Simple API's, such as `https://pypi.org/simple`. |
 | `sources.<name>.backfill` | integer | How many of the newest versions the first poll announces; none where absent (ADR-0003). |
 | `sources.<name>.exclude` | array of string | Globs of the package names a namespace source leaves out, whatever `include` says. |
 | `sources.<name>.include` | array of string | Globs of the package names a namespace source takes; every name where empty. |
@@ -2701,24 +3056,25 @@ A package's versions on Packagist.
 | `sources.<name>.listed_page` | integer | How many packages one page of a namespace's listing asks for, where the registry pages it; the most it allows where absent. |
 | `sources.<name>.listing` | [VendorListing](#vendorlisting) | How a Packagist vendor's packages are listed: `packagist`, through `/packages/list.json` at `listing_api`, where absent, or `composer`, through a Composer repository's `packages.json` at `api`. |
 | `sources.<name>.listing_api` | string | The base URL serving Packagist's `/packages/list.json` for a vendor source; `https://packagist.org` where absent. |
-| `sources.<name>.missing` | [Missing](#missing) | What a poll makes of its package answered as not found (404): a failed poll ("fail"), counted towards `[run] failing_polls`; or nothing yet ("wait"), read again at the next poll and never a failed poll, which `herald doctor --online` names. A namespace source takes none. "fail" where absent (ADR-0129). |
 | `sources.<name>.most_listed` | integer | The most packages a namespace's listing reads before `include` and `exclude`; 10000 where absent. A namespace listing more is refused for the round. |
 | `sources.<name>.most_members` | integer | The most packages `include` and `exclude` may keep; 1000 where absent, and at most 100000. A namespace keeping more is refused for the round. |
 | `sources.<name>.namespace` | string | The Docker Hub namespace whose repositories the source takes, each polled on its own; exclusive with `package`. |
 | `sources.<name>.ordering` | [TagOrdering](#tagordering) | How Docker Hub lists a repository's tags for a poll: `last_updated`, the most recently pushed first, where unset, or `name`. |
 | `sources.<name>.owner` | string | The crates.io owner whose crates the source takes, each polled on its own, as crates.io writes owners: `user:<login>` or `team:github:<org>:<team>`; exclusive with `package`. |
-| `sources.<name>.package` | string | The package, as the registry names it: `vendor/name` on Packagist, a crate's name, an npm package's name such as `@scope/name`, or a Docker Hub repository such as `library/caddy`, where an official image may leave out `library/`. |
+| `sources.<name>.package` | string | The package, as the registry names it: `vendor/name` on Packagist, a crate's name, an npm package's name such as `@scope/name`, a Docker Hub repository such as `library/caddy`, where an official image may leave out `library/`, or a PyPI project's name. |
 | `sources.<name>.page` | integer | How many of the newest versions one page a poll reads asks for; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of crates.io's or Docker Hub's versions one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll reads one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
-| `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm, where absent, and at most four times that. |
+| `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm and PyPI, where absent, and at most four times that. |
 | `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
 | `sources.<name>.scope` | string | The npm scope whose packages the source takes, each polled on its own, such as `@acme`; exclusive with `package`. |
-| `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; or a Docker Hub personal access token, exchanged with `username` for a bearer token. crates.io takes none. |
+| `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; a Docker Hub personal access token, exchanged with `username` for a bearer token; or a private Python index's, sent as HTTP Basic with `username`. crates.io takes none. |
 | `sources.<name>.token.secret` | string | The secret's name. |
+| `sources.<name>.unpublished` | [Unpublished](#unpublished) | What a source naming one package does while the registry answers that it has no such package: `fail`, as on any other refusal, where absent, or `wait`, finding nothing yet for `unpublished_window` and announcing the package's first versions once they are published. A package the source has seen versions of fails once it is gone, either way. |
+| `sources.<name>.unpublished_window` | [Duration](#duration) | How long `unpublished = "wait"` waits for the package's first version, from the poll that first finds it missing, before the poll fails; "30d" where absent, and at most "365d". |
 | `sources.<name>.unscoped` | boolean | Whether an npm scope source also takes the packages its organization owns outside the scope. |
-| `sources.<name>.username` | string | The Docker Hub account `token` belongs to. |
+| `sources.<name>.username` | string | The Docker Hub or private Python index account `token` belongs to. |
 | `sources.<name>.vendor` | string | The Packagist vendor whose packages the source takes, each polled on its own; exclusive with `package`. |
-| `sources.<name>.visibility` | [Declared](#declared) | Who may see a namespace's packages where its listing does not say: `public` declares them public. Where absent, they are public when the source has no token and private when it has one, which a token may list. |
+| `sources.<name>.visibility` | [Declared](#declared) | Who may see the source's packages, where a namespace's listing does not say: `public` declares them public. Where absent, they are public when the source has no token and private when it has one, which a token may read. |
 
 ### `sources.<name>` of kind `crates-io`
 
@@ -2727,7 +3083,7 @@ A crate's versions on crates.io.
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `sources.<name>` | table | A crate's versions on crates.io. |
-| `sources.<name>.api` | string | The registry's base URL, for a mirror or a private registry that answers as the public one does; the public registry's where absent. |
+| `sources.<name>.api` | string | The registry's base URL, for a mirror or a private registry that answers as the public one does; the public registry's where absent. A Python index's is its Simple API's, such as `https://pypi.org/simple`. |
 | `sources.<name>.backfill` | integer | How many of the newest versions the first poll announces; none where absent (ADR-0003). |
 | `sources.<name>.exclude` | array of string | Globs of the package names a namespace source leaves out, whatever `include` says. |
 | `sources.<name>.include` | array of string | Globs of the package names a namespace source takes; every name where empty. |
@@ -2736,24 +3092,25 @@ A crate's versions on crates.io.
 | `sources.<name>.listed_page` | integer | How many packages one page of a namespace's listing asks for, where the registry pages it; the most it allows where absent. |
 | `sources.<name>.listing` | [VendorListing](#vendorlisting) | How a Packagist vendor's packages are listed: `packagist`, through `/packages/list.json` at `listing_api`, where absent, or `composer`, through a Composer repository's `packages.json` at `api`. |
 | `sources.<name>.listing_api` | string | The base URL serving Packagist's `/packages/list.json` for a vendor source; `https://packagist.org` where absent. |
-| `sources.<name>.missing` | [Missing](#missing) | What a poll makes of its package answered as not found (404): a failed poll ("fail"), counted towards `[run] failing_polls`; or nothing yet ("wait"), read again at the next poll and never a failed poll, which `herald doctor --online` names. A namespace source takes none. "fail" where absent (ADR-0129). |
 | `sources.<name>.most_listed` | integer | The most packages a namespace's listing reads before `include` and `exclude`; 10000 where absent. A namespace listing more is refused for the round. |
 | `sources.<name>.most_members` | integer | The most packages `include` and `exclude` may keep; 1000 where absent, and at most 100000. A namespace keeping more is refused for the round. |
 | `sources.<name>.namespace` | string | The Docker Hub namespace whose repositories the source takes, each polled on its own; exclusive with `package`. |
 | `sources.<name>.ordering` | [TagOrdering](#tagordering) | How Docker Hub lists a repository's tags for a poll: `last_updated`, the most recently pushed first, where unset, or `name`. |
 | `sources.<name>.owner` | string | The crates.io owner whose crates the source takes, each polled on its own, as crates.io writes owners: `user:<login>` or `team:github:<org>:<team>`; exclusive with `package`. |
-| `sources.<name>.package` | string | The package, as the registry names it: `vendor/name` on Packagist, a crate's name, an npm package's name such as `@scope/name`, or a Docker Hub repository such as `library/caddy`, where an official image may leave out `library/`. |
+| `sources.<name>.package` | string | The package, as the registry names it: `vendor/name` on Packagist, a crate's name, an npm package's name such as `@scope/name`, a Docker Hub repository such as `library/caddy`, where an official image may leave out `library/`, or a PyPI project's name. |
 | `sources.<name>.page` | integer | How many of the newest versions one page a poll reads asks for; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of crates.io's or Docker Hub's versions one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll reads one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
-| `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm, where absent, and at most four times that. |
+| `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm and PyPI, where absent, and at most four times that. |
 | `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
 | `sources.<name>.scope` | string | The npm scope whose packages the source takes, each polled on its own, such as `@acme`; exclusive with `package`. |
-| `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; or a Docker Hub personal access token, exchanged with `username` for a bearer token. crates.io takes none. |
+| `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; a Docker Hub personal access token, exchanged with `username` for a bearer token; or a private Python index's, sent as HTTP Basic with `username`. crates.io takes none. |
 | `sources.<name>.token.secret` | string | The secret's name. |
+| `sources.<name>.unpublished` | [Unpublished](#unpublished) | What a source naming one package does while the registry answers that it has no such package: `fail`, as on any other refusal, where absent, or `wait`, finding nothing yet for `unpublished_window` and announcing the package's first versions once they are published. A package the source has seen versions of fails once it is gone, either way. |
+| `sources.<name>.unpublished_window` | [Duration](#duration) | How long `unpublished = "wait"` waits for the package's first version, from the poll that first finds it missing, before the poll fails; "30d" where absent, and at most "365d". |
 | `sources.<name>.unscoped` | boolean | Whether an npm scope source also takes the packages its organization owns outside the scope. |
-| `sources.<name>.username` | string | The Docker Hub account `token` belongs to. |
+| `sources.<name>.username` | string | The Docker Hub or private Python index account `token` belongs to. |
 | `sources.<name>.vendor` | string | The Packagist vendor whose packages the source takes, each polled on its own; exclusive with `package`. |
-| `sources.<name>.visibility` | [Declared](#declared) | Who may see a namespace's packages where its listing does not say: `public` declares them public. Where absent, they are public when the source has no token and private when it has one, which a token may list. |
+| `sources.<name>.visibility` | [Declared](#declared) | Who may see the source's packages, where a namespace's listing does not say: `public` declares them public. Where absent, they are public when the source has no token and private when it has one, which a token may read. |
 
 ### `sources.<name>` of kind `npm`
 
@@ -2762,7 +3119,7 @@ A package's versions on the npm registry.
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `sources.<name>` | table | A package's versions on the npm registry. |
-| `sources.<name>.api` | string | The registry's base URL, for a mirror or a private registry that answers as the public one does; the public registry's where absent. |
+| `sources.<name>.api` | string | The registry's base URL, for a mirror or a private registry that answers as the public one does; the public registry's where absent. A Python index's is its Simple API's, such as `https://pypi.org/simple`. |
 | `sources.<name>.backfill` | integer | How many of the newest versions the first poll announces; none where absent (ADR-0003). |
 | `sources.<name>.exclude` | array of string | Globs of the package names a namespace source leaves out, whatever `include` says. |
 | `sources.<name>.include` | array of string | Globs of the package names a namespace source takes; every name where empty. |
@@ -2771,24 +3128,25 @@ A package's versions on the npm registry.
 | `sources.<name>.listed_page` | integer | How many packages one page of a namespace's listing asks for, where the registry pages it; the most it allows where absent. |
 | `sources.<name>.listing` | [VendorListing](#vendorlisting) | How a Packagist vendor's packages are listed: `packagist`, through `/packages/list.json` at `listing_api`, where absent, or `composer`, through a Composer repository's `packages.json` at `api`. |
 | `sources.<name>.listing_api` | string | The base URL serving Packagist's `/packages/list.json` for a vendor source; `https://packagist.org` where absent. |
-| `sources.<name>.missing` | [Missing](#missing) | What a poll makes of its package answered as not found (404): a failed poll ("fail"), counted towards `[run] failing_polls`; or nothing yet ("wait"), read again at the next poll and never a failed poll, which `herald doctor --online` names. A namespace source takes none. "fail" where absent (ADR-0129). |
 | `sources.<name>.most_listed` | integer | The most packages a namespace's listing reads before `include` and `exclude`; 10000 where absent. A namespace listing more is refused for the round. |
 | `sources.<name>.most_members` | integer | The most packages `include` and `exclude` may keep; 1000 where absent, and at most 100000. A namespace keeping more is refused for the round. |
 | `sources.<name>.namespace` | string | The Docker Hub namespace whose repositories the source takes, each polled on its own; exclusive with `package`. |
 | `sources.<name>.ordering` | [TagOrdering](#tagordering) | How Docker Hub lists a repository's tags for a poll: `last_updated`, the most recently pushed first, where unset, or `name`. |
 | `sources.<name>.owner` | string | The crates.io owner whose crates the source takes, each polled on its own, as crates.io writes owners: `user:<login>` or `team:github:<org>:<team>`; exclusive with `package`. |
-| `sources.<name>.package` | string | The package, as the registry names it: `vendor/name` on Packagist, a crate's name, an npm package's name such as `@scope/name`, or a Docker Hub repository such as `library/caddy`, where an official image may leave out `library/`. |
+| `sources.<name>.package` | string | The package, as the registry names it: `vendor/name` on Packagist, a crate's name, an npm package's name such as `@scope/name`, a Docker Hub repository such as `library/caddy`, where an official image may leave out `library/`, or a PyPI project's name. |
 | `sources.<name>.page` | integer | How many of the newest versions one page a poll reads asks for; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of crates.io's or Docker Hub's versions one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll reads one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
-| `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm, where absent, and at most four times that. |
+| `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm and PyPI, where absent, and at most four times that. |
 | `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
 | `sources.<name>.scope` | string | The npm scope whose packages the source takes, each polled on its own, such as `@acme`; exclusive with `package`. |
-| `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; or a Docker Hub personal access token, exchanged with `username` for a bearer token. crates.io takes none. |
+| `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; a Docker Hub personal access token, exchanged with `username` for a bearer token; or a private Python index's, sent as HTTP Basic with `username`. crates.io takes none. |
 | `sources.<name>.token.secret` | string | The secret's name. |
+| `sources.<name>.unpublished` | [Unpublished](#unpublished) | What a source naming one package does while the registry answers that it has no such package: `fail`, as on any other refusal, where absent, or `wait`, finding nothing yet for `unpublished_window` and announcing the package's first versions once they are published. A package the source has seen versions of fails once it is gone, either way. |
+| `sources.<name>.unpublished_window` | [Duration](#duration) | How long `unpublished = "wait"` waits for the package's first version, from the poll that first finds it missing, before the poll fails; "30d" where absent, and at most "365d". |
 | `sources.<name>.unscoped` | boolean | Whether an npm scope source also takes the packages its organization owns outside the scope. |
-| `sources.<name>.username` | string | The Docker Hub account `token` belongs to. |
+| `sources.<name>.username` | string | The Docker Hub or private Python index account `token` belongs to. |
 | `sources.<name>.vendor` | string | The Packagist vendor whose packages the source takes, each polled on its own; exclusive with `package`. |
-| `sources.<name>.visibility` | [Declared](#declared) | Who may see a namespace's packages where its listing does not say: `public` declares them public. Where absent, they are public when the source has no token and private when it has one, which a token may list. |
+| `sources.<name>.visibility` | [Declared](#declared) | Who may see the source's packages, where a namespace's listing does not say: `public` declares them public. Where absent, they are public when the source has no token and private when it has one, which a token may read. |
 
 ### `sources.<name>` of kind `docker-hub`
 
@@ -2797,7 +3155,7 @@ A repository's tags on Docker Hub.
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `sources.<name>` | table | A repository's tags on Docker Hub. |
-| `sources.<name>.api` | string | The registry's base URL, for a mirror or a private registry that answers as the public one does; the public registry's where absent. |
+| `sources.<name>.api` | string | The registry's base URL, for a mirror or a private registry that answers as the public one does; the public registry's where absent. A Python index's is its Simple API's, such as `https://pypi.org/simple`. |
 | `sources.<name>.backfill` | integer | How many of the newest versions the first poll announces; none where absent (ADR-0003). |
 | `sources.<name>.exclude` | array of string | Globs of the package names a namespace source leaves out, whatever `include` says. |
 | `sources.<name>.include` | array of string | Globs of the package names a namespace source takes; every name where empty. |
@@ -2806,24 +3164,61 @@ A repository's tags on Docker Hub.
 | `sources.<name>.listed_page` | integer | How many packages one page of a namespace's listing asks for, where the registry pages it; the most it allows where absent. |
 | `sources.<name>.listing` | [VendorListing](#vendorlisting) | How a Packagist vendor's packages are listed: `packagist`, through `/packages/list.json` at `listing_api`, where absent, or `composer`, through a Composer repository's `packages.json` at `api`. |
 | `sources.<name>.listing_api` | string | The base URL serving Packagist's `/packages/list.json` for a vendor source; `https://packagist.org` where absent. |
-| `sources.<name>.missing` | [Missing](#missing) | What a poll makes of its package answered as not found (404): a failed poll ("fail"), counted towards `[run] failing_polls`; or nothing yet ("wait"), read again at the next poll and never a failed poll, which `herald doctor --online` names. A namespace source takes none. "fail" where absent (ADR-0129). |
 | `sources.<name>.most_listed` | integer | The most packages a namespace's listing reads before `include` and `exclude`; 10000 where absent. A namespace listing more is refused for the round. |
 | `sources.<name>.most_members` | integer | The most packages `include` and `exclude` may keep; 1000 where absent, and at most 100000. A namespace keeping more is refused for the round. |
 | `sources.<name>.namespace` | string | The Docker Hub namespace whose repositories the source takes, each polled on its own; exclusive with `package`. |
 | `sources.<name>.ordering` | [TagOrdering](#tagordering) | How Docker Hub lists a repository's tags for a poll: `last_updated`, the most recently pushed first, where unset, or `name`. |
 | `sources.<name>.owner` | string | The crates.io owner whose crates the source takes, each polled on its own, as crates.io writes owners: `user:<login>` or `team:github:<org>:<team>`; exclusive with `package`. |
-| `sources.<name>.package` | string | The package, as the registry names it: `vendor/name` on Packagist, a crate's name, an npm package's name such as `@scope/name`, or a Docker Hub repository such as `library/caddy`, where an official image may leave out `library/`. |
+| `sources.<name>.package` | string | The package, as the registry names it: `vendor/name` on Packagist, a crate's name, an npm package's name such as `@scope/name`, a Docker Hub repository such as `library/caddy`, where an official image may leave out `library/`, or a PyPI project's name. |
 | `sources.<name>.page` | integer | How many of the newest versions one page a poll reads asks for; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of crates.io's or Docker Hub's versions one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll reads one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
-| `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm, where absent, and at most four times that. |
+| `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm and PyPI, where absent, and at most four times that. |
 | `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
 | `sources.<name>.scope` | string | The npm scope whose packages the source takes, each polled on its own, such as `@acme`; exclusive with `package`. |
-| `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; or a Docker Hub personal access token, exchanged with `username` for a bearer token. crates.io takes none. |
+| `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; a Docker Hub personal access token, exchanged with `username` for a bearer token; or a private Python index's, sent as HTTP Basic with `username`. crates.io takes none. |
 | `sources.<name>.token.secret` | string | The secret's name. |
+| `sources.<name>.unpublished` | [Unpublished](#unpublished) | What a source naming one package does while the registry answers that it has no such package: `fail`, as on any other refusal, where absent, or `wait`, finding nothing yet for `unpublished_window` and announcing the package's first versions once they are published. A package the source has seen versions of fails once it is gone, either way. |
+| `sources.<name>.unpublished_window` | [Duration](#duration) | How long `unpublished = "wait"` waits for the package's first version, from the poll that first finds it missing, before the poll fails; "30d" where absent, and at most "365d". |
 | `sources.<name>.unscoped` | boolean | Whether an npm scope source also takes the packages its organization owns outside the scope. |
-| `sources.<name>.username` | string | The Docker Hub account `token` belongs to. |
+| `sources.<name>.username` | string | The Docker Hub or private Python index account `token` belongs to. |
 | `sources.<name>.vendor` | string | The Packagist vendor whose packages the source takes, each polled on its own; exclusive with `package`. |
-| `sources.<name>.visibility` | [Declared](#declared) | Who may see a namespace's packages where its listing does not say: `public` declares them public. Where absent, they are public when the source has no token and private when it has one, which a token may list. |
+| `sources.<name>.visibility` | [Declared](#declared) | Who may see the source's packages, where a namespace's listing does not say: `public` declares them public. Where absent, they are public when the source has no token and private when it has one, which a token may read. |
+
+### `sources.<name>` of kind `pypi`
+
+A project's versions on PyPI, or on any Python index serving the Simple API.
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `sources.<name>` | table | A project's versions on PyPI, or on any Python index serving the Simple API. |
+| `sources.<name>.api` | string | The registry's base URL, for a mirror or a private registry that answers as the public one does; the public registry's where absent. A Python index's is its Simple API's, such as `https://pypi.org/simple`. |
+| `sources.<name>.backfill` | integer | How many of the newest versions the first poll announces; none where absent (ADR-0003). |
+| `sources.<name>.exclude` | array of string | Globs of the package names a namespace source leaves out, whatever `include` says. |
+| `sources.<name>.include` | array of string | Globs of the package names a namespace source takes; every name where empty. |
+| `sources.<name>.keep_members` | [Duration](#duration) | How long a package that left the namespace is kept, with its cursor, before it is forgotten; "30d" where absent. |
+| `sources.<name>.kind` | string |  |
+| `sources.<name>.listed_page` | integer | How many packages one page of a namespace's listing asks for, where the registry pages it; the most it allows where absent. |
+| `sources.<name>.listing` | [VendorListing](#vendorlisting) | How a Packagist vendor's packages are listed: `packagist`, through `/packages/list.json` at `listing_api`, where absent, or `composer`, through a Composer repository's `packages.json` at `api`. |
+| `sources.<name>.listing_api` | string | The base URL serving Packagist's `/packages/list.json` for a vendor source; `https://packagist.org` where absent. |
+| `sources.<name>.most_listed` | integer | The most packages a namespace's listing reads before `include` and `exclude`; 10000 where absent. A namespace listing more is refused for the round. |
+| `sources.<name>.most_members` | integer | The most packages `include` and `exclude` may keep; 1000 where absent, and at most 100000. A namespace keeping more is refused for the round. |
+| `sources.<name>.namespace` | string | The Docker Hub namespace whose repositories the source takes, each polled on its own; exclusive with `package`. |
+| `sources.<name>.ordering` | [TagOrdering](#tagordering) | How Docker Hub lists a repository's tags for a poll: `last_updated`, the most recently pushed first, where unset, or `name`. |
+| `sources.<name>.owner` | string | The crates.io owner whose crates the source takes, each polled on its own, as crates.io writes owners: `user:<login>` or `team:github:<org>:<team>`; exclusive with `package`. |
+| `sources.<name>.package` | string | The package, as the registry names it: `vendor/name` on Packagist, a crate's name, an npm package's name such as `@scope/name`, a Docker Hub repository such as `library/caddy`, where an official image may leave out `library/`, or a PyPI project's name. |
+| `sources.<name>.page` | integer | How many of the newest versions one page a poll reads asks for; 30 where absent. |
+| `sources.<name>.pages` | integer | The most pages of crates.io's or Docker Hub's versions one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll reads one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
+| `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm and PyPI, where absent, and at most four times that. |
+| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
+| `sources.<name>.scope` | string | The npm scope whose packages the source takes, each polled on its own, such as `@acme`; exclusive with `package`. |
+| `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; a Docker Hub personal access token, exchanged with `username` for a bearer token; or a private Python index's, sent as HTTP Basic with `username`. crates.io takes none. |
+| `sources.<name>.token.secret` | string | The secret's name. |
+| `sources.<name>.unpublished` | [Unpublished](#unpublished) | What a source naming one package does while the registry answers that it has no such package: `fail`, as on any other refusal, where absent, or `wait`, finding nothing yet for `unpublished_window` and announcing the package's first versions once they are published. A package the source has seen versions of fails once it is gone, either way. |
+| `sources.<name>.unpublished_window` | [Duration](#duration) | How long `unpublished = "wait"` waits for the package's first version, from the poll that first finds it missing, before the poll fails; "30d" where absent, and at most "365d". |
+| `sources.<name>.unscoped` | boolean | Whether an npm scope source also takes the packages its organization owns outside the scope. |
+| `sources.<name>.username` | string | The Docker Hub or private Python index account `token` belongs to. |
+| `sources.<name>.vendor` | string | The Packagist vendor whose packages the source takes, each polled on its own; exclusive with `package`. |
+| `sources.<name>.visibility` | [Declared](#declared) | Who may see the source's packages, where a namespace's listing does not say: `public` declares them public. Where absent, they are public when the source has no token and private when it has one, which a token may read. |
 
 ### `sources.<name>` of kind `oci`
 
@@ -2844,7 +3239,7 @@ A container image's tags on any registry serving the OCI Distribution API.
 | `sources.<name>.most_listed` | integer | The most repositories the catalog reads before `include` and `exclude`; 10000 where absent. A catalog listing more is refused for the round. |
 | `sources.<name>.most_members` | integer | The most repositories `include` and `exclude` may keep; 1000 where absent, and at most 100000. A catalog keeping more is refused for the round. |
 | `sources.<name>.most_tags` | integer | The most tags a repository's listing reads; at most 100000. A repository listing more is refused for the round. The cursor remembers every tag, so where absent it is 10000, or as many as the store keeps in one record where that is fewer, which the doctor names; a value the store's records cannot hold is refused. |
-| `sources.<name>.moving` | array of string | Globs of the tags that move, such as `latest`, which are never announced; `["latest"]` where absent. |
+| `sources.<name>.moving` | array of string | Globs of the tags that move, such as `latest`, or that name no version, which are never announced; `["latest", "sha256-*"]` where absent, as a `sha256-<digest>` tag holds a signature or attestation. |
 | `sources.<name>.page` | integer | How many unseen tags one poll reads; 30 where absent. Each takes up to four requests. |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB" where absent, and at most four times that. |
 | `sources.<name>.registry` | string | The registry's base URL, which serves the OCI Distribution API under `/v2/`, such as `https://registry-1.docker.io`, `https://ghcr.io` or `https://registry.gitlab.com`. |
@@ -2853,6 +3248,8 @@ A container image's tags on any registry serving the OCI Distribution API.
 | `sources.<name>.repository` | string | The repository whose tags the source takes, such as `acme/app`; on Docker Hub an official image may leave out `library/`. Exclusive with `catalog`. |
 | `sources.<name>.token` | table | A token or password for a private repository, sent with `username`. Anonymous where absent. |
 | `sources.<name>.token.secret` | string | The secret's name. |
+| `sources.<name>.unpublished` | [Unpublished](#unpublished) | What a source naming one repository does while the registry answers that it has no such repository: `fail`, as on any other refusal, where absent, or `wait`, finding nothing yet for `unpublished_window` and announcing the repository's first tags once they are pushed. A repository the source has seen tags of fails once it is gone, either way. |
+| `sources.<name>.unpublished_window` | [Duration](#duration) | How long `unpublished = "wait"` waits for the repository's first tag, from the poll that first finds it missing, before the poll fails; "30d" where absent, and at most "365d". |
 | `sources.<name>.username` | string | The account `token` belongs to, sent with it as HTTP Basic to the registry's token service, or to the registry where it asks for Basic. |
 | `sources.<name>.visibility` | [Declared](#declared) | Who may see the repositories: `public` declares them public. Where absent, they are public when the source has no token and private when it has one. |
 
@@ -3605,6 +4002,14 @@ What tells a view whose turn a pull request is, by name.
 
 Who may see a namespace's packages, where the source declares it.
 
+### DeploymentAnnounce
+
+How a deployment is announced.
+
+### DeploymentState
+
+The state a deployment reached, in GitHub's words where GitHub has one, which every forge's deployment is read as.
+
 ### DiscordVia
 
 How Discord carries commands to herald.
@@ -3735,7 +4140,7 @@ What a milestone did that is announced.
 
 ### Missing
 
-What a poll makes of the repository, project or package its source names answered as not found.
+What a poll makes of the repository or project its source names answered as not found.
 
 ### Mode
 
@@ -3756,6 +4161,10 @@ An overview a view shows beside its rows.
 ### PackageVisibility
 
 Who may see a package's version where its own visibility and its repository's differ.
+
+### PackagesThrough
+
+Where a source reads its packages' versions.
 
 ### Permission
 
@@ -3935,6 +4344,10 @@ How an owner's members are polled.
 
 Whose turn an open pull request is.
 
+### Unpublished
+
+What a source naming one package or repository does where its registry answers that it has no such package or repository.
+
 ### Update
 
 How a pull request's branch is brought up to date with its base.
@@ -4113,6 +4526,10 @@ body = "{% if event.attributes.author %}- by {{ event.attributes.author }}\n{% e
 [templates."herald:milestone"]
 title = "{{ event.project }}: {{ event.title }}"
 body = "{{ event.body }}"
+
+[templates."herald:deployment"]
+title = "{{ event.project }}: {{ event.title }}"
+body = "{{ event.body }}{% if event.body and (event.attributes.commit or event.attributes.creator) %}\n\n{% endif %}{% if event.attributes.commit %}- commit {{ event.attributes.commit }}\n{% endif %}{% if event.attributes.creator %}- by {{ event.attributes.creator }}\n{% endif %}"
 
 [templates."herald:report"]
 title = "{{ view.name }}: {{ view.total }} open pull requests{% if view.stale %}, {{ view.stale }} stale{% endif %}"
