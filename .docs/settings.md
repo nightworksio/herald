@@ -2292,6 +2292,7 @@ A GitHub repository's releases, tags and packages.
 | `sources.<name>.milestones.group` | boolean | Whether the milestones of the GitLab group holding the project are read beside the project's own; false where absent. |
 | `sources.<name>.milestones.most` | integer | The most open milestones of a repository a poll follows, in the order its forge lists them; 100 where absent, at most 1000. |
 | `sources.<name>.milestones.titles` | array of string | The titles, as globs as `include` writes them, one of which a milestone announced matches; every milestone where empty. |
+| `sources.<name>.missing` | [Missing](#missing) | What a poll makes of its repository answered as not found (404): a failed poll ("fail"), counted towards `[run] failing_polls`; or nothing yet ("wait"), read again at the next poll and never a failed poll, which `herald doctor --online` names. A 404 for anything else, such as a release or a tag, fails the poll either way, and an owner source takes none. "fail" where absent (ADR-0129). |
 | `sources.<name>.most_areas` | integer | The most areas the source reads a repository's table or CODEOWNERS file naming: a table naming more is refused as the config is read, a file naming more is refused whole as it is read, and doctor says so; 200 where absent, and at most 2000, since each area is a group of a board and is matched against every changed path (ADR-0074). |
 | `sources.<name>.most_codeowners` | [Size](#size) | The most of a CODEOWNERS file downloaded and read, a longer file refused unread; "128KiB" where absent, and at most "3MiB", GitHub's own limit (ADR-0073, ADR-0074). |
 | `sources.<name>.most_listed` | integer | The most repositories a listing reads before the filters; 10000 where absent. A listing over it refuses the source for the round. |
@@ -2440,6 +2441,7 @@ A GitLab project's releases, tags and packages.
 | `sources.<name>.milestones.group` | boolean | Whether the milestones of the GitLab group holding the project are read beside the project's own; false where absent. |
 | `sources.<name>.milestones.most` | integer | The most open milestones of a repository a poll follows, in the order its forge lists them; 100 where absent, at most 1000. |
 | `sources.<name>.milestones.titles` | array of string | The titles, as globs as `include` writes them, one of which a milestone announced matches; every milestone where empty. |
+| `sources.<name>.missing` | [Missing](#missing) | What a poll makes of its repository answered as not found (404): a failed poll ("fail"), counted towards `[run] failing_polls`; or nothing yet ("wait"), read again at the next poll and never a failed poll, which `herald doctor --online` names. A 404 for anything else, such as a release or a tag, fails the poll either way, and an owner source takes none. "fail" where absent (ADR-0129). |
 | `sources.<name>.most_areas` | integer | The most areas the source reads a repository's table or CODEOWNERS file naming: a table naming more is refused as the config is read, a file naming more is refused whole as it is read, and doctor says so; 200 where absent, and at most 2000, since each area is a group of a board and is matched against every changed path (ADR-0074). |
 | `sources.<name>.most_codeowners` | [Size](#size) | The most of a CODEOWNERS file downloaded and read, a longer file refused unread; "128KiB" where absent, and at most "3MiB", GitHub's own limit (ADR-0073, ADR-0074). |
 | `sources.<name>.most_listed` | integer | The most repositories a listing reads before the filters; 10000 where absent. A listing over it refuses the source for the round. |
@@ -2588,6 +2590,7 @@ A Forgejo or Gitea repository's releases, tags and packages.
 | `sources.<name>.milestones.group` | boolean | Whether the milestones of the GitLab group holding the project are read beside the project's own; false where absent. |
 | `sources.<name>.milestones.most` | integer | The most open milestones of a repository a poll follows, in the order its forge lists them; 100 where absent, at most 1000. |
 | `sources.<name>.milestones.titles` | array of string | The titles, as globs as `include` writes them, one of which a milestone announced matches; every milestone where empty. |
+| `sources.<name>.missing` | [Missing](#missing) | What a poll makes of its repository answered as not found (404): a failed poll ("fail"), counted towards `[run] failing_polls`; or nothing yet ("wait"), read again at the next poll and never a failed poll, which `herald doctor --online` names. A 404 for anything else, such as a release or a tag, fails the poll either way, and an owner source takes none. "fail" where absent (ADR-0129). |
 | `sources.<name>.most_areas` | integer | The most areas the source reads a repository's table or CODEOWNERS file naming: a table naming more is refused as the config is read, a file naming more is refused whole as it is read, and doctor says so; 200 where absent, and at most 2000, since each area is a group of a board and is matched against every changed path (ADR-0074). |
 | `sources.<name>.most_codeowners` | [Size](#size) | The most of a CODEOWNERS file downloaded and read, a longer file refused unread; "128KiB" where absent, and at most "3MiB", GitHub's own limit (ADR-0073, ADR-0074). |
 | `sources.<name>.most_listed` | integer | The most repositories a listing reads before the filters; 10000 where absent. A listing over it refuses the source for the round. |
@@ -2698,6 +2701,7 @@ A package's versions on Packagist.
 | `sources.<name>.listed_page` | integer | How many packages one page of a namespace's listing asks for, where the registry pages it; the most it allows where absent. |
 | `sources.<name>.listing` | [VendorListing](#vendorlisting) | How a Packagist vendor's packages are listed: `packagist`, through `/packages/list.json` at `listing_api`, where absent, or `composer`, through a Composer repository's `packages.json` at `api`. |
 | `sources.<name>.listing_api` | string | The base URL serving Packagist's `/packages/list.json` for a vendor source; `https://packagist.org` where absent. |
+| `sources.<name>.missing` | [Missing](#missing) | What a poll makes of its package answered as not found (404): a failed poll ("fail"), counted towards `[run] failing_polls`; or nothing yet ("wait"), read again at the next poll and never a failed poll, which `herald doctor --online` names. A namespace source takes none. "fail" where absent (ADR-0129). |
 | `sources.<name>.most_listed` | integer | The most packages a namespace's listing reads before `include` and `exclude`; 10000 where absent. A namespace listing more is refused for the round. |
 | `sources.<name>.most_members` | integer | The most packages `include` and `exclude` may keep; 1000 where absent, and at most 100000. A namespace keeping more is refused for the round. |
 | `sources.<name>.namespace` | string | The Docker Hub namespace whose repositories the source takes, each polled on its own; exclusive with `package`. |
@@ -2732,6 +2736,7 @@ A crate's versions on crates.io.
 | `sources.<name>.listed_page` | integer | How many packages one page of a namespace's listing asks for, where the registry pages it; the most it allows where absent. |
 | `sources.<name>.listing` | [VendorListing](#vendorlisting) | How a Packagist vendor's packages are listed: `packagist`, through `/packages/list.json` at `listing_api`, where absent, or `composer`, through a Composer repository's `packages.json` at `api`. |
 | `sources.<name>.listing_api` | string | The base URL serving Packagist's `/packages/list.json` for a vendor source; `https://packagist.org` where absent. |
+| `sources.<name>.missing` | [Missing](#missing) | What a poll makes of its package answered as not found (404): a failed poll ("fail"), counted towards `[run] failing_polls`; or nothing yet ("wait"), read again at the next poll and never a failed poll, which `herald doctor --online` names. A namespace source takes none. "fail" where absent (ADR-0129). |
 | `sources.<name>.most_listed` | integer | The most packages a namespace's listing reads before `include` and `exclude`; 10000 where absent. A namespace listing more is refused for the round. |
 | `sources.<name>.most_members` | integer | The most packages `include` and `exclude` may keep; 1000 where absent, and at most 100000. A namespace keeping more is refused for the round. |
 | `sources.<name>.namespace` | string | The Docker Hub namespace whose repositories the source takes, each polled on its own; exclusive with `package`. |
@@ -2766,6 +2771,7 @@ A package's versions on the npm registry.
 | `sources.<name>.listed_page` | integer | How many packages one page of a namespace's listing asks for, where the registry pages it; the most it allows where absent. |
 | `sources.<name>.listing` | [VendorListing](#vendorlisting) | How a Packagist vendor's packages are listed: `packagist`, through `/packages/list.json` at `listing_api`, where absent, or `composer`, through a Composer repository's `packages.json` at `api`. |
 | `sources.<name>.listing_api` | string | The base URL serving Packagist's `/packages/list.json` for a vendor source; `https://packagist.org` where absent. |
+| `sources.<name>.missing` | [Missing](#missing) | What a poll makes of its package answered as not found (404): a failed poll ("fail"), counted towards `[run] failing_polls`; or nothing yet ("wait"), read again at the next poll and never a failed poll, which `herald doctor --online` names. A namespace source takes none. "fail" where absent (ADR-0129). |
 | `sources.<name>.most_listed` | integer | The most packages a namespace's listing reads before `include` and `exclude`; 10000 where absent. A namespace listing more is refused for the round. |
 | `sources.<name>.most_members` | integer | The most packages `include` and `exclude` may keep; 1000 where absent, and at most 100000. A namespace keeping more is refused for the round. |
 | `sources.<name>.namespace` | string | The Docker Hub namespace whose repositories the source takes, each polled on its own; exclusive with `package`. |
@@ -2800,6 +2806,7 @@ A repository's tags on Docker Hub.
 | `sources.<name>.listed_page` | integer | How many packages one page of a namespace's listing asks for, where the registry pages it; the most it allows where absent. |
 | `sources.<name>.listing` | [VendorListing](#vendorlisting) | How a Packagist vendor's packages are listed: `packagist`, through `/packages/list.json` at `listing_api`, where absent, or `composer`, through a Composer repository's `packages.json` at `api`. |
 | `sources.<name>.listing_api` | string | The base URL serving Packagist's `/packages/list.json` for a vendor source; `https://packagist.org` where absent. |
+| `sources.<name>.missing` | [Missing](#missing) | What a poll makes of its package answered as not found (404): a failed poll ("fail"), counted towards `[run] failing_polls`; or nothing yet ("wait"), read again at the next poll and never a failed poll, which `herald doctor --online` names. A namespace source takes none. "fail" where absent (ADR-0129). |
 | `sources.<name>.most_listed` | integer | The most packages a namespace's listing reads before `include` and `exclude`; 10000 where absent. A namespace listing more is refused for the round. |
 | `sources.<name>.most_members` | integer | The most packages `include` and `exclude` may keep; 1000 where absent, and at most 100000. A namespace keeping more is refused for the round. |
 | `sources.<name>.namespace` | string | The Docker Hub namespace whose repositories the source takes, each polled on its own; exclusive with `package`. |
@@ -3725,6 +3732,10 @@ How a queue merges a pull request.
 ### MilestoneAction
 
 What a milestone did that is announced.
+
+### Missing
+
+What a poll makes of the repository, project or package its source names answered as not found.
 
 ### Mode
 

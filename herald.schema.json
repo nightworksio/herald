@@ -6336,6 +6336,21 @@
       },
       "additionalProperties": false
     },
+    "Missing": {
+      "description": "What a poll makes of the repository, project or package its source\nnames answered as not found.",
+      "oneOf": [
+        {
+          "description": "A failed poll, counted towards `[run] failing_polls`.",
+          "type": "string",
+          "const": "fail"
+        },
+        {
+          "description": "Nothing yet: read again at the next poll, and never a failed poll.",
+          "type": "string",
+          "const": "wait"
+        }
+      ]
+    },
     "Mode": {
       "description": "Whom herald's actors federate with.",
       "oneOf": [
@@ -8728,6 +8743,10 @@
               "description": "Which milestones are announced where the signals take \"milestone\":\nwhat they did, their titles, and whether their counts and a GitLab\ngroup's milestones are read; every milestone closed where absent.",
               "$ref": "#/$defs/Milestones"
             },
+            "missing": {
+              "description": "What a poll makes of its repository answered as not found (404): a\nfailed poll (\"fail\"), counted towards `[run] failing_polls`; or\nnothing yet (\"wait\"), read again at the next poll and never a failed\npoll, which `herald doctor --online` names. A 404 for anything else,\nsuch as a release or a tag, fails the poll either way, and an owner\nsource takes none. \"fail\" where absent (ADR-0129).",
+              "$ref": "#/$defs/Missing"
+            },
             "most_areas": {
               "description": "The most areas the source reads a repository's table or\nCODEOWNERS file naming: a table naming more is refused as the\nconfig is read, a file naming more is refused whole as it is read,\nand doctor says so; 200 where absent, and at most 2000, since each\narea is a group of a board and is matched against every changed\npath (ADR-0074).",
               "type": "integer",
@@ -9106,6 +9125,10 @@
             "milestones": {
               "description": "Which milestones are announced where the signals take \"milestone\":\nwhat they did, their titles, and whether their counts and a GitLab\ngroup's milestones are read; every milestone closed where absent.",
               "$ref": "#/$defs/Milestones"
+            },
+            "missing": {
+              "description": "What a poll makes of its repository answered as not found (404): a\nfailed poll (\"fail\"), counted towards `[run] failing_polls`; or\nnothing yet (\"wait\"), read again at the next poll and never a failed\npoll, which `herald doctor --online` names. A 404 for anything else,\nsuch as a release or a tag, fails the poll either way, and an owner\nsource takes none. \"fail\" where absent (ADR-0129).",
+              "$ref": "#/$defs/Missing"
             },
             "most_areas": {
               "description": "The most areas the source reads a repository's table or\nCODEOWNERS file naming: a table naming more is refused as the\nconfig is read, a file naming more is refused whole as it is read,\nand doctor says so; 200 where absent, and at most 2000, since each\narea is a group of a board and is matched against every changed\npath (ADR-0074).",
@@ -9486,6 +9509,10 @@
               "description": "Which milestones are announced where the signals take \"milestone\":\nwhat they did, their titles, and whether their counts and a GitLab\ngroup's milestones are read; every milestone closed where absent.",
               "$ref": "#/$defs/Milestones"
             },
+            "missing": {
+              "description": "What a poll makes of its repository answered as not found (404): a\nfailed poll (\"fail\"), counted towards `[run] failing_polls`; or\nnothing yet (\"wait\"), read again at the next poll and never a failed\npoll, which `herald doctor --online` names. A 404 for anything else,\nsuch as a release or a tag, fails the poll either way, and an owner\nsource takes none. \"fail\" where absent (ADR-0129).",
+              "$ref": "#/$defs/Missing"
+            },
             "most_areas": {
               "description": "The most areas the source reads a repository's table or\nCODEOWNERS file naming: a table naming more is refused as the\nconfig is read, a file naming more is refused whole as it is read,\nand doctor says so; 200 where absent, and at most 2000, since each\narea is a group of a board and is matched against every changed\npath (ADR-0074).",
               "type": "integer",
@@ -9862,6 +9889,10 @@
               "description": "The base URL serving Packagist's `/packages/list.json` for a vendor\nsource; `https://packagist.org` where absent.",
               "type": "string"
             },
+            "missing": {
+              "description": "What a poll makes of its package answered as not found (404): a\nfailed poll (\"fail\"), counted towards `[run] failing_polls`; or\nnothing yet (\"wait\"), read again at the next poll and never a failed\npoll, which `herald doctor --online` names. A namespace source takes\nnone. \"fail\" where absent (ADR-0129).",
+              "$ref": "#/$defs/Missing"
+            },
             "most_listed": {
               "description": "The most packages a namespace's listing reads before `include` and\n`exclude`; 10000 where absent. A namespace listing more is refused\nfor the round.",
               "type": "integer",
@@ -10004,6 +10035,10 @@
             "listing_api": {
               "description": "The base URL serving Packagist's `/packages/list.json` for a vendor\nsource; `https://packagist.org` where absent.",
               "type": "string"
+            },
+            "missing": {
+              "description": "What a poll makes of its package answered as not found (404): a\nfailed poll (\"fail\"), counted towards `[run] failing_polls`; or\nnothing yet (\"wait\"), read again at the next poll and never a failed\npoll, which `herald doctor --online` names. A namespace source takes\nnone. \"fail\" where absent (ADR-0129).",
+              "$ref": "#/$defs/Missing"
             },
             "most_listed": {
               "description": "The most packages a namespace's listing reads before `include` and\n`exclude`; 10000 where absent. A namespace listing more is refused\nfor the round.",
@@ -10148,6 +10183,10 @@
               "description": "The base URL serving Packagist's `/packages/list.json` for a vendor\nsource; `https://packagist.org` where absent.",
               "type": "string"
             },
+            "missing": {
+              "description": "What a poll makes of its package answered as not found (404): a\nfailed poll (\"fail\"), counted towards `[run] failing_polls`; or\nnothing yet (\"wait\"), read again at the next poll and never a failed\npoll, which `herald doctor --online` names. A namespace source takes\nnone. \"fail\" where absent (ADR-0129).",
+              "$ref": "#/$defs/Missing"
+            },
             "most_listed": {
               "description": "The most packages a namespace's listing reads before `include` and\n`exclude`; 10000 where absent. A namespace listing more is refused\nfor the round.",
               "type": "integer",
@@ -10290,6 +10329,10 @@
             "listing_api": {
               "description": "The base URL serving Packagist's `/packages/list.json` for a vendor\nsource; `https://packagist.org` where absent.",
               "type": "string"
+            },
+            "missing": {
+              "description": "What a poll makes of its package answered as not found (404): a\nfailed poll (\"fail\"), counted towards `[run] failing_polls`; or\nnothing yet (\"wait\"), read again at the next poll and never a failed\npoll, which `herald doctor --online` names. A namespace source takes\nnone. \"fail\" where absent (ADR-0129).",
+              "$ref": "#/$defs/Missing"
             },
             "most_listed": {
               "description": "The most packages a namespace's listing reads before `include` and\n`exclude`; 10000 where absent. A namespace listing more is refused\nfor the round.",

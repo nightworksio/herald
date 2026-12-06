@@ -302,8 +302,23 @@ async fn findings(
     findings.extend(keys(config, &secrets, &RingSigner::default()).await);
     findings.extend(herald_flows::granted(config, SystemClock.now()));
     if asked.online {
-        let native = Native::new(vars, connect);
-        match Composed::dry(native, config.clone(), Uses::Announces, place(vars)).await {
+        let dry = |uses| {
+            Composed::dry(
+                Native::new(vars, connect),
+                config.clone(),
+                uses,
+                place(vars),
+            )
+        };
+        let composed = match dry(Uses::Polls).await {
+            Err(unpolled) => dry(Uses::Announces).await.inspect(|_| {
+                findings
+                    .notes
+                    .push(format!("No source is asked, as {unpolled}."));
+            }),
+            polled => polled,
+        };
+        match composed {
             Ok(composed) => {
                 findings.extend(
                     online(

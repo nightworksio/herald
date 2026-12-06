@@ -666,6 +666,7 @@ impl SourceConfig for ForgeSource {
                     pulls: self.options.pull_choice(),
                     issues: self.options.issue_choice(),
                     milestones: self.options.milestone_choice(),
+                    missing: self.options.missing(),
                 }))
             }
         }

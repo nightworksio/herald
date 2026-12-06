@@ -176,6 +176,7 @@ impl Owned {
             pulls: self.options.pull_choice(),
             issues: self.options.issue_choice(),
             milestones: self.options.milestone_choice(),
+            missing: herald_core::Missing::Fail,
         }
     }
 

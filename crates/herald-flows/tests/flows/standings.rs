@@ -193,6 +193,16 @@ fn a_poll_cut_at_its_most_pages_is_kept_and_a_poll_that_reached_clears_it() {
 }
 
 #[test]
+fn a_poll_waiting_for_what_its_source_names_is_no_failure_and_clears_its_source() {
+    let store = healthy();
+    round(&store, vec![swept("mirror", stopped())]);
+    let missing = || Sweep::Missing("GitLab's project was not found".to_owned());
+    assert!(!missing().failed());
+    assert_eq!(round(&store, vec![swept("mirror", missing())]), [missing()]);
+    assert_eq!(standings(&store).of("mirror"), Stood::default());
+}
+
+#[test]
 fn a_failed_sweep_fails_the_run_once_as_many_polls_in_a_row_failed_as_may() {
     let failing = |polls: Result<u32, String>| Sweep::Failed {
         sweep: Box::new(stopped()),

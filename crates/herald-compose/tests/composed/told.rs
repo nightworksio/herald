@@ -94,6 +94,12 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
         ["gate: stopped: no. The next poll asks again."]
     );
     assert_eq!(
+        swept(Sweep::Missing("GitLab's project was not found".to_owned())),
+        [
+            "gate: GitLab's project was not found. The next poll reads it again, as missing = \"wait\" says."
+        ]
+    );
+    assert_eq!(
         swept(Sweep::Refused("upstream".to_owned())),
         [
             "gate: took no new release of upstream this pull, as it keeps as many tombstones of its releases as peer_share lets it; the next pull reads them again"
@@ -752,6 +758,7 @@ fn a_poll_s_line_has_the_level_of_what_it_found() {
         (Sweep::Refused("upstream".to_owned()), Level::Warn),
         (Sweep::Ahead("upstream".to_owned()), Level::Warn),
         (Sweep::Stopped(refused()), Level::Error),
+        (Sweep::Missing("not found".to_owned()), Level::Info),
         (polled(Remembered::Advanced), Level::Info),
         (polled(Remembered::Kept), Level::Warn),
         (polled(Remembered::Failed(refused())), Level::Error),

@@ -63,7 +63,7 @@ says what asks each host for rounds, and where `[schedule]` disagrees with the
 cron its deploy files ship. `--format json` prints the same findings as one
 JSON document, which [`herald-doctor.schema.json`](herald-doctor.schema.json)
 describes. Both show the instance among other heralds
-([federation](.docs/federation.md)). `--online` also reads every secret and
+([federation](.docs/federation.md)). `--online` also reads every secret, asks each source what it checks of what it reaches (or says why no source is asked, such as a source's token that cannot be read), and
 asks each destination, with nothing posted, whether it takes its credential and
 grants what each route needs: a Discord bot's permissions for the route's
 features, a Slack bot token's scopes, a Matrix bot's power level in its room, a
@@ -304,7 +304,7 @@ releases, versions or entries the first poll announces, and the first poll of a 
 a poll reads asks for; `pages` (4, at most 16), how many pages of a listing a later poll
 reads back until a page holds what the poll before read, a poll stopped there named by
 `herald status` and `herald doctor` ([ADR-0128](.docs/decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)); `remembered` (500, at least `page`), how many its cursor remembers;
-and `parse` ("4MiB", "16MiB" on Packagist and "32MiB" on npm, and at most four times that), the most of an answer it parses.
+and `parse` ("4MiB", "16MiB" on Packagist and "32MiB" on npm, and at most four times that), the most of an answer it parses. A repository or package source's `missing = "wait"` reads its repository, project or package answered 404 as nothing yet, never a failed poll, and `herald doctor --online` names it ([ADR-0129](.docs/decisions/0129-a-source-may-wait-for-the-repository-or-package-it-names.md)).
 
 Housekeeping also forgets what the store keeps past `[store]`'s
 `keep_deliveries` (each webhook delivery's id, "7d", and at least "3d"),

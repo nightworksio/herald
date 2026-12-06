@@ -47,6 +47,7 @@ mod matching;
 pub mod media;
 mod members;
 pub mod merging;
+mod missing;
 mod nudge;
 mod offer;
 mod origin;
@@ -156,6 +157,7 @@ pub use members::{
     Delivered, EventsRead, KEEP_MEMBERS, Listed, Listing, MOST_LISTED, MOST_MEMBERS,
     MOST_MEMBERS_ALLOWED, Membership, Owner, Selection, Visibility,
 };
+pub use missing::Missing;
 pub use nudge::{
     MOST_NUDGES, MOST_STAGES, NUDGE_PREFIX, Nudge, Stages, nudge_event, nudge_identity, nudges,
     pull_identity, stage_name,

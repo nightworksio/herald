@@ -1,6 +1,6 @@
 # ADR-0125: A read that may pass is sent again in the run, and a source fails the run only after its polls fail in a row
 
-**Status:** Accepted; extends [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md), whose `attempts` also bound a write settled by reading it back; extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll cut short is recorded as `cut`
+**Status:** Accepted; extends [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md), whose `attempts` also bound a write settled by reading it back; extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll cut short is recorded as `cut`; decision 4 extended by [ADR-0129](0129-a-source-may-wait-for-the-repository-or-package-it-names.md), under which a poll of a source that waits for what it names, answered as not found, is no failed poll
 **Date:** 2026-12-05
 
 ## Context

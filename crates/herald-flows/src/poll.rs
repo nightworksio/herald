@@ -68,6 +68,10 @@ pub enum Sweep {
     /// The source could not be polled, for this reason; the next poll asks
     /// again.
     Stopped(Stop),
+    /// What the source names was answered as not found, as this says, and
+    /// the source waits for it (`missing = "wait"`): never a failed poll;
+    /// the next poll reads it again (ADR-0129).
+    Missing(String),
     /// An event held back until it was due was announced, or let go
     /// unannounced, as this says (ADR-0032).
     Released {
@@ -204,7 +208,7 @@ pub(crate) struct Found {
 pub(crate) fn halted(unpolled: Unpolled) -> Stop {
     match unpolled {
         Unpolled::Unreachable(reason) => Stop::Unreachable(reason),
-        Unpolled::Unreadable(reason) => Stop::Source(reason),
+        Unpolled::Unreadable(reason) | Unpolled::Missing(reason) => Stop::Source(reason),
         Unpolled::RateLimited(reason) => Stop::RateLimited(reason),
     }
 }
@@ -228,21 +232,18 @@ fn unseen(
     }
 }
 
-/// What `poll` answers through `http` since `cursor`, each event it has
-/// not seen announced as `source`'s under `holder`, or nothing where it
-/// says nothing changed. Where `since` is given and there is no cursor,
-/// every event from then on is fresh; otherwise only the newest `backfill`.
-pub(crate) async fn found<S: Store, C: Clock, G: Signer, H: Http>(
+/// What `polled`, `poll`'s answer since `cursor`, holds that it has not
+/// seen, each event announced as `source`'s under `holder`, or nothing
+/// where it says nothing changed. Where `since` is given and there is no
+/// cursor, every event from then on is fresh; otherwise only the newest
+/// `backfill`.
+async fn found<S: Store, C: Clock, G: Signer, H: Http>(
     (config, connected, ports): (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (source, within): (&SourceName, Within<'_>),
-    (poll, http): (&dyn Poll, &H),
+    (poll, polled): (&dyn Poll, Option<Polled>),
     (cursor, since, backfill): (Option<&Cursor>, Option<Timestamp>, usize),
     holder: &str,
 ) -> Result<Option<Found>, Stop> {
-    let polled = poll
-        .polled(http, cursor, ports.clock.now())
-        .await
-        .map_err(halted)?;
     let holding = poll.tag_window().map(|window| Holding {
         window,
         member: None,
@@ -348,10 +349,14 @@ async fn sweep<S: Store, C: Clock, G: Signer, H: Http>(
     let holder = format!("{run}/{}", source.name.as_str());
     let read = match reader {
         Reader::Poll(poll) => {
+            let polled = match poll.polled(http, cursor, ports.clock.now()).await {
+                Err(Unpolled::Missing(reason)) => return Ok(vec![Sweep::Missing(reason)]),
+                polled => polled.map_err(halted)?,
+            };
             found(
                 flow,
                 (&source.name, Within::default()),
-                (poll, http),
+                (poll, polled),
                 (cursor, None, source.backfill),
                 &holder,
             )
