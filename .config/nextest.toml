@@ -2,6 +2,9 @@
 slow-timeout = { period = "60s", terminate-after = 5 }
 
 [profile.ci]
+# The live checks run in live.yml against the real services (ADR-0120); the
+# crate's own unit tests run here.
+default-filter = "not binary_id(herald-live::live)"
 slow-timeout = { period = "60s", terminate-after = 5 }
 failure-output = "immediate-final"
 fail-fast = false

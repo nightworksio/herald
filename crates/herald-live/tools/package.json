@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "description": "The command-line tools the live checks deploy herald with",
+  "devDependencies": {
+    "wrangler": "4.169.0"
+  },
+  "overrides": {
+    "ws": "8.23.1"
+  }
+}

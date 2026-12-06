@@ -34,6 +34,7 @@ skip = [
   { crate = "wit-bindgen@0.61", reason = "fastly-sys 0.13 builds on wit-bindgen 0.61" },
   { crate = "wasip2@1", reason = "wstd 0.6 builds on wasip2 1, and fastly-sys on wasip2 2" },
   { crate = "wit-bindgen@0.57", reason = "wasip2 1, under wstd 0.6, builds on wit-bindgen 0.57" },
+  { crate = "fastrand@1", reason = "wstd 0.6.8, the newest, builds on futures-lite 1 and fastrand 1; tempfile, under herald-live, builds on fastrand 2" },
   { crate = "digest@0.10", reason = "crypto_box 0.9, the libsodium sealed box herald-crypto's sealed-box feature seals GitHub Actions secrets with, builds on blake2 0.10 and digest 0.10" },
   { crate = "crypto-common@0.1", reason = "crypto_box 0.9 builds on aead 0.5 and digest 0.10, each on crypto-common 0.1" },
   { crate = "block-buffer@0.10", reason = "digest 0.10, under crypto_box 0.9's blake2, builds on block-buffer 0.10" },
