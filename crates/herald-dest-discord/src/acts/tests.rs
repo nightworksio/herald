@@ -103,6 +103,42 @@ fn a_missing_permission_is_named_with_what_herald_cannot_do_without_it() {
 }
 
 #[test]
+fn every_act_s_refusal_names_what_herald_cannot_do_and_each_permission_it_needs() {
+    let every = [
+        Act::See,
+        Act::Post,
+        Act::OpenPost,
+        Act::Crosspost,
+        Act::OpenThread,
+        Act::Overflow,
+        Act::OverflowInChannel,
+        Act::Pin,
+        Act::PinPost,
+        Act::Lock,
+        Act::Archive,
+        Act::Revise,
+        Act::ReviseInThread,
+        Act::FindPin,
+        Act::ReadBack,
+        Act::Reply,
+        Act::TellInThread,
+        Act::OpenThreadToTell,
+    ];
+    for act in every {
+        let missing = act.missing();
+        assert!(missing.contains(act.doing()), "{act:?}: {missing}");
+        assert_eq!(
+            missing.starts_with("herald cannot"),
+            !act.needs().is_empty(),
+            "{act:?}: {missing}"
+        );
+        for permission in act.needs() {
+            assert!(missing.contains(permission.name), "{act:?}: {missing}");
+        }
+    }
+}
+
+#[test]
 fn only_discord_s_missing_permissions_code_is_a_lacked_permission() {
     assert!(lacked(
         &json!({ "code": 50013, "message": "Missing Permissions" })
