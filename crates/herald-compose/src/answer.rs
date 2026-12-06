@@ -69,3 +69,42 @@ impl From<Answered> for Answer {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use herald_core::SourceName;
+    use herald_flows::{Room, Verified, refusal};
+
+    use super::*;
+
+    /// An answer leaving `job`, where one is given.
+    fn leaving(room: &Room, job: Option<Job>) -> Answer {
+        Answer {
+            left: job.map(|job| Left::new(job, room.place().unwrap())),
+            ..refusal(202, "accepted").into()
+        }
+    }
+
+    #[test]
+    fn an_alarm_takes_the_merge_steps_out_of_the_work_left_and_keeps_the_rest() {
+        let room = Room::new(2);
+        let scheme = herald_dest_fediverse::ACTOR_SCHEME;
+        let verified = Verified::default();
+        let step = Job::Step {
+            source: SourceName::new("app"),
+            scheme,
+            verified: verified.clone(),
+        };
+        let poll = Job::Poll {
+            source: SourceName::new("app"),
+            scheme,
+            verified,
+            relist: false,
+        };
+        let nothing = leaving(&room, None).alarmed();
+        assert!(!nothing.wake && nothing.left.is_none());
+        let both = leaving(&room, Some(Job::Each(vec![poll.clone(), step]))).alarmed();
+        assert!(both.wake);
+        assert_eq!(both.left.map(|left| left.job), Some(Job::Each(vec![poll])));
+    }
+}

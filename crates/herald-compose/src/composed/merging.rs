@@ -96,10 +96,7 @@ impl<H: Host> Through<H> for Round {
         _: &str,
     ) -> Self::Done {
         let flow = (serving.config, serving.connected, serving.ports);
-        match serving.merging {
-            Some(handing) => merge_round(flow, handing, self.serving).await,
-            None => Vec::new(),
-        }
+        merge_round(flow, serving.merging, self.serving).await
     }
 }
 
@@ -116,10 +113,7 @@ impl<H: Host> Through<H> for Woken {
         _: &str,
     ) -> Self::Done {
         let flow = (serving.config, serving.connected, serving.ports);
-        match serving.merging {
-            Some(handing) => merge_served(flow, handing, None).await,
-            None => Vec::new(),
-        }
+        merge_served(flow, serving.merging, None).await
     }
 }
 
@@ -224,21 +218,24 @@ impl<'o, H: Host + Send + 'o> Composed<'o, H> {
     /// a round may run here (ADR-0087). None where herald takes no steps
     /// here, or no such queue is configured.
     pub async fn merge(&self) -> Vec<MergeQueueRead> {
-        let Some(hosting) = self.hosting else {
-            return Vec::new();
-        };
-        let serving = hosting.endpoint();
-        let (Some(timer), false) = (
-            self.host.timer().filter(|_| hosting.steps()),
-            applied(&self.config, Applier::Round { serving }).is_empty(),
-        ) else {
-            return Vec::new();
-        };
-        let Some(_running) = Running::start(&self.merging) else {
+        let Some((timer, serving, _running)) = self.rounding() else {
             return Vec::new();
         };
         self.handed((Admission::Once, self.lasting()), timer, Round { serving })
             .await
+    }
+
+    /// The timer a merge round pauses with, whether this host serves
+    /// herald's endpoint, and the round marked running, where herald takes
+    /// steps here, a queue's steps are a round's, and no round is running.
+    fn rounding(&self) -> Option<(&dyn DynTimer, bool, Running<'_>)> {
+        let hosting = self.hosting?;
+        let serving = hosting.endpoint();
+        let timer = self.host.timer().filter(|_| hosting.steps())?;
+        if applied(&self.config, Applier::Round { serving }).is_empty() {
+            return None;
+        }
+        Some((timer, serving, Running::start(&self.merging)?))
     }
 
     /// The steps of every queue with `applied_by = "server"`, as the

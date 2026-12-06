@@ -561,17 +561,17 @@ pub async fn merge_apply<S: Store, C: Clock, G: Signer, H: Http>(
 /// queue, with the queue's own write credential read through `handing`
 /// alone; a private or internal repository's entries are stepped and
 /// withheld from what is said (ADR-0087). None where no such queue is
-/// configured.
+/// configured, or the run holds no write side to step with.
 pub async fn merge_served<S: Store, C: Clock, G: Signer, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
-    handing: &Handing<'_, H>,
+    handing: Option<&Handing<'_, H>>,
     source: Option<&SourceName>,
 ) -> Vec<MergeQueueRead> {
     let names = served(flow.0, source);
-    if names.is_empty() {
+    if handing.is_none() || names.is_empty() {
         return Vec::new();
     }
-    let by = (Some(handing), Applier::Woken);
+    let by = (handing, Applier::Woken);
     read_queues(flow, by, (&names, Printed::Withheld)).await
 }
 
@@ -581,18 +581,19 @@ pub async fn merge_served<S: Store, C: Clock, G: Signer, H: Http>(
 /// repository's entries are stepped and withheld from what is said
 /// (ADR-0087). Its queues are each with `applied_by = "rounds"`, and on the
 /// host serving herald's endpoint, where `serving` holds, each with
-/// `"server"`; none where no such queue is configured.
+/// `"server"`; none where no such queue is configured, or the run holds
+/// no write side to step with.
 pub async fn merge_round<S: Store, C: Clock, G: Signer, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
-    handing: &Handing<'_, H>,
+    handing: Option<&Handing<'_, H>>,
     serving: bool,
 ) -> Vec<MergeQueueRead> {
     let applier = Applier::Round { serving };
     let names = applied(flow.0, applier);
-    if names.is_empty() {
+    if handing.is_none() || names.is_empty() {
         return Vec::new();
     }
-    read_queues(flow, (Some(handing), applier), (&names, Printed::Withheld)).await
+    read_queues(flow, (handing, applier), (&names, Printed::Withheld)).await
 }
 
 /// The queues whose steps the host serving herald's endpoint takes as a
