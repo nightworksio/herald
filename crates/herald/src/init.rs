@@ -141,7 +141,7 @@ pub(crate) async fn initialising(
     let run = chat(&runs, asked, &mut asking).await?;
     let (variant, store) = way_in(run, forge, asked, &mut asking).await?;
     let keys = variant.written(&answered(run, variant, asked, &mut asking).await?);
-    let presets = announced(asked, &mut asking).await?;
+    let presets = announced(asked, (&store, forge), &mut asking).await?;
     let store = kept((store, variant), asked, &mut asking).await?;
     let ran = ran((forge, directory), asked, RELEASED, &mut asking).await?;
     let triggered = match &ran {
@@ -423,9 +423,12 @@ async fn answered(
 }
 
 /// The presets asked, among those whose every required parameter a first
-/// run gives.
+/// run gives; on the markers `store`, none holding a rule or a report,
+/// which `herald poll` runs from cursors that store does not keep, the
+/// store a first run picks on `forge` that keeps them named.
 async fn announced(
     asked: &Answers,
+    (store, forge): (&Kept, Forge),
     asking: &mut Asking<'_>,
 ) -> Result<Vec<&'static Preset>, String> {
     let offered = SHIPPED
@@ -467,11 +470,26 @@ async fn announced(
                     .join(", ");
                 format!("--announce: a preset a first run does not adopt; it adopts {listed}")
             })?;
+        if *store == Kept::Markers && polled(preset) {
+            return Err(format!(
+                "--announce: {} holds a rule or a report, which herald poll runs from cursors, and the markers store keeps none; leave it out, or answer a way in whose store keeps cursors, as {} does",
+                preset.name,
+                Kept::picked(forge, false).kind()
+            ));
+        }
         if !chosen.iter().any(|was| was.name == preset.name) {
             chosen.push(preset);
         }
     }
     Ok(chosen)
+}
+
+/// Whether `preset` holds a rule or a report.
+fn polled(preset: &Preset) -> bool {
+    preset
+        .tables
+        .parse::<toml::Table>()
+        .is_ok_and(|tables| tables.contains_key("rules") || tables.contains_key("reports"))
 }
 
 /// `store`, picked for `variant`, said with why on one line, a branch's
