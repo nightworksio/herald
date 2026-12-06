@@ -213,7 +213,7 @@ impl Sender {
         outcome(&announced).clone()
     }
 
-    fn tried(&self) -> Vec<herald_flows::Announced> {
+    fn tried(&self) -> Vec<herald_flows::Tried> {
         let ports = Ports {
             streams: &herald_ports::Unstreamed,
             recorded: None,

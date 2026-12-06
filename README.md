@@ -71,7 +71,8 @@ Mastodon server's own character limit against the route's `limit`, and a Slack
 incoming webhook by an empty post Slack refuses before anything reaches the
 channel. `--online --post` also posts one test message to each route's
 destination, a plain post with no crosspost, thread, pin or mention, kept in
-memory so no real announcement is held back by it. A destination's interactions
+memory so no real announcement is held back by it, and names the post's link,
+or its id where the destination answers no link. A destination's interactions
 word it with `test_title` and `test_body`, which `{{ route }}` names the route in.
 
 **Never twice, never half-posted.** Each announcement has a deterministic

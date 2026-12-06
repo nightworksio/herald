@@ -572,7 +572,7 @@ body = "{{ event.body }}"
     );
 }
 
-fn tried(configured: &Config, script: &Script) -> Vec<herald_flows::Announced> {
+fn tried(configured: &Config, script: &Script) -> Vec<herald_flows::Tried> {
     let given = crate::harness::secrets().with("HERALD_ACTIVITYPUB_KEY", "the-key");
     let prepared =
         pollster::block_on(prepare(configured, &given, &FakeSigner, Uses::Polls)).unwrap();
@@ -594,12 +594,19 @@ fn a_test_message_is_a_plain_post_worded_by_its_destination() {
     let script = Script::answering(&[POSTED]);
     let posted = tried(&config(""), &script);
     assert_eq!(posted.len(), 1);
-    assert_eq!(posted[0].route.as_str(), "releases");
+    assert_eq!(posted[0].announced.route.as_str(), "releases");
     assert_eq!(
-        posted[0].outcome,
+        posted[0].announced.outcome,
         Outcome::Sent {
             steps: vec![herald_core::Step::Post]
         }
+    );
+    assert_eq!(
+        posted[0]
+            .posted
+            .as_ref()
+            .and_then(|facts| facts.message.as_deref()),
+        Some("1")
     );
     assert_eq!(script.seen().len(), 1);
     let body = String::from_utf8(script.bodies()[0].clone()).unwrap();
@@ -625,8 +632,9 @@ fn a_test_message_with_no_title_is_not_posted() {
     );
     let script = Script::default();
     let posted = tried(&blank, &script);
+    assert_eq!(posted[0].posted, None);
     assert_eq!(
-        posted[0].outcome,
+        posted[0].announced.outcome,
         Outcome::Stopped {
             landed: Vec::new(),
             remaining: Vec::new(),

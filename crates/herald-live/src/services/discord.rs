@@ -255,7 +255,14 @@ fn doctor_posts(env: &Env) -> Result<(), Failure> {
             && embed(message, "description").contains(&route)
     })?;
     let posted = id(&posted)?;
-    bot.delete(&bot.channel, &posted)
+    let named = format!("{said} (post) as message {posted},");
+    bot.delete(&bot.channel, &posted)?;
+    ensure(ran.out.contains(&named), || {
+        format!(
+            "doctor did not name the message it posted, \"{named}\":\n{}",
+            ran.out
+        )
+    })
 }
 
 fn announcement(env: &Env) -> Result<(), Failure> {
