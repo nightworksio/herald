@@ -2,9 +2,8 @@
 
 use std::fmt;
 
+use herald_core::ReadFailure;
 use herald_core::status::{lasting, succeeded};
-use herald_wire::SourceError;
-use herald_wire::oci::Failure;
 
 /// Why a poll found nothing to read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,6 +55,22 @@ impl Unpolled {
         }
     }
 
+    /// Why a read of the source found nothing, as `failure` says: not
+    /// reached, its rate limit, or an answer that carries its status where
+    /// it is no success (ADR-0125).
+    pub fn unread(failure: impl ReadFailure) -> Self {
+        if !failure.reached() {
+            Self::unreachable(failure)
+        } else if failure.rate_limited() {
+            Self::RateLimited(failure.to_string())
+        } else {
+            match failure.status() {
+                Some(status) => Self::answered(status, failure),
+                None => Self::unreadable(failure),
+            }
+        }
+    }
+
     /// The status its forge refused the read with, where a later poll is
     /// refused the same: one of the 400s but 408 and 429 (ADR-0125).
     #[must_use]
@@ -75,34 +90,6 @@ impl Unpolled {
             | Self::Answered { reason: said, .. }
             | Self::RateLimited(said)
             | Self::Missing(said) => said,
-        }
-    }
-}
-
-impl From<SourceError> for Unpolled {
-    fn from(error: SourceError) -> Self {
-        match error {
-            SourceError::RateLimited { reason } => Self::RateLimited(reason),
-            SourceError::Answered { status, .. } => Self::answered(status, error),
-            error => Self::unreadable(error),
-        }
-    }
-}
-
-impl From<Failure> for Unpolled {
-    fn from(failure: Failure) -> Self {
-        match failure {
-            Failure {
-                unreachable: true,
-                why,
-                ..
-            } => Self::Unreachable(why),
-            Failure {
-                status: Some(status),
-                why,
-                ..
-            } => Self::answered(status, why),
-            Failure { why, .. } => Self::Unreadable(why),
         }
     }
 }

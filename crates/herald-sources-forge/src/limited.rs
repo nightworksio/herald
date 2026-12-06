@@ -117,14 +117,14 @@ pub(crate) fn answered(
 }
 
 /// Whether `answer` to a read of `what` on `forge` is an answer: a rate
-/// limit reached stops the read as one, and any other failure as an
-/// answer herald cannot read.
+/// limit reached stops the read as one, and any other failure by its
+/// status (ADR-0125).
 ///
 /// # Errors
 ///
 /// Where it did not succeed.
 pub(crate) fn checked(forge: Forge, what: &'static str, answer: &Response) -> Result<(), Unpolled> {
-    answered(forge, what, answer).map_err(Unpolled::from)
+    answered(forge, what, answer).map_err(Unpolled::unread)
 }
 
 #[cfg(test)]

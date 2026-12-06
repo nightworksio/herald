@@ -599,7 +599,7 @@ impl Owned {
 }
 
 fn failed(error: SourceError) -> Unlisted {
-    Unlisted::Failed(Unpolled::from(error))
+    Unlisted::Failed(Unpolled::unread(error))
 }
 
 /// Whether the forge's answer names a next page.

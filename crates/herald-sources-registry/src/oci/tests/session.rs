@@ -368,15 +368,15 @@ fn a_cdn_that_cannot_be_reached_fails_at_blobs() {
 fn a_failure_is_unreachable_or_unreadable_and_a_doctor_s_finding_at_its_key() {
     let unreachable = Failure::unreached("registry", "down");
     assert_eq!(
-        Unpolled::from(unreachable.clone()),
+        Unpolled::unread(unreachable.clone()),
         Unpolled::Unreachable("down".to_owned())
     );
     assert_eq!(
-        Unpolled::from(Failure::at("auth", "refused")),
+        Unpolled::unread(Failure::at("auth", "refused")),
         Unpolled::Unreadable("refused".to_owned())
     );
     assert_eq!(
-        Unpolled::from(Failure::answered("token", 401, "refused")),
+        Unpolled::unread(Failure::answered("token", 401, "refused")),
         Unpolled::Answered {
             status: 401,
             reason: "refused".to_owned()

@@ -245,32 +245,47 @@ fn a_refusal_carries_its_status_and_only_one_of_the_400s_but_408_and_429_is_refu
 }
 
 #[test]
-fn a_source_s_error_keeps_its_status_and_a_rate_limit_as_one() {
-    use herald_wire::SourceError;
-
+fn a_read_that_failed_keeps_its_status_and_a_rate_limit_as_one() {
+    struct Read {
+        reached: bool,
+        status: Option<u16>,
+        rate_limited: bool,
+    }
+    impl std::fmt::Display for Read {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("said")
+        }
+    }
+    impl herald_core::ReadFailure for Read {
+        fn reached(&self) -> bool {
+            self.reached
+        }
+        fn status(&self) -> Option<u16> {
+            self.status
+        }
+        fn rate_limited(&self) -> bool {
+            self.rate_limited
+        }
+    }
+    let read = |reached, status, rate_limited| {
+        Unpolled::unread(Read {
+            reached,
+            status,
+            rate_limited,
+        })
+    };
+    let said = || "said".to_owned();
     assert_eq!(
-        Unpolled::from(SourceError::Answered {
-            what: "x",
-            status: 401
-        }),
+        read(true, Some(401), false),
         Unpolled::Answered {
             status: 401,
-            reason: "x was answered with 401; check the credential herald sends, and that it has not expired".to_owned()
+            reason: said()
         }
     );
-    assert_eq!(
-        Unpolled::from(SourceError::RateLimited {
-            reason: "slow".to_owned()
-        }),
-        Unpolled::RateLimited("slow".to_owned())
-    );
-    assert_eq!(
-        Unpolled::from(SourceError::Unreadable {
-            what: "x",
-            reason: "no".to_owned()
-        }),
-        Unpolled::Unreadable("x could not be read: no".to_owned())
-    );
+    assert_eq!(read(true, Some(200), false), Unpolled::Unreadable(said()));
+    assert_eq!(read(true, None, false), Unpolled::Unreadable(said()));
+    assert_eq!(read(true, Some(429), true), Unpolled::RateLimited(said()));
+    assert_eq!(read(false, None, false), Unpolled::Unreachable(said()));
 }
 
 #[test]

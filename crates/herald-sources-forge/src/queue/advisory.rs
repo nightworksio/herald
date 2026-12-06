@@ -199,7 +199,7 @@ impl Reader<'_> {
             if let Some(reason) = reason {
                 return Ok(Err(format!("{}: {reason}", scanner.listed_what())));
             }
-            answered(scanner.listed_what(), &answer).map_err(Unpolled::from)?;
+            answered(scanner.listed_what(), &answer).map_err(Unpolled::unread)?;
             let found =
                 github_listed(scanner, parse, &answer.body).map_err(Unpolled::unreadable)?;
             alerts.extend(
@@ -253,7 +253,7 @@ impl Reader<'_> {
             if matches!(answer.status, 401 | 403) {
                 return Ok(Err(GITLAB_REFUSED.to_owned()));
             }
-            answered(OPENED, &answer).map_err(Unpolled::from)?;
+            answered(OPENED, &answer).map_err(Unpolled::unread)?;
             let Some((found, next)) = opened(parse, &answer.body).map_err(Unpolled::unreadable)?
             else {
                 return Ok(Err(GITLAB_REFUSED.to_owned()));

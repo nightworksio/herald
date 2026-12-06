@@ -285,7 +285,7 @@ impl Namespaced {
 }
 
 fn failed(error: SourceError) -> Unlisted {
-    Unlisted::Failed(Unpolled::from(error))
+    Unlisted::Failed(Unpolled::unread(error))
 }
 
 /// Why a listing failed, in plain words.
@@ -298,14 +298,15 @@ fn said(unlisted: Unlisted) -> String {
 
 impl Namespaced {
     /// What reading the first page of a Docker Hub namespace's listing
-    /// through `http` finds wrong: a token Docker Hub does not exchange, a
-    /// refused listing, or a namespace holding more repositories than
-    /// Docker Hub lists without a sign-in where the source gives none.
+    /// through `http` finds that doctor's listing of the namespace does not
+    /// name: a token Docker Hub does not exchange, a page that counts no
+    /// repositories, or a namespace holding more repositories than Docker
+    /// Hub lists without a sign-in where the source gives none. A refused
+    /// or unreachable page is named by that listing, at the same key.
     async fn check(&self, http: &dyn DynHttp) -> Vec<Probed> {
         if self.lister != Lister::DockerHub {
             return Vec::new();
         }
-        let key = self.lister.key();
         let bearer = match bearer(&self.asker, http, self.token.as_ref()).await {
             Ok(bearer) => bearer,
             Err(unpolled) => {
@@ -313,17 +314,13 @@ impl Namespaced {
             }
         };
         let request = self.request(self.page_url(1, None), bearer.as_ref(), None);
-        let answer = match Erased(http).send(request).await {
-            Ok(answer) => answer,
-            Err(error) => {
-                return vec![Probed::gap(key, error.to_string())];
-            }
+        let Ok(answer) = Erased(http).send(request).await else {
+            return Vec::new();
         };
-        let count = self.answered(&answer, bearer.is_some()).and_then(|()| {
-            docker_hub::counted(self.options.reading(self.registry).parse, &answer.body)
-                .map_err(failed)
-        });
-        match count {
+        if self.answered(&answer, bearer.is_some()).is_err() {
+            return Vec::new();
+        }
+        match docker_hub::counted(self.options.reading(self.registry).parse, &answer.body) {
             Ok(count) if bearer.is_none() && count > docker_hub::ANONYMOUS_LISTED => {
                 vec![Probed::gap(
                     "token",
@@ -335,7 +332,7 @@ impl Namespaced {
                 )]
             }
             Ok(_) => Vec::new(),
-            Err(unlisted) => vec![Probed::gap(key, said(unlisted))],
+            Err(error) => vec![Probed::gap(self.lister.key(), said(failed(error)))],
         }
     }
 }

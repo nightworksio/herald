@@ -175,7 +175,7 @@ fn an_answered_read_says_a_limit_as_one_and_a_poll_stops_on_it_as_one() {
     let limit = answered(Forge::Forgejo, WHAT, &answer(429, &[], ""));
     assert_eq!(limit, Err(SourceError::RateLimited { reason: unsaid() }));
     assert_eq!(
-        Unpolled::from(limit.unwrap_err()),
+        Unpolled::unread(limit.unwrap_err()),
         Unpolled::RateLimited(unsaid())
     );
     let refused = answered(Forge::GitHub, WHAT, &answer(404, &[], "")).unwrap_err();
@@ -187,7 +187,7 @@ fn an_answered_read_says_a_limit_as_one_and_a_poll_stops_on_it_as_one() {
         }
     );
     assert_eq!(
-        Unpolled::from(refused.clone()),
+        Unpolled::unread(refused.clone()),
         Unpolled::Answered {
             status: 404,
             reason: refused.to_string()

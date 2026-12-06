@@ -517,7 +517,7 @@ fn docker_hub_s_refusal_to_page_a_namespace_without_a_sign_in_says_to_give_a_tok
 }
 
 #[test]
-fn doctor_reads_a_docker_hub_namespace_s_first_page_and_names_what_keeps_it_from_listing() {
+fn doctor_reads_a_docker_hub_namespace_s_first_page_and_names_what_its_listing_does_not() {
     let anonymous = namespaced(Registry::DockerHub, &hub(None), None);
     assert_eq!(
         probed(&anonymous, vec![answer(200, &counted(100), None)]),
@@ -548,20 +548,13 @@ fn doctor_reads_a_docker_hub_namespace_s_first_page_and_names_what_keeps_it_from
     );
     assert_eq!(
         probed(&signed, vec![exchanged(), answer(404, &json!({}), None)]),
-        [Probed::gap(
-            "namespace",
-            said(failed(SourceError::Answered {
-                what: docker_hub::REPOSITORIES,
-                status: 404
-            }))
-        )]
+        []
     );
+    assert_eq!(probed(&anonymous, vec![answer(403, &json!({}), None)]), []);
     let uncounted = probed(&anonymous, vec![answer(200, &json!({"results": []}), None)]);
     assert_eq!(uncounted.len(), 1);
     assert_eq!(uncounted[0].key, "namespace");
-    let unreachable = probed(&anonymous, Vec::new());
-    assert_eq!(unreachable.len(), 1);
-    assert_eq!(unreachable[0].key, "namespace");
+    assert_eq!(probed(&anonymous, Vec::new()), []);
     assert_eq!(
         probed(&namespaced(Registry::Npm, &scope(false), None), Vec::new()),
         []

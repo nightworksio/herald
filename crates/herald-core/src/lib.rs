@@ -60,6 +60,7 @@ mod published;
 mod queue;
 mod quiet;
 mod rate;
+mod read_failure;
 mod readied;
 mod render;
 pub mod report;
@@ -209,6 +210,7 @@ pub use quiet::{
     told_until,
 };
 pub use rate::{Per, Rate};
+pub use read_failure::ReadFailure;
 pub use readied::{
     Alerting, LATE_VERDICT, MOST_LATE_DAYS, READY_VERDICT, Readied, ReleaseVerdict, Told, readied,
     readied_event, readied_identity, told_of,

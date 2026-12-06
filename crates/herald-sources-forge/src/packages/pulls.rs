@@ -34,21 +34,21 @@ pub(super) fn reached(registry: &str, token: Option<&Token>) -> Reached {
 /// registry was asked with a token or `anonymous`ly.
 fn unpolled(name: &str, anonymous: bool, failure: Failure) -> Unpolled {
     if failure.refused() && anonymous {
-        Unpolled::from(Failure {
+        Unpolled::unread(Failure {
             why: format!(
                 "the registry refuses {name} an anonymous pull, as it does an image that is not public or does not exist; give token where it is a private image on ghcr.io, or read it with packages_through = \"api\" and a token that may read packages"
             ),
             ..failure
         })
     } else if failure.refused() {
-        Unpolled::from(Failure {
+        Unpolled::unread(Failure {
             why: format!(
                 "ghcr.io refuses {name} a pull with the source's token, as it does an image the token may not read or that does not exist; give a token that may read it, such as a job's GITHUB_TOKEN with packages: read in a repository the package grants read access"
             ),
             ..failure
         })
     } else {
-        Unpolled::from(failure)
+        Unpolled::unread(failure)
     }
 }
 

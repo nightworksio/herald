@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 const url = process.env.HERALD_TEST_POSTGRES;
 const POSTGRES = 'kind = "postgres"\nurl = { secret = "HERALD_TEST_POSTGRES" }';
-const POLLED = /^news: stopped: .*\. The next poll asks again\.$/;
+const POLLED = /^news: stopped: .*\. The next poll asks again\. 1 of its polls in a row failed; the run fails once 3 do\.$/;
 const VERCEL = `data:text/javascript,${encodeURIComponent("export function waitUntil() {}")}`;
 
 registerHooks({

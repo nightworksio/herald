@@ -115,7 +115,7 @@ fn a_poll_past_its_limit_takes_no_more_events_keeps_its_cursor_and_what_it_did()
         "what the poll did is written before it stops"
     );
     let mut rest = vec![(RELEASES, 200, body.as_str()), REPOSITORY];
-    rest.extend(announced().into_iter().filter(|answer| *answer != WHO));
+    rest.extend(announced());
     let next = polled(
         &config,
         &store,

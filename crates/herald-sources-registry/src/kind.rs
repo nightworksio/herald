@@ -236,7 +236,7 @@ impl Poll for Versions {
             package
                 .versions(&pages, since)
                 .map(Some)
-                .map_err(Unpolled::from)
+                .map_err(Unpolled::unread)
         })
     }
 

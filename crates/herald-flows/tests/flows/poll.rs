@@ -457,7 +457,7 @@ fn a_registry_source_that_waits_marks_a_missing_package_and_announces_its_first_
     .to_string();
     let mut answers = vec![(VERSIONS, 200, versions.as_str())];
     answers.extend(announced());
-    answers.extend(announced());
+    answers.extend(announced().into_iter().filter(|answer| *answer != WHO));
     let Sweep::Polled {
         first, announced, ..
     } = swept(&config, &store, &Script::answering(&answers))

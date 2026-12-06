@@ -526,7 +526,7 @@ fn only_npm_takes_a_token_among_the_registries() {
             .replace("kind = \"github\"", &format!("kind = \"{kind}\""))
             .replace(
                 "repository = \"nightworksio/php-mutation-gate\"",
-                "package = \"@nightworksio/herald\"\ntoken = { secret = \"REGISTRY_TOKEN\" }",
+                "package = \"@nightworksio/herald\"\ntoken = { secret = \"REGISTRY_TOKEN\" }\nvisibility = \"public\"",
             )
             .replace("kinds = [\"release\"]", "kinds = [\"package-version\"]")
     };

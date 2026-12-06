@@ -364,7 +364,10 @@ fn a_listing_that_cannot_be_read_is_named_in_the_poll_s_reason() {
     for (forge, choice, answers, what) in cases {
         let http = ScriptedHttp::new(answers);
         match asking_polled(forge, &choice, (&http, None)) {
-            Err(Unpolled::Unreadable(reason)) => assert!(reason.contains(what), "{reason}"),
+            Err(Unpolled::Answered {
+                status: 500,
+                reason,
+            }) => assert!(reason.contains(what), "{reason}"),
             other => panic!("{forge:?} {what}: {other:?}"),
         }
     }

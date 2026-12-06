@@ -228,3 +228,21 @@ fn a_tag_s_time_is_believed_only_within_five_minutes_past_the_round() {
     assert_eq!(Dated::default().occurred(None, now()), now());
     assert_eq!(Dated::default().occurred(Some(seen), now()), seen);
 }
+
+#[test]
+fn a_failure_tells_whether_the_registry_was_reached_and_the_status_it_answered() {
+    use herald_core::ReadFailure;
+
+    let unreached = Failure::unreached("registry", "reset");
+    assert_eq!(
+        (
+            unreached.reached(),
+            unreached.status(),
+            unreached.to_string()
+        ),
+        (false, None, "reset".to_owned())
+    );
+    let answered = Failure::answered("repository", 404, "none");
+    assert_eq!((answered.reached(), answered.status()), (true, Some(404)));
+    assert!(!answered.rate_limited());
+}

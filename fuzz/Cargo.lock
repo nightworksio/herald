@@ -462,7 +462,6 @@ version = "0.1.0"
 dependencies = [
  "herald-core",
  "herald-ports",
- "herald-wire",
  "jiff",
 ]
 

@@ -291,7 +291,7 @@ impl Poll for Image {
             self.poll(http, cursor, now)
                 .await
                 .map(Some)
-                .map_err(Unpolled::from)
+                .map_err(Unpolled::unread)
         })
     }
 

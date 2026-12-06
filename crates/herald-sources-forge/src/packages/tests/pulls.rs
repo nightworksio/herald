@@ -46,12 +46,16 @@ fn a_github_repository_reads_the_images_it_names_through_the_registry_with_no_cr
         created("2026-01-02T00:00:00Z"),
         created("2026-01-01T00:00:00Z"),
     ]);
-    let found = polled(&releases, &http, None).unwrap().unwrap();
+    let round: jiff::Timestamp = "2026-01-03T00:00:00Z".parse().unwrap();
+    let found = pollster::block_on(releases.polled(&http, None, round))
+        .unwrap()
+        .unwrap();
     assert_eq!(
         identities(&found),
         ["ghcr.io/o/app/v1.1.0-rc.1", "ghcr.io/o/app/v1.0.0"]
     );
     let rc = &found.events[0];
+    assert_eq!(rc.occurred(), "2026-01-02T00:00:00Z".parse().unwrap());
     assert_eq!(rc.kind(), &Kind::PACKAGE_VERSION);
     assert_eq!(rc.project(), "r");
     assert_eq!(rc.title(), "app v1.1.0-rc.1");

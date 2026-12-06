@@ -767,8 +767,10 @@ fn online_a_namespace_listing_a_package_outside_it_is_a_gap_at_the_namespace_key
             },
         }),
     );
-    let own = r#"{"results":[{"name":"a","namespace":"acme","is_private":false}],"next":null}"#;
-    let foreign = r#"{"results":[{"name":"b","namespace":"evil","is_private":false}],"next":null}"#;
+    let own =
+        r#"{"count":1,"results":[{"name":"a","namespace":"acme","is_private":false}],"next":null}"#;
+    let foreign =
+        r#"{"count":1,"results":[{"name":"b","namespace":"evil","is_private":false}],"next":null}"#;
     let answering = |listing: &'static str| {
         Script::answering(&[
             ("/users/@me", 200, r#"{"id":"99"}"#),

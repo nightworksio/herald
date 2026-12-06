@@ -3,12 +3,13 @@
 
 use herald_core::media;
 use herald_kinds::{Registered, Unpolled};
-use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Secret, SecretText};
+use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Response, Secret, SecretText};
+use herald_wire::SourceError;
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::forge::authorized;
-use crate::limited::checked;
+use crate::limited::answered;
 use crate::wire::read;
 use crate::{Forge, Token};
 
@@ -36,6 +37,17 @@ struct Scoped {
     scopes: Vec<String>,
 }
 
+/// Whether `answer` to `what` is an answer, as a webhook's error: a rate
+/// limit reached stops it as one, and any other failure as an answer
+/// herald cannot read, as a webhook is no poll of its source that a
+/// refusal fails the run for (ADR-0125).
+fn checked(what: &'static str, answer: &Response) -> Result<(), Unpolled> {
+    answered(Forge::GitLab, what, answer).map_err(|error| match error {
+        SourceError::RateLimited { reason } => Unpolled::RateLimited(reason),
+        error => Unpolled::unreadable(error),
+    })
+}
+
 /// Whether the project of id `id` at `api` has a webhook pointing at
 /// `url`, asked through `http` with `token`.
 pub(crate) async fn found(
@@ -57,7 +69,7 @@ pub(crate) async fn found(
         .send(listing)
         .await
         .map_err(Unpolled::unreachable)?;
-    checked(Forge::GitLab, HOOKS, &answer)?;
+    checked(HOOKS, &answer)?;
     let found = read::<Vec<Hook>>(HOOKS, &answer.body).map_err(Unpolled::unreadable)?;
     Ok(found.iter().any(|hook| hook.url == url))
 }
@@ -80,7 +92,7 @@ pub(crate) async fn may_register(
         .send(asking)
         .await
         .map_err(|error| error.to_string())?;
-    checked(Forge::GitLab, SCOPED, &answer).map_err(Unpolled::into_reason)?;
+    checked(SCOPED, &answer).map_err(Unpolled::into_reason)?;
     let scoped = read::<Scoped>(SCOPED, &answer.body).map_err(|error| error.to_string())?;
     if scoped.scopes.iter().any(|scope| scope == API_SCOPE) {
         Ok(())
@@ -171,7 +183,7 @@ pub(crate) async fn registered(
         .send(registering)
         .await
         .map_err(Unpolled::unreachable)?;
-    checked(Forge::GitLab, REGISTERED, &answer)?;
+    checked(REGISTERED, &answer)?;
     Ok(Registered::Made)
 }
 

@@ -213,5 +213,5 @@ impl Expand for Catalogued {
 
 /// Why a listing failed, as `failure` says.
 pub(crate) fn unlisted(failure: Failure) -> Unlisted {
-    Unlisted::Failed(Unpolled::from(failure))
+    Unlisted::Failed(Unpolled::unread(failure))
 }

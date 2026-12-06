@@ -392,7 +392,7 @@ impl Asking<'_> {
         for (listed, (kept, since), read) in &asked.0 {
             let kept = if read.changed() {
                 for answer in read.pages() {
-                    let found = self.listed(*listed, answer).map_err(Unpolled::from)?;
+                    let found = self.listed(*listed, answer).map_err(Unpolled::unread)?;
                     for alert in found.into_iter().filter(|alert| alert.chosen(self.choice)) {
                         let event = alert
                             .event(listed.what(), repository)

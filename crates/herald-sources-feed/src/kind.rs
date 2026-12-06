@@ -97,7 +97,7 @@ impl Poll for Entries {
             if Feed::unchanged(&answer) {
                 return Ok(None);
             }
-            self.0.entries(&answer).map(Some).map_err(Unpolled::from)
+            self.0.entries(&answer).map(Some).map_err(Unpolled::unread)
         })
     }
 }

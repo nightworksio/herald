@@ -291,4 +291,25 @@ mod tests {
             assert_eq!(error.to_string(), sentence);
         }
     }
+
+    #[test]
+    fn an_error_tells_the_status_it_was_answered_with_and_a_rate_limit() {
+        use herald_core::ReadFailure;
+
+        let answered = SourceError::Answered {
+            what: "x",
+            status: 401,
+        };
+        assert_eq!((answered.reached(), answered.status()), (true, Some(401)));
+        assert!(!answered.rate_limited());
+        let limited = SourceError::RateLimited {
+            reason: "slow".to_owned(),
+        };
+        assert_eq!((limited.status(), limited.rate_limited()), (None, true));
+        let unread = SourceError::Unreadable {
+            what: "x",
+            reason: "no".to_owned(),
+        };
+        assert_eq!((unread.status(), unread.rate_limited()), (None, false));
+    }
 }

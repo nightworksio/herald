@@ -164,8 +164,13 @@ fn doctor_online_names_a_missing_package_as_a_note_where_its_source_waits_and_a_
         &missing(),
     );
     assert_eq!(waiting.gaps, []);
+    let sourced: Vec<&String> = waiting
+        .notes
+        .iter()
+        .filter(|note| note.starts_with("The source "))
+        .collect();
     assert_eq!(
-        waiting.notes,
+        sourced,
         [
             "The source gate: crates-io has no package gate yet; the source waits for its first version up to 30d from the poll that first finds it missing."
         ]

@@ -1,6 +1,6 @@
 //! A registry as a source reaches it, and one poll's requests to it.
 
-use herald_core::{Address, Glob, Visibility, status, unreserved, web_url};
+use herald_core::{Address, Glob, ReadFailure, Visibility, status, unreserved, web_url};
 use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Response, Secret, SecretText};
 
 use super::wire::{self, Challenge};
@@ -224,6 +224,22 @@ impl Failure {
     #[must_use]
     pub fn refused(&self) -> bool {
         self.key == REFUSED
+    }
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.why)
+    }
+}
+
+impl ReadFailure for Failure {
+    fn reached(&self) -> bool {
+        !self.unreachable
+    }
+
+    fn status(&self) -> Option<u16> {
+        self.status
     }
 }
 

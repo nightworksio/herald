@@ -62,7 +62,7 @@ pub(crate) async fn paged<T: DeserializeOwned>(
         if REFUSED.contains(&answer.status) {
             return Ok(None);
         }
-        answered(what, &answer).map_err(Unpolled::from)?;
+        answered(what, &answer).map_err(Unpolled::unread)?;
         let listed: Vec<T> = serde_json::from_slice(&answer.body).map_err(|_| {
             Unpolled::Unreadable(format!("the forge's {what} is not one herald reads"))
         })?;
