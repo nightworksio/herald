@@ -133,6 +133,39 @@ fn a_pull_with_credentials_takes_them_to_the_token_service_as_basic_and_its_toke
 }
 
 #[test]
+fn a_repository_the_registry_has_none_of_lists_nothing_and_fails_a_pull() {
+    let reached = Reached::naming("https://registry.example", None);
+    let repository = Repository {
+        reached: &reached,
+        name: "acme/app",
+    };
+    let http = ScriptedHttp::new(vec![answer(404, r#"{"errors":[{"code":"NAME_UNKNOWN"}]}"#)]);
+    let mut session = repository.session(&http);
+    assert!(
+        pollster::block_on(repository.listed(&mut session))
+            .unwrap()
+            .is_none()
+    );
+    let http = ScriptedHttp::new(vec![answer(404, "")]);
+    let failure = pulled(&reached, &http, &|_| true, 30).unwrap_err();
+    assert_eq!(failure.key, "repository");
+    assert_eq!(failure.why, "the registry has no repository acme/app");
+    assert_eq!(failure.status, Some(404));
+    let paged = Response {
+        headers: vec![(
+            "Link".to_owned(),
+            r#"</v2/acme/app/tags/list?n=1000&last=1.0>; rel="next""#.to_owned(),
+        )],
+        ..tags(&["1.0"])
+    };
+    let http = ScriptedHttp::new(vec![paged, answer(404, "")]);
+    let mut session = repository.session(&http);
+    let failure = pollster::block_on(repository.listed(&mut session)).unwrap_err();
+    assert_eq!(failure.key, "repository");
+    assert_eq!(http.requests().len(), 2);
+}
+
+#[test]
 fn a_public_pull_names_no_tag_moving() {
     let reached = Reached::naming(GHCR_URL, None);
     let http = ScriptedHttp::new(vec![tags(&["latest", "1.0"])]);

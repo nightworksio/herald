@@ -11,6 +11,7 @@ mod unpublished;
 pub(crate) use namespace::CratesOwner;
 pub use namespace::{Declared, VendorListing};
 pub use unpublished::Unpublished;
+pub(crate) use unpublished::{Named, unpublished_check, unseen, waiting, waits};
 
 /// How Docker Hub lists a repository's tags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, schemars::JsonSchema)]

@@ -78,18 +78,20 @@ impl<'a> Repository<'a> {
         Session::new(self.reached, http, format!("repository:{}:pull", self.name))
     }
 
-    /// Every tag it lists, page by page, those that move left out.
+    /// Every tag it lists, page by page, those that move left out; none
+    /// where the registry answers that it has no such repository.
     ///
     /// # Errors
     ///
     /// When the registry cannot be reached or read, lists a tag twice, or
     /// lists more than the most tags it reads.
-    pub async fn listed(self, session: &mut Session<'_>) -> Result<Listed, Failure> {
+    pub async fn listed(self, session: &mut Session<'_>) -> Result<Option<Listed>, Failure> {
         let reading = self.reached.reading;
         let page = self.reached.listed_page;
         let mut tags: Vec<String> = Vec::new();
         let mut known = BTreeSet::new();
         let mut answered_at = None;
+        let mut first = true;
         loop {
             let last = tags
                 .last()
@@ -98,6 +100,10 @@ impl<'a> Repository<'a> {
             let path = format!("/v2/{}/tags/list?n={page}{last}", self.name);
             let request = session.get(&path).accepting(herald_core::media::JSON);
             let answer = session.send(request).await?;
+            if first && answer.status == status::NOT_FOUND {
+                return Ok(None);
+            }
+            first = false;
             answered(wire::TAGS, &answer).map_err(|error| Failure::read("repository", &error))?;
             answered_at = answered_at.or_else(|| answer.date());
             let listed = wire::tags(reading.parse, &answer.body)
@@ -129,10 +135,10 @@ impl<'a> Repository<'a> {
             }
         }
         tags.retain(|tag| !self.reached.moving.iter().any(|glob| glob.matches(tag)));
-        Ok(Listed {
+        Ok(Some(Listed {
             tags,
             answered: answered_at,
-        })
+        }))
     }
 
     fn manifest(self, session: &Session<'_>, reference: &str) -> Request {
@@ -199,7 +205,8 @@ impl<'a> Repository<'a> {
     ///
     /// # Errors
     ///
-    /// As [`Repository::listed`] and [`Repository::dated`] fail.
+    /// As [`Repository::listed`] and [`Repository::dated`] fail, and where
+    /// the registry has no such repository.
     pub async fn pulled(
         self,
         http: &'a dyn DynHttp,
@@ -208,7 +215,13 @@ impl<'a> Repository<'a> {
         now: Timestamp,
     ) -> Result<Pulled, Failure> {
         let mut session = self.session(http);
-        let listed = self.listed(&mut session).await?;
+        let listed = self.listed(&mut session).await?.ok_or_else(|| {
+            Failure::answered(
+                "repository",
+                status::NOT_FOUND,
+                format!("the registry has no repository {}", self.name),
+            )
+        })?;
         let mut dated = Vec::new();
         for tag in listed
             .tags

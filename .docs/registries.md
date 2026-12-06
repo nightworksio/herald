@@ -33,7 +33,11 @@ and the first poll that finds versions announces them. The wait lasts
 finds the package missing, and a poll past it fails. A package whose
 versions the source has seen fails once it is gone, either way, and
 `herald doctor --online` names a missing package as a note where its
-source waits and as a gap where it does not.
+source waits and as a gap where it does not. An `oci` source naming one
+`repository` takes the same two keys and waits for its first tag where
+the registry answers that it has no such repository; ghcr.io answers an
+anonymous pull of a missing image as it does a private one, so there it
+fails as before.
 
 ## Every package of a namespace
 
