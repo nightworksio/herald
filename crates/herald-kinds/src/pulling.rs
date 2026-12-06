@@ -113,11 +113,14 @@ pub enum Unpulled {
 }
 
 impl Unpulled {
-    /// Whether the peer refused the pull in a way a later pull is refused
-    /// too: with one of the 400s but 408 and 429 (ADR-0125).
+    /// The status the peer refused the pull with, where a later pull is
+    /// refused the same: one of the 400s but 408 and 429 (ADR-0125).
     #[must_use]
-    pub const fn lasts(&self) -> bool {
-        matches!(self, Self::Answered { status, .. } if herald_core::status::lasting(*status))
+    pub const fn refused(&self) -> Option<u16> {
+        match self {
+            Self::Answered { status, .. } if herald_core::status::lasting(*status) => Some(*status),
+            _ => None,
+        }
     }
 }
 
@@ -210,9 +213,13 @@ mod tests {
             reason: format!("the feed was answered {status}"),
         };
         assert_eq!(answered(404).to_string(), "the feed was answered 404");
-        assert!(answered(404).lasts() && answered(401).lasts());
-        assert!(!answered(429).lasts() && !answered(502).lasts());
-        assert!(!Unpulled::Unreadable("404".to_owned()).lasts());
+        assert_eq!(answered(404).refused(), Some(404));
+        assert_eq!(answered(401).refused(), Some(401));
+        assert_eq!(
+            (answered(429).refused(), answered(502).refused()),
+            (None, None)
+        );
+        assert_eq!(Unpulled::Unreadable("404".to_owned()).refused(), None);
         assert_eq!(
             Unpulled::Stranger("https://a.example/.well-known/herald#z6Mk".to_owned()).to_string(),
             "the feed's answer is signed by https://a.example/.well-known/herald#z6Mk, a key not trusted for the peer"

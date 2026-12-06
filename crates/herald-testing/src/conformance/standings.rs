@@ -5,7 +5,8 @@ use herald_ports::{Cursors, StoreError, Written};
 
 use super::{Checks, NOON};
 
-/// How sources stood after a round, one failing and one cut short.
+/// How sources stood after a round, one refused for good and one cut
+/// short.
 pub(super) fn standings() -> Standings {
     Standings {
         sources: BTreeMap::from([
@@ -14,6 +15,7 @@ pub(super) fn standings() -> Standings {
                 Stood {
                     failed: 2,
                     since: Some(NOON),
+                    refused: Some(404),
                     cut: None,
                 },
             ),
@@ -22,6 +24,7 @@ pub(super) fn standings() -> Standings {
                 Stood {
                     failed: 0,
                     since: None,
+                    refused: None,
                     cut: Some(NOON),
                 },
             ),

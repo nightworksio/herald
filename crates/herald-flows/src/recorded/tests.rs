@@ -99,7 +99,7 @@ fn a_stop_is_kept_by_its_kind_alone() {
         (Stop::Offer(said()), Halted::Offer),
         (Stop::Proof(said()), Halted::Proof),
         (Stop::Source(said()), Halted::Source),
-        (Stop::Denied(said()), Halted::Source),
+        (Stop::Denied(401, said()), Halted::Source),
         (Stop::RateLimited(said()), Halted::RateLimited),
         (Stop::Limit(said()), Halted::Limit),
     ] {

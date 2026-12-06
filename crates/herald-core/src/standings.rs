@@ -1,5 +1,6 @@
 //! How each source stood after the polls that read it: how many in a row
-//! failed and since when, and when its last poll stopped at its ceiling
+//! failed and since when, the status its forge refused the last with where
+//! that refusal lasts, and when its last poll stopped at its ceiling
 //! before reaching what it read the time before (ADR-0125).
 
 use std::collections::BTreeMap;
@@ -25,6 +26,11 @@ pub struct Stood {
     /// When the first of those polls failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub since: Option<Timestamp>,
+    /// The status its forge refused its last poll with, where a later poll
+    /// is refused the same until its config or token changes, so its runs
+    /// fail at once (ADR-0125).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused: Option<u16>,
     /// When its last poll stopped at its ceiling before it reached the
     /// newest it had seen, where it did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -36,6 +42,9 @@ pub struct Stood {
 pub struct Went {
     /// Whether it failed.
     pub failed: bool,
+    /// The status its forge refused it with, where a later poll is refused
+    /// the same.
+    pub refused: Option<u16>,
     /// Whether it stopped at its ceiling before it reached the newest it
     /// had seen.
     pub cut: bool,
@@ -53,6 +62,7 @@ impl Stood {
                 0
             },
             since: went.failed.then(|| self.since.unwrap_or(now)),
+            refused: went.refused.filter(|_| went.failed),
             cut: went.cut.then_some(now),
         }
     }
@@ -106,14 +116,17 @@ mod tests {
 
     const FAILED: Went = Went {
         failed: true,
+        refused: None,
         cut: false,
     };
     const CUT: Went = Went {
         failed: false,
+        refused: None,
         cut: true,
     };
     const FINE: Went = Went {
         failed: false,
+        refused: None,
         cut: false,
     };
 
@@ -125,6 +138,7 @@ mod tests {
             Stood {
                 failed: 1,
                 since: Some(NOON),
+                refused: None,
                 cut: None
             }
         );
@@ -134,6 +148,7 @@ mod tests {
             Stood {
                 failed: 2,
                 since: Some(NOON),
+                refused: None,
                 cut: None
             }
         );
@@ -160,9 +175,48 @@ mod tests {
         let most = Stood {
             failed: u32::MAX,
             since: Some(NOON),
+            refused: None,
             cut: None,
         };
         assert_eq!(most.after(FAILED, LATER).failed, u32::MAX);
         assert_eq!(most.after(FAILED, LATER).since, Some(NOON));
+    }
+
+    #[test]
+    fn a_refusal_that_lasts_names_its_status_until_a_poll_is_not_so_refused() {
+        let refused = |status| Went {
+            failed: true,
+            refused: Some(status),
+            cut: false,
+        };
+        let once = Standings::default().after([("gate", refused(404))], NOON);
+        assert_eq!(
+            once.of("gate"),
+            Stood {
+                failed: 1,
+                since: Some(NOON),
+                refused: Some(404),
+                cut: None
+            }
+        );
+        let again = once.after([("gate", refused(401))], LATER);
+        assert_eq!(
+            (again.of("gate").failed, again.of("gate").refused),
+            (2, Some(401))
+        );
+        let passing = again.after([("gate", FAILED)], LATER);
+        assert_eq!(
+            (passing.of("gate").failed, passing.of("gate").refused),
+            (3, None)
+        );
+        let unfailed = Stood::default().after(
+            Went {
+                failed: false,
+                ..refused(404)
+            },
+            NOON,
+        );
+        assert_eq!(unfailed, Stood::default(), "only a failed poll is refused");
+        assert!(unfailed.clear());
     }
 }

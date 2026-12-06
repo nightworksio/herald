@@ -167,8 +167,10 @@ fn signed(config: &Config, peering: Peering<'_>) -> bool {
 fn unpulled(unpulled: Unpulled) -> Stop {
     match unpulled {
         Unpulled::Unreachable(why) => Stop::Unreachable(why),
-        denied if denied.lasts() => Stop::Denied(denied.to_string()),
-        other => Stop::Source(other.to_string()),
+        other => match other.refused() {
+            Some(status) => Stop::Denied(status, other.to_string()),
+            None => Stop::Source(other.to_string()),
+        },
     }
 }
 

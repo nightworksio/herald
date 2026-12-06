@@ -129,6 +129,19 @@ fn a_poll_that_stops_says_what_the_next_poll_does() {
             "cli: stopped: GitHub's repository was answered with 401; check the credential herald sends, and that it has not expired. The next poll asks again. A later poll is refused the same way until the config or its token changes, so the run fails at once.\n"
         )
     );
+    let shown = herald(&setup, &world, &["status"]);
+    let refused = shown
+        .out
+        .lines()
+        .find(|line| line.starts_with("sources.cli: "))
+        .unwrap_or_default();
+    assert!(
+        refused.starts_with("sources.cli: 4 of its polls in a row failed, the first at ")
+            && refused.ends_with("; its forge refused the last with 401, as it refuses each later poll until the config or its token changes, so its runs fail at once."),
+        "{}",
+        shown.out
+    );
+    assert_eq!(shown.code, STOPPED);
 }
 
 #[test]

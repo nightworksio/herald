@@ -104,6 +104,15 @@ an event:
   sources.gate: 2 of its polls in a row failed, the first at 2027-01-15T08:00:00Z; its runs fail once 3 do.
   ```
 
+  Where its forge refused the last with a 4xx but 408 and 429, as it
+  refuses each later poll until the config or its token changes, the line
+  names the status and that its runs fail at once, and `sources` in the
+  JSON holds it as `refused`:
+
+  ```text
+  sources.gate: 1 of its polls in a row failed, the first at 2027-01-15T08:00:00Z; its forge refused the last with 404, as it refuses each later poll until the config or its token changes, so its runs fail at once.
+  ```
+
 - Each source whose last poll stopped at the most pages one poll reads
   before it reached what the poll before had read is printed there too,
   and `sources` in the JSON holds when, as its `cut`
@@ -116,7 +125,8 @@ an event:
   ```
 
 - It exits 1 where a route stopped in what it printed or withheld, or a
-  source's polls failed as many times in a row as `failing_polls`.
+  source's polls failed as many times in a row as `failing_polls`, or its
+  last was refused for good.
 - `--link` prints a link to the status page in place of the entries, and
   `--new-key` replaces the key links are signed under first; either takes
   no other flag (see below).

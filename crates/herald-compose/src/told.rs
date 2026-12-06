@@ -292,7 +292,7 @@ fn failed(
 ) -> Vec<Told> {
     let mut lines = swept_as(source, sweep, printed);
     let (level, said) = match polls {
-        _ if sweep.denied() => (
+        _ if sweep.refused().is_some() => (
             Level::Error,
             "A later poll is refused the same way until the config or its token changes, so the run fails at once.".to_owned(),
         ),
@@ -397,7 +397,7 @@ pub fn why(reason: &Stop) -> String {
         | Stop::Offer(reason)
         | Stop::Proof(reason)
         | Stop::Source(reason)
-        | Stop::Denied(reason)
+        | Stop::Denied(_, reason)
         | Stop::RateLimited(reason)
         | Stop::Limit(reason) => reason.clone(),
     }

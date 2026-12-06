@@ -317,7 +317,7 @@ mod tests {
         );
         assert_eq!(
             budgeted.halted(Unpolled::answered(404, "gone")),
-            Stop::Denied("gone".to_owned())
+            Stop::Denied(404, "gone".to_owned())
         );
         assert_eq!(
             budgeted.halted(Unpolled::answered(502, "failing")),
