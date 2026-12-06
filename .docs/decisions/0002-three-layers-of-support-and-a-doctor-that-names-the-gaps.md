@@ -1,6 +1,6 @@
 # ADR-0002: Three layers of support, each a superset of the one before, and a doctor that names what a layer cannot serve
 
-**Status:** Accepted; the names `--layer` takes superseded by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md), which names each host; deployments, by webhook from layer two and by a workflow run's own event at layer one, extended by [ADR-0122](0122-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md)
+**Status:** Accepted; the names `--layer` takes superseded by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md), which names each host; deployments, by webhook from layer two and by a workflow run's own event at layer one, extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md)
 **Date:** 2026-10-31
 
 ## Context

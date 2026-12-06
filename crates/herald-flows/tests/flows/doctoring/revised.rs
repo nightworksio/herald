@@ -1,7 +1,7 @@
 //! What doctor says of a route that cannot bring a post to an announcement
 //! that changed: a Release after its tag, an edited Release, and a
 //! deployment's later state, on a destination that cannot edit or a store
-//! that keeps only markers (ADR-0034, ADR-0122).
+//! that keeps only markers (ADR-0034, ADR-0130).
 
 use herald_config::Config;
 use herald_flows::Here;

@@ -1,4 +1,4 @@
-//! The keys that choose a forge source's deployments (ADR-0122).
+//! The keys that choose a forge source's deployments (ADR-0130).
 
 use herald_core::{Glob, Signal};
 use schemars::JsonSchema;

@@ -562,7 +562,7 @@ fn webhooked(config: &Config, notes: &mut Vec<String>) {
 /// edited Release left as first announced, and a deployment's post left in
 /// its first state; on a store that keeps only markers, which records
 /// nothing of what a post shows, none is announced again (ADR-0034,
-/// ADR-0122).
+/// ADR-0130).
 fn revising(config: &Config, notes: &mut Vec<String>) {
     let markers = config.store.reads_posts();
     for route in &config.routes {

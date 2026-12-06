@@ -36,7 +36,7 @@ pub struct Revision {
     /// The SHA-256, in lowercase hex, of every part the route rendered.
     pub digest: String,
     /// When the deployment announced reached the state it shows, where it
-    /// is a deployment (ADR-0122).
+    /// is a deployment (ADR-0130).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reached: Option<Timestamp>,
 }
@@ -134,7 +134,7 @@ pub enum Revise {
 /// says: a tag's post brought to its Release as its `late_release` says, a
 /// Release's to its edited notes where its `edits` takes them, and a
 /// deployment's to a state it reached no earlier than the one it shows
-/// (ADR-0122).
+/// (ADR-0130).
 #[must_use]
 pub fn revise(entry: &Entry, revision: &Revision, delivery: &Delivery, edits: bool) -> Revise {
     let Some(shown) = entry.revision.as_ref() else {
