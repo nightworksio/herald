@@ -45,7 +45,9 @@ from one the token does not reach.
    config refuses it there. An owner's members are what its listing
    finds, so a repository not yet created is no member and fails no
    poll, and doctor names a member file's names its owner does not hold.
-   A `ghcr` or `oci` source takes none either.
+   A `ghcr` source takes none either: it polls the images its owner's
+   package listing names, so an image not pushed yet is no image of it
+   and fails no poll. Nor does an `oci` source.
 
 ## Alternatives
 
