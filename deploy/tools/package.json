@@ -2,7 +2,7 @@
   "private": true,
   "description": "The command-line tools herald is deployed with, by the Action and by the live checks",
   "devDependencies": {
-    "wrangler": "4.169.0"
+    "wrangler": "4.169.1"
   },
   "overrides": {
     "ws": "8.23.1"
