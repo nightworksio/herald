@@ -183,9 +183,9 @@ write = { token = { secret = "HERALD_MERGE" } }
         endpoint: true,
         steps: true,
         rounds: Rounds::Platform(herald_flows::Cadence {
-            by: "the schedule",
-            poll: jiff::SignedDuration::from_mins(5),
-            housekeep: jiff::SignedDuration::from_hours(1),
+            by: "the schedule".into(),
+            poll: herald_flows::Period::Every(jiff::SignedDuration::from_mins(5)),
+            housekeep: herald_flows::Period::Every(jiff::SignedDuration::from_hours(1)),
         }),
         wakes: Wake::Invoked,
         ..actions.clone()

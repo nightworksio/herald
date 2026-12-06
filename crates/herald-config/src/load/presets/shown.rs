@@ -130,7 +130,12 @@ pub fn tables(file: &str, text: &str, files: &dyn Files) -> Result<Tables, Error
         .and_then(|value| value.try_into::<Vec<toml::Value>>().ok())
         .unwrap_or_default()
         .into_iter()
-        .chain(boards.routes.into_iter().filter_map(|(_, route)| plain(route)))
+        .chain(
+            boards
+                .routes
+                .into_iter()
+                .filter_map(|(_, route)| plain(route)),
+        )
         .filter_map(|route| route.try_into::<toml::Table>().ok())
         .collect();
     let section = |value: Option<Value<'_>>, parts: Vec<Part<'_>>| {

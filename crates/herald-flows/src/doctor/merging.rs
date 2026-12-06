@@ -11,7 +11,7 @@ use herald_core::merging::{AppliedBy, RoleLost, Runs, Updated, Vouches};
 use herald_kinds::{Branched, Merging, Writers, WritingApp};
 use herald_ports::DynHttp;
 
-use super::{Findings, Gap, Layer, Rounds, Wake, gap, listed};
+use super::{Findings, Gap, Layer, Period, Rounds, Wake, gap, listed};
 use crate::prepare::{MergeReading, PreparedSource, Signing};
 use crate::{Applier, ROUND_SECRET};
 
@@ -317,7 +317,7 @@ pub(super) fn stepped_on(
         findings.notes.push(format!(
             "The merge queue {name} on the {} layer: its steps are taken in each merge round, {}{woken}.",
             layer.name,
-            merged(layer.rounds)
+            merged(&layer.rounds)
         ));
     }
 }
@@ -333,15 +333,19 @@ fn takes(layer: &Layer, by: AppliedBy) -> bool {
 }
 
 /// What asks a layer whose rounds `rounds` names for a merge round.
-fn merged(rounds: Rounds) -> String {
+fn merged(rounds: &Rounds) -> String {
     match rounds {
         Rounds::Workflow => "by herald merge in a scheduled workflow".to_owned(),
         Rounds::Scheduled => "after each poll at [schedule] poll".to_owned(),
-        Rounds::Platform(cadence) => format!(
-            "after each poll {} asks for, every {}",
-            cadence.by,
-            Duration(cadence.poll).written()
-        ),
+        Rounds::Platform(cadence) => match cadence.poll {
+            Period::Every(_) => {
+                format!("after each poll {} asks for, {}", cadence.by, cadence.poll)
+            }
+            Period::As(_) | Period::Never => format!(
+                "after each poll {} asks for, which polls {}",
+                cadence.by, cadence.poll
+            ),
+        },
         Rounds::Asked => format!(
             "as POST /herald/round/poll or /herald/round/merge asks for one, carrying {ROUND_SECRET}"
         ),

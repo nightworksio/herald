@@ -446,10 +446,10 @@ fn loaded(
     let server = loader.server_section(sections.server, store.as_ref());
     let mut apps = loader.app_routes(listed, &routes, (&server, &federation, &peers));
     let http = loader.http_section(sections.http, &destinations, read);
-    let (announce, run) = (loader.announce(sections.announce), loader.run(sections.run));
-    let (schedule, doctor) = (loader.schedule(sections.schedule), loader.doctor(sections.doctor));
+    let (schedule, run) = (loader.schedule(sections.schedule), loader.run(sections.run));
+    let (announce, log) = (loader.announce(sections.announce), loader.log(sections.log));
+    let (doctor, cli) = (loader.doctor(sections.doctor), loader.cli(sections.cli));
     let status = loader.status(sections.status, (&apps, &sources), &server, store.as_ref());
-    let (cli, log) = (loader.cli(sections.cli), loader.log(sections.log));
     loader.guarded((&sources, &source_spans), &destinations, &routes, doctor);
     let (true, Some(store), Some(templates)) = (loader.errors.is_empty(), store, compiled) else {
         return Err(loader.failed());

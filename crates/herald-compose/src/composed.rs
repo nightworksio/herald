@@ -232,7 +232,7 @@ where
                 OpenedRecords::new(Opened::Kept(Box::new(RecordStore::new(Memory::default()))))
             }
         };
-        let served = served_store(&*host, &config, &keeping, uses).await?;
+        let served = served_store(&*host, &config, keeping, uses).await?;
         let counted = |http| {
             Counted::scrubbed(http, Arc::clone(&made), scrubber.clone()).hearing(traced.clone())
         };
@@ -290,7 +290,7 @@ fn unaddressed(kind: &str) -> String {
 async fn served_store<H: Host>(
     host: &H,
     config: &Config,
-    keeping: &Keeping,
+    keeping: Keeping,
     uses: Uses,
 ) -> Result<Option<(H::Sql, Dialect)>, String> {
     let (Keeping::Stored(hosting), Some(fronted)) = (keeping, config.store.fronted()) else {

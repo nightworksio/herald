@@ -87,9 +87,9 @@ pub use command_answers::{Answer, completed, deferral, interact, press_deferral,
 pub use doctor::{
     Cadence, EGRESS_GUARDED, Egress, Federation, FeedShown, Findings, Gap, GrantShown, Here, Layer,
     MOST_SKIPPED_NAMED, Memory, OwnKey, PeerShown, Period, Pulls, PushShown, Reached, Rounds,
-    RunShown, Shown, Smtp, SourceShown, Tier, Upgrade, Wake, Workflow, Wrangler, codeowners, doctor,
-    egress_guarded, federation, forge_teams, granted, handed_over, kept_tokens, keys, online,
-    recalls, secrets, shared, unserved, unsigned,
+    RunShown, Shown, Smtp, SourceShown, Tier, Upgrade, Wake, Workflow, Wrangler, codeowners,
+    doctor, egress_guarded, federation, forge_teams, granted, handed_over, kept_tokens, keys,
+    online, recalls, secrets, shared, unserved, unsigned,
 };
 pub use follows::{FollowError, Followed, followed};
 pub use halted::UNSAID_FAILURE;

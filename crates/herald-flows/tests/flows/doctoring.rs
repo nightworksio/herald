@@ -458,6 +458,7 @@ fn online_each_route_s_platform_is_asked_and_its_answers_named_once_per_destinat
                 &connected,
                 (&FakeSigner, crate::harness::NOON),
                 &herald_ports::Unstreamed,
+                None,
             )),
             script.seen().len(),
         )
@@ -567,6 +568,7 @@ body = "{{ event.body }}"
         &connected,
         (&FakeSigner, crate::harness::NOON),
         &herald_ports::Unstreamed,
+        None,
     ));
     assert_eq!(keyed(&findings), [("routes[1]", None)]);
     assert_eq!(findings.gaps[0].feature, "announcing on the route chatted");
@@ -664,6 +666,7 @@ fn listed_online(config: &Config, script: &Script) -> Findings {
         &connected,
         (&FakeSigner, crate::harness::NOON),
         &herald_ports::Unstreamed,
+        None,
     ));
     findings
         .notes

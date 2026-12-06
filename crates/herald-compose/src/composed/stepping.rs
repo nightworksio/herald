@@ -7,7 +7,7 @@
 use herald_config::{Config, MergeQueue};
 use herald_core::Duration;
 use herald_core::merging::AppliedBy;
-use herald_flows::{Applier, Rounds, Wake};
+use herald_flows::{Applier, Period, Rounds, Wake};
 use jiff::SignedDuration;
 
 use crate::hosting::Hosting;
@@ -85,7 +85,10 @@ pub(crate) fn fits(
 /// where herald times its own.
 fn period(config: &Config, hosting: Hosting) -> Option<SignedDuration> {
     match hosting.rounds() {
-        Rounds::Platform(cadence) => Some(cadence.poll),
+        Rounds::Platform(cadence) => match cadence.poll {
+            Period::Every(every) => Some(every),
+            Period::As(_) | Period::Never => None,
+        },
         Rounds::Scheduled => config.schedule.poll,
         Rounds::Workflow | Rounds::Asked => None,
     }
