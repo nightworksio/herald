@@ -24,6 +24,10 @@ use crate::command_answers::{
 use crate::room::Room;
 use crate::serving::{Job, Serving};
 
+mod greeting;
+
+pub(crate) use greeting::greeted;
+
 /// The shortest a heartbeat's interval is taken to be.
 const SHORTEST_BEAT: Duration = Duration::from_secs(1);
 /// The nanoseconds in a second, which a jittered wait's seed counts.
@@ -588,9 +592,9 @@ where
 /// credential: asking again with it would be refused again.
 fn refused(session: &(dyn Session + '_), response: &Response) -> String {
     format!(
-        "{}: the credential was refused, answering {}, so the session stops",
+        "{}: {}, so the session stops",
         session.unreachable(),
-        response.status
+        greeting::credential_refused(response)
     )
 }
 
