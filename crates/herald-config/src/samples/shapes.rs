@@ -1,7 +1,8 @@
 use herald_core::{
-    ACTION, ACTOR, ATTEMPT, AUTHOR, Attribute, BASE, BOT, BRANCH, COMMIT, CONCLUSION, DRAFT, DUE,
-    FROM, HEAD, ISSUES_CLOSED, ISSUES_OPEN, Kind, LABELS, MERGED_BY, MILESTONE_LINK, NUMBER, PATH,
-    REPOSITORY, RULE, SEVERITY, STATE_REASON, TOOL, TRIGGER, VIEW, WORKFLOW,
+    ACTION, ACTOR, ATTEMPT, AUTHOR, Attribute, BASE, BOT, BRANCH, COMMIT, CONCLUSION, CREATOR,
+    DRAFT, DUE, ENVIRONMENT, FROM, HEAD, ID, ISSUES_CLOSED, ISSUES_OPEN, Kind, LABELS, MERGED_BY,
+    MILESTONE_LINK, NUMBER, PATH, PRODUCTION, REF, REPOSITORY, RULE, SEVERITY, STATE, STATE_REASON,
+    TASK, TIER, TOOL, TRIGGER, VIEW, WORKFLOW,
 };
 
 use super::{SAMPLE_AUTHOR, SAMPLE_BRANCH, SAMPLE_PULL, SAMPLE_REPOSITORY};
@@ -49,6 +50,8 @@ const VERSION_TITLE: &str = "Sample project 1.2.0";
 const NOTES: &str = "## Added\n\n- a sample change";
 /// The commit a sample's run and pull request are on.
 const SAMPLE_COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+/// The environment a sample's deployment is to, and its tier.
+const SAMPLE_ENVIRONMENT: &str = "production";
 /// What a rule's sample says of its pull request.
 const PULLED: &[(&str, Given)] = &[
     (REPOSITORY, Given::Text(SAMPLE_REPOSITORY)),
@@ -155,6 +158,22 @@ const SHAPES: &[Shape] = &[
             (DUE, Given::Text("2026-12-01")),
             (ISSUES_OPEN, Given::Number(0)),
             (ISSUES_CLOSED, Given::Number(3)),
+        ],
+    },
+    Shape {
+        kind: &Kind::DEPLOYMENT,
+        title: "Deployment of v1.2.0 to production succeeded",
+        body: "Deployment finished successfully.",
+        given: &[
+            (ENVIRONMENT, Given::Text(SAMPLE_ENVIRONMENT)),
+            (STATE, Given::Text("success")),
+            (PRODUCTION, Given::Flag(true)),
+            (TIER, Given::Text(SAMPLE_ENVIRONMENT)),
+            (REF, Given::Text("v1.2.0")),
+            (COMMIT, Given::Text(SAMPLE_COMMIT)),
+            (TASK, Given::Text("deploy")),
+            (CREATOR, Given::Text(SAMPLE_AUTHOR)),
+            (ID, Given::Number(1)),
         ],
     },
     Shape {
