@@ -1,15 +1,99 @@
 use herald_compose::{EGRESS_GUARDED, Host as _};
 use herald_ports::{
-    Base, Http as _, HttpError, Method, Outbound, Request, SecretText, Secrets as _,
+    Base, Http as _, HttpError, Method, Outbound, Request, SecretError, SecretText, Secrets as _,
 };
 
-use super::host::WasiHost;
+use super::host::{VARIABLES, WasiHost};
 
 fn hosted() -> WasiHost {
-    WasiHost::new([
-        ("GITHUB_REPOSITORY".to_owned(), "cli/cli".to_owned()),
-        ("EMPTY".to_owned(), String::new()),
-    ])
+    WasiHost::new(
+        [
+            ("GITHUB_REPOSITORY".to_owned(), "cli/cli".to_owned()),
+            ("EMPTY".to_owned(), String::new()),
+        ],
+        VARIABLES,
+    )
+}
+
+/// What a host such as Spin holds beside its environment, the host
+/// suite's variable and secret among them.
+fn held(name: &str) -> Result<Option<String>, String> {
+    use herald_compose::{CONFORMANCE_EMPTY, CONFORMANCE_SECRET, CONFORMANCE_VAR, CONFORMS};
+
+    match name {
+        CONFORMANCE_VAR | CONFORMANCE_SECRET => Ok(Some(CONFORMS.to_owned())),
+        CONFORMANCE_EMPTY | "HELD_EMPTY" => Ok(Some(String::new())),
+        "GITHUB_REPOSITORY" | "HERALD_ROUND_SECRET" => Ok(Some(format!("held {name}"))),
+        "UNREADABLE" => Err("the vault did not answer".to_owned()),
+        _ => Ok(None),
+    }
+}
+
+fn holding() -> WasiHost {
+    WasiHost::new(
+        [
+            ("GITHUB_REPOSITORY", "cli/cli"),
+            ("HERALD_ROUND_SECRET", "from the environment"),
+            ("HELD_EMPTY", "from the environment"),
+            ("UNREADABLE", "from the environment"),
+            ("ENVIRONMENT_ONLY", "from the environment"),
+        ]
+        .map(|(name, value)| (name.to_owned(), value.to_owned())),
+        Some(held),
+    )
+}
+
+#[test]
+fn a_variable_the_host_holds_comes_before_its_environment_which_gives_the_rest() {
+    let host = holding();
+    assert_eq!(
+        host.var("GITHUB_REPOSITORY"),
+        Some("held GITHUB_REPOSITORY")
+    );
+    assert_eq!(
+        host.var("GITHUB_REPOSITORY"),
+        Some("held GITHUB_REPOSITORY")
+    );
+    assert_eq!(host.var("HELD_EMPTY"), Some("from the environment"));
+    assert_eq!(host.var("UNREADABLE"), Some("from the environment"));
+    assert_eq!(host.var("ENVIRONMENT_ONLY"), Some("from the environment"));
+    assert_eq!(host.var("UNSET"), None);
+}
+
+#[test]
+fn a_secret_the_host_holds_comes_before_its_environment_and_one_it_cannot_read_is_named() {
+    let host = holding();
+    let read = |name: &str| wstd::runtime::block_on(host.secrets().secret(name));
+    let secret = read("HERALD_ROUND_SECRET").unwrap();
+    assert_eq!(secret.name(), "HERALD_ROUND_SECRET");
+    assert_eq!(secret.expose(), "held HERALD_ROUND_SECRET");
+    assert_eq!(read("HELD_EMPTY").unwrap().expose(), "from the environment");
+    assert_eq!(
+        read("ENVIRONMENT_ONLY").unwrap().expose(),
+        "from the environment"
+    );
+    assert_eq!(
+        read("UNREADABLE"),
+        Err(SecretError::Unavailable {
+            name: "UNREADABLE".to_owned(),
+            reason: "the vault did not answer".to_owned(),
+        })
+    );
+    assert_eq!(
+        read("UNSET"),
+        Err(SecretError::Missing {
+            name: "UNSET".to_owned(),
+        })
+    );
+}
+
+#[test]
+fn a_host_holding_its_variables_beside_its_environment_passes_the_host_suite() {
+    let host = WasiHost::new(Vec::new(), Some(held));
+    assert_eq!(
+        wstd::runtime::block_on(herald_compose::host_conformance(&host)),
+        Ok(())
+    );
 }
 
 #[test]
@@ -34,6 +118,7 @@ fn the_host_passes_the_host_suite() {
             (CONFORMANCE_SECRET, CONFORMS),
         ]
         .map(|(name, value)| (name.to_owned(), value.to_owned())),
+        VARIABLES,
     );
     assert_eq!(wstd::runtime::block_on(host_conformance(&host)), Ok(()));
 }
@@ -78,7 +163,7 @@ fn a_public_connection_refuses_a_name_until_the_host_is_said_to_be_guarded() {
     if std::env::var("HERALD_TEST_BASE").is_err() {
         return;
     }
-    let guarded = WasiHost::new([(EGRESS_GUARDED.to_owned(), "true".to_owned())]);
+    let guarded = WasiHost::new([(EGRESS_GUARDED.to_owned(), "true".to_owned())], VARIABLES);
     let http = guarded.connect(Base::Public, &Outbound::default()).unwrap();
     assert!(!matches!(
         wstd::runtime::block_on(http.send(asked())),

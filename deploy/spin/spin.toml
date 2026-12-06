@@ -4,6 +4,9 @@ spin_manifest_version = 2
 name = "herald"
 version = "0.1.0"
 
+[variables]
+herald_round_secret = { default = "", secret = true }
+
 [[trigger.http]]
 route = "/..."
 component = "herald"
@@ -14,3 +17,6 @@ files = [{ source = ".", destination = "/" }]
 allowed_outbound_hosts = ["https://*:*"]
 sqlite_databases = ["default"]
 environment = { HERALD_HOST = "spin", HERALD_CONFIG = "/herald.toml" }
+
+[component.herald.variables]
+herald_round_secret = "{{ herald_round_secret }}"

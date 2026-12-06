@@ -6,6 +6,7 @@ use wasip2::io::streams::StreamError;
 use herald_compose::{HostRequest, told};
 use herald_flows::{Reply, refusal};
 
+use super::host::{VARIABLES, WasiHost};
 use super::served::{Started, log_lines};
 
 const CHUNK: u64 = 64 * 1024;
@@ -97,7 +98,8 @@ pub(super) async fn handled(request: IncomingRequest, out: ResponseOutparam) {
     {
         headers.push(("host".to_owned(), authority));
     }
-    let started = match Started::new(std::env::vars().collect(), method.as_str(), &target).await {
+    let host = WasiHost::new(std::env::vars(), VARIABLES);
+    let started = match Started::new(host, method.as_str(), &target).await {
         Ok(started) => started,
         Err(reply) => {
             respond(out, &reply);

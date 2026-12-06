@@ -256,6 +256,46 @@ keeps records in Spin's database `default`, or the one `HERALD_SPIN_DATABASE`
 names, and `postgres` connects to the store's URL. A component built with this
 feature runs on Spin alone.
 
+The Spin build reads each variable and secret first from the Spin application
+variables the component is given, named in lower case: `HERALD_DISCORD_TOKEN`
+is `herald_discord_token`. Where the component is given none by that name, or
+an empty one, it reads its environment: `environment` in `spin.toml`, or
+`spin up --env`. Declare each secret the config names in `spin.toml`, as
+`spin/spin.toml` declares `HERALD_ROUND_SECRET`:
+
+```toml
+[variables]
+herald_discord_token = { required = true, secret = true }
+
+[component.herald.variables]
+herald_discord_token = "{{ herald_discord_token }}"
+```
+
+and give its value with `spin up --variable herald_discord_token=…`,
+`SPIN_VARIABLE_HERALD_DISCORD_TOKEN`, or a Vault or Azure Key Vault provider
+in the runtime config
+([application variables](https://spinframework.dev/v3/variables),
+[providers](https://spinframework.dev/v3/dynamic-configuration)). A secret
+whose variable the provider cannot read is not read from the environment
+instead. Settings such as `HERALD_LOG_LEVEL` and `HERALD_SPIN_DATABASE` are
+read the same way, a variable first.
+
+- **Fermyon Cloud** takes a variable's value from `spin deploy --variable`
+  and `spin cloud variables set`, and keeps it encrypted
+  ([variables](https://developer.fermyon.com/cloud/variables)). `spin deploy`
+  uploads `spin.toml` with the app, its `environment` included, so give every
+  secret as a variable there.
+- **Akamai Functions** runs Spin 4.0 or newer, and takes a variable's value
+  from `spin aka deploy --variable`, encrypted at rest and in transit
+  ([variables](https://techdocs.akamai.com/akamai-functions/docs/deploy-app-variables),
+  [secrets](https://techdocs.akamai.com/akamai-functions/docs/secure-an-akamai-function)).
+  A variable holds at most 1024 bytes, and all of an app's at most 4096
+  together, so a PEM private key, such as a GitHub App's, does not fit in
+  one. Its docs name no component environment, so give every secret as a
+  variable. It offers no SQLite, so keep records in `postgres` or a store
+  that needs only HTTP
+  ([quotas and limits](https://techdocs.akamai.com/akamai-functions/docs/quotas-and-limits)).
+
 A model with `kind = "spin"` is asked through Spin's `llm` interface, in a
 build with the `models` feature as well; list it in the component's
 `ai_models` in `spin.toml`, such as `ai_models = ["llama2-chat"]`
@@ -332,6 +372,10 @@ limits, from its documentation:
   body of up to 10 MB
   ([quotas](https://developer.fermyon.com/cloud/faq)). `spin up` on your own
   host sets neither.
+- **Akamai Functions** runs a request for at most 15 seconds of wall time and
+  500 ms of CPU time in 20 MiB of memory, or 30 seconds, 1000 ms and 128 MiB
+  on its extended tier, and takes a body of up to 10 MiB
+  ([quotas and limits](https://techdocs.akamai.com/akamai-functions/docs/quotas-and-limits)).
 - **Deno Deploy** gives an application at most 512 MB of memory
   ([limits](https://docs.deno.com/deploy/pricing_and_limits/)).
 - **Spin** keeps `sqlite` records in its own database, so `[store] path` is
