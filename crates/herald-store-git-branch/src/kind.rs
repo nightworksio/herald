@@ -39,6 +39,7 @@ impl StoreKind for GitBranchKind {
             call(Method::Get, "/repos/{}/{}/git/trees/*"),
             call(Method::Post, "/repos/{}/{}/git/trees"),
             call(Method::Post, "/repos/{}/{}/git/commits"),
+            call(Method::Get, "/repos/{}/{}/git/ref/*"),
             call(Method::Post, "/repos/{}/{}/git/refs"),
         ],
     }];
