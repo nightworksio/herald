@@ -4,6 +4,110 @@ Every release of nightworksio/herald. The layout is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-06
+
+herald hears more, waits out what may pass, and runs its merge queue and
+its checks from more places.
+
+### Added
+
+- **Deployments.** A GitHub or GitLab source whose signals take
+  `deployment` announces deployments as events of the shipped kind
+  `deployment`, by webhook, Deployment Hook or `herald announce --from
+  github`; `deployments` narrows them by environment and state, and
+  `announce = "each"` edits one post through each state.
+- **Registries.** `kind = "pypi"` reads a PyPI project. `unpublished =
+  "wait"` lets a registry or `oci` source wait for its first version or
+  tag, and `missing = "wait"` reads a forge repository answered 404 as
+  nothing yet. A route's `versions` and `runs.workflows` take `regex` and
+  `not`; public and private ghcr.io images are read through the registry
+  with `packages_through = "registry"`; Docker Hub namespaces are read past
+  100 repositories.
+- **Polls.** A read answered with a server's failure, a timeout or no
+  connection is sent again within the run (`[http] retries`, `retry_wait`,
+  `retry_after`). A failed poll is a warning until `[run] failing_polls`
+  polls in a row failed, and `herald status` names each failing source.
+  `[run] deadline` bounds how long a poll takes work; a stop at it is a
+  warning and the cursor stays. A reopened issue is heard, a signal taken
+  later is first polled as a new source is, and `herald poll` prints each
+  source's lines as that source finishes.
+- **Config.** A route that names no template renders each event with
+  `herald:<kind>`. `off = true` keeps a route, a board or a merge queue
+  off. A value written `"<…>"` is a placeholder: `herald doctor` lists
+  each and `herald doctor --strict` exits 1 while one is left. A value
+  that is no secret may be `{ env = "NAME" }`. An entry of `quiet.urgent`
+  may be a match table, a view selects by `author_association`,
+  `[layers.<host>.store]` gives a host a store of its own, and a
+  `[presets.<name>]` table takes any key a table the preset writes takes.
+- **Apps.** `herald preview --event <file> --app <name>` checks and
+  renders an app's event, and `mentions = { people = "<attribute>" }`
+  mentions the person an event names.
+- **Merge queues.** `applied_by = "rounds"` and `applied_by = "server"`
+  let any host that pauses between reads take a queue's steps. A queue's
+  `enter` is a list, and `{ rule = { ... } }` enters a pull request by the
+  facts herald reads of it; the rule is judged again before each step.
+- **The Action.** `command: merge-queue` and `command: doctor` join
+  announce, poll and housekeep, and `args` runs any herald command.
+  `release` takes a release line such as `v0.1` or `latest`, and a
+  commit pin of the Action runs that commit's release. The Action deploys
+  a Worker or a Deno Deploy app from the release's attested archive, puts
+  herald on the `PATH`, and refuses a step that writes in a pull
+  request's job.
+- **`herald init`.** init reads the repository's workflows for the step
+  that makes a release and picks its trigger from it: `release`,
+  `dispatch`, `job` or `schedule`. init and `herald doctor --online` read
+  whether the repository's Actions settings allow herald's Action.
+- **`herald doctor`.** `--online` resolves the Discord permissions each
+  route's steps need from the bot's roles and the channel's overwrites,
+  opens each session a destination holds, and names the workflows and
+  Apps that may write a signed-updates queue's branch. `--permissions
+  --for actions` prints a config's `permissions:` block. On the worker
+  layer doctor reads the Worker's `wrangler.toml`. A test message's line
+  names the post's link.
+- **Stores.** Each kind of store declares what it may do at its platform.
+  The git-branch store makes its branch where it is missing, a
+  repo-variables store writes with a Variables-only token minted as a
+  GitHub App, and a Worker whose store is `d1` or `durable-object` serves
+  `/herald/store` to a store token, where the CLI reaches its records.
+- **Where it runs.** `spin-postgres` is a host of its own, shipped as
+  `herald-component-spin-postgres.wasm`; on Spin a secret too long for a
+  variable is joined from pieces in the key-value store. A Spin build
+  reads Spin's application variables before its environment, Fastly
+  Compute reads every setting from the Config Store `herald`, and `herald
+  lambda` reads one Secrets Manager secret.
+- **Releases.** A release ships the Worker's archives, attested.
+
+### Changed
+
+- An app's event that no route of the app takes is answered 422 and kept
+  nowhere; `herald announce --event --app` refuses it.
+- A 4xx answer to a poll, but 408 and 429, fails the run at once.
+- The actions-cache store saves only from a run on the default branch and
+  refuses writes where the job's cache is read-only.
+- A run writes each UTC day's activity record once.
+- An email part is cut where the message it is written as would pass
+  `max_bytes`.
+- `sha256-*` tags are moving tags by default.
+- A release's gate mutates what changed since the nearest green scheduled
+  run or release.
+
+### Removed
+
+- The Vercel and Netlify hosts. No release ships their functions.
+
+### Fixed
+
+- A released binary names its version: the release pull request writes it
+  into the tree, and a release refuses a binary or SBOM that names
+  another.
+- A `Link` header is read as RFC 8288 writes links, so a listing no longer
+  stops early on `rel="next last"`, an unquoted `rel` or other parameters
+  around it.
+- A Discord 50013 refusal names the step and the permissions it needs.
+- A board's living route and report count for the Pin Messages permission.
+- Each shipped kind's samples read as its own events, and a report's log
+  line counts what its view shows of what it read.
+
 ## [0.1.0] - 2026-12-04
 
 The first release of herald: it announces what happens on a forge,
