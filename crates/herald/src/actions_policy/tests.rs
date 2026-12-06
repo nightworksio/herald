@@ -4,9 +4,9 @@ const PIN: &str = "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a";
 
 fn selected(patterns: &[&str]) -> Selected {
     Selected {
-        github_owned_allowed: false,
-        verified_allowed: false,
-        patterns_allowed: patterns
+        github_owned: false,
+        verified: false,
+        patterns: patterns
             .iter()
             .map(|pattern| (*pattern).to_owned())
             .collect(),
@@ -102,7 +102,7 @@ fn a_pattern_that_takes_herald_at_some_refs_or_letter_cases_alone_leaves_it_unkn
         )
     );
     let verified = Selected {
-        verified_allowed: true,
+        verified: true,
         ..selected(&[])
     };
     assert_eq!(
@@ -121,7 +121,7 @@ fn a_github_owned_action_is_allowed_where_github_s_own_are_and_refused_where_non
         reference: Some(PIN),
     };
     let owned = Selected {
-        github_owned_allowed: true,
+        github_owned: true,
         ..selected(&[])
     };
     assert_eq!(verdict(&owned, checkout), Verdict::Allowed);
