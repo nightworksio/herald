@@ -38,7 +38,11 @@ TAG = "refs/tags/v"
 RUNS_READ = 30
 RUNTIMES = ("herald-wasm", "herald-wasi", "herald-fastly")
 UNSHARDED = frozenset({"herald-wasi", "herald-fastly", "herald-spin"})
-EXCLUDED = ("crates/herald-wasm/src/js/**",) + tuple(f"crates/{name}/**" for name in sorted(UNSHARDED))
+EXCLUDED = (
+    "crates/herald-wasm/src/js/**",
+    "crates/herald-pieces-writer/src/component.rs",
+    *(f"crates/{name}/**" for name in sorted(UNSHARDED)),
+)
 EXCLUDING = tuple(argument for glob in EXCLUDED for argument in ("--exclude", glob))
 SETUP_SECONDS = 240
 

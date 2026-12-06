@@ -76,6 +76,7 @@ PACKAGES = (
     "herald-component",
     "herald-component-spin",
     "herald-component-spin-postgres",
+    "herald-pieces-writer",
     "charts/herald",
 )
 SCRIPTS = (".mjs", ".js", ".ts")

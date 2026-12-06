@@ -275,7 +275,8 @@ jobs:
 
   # The WASI component and the Fastly service build without a warning, their
   # ports pass under wasmtime and Viceroy, and each answers real requests on
-  # its host, Spin's databases included, which pass the store conformance.
+  # its host, Spin's databases included, which pass the store conformance;
+  # the spin-postgres build joins the pieces the pieces writer keeps.
   compute:
     if: *whole-run
     runs-on: ubuntu-latest
@@ -297,6 +298,7 @@ jobs:
       - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --features spin-postgres --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --features spin --all-targets -- -D warnings
+      - run: cargo clippy --locked --target wasm32-wasip2 -p herald-pieces-writer --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --features conformance --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-wasip1 -p herald-fastly --all-targets -- -D warnings
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -334,6 +336,8 @@ jobs:
             echo "::error::$component, built with spin-postgres, imports spin:sqlite or fermyon:spin/llm."
             exit 1
           fi
+      - run: cp target/wasm32-wasip2/release/herald_wasi.wasm deploy/tests/spin-postgres/herald_wasi.wasm
+      - run: cargo build --locked --release --target wasm32-wasip2 -p herald-pieces-writer
       - run: cargo build --locked --release --target wasm32-wasip2 -p herald-wasi --features spin
       - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443
       - run: node --test deploy/tests/compute.test.mjs

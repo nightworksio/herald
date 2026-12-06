@@ -10,7 +10,13 @@ import mutated
 ROOT = "/w"
 WHOLE = "[" + ",".join(str(index) for index in range(mutated.WHOLE_CUT.most)) + "]"
 EXCLUDING = " ".join(
-    f"--exclude crates/{glob}" for glob in ("herald-wasm/src/js/**", "herald-fastly/**", "herald-spin/**", "herald-wasi/**")
+    f"--exclude crates/{glob}" for glob in (
+        "herald-wasm/src/js/**",
+        "herald-pieces-writer/src/component.rs",
+        "herald-fastly/**",
+        "herald-spin/**",
+        "herald-wasi/**",
+    )
 )
 
 

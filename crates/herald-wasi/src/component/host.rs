@@ -40,39 +40,6 @@ pub(super) const HELD: Held = Held {
     pieces: None,
 };
 
-/// The most pieces a secret is kept in.
-#[cfg(any(feature = "spin-postgres", test))]
-const MOST_PIECES: usize = 16;
-
-/// The value kept under `name.1`, `name.2` and on, each key as `get` reads
-/// it: the pieces joined in order up to the first missing one, `None` where
-/// there is no first, and why where `get` fails, the value is not UTF-8 or
-/// it is kept in more than [`MOST_PIECES`].
-#[cfg(any(feature = "spin-postgres", test))]
-pub(super) fn joined(
-    name: &str,
-    mut get: impl FnMut(&str) -> Result<Option<Vec<u8>>, String>,
-) -> Result<Option<String>, String> {
-    let mut value = Vec::new();
-    let mut read = 0;
-    while read < MOST_PIECES {
-        let Some(piece) = get(&format!("{name}.{}", read + 1))? else {
-            break;
-        };
-        value.extend(piece);
-        read += 1;
-    }
-    if read == 0 {
-        return Ok(None);
-    }
-    if read == MOST_PIECES && get(&format!("{name}.{}", MOST_PIECES + 1))?.is_some() {
-        return Err(format!("{name} is kept in more than {MOST_PIECES} pieces"));
-    }
-    String::from_utf8(value)
-        .map(Some)
-        .map_err(|_| format!("the pieces of {name} do not join into UTF-8 text"))
-}
-
 /// The variable `name` `variables` hold, where there are any.
 fn held(variables: Option<Variables>, name: &str) -> Result<Option<String>, String> {
     variables.map_or(Ok(None), |variables| variables(name))

@@ -104,7 +104,7 @@ gh attestation verify <archive> --repo nightworksio/herald \
 The image, the components on GHCR and the Helm chart are signed keylessly
 with cosign by the same workflow, and attested too. Here `<package>` is
 `herald`, `herald-component`, `herald-component-spin`,
-`herald-component-spin-postgres` or `charts/herald`:
+`herald-component-spin-postgres`, `herald-pieces-writer` or `charts/herald`:
 
 ```sh
 cosign verify ghcr.io/nightworksio/<package>:<version> \

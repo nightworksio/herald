@@ -380,6 +380,46 @@ key_value_stores = ["default"]
 
 A component not given the store reads no pieces.
 
+The pieces writer writes them. It is a component of its own,
+`herald-pieces-writer.wasm` in each release and
+`ghcr.io/nightworksio/herald-pieces-writer` (build it with
+`cargo build --release --target wasm32-wasip2 -p herald-pieces-writer`).
+Akamai Functions keeps a key-value store to one application, so the writer
+runs in herald's: `spin/spin-postgres-pieces.toml` is `spin-postgres.toml`
+with the writer added at `/herald/pieces/...`. herald itself writes no piece.
+Deploy the writer only while the pieces are set up:
+
+1. Deploy herald with the writer, its own secret a fresh random value of at
+   least 32 characters, used for this setup alone
+   ([deploy](https://techdocs.akamai.com/akamai-functions/docs/aka-command-reference#spin-aka-deploy)):
+
+   ```sh
+   writer="$(openssl rand -hex 32)"
+   spin aka deploy --file spin-postgres-pieces.toml --variable "herald_pieces_secret=${writer}"
+   ```
+
+2. Write each secret by its herald name, its value the request's body:
+
+   ```sh
+   curl --fail-with-body -X PUT -H "Authorization: Bearer ${writer}" \
+     --data-binary @app-key.pem https://<app>/herald/pieces/HERALD_APP_KEY
+   ```
+
+   The writer answers `HERALD_APP_KEY is kept in 2 pieces`. It sets each
+   piece in order, then deletes every later key up to `herald_app_key.17`, so
+   nothing of a longer value written before is joined. `DELETE` on the same
+   path removes every piece of the secret.
+
+3. Deploy herald again without the writer, with `--file spin-postgres.toml`.
+   The store keeps its values across an application's updates, and the
+   writer, its route and its secret are gone.
+
+The writer answers nothing while its secret is unset or shorter than 32
+characters, and refuses a request that does not hold it as
+`Authorization: Bearer`, compared in constant time. It answers `PUT` and
+`DELETE` on `/herald/pieces/<NAME>` alone, `NAME` in letters, digits and `_`,
+and refuses a value that is empty or longer than 16 pieces hold.
+
 A model with `kind = "spin"` is asked through Spin's `llm` interface, in a
 build with the `models` feature as well; list it in the component's
 `ai_models` in `spin.toml`, such as `ai_models = ["llama2-chat"]`

@@ -16,7 +16,7 @@ crate-type = ["cdylib", "rlib"]
 # Spin's PostgreSQL and its application variables alone. A component built
 # with it imports neither Spin's SQLite nor its models interface, for a Spin
 # host that offers neither, as Akamai Functions.
-spin-postgres = ["dep:herald-spin", "dep:herald-store-postgres"]
+spin-postgres = ["dep:herald-pieces", "dep:herald-spin", "dep:herald-store-postgres"]
 # The databases and models Spin offers. A component built with it runs on
 # Spin alone, since no other host gives it these imports.
 spin = ["spin-postgres", "herald-spin/sqlite", "herald-spin/llm", "dep:jiff"]
@@ -32,6 +32,7 @@ herald-crypto.workspace = true
 herald-environment.workspace = true
 herald-flows.workspace = true
 herald-ports.workspace = true
+herald-pieces = { workspace = true, optional = true }
 herald-spin = { workspace = true, optional = true }
 herald-records = { workspace = true, optional = true }
 herald-store-postgres = { workspace = true, optional = true }

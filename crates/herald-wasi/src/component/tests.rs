@@ -3,7 +3,7 @@ use herald_ports::{
     Base, Http as _, HttpError, Method, Outbound, Request, SecretError, SecretText, Secrets as _,
 };
 
-use super::host::{HELD, Held, WasiHost, joined};
+use super::host::{HELD, Held, WasiHost};
 
 fn hosted() -> WasiHost {
     WasiHost::new(
@@ -190,7 +190,7 @@ fn a_public_connection_refuses_a_name_until_the_host_is_said_to_be_guarded() {
     if std::env::var("HERALD_TEST_BASE").is_err() {
         return;
     }
-    let guarded = WasiHost::new([(EGRESS_GUARDED.to_owned(), "true".to_owned())], VARIABLES);
+    let guarded = WasiHost::new([(EGRESS_GUARDED.to_owned(), "true".to_owned())], HELD);
     let http = guarded.connect(Base::Public, &Outbound::default()).unwrap();
     assert!(!matches!(
         wstd::runtime::block_on(http.send(asked())),
@@ -243,57 +243,4 @@ fn a_secret_no_variable_holds_is_joined_from_its_pieces_before_the_environment()
         Err(SecretError::Unavailable { reason, .. }) if reason == "the store did not answer"
     ));
     assert_eq!(host.var("APP_KEY"), None);
-}
-
-#[test]
-fn pieces_are_joined_in_order_up_to_the_first_missing_one() {
-    let kept = |count: usize| {
-        move |key: &str| -> Result<Option<Vec<u8>>, String> {
-            let index: usize = key
-                .rsplit_once('.')
-                .and_then(|(_, index)| index.parse().ok())
-                .unwrap_or(0);
-            Ok((1..=count)
-                .contains(&index)
-                .then(|| format!("{index},").into_bytes()))
-        }
-    };
-    assert_eq!(joined("herald_app_key", kept(0)), Ok(None));
-    assert_eq!(
-        joined("herald_app_key", kept(3)),
-        Ok(Some("1,2,3,".to_owned()))
-    );
-    assert_eq!(
-        joined("herald_app_key", kept(16)).map(|text| text.map(|text| text.matches(',').count())),
-        Ok(Some(16))
-    );
-    assert_eq!(
-        joined("herald_app_key", kept(17)),
-        Err("herald_app_key is kept in more than 16 pieces".to_owned())
-    );
-    let mut asked = Vec::new();
-    let _ = joined("herald_app_key", |key| {
-        asked.push(key.to_owned());
-        Ok((key != "herald_app_key.3").then(|| b"-".to_vec()))
-    });
-    assert_eq!(
-        asked,
-        ["herald_app_key.1", "herald_app_key.2", "herald_app_key.3"]
-    );
-    assert_eq!(
-        joined("herald_app_key", |_| Ok(Some(vec![0xff]))),
-        Err("herald_app_key is kept in more than 16 pieces".to_owned())
-    );
-    assert_eq!(
-        joined("herald_app_key", |key| Ok(
-            (key == "herald_app_key.1").then(|| vec![0xff])
-        )),
-        Err("the pieces of herald_app_key do not join into UTF-8 text".to_owned())
-    );
-    assert_eq!(
-        joined("herald_app_key", |_| Err(
-            "the store did not answer".to_owned()
-        )),
-        Err("the store did not answer".to_owned())
-    );
 }

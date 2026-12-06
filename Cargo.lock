@@ -1653,6 +1653,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "herald-pieces"
+version = "0.1.0"
+
+[[package]]
+name = "herald-pieces-writer"
+version = "0.1.0"
+dependencies = [
+ "herald-core",
+ "herald-pieces",
+ "herald-spin",
+ "wasip2 2.0.1+wasi-0.2.12",
+]
+
+[[package]]
 name = "herald-ports"
 version = "0.1.0"
 dependencies = [
@@ -2006,6 +2020,7 @@ dependencies = [
  "herald-crypto",
  "herald-environment",
  "herald-flows",
+ "herald-pieces",
  "herald-ports",
  "herald-records",
  "herald-spin",

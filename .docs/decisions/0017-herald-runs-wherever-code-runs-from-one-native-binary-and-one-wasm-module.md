@@ -1,6 +1,6 @@
 # ADR-0017: herald runs wherever code runs, from one native binary and one wasm module
 
-**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; Vercel and Netlify dropped from the hosts of decision 2 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's AWS Lambda extended to read its secrets from Secrets Manager by [ADR-0135](0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md); Deno Deploy's sunset named in decision 2, decision 3's Fastly settings read from the Config Store, its Spin build without SQLite or models, and a Spin secret kept in pieces in the key-value store, in place on 2026-12-06
+**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; Vercel and Netlify dropped from the hosts of decision 2 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's AWS Lambda extended to read its secrets from Secrets Manager by [ADR-0135](0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md); Deno Deploy's sunset named in decision 2, decision 3's Fastly settings read from the Config Store, its Spin build without SQLite or models, and a Spin secret kept in pieces in the key-value store by the pieces writer, in place on 2026-12-06
 **Date:** 2026-11-06
 
 ## Context
@@ -101,6 +101,22 @@ and Azure's timers call the function to poll.
    pieces, and one in more, or whose pieces do not join into UTF-8 text, is
    a secret that could not be read. A component not given the store reads
    no pieces.
+
+   **The pieces writer writes them, and herald writes none.** It is a Spin
+   component of its own, `herald-pieces-writer`, shipped in each release
+   beside the other components. A key-value store belongs to one
+   application, so the writer is deployed in herald's, at
+   `/herald/pieces/<NAME>`, only while the pieces are set up, then deployed
+   away. It authenticates its one kind of request by a secret of its own,
+   the Spin variable `herald_pieces_secret`, a fresh random value of at
+   least 32 characters given at the deploy that adds it: a request must
+   carry it as `Authorization: Bearer`, compared in constant time, and with
+   the variable unset or shorter the writer answers nothing. `PUT` keeps the
+   body, UTF-8 text no longer than 16 pieces of 1024 bytes hold, as `NAME`'s
+   pieces: it sets each in order, then deletes every later key up to
+   `<spin name>.17`, so nothing of a longer value written before is joined
+   and the key herald reads to refuse a 17th piece is never left. `DELETE`
+   removes every piece up to the 17th.
 
    **On Fastly Compute, a setting is an item of the Config Store.** A
    Compute service has no environment of its own, so each setting herald

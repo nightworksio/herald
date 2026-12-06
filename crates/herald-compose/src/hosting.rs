@@ -799,6 +799,14 @@ mod tests {
         assert!(postgres.contains("key_value_stores = [\"default\"]"));
         assert!(!postgres.contains("sqlite_databases") && !postgres.contains("ai_models"));
         assert!(!postgres.contains("environment"));
+        let pieced = include_str!("../../../deploy/spin/spin-postgres-pieces.toml");
+        let writer = pieced.strip_prefix(postgres).unwrap_or_default();
+        assert!(
+            writer.contains("route = \"/herald/pieces/...\""),
+            "{pieced}"
+        );
+        assert!(writer.contains("herald_pieces_writer.wasm"));
+        assert!(!writer.contains("[component.herald]"));
         assert!(!Hosting::SpinPostgres.offers(Offer::Sqlite));
         assert_eq!(Hosting::SpinPostgres.runs(), Vec::new());
     }

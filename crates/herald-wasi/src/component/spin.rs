@@ -12,6 +12,7 @@ use herald_ports::{Infer, InferError, Inference};
 #[cfg(feature = "spin")]
 use jiff::SignedDuration;
 
+use herald_pieces::{STORE, joined, spin_name};
 #[cfg(feature = "spin")]
 use herald_spin::llm;
 use herald_spin::postgres as pg;
@@ -20,10 +21,6 @@ use herald_spin::sqlite;
 use herald_spin::{key_value, variables};
 
 const UNKEPT: &str = "a column of a type herald keeps no records in";
-
-/// The key-value store a secret's pieces are kept in: Spin's `default`, the
-/// one label Akamai Functions allows.
-const PIECES_STORE: &str = "default";
 
 #[cfg(feature = "spin")]
 fn lite(value: Value) -> sqlite::Value {
@@ -253,13 +250,6 @@ impl Infer for SpinLlm {
     }
 }
 
-/// The name of the Spin application variable that holds herald's `name`:
-/// in lower case, as Spin names its variables, so `HERALD_DISCORD_TOKEN` is
-/// `herald_discord_token`.
-fn spin_name(name: &str) -> String {
-    name.to_ascii_lowercase()
-}
-
 /// The Spin application variable herald's variable or secret `name` is
 /// read from (ADR-0017): its value, `None` where the component is given no
 /// variable by that name or the name is not one Spin takes, or why Spin
@@ -272,17 +262,16 @@ pub(super) fn variable(name: &str) -> Result<Option<String>, String> {
     }
 }
 
-/// The secret `name` kept in pieces in Spin's key-value store `default`,
-/// each under the Spin name and its number, `herald_app_key.1` and on
+/// The secret `name` kept in pieces in Spin's key-value store `default`
 /// (ADR-0017): `None` where the component may open no such store or no
 /// first piece is kept, or why the store could not be read.
 pub(super) fn pieces(name: &str) -> Result<Option<String>, String> {
-    let store = match key_value::Store::open(PIECES_STORE) {
+    let store = match key_value::Store::open(STORE) {
         Ok(store) => store,
         Err(key_value::Error::NoSuchStore | key_value::Error::AccessDenied) => return Ok(None),
         Err(error) => return Err(format!("{error:?}")),
     };
-    super::host::joined(&spin_name(name), |key| {
+    joined(name, |key| {
         store.get(key).map_err(|error| format!("{error:?}"))
     })
 }
