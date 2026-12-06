@@ -148,7 +148,7 @@ impl Releases {
                 let reference = self
                     .ask(http, self.origin.reference_request(&name, token)?)
                     .await?;
-                match forge.pointed(&reference).map_err(crate::limited::unread)? {
+                match forge.pointed(&reference).map_err(Unpolled::from)? {
                     Pointed::Tag(sha) => {
                         let object = self
                             .ask(http, self.origin.tag_object_request(&sha, token)?)
@@ -178,7 +178,7 @@ impl Releases {
                     .map(|tag| ForgeTag { name, ..tag })
             }
         };
-        read.map_err(crate::limited::unread)
+        read.map_err(Unpolled::from)
     }
 
     /// The releases listing whose first page is `first`, read back as far
@@ -218,11 +218,11 @@ impl Releases {
         let reading = (self.origin.reading().parse, self.signals.prerelease);
         let mut polled = forge
             .releases(repository, read.first(), reading)
-            .map_err(crate::limited::unread)?;
+            .map_err(Unpolled::from)?;
         for page in read.later() {
             let more = forge
                 .releases(repository, page, reading)
-                .map_err(crate::limited::unread)?;
+                .map_err(Unpolled::from)?;
             polled.events.extend(more.events);
         }
         polled.events = once(polled.events);
@@ -278,7 +278,7 @@ impl Releases {
         let read = back(http, further, (answer, read_before), &numbered, &held).await?;
         let mut listed: Vec<Listed> = Vec::new();
         for page in read.pages() {
-            for entry in forge.tags(page, parse).map_err(crate::limited::unread)? {
+            for entry in forge.tags(page, parse).map_err(Unpolled::from)? {
                 if !listed.iter().any(|kept| kept.name() == entry.name()) {
                     listed.push(entry);
                 }
@@ -354,14 +354,12 @@ pub async fn tag_event_of(
     let described = releases
         .ask(&http, origin.repository_request(token)?)
         .await?;
-    let repository = forge
-        .repository(&described)
-        .map_err(crate::limited::unread)?;
+    let repository = forge.repository(&described).map_err(Unpolled::from)?;
     let listed = match forge {
         Forge::GitHub => Listed::Referenced(tag.to_owned()),
         Forge::GitLab | Forge::Forgejo => {
             let answer = releases.ask(&http, origin.tag_request(tag, token)?).await?;
-            forge.tag(tag, &answer).map_err(crate::limited::unread)?
+            forge.tag(tag, &answer).map_err(Unpolled::from)?
         }
     };
     let page = repository.page.as_deref().ok_or_else(|| {
@@ -590,7 +588,7 @@ impl Releases {
     /// forge answered as not found (ADR-0129).
     fn unread(&self, described: &Response, error: SourceError) -> Unpolled {
         self.missing_of(described)
-            .map_or_else(|| crate::limited::unread(error), Unpolled::Missing)
+            .map_or_else(|| Unpolled::from(error), Unpolled::Missing)
     }
 
     /// Why it reads nothing yet, where its source waits for its repository
@@ -635,7 +633,7 @@ impl Poll for Releases {
         Box::pin(async move {
             let http = Erased(http);
             match Box::pin(self.found(&http, (cursor, now))).await {
-                Err(unpolled @ Unpolled::Unreadable(_)) => Err(self
+                Err(unpolled @ Unpolled::Answered { .. }) => Err(self
                     .awaiting(&http)
                     .await
                     .map_or(unpolled, Unpolled::Missing)),

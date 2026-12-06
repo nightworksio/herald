@@ -159,9 +159,10 @@ fn a_checked_answer_is_one_a_limit_or_one_herald_cannot_read() {
     );
     assert_eq!(
         checked(Forge::GitHub, WHAT, &answer(500, &[], "")),
-        Err(Unpolled::Unreadable(format!(
-            "{WHAT} was answered with 500"
-        )))
+        Err(Unpolled::Answered {
+            status: 500,
+            reason: format!("{WHAT} was answered with 500")
+        })
     );
 }
 
@@ -173,7 +174,10 @@ fn an_answered_read_says_a_limit_as_one_and_a_poll_stops_on_it_as_one() {
     );
     let limit = answered(Forge::Forgejo, WHAT, &answer(429, &[], ""));
     assert_eq!(limit, Err(SourceError::RateLimited { reason: unsaid() }));
-    assert_eq!(unread(limit.unwrap_err()), Unpolled::RateLimited(unsaid()));
+    assert_eq!(
+        Unpolled::from(limit.unwrap_err()),
+        Unpolled::RateLimited(unsaid())
+    );
     let refused = answered(Forge::GitHub, WHAT, &answer(404, &[], "")).unwrap_err();
     assert_eq!(
         refused,
@@ -183,8 +187,11 @@ fn an_answered_read_says_a_limit_as_one_and_a_poll_stops_on_it_as_one() {
         }
     );
     assert_eq!(
-        unread(refused.clone()),
-        Unpolled::Unreadable(refused.to_string())
+        Unpolled::from(refused.clone()),
+        Unpolled::Answered {
+            status: 404,
+            reason: refused.to_string()
+        }
     );
 }
 

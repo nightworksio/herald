@@ -121,7 +121,7 @@ fn a_refused_read_is_no_train_unless_it_is_the_rate_limit() {
     let http = ScriptedHttp::new(vec![answer(404, &json!({}))]);
     assert!(matches!(
         trains(&http, &mut pulls),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 404, .. })
     ));
     let http = ScriptedHttp::new(vec![answer(200, &json!({ "cars": [] }))]);
     assert!(matches!(

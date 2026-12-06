@@ -191,7 +191,7 @@ fn a_rate_limit_or_a_failed_answer_stops_the_read() {
     let http = ScriptedHttp::new(vec![answer(500, &json!({}))]);
     assert!(matches!(
         read(Forge::GitHub, &http, ("*", None)),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 500, .. })
     ));
     let http = ScriptedHttp::new(vec![
         answer(200, &json!([gitlab(1, "v2.0")])),
@@ -207,7 +207,7 @@ fn a_rate_limit_or_a_failed_answer_stops_the_read() {
     ]);
     assert!(matches!(
         read(Forge::GitLab, &http, ("*", None)),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 403, .. })
     ));
 }
 

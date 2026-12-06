@@ -565,7 +565,7 @@ fn one_tag_is_read_in_full_on_each_forge() {
     ]);
     assert!(matches!(
         one_tag(Forge::GitLab, &missing),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 404, .. })
     ));
     let unreachable = ScriptedHttp::new(Vec::new());
     assert!(matches!(
@@ -575,7 +575,7 @@ fn one_tag_is_read_in_full_on_each_forge() {
     let undescribed = ScriptedHttp::new(vec![answer(500, &json!({}), None)]);
     assert!(matches!(
         one_tag(Forge::GitLab, &undescribed),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 500, .. })
     ));
     let unanswered = ScriptedHttp::new(vec![repository(Forge::GitLab)]);
     assert!(matches!(
@@ -760,10 +760,12 @@ fn a_repository_answered_as_not_found_is_nothing_yet_where_its_source_waits_for_
     let failed = ScriptedHttp::new(vec![gone(), gone()]);
     assert_eq!(
         polled(&source(Signal::Release, Missing::Fail), &failed, None),
-        Err(Unpolled::Unreadable(
-            "GitHub's repository was answered with 404; check the names and ids the config gives"
-                .to_owned()
-        ))
+        Err(Unpolled::Answered {
+            status: 404,
+            reason:
+                "GitHub's repository was answered with 404; check the names and ids the config gives"
+                    .to_owned()
+        })
     );
     assert_eq!(failed.asked().len(), 2);
     let listed_first = ScriptedHttp::new(vec![gone(), gone()]);
@@ -778,7 +780,7 @@ fn a_repository_answered_as_not_found_is_nothing_yet_where_its_source_waits_for_
     let found = ScriptedHttp::new(vec![gone(), repository(Forge::GitHub)]);
     let elsewhere = polled(&source(Signal::Milestone, Missing::Wait), &found, None);
     assert!(
-        matches!(elsewhere, Err(Unpolled::Unreadable(_))),
+        matches!(elsewhere, Err(Unpolled::Answered { status: 404, .. })),
         "{elsewhere:?}"
     );
     let unasked = ScriptedHttp::new(Vec::new());

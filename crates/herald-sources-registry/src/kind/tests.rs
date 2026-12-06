@@ -459,7 +459,10 @@ fn a_package_answered_as_not_found_is_nothing_yet_where_its_source_waits_for_it(
     assert_eq!(read, Err(Unpolled::Missing(not_found.clone())));
     assert_eq!(awaited, Some(not_found));
     let (read, awaited) = polled(options(None));
-    assert!(matches!(read, Err(Unpolled::Unreadable(_))), "{read:?}");
+    assert!(
+        matches!(read, Err(Unpolled::Answered { status: 404, .. })),
+        "{read:?}"
+    );
     assert_eq!(awaited, None);
 }
 

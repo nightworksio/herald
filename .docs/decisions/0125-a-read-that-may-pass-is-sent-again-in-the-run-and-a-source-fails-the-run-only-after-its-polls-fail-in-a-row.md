@@ -45,6 +45,11 @@ so a post that failed is taken up by the next run, not repeated blind.
    before, so herald never asks a forge again sooner than it says. Each sending counts against the host's request limit as every
    request does. A host that gives herald no timer, a `wasi:http`
    component, sends each request once. `retries = 0` sends each once.
+   A wait that would not end before the `until` of a run under way, the
+   time its host stops its work ([ADR-0028](0028-work-keeps-within-its-host-s-limits-and-starts-no-send-it-cannot-finish.md)),
+   is not taken: the answer stands as the request's own. Connections are
+   shared by the runs a server holds at once, so the earliest `until`
+   among them bounds each wait.
 2. **A post, a mutation or any other write is never sent again by this
    layer.** The ledger and the read-back of ADR-0005 and ADR-0022 decide
    whether a step is sent again, in the next run.
@@ -66,6 +71,13 @@ so a post that failed is taken up by the next run, not repeated blind.
    poll of that source succeeds and clears it. Where the record cannot be
    read or kept, the failure fails the run, as the count is not known. A
    route that stopped still fails the run, as before.
+   A poll its source's forge, registry, feed or peer answered with a 4xx
+   but 408 and 429, such as 401, 403 without a rate limit, 404 or 410,
+   fails the run at once, however few polls failed before it: the same
+   read is refused again until the config or its token changes. It is
+   counted as every failed poll is, and its line says that the run fails
+   at once. A 403 or 429 that is a rate limit stops the poll as one, as
+   before.
 5. **`herald status` names each failing source** after its entries:
    how many polls in a row failed, since when, and whether that fails
    its runs; `--format json` adds `sources` and `failing_polls`, and it
@@ -79,6 +91,7 @@ so a post that failed is taken up by the next run, not repeated blind.
 | **Retry every request, posts too** | A post answered with 502 may have landed; sending it again blind posts twice, which ADR-0005 forbids. |
 | **A run never fails on a source** | A source that is gone, or a token that was revoked, would never be seen in a scheduled workflow's history. |
 | **Count failures in the run's own memory** | Each scheduled run starts fresh; only the store spans runs. |
+| **Count a refusal as any other failure** | A revoked token or a renamed repository is refused on every later poll; waiting `failing_polls` runs to say so only delays a failure no poll can pass. |
 | **Keep the count in each source's cursor** | Owner members, report rounds and pulled sources keep other records or none; one small record covers every source and is read once by `herald status`. |
 
 ## Consequences
@@ -90,6 +103,8 @@ so a post that failed is taken up by the next run, not repeated blind.
 | An integration banned for asking while rate limited | A rate limit is asked again only after the `Retry-After` it gave |
 | A host's request limit spent on retries | Each sending is counted on the same count the budget reads before each send starts |
 | A lasting failure hidden as a warning | The run fails once `failing_polls` polls in a row failed, and `herald status` names the source from the first |
+| A source refused for good hidden as a warning | A 4xx but 408 and 429 fails the run at its first poll |
+| A retry wait outlasting the run's host | A wait that would not end before the earliest `until` of a run under way is not taken |
 | Two runs counting the same source at once | The record is written with compare-and-set, tried again within `[store] attempts` |
 
 ## Related

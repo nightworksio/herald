@@ -446,7 +446,7 @@ fn an_image_polled_before_its_owner_is_listed_asks_an_organization_then_a_user()
     let http = ScriptedHttp::new(vec![answer(404, &json!({})), answer(404, &json!({}))]);
     assert!(matches!(
         polled(&poll, &http, None),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 404, .. })
     ));
     let http = ScriptedHttp::new(vec![answer(429, &json!({}))]);
     assert!(matches!(

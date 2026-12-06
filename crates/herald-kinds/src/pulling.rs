@@ -99,14 +99,34 @@ pub enum Unpulled {
     Unreachable(String),
     /// Its answer could not be read, or does not hold.
     Unreadable(String),
+    /// It answered with a status that is no answer, as the reason says:
+    /// one of the 400s but 408 and 429 fails the run at once, as a later
+    /// pull is answered the same (ADR-0125).
+    Answered {
+        /// The status.
+        status: u16,
+        /// What it said, in plain words.
+        reason: String,
+    },
     /// Its answer is signed by a key not trusted for it: the key's id.
     Stranger(String),
+}
+
+impl Unpulled {
+    /// Whether the peer refused the pull in a way a later pull is refused
+    /// too: with one of the 400s but 408 and 429 (ADR-0125).
+    #[must_use]
+    pub const fn lasts(&self) -> bool {
+        matches!(self, Self::Answered { status, .. } if herald_core::status::lasting(*status))
+    }
 }
 
 impl fmt::Display for Unpulled {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unreachable(why) | Self::Unreadable(why) => f.write_str(why),
+            Self::Unreachable(why) | Self::Unreadable(why) | Self::Answered { reason: why, .. } => {
+                f.write_str(why)
+            }
             Self::Stranger(keyid) => write!(
                 f,
                 "the feed's answer is signed by {keyid}, a key not trusted for the peer"
@@ -185,6 +205,14 @@ mod tests {
             Unpulled::Unreadable("garbled".to_owned()).to_string(),
             "garbled"
         );
+        let answered = |status| Unpulled::Answered {
+            status,
+            reason: format!("the feed was answered {status}"),
+        };
+        assert_eq!(answered(404).to_string(), "the feed was answered 404");
+        assert!(answered(404).lasts() && answered(401).lasts());
+        assert!(!answered(429).lasts() && !answered(502).lasts());
+        assert!(!Unpulled::Unreadable("404".to_owned()).lasts());
         assert_eq!(
             Unpulled::Stranger("https://a.example/.well-known/herald#z6Mk".to_owned()).to_string(),
             "the feed's answer is signed by https://a.example/.well-known/herald#z6Mk, a key not trusted for the peer"

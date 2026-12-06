@@ -504,7 +504,10 @@ fn a_listing_that_cannot_be_read_is_named_in_the_poll_s_reason() {
     ] {
         let refused = ScriptedHttp::new(vec![answer(500, &json!({}), None)]);
         match polled(forge, &refused, None) {
-            Err(Unpolled::Unreadable(reason)) => assert!(reason.contains(what), "{reason}"),
+            Err(Unpolled::Answered {
+                status: 500,
+                reason,
+            }) => assert!(reason.contains(what), "{reason}"),
             other => panic!("{forge:?}: {other:?}"),
         }
     }

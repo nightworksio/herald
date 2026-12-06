@@ -116,15 +116,6 @@ pub(crate) fn answered(
     herald_wire::answered(what, answer)
 }
 
-/// Why a poll stops on `error`: a rate limit reached stops it as one, and
-/// anything else as an answer herald cannot read.
-pub(crate) fn unread(error: SourceError) -> Unpolled {
-    match error {
-        SourceError::RateLimited { reason } => Unpolled::RateLimited(reason),
-        error => Unpolled::unreadable(error),
-    }
-}
-
 /// Whether `answer` to a read of `what` on `forge` is an answer: a rate
 /// limit reached stops the read as one, and any other failure as an
 /// answer herald cannot read.
@@ -133,7 +124,7 @@ pub(crate) fn unread(error: SourceError) -> Unpolled {
 ///
 /// Where it did not succeed.
 pub(crate) fn checked(forge: Forge, what: &'static str, answer: &Response) -> Result<(), Unpolled> {
-    answered(forge, what, answer).map_err(unread)
+    answered(forge, what, answer).map_err(Unpolled::from)
 }
 
 #[cfg(test)]

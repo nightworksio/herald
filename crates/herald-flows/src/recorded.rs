@@ -203,7 +203,7 @@ const fn halted(stop: &Stop) -> Halted {
         Stop::Marker(_) => Halted::Marker,
         Stop::Offer(_) => Halted::Offer,
         Stop::Proof(_) => Halted::Proof,
-        Stop::Source(_) => Halted::Source,
+        Stop::Source(_) | Stop::Denied(_) => Halted::Source,
         Stop::RateLimited(_) => Halted::RateLimited,
         Stop::Limit(_) => Halted::Limit,
     }

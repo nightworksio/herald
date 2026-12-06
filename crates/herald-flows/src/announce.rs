@@ -154,6 +154,9 @@ pub enum Stop {
     Proof(String),
     /// A polled source could not be read.
     Source(String),
+    /// A polled source's forge refused its read as it refuses every later
+    /// one, until its config or token changes (ADR-0125).
+    Denied(String),
     /// A polled source's forge answered that its rate limit was reached.
     RateLimited(String),
     /// The host's limit on the run's time or outbound requests was near,

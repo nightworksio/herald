@@ -241,7 +241,7 @@ impl Poll for Versions {
             package
                 .versions(&pages, since)
                 .map(Some)
-                .map_err(Unpolled::unreadable)
+                .map_err(Unpolled::from)
         })
     }
 
@@ -276,7 +276,7 @@ pub(crate) async fn bearer(
     package
         .exchanged(token, &answer)
         .map(Some)
-        .map_err(Unpolled::unreadable)
+        .map_err(|error| Unpolled::answered(answer.status, error))
 }
 
 #[cfg(test)]

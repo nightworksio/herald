@@ -147,7 +147,7 @@ fn a_file_at_no_place_is_none_and_another_answer_fails_the_read() {
     let http = ScriptedHttp::new(vec![text(403, "{}")]);
     assert!(matches!(
         read(&http, Forge::GitHub, None, &places),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 403, .. })
     ));
     assert_eq!(urls(&http).len(), 1);
     let http = ScriptedHttp::new(vec![text(403, r#"{"message":"API rate limit exceeded"}"#)]);

@@ -347,8 +347,8 @@ fn a_read_or_a_plan_that_fails_is_said_in_full_only_where_the_output_is_said_pri
     let planned: &[(&str, u16, &str)] = &[(super::RUNS, 404, "{}")];
     assert_eq!(
         said(&flaky, planned, Printed::Withheld),
-        Err(herald_flows::Stop::Source(short(
-            "its forge's answer could not be read"
+        Err(herald_flows::Stop::Denied(short(
+            "its forge refused the read"
         )))
     );
     let full = format!("{:?}", said(&flaky, planned, Printed::Configured));

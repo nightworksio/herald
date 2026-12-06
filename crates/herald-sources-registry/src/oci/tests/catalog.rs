@@ -193,12 +193,14 @@ fn a_catalog_over_its_caps_repeating_a_name_or_unanswered_refuses_the_round() {
         )))
     );
     let source = catalog(&catalogued(REGISTRY), None);
-    for unanswered in [answer(404, ""), answer(200, "[]")] {
-        assert!(matches!(
-            listed(&source, &ScriptedHttp::new(vec![unanswered])),
-            Err(Unlisted::Failed(Unpolled::Unreadable(_)))
-        ));
-    }
+    assert!(matches!(
+        listed(&source, &ScriptedHttp::new(vec![answer(404, "")])),
+        Err(Unlisted::Failed(Unpolled::Answered { status: 404, .. }))
+    ));
+    assert!(matches!(
+        listed(&source, &ScriptedHttp::new(vec![answer(200, "[]")])),
+        Err(Unlisted::Failed(Unpolled::Unreadable(_)))
+    ));
     assert!(matches!(
         listed(&source, &ScriptedHttp::new(Vec::new())),
         Err(Unlisted::Failed(Unpolled::Unreachable(_)))

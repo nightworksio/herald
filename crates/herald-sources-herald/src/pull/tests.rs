@@ -380,7 +380,10 @@ fn an_unchanged_feed_reads_nothing_once_its_answer_is_signed_over_the_tag_held()
     );
     assert_eq!(
         pulled(&source, vec![unchanged(&KEY, &KEY)], None).0,
-        Err(Unpulled::Unreadable("the feed was answered 304".to_owned()))
+        Err(Unpulled::Answered {
+            status: 304,
+            reason: "the feed was answered 304".to_owned()
+        })
     );
 }
 
@@ -497,7 +500,10 @@ fn an_answer_is_read_only_once_a_trusted_key_signed_it() {
     };
     assert_eq!(
         pulled(&source, vec![failed], None).0,
-        Err(Unpulled::Unreadable("the feed was answered 500".to_owned()))
+        Err(Unpulled::Answered {
+            status: 500,
+            reason: "the feed was answered 500".to_owned()
+        })
     );
     assert_eq!(
         pulled(&source, Vec::new(), None).0,

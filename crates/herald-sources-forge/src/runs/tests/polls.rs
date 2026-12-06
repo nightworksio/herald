@@ -160,7 +160,7 @@ fn a_poll_reads_each_changed_listing_and_keeps_the_validators_of_each() {
     let unreadable = ScriptedHttp::new(vec![answer(500, &json!({}), None)]);
     assert!(matches!(
         asking_polled(Forge::Forgejo, &RunChoice::default(), (&unreadable, None)),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 500, .. })
     ));
     let limited = ScriptedHttp::new(vec![answer(429, &json!({}), None)]);
     assert!(matches!(

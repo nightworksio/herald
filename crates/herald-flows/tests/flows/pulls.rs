@@ -367,6 +367,21 @@ fn a_pull_that_reads_nothing_stops_saying_why() {
             method(DOMAIN, &NEW)
         )))
     );
+    let refusing = |status| {
+        Peer::answering(vec![Response {
+            status,
+            headers: Vec::new(),
+            body: Vec::new(),
+        }])
+    };
+    assert_eq!(
+        pulled(&config, &healthy(), &refusing(404)),
+        Sweep::Stopped(Stop::Denied("the feed was answered 404".to_owned()))
+    );
+    assert_eq!(
+        pulled(&config, &healthy(), &refusing(502)),
+        Sweep::Stopped(Stop::Source("the feed was answered 502".to_owned()))
+    );
     let mut unpeered = config.clone();
     unpeered.peers.remove("upstream");
     assert_eq!(

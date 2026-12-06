@@ -281,7 +281,8 @@ fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
 
 /// What `sweep`, a failed sweep of `source`, says, with how many of its
 /// source's `polls` in a row failed: a warning while fewer than `most`
-/// did, and an error once as many did, or where how many is not known
+/// did, and an error once as many did, where how many is not known, or
+/// where its forge refused the read as it refuses every later one
 /// (ADR-0125).
 fn failed(
     source: &str,
@@ -291,6 +292,10 @@ fn failed(
 ) -> Vec<Told> {
     let mut lines = swept_as(source, sweep, printed);
     let (level, said) = match polls {
+        _ if sweep.denied() => (
+            Level::Error,
+            "A later poll is refused the same way until the config or its token changes, so the run fails at once.".to_owned(),
+        ),
         Ok(polls) if *polls < most => (
             Level::Warn,
             format!("{polls} of its polls in a row failed; the run fails once {most} do."),
@@ -392,6 +397,7 @@ pub fn why(reason: &Stop) -> String {
         | Stop::Offer(reason)
         | Stop::Proof(reason)
         | Stop::Source(reason)
+        | Stop::Denied(reason)
         | Stop::RateLimited(reason)
         | Stop::Limit(reason) => reason.clone(),
     }

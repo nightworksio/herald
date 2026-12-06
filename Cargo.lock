@@ -1491,6 +1491,7 @@ dependencies = [
  "herald-core",
  "herald-ports",
  "herald-testing",
+ "herald-wire",
  "jiff",
  "pollster",
  "serde_json",

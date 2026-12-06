@@ -151,15 +151,25 @@ impl Sweep {
         )
     }
 
-    /// Whether a failed sweep fails the run: as many of its source's polls
-    /// in a row failed as `[run] failing_polls` lets, or how many is not
-    /// known (ADR-0125).
+    /// Whether a failed sweep fails the run: its source's forge refused
+    /// the read as it refuses every later one, as many of its source's
+    /// polls in a row failed as `[run] failing_polls` lets, or how many is
+    /// not known (ADR-0125).
     #[must_use]
     pub fn fails_the_run(&self) -> bool {
         match self {
-            Self::Failed { polls, most, .. } => !polls.as_ref().is_ok_and(|polls| polls < most),
+            Self::Failed { sweep, polls, most } => {
+                sweep.denied() || !polls.as_ref().is_ok_and(|polls| polls < most)
+            }
             failed => failed.failed(),
         }
+    }
+
+    /// Whether its source's forge refused the read as it refuses every
+    /// later one, until its config or token changes (ADR-0125).
+    #[must_use]
+    pub const fn denied(&self) -> bool {
+        matches!(self, Self::Stopped(Stop::Denied(_)))
     }
 }
 
@@ -208,7 +218,10 @@ pub(crate) struct Found {
 pub(crate) fn halted(unpolled: Unpolled) -> Stop {
     match unpolled {
         Unpolled::Unreachable(reason) => Stop::Unreachable(reason),
-        Unpolled::Unreadable(reason) | Unpolled::Missing(reason) => Stop::Source(reason),
+        unpolled if unpolled.lasts() => Stop::Denied(unpolled.into_reason()),
+        Unpolled::Unreadable(reason)
+        | Unpolled::Answered { reason, .. }
+        | Unpolled::Missing(reason) => Stop::Source(reason),
         Unpolled::RateLimited(reason) => Stop::RateLimited(reason),
     }
 }

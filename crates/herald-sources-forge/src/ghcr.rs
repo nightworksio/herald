@@ -460,7 +460,7 @@ impl Images {
 }
 
 fn failed(error: SourceError) -> Unlisted {
-    Unlisted::Failed(crate::limited::unread(error))
+    Unlisted::Failed(Unpolled::from(error))
 }
 
 impl Expand for Images {
@@ -768,9 +768,7 @@ impl Poll for ImageVersions {
                 &weighed,
             )
             .await?;
-            self.events(&read, since)
-                .map(Some)
-                .map_err(crate::limited::unread)
+            self.events(&read, since).map(Some).map_err(Unpolled::from)
         })
     }
 }
