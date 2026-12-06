@@ -11456,7 +11456,11 @@
               "$ref": "#/$defs/ActivityFile"
             },
             "api": {
-              "description": "The API's base URL, for a GitHub Enterprise Server; GitHub's own API\nwhere absent.",
+              "description": "The API's base URL, for a GitHub Enterprise Server or a GHE.com\ntenant; GitHub's own API where absent.",
+              "type": "string"
+            },
+            "app": {
+              "description": "The GitHub App the store writes as, by the name of its\n`[github_apps.<name>]` table, in place of `token`: herald mints its\ninstallation tokens itself, each holding Variables: write on the\nrepository alone (ADR-0118).",
               "type": "string"
             },
             "attempts": {
@@ -11508,14 +11512,13 @@
               "type": "string"
             },
             "token": {
-              "description": "The secret holding a token with the repository's Variables\npermission; the job's own token cannot write variables.",
+              "description": "The secret holding a token with the repository's Variables\npermission, in place of `app`; the job's own token cannot write\nvariables.",
               "$ref": "#/$defs/SecretRef"
             }
           },
           "additionalProperties": false,
           "required": [
             "kind",
-            "token",
             "key"
           ]
         }
