@@ -97,8 +97,8 @@ pub use bounds::{
     WriteAttempts,
 };
 pub use bump::{
-    Bump, BumpPattern, Bumped, Bumper, Moved, NotABumpPattern, Size, bumped, dependabot, read_bump,
-    read_moved,
+    Bump, BumpPattern, BumpSize, Bumped, Bumper, Moved, NotABumpPattern, bumped, dependabot,
+    read_bump, read_moved,
 };
 pub use chunk::{Room, chunk, size};
 pub use claim_pattern::ClaimPattern;

@@ -13,7 +13,7 @@ fn rule(written: Value) -> Result<Rule, String> {
 fn moved(package: &str, from: Option<&str>, to: &str) -> Bumped {
     Bumped {
         package: package.to_owned(),
-        size: from.and_then(|from| Size::of(from, to)),
+        size: from.and_then(|from| BumpSize::of(from, to)),
     }
 }
 

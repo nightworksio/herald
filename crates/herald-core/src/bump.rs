@@ -288,7 +288,7 @@ pub struct Bump {
 /// changes, of major, minor and patch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
-pub enum Size {
+pub enum BumpSize {
     /// The patch part.
     Patch,
     /// The minor part.
@@ -297,7 +297,7 @@ pub enum Size {
     Major,
 }
 
-impl Size {
+impl BumpSize {
     /// Its name, as the config writes it.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -346,8 +346,8 @@ impl Moved {
     /// How far it moves its package, where both versions are read and are
     /// versions.
     #[must_use]
-    pub fn size(&self) -> Option<Size> {
-        Size::of(self.from.as_deref()?, self.bump.to.as_deref()?)
+    pub fn size(&self) -> Option<BumpSize> {
+        BumpSize::of(self.from.as_deref()?, self.bump.to.as_deref()?)
     }
 }
 
@@ -357,7 +357,7 @@ pub struct Bumped {
     /// The package.
     pub package: String,
     /// How far it moves; none where that is not read.
-    pub size: Option<Size>,
+    pub size: Option<BumpSize>,
 }
 
 impl From<&Moved> for Bumped {
@@ -393,9 +393,9 @@ pub fn dependabot(message: &str) -> Option<Vec<Bumped>> {
         } else if let Some(kind) = line.strip_prefix("update-type: version-update:semver-") {
             if let Some(last) = bumped.last_mut() {
                 last.size = match kind.trim() {
-                    "major" => Some(Size::Major),
-                    "minor" => Some(Size::Minor),
-                    "patch" => Some(Size::Patch),
+                    "major" => Some(BumpSize::Major),
+                    "minor" => Some(BumpSize::Minor),
+                    "patch" => Some(BumpSize::Patch),
                     _ => None,
                 };
             }

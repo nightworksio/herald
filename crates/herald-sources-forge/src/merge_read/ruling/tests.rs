@@ -1,5 +1,5 @@
 use herald_core::merging::{Check, CheckState, SKEW};
-use herald_core::{Permission, Size};
+use herald_core::{BumpSize, Permission};
 use herald_ports::Response;
 use herald_testing::ScriptedHttp;
 use serde_json::{Value, json};
@@ -35,7 +35,7 @@ fn read(
 }
 
 /// A bump of `package` by `size`.
-fn bumped(package: &str, size: Option<Size>) -> Bumped {
+fn bumped(package: &str, size: Option<BumpSize>) -> Bumped {
     Bumped {
         package: package.to_owned(),
         size,
@@ -110,7 +110,7 @@ fn one_github_pull_request_is_read_with_every_costly_fact_a_rule_asks() {
             bot: Some(true),
             fork: Some(false),
             labels: vec!["dependencies".to_owned()],
-            bumps: Some(vec![bumped("serde", Some(Size::Minor))]),
+            bumps: Some(vec![bumped("serde", Some(BumpSize::Minor))]),
             paths: Some(vec!["Cargo.lock".to_owned(), "Cargo.toml".to_owned()]),
             green: None,
             approved: Some(true),
@@ -169,7 +169,7 @@ fn a_github_listing_gives_the_bump_its_title_sizes_and_reads_the_message_of_one_
         facts,
         [
             (
-                Some(vec![bumped("serde", Some(Size::Patch))]),
+                Some(vec![bumped("serde", Some(BumpSize::Patch))]),
                 Some(true),
                 Some(false),
                 Some("someone".to_owned())
@@ -287,7 +287,7 @@ fn a_forgejo_pull_request_is_read_with_its_commit_s_message_and_statuses() {
     assert_eq!(candidate.facts.fork, Some(false));
     assert_eq!(
         candidate.facts.bumps,
-        Some(vec![bumped("serde", Some(Size::Patch))])
+        Some(vec![bumped("serde", Some(BumpSize::Patch))])
     );
     assert!(candidate.proved.as_ref().is_some_and(|proved| proved.whole));
     let asked: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();

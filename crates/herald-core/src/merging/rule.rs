@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 
 use crate::Duration;
-use crate::bump::{Bumped, Size};
+use crate::bump::{BumpSize, Bumped};
 use crate::glob::Glob;
 use crate::queue::Areas;
 
@@ -62,7 +62,7 @@ pub struct RuleFile {
     /// Dependabot's commit metadata; a grouped bump is its largest
     /// member's size, and a bump of unknown size is never taken.
     #[serde(default)]
-    pub bump: Vec<Size>,
+    pub bump: Vec<BumpSize>,
     /// Globs every package the pull request bumps matches one of; a
     /// package not read is never taken.
     #[serde(default)]
@@ -108,7 +108,7 @@ enum Within {
 pub struct Asks {
     authors: Vec<Glob>,
     bot: Option<bool>,
-    bump: Vec<Size>,
+    bump: Vec<BumpSize>,
     packages: Vec<Glob>,
     checks: Option<Checks>,
     labels: Labels,
@@ -333,12 +333,12 @@ fn labelled(labels: &Labels, held: &[String]) -> bool {
 
 /// The size of the bumps `facts` read: the largest member's, none where
 /// none was read or any member's size is unknown.
-fn size(facts: &Facts) -> Option<Size> {
+fn size(facts: &Facts) -> Option<BumpSize> {
     let bumps = facts.bumps.as_deref().filter(|bumps| !bumps.is_empty())?;
     bumps
         .iter()
         .map(|bumped| bumped.size)
-        .collect::<Option<Vec<Size>>>()?
+        .collect::<Option<Vec<BumpSize>>>()?
         .into_iter()
         .max()
 }
