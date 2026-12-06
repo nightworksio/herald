@@ -453,7 +453,7 @@ mod conformance {
             .store(&github);
         let mut wrote = Ok(());
         for route in routes {
-            wrote = pollster::block_on(store.put_pinned(&RouteId::new(route), "1"));
+            wrote = pollster::block_on(store.put_pinned(&RouteId::new(*route), "1"));
         }
         let requests = github.model.lock().unwrap().requests.clone();
         (requests, wrote)

@@ -9,10 +9,6 @@ use herald_ports::{Method, RecordOptions};
 
 use crate::{GitBranch, StoreOptions};
 
-/// What a GitHub Actions job's `permissions:` grants its own token to push
-/// the records.
-const PUSHES: &[Entry] = &[Entry::write(JobPermission::Contents)];
-
 /// What one listing of a kind of record holds at most.
 const LISTED: &str = "Each kind of record is one directory on the branch, listed in one answer of GitHub's Git Trees API, which GitHub cuts short past its own limit: a directory that outgrows it can no longer be listed. Keep few records with the store's retention, or choose a database for many.";
 
@@ -62,6 +58,9 @@ impl StoreKind for GitBranchKind {
 
 /// The most bytes of a file GitHub's Contents API answers as JSON: 1 MB.
 const MOST_RECORD: usize = 1_000_000;
+
+/// What a job's own token needs to push the branch.
+const PUSHES: &[Entry] = &[Entry::write(JobPermission::Contents)];
 
 impl StoreConfig for StoreOptions {
     fn kind(&self) -> &'static str {

@@ -1,5 +1,9 @@
 use super::*;
 
+const ALERTS: &[herald_kinds::Entry] = &[herald_kinds::Entry::read(
+    herald_kinds::JobPermission::VulnerabilityAlerts,
+)];
+
 const TELEMETRY: [&str; 14] = [
     "amplitude",
     "aptabase",
@@ -101,9 +105,7 @@ fn a_permit_the_platform_documents_none_for_is_said_so_and_a_pipe_is_escaped() {
         "| post | none beyond the credential | `merge_queue` set | no page names one |\n"
     );
     let alerts = Permit {
-        job: Job::Token(herald_kinds::Grant::Entries(&[herald_kinds::Entry::read(
-            herald_kinds::JobPermission::VulnerabilityAlerts,
-        )])),
+        job: Job::Token(herald_kinds::Grant::Entries(ALERTS)),
         ..bare
     };
     assert_eq!(
