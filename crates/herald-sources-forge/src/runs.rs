@@ -17,6 +17,7 @@ use jiff::Timestamp;
 use crate::alerts;
 use crate::forge::{Repository, validators};
 use crate::options::RunChoice;
+use crate::paging::{Back, Before, Further, Held, Stamp, UPDATED_AT, back, once};
 use crate::{Conclusion, Forge, Origin, RunAction, RunFrom, Token};
 
 mod forgejo;
@@ -363,22 +364,47 @@ pub fn ci_run(
     ))))
 }
 
-/// One listing a poll of runs reads: what it asks, and the validators it
-/// keeps under.
+/// One listing a poll of runs reads: its path, what it asks, the
+/// validators it keeps under, and when the newest run it listed when last
+/// read was made or last changed.
 struct Listing {
+    path: String,
     request: Request,
     kept: Option<Validators>,
+    reached: Option<Timestamp>,
     ran: Ran,
 }
 
 /// What a poll of a repository's runs or alerts found: their events, the
-/// validators of the run listing, and those of each other listing it read.
+/// validators of the run listing, those of each other listing it read,
+/// how far each listing it read back reached, and whether one stopped at
+/// the most pages a poll reads (ADR-0128).
 #[derive(Debug, Default)]
 pub(crate) struct Found {
     pub(crate) events: Vec<Event>,
     pub(crate) validators: Option<Validators>,
     pub(crate) listings: BTreeMap<String, Validators>,
     pub(crate) ids: BTreeMap<String, Vec<String>>,
+    pub(crate) reached: BTreeMap<String, Timestamp>,
+    pub(crate) cut: bool,
+}
+
+impl Found {
+    /// It, the listing named `name` having reached when `newest` was made
+    /// or last changed where it says, or else where `kept` says it reached
+    /// when last read, and stopped short where `cut` says.
+    pub(crate) fn reaching(
+        mut self,
+        name: &str,
+        (newest, kept): (Option<Timestamp>, Option<Timestamp>),
+        cut: bool,
+    ) -> Self {
+        if let Some(reached) = newest.max(kept) {
+            self.reached.insert(name.to_owned(), reached);
+        }
+        self.cut |= cut;
+        self
+    }
 }
 
 /// How a repository's runs are polled.
@@ -409,7 +435,9 @@ impl Asking<'_> {
             };
             listings.push(Listing {
                 request: self.conditional(&path, kept.as_ref())?,
+                path,
                 kept,
+                reached: reached(cursor, Ran::Run),
                 ran: Ran::Run,
             });
         }
@@ -421,7 +449,9 @@ impl Asking<'_> {
                     .cloned();
                 listings.push(Listing {
                     request: self.conditional(&path, kept.as_ref())?,
+                    path,
                     kept,
+                    reached: reached(cursor, ran),
                     ran,
                 });
             }
@@ -462,20 +492,30 @@ impl Asking<'_> {
         }
     }
 
-    /// Each listing of the runs since `cursor`, asked through `http`, with
-    /// its answer.
+    /// Each listing of the runs since `cursor`, asked through `http`, each
+    /// read back as far as `cursor` says, with its pages (ADR-0128).
     pub(crate) async fn asked(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
         cursor: Option<&Cursor>,
     ) -> Result<Asked, Unpolled> {
+        let forge = self.origin.forge();
+        let parse = self.origin.reading().parse;
         let mut answers = Vec::new();
         for listing in self.listings(cursor)? {
             let answer = http
                 .send(listing.request)
                 .await
                 .map_err(Unpolled::unreachable)?;
-            answers.push((listing.ran, listing.kept, answer));
+            let (ran, since, path) = (listing.ran, listing.reached, &listing.path);
+            let further = Further::of(self.origin, self.token, listed(forge, ran));
+            let numbered = |number: usize| {
+                self.origin
+                    .get(&format!("{path}&page={number}"), self.token)
+            };
+            let held = |page: &Response| Held::dated((stamp(forge, ran), parse), &page.body, since);
+            let read = back(http, further, (answer, since.is_some()), &numbered, &held).await?;
+            answers.push((ran, (listing.kept, since), read));
         }
         Ok(Asked(answers))
     }
@@ -483,20 +523,24 @@ impl Asking<'_> {
     /// The runs of `repository` the listings `asked` found.
     pub(crate) fn read(&self, asked: &Asked, repository: &Repository) -> Result<Found, Unpolled> {
         let mut runs = Found::default();
-        for (ran, kept, answer) in &asked.0 {
-            let (ran, answer) = (*ran, answer);
-            let kept = if Forge::unchanged(answer) {
-                kept.clone().unwrap_or_default()
-            } else {
+        for (ran, (kept, since), read) in &asked.0 {
+            let ran = *ran;
+            let kept = if read.changed() {
                 let what = listed(self.origin.forge(), ran);
-                let found = self
-                    .listed(ran, repository, answer)
-                    .map_err(crate::limited::unread)?;
-                for run in found.into_iter().filter(|run| run.chosen(self.choice)) {
-                    runs.events
-                        .push(run.event(what, repository).map_err(Unpolled::unreadable)?);
+                for answer in read.pages() {
+                    let found = self
+                        .listed(ran, repository, answer)
+                        .map_err(crate::limited::unread)?;
+                    for run in found.into_iter().filter(|run| run.chosen(self.choice)) {
+                        runs.events
+                            .push(run.event(what, repository).map_err(Unpolled::unreadable)?);
+                    }
                 }
-                validators(answer)
+                runs = runs.reaching(ran.name(), (read.newest, *since), read.cut);
+                validators(read.first())
+            } else {
+                runs = runs.reaching(ran.name(), (None, *since), false);
+                kept.clone().unwrap_or_default()
             };
             match ran {
                 Ran::Run => runs.validators = Some(kept),
@@ -505,20 +549,36 @@ impl Asking<'_> {
                 }
             }
         }
+        runs.events = once(runs.events);
         Ok(runs)
     }
 }
 
+/// When the newest run the listing of `ran` listed when `cursor` last
+/// read it was made or last changed, where it keeps that.
+fn reached(cursor: Option<&Cursor>, ran: Ran) -> Option<Timestamp> {
+    cursor.and_then(|cursor| cursor.reached.get(ran.name()).copied())
+}
+
 /// Each listing a poll of runs asked: what it lists, the validators it
-/// was asked under, and its answer.
-pub(crate) struct Asked(Vec<(Ran, Option<Validators>, Response)>);
+/// was asked under and how far it reached when last read, and its pages.
+pub(crate) struct Asked(Vec<(Ran, Before, Back)>);
 
 impl Asked {
     /// Whether some listing changed since it was last read.
     pub(crate) fn changed(&self) -> bool {
-        self.0
-            .iter()
-            .any(|(_, _, answer)| !Forge::unchanged(answer))
+        self.0.iter().any(|(_, _, read)| read.changed())
+    }
+}
+
+/// Where a page of the listing of `ran`'s runs on `forge` writes when each
+/// run was last changed (ADR-0128).
+const fn stamp(forge: Forge, ran: Ran) -> Stamp {
+    match (forge, ran) {
+        (Forge::GitHub, Ran::Run) => Stamp::under(&["workflow_runs"], UPDATED_AT),
+        (Forge::GitHub, Ran::CheckSuite) => Stamp::under(&["check_suites"], UPDATED_AT),
+        (Forge::GitHub, Ran::Status) | (Forge::GitLab, _) => Stamp::listed(UPDATED_AT),
+        (Forge::Forgejo, _) => Stamp::under(&["workflow_runs"], "updated"),
     }
 }
 
@@ -542,6 +602,8 @@ pub(crate) fn merged(mut polled: Polled, runs: Found) -> Polled {
     }
     polled.listings.extend(runs.listings);
     polled.ids.extend(runs.ids);
+    polled.reached.extend(runs.reached);
+    polled.cut |= runs.cut;
     polled
 }
 
@@ -569,6 +631,9 @@ pub(crate) fn merged_into(
             .map(|cursor| cursor.listings.clone())
             .unwrap_or_default(),
         ids: cursor.map(|cursor| cursor.ids.clone()).unwrap_or_default(),
+        reached: cursor
+            .map(|cursor| cursor.reached.clone())
+            .unwrap_or_default(),
         ..Polled::default()
     };
     let mut polled = merged(polled.unwrap_or_else(kept), runs);

@@ -137,6 +137,7 @@ fn a_first_poll_remembers_what_it_finds_and_a_later_one_announces_only_what_is_n
         Sweep::Polled {
             first: true,
             begun: BTreeSet::new(),
+            cut: false,
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Advanced,

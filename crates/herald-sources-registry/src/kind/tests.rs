@@ -272,3 +272,196 @@ fn every_path_a_registry_source_declares_is_written_in_its_code() {
     .map(|call| call.path);
     assert_eq!(unwritten(paths, &[&src]).unwrap(), Vec::<String>::new());
 }
+
+const SINCE: &str = "2026-01-02T00:00:00Z";
+
+fn versions_of(registry: Registry, name: &str, pages: Option<usize>) -> Versions {
+    let options = RegistryOptions {
+        page: std::num::NonZeroUsize::new(1),
+        pages: pages.and_then(std::num::NonZeroUsize::new),
+        ..RegistryOptions::default()
+    };
+    Versions {
+        package: Package::new(registry, name, &options),
+        token: None,
+    }
+}
+
+fn marked() -> Cursor {
+    Cursor {
+        reached: std::collections::BTreeMap::from([(
+            Signal::Package.name().to_owned(),
+            SINCE.parse().unwrap(),
+        )]),
+        ..Cursor::default()
+    }
+}
+
+fn polled_through(versions: &Versions, http: &ScriptedHttp, cursor: Option<&Cursor>) -> Polled {
+    pollster::block_on(versions.polled(http, cursor, jiff::Timestamp::UNIX_EPOCH))
+        .unwrap()
+        .unwrap()
+}
+
+fn crate_page(num: &str, created: &str, seek: &str) -> Response {
+    let body = serde_json::json!({
+        "versions": [{ "num": num, "created_at": created, "yanked": false }],
+        "meta": { "next_page": format!("?per_page=1&sort=date&seek={seek}") },
+    });
+    Response {
+        status: 200,
+        headers: Vec::new(),
+        body: body.to_string().into_bytes(),
+    }
+}
+
+fn identities(polled: &Polled) -> Vec<&str> {
+    polled
+        .events
+        .iter()
+        .map(|event| event.identity().as_str())
+        .collect()
+}
+
+fn urls(http: &ScriptedHttp) -> Vec<String> {
+    http.asked().into_iter().map(|(url, _)| url).collect()
+}
+
+const VERSIONS: &str = "https://crates.io/api/v1/crates/jiff/versions";
+
+#[test]
+fn crates_io_s_versions_are_read_back_by_their_next_page_announcing_each_newer_than_the_marker() {
+    let http = ScriptedHttp::new(vec![
+        crate_page("0.3.0", "2026-01-04T00:00:00Z", "a"),
+        crate_page("0.2.9", "2026-01-03T00:00:00Z", "b"),
+        crate_page("0.2.8", SINCE, "c"),
+    ]);
+    let polled = polled_through(
+        &versions_of(Registry::CratesIo, "jiff", None),
+        &http,
+        Some(&marked()),
+    );
+    assert_eq!(
+        urls(&http),
+        [
+            format!("{VERSIONS}?per_page=1&sort=date"),
+            format!("{VERSIONS}?per_page=1&sort=date&seek=a"),
+            format!("{VERSIONS}?per_page=1&sort=date&seek=b"),
+        ]
+    );
+    assert_eq!(
+        identities(&polled),
+        ["crates-io/jiff/0.3.0", "crates-io/jiff/0.2.9"]
+    );
+    assert_eq!(
+        polled.reached[Signal::Package.name()].to_string(),
+        "2026-01-04T00:00:00Z"
+    );
+    assert!(!polled.cut);
+}
+
+#[test]
+fn a_registry_read_back_to_its_most_pages_is_cut_and_one_without_a_marker_reads_one_page() {
+    let script = || {
+        vec![
+            crate_page("0.3.0", "2026-01-04T00:00:00Z", "a"),
+            crate_page("0.2.9", "2026-01-03T00:00:00Z", "b"),
+        ]
+    };
+    let http = ScriptedHttp::new(script());
+    let polled = polled_through(
+        &versions_of(Registry::CratesIo, "jiff", Some(2)),
+        &http,
+        Some(&marked()),
+    );
+    assert_eq!(urls(&http).len(), 2);
+    assert_eq!(
+        identities(&polled),
+        ["crates-io/jiff/0.3.0", "crates-io/jiff/0.2.9"]
+    );
+    assert!(polled.cut);
+    let first = ScriptedHttp::new(script());
+    let polled = polled_through(&versions_of(Registry::CratesIo, "jiff", None), &first, None);
+    assert_eq!(urls(&first).len(), 1);
+    assert_eq!(identities(&polled), ["crates-io/jiff/0.3.0"]);
+    assert_eq!(
+        polled.reached[Signal::Package.name()].to_string(),
+        "2026-01-04T00:00:00Z"
+    );
+    assert!(!polled.cut);
+}
+
+#[test]
+fn docker_hub_s_tags_follow_a_next_page_under_its_api_and_are_cut_at_one_elsewhere() {
+    let tags = |name: &str, updated: &str, next: &str| {
+        let body = serde_json::json!({
+            "results": [{ "name": name, "last_updated": updated, "tag_last_pushed": updated }],
+            "next": next,
+        });
+        Response {
+            status: 200,
+            headers: Vec::new(),
+            body: body.to_string().into_bytes(),
+        }
+    };
+    let second = "https://hub.docker.com/v2/namespaces/library/repositories/caddy/tags?page=2&page_size=1&ordering=last_updated";
+    let http = ScriptedHttp::new(vec![
+        tags("2.10", "2026-01-04T00:00:00Z", second),
+        tags("2.9", SINCE, "https://hub.docker.com/v2/elsewhere"),
+    ]);
+    let caddy = versions_of(Registry::DockerHub, "caddy", None);
+    let polled = polled_through(&caddy, &http, Some(&marked()));
+    assert_eq!(
+        urls(&http),
+        [
+            "https://hub.docker.com/v2/namespaces/library/repositories/caddy/tags?page_size=1&ordering=last_updated",
+            second
+        ]
+    );
+    assert_eq!(identities(&polled), ["docker.io/library/caddy/2.10"]);
+    assert!(!polled.cut);
+    let elsewhere = ScriptedHttp::new(vec![tags(
+        "2.10",
+        "2026-01-04T00:00:00Z",
+        "https://elsewhere.example/v2/namespaces/library/repositories/caddy/tags?page=2",
+    )]);
+    let polled = polled_through(&caddy, &elsewhere, Some(&marked()));
+    assert_eq!(urls(&elsewhere).len(), 1);
+    assert!(polled.cut);
+}
+
+#[test]
+fn a_registry_that_lists_no_dates_in_order_is_never_read_back() {
+    let options = RegistryOptions::default();
+    let page = crate_page("0.3.0", "2026-01-04T00:00:00Z", "a");
+    for registry in [Registry::Npm, Registry::Packagist] {
+        let package = Package::new(registry, "left-pad", &options);
+        assert!(package.stamp().is_none());
+        assert!(matches!(package.next(&page, None), Next::Ended));
+    }
+    let by_name = RegistryOptions {
+        ordering: Some(crate::options::TagOrdering::Name),
+        ..RegistryOptions::default()
+    };
+    assert!(
+        Package::new(Registry::DockerHub, "caddy", &by_name)
+            .stamp()
+            .is_none()
+    );
+}
+
+#[test]
+fn a_crates_io_page_that_names_no_next_page_ends_the_read() {
+    let last = Response {
+        status: 200,
+        headers: Vec::new(),
+        body: serde_json::json!({
+            "versions": [{ "num": "0.1.0", "created_at": SINCE, "yanked": false }],
+            "meta": { "next_page": null },
+        })
+        .to_string()
+        .into_bytes(),
+    };
+    let package = Package::new(Registry::CratesIo, "jiff", &RegistryOptions::default());
+    assert!(matches!(package.next(&last, None), Next::Ended));
+}

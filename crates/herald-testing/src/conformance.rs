@@ -301,6 +301,7 @@ fn cursor_at(seen: &[&str], etag: &str) -> Cursor {
         )]
         .into(),
         polled: [Signal::Release, Signal::Issue].into(),
+        reached: BTreeMap::from([("run".to_owned(), NOON)]),
         projects: identities
             .iter()
             .map(|identity| (identity.clone(), "conformance".to_owned()))

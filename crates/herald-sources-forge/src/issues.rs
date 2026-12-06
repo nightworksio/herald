@@ -328,9 +328,14 @@ impl Asking<'_> {
             Forge::GitLab => gitlab::listing_path(page, self.choice.confidential),
             Forge::Forgejo => github::forgejo_listing_path(page),
         };
-        let listing =
-            crate::listing::Asked::asked(http, (self.origin, self.token), &path, (cursor, KEPT))
-                .await?;
+        let what = LISTED.on(self.origin.forge());
+        let listing = crate::listing::Asked::asked(
+            http,
+            (self.origin, self.token),
+            (&path, what),
+            (cursor, KEPT),
+        )
+        .await?;
         Ok(Asked {
             listing,
             states: States::kept(cursor),
@@ -343,11 +348,18 @@ impl Asking<'_> {
         let forge = self.origin.forge();
         let what = LISTED.on(forge);
         let mut found = Found::default();
-        let (kept, body) = asked.listing.read(what)?;
+        let (kept, bodies) = asked.listing.bodies(what)?;
         let mut states = asked.states.clone();
-        if let Some(body) = body {
+        if !bodies.is_empty() {
             let reading = self.origin.reading();
-            let issues = listed(forge, reading.parse, body).map_err(Unpolled::unreadable)?;
+            let mut issues: Vec<ForgeIssue> = Vec::new();
+            for body in bodies {
+                for issue in listed(forge, reading.parse, body).map_err(Unpolled::unreadable)? {
+                    if !issues.iter().any(|held| held.number == issue.number) {
+                        issues.push(issue);
+                    }
+                }
+            }
             states = asked.states.after(&issues, reading.remembered);
             for issue in issues
                 .into_iter()
@@ -365,7 +377,7 @@ impl Asking<'_> {
         if !states.0.is_empty() {
             found.ids.insert(KEPT.to_owned(), states.written());
         }
-        Ok(found)
+        Ok(asked.listing.reaching(found, KEPT))
     }
 }
 

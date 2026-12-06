@@ -738,3 +738,4 @@ fn a_repository_s_issues_are_polled_under_their_own_validators() {
 }
 
 mod limits;
+mod pages;

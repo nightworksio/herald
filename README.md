@@ -300,10 +300,11 @@ write one record at a time, routes and sources always go one at a time.
 
 Each source sets how a poll reads it: `backfill`, how many of the newest
 releases, versions or entries the first poll announces, and the first poll of a signal a forge source takes later ([ADR-0127](.docs/decisions/0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md)), none where absent;
-`page` (30), how many of the newest releases, versions or entries one poll
-reads; `remembered` (500, at least `page`), how many its cursor remembers;
-and `parse` ("4MiB", "16MiB" on Packagist and "32MiB" on npm, and at most four
-times that), the most of an answer it parses.
+`page` (30), how many of the newest releases, versions or entries one page
+a poll reads asks for; `pages` (4, at most 16), how many pages of a listing a later poll
+reads back until a page holds what the poll before read, a poll stopped there named by
+`herald status` and `herald doctor` ([ADR-0128](.docs/decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)); `remembered` (500, at least `page`), how many its cursor remembers;
+and `parse` ("4MiB", "16MiB" on Packagist and "32MiB" on npm, and at most four times that), the most of an answer it parses.
 
 Housekeeping also forgets what the store keeps past `[store]`'s
 `keep_deliveries` (each webhook delivery's id, "7d", and at least "3d"),
@@ -623,7 +624,7 @@ decide. GitLab lists a project's packages, and its container
 images' tags. A listing reads at most `most_packages` entries (1000, at
 most 100000) before it refuses the round, each package's versions are
 asked with their own `ETag`, and a round keeps the newest `page` versions
-of a repository's packages. A new source announces its newest `backfill`
+of a repository's packages and each published since the newest the poll before read. A new source announces its newest `backfill`
 versions, as it does releases; a source that already polled before it
 took packages remembers the versions it first finds without announcing
 them. GitLab's image tags carry no time in their listing, so a new source

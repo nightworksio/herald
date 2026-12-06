@@ -1,0 +1,315 @@
+use super::*;
+
+const SINCE: &str = "2026-01-02T00:00:00Z";
+
+const NEWEST: &str = "2026-01-04T00:00:00Z";
+
+fn marked() -> Cursor {
+    Cursor {
+        reached: BTreeMap::from([(Signal::Package.name().to_owned(), SINCE.parse().unwrap())]),
+        ..polled_packages()
+    }
+}
+
+fn linked(body: &Value, next: &str) -> Response {
+    let link = format!("<{next}>; rel=\"next\"");
+    answer(body, &[("Link", link.as_str())])
+}
+
+fn paged(pages: Option<usize>, chosen: SourceOptions) -> SourceOptions {
+    SourceOptions {
+        pages: pages.and_then(std::num::NonZeroUsize::new),
+        ..chosen
+    }
+}
+
+fn containers(pages: Option<usize>) -> SourceOptions {
+    paged(
+        pages,
+        SourceOptions {
+            package_types: Some(vec!["container".to_owned()]),
+            ..SourceOptions::default()
+        },
+    )
+}
+
+const VERSIONS: &str =
+    "https://api.github.com/orgs/O/packages/container/herald/versions?per_page=30";
+
+#[test]
+fn a_github_package_s_versions_are_read_back_by_their_link_until_a_page_holds_one_read_before() {
+    let second = format!("{VERSIONS}&page=2");
+    let http = ScriptedHttp::new(vec![
+        github_repository("Organization"),
+        ok(&json!([github_package("herald", Some(7))])),
+        linked(&json!([container_version(&["v3"], NEWEST)]), &second),
+        ok(&json!([container_version(&["v2"], SINCE)])),
+    ]);
+    let found = polled(
+        &releases(Forge::GitHub, containers(None)),
+        &http,
+        Some(&marked()),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(urls(&http)[2..], [VERSIONS.to_owned(), second]);
+    assert_eq!(
+        identities(&found),
+        ["ghcr.io/o/herald/v3", "ghcr.io/o/herald/v2"]
+    );
+    assert_eq!(found.reached[Signal::Package.name()].to_string(), NEWEST);
+    assert!(!found.cut);
+}
+
+#[test]
+fn a_github_package_s_versions_read_back_to_the_most_pages_are_cut() {
+    let http = ScriptedHttp::new(vec![
+        github_repository("Organization"),
+        ok(&json!([github_package("herald", Some(7))])),
+        linked(
+            &json!([container_version(&["v3"], NEWEST)]),
+            &format!("{VERSIONS}&page=2"),
+        ),
+    ]);
+    let found = polled(
+        &releases(Forge::GitHub, containers(Some(1))),
+        &http,
+        Some(&marked()),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(urls(&http).len(), 3);
+    assert_eq!(identities(&found), ["ghcr.io/o/herald/v3"]);
+    assert!(found.cut);
+}
+
+#[test]
+fn a_gitlab_project_s_package_listing_is_read_back_by_its_link() {
+    let first = "https://forge.example/api/projects/o%2Fr/packages?order_by=created_at&sort=desc&per_page=30&package_type=npm";
+    let second = format!("{first}&page=2");
+    let package = |version: &str, created: &str| json!({"name": "cli", "version": version, "package_type": "npm", "created_at": created});
+    let http = ScriptedHttp::new(vec![
+        gitlab_project(),
+        linked(&json!([package("3.0.0", NEWEST)]), &second),
+        ok(&json!([package("2.0.0", SINCE)])),
+    ]);
+    let chosen = SourceOptions {
+        package_types: Some(vec!["npm".to_owned()]),
+        ..SourceOptions::default()
+    };
+    let found = polled(
+        &releases(Forge::GitLab, paged(None, chosen)),
+        &http,
+        Some(&marked()),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        urls(&http),
+        [
+            "https://forge.example/api/projects/o%2Fr".to_owned(),
+            first.to_owned(),
+            second
+        ]
+    );
+    assert_eq!(
+        identities(&found),
+        [
+            "gitlab.example/npm/g/s/cli/3.0.0",
+            "gitlab.example/npm/g/s/cli/2.0.0"
+        ]
+    );
+    assert_eq!(found.reached[Signal::Package.name()].to_string(), NEWEST);
+    assert!(!found.cut);
+}
+
+fn forgejo_repository() -> Response {
+    ok(&json!({
+        "id": 7,
+        "name": "r",
+        "html_url": "https://forge.example/O/r",
+        "owner": {"login": "O"}
+    }))
+}
+
+fn forgejo_version(version: &str, created: &str) -> Value {
+    let mut listed = forgejo_package("npm", ("cli", version), Some(7));
+    listed["created_at"] = json!(created);
+    listed
+}
+
+#[test]
+fn a_forgejo_owner_listing_reads_on_past_a_full_page_until_a_version_read_before_or_its_most_pages()
+{
+    let next = "https://forge.example/next";
+    let one = |pages| {
+        paged(
+            pages,
+            SourceOptions {
+                page: std::num::NonZeroUsize::new(1),
+                ..SourceOptions::default()
+            },
+        )
+    };
+    let http = ScriptedHttp::new(vec![
+        forgejo_repository(),
+        linked(
+            &json!([forgejo_version("2.0.0", "2026-01-03T00:00:00Z")]),
+            next,
+        ),
+        linked(
+            &json!([forgejo_version("1.0.0", "2026-01-01T00:00:00Z")]),
+            next,
+        ),
+    ]);
+    let found = polled(&releases(Forge::Forgejo, one(None)), &http, Some(&marked()))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        urls(&http)[1..],
+        [
+            "https://forge.example/api/packages/O?limit=50&page=1",
+            "https://forge.example/api/packages/O?limit=50&page=2",
+        ]
+    );
+    assert_eq!(identities(&found), ["forge.example/npm/O/cli/2.0.0"]);
+    assert_eq!(
+        found.unread,
+        [Identity::new("forge.example/npm/O/cli/1.0.0")]
+    );
+    assert_eq!(
+        found.reached[Signal::Package.name()].to_string(),
+        "2026-01-03T00:00:00Z"
+    );
+    assert!(!found.cut);
+    let cut = ScriptedHttp::new(vec![
+        forgejo_repository(),
+        linked(
+            &json!([forgejo_version("2.0.0", "2026-01-03T00:00:00Z")]),
+            next,
+        ),
+    ]);
+    let found = polled(
+        &releases(Forge::Forgejo, one(Some(1))),
+        &cut,
+        Some(&marked()),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(urls(&cut).len(), 2);
+    assert!(found.cut);
+    let unmarked = ScriptedHttp::new(vec![
+        forgejo_repository(),
+        linked(
+            &json!([forgejo_version("2.0.0", "2026-01-03T00:00:00Z")]),
+            next,
+        ),
+    ]);
+    polled(
+        &releases(Forge::Forgejo, one(None)),
+        &unmarked,
+        Some(&polled_packages()),
+    )
+    .unwrap();
+    assert_eq!(urls(&unmarked).len(), 2);
+}
+
+fn one_a_page(chosen: SourceOptions) -> SourceOptions {
+    SourceOptions {
+        page: std::num::NonZeroUsize::new(1),
+        ..chosen
+    }
+}
+
+#[test]
+fn a_full_page_of_a_github_package_s_versions_with_no_link_is_read_back_by_its_number() {
+    let first = "https://api.github.com/orgs/O/packages/container/herald/versions?per_page=1";
+    let http = ScriptedHttp::new(vec![
+        github_repository("Organization"),
+        ok(&json!([github_package("herald", Some(7))])),
+        ok(&json!([container_version(&["v3"], NEWEST)])),
+        ok(&json!([container_version(&["v2"], SINCE)])),
+    ]);
+    let found = polled(
+        &releases(Forge::GitHub, one_a_page(containers(None))),
+        &http,
+        Some(&marked()),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        urls(&http)[2..],
+        [first.to_owned(), format!("{first}&page=2")]
+    );
+    assert_eq!(identities(&found), ["ghcr.io/o/herald/v3"]);
+    assert!(!found.cut);
+}
+
+#[test]
+fn a_full_page_of_a_gitlab_project_s_packages_with_no_link_is_read_back_by_its_number() {
+    let first = "https://forge.example/api/projects/o%2Fr/packages?order_by=created_at&sort=desc&per_page=1&package_type=npm";
+    let package = |version: &str, created: &str| json!({"name": "cli", "version": version, "package_type": "npm", "created_at": created});
+    let http = ScriptedHttp::new(vec![
+        gitlab_project(),
+        ok(&json!([package("3.0.0", NEWEST)])),
+        ok(&json!([package("2.0.0", SINCE)])),
+    ]);
+    let chosen = SourceOptions {
+        package_types: Some(vec!["npm".to_owned()]),
+        ..SourceOptions::default()
+    };
+    let found = polled(
+        &releases(Forge::GitLab, one_a_page(chosen)),
+        &http,
+        Some(&marked()),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        urls(&http)[1..],
+        [first.to_owned(), format!("{first}&page=2")]
+    );
+    assert_eq!(identities(&found), ["gitlab.example/npm/g/s/cli/3.0.0"]);
+    assert!(!found.cut);
+}
+
+#[test]
+fn a_gitlab_project_s_package_listing_read_back_to_its_most_pages_is_cut() {
+    let first = "https://forge.example/api/projects/o%2Fr/packages?order_by=created_at&sort=desc&per_page=30&package_type=npm";
+    let package =
+        json!({"name": "cli", "version": "3.0.0", "package_type": "npm", "created_at": NEWEST});
+    let http = ScriptedHttp::new(vec![
+        gitlab_project(),
+        linked(&json!([package]), &format!("{first}&page=2")),
+    ]);
+    let chosen = SourceOptions {
+        package_types: Some(vec!["npm".to_owned()]),
+        ..SourceOptions::default()
+    };
+    let found = polled(
+        &releases(Forge::GitLab, paged(Some(1), chosen)),
+        &http,
+        Some(&marked()),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(urls(&http).len(), 2);
+    assert!(found.cut);
+}
+
+#[test]
+fn a_poll_that_reads_no_packages_keeps_how_far_the_poll_before_reached() {
+    let cursor = marked();
+    let kept = Packaged::kept(Some(&cursor));
+    assert_eq!(kept.reached, Some(SINCE.parse().unwrap()));
+    let releases = Cursor {
+        reached: BTreeMap::from([("release".to_owned(), SINCE.parse().unwrap())]),
+        ..Cursor::default()
+    };
+    let changed = Packaged {
+        changed: true,
+        ..Packaged::default()
+    };
+    let merged = merged(None, changed, Some(&releases)).unwrap();
+    assert_eq!(merged.reached, releases.reached);
+}

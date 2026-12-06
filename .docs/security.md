@@ -518,7 +518,7 @@ Kept for: `store.keep_ledger`, "90d" after a run last claimed it.
 
 ### cursors
 
-- `Cursor`: seen, etag, last_modified, project, signals, tagged, notes, packages, listings, ids, newest, ahead, sequence, log, proved, projects, advised, pending, verdicts, polled
+- `Cursor`: seen, etag, last_modified, project, signals, tagged, notes, packages, listings, ids, newest, ahead, sequence, log, proved, projects, advised, pending, verdicts, polled, reached
 - `Membership`: repository, discovered, left, cursor, collides, hooked
 - `Listing`: owner, pages, first, listed, fingerprint, file, events, stale
 - `Standings`: sources, failed, since, cut

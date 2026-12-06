@@ -188,6 +188,7 @@ fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
         Sweep::Polled {
             first,
             begun,
+            cut,
             found,
             announced,
             cursor,
@@ -216,6 +217,11 @@ fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
                 ),
             };
             let mut lines = vec![Told::at(standing(cursor), format!("{head}{tail}"))];
+            if *cut {
+                lines.push(Told::warn(format!(
+                    "{source}: a listing stopped at the most pages one poll reads before it reached what the poll before had read; raise the source's pages, or poll it more often"
+                )));
+            }
             lines.push(remembering(&source, *remembers));
             lines.extend(freshly((&source, printed), announced));
             lines

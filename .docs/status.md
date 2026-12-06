@@ -104,6 +104,17 @@ an event:
   sources.gate: 2 of its polls in a row failed, the first at 2027-01-15T08:00:00Z; its runs fail once 3 do.
   ```
 
+- Each source whose last poll stopped at the most pages one poll reads
+  before it reached what the poll before had read is printed there too,
+  and `sources` in the JSON holds when, as its `cut`
+  ([ADR-0128](decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)).
+  Such a poll does not fail a run; `herald doctor` names the source as
+  well:
+
+  ```text
+  sources.gate: its last poll, at 2027-01-15T08:00:00Z, stopped at the most pages one poll reads before it reached what the poll before had read; raise sources.gate.pages, or poll it more often.
+  ```
+
 - It exits 1 where a route stopped in what it printed or withheld, or a
   source's polls failed as many times in a row as `failing_polls`.
 - `--link` prints a link to the status page in place of the entries, and

@@ -847,8 +847,7 @@ impl Origin {
         cursor: Option<&Cursor>,
         token: Option<&Token>,
     ) -> Result<Request, Unpolled> {
-        let page = self.forge.api().page;
-        let request = self.get(&format!("/releases?{page}={}", self.reading.page), token)?;
+        let request = self.get(&self.releases_path(), token)?;
         Ok(request.conditional(
             cursor.and_then(|cursor| cursor.etag.as_deref()),
             cursor.and_then(|cursor| cursor.last_modified.as_deref()),
@@ -866,18 +865,27 @@ impl Origin {
         validators: Option<&Validators>,
         token: Option<&Token>,
     ) -> Result<Request, Unpolled> {
+        Ok(self.get(&self.tags_path(), token)?.conditional(
+            validators.and_then(|validators| validators.etag.as_deref()),
+            validators.and_then(|validators| validators.last_modified.as_deref()),
+        ))
+    }
+
+    /// The path, under the repository, of its newest releases.
+    pub(crate) fn releases_path(&self) -> String {
+        format!("/releases?{}={}", self.forge.api().page, self.reading.page)
+    }
+
+    /// The path, under the repository, of its newest tags.
+    pub(crate) fn tags_path(&self) -> String {
         let page = self.forge.api().page;
-        let path = match self.forge {
+        match self.forge {
             Forge::GitLab => format!(
                 "/repository/tags?order_by=updated&sort=desc&{page}={}",
                 self.reading.page
             ),
             Forge::GitHub | Forge::Forgejo => format!("/tags?{page}={}", self.reading.page),
-        };
-        Ok(self.get(&path, token)?.conditional(
-            validators.and_then(|validators| validators.etag.as_deref()),
-            validators.and_then(|validators| validators.last_modified.as_deref()),
-        ))
+        }
     }
 
     /// The request for the tag `tag` on GitLab or Forgejo; GitHub reads a

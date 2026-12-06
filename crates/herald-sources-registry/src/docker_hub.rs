@@ -1,4 +1,5 @@
 use herald_core::{Visibility, unreserved};
+use herald_wire::back::Stamp;
 use herald_wire::{SourceError, read};
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -60,6 +61,22 @@ pub(crate) const OFFICIAL: &str = "library";
 #[derive(Deserialize)]
 struct Tags {
     results: Vec<Tag>,
+}
+
+/// The page after one of a repository's tags, as Docker Hub names it.
+#[derive(Deserialize)]
+struct Paged {
+    next: Option<String>,
+}
+
+/// Where a page of a repository's tags, listed the most recently pushed
+/// first, writes when each was pushed (ADR-0128).
+pub(crate) const STAMP: Stamp = Stamp::under(&["results"], "last_updated");
+
+/// The URL of the page of tags after `body`, a page of them parsed within
+/// `limit` bytes, where it names one.
+pub(crate) fn next(limit: usize, body: &[u8]) -> Option<String> {
+    read::<Paged>(API.versions, limit, body).ok()?.next
 }
 
 #[derive(Deserialize)]

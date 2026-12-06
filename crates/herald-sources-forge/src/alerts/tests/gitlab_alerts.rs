@@ -168,18 +168,23 @@ fn a_listing_without_vulnerabilities_names_the_tier_they_need() {
     let request = listing(
         "https://gitlab.example/api/graphql",
         ("group/web", Some(&token)),
-        (20, 4096),
+        (Some("c2"), 20, 4096),
     );
     let body: Value = serde_json::from_slice(&request.body).unwrap();
     assert_eq!(
         body["variables"],
-        json!({ "path": "group/web", "page": 20 })
+        json!({ "path": "group/web", "page": 20, "after": "c2" })
+    );
+    let query = body["query"].as_str().unwrap();
+    assert!(
+        query.starts_with(
+            "query($path: ID!, $page: Int!, $after: String) { project(fullPath: $path)"
+        ),
+        "{query}"
     );
     assert!(
-        body["query"]
-            .as_str()
-            .unwrap()
-            .starts_with("query($path: ID!, $page: Int!) { project(fullPath: $path)")
+        query.contains("pageInfo { hasNextPage endCursor }"),
+        "{query}"
     );
     assert!(
         request

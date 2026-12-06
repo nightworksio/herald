@@ -695,3 +695,38 @@ fn a_github_bot_account_is_a_bot_whatever_its_login() {
     .unwrap();
     assert_eq!(opened.attributes()["bot"], Attribute::Flag(true));
 }
+
+#[test]
+fn a_poll_reads_gitlab_s_issues_back_by_page_number_until_a_page_holds_one_it_had_read() {
+    let since = "2026-11-18T09:00:00Z";
+    let listed = |iid: u64, updated: &str| {
+        json!({
+            "iid": iid, "title": "t", "web_url": format!("https://gitlab.com/o/r/-/issues/{iid}"), "state": "opened",
+            "author": { "username": "ann" }, "closed_at": null, "created_at": "2026-11-18T08:00:00Z",
+            "updated_at": updated, "labels": ["bug"],
+        })
+    };
+    let full: Vec<Value> = (1..=30)
+        .map(|iid| listed(iid, "2026-11-18T10:00:00Z"))
+        .collect();
+    let http = ScriptedHttp::new(vec![
+        answer(200, &Value::Array(full), None),
+        answer(200, &json!([listed(31, since)]), None),
+    ]);
+    let cursor = Cursor {
+        reached: BTreeMap::from([(KEPT.to_owned(), since.parse().unwrap())]),
+        ..Cursor::default()
+    };
+    let (_, found) = polled(Forge::GitLab, &http, Some(&cursor)).unwrap();
+    let asked: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
+    assert_eq!(asked.len(), 2);
+    assert_eq!(asked[1], format!("{}&page=2", asked[0]));
+    assert_eq!(found.events.len(), 31);
+    assert_eq!(
+        found.events[30].identity().as_str(),
+        "github.com/7/issue/31/opened"
+    );
+    assert_eq!(found.ids[KEPT].len(), 31);
+    assert_eq!(found.reached[KEPT].to_string(), "2026-11-18T10:00:00Z");
+    assert!(!found.cut);
+}

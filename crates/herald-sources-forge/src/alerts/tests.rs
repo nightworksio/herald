@@ -10,6 +10,7 @@ use crate::SourceOptions;
 
 mod github_alerts;
 mod gitlab_alerts;
+mod pages;
 
 const PAGE: &str = "https://github.com/o/r";
 
@@ -395,13 +396,13 @@ fn a_gitlab_poll_asks_graphql_for_the_newest_detected_and_forgejo_is_asked_nothi
     let body: Value = serde_json::from_slice(&request.body).unwrap();
     assert_eq!(
         body["variables"],
-        json!({ "path": "group/web", "page": 30 })
+        json!({ "path": "group/web", "page": 30, "after": null })
     );
     assert!(
         body["query"]
             .as_str()
             .unwrap()
-            .contains("vulnerabilities(first: $page, sort: detected_desc)")
+            .contains("vulnerabilities(first: $page, after: $after, sort: detected_desc)")
     );
     let identities: Vec<&Identity> = found.events.iter().map(Event::identity).collect();
     assert_eq!(

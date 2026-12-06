@@ -150,6 +150,7 @@ fn images(bytes: &[u8]) {
             project: None,
             backfill: 0,
             page: None,
+            pages: None,
             remembered: None,
             parse: None,
         },

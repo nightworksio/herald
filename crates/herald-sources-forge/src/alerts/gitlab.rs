@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use super::{AlertAction, ForgeAlert, Severity, Tool};
 use crate::forge::{Repository, Token, authorized};
+use crate::paging::Stamp;
 use crate::{Forge, wire::read};
 
 /// The name GitLab gives its vulnerability webhook's deliveries.
@@ -20,6 +21,15 @@ pub(crate) const HOOKED: &str = "GitLab's vulnerability event";
 pub(crate) const LISTED: &str = "GitLab's vulnerabilities";
 /// What a vulnerability's page is written under, after its project's.
 const PAGED: &str = "/-/security/vulnerabilities/";
+/// The name a poll keeps how far GitLab's listing reached under, after
+/// the alert listings' own (ADR-0128).
+pub(super) const KEPT: &str = "vulnerabilities";
+/// Where a page of the listing writes when each vulnerability was
+/// detected, by which it is ordered (ADR-0128).
+pub(super) const STAMP: Stamp = Stamp::under(
+    &["data", "project", "vulnerabilities", "nodes"],
+    "detectedAt",
+);
 /// What a vulnerability's GraphQL listing asks of each.
 const FIELDS: &str = "title state severity reportType detectedAt confirmedAt resolvedAt dismissedAt updatedAt webUrl primaryIdentifier { name } location { ... on VulnerabilityLocationSast { file } ... on VulnerabilityLocationSecretDetection { file } ... on VulnerabilityLocationDependencyScanning { file dependency { package { name } } } ... on VulnerabilityLocationContainerScanning { image dependency { package { name } } } }";
 /// What an overview's listing asks of each vulnerability: what it is, never
@@ -223,17 +233,19 @@ fn under(web: &str, page: &str) -> Option<String> {
 }
 
 /// The request asking GitLab's GraphQL API at `endpoint` for the newest
-/// `page` vulnerabilities detected in the project at `path`, carrying
-/// `token`, reading at most `parse` bytes.
+/// `page` vulnerabilities detected in the project at `path`, after `after`
+/// where it names a page's end, carrying `token`, reading at most `parse`
+/// bytes.
 pub(super) fn listing(
     endpoint: &str,
     (path, token): (&str, Option<&Token>),
-    (page, parse): (usize, usize),
+    (after, page, parse): (Option<&str>, usize, usize),
 ) -> Request {
     let query = format!(
-        "query($path: ID!, $page: Int!) {{ project(fullPath: $path) {{ vulnerabilities(first: $page, sort: detected_desc) {{ nodes {{ {FIELDS} }} }} }} }}"
+        "query($path: ID!, $page: Int!, $after: String) {{ project(fullPath: $path) {{ vulnerabilities(first: $page, after: $after, sort: detected_desc) {{ nodes {{ {FIELDS} }} pageInfo {{ hasNextPage endCursor }} }} }} }}"
     );
-    let body = json!({ "query": query, "variables": { "path": path, "page": page } });
+    let body =
+        json!({ "query": query, "variables": { "path": path, "page": page, "after": after } });
     authorized(
         Forge::GitLab,
         crate::graphql::queried(endpoint, &body, parse),
@@ -289,6 +301,22 @@ pub(super) fn listed(limit: usize, body: &[u8]) -> Result<Vec<ForgeAlert>, Sourc
         }
     }
     Ok(alerts)
+}
+
+/// The cursor of the page after the listing's page `body`, parsing no
+/// more than `limit` bytes, where one follows (ADR-0128).
+pub(super) fn after(limit: usize, body: &[u8]) -> Option<String> {
+    if body.len() > limit {
+        return None;
+    }
+    let page: Value = serde_json::from_slice(body).ok()?;
+    let info = page.pointer("/data/project/vulnerabilities/pageInfo")?;
+    info.get("hasNextPage")
+        .and_then(Value::as_bool)
+        .filter(|more| *more)?;
+    info.get("endCursor")
+        .and_then(Value::as_str)
+        .map(ToOwned::to_owned)
 }
 
 /// A page of open vulnerabilities, and the cursor of the next where one

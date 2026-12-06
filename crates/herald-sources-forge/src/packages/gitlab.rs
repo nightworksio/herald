@@ -3,16 +3,17 @@
 
 use herald_core::{Address, Cursor, Identity, Visibility};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased};
+use herald_ports::{DynHttp, Erased, Response};
 use jiff::Timestamp;
 use serde::Deserialize;
 
 use super::{
-    Asking, CONTAINER, Found, Packaged, container, host_of, packaged, read, seen_packages,
+    Asking, CONTAINER, Found, Packaged, container, host_of, packaged, reached, read, seen_packages,
 };
 use crate::Forge;
 use crate::forge::{Checked, Repository, validators, whole};
 use crate::owner::next;
+use crate::paging::{Further, Held, Stamp, back};
 
 /// The key of a project's listing of packages among the validators a
 /// cursor keeps by package.
@@ -23,6 +24,8 @@ const IMAGES: &str = "GitLab's container images";
 const TAGS: &str = "GitLab's image tags";
 /// What GitLab's answer of one image tag is called.
 const TAG: &str = "GitLab's image tag";
+/// When GitLab lists a package version as made.
+const CREATED_AT: &str = "created_at";
 
 /// A package version, as GitLab lists a project's.
 #[derive(Deserialize)]
@@ -78,26 +81,43 @@ impl Asking<'_> {
                 .only_type()
                 .map_or_else(String::new, |kind| format!("&package_type={kind}"));
             let held = cursor.and_then(|cursor| cursor.packages.get(LISTING));
-            let request = checked
-                .get(
-                    &format!(
-                        "/packages?order_by=created_at&sort=desc&per_page={}{only}",
-                        self.origin.reading().page
-                    ),
-                    self.token,
-                )
-                .conditional(
-                    held.and_then(|held| held.etag.as_deref()),
-                    held.and_then(|held| held.last_modified.as_deref()),
-                );
+            let listing = format!(
+                "/packages?order_by={CREATED_AT}&sort=desc&per_page={}{only}",
+                self.origin.reading().page
+            );
+            let request = checked.get(&listing, self.token).conditional(
+                held.and_then(|held| held.etag.as_deref()),
+                held.and_then(|held| held.last_modified.as_deref()),
+            );
             let answer = self.ask(http, request).await?;
             if let Some(held) = held.filter(|_| Forge::unchanged(&answer)) {
                 found.validators.insert(LISTING.to_owned(), held.clone());
             } else {
-                let listed: Vec<GitLabPackage> = read(self.origin, api.packages, &answer)?;
                 found
                     .validators
                     .insert(LISTING.to_owned(), validators(&answer));
+                let since = reached(cursor);
+                let parse = self.origin.reading().parse;
+                let numbered = |number: usize| {
+                    Ok::<_, Unpolled>(checked.get(&format!("{listing}&page={number}"), self.token))
+                };
+                let weighed = |page: &Response| {
+                    Held::dated((Stamp::listed(CREATED_AT), parse), &page.body, since)
+                };
+                let further = Further::of(self.origin, self.token, api.packages);
+                let pages = back(
+                    http,
+                    further,
+                    (answer, since.is_some()),
+                    &numbered,
+                    &weighed,
+                )
+                .await?;
+                found.cut |= pages.cut;
+                let mut listed: Vec<GitLabPackage> = Vec::new();
+                for page in pages.pages() {
+                    listed.extend(read::<Vec<GitLabPackage>>(self.origin, api.packages, page)?);
+                }
                 let origin = page
                     .and_then(Address::parse)
                     .map(|address| address.origin())

@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
-use herald_core::{Cursor, Kind, Polled, SecretRef, Visibility};
+use herald_core::{Cursor, Kind, Polled, SecretRef, Signal, Visibility};
 use herald_kinds::{
     Credential, Fault, Host, Permit, Poll, Polling, SourceConfig, SourceKind, Unpolled,
 };
-use herald_ports::{Boxed, DynHttp, Erased, Http as _, Secret};
+use herald_ports::{Boxed, DynHttp, Erased, Http as _, HttpError, Response, Secret};
+use herald_wire::back::{Held, Next, Reach, read};
 
 use crate::namespace::Namespaced;
 use crate::{Package, Registry, RegistryOptions};
@@ -189,8 +190,24 @@ impl Poll for Versions {
             if Registry::unchanged(&answer) {
                 return Ok(None);
             }
+            let since =
+                cursor.and_then(|cursor| cursor.reached.get(Signal::Package.name()).copied());
+            let reading = package.reading();
+            let stamp = package.stamp();
+            let reach = Reach {
+                back: since.is_some() && stamp.is_some(),
+                pages: reading.pages,
+            };
+            let next = |page: &Response, _: &Held, _: usize| -> Result<Next, Unpolled> {
+                Ok(package.next(page, bearer.as_ref()))
+            };
+            let held = |page: &Response| {
+                stamp.and_then(|stamp| Held::dated((stamp, reading.parse), &page.body, since))
+            };
+            let answered = |sent: Result<Response, HttpError>| sent.map_err(Unpolled::unreachable);
+            let pages = read(&http, (answer, reach), &next, &held, &answered).await?;
             package
-                .versions(&answer)
+                .versions(&pages, since)
                 .map(Some)
                 .map_err(Unpolled::unreadable)
         })

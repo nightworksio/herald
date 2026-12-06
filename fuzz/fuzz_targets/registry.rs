@@ -14,6 +14,7 @@ use herald_ports::{Http, HttpError, Request, Response};
 use herald_sources_registry::{
     OciOptions, OciSource, Package, Registry, RegistryOptions, RegistrySource,
 };
+use herald_wire::back::Back;
 use libfuzzer_sys::fuzz_target;
 
 const REGISTRIES: [Registry; 4] = [
@@ -138,7 +139,7 @@ fuzz_target!(|bytes: &[u8]| {
     let options = RegistryOptions::default();
     for registry in REGISTRIES {
         let package = Package::new(registry, "fuzzed/package", &options);
-        if let Ok(polled) = package.versions(&response) {
+        if let Ok(polled) = package.versions(&Back::alone(response.clone()), None) {
             assert!(polled.events.len() <= 30);
             for event in &polled.events {
                 let identity = event.identity().as_str();
