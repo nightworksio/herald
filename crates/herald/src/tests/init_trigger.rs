@@ -271,6 +271,27 @@ fn the_actions_cache_store_refuses_release_and_job_and_polls_or_is_dispatched() 
 }
 
 #[test]
+fn the_actions_cache_store_polls_where_a_workflow_it_cannot_read_leaves_the_release_unknown() {
+    let directory = tempfile::tempdir().unwrap();
+    git(directory.path(), "git@github.com:owner/app.git");
+    releasing(directory.path(), "jobs: [\n");
+    let commit = commit();
+    let (done, out) = init(
+        directory.path(),
+        &slack(&commit, &["--print", "--yes"]),
+        "",
+        None,
+    );
+    assert_eq!(done, Ok(crate::DONE));
+    assert!(
+        out.contains(".github/workflows/release.yml is not read, which is not YAML ("),
+        "{out}"
+    );
+    assert!(out.contains(", so it is not known whether it makes a release; the actions-cache store saves records only from a run on the default branch, so herald.yml polls there hourly: schedule.\n"), "{out}");
+    assert!(out.contains("\non:\n  schedule:\n"), "{out}");
+}
+
+#[test]
 fn schedule_polls_alone_and_is_refused_on_the_markers_store() {
     let directory = tempfile::tempdir().unwrap();
     git(directory.path(), "git@github.com:owner/app.git");

@@ -237,6 +237,30 @@ fn a_poll_at_the_error_level_writes_nothing_where_nothing_failed() {
     assert_eq!((quiet.code, quiet.out.as_str()), (DONE, ""));
 }
 
+#[test]
+fn a_poll_whose_deadline_passes_while_it_waits_says_the_next_poll_takes_the_rest() {
+    let setup = setup(&format!(
+        "{CONFIG}[run]\ndeadline = \"11s\"\n[http]\nretries = 1\nretry_wait = \"2s\"\n"
+    ));
+    let world = World::default();
+    forge(&world, (200, &["v1"]));
+    world
+        .state
+        .lock()
+        .unwrap()
+        .unanswered
+        .push("/contents/cursors/cli.json?ref=herald-state".to_owned());
+    let late = herald_paced(&setup, &world, &POLL);
+    assert_eq!(late.code, DONE, "{}", late.out);
+    assert!(
+        late.out.contains(
+            "The poll stopped at its deadline, 11s after it began; the rest waits for the next poll.\n"
+        ),
+        "{}",
+        late.out
+    );
+}
+
 /// The release a round in these tests announced.
 fn release() -> herald_core::Event {
     herald_core::Event::normalise(herald_core::Draft {

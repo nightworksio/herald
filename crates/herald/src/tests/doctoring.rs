@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 
 use herald_compose::Hosting;
 
+use super::setup_queue::DEFAULTS;
 use super::world::*;
 use crate::*;
 
@@ -334,6 +335,69 @@ fn online_doctor_names_a_repository_its_source_waits_for_as_not_found() {
             "The source cli: GitHub's repository was not found; each poll reads it again until it is found, as missing = \"wait\" says."
         ))),
         "{report}"
+    );
+}
+
+#[test]
+fn online_doctor_counts_the_workflow_it_runs_from_as_herald_s_own_writer() {
+    let mut signed = setup(&format!("{CONFIG}\n{DEFAULTS}"));
+    signed.vars.insert(
+        "HERALD_GITHUB_MERGE_TOKEN".to_owned(),
+        "merge-token".to_owned(),
+    );
+    let world = World::default();
+    {
+        let mut state = world.state.lock().unwrap();
+        for (path, body) in [
+            (
+                "/repos/cli/cli/actions/permissions/workflow",
+                r#"{"default_workflow_permissions":"read"}"#,
+            ),
+            (
+                "/repos/cli/cli/contents/.github/workflows?ref=main",
+                r#"[{"path":".github/workflows/herald.yml","type":"file","size":80}]"#,
+            ),
+            (
+                "/orgs/cli/installations?per_page=100",
+                r#"{"installations":[]}"#,
+            ),
+        ] {
+            state.forge.insert(path.to_owned(), (200, body.to_owned()));
+        }
+        state.raw.insert(
+            "/repos/cli/cli/contents/.github/workflows/herald.yml?ref=main".to_owned(),
+            "on: push\njobs:\n  merge:\n    permissions:\n      contents: write\n    runs-on: x\n"
+                .to_owned(),
+        );
+    }
+    let noted = |run: &Run, said: &str| {
+        reported(run)["notes"].as_array().is_some_and(|notes| {
+            notes
+                .iter()
+                .any(|note| note.as_str().is_some_and(|note| note.contains(said)))
+        })
+    };
+    let written = "the workflow .github/workflows/herald.yml may write the repository's contents";
+    let online = ["doctor", "--online", "--format", "json"];
+    let elsewhere = herald(&signed, &world, &online);
+    assert!(noted(&elsewhere, written), "{}", elsewhere.out);
+    signed.vars.insert(
+        "GITHUB_API_URL".to_owned(),
+        "https://api.github.com".to_owned(),
+    );
+    signed.vars.insert(
+        "GITHUB_WORKFLOW_REF".to_owned(),
+        "cli/cli/.github/workflows/herald.yml@refs/heads/main".to_owned(),
+    );
+    let running = herald(&signed, &world, &online);
+    assert!(!noted(&running, written), "{}", running.out);
+    assert!(
+        noted(
+            &running,
+            "no workflow's token and no App but herald's own may write the repository's contents"
+        ),
+        "{}",
+        running.out
     );
 }
 

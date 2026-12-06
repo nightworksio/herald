@@ -415,6 +415,18 @@ pub(super) fn setup(config: &str) -> Setup {
 }
 
 pub(super) fn herald(setup: &Setup, world: &World, args: &[&str]) -> Run {
+    ran(setup, world, args, false)
+}
+
+/// What `herald` with `args` does in `world`, a request it sends again
+/// waiting on Tokio's clock as the binary's does.
+pub(super) fn herald_paced(setup: &Setup, world: &World, args: &[&str]) -> Run {
+    ran(setup, world, args, true)
+}
+
+/// What `herald` with `args` does in `world`, waiting between two sendings
+/// of a request where `paced` holds.
+fn ran(setup: &Setup, world: &World, args: &[&str], paced: bool) -> Run {
     let config = setup
         .directory
         .path()
@@ -432,10 +444,15 @@ pub(super) fn herald(setup: &Setup, world: &World, args: &[&str]) -> Run {
             Ok(Connection::new(world.clone()))
         }
     };
+    let waiting = |_: &str, _: &herald_ports::Outbound| -> Result<Connection, String> {
+        Ok(Connection::new(world.clone()))
+    };
+    let connector = Connector::new(&connect, &waiting);
+    let connector = if paced { connector.paced() } else { connector };
     let code = on_tokio(crate::run(
         &all,
         &setup.vars,
-        &Connector::new(&connect, &|_, _| Ok(Connection::new(world.clone()))),
+        &connector,
         &mut out,
         &mut err,
     ));
