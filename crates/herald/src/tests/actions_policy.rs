@@ -386,3 +386,29 @@ fn a_first_run_sends_github_token_to_an_enterprise_server_only_where_api_names_i
         "{seen:?}"
     );
 }
+
+#[test]
+fn doctor_reads_herald_s_own_actions_as_allowed_where_only_its_owner_s_are_and_no_source_api_on_another_host()
+ {
+    let own = doctored(
+        (CONFIG, "git@github.com:nightworksio/herald.git"),
+        &[(
+            "/repos/nightworksio/herald/actions/permissions",
+            200,
+            r#"{"enabled":true,"allowed_actions":"local_only"}"#,
+        )],
+        |_| {},
+    );
+    assert!(
+        own.out
+            .contains("nightworksio/herald's Actions settings allow nightworksio/herald.\n"),
+        "{}",
+        own.out
+    );
+    let config = CONFIG.replace(
+        "repository = \"cli/cli\"\n",
+        "repository = \"cli/cli\"\napi = \"https://ghe.example/api/v3\"\n",
+    );
+    let other = doctored((&config, "git@other.example:cli/cli.git"), &[], |_| {});
+    assert!(!other.out.contains("Actions settings"), "{}", other.out);
+}

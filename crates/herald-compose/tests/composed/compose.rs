@@ -7,6 +7,7 @@ mod forgejo;
 mod gitlab;
 mod logged;
 mod merging;
+mod minted;
 mod pages;
 mod reports;
 mod reran;
