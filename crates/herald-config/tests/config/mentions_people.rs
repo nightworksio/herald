@@ -142,7 +142,7 @@ fn a_route_mentioning_a_person_it_cannot_is_refused_by_key() {
         (
             "destination = \"discord\"\nkinds = [\"incident\", \"deploy\"]\nmentions = { people = \"recipient\" }\n",
             "routes[0].mentions.people",
-            "the route takes deploy events, which carry no text attribute \"recipient\"",
+            "the route takes \"deploy\" events, which carry no text attribute \"recipient\"",
         ),
         (
             "destination = \"discord\"\nkinds = [\"incident\"]\nmentions = { people = \"minutes\" }\n",
