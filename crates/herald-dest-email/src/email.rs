@@ -1,10 +1,11 @@
 use herald_core::{
-    Announcement, Bullet, Declined, Emphases, Escape, Facts, Features, Fences, Heading, Limits,
-    Links, Markup, Measure, MentionStyle, Pins, Profile, Sent, Step, Symbols, Threads, Waits,
-    safe_url, web_url,
+    Announcement, Bullet, Candidate, Declined, Emphases, Escape, Facts, Features, Fences, Heading,
+    Limits, Links, Marker, Markup, Measure, MentionStyle, Pins, Profile, Sent, Step, Symbols, Text,
+    Threads, Waits, safe_url, web_url,
 };
 use herald_kinds::{Probe, Probing, Signing};
 use herald_ports::{Base, Dial, DynHttp, HttpError, Response};
+use jiff::Timestamp;
 
 use crate::address::Mailbox;
 use crate::copies::{Copying, Mailing};
@@ -49,28 +50,23 @@ const ID: usize = 256;
 /// The longest error name herald repeats.
 const NAMED: usize = 64;
 
-/// How many times a part's text fits in its message: each byte of its
-/// plain text written as up to three in quoted-printable, its HTML as up to
-/// twice the bytes of its text again and those as up to three each, beside
-/// its header.
-const FILLS: usize = 12;
-
 /// Why herald cannot check who may read what a route mails.
 pub const UNCHECKED: &str = "herald cannot ask who reads the addresses a route mails; say vouch_unchecked = true on the route where only those meant to may read them";
 
 /// What an email destination can do with messages of at most `most`
 /// bytes: send each part as a message, every later part a reply to the
-/// first; nothing it sent is edited, pinned or read back.
+/// first; nothing it sent is edited, pinned or read back. No part's text is
+/// longer than its message; whether a part fits is told by writing its
+/// message ([`Email::fits`]).
 #[must_use]
 pub const fn profile(most: usize) -> Profile {
-    let text = most / FILLS;
     Profile {
         markup: MARKUP,
         measure: Measure::Bytes,
         limits: Limits {
             title: TITLE,
-            text,
-            followup: text,
+            text: most,
+            followup: most,
             thread_name: TITLE,
         },
         features: Features {
@@ -332,6 +328,55 @@ impl Email {
         profile(self.addressing.most)
     }
 
+    /// Whether `candidate` fits each message a step of it sends: each
+    /// written whole, a later part's id as long as any later part's can be,
+    /// within the route's most bytes (ADR-0137).
+    #[must_use]
+    pub fn fits(&self, candidate: Candidate<'_>) -> bool {
+        let part = if candidate.first { 0 } else { u32::MAX };
+        let (text, html) = bodies(Some(candidate.text), part, candidate.link);
+        let ids = self.ids(&candidate.marks.announcement, part);
+        let writing = Writing {
+            subject: candidate.title,
+            text: &text,
+            html: html.as_deref(),
+            ids: (&ids.0, &ids.1),
+            part,
+            date: Timestamp::UNIX_EPOCH,
+        };
+        self.mailings.iter().all(|mailing| {
+            self.letter(mailing, &writing)
+                .written(self.addressing.most)
+                .is_ok()
+        })
+    }
+
+    /// The id of the first part of the announcement `marker` marks, and
+    /// of its part `part`.
+    fn ids(&self, marker: &Marker, part: u32) -> (MessageId, MessageId) {
+        let from = self.addressing.from.address();
+        (
+            MessageId::of(marker, 0, from),
+            MessageId::of(marker, usize::try_from(part).unwrap_or(usize::MAX), from),
+        )
+    }
+
+    /// The message `writing` says, to the recipients of `mailing`.
+    fn letter<'a>(&'a self, mailing: &'a Mailing, writing: &Writing<'a>) -> Letter<'a> {
+        Letter {
+            from: &self.addressing.from,
+            reply_to: self.addressing.reply_to.as_ref(),
+            recipients: &mailing.recipients,
+            subject: writing.subject,
+            text: writing.text,
+            html: writing.html,
+            id: writing.ids.1,
+            replying: (writing.part > 0).then_some(writing.ids.0),
+            date: writing.date,
+            blind: mailing.blind,
+        }
+    }
+
     /// Its transport.
     #[must_use]
     pub const fn carrier(&self) -> &Carrier {
@@ -370,11 +415,17 @@ impl Email {
             Step::Chunk(index) => *index,
             other => return Ok(Sent::Refused(cannot(other).to_string())),
         };
-        let (text, html) = bodies(announcement, part);
+        let (text, html) = bodies(announcement.part(part), part, announcement.link.as_deref());
         let marker = &announcement.marks.announcement;
-        let from = self.addressing.from.address();
-        let first = MessageId::of(marker, 0, from);
-        let id = MessageId::of(marker, usize::try_from(part).unwrap_or(usize::MAX), from);
+        let ids = self.ids(marker, part);
+        let writing = Writing {
+            subject: announcement.title.plain(),
+            text: &text,
+            html: html.as_deref(),
+            ids: (&ids.0, &ids.1),
+            part,
+            date: signing.now,
+        };
         let mut written = Vec::with_capacity(self.mailings.len());
         for mailing in &self.mailings {
             if self.carrier.transport().fields_alone()
@@ -383,18 +434,7 @@ impl Email {
             {
                 return Ok(Sent::Refused(UNNAMED_BLIND.to_owned()));
             }
-            let letter = Letter {
-                from: &self.addressing.from,
-                reply_to: self.addressing.reply_to.as_ref(),
-                recipients: &mailing.recipients,
-                subject: announcement.title.plain(),
-                text: &text,
-                html: html.as_deref(),
-                id: &id,
-                replying: (part > 0).then_some(&first),
-                date: signing.now,
-                blind: mailing.blind,
-            };
+            let letter = self.letter(mailing, &writing);
             let parent = thread.filter(|_| part > 0);
             match letter.written(self.addressing.most) {
                 Ok(message) => written.push((message, letter.parts(parent), mailing)),
@@ -424,6 +464,22 @@ impl Email {
         }
         Ok(Sent::Landed(landed.unwrap_or_default()))
     }
+}
+
+/// What each message of a part says beside whom it goes to.
+struct Writing<'a> {
+    /// Its subject.
+    subject: &'a str,
+    /// Its plain-text body.
+    text: &'a str,
+    /// Its HTML body, where it has one.
+    html: Option<&'a str>,
+    /// The id of the announcement's first message, and its own.
+    ids: (&'a MessageId, &'a MessageId),
+    /// Which part it is.
+    part: u32,
+    /// When it is written.
+    date: Timestamp,
 }
 
 /// Why a message naming a blind copy in no field is not sent through a
@@ -471,14 +527,12 @@ const fn cannot(step: &Step) -> Declined {
     }
 }
 
-/// Part `part` of `announcement` as its message's plain text and HTML: the
-/// first part followed by the web link the announcement leads to, which the
-/// HTML links and shows.
-fn bodies(announcement: &Announcement, part: u32) -> (String, Option<String>) {
-    let text = announcement.part(part);
+/// `text`, part `part` of an announcement leading to `link`, as its
+/// message's plain text and HTML: the first part followed by the web link,
+/// which the HTML links and shows.
+fn bodies(text: Option<&Text>, part: u32, link: Option<&str>) -> (String, Option<String>) {
     let mut plain = text.map(|text| text.body.clone()).unwrap_or_default();
     let mut html = text.and_then(|text| text.html.clone());
-    let link = announcement.link.as_deref();
     if let Some(link) = link.filter(|link| part == 0 && web_url(link)) {
         let shown = safe_url(link).replace('&', "&amp;");
         appended(&mut plain, link);

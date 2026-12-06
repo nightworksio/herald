@@ -1,6 +1,6 @@
 # ADR-0094: An email destination writes one MIME message and sends it by SMTP or a provider's API
 
-**Status:** Accepted; Vercel and Netlify dropped from the hosts of decision 6 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md)
+**Status:** Accepted; Vercel and Netlify dropped from the hosts of decision 6 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); how a part is cut to `max_bytes` extended by [ADR-0137](0137-a-part-fits-where-the-message-its-destination-writes-of-it-is-within-the-destination-s-bound.md)
 **Date:** 2026-11-27
 
 ## Context

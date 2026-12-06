@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use herald_core::status;
 use herald_core::{
-    ActLine, Announcement, Chore, Delivery, Entry, Key, Marker, Profile, Sent, Step, Text,
+    ActLine, Announcement, Candidate, Chore, Delivery, Entry, Key, Marker, Profile, Sent, Step,
+    Text,
 };
 use herald_ports::{
     Base, Boxed, Dial, DynHttp, DynMarkers, DynSigner, HttpError, MarkedThread, Markers,
@@ -47,6 +48,12 @@ pub struct Telling<'a> {
 pub trait Reach: fmt::Debug + Send + Sync + Itself {
     /// What it can do.
     fn profile(&self) -> Profile;
+
+    /// Whether `candidate` fits what it sends: by its profile's limits,
+    /// where it measures what it sends no closer (ADR-0137).
+    fn fits(&self, candidate: Candidate<'_>) -> bool {
+        self.profile().fits(candidate)
+    }
 
     /// What its `Http` may reach: the base URL of everything it sends, or
     /// any public address (ADR-0007).

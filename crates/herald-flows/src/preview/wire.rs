@@ -236,7 +236,7 @@ pub fn enveloped(config: &Config, id: &RouteId, event: &Event) -> Wire {
 
 /// The route `id` of `config`, reached with placeholder secrets, and the
 /// secret its destination's credential names.
-fn reach<'a>(
+pub(super) fn reach<'a>(
     config: &'a Config,
     id: &RouteId,
 ) -> Option<(&'a RouteConfig, Reached, &'a SecretRef)> {
