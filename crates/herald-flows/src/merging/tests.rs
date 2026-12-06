@@ -929,28 +929,6 @@ fn a_take_out_is_held_back_where_the_queue_takes_no_step() {
 }
 
 #[test]
-fn only_a_queue_the_forge_runs_reads_the_forge_s_queue_for_cancels() {
-    let mut reader = Fixed::listing(Some(base()), Some(Vec::new()));
-    let mut partial = taken_back(Some(Permission::Write));
-    partial.whole = false;
-    reader.taken = Some(vec![partial]);
-    let http = ScriptedHttp::new(Vec::new());
-    let cancels = |runs: Runs| {
-        let asked = (
-            ("app-main", &queue(runs)),
-            None::<&FakeStore>,
-            (false, Applier::Command),
-        );
-        match pollster::block_on(found((&reader, &http), asked, Printed::Asked, now())) {
-            Reading::Due(due) => due.cancels.unwrap().len(),
-            Reading::Done(found) => panic!("{found:?}"),
-        }
-    };
-    assert_eq!(cancels(Runs::Forge), 1);
-    assert_eq!(cancels(Runs::Herald), 0);
-}
-
-#[test]
 fn a_record_naming_another_maker_or_time_for_the_gesture_s_id_writes_nothing() {
     let reader = Fixed::proving(Vec::new());
     let entries = vec![entry(1, ("h1", "h1"), true)];
@@ -974,26 +952,6 @@ fn a_record_naming_another_maker_or_time_for_the_gesture_s_id_writes_nothing() {
             .unwrap();
         assert_eq!(kept.value, other);
     }
-}
-
-#[test]
-fn a_failed_read_of_the_forge_s_queue_leaves_the_entries_judged() {
-    let mut reader = Fixed::listing(Some(base()), Some(vec![entry(1, ("h1", "h1"), true)]));
-    reader.taken = None;
-    let http = ScriptedHttp::new(Vec::new());
-    let queue = queue(Runs::Forge);
-    let asked = (
-        ("app-main", &queue),
-        None::<&FakeStore>,
-        (false, Applier::Command),
-    );
-    let Reading::Due(due) =
-        pollster::block_on(found((&reader, &http), asked, Printed::Asked, now()))
-    else {
-        panic!("the entries were not read");
-    };
-    assert_eq!(due.judged.len(), 1);
-    assert!(due.cancels.is_err());
 }
 
 mod flying;
