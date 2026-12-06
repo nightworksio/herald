@@ -36,6 +36,22 @@ const LISTED_PACKAGES: When = When::All(&[
 ]);
 /// Where it reads the images it names through the container registry.
 const PULLED_PACKAGES: When = When::All(&[PACKAGES, When::Is("packages_through", "registry")]);
+/// Where it reads them on ghcr.io with its token: `registry` naming it, or
+/// absent beside GitHub's own API.
+const GHCR_PULLED_PACKAGES: When = When::All(&[
+    PULLED_PACKAGES,
+    When::Any(&[When::Set("token"), When::Set("app")]),
+    When::Any(&[
+        When::Is("registry", "ghcr.io"),
+        When::All(&[
+            When::Unset("registry"),
+            When::Any(&[
+                When::Unset("api"),
+                When::Is("api", "https://api.github.com"),
+            ]),
+        ]),
+    ]),
+]);
 /// Where it takes the `alert` signal.
 const ALERTS: When = When::Any(&[
     When::Has("signals", "alert"),

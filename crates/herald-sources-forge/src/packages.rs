@@ -62,7 +62,7 @@ impl Packaging {
         };
         let bases = match registry.as_deref() {
             Some(registry) if !pulled.is_empty() => std::iter::once(api_of(forge, options))
-                .chain(pulls::reached(registry).asked())
+                .chain(pulls::reached(registry, None).asked())
                 .collect(),
             _ => Vec::new(),
         };

@@ -6,9 +6,9 @@ use herald_wire::github_app::{MERGE_PERMISSIONS, RERUN_PERMISSIONS, UPDATE_PERMI
 
 use super::{
     ADVISORIES, ALERTS, APP, APPROVE_SIGN_IN, BASE, CAPACITY, CODEOWNERS, FILES, FLAKY, FORGE_RUNS,
-    HEADER, HERALD_RUNS, ISSUE_ROWS, ISSUES, LISTED_PACKAGES, MERGE_QUEUE, MILESTONES, OWNER,
-    OWNER_VIEW, PULLED_PACKAGES, PULLS, RELEASES, RETRIES, RUN, RUNS, SIGN_IN, TAGS, TEAMS, VIEW,
-    WRITE_APP, call,
+    GHCR_PULLED_PACKAGES, HEADER, HERALD_RUNS, ISSUE_ROWS, ISSUES, LISTED_PACKAGES, MERGE_QUEUE,
+    MILESTONES, OWNER, OWNER_VIEW, PULLED_PACKAGES, PULLS, RELEASES, RETRIES, RUN, RUNS, SIGN_IN,
+    TAGS, TEAMS, VIEW, WRITE_APP, call,
 };
 
 const RELEASE_DOCS: &str =
@@ -125,7 +125,7 @@ pub(crate) const PERMITS: &[Permit] = &[
     Permit {
         feature: "read the tags of each image `packages` names, their manifests and config blobs, through the container registry",
         platform_permission: &[],
-        why: "GitHub's container registry serves a public image to an anonymous pull, and herald asks it with no credential, for a token of the scope `repository:<owner>/<image>:pull`",
+        why: "GitHub's container registry serves a public image to an anonymous pull, and herald asks a registry with no credential, for a token of the scope `repository:<owner>/<image>:pull`, where the source has no token or the registry is not ghcr.io",
         documented: &[
             "https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry",
             "https://distribution.github.io/distribution/spec/auth/scope/#resource-actions",
@@ -137,6 +137,21 @@ pub(crate) const PERMITS: &[Permit] = &[
             call(Method::Get, "/v2/*/manifests/{}"),
             call(Method::Get, "/v2/*/blobs/{}"),
         ],
+    },
+    Permit {
+        feature: "pull each image `packages` names on ghcr.io with the source's token",
+        platform_permission: &[
+            "a job's `GITHUB_TOKEN` with `packages: read`, run in a repository the package grants read access",
+            "a classic token's `read:packages`",
+        ],
+        why: "GitHub's container registry lets a job's `GITHUB_TOKEN` pull a private package whose settings grant the job's repository read access, and a personal access token (classic) with `read:packages` otherwise. herald sends the source's token as HTTP Basic, with the username `herald`, to ghcr.io's token service at `https://ghcr.io/token` alone, and the bearer token it answers to ghcr.io alone; it sends no token to any other registry's host, nor on a blob's redirect",
+        documented: &[
+            "https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry",
+            "https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions",
+            "https://docs.github.com/en/actions/concepts/security/github_token",
+        ],
+        when: GHCR_PULLED_PACKAGES,
+        calls: &[call(Method::Get, "/token")],
     },
     Permit {
         feature: "read its workflow runs",
@@ -666,7 +681,7 @@ pub(crate) const HOSTS: &[Host] = &[
 /// What a GitHub source's requests carry.
 pub(crate) const CARRIES: &[&str] = &[
     "the token as `Authorization: Bearer`, GitHub's `Accept` and API version headers, and herald's `User-Agent`",
-    "nothing of the token to the container registry, which it asks with no credential, and nothing of herald's on a blob's redirect",
+    "the token as HTTP Basic, with the username `herald`, to ghcr.io's token service alone, and the bearer token it answers to ghcr.io alone, where the source reads its images through the registry; nothing of it to any other registry, which it asks with no credential, and nothing of herald's on a blob's redirect",
     "the repository's or owner's name, and a pull request's, tag's, run's or job's number or name, in the path",
     "a GraphQL query and its variables, naming the repository, a pull request's node id and its head",
     "the validators GitHub last answered, so an unchanged answer costs nothing",
