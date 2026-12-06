@@ -142,8 +142,9 @@ runs:
         kind=$("$HERALD" --config "$CONFIG" store | tail -n 1)
         echo "kind=$kind" >> "$GITHUB_OUTPUT"
 
-    # The cache service's address and the run's token reach only JavaScript
-    # actions, so this step hands them on, masked, to the actions-cache store
+    # The cache service's address, the run's token and the cache access
+    # GitHub gives the job reach only JavaScript and container actions, so
+    # this step hands them on, the token masked, to the actions-cache store
     # alone, with the repository's default branch, the one ref whose saves
     # every run restores: the event's repository names it, and a scheduled
     # run's event names none, so the API is asked there.
@@ -160,6 +161,7 @@ runs:
           }
           core.setOutput("token", token);
           core.setOutput("results", process.env.ACTIONS_RESULTS_URL ?? "");
+          core.setOutput("mode", process.env.ACTIONS_CACHE_MODE ?? "");
           const branch = context.payload.repository?.default_branch
             ?? (await github.rest.repos.get(context.repo)).data.default_branch;
           core.setOutput("default-branch", branch);
@@ -169,6 +171,7 @@ runs:
       env:
         ACTIONS_RESULTS_URL: ${{ steps.runtime.outputs.results }}
         ACTIONS_RUNTIME_TOKEN: ${{ steps.runtime.outputs.token }}
+        ACTIONS_CACHE_MODE: ${{ steps.runtime.outputs.mode }}
         HERALD_DEFAULT_BRANCH: ${{ steps.runtime.outputs.default-branch }}
         HERALD: ${{ steps.download.outputs.binary || steps.build.outputs.binary }}
         GITHUB_TOKEN: ${{ inputs.token }}

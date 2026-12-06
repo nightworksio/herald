@@ -136,7 +136,17 @@ all still has the destination, and the destination holds the posts.
    <default branch>`), a `workflow_dispatch` run GitHub starts even where
    the run's own token dispatches it. `saves = "each-ref"` lets a run on
    any ref save, for a job that reads back only what runs on its own ref
-   saved, as CI's dogfood job does.
+   saved, as CI's dogfood job does; doctor warns that records then split
+   per ref.
+
+   GitHub gives a job read-only access to the cache for a trigger someone
+   outside the repository can fire, or where the workflow sets
+   `cache-mode: read`, and names the access in `ACTIONS_CACHE_MODE`
+   ([GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)),
+   which herald's Action hands on. Where it is `read`, the store reads its
+   records and refuses every write, saying why, rather than losing the save
+   it was given. Where it is `write-only` or `none`, which restore nothing,
+   the store does not open, as it reads its records before each write.
 
 7. **The `markers` store reads the destination's own posts.**
    - **Where the key goes.** Each announcement carries its key in the most

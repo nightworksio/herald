@@ -8,11 +8,14 @@
 //! entry the key's prefix finds. The cache is scoped to the ref a run is on,
 //! every run restoring what a run on the default branch saved, and drops
 //! what no run reads for a week, so by default a run on the default branch
-//! alone saves a generation.
+//! alone saves a generation. A run whose job GitHub gives read-only access
+//! to the cache saves none either.
 
 mod kind;
+mod mode;
 
 pub use kind::{ActionsCacheKind, DEFAULT_BRANCH, REF, RESULTS, RUNTIME_TOKEN};
+pub use mode::MODE;
 
 mod cache;
 mod options;
