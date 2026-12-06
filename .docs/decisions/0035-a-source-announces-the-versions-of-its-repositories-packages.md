@@ -105,24 +105,33 @@ image.
 12. **A GitHub repository source may read the images it names through
     the registry.** `packages_through = "registry"` (`"api"` where absent)
     reads each image `packages` names, the repository's owner's on
-    `registry`, through the OCI Distribution API with an anonymous pull
-    token, as an `oci` source reads one (ADR-0042), through the OCI
-    reading the kits' `herald-wire` holds for both. It sends the source's
-    token nowhere there, so a public image is read by a source with no
-    token, or with a job's `GITHUB_TOKEN`, for which no GitHub page names a
-    permission of the packages API. The registry lists every tag; a tag
+    `registry`, through the OCI Distribution API, as an `oci` source reads
+    one (ADR-0042), through the OCI reading the kits' `herald-wire` holds
+    for both. On ghcr.io, a source with a token (`token` or `app`) sends it
+    as HTTP Basic, with the username `herald`, to ghcr.io's token service
+    alone, and the bearer token it answers to ghcr.io alone, so a job's
+    `GITHUB_TOKEN` with `packages: read` reads a private image whose
+    package grants the job's repository read access, as GitHub documents
+    for the registry, with no classic token. Any other registry, and
+    ghcr.io for a source with no token, is asked with an anonymous pull
+    token, and the source's token goes to no other registry's host, nor on
+    a blob's redirect, so a public image is read with no token. The
+    registry lists every tag; a tag
     the cursor has seen is remembered unread, and of the rest the newest
     `page` the registry lists last are read for when they were created.
     Each takes decision 1's attributes and project and decision 3's
     identity, with no link, as the registry names no page, and is seen as
     public beside its repository (decision 11). A registry refusing the
-    anonymous pull, as it does a private image or one of no such name,
-    fails the poll, naming `packages_through = "api"`. It does not load on
+    pull, as it does an image the source may not read or one of no such
+    name, fails the poll, naming `token` for an anonymous pull on ghcr.io
+    and `packages_through = "api"`, and what may read it for a pull with a
+    token. It does not load on
     GitLab or Forgejo, on an owner source, beside a `package_types` naming
     a type other than `container`, with `packages` empty or naming
     anything but an image's whole name, or beside `most_packages`, as it
     lists nothing. `herald doctor --permissions` names which way a source
-    reads, and the registry's hosts it calls.
+    reads, the registry's hosts it calls, and where a source sends its
+    token to ghcr.io's token service, with the permission it needs there.
 
 ## Consequences
 

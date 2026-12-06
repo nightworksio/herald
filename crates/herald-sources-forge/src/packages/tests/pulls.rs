@@ -1,5 +1,6 @@
-//! Images a source names, read through the registry with an anonymous
-//! pull token.
+//! Images a source names, read through the registry: on ghcr.io with the
+//! source's token where it has one, and with an anonymous pull token
+//! otherwise.
 
 use super::*;
 
@@ -122,8 +123,121 @@ fn an_image_the_registry_will_not_pull_anonymously_fails_the_poll_naming_the_api
     assert_eq!(
         polled(&releases, &http, None).unwrap_err(),
         Unpolled::Unreadable(
-            "the registry refuses o/app an anonymous pull, as it does an image that is not public or does not exist; read a private image with packages_through = \"api\" and a token that may read packages".to_owned()
+            "the registry refuses o/app an anonymous pull, as it does an image that is not public or does not exist; give token where it is a private image on ghcr.io, or read it with packages_through = \"api\" and a token that may read packages".to_owned()
         )
+    );
+}
+
+fn with_job_token(releases: Releases) -> Releases {
+    Releases {
+        token: Some(crate::Token::Run(herald_ports::Secret::new(
+            "GITHUB_TOKEN",
+            "job-token",
+        ))),
+        ..releases
+    }
+}
+
+fn authorization(request: &herald_ports::Request) -> Option<String> {
+    request
+        .headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("Authorization"))
+        .map(|(_, value)| value.expose())
+}
+
+#[test]
+fn a_source_with_a_token_takes_it_to_ghcr_s_token_service_as_basic_and_nowhere_else_there() {
+    let releases = with_job_token(releases(Forge::GitHub, pulled()));
+    let http = ScriptedHttp::new(vec![
+        github_repository("Organization"),
+        challenged(),
+        ok(&json!({"token": "issued"})),
+        tags(&["v1.0.0"]),
+        created("2026-01-02T00:00:00Z"),
+    ]);
+    let found = polled(&releases, &http, None).unwrap().unwrap();
+    assert_eq!(identities(&found), ["ghcr.io/o/app/v1.0.0"]);
+    let requests = http.requests();
+    assert_eq!(
+        authorization(&requests[0]).as_deref(),
+        Some("Bearer job-token")
+    );
+    assert_eq!(authorization(&requests[1]), None);
+    assert_eq!(
+        requests[2].url.expose(),
+        "https://ghcr.io/token?service=ghcr.io&scope=repository%3Ao%2Fapp%3Apull"
+    );
+    assert_eq!(
+        authorization(&requests[2]),
+        Some(format!(
+            "Basic {}",
+            herald_core::basic("herald", "job-token")
+        ))
+    );
+    assert_eq!(
+        authorization(&requests[3]).as_deref(),
+        Some("Bearer issued")
+    );
+    assert_eq!(
+        authorization(&requests[4]).as_deref(),
+        Some("Bearer issued")
+    );
+}
+
+#[test]
+fn a_token_ghcr_refuses_fails_the_poll_naming_what_may_read_the_image() {
+    let releases = with_job_token(releases(Forge::GitHub, pulled()));
+    let http = ScriptedHttp::new(vec![
+        github_repository("Organization"),
+        challenged(),
+        Response {
+            status: 403,
+            headers: Vec::new(),
+            body: br#"{"errors":[{"code":"DENIED"}]}"#.to_vec(),
+        },
+    ]);
+    assert_eq!(
+        polled(&releases, &http, None).unwrap_err(),
+        Unpolled::Unreadable(
+            "ghcr.io refuses o/app a pull with the source's token, as it does an image the token may not read or that does not exist; give a token that may read it, such as a job's GITHUB_TOKEN with packages: read in a repository the package grants read access".to_owned()
+        )
+    );
+}
+
+#[test]
+fn a_registry_other_than_ghcr_is_asked_with_no_credential_though_the_source_has_a_token() {
+    let releases = with_job_token(releases(
+        Forge::GitHub,
+        SourceOptions {
+            registry: Some("registry.example".to_owned()),
+            ..pulled()
+        },
+    ));
+    let http = ScriptedHttp::new(vec![
+        github_repository("Organization"),
+        Response {
+            status: 401,
+            headers: vec![(
+                "WWW-Authenticate".to_owned(),
+                r#"Bearer realm="https://registry.example/token",service="registry.example""#
+                    .to_owned(),
+            )],
+            body: Vec::new(),
+        },
+        anonymous(),
+        tags(&["v1.0.0"]),
+        created("2026-01-02T00:00:00Z"),
+    ]);
+    let found = polled(&releases, &http, None).unwrap().unwrap();
+    assert_eq!(identities(&found), ["registry.example/o/app/v1.0.0"]);
+    let requests = http.requests();
+    assert_eq!(authorization(&requests[2]), None);
+    assert!(
+        requests[1..]
+            .iter()
+            .filter_map(authorization)
+            .all(|authorization| authorization == "Bearer anon")
     );
 }
 

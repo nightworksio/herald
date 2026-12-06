@@ -67,7 +67,7 @@ fn authorization(request: &herald_ports::Request) -> Option<String> {
 
 #[test]
 fn a_public_pull_lists_every_tag_with_an_anonymous_token_and_dates_the_last_unseen_ones() {
-    let reached = Reached::public(GHCR_URL);
+    let reached = Reached::naming(GHCR_URL, None);
     let http = ScriptedHttp::new(vec![
         challenged(),
         answer(200, r#"{"token":"anon"}"#),
@@ -96,8 +96,45 @@ fn a_public_pull_lists_every_tag_with_an_anonymous_token_and_dates_the_last_unse
 }
 
 #[test]
+fn a_pull_with_credentials_takes_them_to_the_token_service_as_basic_and_its_token_on() {
+    let reached = Reached::naming(
+        GHCR_URL,
+        Some((
+            "herald".to_owned(),
+            herald_ports::Secret::new("GITHUB_TOKEN", "job-token"),
+        )),
+    );
+    let http = ScriptedHttp::new(vec![
+        challenged(),
+        answer(200, r#"{"token":"issued"}"#),
+        tags(&["1.0"]),
+        created("2026-01-01T00:00:00Z"),
+    ]);
+    let found = pulled(&reached, &http, &|_| true, 1).unwrap();
+    assert_eq!(found.tags, ["1.0"]);
+    let requests = http.requests();
+    assert_eq!(authorization(&requests[0]), None);
+    assert_eq!(
+        authorization(&requests[1]),
+        Some(format!(
+            "Basic {}",
+            herald_core::basic("herald", "job-token")
+        ))
+    );
+    assert_eq!(
+        authorization(&requests[2]).as_deref(),
+        Some("Bearer issued")
+    );
+    assert_eq!(
+        authorization(&requests[3]).as_deref(),
+        Some("Bearer issued")
+    );
+    assert_eq!(requests.len(), 4);
+}
+
+#[test]
 fn a_public_pull_names_no_tag_moving() {
-    let reached = Reached::public(GHCR_URL);
+    let reached = Reached::naming(GHCR_URL, None);
     let http = ScriptedHttp::new(vec![tags(&["latest", "1.0"])]);
     let found = pulled(&reached, &http, &|_| false, 30).unwrap();
     assert_eq!(found.tags, ["latest", "1.0"]);
@@ -106,7 +143,7 @@ fn a_public_pull_names_no_tag_moving() {
 
 #[test]
 fn a_token_service_refusing_an_anonymous_token_is_a_refused_pull() {
-    let reached = Reached::public(GHCR_URL);
+    let reached = Reached::naming(GHCR_URL, None);
     let http = ScriptedHttp::new(vec![
         challenged(),
         answer(
@@ -121,7 +158,7 @@ fn a_token_service_refusing_an_anonymous_token_is_a_refused_pull() {
 
 #[test]
 fn a_registry_out_of_reach_is_an_unreachable_pull_and_not_a_refused_one() {
-    let reached = Reached::public(GHCR_URL);
+    let reached = Reached::naming(GHCR_URL, None);
     let failure = pulled(&reached, &ScriptedHttp::new(Vec::new()), &|_| true, 30).unwrap_err();
     assert!(failure.unreachable);
     assert!(!failure.refused());
@@ -129,7 +166,7 @@ fn a_registry_out_of_reach_is_an_unreachable_pull_and_not_a_refused_one() {
 
 #[test]
 fn a_public_registry_asks_its_own_origin_and_ghcr_s_blob_host() {
-    let ghcr = Reached::public(GHCR_URL);
+    let ghcr = Reached::naming(GHCR_URL, None);
     assert_eq!(
         ghcr.asked(),
         [
@@ -140,7 +177,7 @@ fn a_public_registry_asks_its_own_origin_and_ghcr_s_blob_host() {
     assert_eq!(ghcr.name, GHCR);
     assert!(ghcr.credentials.is_none());
     assert_eq!(
-        Reached::public("https://Containers.GHE.example/").asked(),
+        Reached::naming("https://Containers.GHE.example/", None).asked(),
         ["https://Containers.GHE.example"]
     );
 }

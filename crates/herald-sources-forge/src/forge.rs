@@ -156,6 +156,14 @@ impl Token {
             Credential::Minted(minted) => Self::Minted(minted),
         }
     }
+
+    /// The secret it reads with now, where it holds one.
+    pub(crate) fn held(&self) -> Option<Secret> {
+        match self {
+            Self::Named(secret) | Self::Run(secret) => Some(secret.clone()),
+            Self::Minted(minted) => minted.current(),
+        }
+    }
 }
 
 /// One repository on one forge, whose releases are asked for.

@@ -30,7 +30,8 @@ pub enum PackagesThrough {
     #[default]
     Api,
     /// The container registry: each image `packages` names, the
-    /// repository's owner's, read with an anonymous pull token.
+    /// repository's owner's, read on ghcr.io with the source's token where
+    /// it has one, and with an anonymous pull token otherwise.
     Registry,
 }
 

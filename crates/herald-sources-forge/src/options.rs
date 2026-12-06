@@ -357,9 +357,10 @@ pub struct SourceOptions {
     /// Where the package signal reads versions: "api", the forge's
     /// packages API, where absent; or "registry", each image `packages`
     /// names, the repository's owner's on `registry`, read through the OCI
-    /// Distribution API with an anonymous pull token, so a public image
-    /// needs no token. "registry" is GitHub's, on a source naming one
-    /// repository.
+    /// Distribution API: on ghcr.io with the source's token, sent to
+    /// ghcr.io's token service alone, where it has one, and with an
+    /// anonymous pull token otherwise, so a public image needs no token.
+    /// "registry" is GitHub's, on a source naming one repository.
     pub packages_through: Option<PackagesThrough>,
     /// Which runs are announced where the signals take "run": what they
     /// are read from, what they did, how they ended, and their branches,

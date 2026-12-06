@@ -118,11 +118,12 @@ impl Reached {
         }
     }
 
-    /// The registry whose base URL is `registry`, read with no credential
-    /// by a source that names its images: every tag read, none moving, and
-    /// GitHub's blob host trusted beside ghcr.io.
+    /// The registry whose base URL is `registry`, read by a source that
+    /// names its images, asked with `credentials`, a username and token,
+    /// where it is given them and with no credential otherwise: every tag
+    /// read, none moving, and GitHub's blob host trusted beside ghcr.io.
     #[must_use]
-    pub fn public(registry: &str) -> Self {
+    pub fn naming(registry: &str, credentials: Option<(String, Secret)>) -> Self {
         let host = Address::parse(registry)
             .map(|address| address.authority())
             .unwrap_or_default()
@@ -135,7 +136,7 @@ impl Reached {
                 blobs: blobs.iter().map(|&blob| blob.to_owned()).collect(),
                 name: host,
                 docker_hub: false,
-                username: None,
+                username: credentials.as_ref().map(|(username, _)| username.clone()),
                 reading: Reading::of(None, Some(MOST_TAGS), None, crate::PARSE_LIMIT),
                 listed_page: LISTED_PAGE,
                 most_tags: MOST_TAGS.get(),
@@ -143,7 +144,7 @@ impl Reached {
                 visibility: Visibility::Public,
                 backfill: 0,
             },
-            None,
+            credentials.map(|(_, token)| token),
         )
     }
 
