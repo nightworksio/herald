@@ -27,6 +27,7 @@ fn profile(title: usize, text: usize) -> Profile {
             reads_back: true,
             edits: true,
             mentions: MentionStyle::Roles,
+            people: false,
             interactions: true,
         },
         symbols: crate::Symbols::DEFAULT,

@@ -12,8 +12,8 @@ fn reported(run: &Run) -> Value {
 #[test]
 fn doctor_prints_its_findings_as_json_with_the_first_layer_of_each_gap() {
     let world = World::default();
-    let d1 = setup(&CONFIG.replace("kind = \"git-branch\"", "kind = \"d1\""));
-    let run = herald(&d1, &world, &["doctor", "--format", "json"]);
+    let deno_kv = setup(&CONFIG.replace("kind = \"git-branch\"", "kind = \"deno-kv\""));
+    let run = herald(&deno_kv, &world, &["doctor", "--format", "json"]);
     assert_eq!(run.code, STOPPED, "{}", run.err);
     let report = reported(&run);
     assert_eq!(report["layer"], "actions");
@@ -21,9 +21,9 @@ fn doctor_prints_its_findings_as_json_with_the_first_layer_of_each_gap() {
     assert_eq!(
         report["gaps"],
         json!([{
-            "feature": "keeping records in d1",
+            "feature": "keeping records in deno-kv",
             "key": "store.kind",
-            "why": "this herald keeps records in sqlite, postgres, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them",
+            "why": "this herald keeps records in sqlite, postgres, d1, durable-object, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them",
             "first_layer": "serverless",
         }])
     );
@@ -153,7 +153,11 @@ fn each_layer_is_its_own_and_the_hosts_settings_are_read_here() {
         let asked = matches!(
             layer.rounds(),
             herald_flows::Rounds::Platform(cadence)
-                if (cadence.poll, cadence.housekeep) == (herald_compose::POLLED, every)
+                if (&cadence.poll, &cadence.housekeep)
+                    == (
+                        &herald_flows::Period::Every(herald_compose::POLLED),
+                        &herald_flows::Period::Every(every)
+                    )
         );
         assert!(asked, "{layer:?}");
     }

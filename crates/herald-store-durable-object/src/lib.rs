@@ -9,7 +9,7 @@ mod kind;
 
 pub use kind::DurableObjectKind;
 
-use herald_core::SecretRef;
+use herald_core::{SecretRef, TokenHash};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -33,6 +33,20 @@ pub struct StoreOptions {
     /// `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt
     /// (ADR-0005); records are not sealed where absent.
     pub key: Option<SecretRef>,
+    /// The SHA-256 of each token the Worker's store endpoint,
+    /// `/herald/store`, takes, written `sha256:` and 64 lowercase hex
+    /// digits, as `herald token store` prints it, each sent as
+    /// `Authorization: Bearer <token>`: whoever holds one runs the
+    /// statements herald keeps its records with there, so reads and writes
+    /// every record the store keeps, sealed ones as sealed (ADR-0119). A
+    /// token is rotated by adding the new one before the old one is
+    /// removed. With none, the Worker serves no store endpoint.
+    #[serde(default)]
+    pub tokens: Vec<TokenHash>,
+    /// The secret holding a token of `tokens`, which the CLI presents at
+    /// the Worker's store endpoint to reach the store from anywhere but the
+    /// Worker (ADR-0119); `HERALD_STORE_TOKEN` where absent.
+    pub token: Option<SecretRef>,
 }
 
 impl StoreOptions {
@@ -47,6 +61,14 @@ impl StoreOptions {
     pub fn object(&self) -> &str {
         self.object.as_deref().unwrap_or(OBJECT)
     }
+
+    /// The secret holding the store token the CLI presents.
+    #[must_use]
+    pub fn token(&self) -> &str {
+        self.token
+            .as_ref()
+            .map_or(herald_kinds::STORE_TOKEN, |token| token.secret.as_str())
+    }
 }
 
 #[cfg(test)]
@@ -54,14 +76,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_binding_and_object_are_the_ones_named_or_else_herald_s() {
+    fn the_binding_object_and_token_are_the_ones_named_or_else_herald_s() {
         let defaults = StoreOptions::default();
         assert_eq!(
             (defaults.binding(), defaults.object()),
             ("HERALD", "herald")
         );
-        let named: StoreOptions =
-            serde_json::from_str(r#"{"binding": "NS", "object": "records"}"#).unwrap();
-        assert_eq!((named.binding(), named.object()), ("NS", "records"));
+        assert_eq!(defaults.token(), "HERALD_STORE_TOKEN");
+        let named: StoreOptions = serde_json::from_str(
+            r#"{"binding": "NS", "object": "records", "token": {"secret": "WORKER_TOKEN"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (named.binding(), named.object(), named.token()),
+            ("NS", "records", "WORKER_TOKEN")
+        );
     }
 }

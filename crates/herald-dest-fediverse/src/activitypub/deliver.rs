@@ -436,6 +436,7 @@ pub fn actor_profile() -> Profile {
             reads_back: false,
             edits: true,
             mentions: MentionStyle::None,
+            people: false,
             interactions: false,
         },
         symbols: herald_core::Symbols::DEFAULT,

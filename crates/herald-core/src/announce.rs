@@ -123,10 +123,14 @@ pub struct Announcement {
     /// The route's earlier pinned post, where the store remembers it, for
     /// the unpin step to unpin.
     pub replaces: Option<String>,
-    /// The users it mentions: the subscribers herald keeps to its project on
-    /// its destination, where its route mentions them, as many as its room
-    /// holds.
+    /// The users it mentions: the person its event names, where its route
+    /// mentions one by an attribute of its event (ADR-0115), then the
+    /// subscribers herald keeps to its project on its destination, where its
+    /// route mentions them, as many as its room holds.
     pub mentioned: Vec<String>,
+    /// The `[people]` name of the person its event names, the first of
+    /// `mentioned`, where its route mentions one (ADR-0115).
+    pub named: Option<String>,
     /// The users its room does not hold, each list mentioned in a message of
     /// its own after its parts.
     pub mentioned_after: Vec<Vec<String>>,
@@ -156,6 +160,7 @@ impl Announcement {
             replaces: None,
             mentioned: Vec::new(),
             mentioned_after: Vec::new(),
+            named: None,
             acts: None,
         }
     }
@@ -252,6 +257,7 @@ pub fn announce(
         replaces: None,
         mentioned: Vec::new(),
         mentioned_after: Vec::new(),
+        named: None,
         acts: None,
     })
 }

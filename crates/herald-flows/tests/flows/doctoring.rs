@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 
 use herald_config::{Config, KeyCache, Uses, load};
 use herald_flows::{
-    Cadence, Egress, Findings, Gap, Here, Layer, Memory, Outcome, Ports, Rounds, Stop, Tier,
-    doctor, online, prepare, secrets, trial,
+    Cadence, Egress, Findings, Gap, Here, Layer, Memory, Outcome, Period, Ports, Rounds, Stop,
+    Tier, doctor, online, prepare, secrets, trial,
 };
 use herald_testing::FakeClock;
 use herald_testing::{FakeSecrets, FakeSigner};
@@ -61,9 +61,9 @@ fn worker() -> Layer {
         endpoint: true,
         sessions: true,
         rounds: Rounds::Platform(Cadence {
-            by: "the cron triggers",
-            poll: SignedDuration::from_mins(5),
-            housekeep: SignedDuration::from_hours(1),
+            by: "the cron triggers".into(),
+            poll: Period::Every(SignedDuration::from_mins(5)),
+            housekeep: Period::Every(SignedDuration::from_hours(1)),
         }),
         ..actions()
     }
@@ -179,6 +179,7 @@ fn an_actor_on_a_host_that_cannot_check_addresses_needs_its_egress_guarded() {
         guarded: true,
         round_secrets: BTreeSet::from(["HERALD_ROUND_SECRET".to_owned()]),
         models: false,
+        wrangler: None,
     };
     let set = on(&served(), &fastly(), &guarded);
     assert_eq!(keyed(&set), []);
@@ -980,7 +981,10 @@ mod codeowners;
 mod federation;
 mod kept;
 mod pressed;
+mod reached;
 mod reports;
 mod tasks;
 mod teams;
 mod unhosted;
+mod unrouted;
+mod wrangler;

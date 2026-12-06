@@ -176,11 +176,12 @@ fn doctor_shows_the_instance_among_its_peers_as_json() {
         .filter_map(|gap| gap["key"].as_str())
         .collect();
     assert_eq!(keys, ["federation.domain", "destinations.feed"]);
-    let stored = setup_of(&config_of(&setup).replace("kind = \"git-branch\"", "kind = \"d1\""));
+    let stored =
+        setup_of(&config_of(&setup).replace("kind = \"git-branch\"", "kind = \"deno-kv\""));
     let mut stored_vars = stored;
     stored_vars.vars.clone_from(&setup.vars);
-    let d1 = herald(&stored_vars, &world, &["doctor", "--format", "json"]);
-    let report: Value = serde_json::from_str(d1.out.trim_end()).unwrap();
+    let unkept = herald(&stored_vars, &world, &["doctor", "--format", "json"]);
+    let report: Value = serde_json::from_str(unkept.out.trim_end()).unwrap();
     assert!(
         report["gaps"].to_string().contains("store.kind"),
         "{report}"

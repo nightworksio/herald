@@ -114,13 +114,13 @@ fn doctor_names_what_the_config_leaves_to_chance() {
             )
         )
     );
-    let d1 = setup(&CONFIG.replace("kind = \"git-branch\"", "kind = \"d1\""));
+    let deno_kv = setup(&CONFIG.replace("kind = \"git-branch\"", "kind = \"deno-kv\""));
     assert_eq!(
-        doctored(&d1, &["doctor"]),
+        doctored(&deno_kv, &["doctor"]),
         (
             STOPPED,
             format!(
-                "{READS}{DERIVED}store.kind: keeping records in d1 cannot be served: this herald keeps records in sqlite, postgres, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them. The serverless layer is the first that serves it.
+                "{READS}{DERIVED}store.kind: keeping records in deno-kv cannot be served: this herald keeps records in sqlite, postgres, d1, durable-object, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them. The serverless layer is the first that serves it.
 "
             )
         )

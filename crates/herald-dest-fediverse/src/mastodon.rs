@@ -169,6 +169,7 @@ pub fn profile(route: &RouteOptions) -> Profile {
             reads_back: true,
             edits: true,
             mentions: MentionStyle::None,
+            people: false,
             interactions: false,
         },
         symbols: herald_core::Symbols::DEFAULT,

@@ -135,7 +135,22 @@ pub const MOST: usize = herald_wire::PARSE_LIMIT;
 /// off.
 #[must_use]
 pub fn identity(app: &str, id: &str) -> String {
-    format!("app/{app}/{}", id.trim())
+    format!("{}{}", within(app), id.trim())
+}
+
+/// What the identity of each event of `app` begins with.
+fn within(app: &str) -> String {
+    format!("app/{app}/")
+}
+
+/// The id `app` gave `event`, as [`identity`] took it in: its identity
+/// itself where it is not an event of `app`.
+#[must_use]
+pub fn id<'a>(app: &str, event: &'a Event) -> &'a str {
+    let identity = event.identity().as_str();
+    identity
+        .strip_prefix(within(app).as_str())
+        .unwrap_or(identity)
 }
 
 /// The event `body` holds, written by the app named `app`, of one of the

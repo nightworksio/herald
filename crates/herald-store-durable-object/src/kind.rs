@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{Local, Offer, Opened, Opening, SqlAt, StoreConfig, StoreKind, unopened};
+use herald_kinds::{
+    Binding, Fronted, Local, Offer, Opened, Opening, SqlAt, StoreConfig, StoreKind, unopened,
+};
 use herald_ports::RecordOptions;
 use herald_records::{Dialect, SqlRecords};
 
@@ -32,6 +34,18 @@ impl StoreConfig for StoreOptions {
         self.key.as_ref()
     }
 
+    fn bound(&self) -> Option<Binding<'_>> {
+        Some(Binding::DurableObject(self.binding()))
+    }
+
+    fn fronted(&self) -> Option<Fronted<'_>> {
+        Some(Fronted {
+            at: self.at(),
+            tokens: &self.tokens,
+            token: self.token(),
+        })
+    }
+
     fn most_record(&self) -> Option<usize> {
         Some(MOST_RECORD)
     }
@@ -42,17 +56,23 @@ impl StoreConfig for StoreOptions {
         options: RecordOptions,
     ) -> Local<'s, Result<Opened<'o>, String>> {
         Box::pin(async move {
-            let at = SqlAt::DurableObject {
-                binding: self.binding(),
-                object: self.object(),
-            };
             let opened = |error| unopened(DurableObjectKind::NAME, error);
-            let sql = opening.sql(at).await.map_err(opened)?;
+            let sql = opening.sql(self.at()).await.map_err(opened)?;
             let store = SqlRecords::kept(sql, Dialect::Sqlite, options)
                 .await
                 .map_err(|error| opened(error.to_string()))?;
             Ok(Opened::Kept(Box::new(store)))
         })
+    }
+}
+
+impl StoreOptions {
+    /// The storage the records are kept in.
+    fn at(&self) -> SqlAt<'_> {
+        SqlAt::DurableObject {
+            binding: self.binding(),
+            object: self.object(),
+        }
     }
 }
 
@@ -76,6 +96,18 @@ mod tests {
         };
         assert_eq!(options.kind(), "durable-object");
         assert_eq!(DurableObjectKind::NAME, "durable-object");
+        assert_eq!(options.bound(), Some(Binding::DurableObject("HERALD")));
+        assert_eq!(
+            options.fronted(),
+            Some(Fronted {
+                at: SqlAt::DurableObject {
+                    binding: "HERALD",
+                    object: "herald",
+                },
+                tokens: &[],
+                token: "HERALD_STORE_TOKEN",
+            })
+        );
         assert_eq!(options.key(), Some(&secret("K")));
         assert_eq!(options.named(), Vec::<&str>::new());
         assert_eq!(options.note(), None);

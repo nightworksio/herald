@@ -11,6 +11,7 @@ const NONE: Features = Features {
     reads_back: false,
     edits: false,
     mentions: MentionStyle::None,
+    people: false,
     interactions: false,
 };
 
@@ -21,6 +22,7 @@ const ALL: Features = Features {
     reads_back: true,
     edits: true,
     mentions: MentionStyle::Roles,
+    people: true,
     interactions: true,
 };
 

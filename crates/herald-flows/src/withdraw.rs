@@ -223,6 +223,7 @@ fn running<'a, S, C, G, H>(
         ports,
         route,
         kinds: &config.kinds,
+        people: &config.people,
         http,
         holder: run,
         lease: config.announce.lease,

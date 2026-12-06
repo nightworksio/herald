@@ -66,7 +66,7 @@ pub use signals::stopped;
 
 use announce::{Announce, Routed, announcing, announcing_from};
 use cli::{Activitypub, Cli, Command, Reading, RunForge, Running, Tokens};
-use doctoring::DoctorArgs;
+use doctoring::{DoctorArgs, Doctoring};
 use herald_compose::Log;
 use herald_compose::told::{chored, polled_as, skipped, why};
 use herald_compose::{GITHUB_TOKEN, Hosting};
@@ -136,6 +136,7 @@ async fn stopping(
         Command::Token(Tokens::Marker) => return marker(random_secret(), out, err),
         Command::Token(Tokens::New { app }) => return apps::token(&app, random_secret(), out, err),
         Command::Token(Tokens::Status) => return status::token(random_secret(), out, err),
+        Command::Token(Tokens::Store) => return stores::token(random_secret(), out, err),
         Command::Health { url, timeout } => {
             let listen = vars.get(LISTEN).map(String::as_str);
             let configured = || {
@@ -151,8 +152,8 @@ async fn stopping(
         }
         Command::Read(reading) => reading,
     };
-    let doctored = match reading {
-        Reading::Doctor(asked) => Some(asked),
+    let doctored = match &reading {
+        Reading::Doctor(Doctoring { asked, .. }) => Some(*asked),
         _ => None,
     };
     if doctored.is_some_and(|asked| asked.permissions) {
@@ -411,7 +412,7 @@ async fn answered(
 ) -> ControlFlow<u8, Running> {
     ControlFlow::Break(match reading {
         Reading::Doctor(asked) => {
-            doctoring::doctoring(config, path, asked, vars, connect, out).await
+            doctoring::doctoring(config, path, &asked, vars, connect, (out, err)).await
         }
         Reading::Store => {
             say(out, config.store.kind());

@@ -233,7 +233,7 @@ pub(crate) const HOSTS: &[Host] = &[
 /// What a Discord destination's requests carry.
 pub(crate) const CARRIES: &[&str] = &[
     "the bot token as `Authorization: Bot`, and herald's `User-Agent`; a webhook's or an interaction's own token in its URL",
-    "each post's embed: its title, its first part, its colour, its time and a link holding its marker; its link and subscribe buttons and its role mentions",
+    "each post's embed: its title, its first part, its colour, its time and a link holding its marker; its link and subscribe buttons, its role mentions and the user id of the person its event names that it mentions",
     "a subscriber's user id in the path, and `X-Audit-Log-Reason`, where it gives or takes the opt-in role",
     "the bot token, intents 0 and the operating system in the gateway's IDENTIFY, where interactions come by gateway",
 ];

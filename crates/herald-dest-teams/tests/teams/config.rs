@@ -63,6 +63,7 @@ fn a_teams_table_names_its_webhook_and_posts_only() {
             reads_back: false,
             edits: false,
             mentions: MentionStyle::None,
+            people: false,
             interactions: false,
         }
     );

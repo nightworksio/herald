@@ -67,6 +67,12 @@ impl DestinationConfig for DestinationOptions {
         self.interactions.as_ref().map(Interactions::answering)
     }
 
+    fn person(&self, id: &str) -> Result<(), String> {
+        guid(id).then_some(()).ok_or_else(|| {
+            "a Teams member is named by their Microsoft Entra object id, such as \"00000000-0000-0000-0000-000000000000\"".to_owned()
+        })
+    }
+
     fn workspace(&self) -> Result<String, String> {
         if self.app_id.is_none() || self.app_password.is_none() {
             return Err(

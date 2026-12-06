@@ -1,11 +1,9 @@
 use std::num::NonZeroUsize;
 
-use herald_core::{Duration, SecretRef};
+use herald_core::{Duration, SecretRef, TokenHash};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use toml::Spanned;
-
-use super::apps::TokenHash;
 
 /// `[status]`: the operator's status page on the server (ADR-0099).
 #[derive(Debug, Default, Deserialize, JsonSchema)]

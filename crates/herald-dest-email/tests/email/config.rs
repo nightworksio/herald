@@ -116,6 +116,7 @@ fn an_email_profile_replies_to_its_first_message_and_fills_a_twelfth_of_it() {
             reads_back: false,
             edits: false,
             mentions: MentionStyle::None,
+            people: true,
             interactions: false,
         }
     );

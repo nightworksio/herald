@@ -2,10 +2,37 @@ use std::fmt;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use herald_core::{RecordKind, SecretRef};
+use herald_core::{RecordKind, SecretRef, TokenHash};
 use herald_ports::RecordOptions;
 
-use crate::{Itself, Local, Opened, Opening};
+use crate::{Itself, Local, Opened, Opening, SqlAt};
+
+/// A Worker's binding a store is reached through (ADR-0116).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Binding<'a> {
+    /// A D1 database, through `[[d1_databases]]` of this binding.
+    D1(&'a str),
+    /// herald's Durable Object, through `[[durable_objects.bindings]]` of
+    /// this name.
+    DurableObject(&'a str),
+}
+
+/// The secret holding the store token the CLI presents at a Worker's
+/// store endpoint where the store's options name none (ADR-0119).
+pub const STORE_TOKEN: &str = "HERALD_STORE_TOKEN";
+
+/// A store a Worker keeps, which the Worker serves at its store endpoint
+/// to the tokens its options hold (ADR-0119).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fronted<'a> {
+    /// The database, as the Worker reaches it.
+    pub at: SqlAt<'a>,
+    /// The SHA-256 of each token the endpoint takes: none where the Worker
+    /// serves no endpoint.
+    pub tokens: &'a [TokenHash],
+    /// The secret holding the token the CLI presents there.
+    pub token: &'a str,
+}
 
 /// The `[store]` table in `herald.toml`, read: what every kind of store's
 /// options are to the config and the flows that read it.
@@ -35,6 +62,20 @@ pub trait StoreConfig: fmt::Debug + Send + Sync + Itself {
     /// Whether it keeps nothing itself and reads the routes' own posts.
     fn reads_posts(&self) -> bool {
         false
+    }
+
+    /// The binding a Worker reaches it through, which the Worker's
+    /// `wrangler.toml` declares, where it is reached through one
+    /// (ADR-0116).
+    fn bound(&self) -> Option<Binding<'_>> {
+        None
+    }
+
+    /// The database a Worker keeps it in, which the Worker serves at its
+    /// store endpoint and the CLI reaches it through, where a Worker keeps
+    /// it (ADR-0119).
+    fn fronted(&self) -> Option<Fronted<'_>> {
+        None
     }
 
     /// Whether it keeps what models decided, so a view's tasks may ask

@@ -9,6 +9,12 @@ on each JavaScript host below.
 cannot serve. It also says what asks the host for rounds: the cron the files
 here ship, a poll every five minutes and housekeeping hourly (both every five
 minutes on Lambda), and where the config's `[schedule]` disagrees with it.
+On the worker layer it reads the Worker's own `wrangler.toml` beside the
+config, or where `--wrangler <path>` names it, for its cron triggers,
+`HERALD_HOUSEKEEP_CRON` and the bindings the config reaches through: the D1
+database or Durable Object `[store]` keeps records in, the Durable Object
+holding sessions and each Workers AI model's `[ai]` binding
+([ADR-0116](../.docs/decisions/0116-doctor-reads-the-worker-s-own-wrangler-toml-for-its-cron-triggers-and-the-bindings-the-config-reaches-through.md)).
 
 | Host | Shim | Stores | Rounds |
 |------|------|--------|--------|
@@ -142,6 +148,14 @@ names in `worker/files.mjs`, and run `wrangler deploy` from `worker/`.
   with `wrangler d1 create herald` and set its id in `wrangler.toml`.
 - `[store] kind = "durable-object"` keeps records in the `HeraldObject`
   Durable Object's SQLite storage, through the `HERALD` binding.
+- Where `[store] tokens` holds a token, as `herald token store` prints it,
+  the Worker serves either store's database at `/herald/store`, running only
+  the statements herald keeps its records with; with none, it serves no
+  such path. The CLI reaches the store there: set `[server] url` to the
+  Worker's address and `HERALD_STORE_TOKEN`, or the secret `[store] token`
+  names, to that token. Whoever holds it reads and writes every record the
+  store keeps
+  ([ADR-0119](../.docs/decisions/0119-the-cli-reaches-a-store-a-worker-keeps-through-the-worker-s-store-endpoint-with-a-store-token.md)).
 - A request's work runs after its answer, through `waitUntil`.
 - The cron `HERALD_HOUSEKEEP_CRON` names keeps house; every other cron polls.
 - Each cron also wakes the Durable Object that holds the sessions a

@@ -99,6 +99,34 @@ fn a_status_token_is_printed_once_with_the_hash_herald_toml_keeps_and_needs_no_c
 }
 
 #[test]
+fn a_store_token_is_printed_once_with_the_hash_herald_toml_keeps_and_needs_no_config() {
+    let setup = setup("not toml");
+    let made = herald(&setup, &World::default(), &["token", "store"]);
+    assert_eq!(made.code, DONE, "{}", made.err);
+    let mut lines = made.out.lines();
+    let token = lines
+        .next()
+        .and_then(|line| line.strip_prefix("The store's token: "))
+        .unwrap();
+    assert_eq!(token.len(), 64);
+    assert_eq!(
+        lines.nth(1).unwrap(),
+        format!("tokens = [\"sha256:{}\"]", herald_core::digest(token))
+    );
+    assert!(
+        made.out.ends_with("keeps nothing but its hash.\n"),
+        "{}",
+        made.out
+    );
+    let mut err = Vec::new();
+    assert_eq!(stores::token(None, &mut Vec::new(), &mut err), STOPPED);
+    assert_eq!(
+        String::from_utf8(err).unwrap(),
+        "the system's random generator failed, so no token was made\n"
+    );
+}
+
+#[test]
 fn an_app_s_event_is_announced_to_the_routes_the_app_may_announce_to_only() {
     let setup = setup(&config());
     let world = World::default();
@@ -199,6 +227,33 @@ fn an_app_s_event_the_config_does_not_let_through_says_why() {
 }
 
 #[test]
+fn an_app_s_event_no_route_of_the_app_takes_is_refused_so() {
+    let taking = config().replace(
+        "id = \"deploys\"\nsources = [\"ci\"]\n",
+        "id = \"deploys\"\nsources = [\"ci\"]\nkinds = [\"message\"]\n",
+    );
+    let setup = setup(&taking);
+    let entry = written(
+        &setup,
+        "entry.json",
+        r#"{"id": "8", "kind": "feed-entry", "project": "herald", "title": "Written"}"#,
+    );
+    let refused = herald(
+        &setup,
+        &World::default(),
+        &["announce", "--event", &entry, "--app", "ci", "--dry-run"],
+    );
+    assert_eq!(
+        (refused.code, refused.err.as_str()),
+        (
+            STOPPED,
+            format!("{}\n", herald_flows::unrouted_reason("ci")).as_str()
+        )
+    );
+    assert_eq!(refused.out, "");
+}
+
+#[test]
 fn an_event_needs_its_app_and_takes_the_place_of_a_forge() {
     let setup = setup(&config());
     let world = World::default();
@@ -258,4 +313,50 @@ fn standard_input_that_cannot_be_read_is_said_so() {
         pollster::block_on(apps::read("-", &mut Closed)),
         Err("standard input could not be read: closed".to_owned())
     );
+}
+
+#[test]
+fn an_app_s_event_mentions_the_person_it_names_and_one_it_cannot_mention_is_refused() {
+    let mentioning = config()
+        .replace(
+            "id = \"deploys\"\nsources = [\"ci\"]\n",
+            "id = \"deploys\"\nsources = [\"ci\"]\nkinds = [\"incident\"]\nmentions = { people = \"on_call\" }\n",
+        )
+        .replace(
+            "[apps.ci]",
+            "[kinds.incident]\ndescription = \"An incident.\"\nattributes = { on_call = { type = \"text\" } }\n[people.ada]\nchat = { discord = \"423456789012345678\" }\n[apps.ci]",
+        );
+    let setup = setup(&mentioning);
+    let incident = |on_call: &str| {
+        format!(
+            r#"{{"id": "9", "kind": "incident", "project": "herald", "title": "Down", "attributes": {{"on_call": "{on_call}"}}}}"#
+        )
+    };
+    let paged = written(&setup, "paged.json", &incident("ada"));
+    let announced = herald(
+        &setup,
+        &World::default(),
+        &["announce", "--event", &paged, "--app", "ci", "--dry-run"],
+    );
+    assert_eq!(announced.code, DONE, "{}", announced.err);
+    for expected in [
+        r#""content":"<@423456789012345678>""#,
+        r#""allowed_mentions":{"parse":[],"roles":[],"users":["423456789012345678"]}"#,
+    ] {
+        assert!(announced.out.contains(expected), "{}", announced.out);
+    }
+    let unknown = written(&setup, "unknown.json", &incident("eve"));
+    let refused = herald(
+        &setup,
+        &World::default(),
+        &["announce", "--event", &unknown, "--app", "ci", "--dry-run"],
+    );
+    assert_eq!(
+        (refused.code, refused.err.as_str()),
+        (
+            STOPPED,
+            "the route deploys: the event names the person \"eve\", whom [people] does not name; name one of [people], or add [people.eve]\n"
+        )
+    );
+    assert_eq!(refused.out, "");
 }

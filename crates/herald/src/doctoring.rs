@@ -11,7 +11,7 @@ use herald_config::{Config, Rotation, Uses};
 use herald_crypto::RingSigner;
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{
-    Announced, EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier,
+    Announced, EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier, Wrangler,
     approve_bot_doctored, approve_tokens_doctored, doctor, egress_guarded, handed_over,
     kept_tokens, keys, online, recalls, shared, trial,
 };
@@ -26,6 +26,7 @@ use super::stores::{Native, composed};
 use super::{Connect, DONE, MISTAKEN, STOPPED, place};
 
 mod federation;
+mod wrangler;
 
 /// How doctor prints its findings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -58,6 +59,19 @@ pub(crate) struct DoctorArgs {
     /// queues that need it, and each host it calls, as lines (ADR-0100).
     #[arg(long, conflicts_with_all = ["online", "post"])]
     pub(crate) permissions: bool,
+}
+
+/// `herald doctor` as asked, with the Worker's own `wrangler.toml` where
+/// `--wrangler` names it (ADR-0116).
+#[derive(Debug, Clone, PartialEq, Eq, Args)]
+pub(crate) struct Doctoring {
+    #[command(flatten)]
+    pub(crate) asked: DoctorArgs,
+    /// On the worker layer, the Worker's own wrangler.toml, read for its
+    /// cron triggers and bindings; wrangler.toml beside the config where
+    /// unset.
+    #[arg(long, value_name = "PATH")]
+    pub(crate) wrangler: Option<String>,
 }
 
 /// The test messages `herald doctor --post` posts, kept in a store of their
@@ -259,6 +273,7 @@ pub(crate) async fn here(
         guarded: egress_guarded(vars.get(EGRESS_GUARDED).map(String::as_str)),
         round_secrets,
         models: herald_compose::ASKS_MODELS,
+        wrangler: None,
     }
 }
 
@@ -286,15 +301,19 @@ pub(crate) async fn gaps(
     doctor(config, &hosting.layer(), &Hosting::layers(), &here).gaps
 }
 
-/// What doctor finds in `config` for `asked`.
+/// What doctor finds in `config` for `asked`, on a Worker as `wrangler`
+/// declares it where doctor read it.
 async fn findings(
     config: &Config,
-    asked: DoctorArgs,
+    (asked, wrangler): (DoctorArgs, Option<Wrangler>),
     vars: &BTreeMap<String, String>,
     connect: Connect<'_>,
 ) -> Findings {
     let secrets = EnvSecrets::from_vars(vars.clone());
-    let here = here(vars, &secrets, asked.online).await;
+    let here = Here {
+        wrangler,
+        ..here(vars, &secrets, asked.online).await
+    };
     let mut findings = doctor(config, &asked.layer.0.layer(), &Hosting::layers(), &here);
     findings.extend(herald_flows::secrets(config, &secrets, &here).await);
     findings.extend(keys(config, &secrets, &RingSigner::default()).await);
@@ -434,16 +453,25 @@ fn printed(
     code(findings)
 }
 
-/// `herald doctor` on `config`, read from `path`, as `asked`.
+/// `herald doctor` on `config`, read from `path`, as `doctoring` asks.
 pub(crate) async fn doctoring(
     config: &Config,
     path: &str,
-    asked: DoctorArgs,
+    doctoring: &Doctoring,
     vars: &BTreeMap<String, String>,
     connect: Connect<'_>,
-    out: &mut dyn Write,
+    (out, err): (&mut dyn Write, &mut dyn Write),
 ) -> u8 {
-    let mut findings = findings(config, asked, vars, connect).await;
+    let asked = doctoring.asked;
+    let (wrangler, unread) = match deployed(path, doctoring, asked.layer.0) {
+        Ok(read) => read,
+        Err(why) => {
+            say(err, &why);
+            return MISTAKEN;
+        }
+    };
+    let mut findings = findings(config, (asked, wrangler), vars, connect).await;
+    findings.notes.extend(unread);
     findings.notes.extend(crate::reach(path, vars));
     let secrets = EnvSecrets::from_vars(vars.clone());
     let mut shown = herald_flows::federation(
@@ -459,6 +487,43 @@ pub(crate) async fn doctoring(
         federation::reached(config, connect, shown).await;
     }
     printed(path, asked, (&findings, shown.as_ref()), out)
+}
+
+/// The Worker's own `wrangler.toml` on the worker layer, where `doctoring`
+/// names it or one stands beside the config at `path`, or else a note that
+/// doctor reads the shipped one.
+///
+/// # Errors
+///
+/// Why the file `--wrangler` names cannot be read, or why it is named on
+/// another layer.
+fn deployed(
+    path: &str,
+    doctoring: &Doctoring,
+    layer: Hosting,
+) -> Result<(Option<Wrangler>, Option<String>), String> {
+    let named = doctoring.wrangler.as_deref();
+    if layer != Hosting::Worker {
+        return match named {
+            Some(_) => Err(format!(
+                "--wrangler is read on the worker layer alone, not the {} layer",
+                layer.name()
+            )),
+            None => Ok((None, None)),
+        };
+    }
+    let at = wrangler::path(path, named);
+    match std::fs::read_to_string(&at) {
+        Ok(text) => wrangler::read(&at, &text).map(|read| (Some(read), None)),
+        Err(error) if named.is_none() && error.kind() == std::io::ErrorKind::NotFound => Ok((
+            None,
+            Some(format!(
+                "No {} stands beside the config, so doctor reads the Worker's rounds as deploy/worker/wrangler.toml ships them; give --wrangler <path> to read the Worker's own.",
+                wrangler::BESIDE
+            )),
+        )),
+        Err(error) => Err(format!("{at} could not be read: {error}")),
+    }
 }
 
 /// `herald doctor` on a config that could not be read, as `message` says,

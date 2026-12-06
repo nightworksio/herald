@@ -137,7 +137,7 @@ pub(crate) const HOSTS: &[Host] = &[
 pub(crate) const CARRIES: &[&str] = &[
     "the webhook's URL, which is its credential, and each post's Adaptive Card",
     "the bot's app id and client secret, to the sign-in service alone; the token it answers as `Authorization: Bearer`, to the service URL's origin alone; and herald's `User-Agent`",
-    "each post's Adaptive Card, the Microsoft Entra object ids of the route's subscribers it mentions, and its conversation id",
+    "each post's Adaptive Card, the Microsoft Entra object ids of the route's subscribers and of the person its event names that it mentions, the person's `[people]` name as their mention's label, and its conversation id",
 ];
 
 #[cfg(test)]

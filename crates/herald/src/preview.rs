@@ -43,6 +43,12 @@ pub(crate) struct Flags {
     /// The forge whose event the file is.
     #[arg(long, value_enum, default_value_t = RunForge::Github)]
     pub(crate) from: RunForge,
+    /// The app whose event the file is, as herald's event JSON: checked
+    /// against its kind, the app's projects and its routes as the HTTP API
+    /// checks it, and rendered on each of the app's routes that takes it,
+    /// in place of a forge's event.
+    #[arg(long, requires = "event", conflicts_with_all = ["from", "event_name"])]
+    pub(crate) app: Option<String>,
     /// The event's name, as the forge's event header names it
     /// (`pull_request`, `Merge Request Hook`); its release event where
     /// absent.
@@ -125,6 +131,7 @@ pub(super) async fn previewing(
     };
     let file = flags.event.as_deref().map(|path| EventFile {
         forge: flags.from.forge(),
+        app: flags.app.as_deref(),
         path,
         name: flags.event_name.as_deref(),
         printed: herald_core::Printed::of(flags.private, config.cli.private),
@@ -154,12 +161,12 @@ async fn shown_as(
     let only = named.route.as_ref();
     let (shown, withheld) = match event_file {
         Some(file) => match event::events(config, file, input) {
-            Ok(events) => (
-                match asked.group {
-                    Some(key) => preview_delivered_group(config, (key, &events), only),
-                    None => preview_delivered(config, &events, only),
-                },
-                event::withheld(&events, file.printed),
+            Ok(read) => (
+                read.taken(match asked.group {
+                    Some(key) => preview_delivered_group(config, (key, &read.events), only),
+                    None => preview_delivered(config, &read.events, only),
+                }),
+                event::withheld(&read.events, file.printed),
             ),
             Err(message) => {
                 for line in message.lines() {

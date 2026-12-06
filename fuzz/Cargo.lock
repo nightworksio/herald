@@ -412,6 +412,7 @@ dependencies = [
  "herald-pages",
  "herald-peers",
  "herald-ports",
+ "herald-records",
  "herald-sources-app",
  "herald-store-markers",
  "herald-wire",

@@ -6069,6 +6069,10 @@
       "description": "Who a route mentions.",
       "type": "object",
       "properties": {
+        "people": {
+          "description": "The text attribute, which every kind it takes carries, whose value\nnames the one person of `[people]` it mentions: by their id on its\ndestination, as `people.<name>.chat` gives it, or, where it mails, as\na recipient. An event naming a person `[people]` does not, or one\nwith no id on the destination, is refused.",
+          "type": "string"
+        },
         "roles": {
           "description": "The roles it pings, by the destination's ids for them.",
           "type": "array",
@@ -6767,7 +6771,7 @@
       "type": "object",
       "properties": {
         "chat": {
-          "description": "Their id on each destination, by the destination's name, exactly\nas the platform names them: a Slack member id such as\n`U0123456789` in the destination's team, a Discord user id, a\nMatrix id with its server such as `@ada:example.org`, or a Teams\nmember's Microsoft Entra object id.",
+          "description": "Their id on each destination, by the destination's name, exactly\nas the platform names them: a Slack member id such as\n`U0123456789` in the destination's team, a Discord user id, a\nMatrix id with its server such as `@ada:example.org`, or a Teams\nmember's Microsoft Entra object id; on an email destination, the\naddress a route mentioning them mails.",
           "type": "object",
           "additionalProperties": {
             "type": "string"
@@ -10910,6 +10914,18 @@
             "kind": {
               "type": "string",
               "const": "d1"
+            },
+            "token": {
+              "description": "The secret holding a token of `tokens`, which the CLI presents at\nthe Worker's store endpoint to reach the store from anywhere but the\nWorker (ADR-0119); `HERALD_STORE_TOKEN` where absent.",
+              "$ref": "#/$defs/SecretRef"
+            },
+            "tokens": {
+              "description": "The SHA-256 of each token the Worker's store endpoint,\n`/herald/store`, takes, written `sha256:` and 64 lowercase hex\ndigits, as `herald token store` prints it, each sent as\n`Authorization: Bearer <token>`: whoever holds one runs the\nstatements herald keeps its records with there, so reads and writes\nevery record the store keeps, sealed ones as sealed (ADR-0119). A\ntoken is rotated by adding the new one before the old one is\nremoved. With none, the Worker serves no store endpoint.",
+              "type": "array",
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/TokenHash"
+              }
             }
           },
           "additionalProperties": false,
@@ -10968,6 +10984,18 @@
             "object": {
               "description": "The name of the object that keeps the records; `herald` where\nabsent.",
               "type": "string"
+            },
+            "token": {
+              "description": "The secret holding a token of `tokens`, which the CLI presents at\nthe Worker's store endpoint to reach the store from anywhere but the\nWorker (ADR-0119); `HERALD_STORE_TOKEN` where absent.",
+              "$ref": "#/$defs/SecretRef"
+            },
+            "tokens": {
+              "description": "The SHA-256 of each token the Worker's store endpoint,\n`/herald/store`, takes, written `sha256:` and 64 lowercase hex\ndigits, as `herald token store` prints it, each sent as\n`Authorization: Bearer <token>`: whoever holds one runs the\nstatements herald keeps its records with there, so reads and writes\nevery record the store keeps, sealed ones as sealed (ADR-0119). A\ntoken is rotated by adding the new one before the old one is\nremoved. With none, the Worker serves no store endpoint.",
+              "type": "array",
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/TokenHash"
+              }
             }
           },
           "additionalProperties": false,

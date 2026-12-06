@@ -47,7 +47,7 @@ pub use models::{MOST_ASKED, ModelConfig, Task};
 pub use needs::{By, Need, Needs, Role, needs};
 pub use oidc::{Oidc, Replay, Taking};
 pub use peers::{Peer, Rotation};
-pub use people::{MOST_PEOPLE, People, Person};
+pub use people::{MOST_PEOPLE, People, Person, Unmentioned};
 pub use presets::{Lands, Parameter, Preset, SHIPPED, SHIPPED_PREFIX, shipped};
 pub use reference::reference;
 pub use samples::{SAMPLED, Sample, sample_boards, sample_origin, sampled, samples, samples_from};

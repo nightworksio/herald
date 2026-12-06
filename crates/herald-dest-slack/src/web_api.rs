@@ -209,7 +209,7 @@ pub(crate) const HOSTS: &[Host] = &[
 /// What a Slack destination's requests carry.
 pub(crate) const CARRIES: &[&str] = &[
     "the bot token as `Authorization: Bearer`; a webhook's or a response URL's own secret in its URL",
-    "each post's blocks: its title, its text, its links, its buttons and the `<@user>` mentions of the route's subscribers",
+    "each post's blocks: its title, its text, its links, its buttons and the `<@user>` mentions of the route's subscribers and of the person its event names",
     "with a bot token, each post's route and marker as its `metadata`",
     "`team_id` on every call where `team` is set",
 ];
