@@ -18,9 +18,23 @@ fn published(token: &str) -> String {
     )
 }
 
-/// A first run on GitHub of a Slack webhook, as `more` adds to it.
+/// A first run on GitHub of a Slack webhook, whose records the
+/// actions-cache store keeps, as `more` adds to it.
 fn slack<'a>(commit: &'a str, more: &[&'a str]) -> Vec<&'a str> {
     [&["--chat", "slack", "--action", commit][..], more].concat()
+}
+
+/// A first run on GitHub of a Slack bot, whose records its posts keep, as
+/// `more` adds to it.
+fn bot<'a>(commit: &'a str, more: &[&'a str]) -> Vec<&'a str> {
+    slack(
+        commit,
+        &[
+            &["--variant", "bot", "--with", "channel=C0123456789"][..],
+            more,
+        ]
+        .concat(),
+    )
 }
 
 #[test]
@@ -29,12 +43,7 @@ fn a_release_made_with_the_run_s_own_token_defaults_to_dispatch_and_prints_the_s
     git(directory.path(), "git@github.com:owner/app.git");
     releasing(directory.path(), &published("${{ github.token }}"));
     let commit = commit();
-    let (done, out) = init(
-        directory.path(),
-        &slack(&commit, &["--yes"]),
-        "",
-        Some(key()),
-    );
+    let (done, out) = init(directory.path(), &bot(&commit, &["--yes"]), "", Some(key()));
     assert_eq!(done, Ok(crate::DONE));
     let text = workflow(directory.path(), GITHUB).unwrap();
     for written in [
@@ -87,12 +96,7 @@ fn a_token_it_cannot_classify_is_a_doubt_said_and_release_unasked() {
     git(directory.path(), "git@github.com:owner/app.git");
     releasing(directory.path(), &published("${{ secrets.RELEASE_PAT }}"));
     let commit = commit();
-    let (done, out) = init(
-        directory.path(),
-        &slack(&commit, &["--yes"]),
-        "",
-        Some(key()),
-    );
+    let (done, out) = init(directory.path(), &bot(&commit, &["--yes"]), "", Some(key()));
     assert_eq!(done, Ok(crate::DONE));
     assert!(out.contains(".github/workflows/release.yml:12 makes a release (gh release create) with ${{ secrets.RELEASE_PAT }}, a token init cannot classify; whether herald.yml runs on that release is not known, so the default is release: answer dispatch or job where it does not.\n"));
     assert!(out.contains("each published release then runs herald.\n"));
@@ -133,7 +137,7 @@ fn a_workflow_directory_init_cannot_read_through_is_a_doubt() {
     let commit = commit();
     let (done, out) = init(
         directory.path(),
-        &slack(&commit, &["--print", "--yes"]),
+        &bot(&commit, &["--print", "--yes"]),
         "",
         None,
     );
@@ -155,7 +159,9 @@ fn in_doubt_the_operator_is_asked_and_a_job_is_printed_and_no_workflow_written()
         &commit,
         &[
             "--variant",
-            "webhook",
+            "bot",
+            "--with",
+            "channel=C0123456789",
             "--announce",
             "none",
             "--runs-on",
@@ -179,7 +185,7 @@ fn in_doubt_the_operator_is_asked_and_a_job_is_printed_and_no_workflow_written()
         "answer one of release, dispatch, job, schedule\n",
         &format!("Commit {config}.\n"),
         "Add this job to .github/workflows/release.yml: it runs herald once publish has made the release.",
-        "  announce:\n    needs: [publish]\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    concurrency:\n      group: herald\n      cancel-in-progress: false\n    steps:\n",
+        "  announce:\n    needs: [publish]\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    concurrency:\n      group: herald\n      queue: max\n    steps:\n",
         &format!(
             "      - uses: nightworksio/herald@{commit}\n        with:\n          tag: ${{{{ github.ref_name }}}}\n        env:\n"
         ),
@@ -193,7 +199,7 @@ fn in_doubt_the_operator_is_asked_and_a_job_is_printed_and_no_workflow_written()
 #[test]
 fn a_job_with_a_config_that_polls_writes_a_scheduled_workflow_alone() {
     let directory = tempfile::tempdir().unwrap();
-    git(directory.path(), "git@github.com:owner/app.git");
+    git(directory.path(), "https://codeberg.org/owner/app.git");
     let commit = commit();
     let (done, out) = init(
         directory.path(),
@@ -211,12 +217,48 @@ fn a_job_with_a_config_that_polls_writes_a_scheduled_workflow_alone() {
         Some(key()),
     );
     assert_eq!(done, Ok(crate::DONE));
-    let text = workflow(directory.path(), GITHUB).unwrap();
-    assert!(text.starts_with("name: herald\n\non:\n  schedule:\n    - cron: \"17 * * * *\"\n\npermissions:\n  contents: read\n  pull-requests: read\n"));
+    let text = workflow(directory.path(), ".forgejo/workflows/herald.yml").unwrap();
+    assert!(text.starts_with("name: herald\n\non:\n  schedule:\n    - cron: \"17 * * * *\"\n\npermissions:\n  contents: read\n\n"));
     assert!(text.contains("        with:\n          command: poll\n"));
     assert!(out.contains("    needs: [<the job that makes the release>]\n"));
+    assert!(out.contains("    concurrency:\n      group: herald\n    steps:\n"));
     assert!(out.contains("Add this job to the workflow that makes the release:"));
     assert!(!out.contains("No workflow in"));
+}
+
+#[test]
+fn the_actions_cache_store_defaults_to_dispatch_and_refuses_release_and_job() {
+    let directory = tempfile::tempdir().unwrap();
+    git(directory.path(), "git@github.com:owner/app.git");
+    releasing(directory.path(), &published("${{ secrets.RELEASE_PAT }}"));
+    let commit = commit();
+    let unsaved = "--trigger: the actions-cache store saves records only from a run on the default branch, and a run on a release or in the release's workflow is on its tag, so it saves nothing; answer dispatch, which starts herald.yml on the default branch, or schedule";
+    for trigger in ["release", "job"] {
+        let (done, _) = init(
+            directory.path(),
+            &slack(&commit, &["--trigger", trigger, "--yes"]),
+            "",
+            Some(key()),
+        );
+        assert_eq!(done, Err(unsaved.to_owned()));
+        assert_eq!(written(directory.path()), None);
+    }
+    let (done, out) = init(
+        directory.path(),
+        &slack(&commit, &["--yes"]),
+        "",
+        Some(key()),
+    );
+    assert_eq!(done, Ok(crate::DONE));
+    assert!(out.contains("The actions-cache store saves records only from a run on the default branch, so herald.yml runs there when the job that makes a release starts it with the release's tag: dispatch. Where no workflow makes the release, answer schedule, which polls there.\n"), "{out}");
+    assert!(
+        out.contains(
+            "Add this step to the end of the job publish in .github/workflows/release.yml"
+        )
+    );
+    let text = workflow(directory.path(), GITHUB).unwrap();
+    assert!(text.starts_with("name: herald\n\non:\n  workflow_dispatch:\n"));
+    assert!(!text.contains("  release:\n"));
 }
 
 #[test]

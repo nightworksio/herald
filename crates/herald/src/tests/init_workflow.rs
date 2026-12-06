@@ -42,7 +42,7 @@ fn a_github_first_run_writes_a_workflow_pinned_to_the_commit_given_passing_each_
     );
     assert_eq!(done, Ok(crate::DONE));
     let expected = format!(
-        "name: herald\n\non:\n  release:\n    types: [published]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: herald\n  queue: max\n\njobs:\n  herald:\n    runs-on: ubuntu-latest\n    steps:\n{}      - uses: nightworksio/herald@{commit}\n        env:\n          HERALD_SLACK_WEBHOOK: ${{{{ secrets.HERALD_SLACK_WEBHOOK }}}}\n          HERALD_STORE_KEY: ${{{{ secrets.HERALD_STORE_KEY }}}}\n",
+        "name: herald\n\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: The release to announce, by its tag.\n        required: true\n        type: string\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: herald\n  queue: max\n\njobs:\n  herald:\n    runs-on: ubuntu-latest\n    steps:\n{}      - uses: nightworksio/herald@{commit}\n        with:\n          tag: ${{{{ inputs.tag }}}}\n        env:\n          HERALD_SLACK_WEBHOOK: ${{{{ secrets.HERALD_SLACK_WEBHOOK }}}}\n          HERALD_STORE_KEY: ${{{{ secrets.HERALD_STORE_KEY }}}}\n",
         checkout(false)
     );
     assert_eq!(
@@ -54,7 +54,9 @@ fn a_github_first_run_writes_a_workflow_pinned_to_the_commit_given_passing_each_
     let file = directory.path().join(GITHUB).display().to_string();
     for said in [
         format!("Wrote {config}.\nWrote {file}.\n"),
-        format!("Commit {config} and {file}: each published release then runs herald."),
+        format!(
+            "Commit {config} and {file}: each start of herald.yml with a release's tag then runs herald on the default branch."
+        ),
         format!("herald --config {config} doctor names anything it still lacks."),
     ] {
         assert!(out.contains(&said));
@@ -75,7 +77,7 @@ fn a_ghe_com_tenant_queues_each_run_and_a_server_runs_each_release_in_its_own_gr
         (
             "https://ghe.example/owner/app.git",
             &["--forge", "github"][..],
-            "  group: herald-${{ github.ref_name }}\n",
+            "  group: herald-${{ inputs.tag || github.ref_name }}\n",
         ),
     ] {
         let directory = tempfile::tempdir().unwrap();
@@ -93,7 +95,7 @@ fn a_ghe_com_tenant_queues_each_run_and_a_server_runs_each_release_in_its_own_gr
 }
 
 #[test]
-fn a_config_holding_a_rule_polls_hourly_and_reads_pull_requests() {
+fn a_config_holding_a_rule_polls_hourly_and_grants_what_its_config_needs() {
     let directory = tempfile::tempdir().unwrap();
     git(directory.path(), "git@github.com:owner/app.git");
     let commit = commit();
@@ -116,14 +118,16 @@ fn a_config_holding_a_rule_polls_hourly_and_reads_pull_requests() {
     assert_eq!(done, Ok(crate::DONE));
     let text = workflow(directory.path(), GITHUB).unwrap();
     for written in [
-        "on:\n  release:\n    types: [published]\n  schedule:\n    - cron: \"17 * * * *\"\n",
-        "permissions:\n  contents: read\n  pull-requests: read\n",
+        "on:\n  workflow_dispatch:\n",
+        "  schedule:\n    - cron: \"17 * * * *\"\n",
+        "permissions:\n  contents: read\n\n",
         "    runs-on: self-hosted\n",
     ] {
         assert!(text.contains(written));
     }
+    assert!(!text.contains("  release:\n"));
     assert!(
-        text.ends_with("        with:\n          command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}\n        env:\n          HERALD_SLACK_WEBHOOK: ${{ secrets.HERALD_SLACK_WEBHOOK }}\n          HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}\n"));
+        text.ends_with("        with:\n          command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}\n          tag: ${{ inputs.tag }}\n        env:\n          HERALD_SLACK_WEBHOOK: ${{ secrets.HERALD_SLACK_WEBHOOK }}\n          HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}\n"));
 }
 
 #[test]
@@ -180,7 +184,7 @@ fn without_a_release_s_commit_the_action_has_no_default_and_a_bad_one_is_asked_a
         untried(|trying| asked_where(directory.path(), &asked, &answers, (Some(key()), trying)));
     assert_eq!(done, Ok(crate::DONE));
     for said in [
-        "  actions: a GitHub Actions workflow, run on each published release\n",
+        "  actions: a GitHub Actions workflow, started as --trigger says\n",
         "  none: no workflow; herald runs on a host of its own\n",
         "Where herald runs [actions]: ",
         "give the commit by its full 40-character lowercase id",

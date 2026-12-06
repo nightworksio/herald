@@ -1,6 +1,6 @@
 # ADR-0091: `herald init` writes a first config and its workflow, and posts one test message
 
-**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05; decision 5 extended by [ADR-0117](0117-init-and-doctor-read-whether-the-repository-s-actions-settings-allow-herald-s-action-and-say-unknown-where-they-cannot-tell.md), which reads whether the repository's Actions settings allow the workflow's actions; decision 7's line naming the post, and decision 5's concurrency group by host, amended in place on 2026-12-06
+**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05; decision 5 extended by [ADR-0117](0117-init-and-doctor-read-whether-the-repository-s-actions-settings-allow-herald-s-action-and-say-unknown-where-they-cannot-tell.md), which reads whether the repository's Actions settings allow the workflow's actions; decision 7's line naming the post, and decision 5's concurrency group by host, its `permissions:` from what the config needs and the actions-cache store's triggers, amended in place on 2026-12-06
 **Date:** 2026-11-27
 
 ## Context
@@ -86,7 +86,12 @@ herald's posts back, so the markers store cannot keep "sent once" for them
      `release`. A token written as a value in a
      workflow is never said, only an expression naming one. `schedule` is
      refused on the markers store, on which `herald poll` stops for want
-     of cursors, as `herald doctor` says.
+     of cursors, as `herald doctor` says. On the actions-cache store, which
+     saves records only from a run on the default branch (ADR-0005),
+     `release` and `job` are refused, as a run on a release or in the
+     release's workflow is on its tag, and the default is `dispatch`,
+     whose `gh workflow run` starts `herald.yml` on the default branch,
+     whatever the workflows say.
    `--yes` takes every default and writes without asking; `--print` prints
    every file and writes none; three refused answers or Ctrl-C write
    nothing, as in the merge-queue wizard.
@@ -108,8 +113,14 @@ herald's posts back, so the markers store cannot keep "sent once" for them
    one `[destinations.*]`, one `[sources.*]`, the preset tables) and one
    workflow file, never over an existing one (refused, with `--print`
    offered):
-   - GitHub: `.github/workflows/herald.yml` with
-     `permissions: contents: read`, a concurrency group (`herald` with
+   - GitHub: `.github/workflows/herald.yml` with the `permissions:` the
+     config needs granted to the job's own token, as
+     `herald doctor --permissions --for actions` prints them
+     ([ADR-0100](0100-a-generated-page-names-every-permission-host-and-record-herald-uses-and-doctor-names-this-config-s.md):
+     `contents: read` for the checkout and each entry a request the job's
+     token makes needs, each request of a source that no entry can grant
+     said before the files are written, with a GitHub App to read as in
+     its place), a concurrency group (`herald` with
      `queue: max` where the source's API is github.com's or a GHE.com
      tenant's, as GitHub runs those and queues each pending run in FIFO
      order, <https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency>;
@@ -124,12 +135,13 @@ herald's posts back, so the markers store cannot keep "sent once" for them
      comment after the pin: the Action runs the attested binary of the
      release its pinned commit is (ADR-0012), so a pin moved to another
      release's commit moves the binary with it; and where the config holds a rule or a report, a `schedule`
-     that polls hourly (`17 * * * *`) with `pull-requests: read`, the
+     that polls hourly (`17 * * * *`), the
      Action's `command` being `poll` on the schedule and `announce` on a
      release. What starts it is the trigger's:
      - `release`: `release: published`;
      - `dispatch`: `release: published` and `workflow_dispatch` with a
-       required `tag` input, passed as the Action's `tag`; init prints the
+       required `tag` input, passed as the Action's `tag`, or on the
+       actions-cache store `workflow_dispatch` alone; init prints the
        step the release's job ends with, `gh workflow run herald.yml
        --repo <host>/<owner>/<name> --field tag=<tag>` with the run's own
        token as `GH_TOKEN` (`GH_ENTERPRISE_TOKEN` on a GitHub Enterprise
@@ -138,7 +150,8 @@ herald's posts back, so the markers store cannot keep "sent once" for them
        token made it (the page above);
      - `job`: init prints an announce job for the workflow that makes the
        release, `needs:` the job found making it, running the same steps
-       with the Action's `tag` set to `github.ref_name`, as herald's own
+       under the same `permissions:` and concurrency group, with the
+       Action's `tag` set to `github.ref_name`, as herald's own
        `release.yml` announces itself; it writes no workflow for it, since
        it never writes over one, and writes `herald.yml` only where the
        config polls;

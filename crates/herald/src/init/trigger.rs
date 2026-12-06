@@ -9,10 +9,18 @@ use herald_sources_forge::Forge;
 
 use super::made::{Detected, Making, detected};
 use super::workflow::{Ci, FILE, Workflow, dispatching};
+use super::written::Kept;
 use crate::asking::{Asking, Question};
 
 /// Why `--trigger schedule` is refused on the markers store.
 const UNCURSORED: &str = "herald poll stops on the markers store, which keeps no cursors, so schedule announces nothing there; answer another trigger";
+
+/// Why `--trigger release` and `--trigger job` are refused on the
+/// actions-cache store.
+const UNSAVED: &str = "the actions-cache store saves records only from a run on the default branch, and a run on a release or in the release's workflow is on its tag, so it saves nothing; answer dispatch, which starts herald.yml on the default branch, or schedule";
+
+/// Why a first run on the actions-cache store defaults to `dispatch`.
+const CACHED: &str = "The actions-cache store saves records only from a run on the default branch, so herald.yml runs there when the job that makes a release starts it with the release's tag: dispatch. Where no workflow makes the release, answer schedule, which polls there.";
 
 /// Where the release's workflow does not run on its tag's push.
 const UNTAGGED: &str = "It names the release by github.ref_name, the tag a tag's push runs on; where that workflow runs on anything else, give the release's tag there.";
@@ -62,8 +70,9 @@ impl Trigger {
         }
     }
 
-    /// Whether herald.yml runs on a published release.
-    pub(crate) const fn announces_on_release(self) -> bool {
+    /// Whether herald.yml announces a release: run on it where its store
+    /// allows, or started with its tag.
+    pub(crate) const fn announces(self) -> bool {
         matches!(self, Self::Release | Self::Dispatch)
     }
 }
@@ -71,16 +80,20 @@ impl Trigger {
 /// What starts herald on `ci` for the repository in `directory`, asked as
 /// `given` answers it, with what its workflows say: the trigger that
 /// announces a release they make where they say, `release` where they make
-/// none or it is not known, each said with why. `markers` holds where the
-/// store keeps no cursors, on which `schedule` is refused.
+/// none or it is not known, each said with why. On `store`, the markers
+/// store, which keeps no cursors, refuses `schedule`; the actions-cache
+/// store, which a run saves on the default branch alone, defaults to
+/// `dispatch` and refuses `release` and `job`.
 pub(crate) async fn triggered(
     (ci, directory): (Ci, &Path),
     given: Option<&str>,
-    markers: bool,
+    store: &Kept,
     asking: &mut Asking<'_>,
 ) -> Result<(Trigger, Detected), String> {
     let detected = detected(ci, directory).await;
+    let cached = *store == Kept::ActionsCache;
     let (default, why) = match &detected {
+        _ if cached => (Trigger::Dispatch, CACHED.to_owned()),
         Detected::Own(making) => (
             Trigger::Dispatch,
             format!(
@@ -131,8 +144,11 @@ pub(crate) async fn triggered(
                     .copied()
                     .find(|trigger| trigger.name() == answer)
                     .ok_or_else(|| format!("answer one of {names}"))?;
-                if markers && trigger == Trigger::Schedule {
+                if *store == Kept::Markers && trigger == Trigger::Schedule {
                     return Err(UNCURSORED.to_owned());
+                }
+                if cached && matches!(trigger, Trigger::Release | Trigger::Job) {
+                    return Err(UNSAVED.to_owned());
                 }
                 Ok(trigger)
             },
@@ -199,10 +215,14 @@ pub(crate) fn said(added: Option<&(String, String)>, asking: &mut Asking<'_>) {
     }
 }
 
-/// What committing `paths` starts, as `trigger` runs herald.
-pub(crate) fn started(trigger: Trigger, paths: &str) -> String {
+/// What committing `paths` starts, as `trigger` runs herald, on the
+/// actions-cache store where `cached`.
+pub(crate) fn started(trigger: Trigger, cached: bool, paths: &str) -> String {
     match trigger {
         Trigger::Release => format!("Commit {paths}: each published release then runs herald."),
+        Trigger::Dispatch if cached => format!(
+            "Commit {paths}: each start of herald.yml with a release's tag then runs herald on the default branch."
+        ),
         Trigger::Dispatch => format!(
             "Commit {paths}: each published release then runs herald, and so does each start of herald.yml with a release's tag."
         ),

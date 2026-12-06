@@ -9,26 +9,23 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
-use herald_compose::{GITHUB_TOKEN, Hosting};
+use herald_compose::Hosting;
 use herald_config::{Config, Preset, SHIPPED};
-use herald_core::Address;
-use herald_kinds::{Answer, FirstRun, Variant, Written};
-use herald_ports::Secret;
+use herald_kinds::{Answer, Entry, FirstRun, Variant, Written};
 use herald_sources_forge::Forge;
 use tokio::io::AsyncBufRead;
 
+use self::allowed::allowed;
 use self::remote::Remote;
 pub(crate) use self::tested::Trying;
 use self::trigger::Trigger;
-use self::workflow::{
-    Ci, GITLAB_CI, RELEASED, Released, UNIMAGED, Workflow, checkout, labelled, pinnable,
-};
+use self::workflow::{Ci, GITLAB_CI, RELEASED, Released, UNIMAGED, Workflow, labelled, pinnable};
 use self::written::{First, Kept, STORE_KEY, STORE_TOKEN};
-use crate::actions_policy::{Run, herald_action, judged, unknown};
 use crate::asking::{Asking, NONE, Question};
 use crate::cli::CONFIG;
 use crate::{DONE, STOPPED};
 
+mod allowed;
 pub(crate) mod made;
 pub(crate) mod remote;
 mod tested;
@@ -163,7 +160,7 @@ pub(crate) async fn initialising(
             trigger::triggered(
                 (*ci, directory),
                 asked.trigger.as_deref(),
-                store == Kept::Markers,
+                &store,
                 &mut asking,
             )
             .await?,
@@ -182,11 +179,19 @@ pub(crate) async fn initialising(
     let text = first.text();
     let config = crate::loaded(path, &text, trying.vars)
         .map_err(|why| format!("{why}\nNothing was written."))?;
+    let granted = crate::needs(path, &text, trying.vars)
+        .map(|needs| herald_config::granted(&config, &needs))
+        .map_err(|why| format!("{why}\nNothing was written."))?;
+    let permissions: Vec<Entry> = granted.entries.iter().map(|(entry, _)| *entry).collect();
     let secrets = first.secrets();
     let trigger = triggered.as_ref().map(|(trigger, _)| *trigger);
     let hosted = forge == Forge::GitHub
         && herald_wire::github::hosted(&herald_wire::github::api(api.as_deref()));
-    let workflow = workflow(&ran, (path, &config), (&secrets, trigger, hosted));
+    let workflow = workflow(
+        &ran,
+        (path, &config, &permissions, &store),
+        (&secrets, trigger, hosted),
+    );
     let mut files = vec![(path.to_owned(), text)];
     files.extend(
         workflow
@@ -208,12 +213,21 @@ pub(crate) async fn initialising(
         return Ok(DONE);
     }
     let vouched = asked.api.is_some() || !asking.yes;
-    let allowed = allowed(
+    let mut allowed = allowed(
         (forge, api.as_deref(), &repository),
         (&ran, vouched),
         trying,
     )
     .await;
+    if matches!(
+        ran,
+        Ran::Workflow {
+            ci: Ci::Actions,
+            ..
+        }
+    ) {
+        allowed.extend(crate::permissions::beyond(&granted));
+    }
     let written = finish(
         &files,
         (&first, variant, &ran, &allowed),
@@ -732,10 +746,12 @@ async fn pinned(
 
 /// The workflow `ran` runs for the config at `path`, started as `trigger`
 /// says, on a forge GitHub itself runs where `hosted`: it polls where
-/// `config` holds a rule or a report, and passes each of `secrets`.
+/// `config` holds a rule or a report, grants its job's own token
+/// `permissions`, runs on no release where `store` keeps the records in
+/// the Actions cache, and passes each of `secrets`.
 fn workflow<'a>(
     ran: &'a Ran,
-    (path, config): (&'a str, &Config),
+    (path, config, permissions, store): (&'a str, &Config, &'a [Entry], &Kept),
     (secrets, trigger, hosted): (&'a [&'a str], Option<Trigger>, bool),
 ) -> Option<Workflow<'a>> {
     let (
@@ -762,6 +778,8 @@ fn workflow<'a>(
         config: name,
         secrets,
         polls: !config.rules.is_empty() || !config.reports.is_empty(),
+        permissions,
+        cached: *store == Kept::ActionsCache,
         trigger,
         hosted,
     })
@@ -780,71 +798,9 @@ fn shown(files: &[(String, String)]) -> String {
     }
 }
 
-/// What the Actions settings of `repository` on `forge`, at `api` or the
-/// forge's own, say of the actions the GitHub workflow `ran` names, read
-/// with the token in `trying`'s `GITHUB_TOKEN`: a line each (ADR-0117).
-/// The token goes to GitHub's own API, a GHE.com tenant's, or an `api` the
-/// operator `vouched` for by `--api` or by answering its question; any
-/// other `api` is left unread.
-async fn allowed(
-    (forge, api, repository): (Forge, Option<&str>, &str),
-    (ran, vouched): (&Ran, bool),
-    trying: &Trying<'_>,
-) -> Vec<String> {
-    let Ran::Workflow {
-        ci: Ci::Actions,
-        commit,
-        ..
-    } = ran
-    else {
-        return Vec::new();
-    };
-    let token = crate::var(trying.vars, GITHUB_TOKEN).map(|token| Secret::new(GITHUB_TOKEN, token));
-    let (action, pin) = checkout().split_once('@').unwrap_or_default();
-    let runs = [
-        Run {
-            action: herald_action(),
-            reference: Some(commit.as_str()),
-        },
-        Run {
-            action,
-            reference: pin.split_whitespace().next(),
-        },
-    ];
-    let findings = match api {
-        None => {
-            judged(
-                trying.connect,
-                (&forge.api_at(forge.public_host()), repository),
-                token,
-                &runs,
-            )
-            .await
-        }
-        Some(api)
-            if vouched
-                || Address::parse(api)
-                    .is_some_and(|address| Forge::at(address.host()) == Some(Forge::GitHub)) =>
-        {
-            judged(trying.connect, (api, repository), token, &runs).await
-        }
-        Some(api) => unknown(
-            repository,
-            &runs,
-            &format!(
-                "{GITHUB_TOKEN} goes to {api} only where --api names it; give --api to read them"
-            ),
-        ),
-    };
-    findings
-        .notes
-        .into_iter()
-        .chain(findings.mistakes)
-        .collect()
-}
-
 /// `files`, the config first, shown, then what the repository's Actions
-/// settings say of the workflow's actions, `allowed`; then each file
+/// settings say of the workflow's actions and each request of a source the
+/// job's own token cannot make, `allowed`; then each file
 /// written to its path once confirmed, with each secret `first` names
 /// said: its name, where the forge keeps it and how it is made; then how
 /// herald runs, as `ran` and `trigger` say, and what the operator adds to
@@ -889,7 +845,11 @@ async fn finish(
     match ran {
         Ran::Workflow { .. } => {
             if let Some(trigger) = trigger {
-                asking.say(&trigger::started(trigger, &paths.join(" and ")));
+                asking.say(&trigger::started(
+                    trigger,
+                    *first.store == Kept::ActionsCache,
+                    &paths.join(" and "),
+                ));
             }
             asking.say(&format!(
                 "herald --config {path} doctor names anything it still lacks."
@@ -954,112 +914,4 @@ fn said(first: &First<'_>, variant: &Variant, key: Option<&str>, asking: &mut As
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn one_file_is_shown_as_its_text_and_several_each_under_its_path() {
-        let file = |path: &str, text: &str| (path.to_owned(), text.to_owned());
-        assert_eq!(shown(&[file("a.toml", "a = 1\n")]), "a = 1\n");
-        assert_eq!(
-            shown(&[file("a.toml", "a = 1\n"), file("b.yml", "b: 2\n")]),
-            "==> a.toml <==\na = 1\n\n==> b.yml <==\nb: 2\n"
-        );
-    }
-
-    const SENDS: FirstRun = FirstRun {
-        kind: "mail",
-        described: "mail",
-        variants: &[Variant {
-            name: "send",
-            described: "it sends only",
-            reads_back: false,
-            asks: &[],
-        }],
-    };
-
-    fn unanswered() -> Answers {
-        Answers {
-            forge: None,
-            repository: None,
-            api: None,
-            chat: None,
-            variant: None,
-            with: Vec::new(),
-            announce: Vec::new(),
-            store_token: None,
-            runs: None,
-            action: None,
-            runs_on: None,
-            trigger: None,
-            host: None,
-            yes: true,
-            print: false,
-        }
-    }
-
-    #[test]
-    fn a_release_build_pins_its_own_commit_and_release_unless_another_commit_is_given() {
-        let released = Released {
-            commit: "1f2e3d4c5b6a7980112233445566778899aabbcc",
-            tag: "v0.1.0",
-        };
-        let mut out = Vec::new();
-        let mut answers: &[u8] = b"";
-        let mut asking = Asking {
-            answers: &mut answers,
-            out: &mut out,
-            yes: true,
-        };
-        let mut asked = unanswered();
-        let taken = pollster::block_on(pinned(Ci::Actions, &asked, Some(released), &mut asking));
-        assert_eq!(
-            taken,
-            Ok(Ran::Workflow {
-                ci: Ci::Actions,
-                commit: released.commit.to_owned(),
-                release: Some("v0.1.0"),
-                runner: "ubuntu-latest".to_owned(),
-            })
-        );
-        let other = "0a".repeat(20);
-        asked.action = Some(other.clone());
-        let taken = pollster::block_on(pinned(Ci::Actions, &asked, Some(released), &mut asking));
-        assert_eq!(
-            taken,
-            Ok(Ran::Workflow {
-                ci: Ci::Actions,
-                commit: other,
-                release: None,
-                runner: "ubuntu-latest".to_owned(),
-            })
-        );
-    }
-
-    #[test]
-    fn a_way_in_that_cannot_read_its_posts_back_keeps_its_records_in_its_forge_s_own_store() {
-        let asked = unanswered();
-        let mut out = Vec::new();
-        let mut answers: &[u8] = b"";
-        let mut asking = Asking {
-            answers: &mut answers,
-            out: &mut out,
-            yes: true,
-        };
-        let branch = |kind| Kept::Branch {
-            kind,
-            token: STORE_TOKEN.to_owned(),
-        };
-        for (forge, store) in [
-            (Forge::GitHub, Kept::ActionsCache),
-            (Forge::Forgejo, branch("forgejo-branch")),
-            (Forge::GitLab, branch("gitlab-branch")),
-        ] {
-            let taken = pollster::block_on(way_in(&SENDS, forge, &asked, &mut asking));
-            assert_eq!(
-                taken.map(|(variant, store)| (variant.name, store)),
-                Ok(("send", store))
-            );
-        }
-    }
-}
+mod tests;

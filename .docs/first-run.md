@@ -20,18 +20,19 @@ config, and `herald doctor` judges it.
 
 - `actions` (GitHub) writes `.github/workflows/herald.yml`, and
   `forgejo-actions` (Forgejo) writes `.forgejo/workflows/herald.yml`,
-  naming each Action by its full URL. Each runs herald's Action on every
-  published release, with `permissions: contents: read`, a concurrency
-  group (below), the checkout keeping no credential, and each
-  secret the config names passed from the forge's own secret of that name.
-  Where the config holds a rule or a report, such as
-  `herald:review-reminders`, it also polls hourly at 17 minutes past
-  (`schedule`), reading pull requests (`pull-requests: read`).
-  `herald doctor --permissions --for actions` prints the `permissions:`
-  block a config needs once it has the job's own `GITHUB_TOKEN` make
-  requests, as a source's `token`, a `write` credential or a git-branch
-  store's: each entry with what needs it, and each request no entry
-  grants, with why.
+  naming each Action by its full URL. Each runs herald's Action as
+  `--trigger` says, with the `permissions:` the config needs granted to
+  the job's own token, a concurrency group (below), the checkout keeping
+  no credential, and each secret the config names passed from the forge's
+  own secret of that name. Where the config holds a rule or a report, such
+  as `herald:review-reminders`, it also polls hourly at 17 minutes past
+  (`schedule`). The `permissions:` are those
+  `herald doctor --permissions --for actions` prints: `contents: read`
+  for the checkout, and each entry a request needs once the job's own
+  `GITHUB_TOKEN` makes it, as a source's `token`, a `write` credential or
+  a git-branch store's. Each request a source makes with that token that
+  no entry can grant is said before the files are written, with a GitHub
+  App to read as in its place.
 - The concurrency group is `herald` with `queue: max` where GitHub itself
   runs the forge (github.com, or a GHE.com tenant's `api.<tenant>.ghe.com`),
   so one run goes at a time and every pending run waits its turn. A GitHub
@@ -79,7 +80,8 @@ says so, and that `workflow_dispatch` always starts one. A workflow on
 
 - `release`: `herald.yml` runs on each published release.
 - `dispatch` (GitHub alone): `herald.yml` runs on each published release
-  and on `workflow_dispatch` with a `tag` input, which it announces.
+  and on `workflow_dispatch` with a `tag` input, which it announces; on
+  the `actions-cache` store, on `workflow_dispatch` alone.
   `herald init` prints the step to add at the end of the job that makes
   the release:
 
@@ -97,7 +99,8 @@ says so, and that `workflow_dispatch` always starts one. A workflow on
 - `job`: `herald init` prints an announce job for the workflow that makes
   the release, `needs:` the job that makes it, running herald's Action
   with `tag: ${{ github.ref_name }}`, as herald's own release workflow
-  announces itself. It never writes into that workflow; it writes
+  announces itself, with the `permissions:` and the concurrency group
+  `herald.yml` would have. It never writes into that workflow; it writes
   `herald.yml` only where the config polls.
 - `schedule`: `herald.yml` polls hourly (`17 * * * *`) and announces each
   release it has not, which needs a store that keeps cursors: it is
@@ -107,6 +110,14 @@ says so, and that `workflow_dispatch` always starts one. A workflow on
 `dispatch` and `job` name the release by `github.ref_name`, the tag a
 tag's push runs on; where the release's workflow runs on anything else,
 give the release's tag there.
+
+The `actions-cache` store saves records only from a run on the default
+branch ([The store](#the-store)), and a run on a published release, or in
+the release's workflow, is on the release's tag. On that store `release`
+and `job` are refused, saying why, and `dispatch` is the default whatever
+the workflows say: `gh workflow run` starts `herald.yml` on the default
+branch where it names no `--ref`. Where no workflow makes the release,
+`schedule` polls there.
 
 Where `--trigger` is not given, `herald init` reads the workflow files of
 the repository (`.github/workflows`, or `.forgejo/workflows` on Forgejo;
@@ -140,7 +151,8 @@ looks for a step that makes a release:
   workflow nor which token may start one through its API. A token
   written as a value in a workflow is never printed.
 
-The operator is asked with that default; `--yes` takes it.
+The operator is asked with that default, or the `actions-cache` store's;
+`--yes` takes it.
 
 On GitLab `herald init` writes no job, so `--trigger` does not apply.
 GitLab's documentation says a tag that a CI job's release creates starts
@@ -250,6 +262,7 @@ on:
       tag:
         description: The release to announce, by its tag.
         required: true
+        type: string
   schedule:
     - cron: "17 * * * *"
 
@@ -257,7 +270,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: herald-${{ inputs.tag || github.ref_name }}
+  group: herald
+  queue: max
 
 jobs:
   herald:
@@ -278,15 +292,17 @@ jobs:
 A `workflow_dispatch` run starts even where the run's own token dispatches
 it, unlike most events that token makes
 ([GitHub](https://docs.github.com/en/actions/concepts/security/github_token)).
-Each announcement runs in its release's own `concurrency` group, and the polls
-in the default branch's, so no poll cancels an announcement waiting for its
-turn.
-GitHub cancels a run waiting in a `concurrency` group when another run of
-that group queues, whatever `cancel-in-progress` says
+This is the workflow `herald init` writes for the `actions-cache` store
+([What starts herald](#what-starts-herald)). The group `herald` with
+`queue: max` runs one run at a time and keeps every pending run waiting
+its turn, where GitHub itself runs the forge. A GitHub Enterprise Server
+takes no `queue`, and GitHub cancels a run waiting in a `concurrency`
+group when another run of that group queues, whatever
+`cancel-in-progress` says
 ([GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency)),
-so a group every release shared could drop a release's announcement: each
-announcement's group is its release's own, which the `markers` store's
-workflow keeps too.
+so there each announcement runs in its release's own group,
+`herald-${{ inputs.tag || github.ref_name }}`, and the polls in the
+default branch's, so no poll cancels an announcement waiting for its turn.
 
 ## Making each credential
 

@@ -3,6 +3,7 @@
 
 use std::fmt::Write as _;
 
+use herald_kinds::Entry;
 use herald_sources_forge::Forge;
 
 use super::trigger::Trigger;
@@ -77,8 +78,8 @@ impl Ci {
     /// What it is, as a first run offers it.
     pub(crate) const fn described(self) -> &'static str {
         match self {
-            Self::Actions => "a GitHub Actions workflow, run on each published release",
-            Self::ForgejoActions => "a Forgejo Actions workflow, run on each published release",
+            Self::Actions => "a GitHub Actions workflow, started as --trigger says",
+            Self::ForgejoActions => "a Forgejo Actions workflow, started as --trigger says",
         }
     }
 
@@ -174,6 +175,12 @@ pub(crate) struct Workflow<'a> {
     pub(crate) secrets: &'a [&'a str],
     /// Whether its config holds a rule or a report, which it polls for.
     pub(crate) polls: bool,
+    /// The entries of its job's `permissions:`, as the config needs them
+    /// granted to the job's own token.
+    pub(crate) permissions: &'a [Entry],
+    /// Whether its store keeps the records in the Actions cache, which a
+    /// run saves only on the default branch, so it runs on no release.
+    pub(crate) cached: bool,
     /// What starts it.
     pub(crate) trigger: Trigger,
     /// Whether GitHub itself runs the forge: github.com or a GHE.com
@@ -185,6 +192,20 @@ impl Workflow<'_> {
     /// Whether it runs on a schedule, polling.
     fn scheduled(&self) -> bool {
         self.polls || self.trigger == Trigger::Schedule
+    }
+
+    /// Whether it runs on a published release.
+    fn on_release(&self) -> bool {
+        self.trigger.announces() && !self.cached
+    }
+
+    /// Its `permissions:` entries, each on a line under `indent`.
+    fn granted(&self, indent: &str) -> String {
+        let mut text = String::new();
+        for entry in self.permissions {
+            let _ = writeln!(text, "{indent}{entry}");
+        }
+        text
     }
 
     /// Whether it is written at all: not where the release's workflow
@@ -211,9 +232,9 @@ impl Workflow<'_> {
 
     /// Its text.
     pub(crate) fn text(&self) -> String {
-        let announces = self.trigger.announces_on_release();
+        let announces = self.trigger.announces();
         let mut text = String::from("name: herald\n\non:\n");
-        if announces {
+        if self.on_release() {
             text.push_str("  release:\n    types: [published]\n");
         }
         if self.trigger == Trigger::Dispatch {
@@ -222,10 +243,8 @@ impl Workflow<'_> {
         if self.scheduled() {
             let _ = write!(text, "  schedule:\n    - cron: \"{POLL_CRON}\"\n");
         }
-        text.push_str("\npermissions:\n  contents: read\n");
-        if self.polls {
-            text.push_str("  pull-requests: read\n");
-        }
+        text.push_str("\npermissions:\n");
+        text.push_str(&self.granted("  "));
         let _ = write!(
             text,
             "\nconcurrency:\n{}\njobs:\n  herald:\n",
@@ -249,11 +268,17 @@ impl Workflow<'_> {
     }
 
     /// The announce job the release's workflow runs once the job `needs`
-    /// names has made the release, announcing it by the tag the run is on.
+    /// names has made the release, announcing it by the tag the run is on,
+    /// with the workflow's own permissions and concurrency group.
     pub(crate) fn job(&self, needs: &str) -> String {
+        let mut concurrency = String::new();
+        for line in self.concurrency().lines() {
+            let _ = writeln!(concurrency, "    {line}");
+        }
         let mut text = format!(
-            "  announce:\n    needs: [{needs}]\n    runs-on: {}\n    permissions:\n      contents: read\n    concurrency:\n      group: herald\n      cancel-in-progress: false\n    steps:\n",
-            self.runner
+            "  announce:\n    needs: [{needs}]\n    runs-on: {}\n    permissions:\n{}    concurrency:\n{concurrency}    steps:\n",
+            self.runner,
+            self.granted("      ")
         );
         text.push_str(&self.steps(vec!["tag: ${{ github.ref_name }}".to_owned()]));
         text
@@ -316,7 +341,12 @@ pub(crate) fn dispatching(enterprise: bool) -> String {
 
 #[cfg(test)]
 mod tests {
+    use herald_kinds::JobPermission;
+
     use super::*;
+
+    /// The entries of a job that reads the repository alone.
+    const READ: &[Entry] = &[Entry::read(JobPermission::Contents)];
 
     #[test]
     fn a_release_is_named_only_by_its_commit_and_its_tag_together() {
@@ -341,6 +371,8 @@ mod tests {
             config: Some("announce.toml"),
             secrets: &["HERALD_SLACK_WEBHOOK"],
             polls: false,
+            permissions: READ,
+            cached: false,
             trigger: Trigger::Release,
             hosted: true,
         };
@@ -367,6 +399,8 @@ mod tests {
             config: None,
             secrets: &["HERALD_SLACK_WEBHOOK"],
             polls: false,
+            permissions: READ,
+            cached: false,
             trigger: Trigger::Release,
             hosted: true,
         };
@@ -388,6 +422,8 @@ mod tests {
             config: None,
             secrets: &[],
             polls: false,
+            permissions: READ,
+            cached: false,
             trigger: Trigger::Release,
             hosted: true,
         };
@@ -441,6 +477,8 @@ mod tests {
                 config: None,
                 secrets: &[],
                 polls: false,
+                permissions: READ,
+                cached: false,
                 trigger,
                 hosted,
             };
