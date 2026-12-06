@@ -3294,6 +3294,7 @@ Generations of the GitHub Actions cache.
 | `store.key.secret` | string | The secret's name. |
 | `store.kind` | string |  |
 | `store.prefix` | string | What every generation's key starts with, so two configs in one repository keep their records apart; `herald-state` where absent. |
+| `store.saves` | [Saves](#saves) | Which runs save a generation: "default-branch", where absent, a run on the repository's default branch alone, whose generations every run restores; or "each-ref", a run on any ref, whose generations only later runs on that ref and on the default branch's restore. |
 
 ### `store` of kind `repo-variables`
 
@@ -3315,7 +3316,8 @@ The repository's variables.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `store.api` | string | The API's base URL, for a GitHub Enterprise Server; GitHub's own API where absent. |
+| `store.api` | string | The API's base URL, for a GitHub Enterprise Server or a GHE.com tenant; GitHub's own API where absent. |
+| `store.app` | string | The GitHub App the store writes as, by the name of its `[github_apps.<name>]` table, in place of `token`: herald mints its installation tokens itself, each holding Variables: write on the repository alone (ADR-0118). |
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write is tried. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
@@ -3329,7 +3331,7 @@ The repository's variables.
 | `store.lock_lease` | [LockLease](#locklease) | How long the store's lock holds before it is taken as abandoned. |
 | `store.lock_patience` | [LockPatience](#lockpatience) | How many times a lock with no time to judge its age by is found held, unchanged, before it is taken as abandoned. |
 | `store.repository` | string | The repository, as `owner/name`; the run's own where absent. |
-| `store.token` | table | The secret holding a token with the repository's Variables permission; the job's own token cannot write variables. |
+| `store.token` | table | The secret holding a token with the repository's Variables permission, in place of `app`; the job's own token cannot write variables. |
 | `store.token.secret` | string | The secret's name. |
 
 ## `tasks`
@@ -3841,6 +3843,10 @@ What a run did that is announced.
 ### RunFrom
 
 What a run is read from.
+
+### Saves
+
+Which runs save a generation of the records (ADR-0005).
 
 ### Severity
 
