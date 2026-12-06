@@ -268,14 +268,11 @@ mod tests {
             polls: false,
         };
         let text = workflow.text();
-        assert!(
-            text.contains(&format!(
-                "      - uses: nightworksio/herald@{} # v0.1.0\n        env:\n",
-                "c".repeat(40)
-            )),
-            "{text}"
-        );
-        assert!(!text.contains("release: v0.1.0"), "{text}");
+        assert!(text.contains(&format!(
+            "      - uses: nightworksio/herald@{} # v0.1.0\n        env:\n",
+            "c".repeat(40)
+        )));
+        assert!(!text.contains("release: v0.1.0"));
     }
 
     #[test]
