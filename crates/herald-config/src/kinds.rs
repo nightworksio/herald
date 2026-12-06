@@ -591,7 +591,7 @@ mod tests {
         assert_eq!(none.store_kinds(), Vec::<&str>::new());
         assert_eq!(
             format!("{none:?}"),
-            "Kinds { destinations: [], sources: [], stores: [] }"
+            "Kinds { destinations: [], sources: [], stores: [], hosts: [] }"
         );
         assert!(none.source_named("github").is_none());
         assert!(none.destination_named("discord").is_none());
