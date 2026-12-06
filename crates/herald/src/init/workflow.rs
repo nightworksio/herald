@@ -154,9 +154,24 @@ pub(crate) struct Workflow<'a> {
     pub(crate) secrets: &'a [&'a str],
     /// Whether it polls on a schedule as well.
     pub(crate) polls: bool,
+    /// Whether GitHub itself runs the forge: github.com or a GHE.com
+    /// tenant, whose concurrency group queues every pending run.
+    pub(crate) hosted: bool,
 }
 
 impl Workflow<'_> {
+    /// Its concurrency group: one that queues every pending run where
+    /// GitHub itself runs the forge; one per release on a GitHub Enterprise
+    /// Server, which takes no `queue` and cancels a group's pending run when
+    /// a later one arrives; and one on Forgejo.
+    const fn concurrency(&self) -> &'static str {
+        match (self.ci, self.hosted) {
+            (Ci::Actions, true) => "  group: herald\n  queue: max\n",
+            (Ci::Actions, false) => "  group: herald-${{ github.ref_name }}\n",
+            (Ci::ForgejoActions, _) => "  group: herald\n",
+        }
+    }
+
     /// Its text.
     pub(crate) fn text(&self) -> String {
         let mut text = String::from("name: herald\n\non:\n  release:\n    types: [published]\n");
@@ -167,7 +182,11 @@ impl Workflow<'_> {
         if self.polls {
             text.push_str("  pull-requests: read\n");
         }
-        text.push_str("\nconcurrency:\n  group: herald\n\njobs:\n  herald:\n");
+        let _ = write!(
+            text,
+            "\nconcurrency:\n{}\njobs:\n  herald:\n",
+            self.concurrency()
+        );
         let _ = writeln!(text, "    runs-on: {}\n    steps:", self.runner);
         let _ = writeln!(
             text,
@@ -242,6 +261,7 @@ mod tests {
             config: Some("announce.toml"),
             secrets: &["HERALD_SLACK_WEBHOOK"],
             polls: false,
+            hosted: true,
         };
         let text = workflow.text();
         let commit = "c".repeat(40);
@@ -266,6 +286,7 @@ mod tests {
             config: None,
             secrets: &["HERALD_SLACK_WEBHOOK"],
             polls: false,
+            hosted: true,
         };
         let text = workflow.text();
         assert!(text.contains(&format!(
@@ -285,6 +306,7 @@ mod tests {
             config: None,
             secrets: &[],
             polls: false,
+            hosted: true,
         };
         let text = workflow.text();
         assert!(!text.contains("env:"));
@@ -292,6 +314,37 @@ mod tests {
             "      - uses: nightworksio/herald@{}\n",
             "c".repeat(40)
         )));
+    }
+
+    #[test]
+    fn github_itself_queues_each_run_and_a_server_runs_each_release_in_its_own_group() {
+        for (ci, hosted, group) in [
+            (Ci::Actions, true, "  group: herald\n  queue: max\n"),
+            (
+                Ci::Actions,
+                false,
+                "  group: herald-${{ github.ref_name }}\n",
+            ),
+            (Ci::ForgejoActions, true, "  group: herald\n"),
+            (Ci::ForgejoActions, false, "  group: herald\n"),
+        ] {
+            let workflow = Workflow {
+                ci,
+                commit: &"c".repeat(40),
+                release: None,
+                runner: ci.runner(),
+                config: None,
+                secrets: &[],
+                polls: false,
+                hosted,
+            };
+            assert!(
+                workflow
+                    .text()
+                    .contains(&format!("\nconcurrency:\n{group}\njobs:\n")),
+                "{ci:?} {hosted}"
+            );
+        }
     }
 
     #[test]

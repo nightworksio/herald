@@ -21,12 +21,19 @@ config, and `herald doctor` judges it.
 - `actions` (GitHub) writes `.github/workflows/herald.yml`, and
   `forgejo-actions` (Forgejo) writes `.forgejo/workflows/herald.yml`,
   naming each Action by its full URL. Each runs herald's Action on every
-  published release, with `permissions: contents: read`, one run at a time
-  (`concurrency: herald`), the checkout keeping no credential, and each
+  published release, with `permissions: contents: read`, a concurrency
+  group (below), the checkout keeping no credential, and each
   secret the config names passed from the forge's own secret of that name.
   Where the config holds a rule or a report, such as
   `herald:review-reminders`, it also polls hourly at 17 minutes past
   (`schedule`), reading pull requests (`pull-requests: read`).
+- The concurrency group is `herald` with `queue: max` where GitHub itself
+  runs the forge (github.com, or a GHE.com tenant's `api.<tenant>.ghe.com`),
+  so one run goes at a time and every pending run waits its turn. A GitHub Enterprise Server takes no
+  `queue`, and a group's pending run is cancelled when a later one
+  arrives, so there each release runs in a group of its own,
+  `herald-${{ github.ref_name }}`, and the hourly polls share the default
+  branch's. Forgejo's is `herald`.
 - `--action` is the commit of `nightworksio/herald` the Action is pinned
   to, by its full 40-character id. A release build of herald pins its own
   commit where `--action` is absent, and the workflow then runs that

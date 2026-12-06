@@ -1,6 +1,6 @@
 # ADR-0091: `herald init` writes a first config and its workflow, and posts one test message
 
-**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05; decision 7's line naming the post amended in place on 2026-12-06
+**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05; decision 7's line naming the post, and decision 5's concurrency group by host, amended in place on 2026-12-06
 **Date:** 2026-11-27
 
 ## Context
@@ -76,7 +76,13 @@ herald's posts back, so the markers store cannot keep "sent once" for them
    workflow file, never over an existing one (refused, with `--print`
    offered):
    - GitHub: `.github/workflows/herald.yml`, on `release: published`,
-     `permissions: contents: read`, `concurrency: herald`,
+     `permissions: contents: read`, a concurrency group (`herald` with
+     `queue: max` where the source's API is github.com's or a GHE.com
+     tenant's, as GitHub runs those and queues each pending run in FIFO
+     order, <https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency>;
+     `herald-${{ github.ref_name }}` on a GitHub Enterprise Server, whose
+     workflow syntax names no `queue` and whose group cancels a pending
+     run when a later one arrives, so each release runs in its own),
      `persist-credentials: false` on a checkout pinned as herald's own CI
      pins it, `nightworksio/herald@<commit>` with the secrets as `env` and,
      where the commit is the release build's own, the release's tag as a
@@ -90,7 +96,7 @@ herald's posts back, so the markers store cannot keep "sent once" for them
      full URL pinned by commit
      (<https://forgejo.org/docs/latest/user/actions/reference/>), with the
      release's tag as the Action's `release` where the commit is the
-     release build's own;
+     release build's own, and the concurrency group `herald`;
    - GitLab: a job in `.gitlab/herald.yml` included from `.gitlab-ci.yml`,
      running the release container image pinned by digest. No release
      exists, so `--runs gitlab-ci` is refused and says so; `--runs none`

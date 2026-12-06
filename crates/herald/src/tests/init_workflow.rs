@@ -42,7 +42,7 @@ fn a_github_first_run_writes_a_workflow_pinned_to_the_commit_given_passing_each_
     );
     assert_eq!(done, Ok(crate::DONE));
     let expected = format!(
-        "name: herald\n\non:\n  release:\n    types: [published]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: herald\n\njobs:\n  herald:\n    runs-on: ubuntu-latest\n    steps:\n{}      - uses: nightworksio/herald@{commit}\n        env:\n          HERALD_SLACK_WEBHOOK: ${{{{ secrets.HERALD_SLACK_WEBHOOK }}}}\n          HERALD_STORE_KEY: ${{{{ secrets.HERALD_STORE_KEY }}}}\n",
+        "name: herald\n\non:\n  release:\n    types: [published]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: herald\n  queue: max\n\njobs:\n  herald:\n    runs-on: ubuntu-latest\n    steps:\n{}      - uses: nightworksio/herald@{commit}\n        env:\n          HERALD_SLACK_WEBHOOK: ${{{{ secrets.HERALD_SLACK_WEBHOOK }}}}\n          HERALD_STORE_KEY: ${{{{ secrets.HERALD_STORE_KEY }}}}\n",
         checkout(false)
     );
     assert_eq!(
@@ -61,6 +61,35 @@ fn a_github_first_run_writes_a_workflow_pinned_to_the_commit_given_passing_each_
     }
     assert!(!out.contains("--layer"));
     assert!(!out.contains("  none: "));
+}
+
+#[test]
+fn a_ghe_com_tenant_queues_each_run_and_a_server_runs_each_release_in_its_own_group() {
+    let commit = commit();
+    for (origin, forge, group) in [
+        (
+            "https://acme.ghe.com/owner/app.git",
+            &[][..],
+            "  group: herald\n  queue: max\n",
+        ),
+        (
+            "https://ghe.example/owner/app.git",
+            &["--forge", "github"][..],
+            "  group: herald-${{ github.ref_name }}\n",
+        ),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        git(directory.path(), origin);
+        let mut flags = forge.to_vec();
+        flags.extend(["--chat", "slack", "--action", commit.as_str(), "--yes"]);
+        let (done, out) = init(directory.path(), &flags, "", Some(key()));
+        assert_eq!(done, Ok(crate::DONE), "{out}");
+        let text = workflow(directory.path(), GITHUB).unwrap();
+        assert!(
+            text.contains(&format!("\nconcurrency:\n{group}\njobs:\n")),
+            "{origin}\n{text}"
+        );
+    }
 }
 
 #[test]

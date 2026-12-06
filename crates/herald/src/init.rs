@@ -674,6 +674,8 @@ fn workflow(
         config: name,
         secrets: &first.secrets(),
         polls: !config.rules.is_empty() || !config.reports.is_empty(),
+        hosted: first.forge == Forge::GitHub
+            && herald_wire::github::hosted(&herald_wire::github::api(first.api)),
     };
     Some((ci.file(), workflow.text()))
 }
