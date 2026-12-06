@@ -227,11 +227,20 @@ fn a_job_with_a_config_that_polls_writes_a_scheduled_workflow_alone() {
 }
 
 #[test]
-fn the_actions_cache_store_defaults_to_dispatch_and_refuses_release_and_job() {
+fn the_actions_cache_store_refuses_release_and_job_and_polls_or_is_dispatched() {
     let directory = tempfile::tempdir().unwrap();
     git(directory.path(), "git@github.com:owner/app.git");
-    releasing(directory.path(), &published("${{ secrets.RELEASE_PAT }}"));
     let commit = commit();
+    let (done, out) = init(
+        directory.path(),
+        &slack(&commit, &["--print", "--yes"]),
+        "",
+        None,
+    );
+    assert_eq!(done, Ok(crate::DONE));
+    assert!(out.contains("No workflow in .github/workflows makes a release by a step init knows, and the actions-cache store saves records only from a run on the default branch, so herald.yml polls there hourly: schedule.\n"), "{out}");
+    assert!(out.contains("\non:\n  schedule:\n"), "{out}");
+    releasing(directory.path(), &published("${{ secrets.RELEASE_PAT }}"));
     let unsaved = "--trigger: the actions-cache store saves records only from a run on the default branch, and a run on a release or in the release's workflow is on its tag, so it saves nothing; answer dispatch, which starts herald.yml on the default branch, or schedule";
     for trigger in ["release", "job"] {
         let (done, _) = init(
@@ -250,7 +259,7 @@ fn the_actions_cache_store_defaults_to_dispatch_and_refuses_release_and_job() {
         Some(key()),
     );
     assert_eq!(done, Ok(crate::DONE));
-    assert!(out.contains("The actions-cache store saves records only from a run on the default branch, so herald.yml runs there when the job that makes a release starts it with the release's tag: dispatch. Where no workflow makes the release, answer schedule, which polls there.\n"), "{out}");
+    assert!(out.contains(".github/workflows/release.yml:12 makes a release (gh release create), and the actions-cache store saves records only from a run on the default branch, so herald.yml runs there when that job starts it with the release's tag: dispatch.\n"), "{out}");
     assert!(
         out.contains(
             "Add this step to the end of the job publish in .github/workflows/release.yml"

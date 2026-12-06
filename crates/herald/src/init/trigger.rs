@@ -19,8 +19,9 @@ const UNCURSORED: &str = "herald poll stops on the markers store, which keeps no
 /// actions-cache store.
 const UNSAVED: &str = "the actions-cache store saves records only from a run on the default branch, and a run on a release or in the release's workflow is on its tag, so it saves nothing; answer dispatch, which starts herald.yml on the default branch, or schedule";
 
-/// Why a first run on the actions-cache store defaults to `dispatch`.
-const CACHED: &str = "The actions-cache store saves records only from a run on the default branch, so herald.yml runs there when the job that makes a release starts it with the release's tag: dispatch. Where no workflow makes the release, answer schedule, which polls there.";
+/// Why a first run on the actions-cache store runs herald on the default
+/// branch.
+const CACHED: &str = "the actions-cache store saves records only from a run on the default branch";
 
 /// Where the release's workflow does not run on its tag's push.
 const UNTAGGED: &str = "It names the release by github.ref_name, the tag a tag's push runs on; where that workflow runs on anything else, give the release's tag there.";
@@ -82,8 +83,9 @@ impl Trigger {
 /// announces a release they make where they say, `release` where they make
 /// none or it is not known, each said with why. On `store`, the markers
 /// store, which keeps no cursors, refuses `schedule`; the actions-cache
-/// store, which a run saves on the default branch alone, defaults to
-/// `dispatch` and refuses `release` and `job`.
+/// store, which a run saves on the default branch alone, refuses `release`
+/// and `job` and defaults to `dispatch` where a step making a release is
+/// read, and to `schedule` where none is.
 pub(crate) async fn triggered(
     (ci, directory): (Ci, &Path),
     given: Option<&str>,
@@ -93,7 +95,7 @@ pub(crate) async fn triggered(
     let detected = detected(ci, directory).await;
     let cached = *store == Kept::ActionsCache;
     let (default, why) = match &detected {
-        _ if cached => (Trigger::Dispatch, CACHED.to_owned()),
+        _ if cached => cached_default(ci, &detected),
         Detected::Own(making) => (
             Trigger::Dispatch,
             format!(
@@ -155,6 +157,37 @@ pub(crate) async fn triggered(
         )
         .await?;
     Ok((trigger, detected))
+}
+
+/// The trigger a first run on the actions-cache store defaults to on `ci`,
+/// as `detected` names a step making a release, and why: `dispatch` from
+/// that step's job, or `schedule` where no step is read.
+fn cached_default(ci: Ci, detected: &Detected) -> (Trigger, String) {
+    match detected {
+        Detected::Own(making)
+        | Detected::Unsure {
+            making: Some(making),
+            ..
+        } => (
+            Trigger::Dispatch,
+            format!(
+                "{} makes a release ({}), and {CACHED}, so herald.yml runs there when that job starts it with the release's tag: dispatch.",
+                making.at(ci.directory()),
+                making.named
+            ),
+        ),
+        Detected::Unmade => (
+            Trigger::Schedule,
+            format!(
+                "No workflow in {} makes a release by a step init knows, and {CACHED}, so herald.yml polls there hourly: schedule.",
+                ci.directory()
+            ),
+        ),
+        Detected::Unsure { why, .. } => (
+            Trigger::Schedule,
+            format!("{why}; {CACHED}, so herald.yml polls there hourly: schedule."),
+        ),
+    }
 }
 
 /// What the operator adds to the workflow that makes the release for

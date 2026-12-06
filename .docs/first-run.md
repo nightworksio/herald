@@ -26,7 +26,9 @@ config, and `herald doctor` judges it.
   no credential, and each secret the config names passed from the forge's
   own secret of that name. Where the config holds a rule or a report, such
   as `herald:review-reminders`, it also polls hourly at 17 minutes past
-  (`schedule`). The `permissions:` are those
+  (`schedule`). On GitHub the config's source reads with the job's own
+  token, `token = { secret = "GITHUB_TOKEN" }`, which the Action passes.
+  The `permissions:` are those
   `herald doctor --permissions --for actions` prints: `contents: read`
   for the checkout, and each entry a request needs once the job's own
   `GITHUB_TOKEN` makes it, as a source's `token`, a `write` credential or
@@ -114,10 +116,10 @@ give the release's tag there.
 The `actions-cache` store saves records only from a run on the default
 branch ([The store](#the-store)), and a run on a published release, or in
 the release's workflow, is on the release's tag. On that store `release`
-and `job` are refused, saying why, and `dispatch` is the default whatever
-the workflows say: `gh workflow run` starts `herald.yml` on the default
-branch where it names no `--ref`. Where no workflow makes the release,
-`schedule` polls there.
+and `job` are refused, saying why. The default is `dispatch` where a step
+making a release is read, as `gh workflow run` starts `herald.yml` on the
+default branch where it names no `--ref`, and `schedule`, which polls
+there, where none is.
 
 Where `--trigger` is not given, `herald init` reads the workflow files of
 the repository (`.github/workflows`, or `.forgejo/workflows` on Forgejo;

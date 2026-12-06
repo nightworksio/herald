@@ -1,6 +1,6 @@
 # ADR-0091: `herald init` writes a first config and its workflow, and posts one test message
 
-**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05; decision 5 extended by [ADR-0117](0117-init-and-doctor-read-whether-the-repository-s-actions-settings-allow-herald-s-action-and-say-unknown-where-they-cannot-tell.md), which reads whether the repository's Actions settings allow the workflow's actions; decision 7's line naming the post, and decision 5's concurrency group by host, its `permissions:` from what the config needs and the actions-cache store's triggers, amended in place on 2026-12-06
+**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05; decision 5 extended by [ADR-0117](0117-init-and-doctor-read-whether-the-repository-s-actions-settings-allow-herald-s-action-and-say-unknown-where-they-cannot-tell.md), which reads whether the repository's Actions settings allow the workflow's actions; decision 7's line naming the post, and decision 5's concurrency group by host, its `permissions:` from what the config needs, the source's `GITHUB_TOKEN` and the actions-cache store's triggers, amended in place on 2026-12-06
 **Date:** 2026-11-27
 
 ## Context
@@ -91,7 +91,8 @@ herald's posts back, so the markers store cannot keep "sent once" for them
      `release` and `job` are refused, as a run on a release or in the
      release's workflow is on its tag, and the default is `dispatch`,
      whose `gh workflow run` starts `herald.yml` on the default branch,
-     whatever the workflows say.
+     where a step making a release is read, and `schedule`, which polls
+     there, where none is.
    `--yes` takes every default and writes without asking; `--print` prints
    every file and writes none; three refused answers or Ctrl-C write
    nothing, as in the merge-queue wizard.
@@ -110,7 +111,9 @@ herald's posts back, so the markers store cannot keep "sent once" for them
    It says the choice and its reason in one line.
 5. **What it writes, after one confirmation that shows each file in
    full.** `herald.toml` (the `#:schema` line, `version = 1`, `[store]`,
-   one `[destinations.*]`, one `[sources.*]`, the preset tables) and one
+   one `[destinations.*]`, one `[sources.*]`, which reads with
+   `token = { secret = "GITHUB_TOKEN" }` where a GitHub Actions workflow
+   runs it, the preset tables) and one
    workflow file, never over an existing one (refused, with `--print`
    offered):
    - GitHub: `.github/workflows/herald.yml` with the `permissions:` the

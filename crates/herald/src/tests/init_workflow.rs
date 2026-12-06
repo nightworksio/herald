@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::path::Path;
 
 use super::init::{asked_where, git, init, key, untried, written};
@@ -13,6 +15,22 @@ pub(super) fn commit() -> String {
 /// The workflow written in `directory` at `file`, where one was.
 pub(super) fn workflow(directory: &Path, file: &str) -> Option<String> {
     std::fs::read_to_string(directory.join(file)).ok()
+}
+
+/// The `permissions:` entries the config written in `directory` needs a
+/// GitHub Actions job to grant its own token, as `herald doctor
+/// --permissions --for actions` reads them, each on its line.
+fn granted(directory: &Path) -> String {
+    let path = directory.join("herald.toml").display().to_string();
+    let text = written(directory).unwrap();
+    let vars = BTreeMap::new();
+    let config = crate::loaded(&path, &text, &vars).unwrap();
+    let needs = crate::needs(&path, &text, &vars).unwrap();
+    let mut lines = String::new();
+    for (entry, _) in herald_config::granted(&config, &needs).entries {
+        let _ = writeln!(lines, "  {entry}");
+    }
+    lines
 }
 
 /// The checkout step every workflow a first run writes begins with, as
@@ -41,8 +59,10 @@ fn a_github_first_run_writes_a_workflow_pinned_to_the_commit_given_passing_each_
         Some(key()),
     );
     assert_eq!(done, Ok(crate::DONE));
+    let permissions = granted(directory.path());
+    assert!(permissions.contains("  contents: read\n"), "{permissions}");
     let expected = format!(
-        "name: herald\n\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: The release to announce, by its tag.\n        required: true\n        type: string\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: herald\n  queue: max\n\njobs:\n  herald:\n    runs-on: ubuntu-latest\n    steps:\n{}      - uses: nightworksio/herald@{commit}\n        with:\n          tag: ${{{{ inputs.tag }}}}\n        env:\n          HERALD_SLACK_WEBHOOK: ${{{{ secrets.HERALD_SLACK_WEBHOOK }}}}\n          HERALD_STORE_KEY: ${{{{ secrets.HERALD_STORE_KEY }}}}\n",
+        "name: herald\n\non:\n  schedule:\n    - cron: \"17 * * * *\"\n\npermissions:\n{permissions}\nconcurrency:\n  group: herald\n  queue: max\n\njobs:\n  herald:\n    runs-on: ubuntu-latest\n    steps:\n{}      - uses: nightworksio/herald@{commit}\n        with:\n          command: poll\n        env:\n          HERALD_SLACK_WEBHOOK: ${{{{ secrets.HERALD_SLACK_WEBHOOK }}}}\n          HERALD_STORE_KEY: ${{{{ secrets.HERALD_STORE_KEY }}}}\n",
         checkout(false)
     );
     assert_eq!(
@@ -55,7 +75,7 @@ fn a_github_first_run_writes_a_workflow_pinned_to_the_commit_given_passing_each_
     for said in [
         format!("Wrote {config}.\nWrote {file}.\n"),
         format!(
-            "Commit {config} and {file}: each start of herald.yml with a release's tag then runs herald on the default branch."
+            "Commit {config} and {file}: herald then polls hourly and announces each release it has not."
         ),
         format!("herald --config {config} doctor names anything it still lacks."),
     ] {
@@ -77,7 +97,7 @@ fn a_ghe_com_tenant_queues_each_run_and_a_server_runs_each_release_in_its_own_gr
         (
             "https://ghe.example/owner/app.git",
             &["--forge", "github"][..],
-            "  group: herald-${{ inputs.tag || github.ref_name }}\n",
+            "  group: herald-${{ github.ref_name }}\n",
         ),
     ] {
         let directory = tempfile::tempdir().unwrap();
@@ -118,16 +138,22 @@ fn a_config_holding_a_rule_polls_hourly_and_grants_what_its_config_needs() {
     assert_eq!(done, Ok(crate::DONE));
     let text = workflow(directory.path(), GITHUB).unwrap();
     for written in [
-        "on:\n  workflow_dispatch:\n",
-        "  schedule:\n    - cron: \"17 * * * *\"\n",
-        "permissions:\n  contents: read\n\n",
+        "on:\n  schedule:\n    - cron: \"17 * * * *\"\n\n",
+        "  contents: read\n",
+        "  pull-requests: read\n",
         "    runs-on: self-hosted\n",
     ] {
         assert!(text.contains(written));
     }
+    assert!(text.contains(&format!("permissions:\n{}\n", granted(directory.path()))));
+    assert!(
+        written(directory.path())
+            .unwrap()
+            .contains("[sources.app]\nkind = \"github\"\nrepository = \"owner/app\"\ntoken = { secret = \"GITHUB_TOKEN\" }\n")
+    );
     assert!(!text.contains("  release:\n"));
     assert!(
-        text.ends_with("        with:\n          command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}\n          tag: ${{ inputs.tag }}\n        env:\n          HERALD_SLACK_WEBHOOK: ${{ secrets.HERALD_SLACK_WEBHOOK }}\n          HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}\n"));
+        text.ends_with("        with:\n          command: poll\n        env:\n          HERALD_SLACK_WEBHOOK: ${{ secrets.HERALD_SLACK_WEBHOOK }}\n          HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}\n"));
 }
 
 #[test]

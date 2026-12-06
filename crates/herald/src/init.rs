@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
-use herald_compose::Hosting;
+use herald_compose::{GITHUB_TOKEN, Hosting};
 use herald_config::{Config, Granted, Preset, SHIPPED};
 use herald_kinds::{Answer, FirstRun, Variant, Written};
 use herald_sources_forge::Forge;
@@ -176,6 +176,7 @@ pub(crate) async fn initialising(
         keys: &keys,
         presets: &presets,
         store: &store,
+        token: ran.token(),
     };
     let text = first.text();
     let (config, granted) = first_config(path, &text, trying.vars)?;
@@ -606,6 +607,19 @@ enum Ran {
     },
     /// On a host of its own, for which no workflow is written.
     Elsewhere(Hosting),
+}
+
+impl Ran {
+    /// The secret the source reads with where it runs: the job's own
+    /// `GITHUB_TOKEN` in a GitHub Actions workflow.
+    const fn token(&self) -> Option<&'static str> {
+        match self {
+            Self::Workflow {
+                ci: Ci::Actions, ..
+            } => Some(GITHUB_TOKEN),
+            _ => None,
+        }
+    }
 }
 
 /// Where herald runs, asked on `forge` for the repository in `directory`:
