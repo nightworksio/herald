@@ -560,6 +560,10 @@ pub(crate) async fn doctoring(
         findings.extend(crate::actions_policy::doctored(config, path, vars, connect).await);
     }
     findings.notes.extend(crate::reach(path, vars));
+    if let Ok(needs) = crate::text(path).and_then(|text| crate::needs(path, &text, vars)) {
+        let granted = herald_config::granted(config, &needs);
+        findings.notes.extend(crate::permissions::beyond(&granted));
+    }
     let secrets = EnvSecrets::from_vars(vars.clone()).holding(held);
     let mut shown = herald_flows::federation(
         config,

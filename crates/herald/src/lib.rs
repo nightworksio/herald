@@ -566,16 +566,10 @@ fn needed(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
-    let read = text(path).and_then(|text| {
-        let directory = Path::new(path).parent().unwrap_or(Path::new(""));
-        let beside = Beside::new(directory, vars)?;
-        let tables =
-            herald_config::tables(path, &text, &beside).map_err(|errors| errors.to_string())?;
-        Ok((tables, loaded(path, &text, vars)?))
-    });
+    let read =
+        text(path).and_then(|text| Ok((needs(path, &text, vars)?, loaded(path, &text, vars)?)));
     match read {
-        Ok((tables, config)) => {
-            let needs = herald_config::needs(&tables, &herald_compose::kinds());
+        Ok((needs, config)) => {
             match job {
                 Some(doctoring::TokenOf::Actions) => {
                     permissions::print_job(&herald_config::granted(&config, &needs), out);
@@ -589,6 +583,19 @@ fn needed(
             MISTAKEN
         }
     }
+}
+
+/// What each destination and source of the config `text`, read from
+/// `path` on a host whose environment is `vars`, needs at its platform.
+fn needs(
+    path: &str,
+    text: &str,
+    vars: &BTreeMap<String, String>,
+) -> Result<Vec<herald_config::Needs>, String> {
+    let directory = Path::new(path).parent().unwrap_or(Path::new(""));
+    let beside = Beside::new(directory, vars)?;
+    let tables = herald_config::tables(path, text, &beside).map_err(|errors| errors.to_string())?;
+    Ok(herald_config::needs(&tables, &herald_compose::kinds()))
 }
 
 fn read(path: &str, vars: &BTreeMap<String, String>) -> Result<Config, String> {

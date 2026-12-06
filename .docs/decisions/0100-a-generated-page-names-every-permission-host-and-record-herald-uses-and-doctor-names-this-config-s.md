@@ -68,7 +68,10 @@ permission.
    the store needs (a git-branch store pushing with it needs `contents:
    write`) and `contents: write` where `[federation.pages]` commits with
    it; each key at the most access any of them needs and with what needs
-   it, then each request no entry grants.
+   it, then each request no entry grants. Plain `herald doctor` notes each
+   request a source makes with `GITHUB_TOKEN` that no entry can grant, such
+   as an owner-wide read, and names a GitHub App for that source to read
+   as (`app`).
 
 ## Alternatives
 
