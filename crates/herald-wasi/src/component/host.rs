@@ -15,11 +15,11 @@ use super::http::WasiHttp;
 pub(super) type Variables = fn(&str) -> Result<Option<String>, String>;
 
 /// The variables the host the component is built for holds beside its
-/// environment: Spin's application variables in a build with the `spin`
-/// feature, and none in another.
-#[cfg(feature = "spin")]
+/// environment: Spin's application variables in a build with the `spin` or
+/// `spin-postgres` feature, and none in another.
+#[cfg(feature = "spin-postgres")]
 pub(super) const VARIABLES: Option<Variables> = Some(super::spin::variable);
-#[cfg(not(feature = "spin"))]
+#[cfg(not(feature = "spin-postgres"))]
 pub(super) const VARIABLES: Option<Variables> = None;
 
 /// The variable `name` `variables` hold, where there are any.
@@ -82,9 +82,9 @@ impl WasiHost {
 #[cfg(feature = "spin")]
 const SPIN_DATABASE: &str = "HERALD_SPIN_DATABASE";
 
-#[cfg(feature = "spin")]
+#[cfg(feature = "spin-postgres")]
 type Database = super::spin::SpinSql;
-#[cfg(not(feature = "spin"))]
+#[cfg(not(feature = "spin-postgres"))]
 type Database = Unoffered;
 
 impl Host for WasiHost {
@@ -133,9 +133,10 @@ impl Host for WasiHost {
         &RingVerifier
     }
 
-    #[cfg(feature = "spin")]
+    #[cfg(feature = "spin-postgres")]
     fn sql(&self, at: SqlAt<'_>) -> impl Future<Output = Result<Database, String>> {
         ready(match at {
+            #[cfg(feature = "spin")]
             SqlAt::Sqlite { busy, .. } => Ok(Database::Sqlite {
                 label: self
                     .var(SPIN_DATABASE)
@@ -150,11 +151,16 @@ impl Host for WasiHost {
                 url.name(),
                 herald_store_postgres::within(url.expose(), connect, statement),
             ))),
+            #[cfg(not(feature = "spin"))]
+            SqlAt::Sqlite { .. } | SqlAt::D1(_) | SqlAt::DurableObject { .. } => {
+                Err(UNOFFERED.to_owned())
+            }
+            #[cfg(feature = "spin")]
             SqlAt::D1(_) | SqlAt::DurableObject { .. } => Err(UNOFFERED.to_owned()),
         })
     }
 
-    #[cfg(not(feature = "spin"))]
+    #[cfg(not(feature = "spin-postgres"))]
     fn sql(&self, _: SqlAt<'_>) -> impl Future<Output = Result<Database, String>> {
         ready(Err(UNOFFERED.to_owned()))
     }

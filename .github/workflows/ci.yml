@@ -295,6 +295,7 @@ jobs:
       - run: .github/scripts/install-tool.sh viceroy
       - run: .github/scripts/install-tool.sh spin
       - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --all-targets -- -D warnings
+      - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --features spin-postgres --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --features spin --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --features conformance --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-wasip1 -p herald-fastly --all-targets -- -D warnings
@@ -323,6 +324,15 @@ jobs:
       - run: cp target/wasm32-wasip2/release/herald_wasi.wasm deploy/component/herald_wasi.wasm
       - run: cargo build --locked --release --target wasm32-wasip2 -p herald-wasi --features conformance
       - run: cp target/wasm32-wasip2/release/herald_wasi.wasm deploy/tests/spin-conformance/herald_wasi.wasm
+      - run: cargo build --locked --release --target wasm32-wasip2 -p herald-wasi --features spin-postgres
+      - name: The component built with spin-postgres imports Spin's PostgreSQL and neither its SQLite nor its models
+        run: |
+          component=target/wasm32-wasip2/release/herald_wasi.wasm
+          grep -aq 'spin:postgres/postgres@' "$component"
+          if grep -aq -e 'spin:sqlite/sqlite@' -e 'fermyon:spin/llm@' "$component"; then
+            echo "::error::$component, built with spin-postgres, imports spin:sqlite or fermyon:spin/llm."
+            exit 1
+          fi
       - run: cargo build --locked --release --target wasm32-wasip2 -p herald-wasi --features spin
       - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443
       - run: node --test deploy/tests/compute.test.mjs

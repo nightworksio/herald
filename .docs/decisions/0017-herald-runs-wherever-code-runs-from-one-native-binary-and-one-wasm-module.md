@@ -1,6 +1,6 @@
 # ADR-0017: herald runs wherever code runs, from one native binary and one wasm module
 
-**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; Vercel and Netlify dropped from the hosts of decision 2 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's AWS Lambda extended to read its secrets from Secrets Manager by [ADR-0135](0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md); Deno Deploy taken from the hosts of decision 2, and decision 3's Fastly settings read from the Config Store, in place on 2026-12-06
+**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; Vercel and Netlify dropped from the hosts of decision 2 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's AWS Lambda extended to read its secrets from Secrets Manager by [ADR-0135](0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md); Deno Deploy taken from the hosts of decision 2, decision 3's Fastly settings read from the Config Store, and its Spin build without SQLite or models, in place on 2026-12-06
 **Date:** 2026-11-06
 
 ## Context
@@ -69,10 +69,13 @@ and Azure's timers call the function to poll.
    `wasi:http` host with the stores that need only `Http`. Built with its `spin`
    feature it also keeps records in the SQLite and Postgres Spin offers, through
    `herald-spin`, which holds the generated bindings apart from the code that
-   forbids `unsafe`. `herald-fastly` serves Fastly Compute on Fastly's own ABI,
-   with its KV Store. Both sign with `herald-crypto`, on `ring`. Neither has a
-   timer, so each runs a round when an HTTP request holding `HERALD_ROUND_SECRET`
-   asks; with the secret unset no request does. Every other host answers
+   forbids `unsafe`. Built with its `spin-postgres` feature in place of
+   `spin`, it reads Spin's variables and keeps records in Postgres alone, and
+   imports neither Spin's SQLite nor its models interface, for a Spin host
+   that offers neither, as Akamai Functions. `herald-fastly` serves Fastly
+   Compute on Fastly's own ABI, with its KV Store. Both sign with
+   `herald-crypto`, on `ring`. Neither has a timer, so each runs a round when
+   an HTTP request holding `HERALD_ROUND_SECRET` asks; with the secret unset no request does. Every other host answers
    that request too, at `POST /herald/round/<kind>`.
 
    **On Spin, a variable or a secret is first a Spin application variable.**

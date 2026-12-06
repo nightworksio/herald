@@ -1,20 +1,26 @@
 //! The databases Spin offers, the models it runs and the application
-//! variables it holds, through its own stable interfaces.
+//! variables it holds, through its own stable interfaces: PostgreSQL and the
+//! variables in every Spin build, SQLite and the models in one with the
+//! `spin` feature.
 
 use std::future::{Future, ready};
 
-use herald_ports::{
-    Answers, Changed, Infer, InferError, Inference, Secret, Sql, SqlError, Statement, Value,
-};
+use herald_ports::{Answers, Changed, Secret, Sql, SqlError, Statement, Value};
+#[cfg(feature = "spin")]
+use herald_ports::{Infer, InferError, Inference};
+#[cfg(feature = "spin")]
 use jiff::SignedDuration;
 
+#[cfg(feature = "spin")]
 use herald_spin::llm;
 use herald_spin::postgres as pg;
+#[cfg(feature = "spin")]
 use herald_spin::sqlite;
 use herald_spin::variables;
 
 const UNKEPT: &str = "a column of a type herald keeps no records in";
 
+#[cfg(feature = "spin")]
 fn lite(value: Value) -> sqlite::Value {
     match value {
         Value::Null => sqlite::Value::Null,
@@ -23,6 +29,7 @@ fn lite(value: Value) -> sqlite::Value {
     }
 }
 
+#[cfg(feature = "spin")]
 fn from_lite(value: sqlite::Value) -> Result<Value, SqlError> {
     match value {
         sqlite::Value::Null => Ok(Value::Null),
@@ -71,6 +78,7 @@ fn finished(
     }
 }
 
+#[cfg(feature = "spin")]
 fn counted(connection: &sqlite::Connection, sql: &str) -> Result<u64, SqlError> {
     let counted = connection
         .execute(sql, &[])
@@ -83,6 +91,7 @@ fn counted(connection: &sqlite::Connection, sql: &str) -> Result<u64, SqlError> 
     )
 }
 
+#[cfg(feature = "spin")]
 fn sqlite_ran(connection: &sqlite::Connection, statement: Statement) -> Result<Changed, SqlError> {
     let parameters = statement.params.into_iter().map(lite).collect::<Vec<_>>();
     let before = counted(connection, "SELECT total_changes()")?;
@@ -139,13 +148,18 @@ fn postgres_ran(connection: &pg::Connection, statement: Statement) -> Result<Cha
 /// A database Spin offers. A connection lasts one transaction.
 #[derive(Debug)]
 pub(super) enum SpinSql {
-    Sqlite { label: String, busy: SignedDuration },
+    #[cfg(feature = "spin")]
+    Sqlite {
+        label: String,
+        busy: SignedDuration,
+    },
     Postgres(Secret),
 }
 
 impl SpinSql {
     fn ran(&self, statements: Vec<Statement>) -> Result<Vec<Changed>, SqlError> {
         match self {
+            #[cfg(feature = "spin")]
             Self::Sqlite { label, busy } => {
                 let connection = sqlite::Connection::open(label)
                     .map_err(|error| SqlError::unavailable(format_args!("{error:?}")))?;
@@ -197,6 +211,7 @@ impl Sql for SpinSql {
 
 /// What Spin's `llm` interface is asked with but the most tokens: Spin's
 /// own defaults.
+#[cfg(feature = "spin")]
 const PARAMS: llm::InferencingParams = llm::InferencingParams {
     max_tokens: 100,
     repeat_penalty: 1.1,
@@ -208,9 +223,11 @@ const PARAMS: llm::InferencingParams = llm::InferencingParams {
 
 /// The models Spin runs beside herald, through its `llm` interface
 /// (ADR-0059).
+#[cfg(feature = "spin")]
 #[derive(Debug)]
 pub(super) struct SpinLlm;
 
+#[cfg(feature = "spin")]
 impl Infer for SpinLlm {
     fn infer(
         &self,

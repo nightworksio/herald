@@ -308,7 +308,10 @@ loopback and link-local addresses. Routes to configured origins are unaffected.
 Build with `--features spin` as well, and run `spin up` from `spin/`. `sqlite`
 keeps records in Spin's database `default`, or the one `HERALD_SPIN_DATABASE`
 names, and `postgres` connects to the store's URL. A component built with this
-feature runs on Spin alone.
+feature runs on Spin alone. Built with `--features spin-postgres` in its place,
+it reads Spin's variables and keeps records in `postgres` or a store that needs
+only HTTP, and imports neither Spin's SQLite nor its models interface, for a
+Spin host that offers neither.
 
 The Spin build reads each variable and secret first from the Spin application
 variables the component is given, named in lower case: `HERALD_DISCORD_TOKEN`
@@ -346,8 +349,8 @@ read the same way, a variable first.
   A variable holds at most 1024 bytes, and all of an app's at most 4096
   together, so a PEM private key, such as a GitHub App's, does not fit in
   one. Its docs name no component environment, so give every secret as a
-  variable. It offers no SQLite, so keep records in `postgres` or a store
-  that needs only HTTP
+  variable. It offers no SQLite, so build with `--features spin-postgres` and
+  keep records in `postgres` or a store that needs only HTTP
   ([quotas and limits](https://techdocs.akamai.com/akamai-functions/docs/quotas-and-limits)).
 
 A model with `kind = "spin"` is asked through Spin's `llm` interface, in a
