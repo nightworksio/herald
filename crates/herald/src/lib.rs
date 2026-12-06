@@ -230,7 +230,12 @@ async fn initialised(
             .is_terminal()
             .then_some(&rpassword::read_password),
     };
-    let done = init::initialising(path, asked, (answers, out), (random_secret, &trying));
+    let done = Box::pin(init::initialising(
+        path,
+        asked,
+        (answers, out),
+        (random_secret, &trying),
+    ));
     finished(done.await, err)
 }
 
