@@ -87,6 +87,7 @@ fn a_run_goes_through_four_routes_and_four_sources_at_once_by_default() {
             routes: NonZeroUsize::new(4).unwrap(),
             sources: NonZeroUsize::new(4).unwrap(),
             failing_polls: NonZeroU32::new(3).unwrap(),
+            deadline: SignedDuration::from_mins(15),
         }
     );
     assert_eq!(config.run, Run::default());
@@ -107,7 +108,6 @@ fn every_run_setting_is_read_and_a_mistake_named_by_its_key() {
             deadline: SignedDuration::from_mins(5),
         }
     );
-    assert_eq!(Run::default().deadline, SignedDuration::from_mins(15));
     for (written, key) in [
         ("routes = 0", "run.routes"),
         ("sources = 0", "run.sources"),
