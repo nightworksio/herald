@@ -42,7 +42,7 @@ fn sized(bumps: Option<&[Bumped]>) -> bool {
 impl ForgeMergeReader {
     /// What proves the pull request `pull`, by its number and head, green
     /// on `branched`.
-    async fn proving(
+    pub(super) async fn proving(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
         pull: (u64, &str),
@@ -175,7 +175,7 @@ impl ForgeMergeReader {
 
     /// The open pull requests into `branch`, or the one `asked` names, as
     /// candidates a rule is judged by.
-    async fn candidates_of(
+    pub(super) async fn candidates_of(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
         branch: &str,

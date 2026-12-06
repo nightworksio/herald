@@ -1,7 +1,7 @@
 //! A merge queue's reads on GitLab.com, GitLab Self-Managed and Dedicated.
 
 use herald_core::merging::{Check, CheckState};
-use herald_kinds::{Branched, Entered, Holds, Proved, Queued, Unpolled};
+use herald_kinds::{Branched, Holds, Proved, Queued, Unpolled};
 use herald_ports::{DynHttp, Erased};
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
