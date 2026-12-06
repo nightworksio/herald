@@ -7,7 +7,7 @@ use std::cell::RefCell;
 
 use herald_core::RunKind;
 use herald_flows::{Budget, Entries, Missed, Recorded, RefusalCounts, Requests, Swept, poll_heard};
-use herald_ports::{Activity as _, Announcements as _};
+use herald_ports::Activity as _;
 
 use super::*;
 

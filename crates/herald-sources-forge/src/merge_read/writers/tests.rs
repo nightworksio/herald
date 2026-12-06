@@ -4,7 +4,7 @@ use herald_testing::ScriptedHttp;
 use serde_json::{Value, json};
 
 use super::super::tests::{ok, reader, refused};
-use super::{MOST_BYTES, MOST_INSTALLATIONS, MOST_WORKFLOWS, Writes, written};
+use super::{MOST_BYTES, MOST_INSTALLATIONS, MOST_WORKFLOWS, WORKFLOWS, Writes, written};
 use crate::Forge;
 
 fn raw(text: &str) -> Response {
@@ -271,7 +271,7 @@ fn a_workflow_taking_a_default_github_does_not_say_is_named_unread() {
 #[test]
 fn workflow_files_past_herald_s_reach_are_named_unread() {
     let many: Vec<Value> = (0..=MOST_WORKFLOWS)
-        .map(|index| json!({ "path": format!(".github/workflows/w{index}.yml"), "type": "file", "size": 10 }))
+        .map(|index| json!({ "path": format!("{WORKFLOWS}/w{index}.yml"), "type": "file", "size": 10 }))
         .collect();
     let (http, writers) = read(
         Forge::GitHub,
@@ -291,8 +291,8 @@ fn workflow_files_past_herald_s_reach_are_named_unread() {
         vec![
             defaults("write"),
             ok(&json!([
-                { "path": ".github/workflows/listed.yml", "type": "file", "size": MOST_BYTES + 1 },
-                { "path": ".github/workflows/sent.yml", "type": "file", "size": 10 },
+                { "path": ".github/workflows/bump.yml", "type": "file", "size": MOST_BYTES + 1 },
+                { "path": ".github/workflows/test.yml", "type": "file", "size": 10 },
             ])),
             raw(&"#".repeat(over)),
             installations(),
@@ -303,10 +303,10 @@ fn workflow_files_past_herald_s_reach_are_named_unread() {
         writers.unread,
         [
             format!(
-                ".github/workflows/listed.yml could not be read: it is larger than {MOST_BYTES} bytes"
+                ".github/workflows/bump.yml could not be read: it is larger than {MOST_BYTES} bytes"
             ),
             format!(
-                ".github/workflows/sent.yml could not be read: it is larger than {MOST_BYTES} bytes"
+                ".github/workflows/test.yml could not be read: it is larger than {MOST_BYTES} bytes"
             ),
         ]
     );

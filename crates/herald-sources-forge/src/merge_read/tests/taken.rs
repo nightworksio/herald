@@ -176,7 +176,7 @@ fn a_rule_s_marks_are_taken_back_its_maker_holding_the_queue_s_least_role_unaske
     };
     let http = ScriptedHttp::new(vec![ok(&github_pull("open", "main", &[]))]);
     let read = pollster::block_on(reader(Forge::GitHub).took_back(&http, ("main", 7), ruling));
-    let ruled = |id: u64, minute: u32| Marked {
+    let marked = |id: u64, minute: u32| Marked {
         id: Some(id),
         by: "rule:deps".to_owned(),
         at: at(minute),
@@ -188,8 +188,8 @@ fn a_rule_s_marks_are_taken_back_its_maker_holding_the_queue_s_least_role_unaske
             number: 7,
             url: "https://github.com/o/r/pull/7".to_owned(),
             id: Some("PR_7".to_owned()),
-            gestures: vec![ruled(10, 10)],
-            cancels: vec![ruled(12, 12)],
+            gestures: vec![marked(10, 10)],
+            cancels: vec![marked(12, 12)],
             makers: BTreeMap::from([("rule:deps".to_owned(), Holds::Role(Permission::Write))]),
             whole: true,
         })

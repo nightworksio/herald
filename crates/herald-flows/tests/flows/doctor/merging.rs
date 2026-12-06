@@ -139,6 +139,14 @@ fn a_signed_update_herald_cannot_prove_is_said_where_set_and_never_the_default()
     }
 }
 
+fn crontab_rounds() -> Rounds {
+    Rounds::Platform(herald_flows::Cadence {
+        by: "the crontab".into(),
+        poll: herald_flows::Period::As("*/5 * * * *".to_owned()),
+        housekeep: herald_flows::Period::Never,
+    })
+}
+
 #[test]
 fn each_layer_says_what_asks_for_its_merge_rounds_and_what_wakes_a_queue_it_serves() {
     let config = config(
@@ -201,11 +209,7 @@ write = { token = { secret = "HERALD_MERGE" } }
     );
     let crontab = Layer {
         name: "cron",
-        rounds: Rounds::Platform(herald_flows::Cadence {
-            by: "the crontab".into(),
-            poll: herald_flows::Period::As("*/5 * * * *".to_owned()),
-            housekeep: herald_flows::Period::Never,
-        }),
+        rounds: crontab_rounds(),
         ..lambda.clone()
     };
     assert_eq!(
