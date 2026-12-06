@@ -12,7 +12,7 @@ use herald_ports::{
 };
 use jiff::Timestamp;
 
-use super::{Found, Sweep, announced_found, stored};
+use super::{Found, Remembered, Sweep, announced_found, stored};
 use crate::announce::{Outcome, Ports, Stop, Within};
 use crate::peering::{Reading, bounds, handed_over};
 use crate::prepare::Connected;
@@ -93,7 +93,7 @@ pub(crate) async fn found<S: Store, C: Clock, G: Signer, H: Http>(
     .await?;
     Ok(found.map(|mut found| {
         if !settled {
-            found.advanced = None;
+            found.advanced = found.advanced.and(Err(Remembered::Kept));
         }
         found.withdrawn = withdrawn;
         found

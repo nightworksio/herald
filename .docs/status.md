@@ -62,6 +62,9 @@ entries named their repository has no `origin`, and still reads.
   absent and at most "365d"; housekeeping forgets older days.
 - `[store] activity = false` keeps none. The `markers` store keeps none.
 
+A run holds its entries until it ends, then writes the record of each UTC
+day they fall on once; a poll stopped at its deadline writes them before
+it stops ([ADR-0133](decisions/0133-a-run-writes-its-activity-once-a-poll-keeps-what-each-project-last-announced-once-stops-at-its-deadline-and-tells-each-source-as-it-finishes.md)).
 An entry that cannot be written, as the store refused it or the day kept
 changing past `[store] attempts`, does not stop the run: what the run sent
 stands, and its output and log say once that the entry was not kept.

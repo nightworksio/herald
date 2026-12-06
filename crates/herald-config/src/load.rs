@@ -366,7 +366,8 @@ pub fn load_with(
     let schedule = loader.schedule(sections.schedule);
     let http = loader.http_section(sections.http, read);
     loader.waits(&destinations, &http);
-    let (announce, run) = (loader.announce(sections.announce), loader.run(sections.run));
+    let announce = loader.announce(sections.announce);
+    let run = loader.run(sections.run, server.work.spare);
     let doctor = loader.doctor(sections.doctor);
     let status = loader.status(sections.status, (&apps, &sources), &server);
     let (cli, log) = (loader.cli(sections.cli), loader.log(sections.log));

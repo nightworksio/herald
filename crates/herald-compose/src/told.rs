@@ -16,12 +16,22 @@ use herald_ports::{Noted, Stored};
 use crate::Told;
 
 /// How grave a round is whose cursor `remembered` says where it stands:
-/// one a route stopped is offered again, and one not remembered failed.
+/// one a route stopped or the run's limit cut short is offered again, and
+/// one not remembered failed.
 const fn standing(remembered: &Remembered) -> Level {
     match remembered {
         Remembered::Advanced => Level::Info,
-        Remembered::Kept => Level::Warn,
+        Remembered::Kept | Remembered::Limited(_) => Level::Warn,
         Remembered::Failed(_) => Level::Error,
+    }
+}
+
+/// How grave a stop is: one at the run's limit hands what is left to the
+/// next run, and any other failed (ADR-0133).
+const fn stopping(stop: &Stop) -> Level {
+    match stop {
+        Stop::Limit(_) => Level::Warn,
+        _ => Level::Error,
     }
 }
 
@@ -113,6 +123,10 @@ fn reported(
             "; the window is not remembered: {}. The next round reports it again",
             why(stop)
         ),
+        Remembered::Limited(stop) => format!(
+            "; the run's limit came first: {}. The next round reports the window again",
+            why(stop)
+        ),
     };
     let window = announced
         .first()
@@ -155,10 +169,13 @@ pub fn polled_as(swept: &Swept, printed: Printed) -> Vec<Told> {
         Sweep::Ahead(maker) => vec![Told::warn(format!(
             "{source}: passed over an envelope of {maker} whose proof was made too far ahead of now"
         ))],
-        Sweep::Stopped(stop) => vec![Told::error(format!(
-            "{source}: stopped: {}. The next poll asks again.",
-            why(stop)
-        ))],
+        Sweep::Stopped(stop) => vec![Told::at(
+            stopping(stop),
+            format!(
+                "{source}: stopped: {}. The next poll asks again.",
+                why(stop)
+            ),
+        )],
         Sweep::Listed {
             members,
             joined,
@@ -197,6 +214,10 @@ pub fn polled_as(swept: &Swept, printed: Printed) -> Vec<Told> {
                 }
                 Remembered::Failed(stop) => format!(
                     "; the cursor stays where it was: {}. The next poll offers them again",
+                    why(stop)
+                ),
+                Remembered::Limited(stop) => format!(
+                    "; the run's limit came before every one was taken: {}. The next poll offers the rest again",
                     why(stop)
                 ),
             };
@@ -347,7 +368,8 @@ pub fn steps(steps: &[Step]) -> String {
 pub fn report(announced: &Announced) -> Told {
     let route = announced.route.as_str();
     let level = match &announced.outcome {
-        Outcome::Sealed { stopped: true } | Outcome::Stopped { .. } => Level::Error,
+        Outcome::Stopped { reason, .. } => stopping(reason),
+        Outcome::Sealed { stopped: true } => Level::Error,
         _ => Level::Info,
     };
     Told::at(level, reported_as(route, &announced.outcome))

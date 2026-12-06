@@ -18,8 +18,9 @@ fn doctored(setup: &Setup, args: &[&str]) -> (u8, String) {
     )
 }
 
-/// What `doctor` says of a config with nothing to name.
-const READS: &str = "herald.toml reads, its names resolve and its templates render.\n";
+/// What `doctor` says of a config with nothing to name, and of a poll's
+/// default deadline.
+const READS: &str = "herald.toml reads, its names resolve and its templates render.\nA poll takes sources, events and sends for 15m after it starts, as [run] deadline says, and the next poll takes the rest; keep it below the job's or the host's own timeout.\n";
 
 /// What `doctor` says of the Actions cache.
 const REFS: &str = "The Actions cache keeps records apart for each ref a run is on, and drops what no run reads for a week: a release run on its tag does not see what a run on the default branch wrote. Run housekeeping and polling on one ref, or choose a store that keeps records across refs.\n";
@@ -93,6 +94,21 @@ fn doctor_names_the_stores_each_host_keeps_records_in() {
                 )
             ),
         ]
+    );
+}
+
+#[test]
+fn doctor_says_how_long_a_poll_takes_work() {
+    let (code, out) = doctored(
+        &setup(&format!("{CONFIG}[run]\ndeadline = \"5m\"\n")),
+        &["doctor", "--layer", "actions"],
+    );
+    assert_eq!(code, DONE, "{out}");
+    assert_eq!(
+        out.lines().nth(1),
+        Some(
+            "A poll takes sources, events and sends for 5m after it starts, as [run] deadline says, and the next poll takes the rest; keep it below the job's or the host's own timeout."
+        )
     );
 }
 

@@ -150,7 +150,8 @@ fn a_poll_at_the_error_level_writes_nothing_where_nothing_failed() {
 #[test]
 fn a_round_stops_where_it_or_a_route_it_released_or_withdrew_through_stopped() {
     use herald_core::{Draft, Event, Identity, Kind, RouteId};
-    use herald_flows::{Announced, Fresh, Outcome, Stop, Sweep};
+    use herald_flows::{Announced, Fresh, Outcome, Remembered, Stop, Sweep, Swept};
+    use jiff::SignedDuration;
 
     let event = Event::normalise(Draft {
         identity: "github.com/1/v1.0.0".to_owned(),
@@ -186,14 +187,59 @@ fn a_round_stops_where_it_or_a_route_it_released_or_withdrew_through_stopped() {
         identity: Identity::new("github.com/1/v1.0.0"),
         announced: routed(outcome),
     };
+    let limit = || Stop::Limit("the run's time ran out".to_owned());
+    let limited = || Outcome::Stopped {
+        landed: Vec::new(),
+        remaining: Vec::new(),
+        reason: limit(),
+    };
+    let polled = |outcome| Sweep::Polled {
+        first: false,
+        found: 1,
+        announced: vec![Fresh {
+            event: event.clone(),
+            announced: routed(outcome),
+            held: None,
+        }],
+        cursor: Remembered::Limited(limit()),
+        remembers: 0,
+    };
     for (sweep, stops) in [
         (Sweep::Stopped(Stop::Store("down".to_owned())), true),
+        (Sweep::Stopped(limit()), false),
         (released(stop()), true),
+        (released(limited()), false),
         (released(Outcome::AlreadyAnnounced), false),
         (withdrawn(stop()), true),
+        (withdrawn(limited()), false),
         (withdrawn(Outcome::AlreadyAnnounced), false),
+        (polled(limited()), false),
+        (polled(stop()), true),
         (Sweep::Unchanged, false),
     ] {
         assert_eq!(halted(&sweep), stops, "{sweep:?}");
     }
+    let swept = |outcome| Swept {
+        source: herald_core::SourceName::new("cli"),
+        member: None,
+        outcome,
+    };
+    assert_eq!(stopped_by(&[swept(polled(limited()))]), DONE);
+    assert_eq!(stopped_by(&[swept(polled(stop()))]), STOPPED);
+    let began = jiff::Timestamp::UNIX_EPOCH;
+    let run = (SignedDuration::from_mins(5), SignedDuration::from_secs(10));
+    let past = (began, began + SignedDuration::from_secs(290));
+    let within = (began, began + SignedDuration::from_secs(289));
+    assert_eq!(
+        deadline_told(&[swept(Sweep::Unchanged), swept(polled(stop()))], past, run).as_deref(),
+        Some(
+            "The poll stopped at its deadline, 5m after it began; the rest waits for the next poll."
+        )
+    );
+    assert!(deadline_told(&[swept(Sweep::Stopped(limit()))], past, run).is_some());
+    assert_eq!(
+        deadline_told(&[swept(Sweep::Stopped(limit()))], within, run),
+        None
+    );
+    assert_eq!(deadline_told(&[swept(Sweep::Unchanged)], past, run), None);
 }

@@ -1,6 +1,6 @@
 //! `[announce]`, `[run]`, `[cli]` and `[log]`: how a run holds and keeps an
-//! announcement, how many routes and sources it goes through at once, and
-//! what herald's commands print, read with their defaults, and every value
+//! announcement, how many routes and sources it goes through at once and
+//! how long a poll takes work, and what herald's commands print, read with their defaults, and every value
 //! they cannot keep named by key.
 
 use std::num::NonZeroUsize;
@@ -92,18 +92,22 @@ fn a_run_goes_through_four_routes_and_four_sources_at_once_by_default() {
 
 #[test]
 fn every_run_setting_is_read_and_a_mistake_named_by_its_key() {
-    let text = format!("{EXAMPLE}\n[run]\nroutes = 1\nsources = 9\n");
+    let text = format!("{EXAMPLE}\n[run]\nroutes = 1\nsources = 9\ndeadline = \"5m\"\n");
     let config = load("herald.toml", &text, &nothing, &crate::common::kinds()).unwrap();
     assert_eq!(
         config.run,
         Run {
             routes: NonZeroUsize::MIN,
             sources: NonZeroUsize::new(9).unwrap(),
+            deadline: SignedDuration::from_mins(5),
         }
     );
+    assert_eq!(Run::default().deadline, SignedDuration::from_mins(15));
     for (written, key) in [
         ("routes = 0", "run.routes"),
         ("sources = 0", "run.sources"),
+        ("deadline = \"soon\"", "run.deadline"),
+        ("deadline = \"10s\"", "run.deadline: no source would start"),
         ("jobs = 2", "jobs"),
     ] {
         let error = load(

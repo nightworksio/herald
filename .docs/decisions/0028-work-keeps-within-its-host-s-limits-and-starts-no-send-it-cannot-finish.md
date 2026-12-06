@@ -1,6 +1,6 @@
 # ADR-0028: Work keeps within its host's limits and starts no send it cannot finish
 
-**Status:** Accepted
+**Status:** Accepted; decision 4 extended by [ADR-0133](0133-a-run-writes-its-activity-once-a-poll-keeps-what-each-project-last-announced-once-stops-at-its-deadline-and-tells-each-source-as-it-finishes.md)
 **Date:** 2026-11-14
 
 ## Context
