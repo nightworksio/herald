@@ -219,6 +219,16 @@ fn forgejo_refuses_the_deployment_signal_and_deployments_are_checked_at_load() {
     );
     assert!(error.starts_with("deployments.environments: "), "{error}");
     assert!(
+        GitHubKind::checked(SourceOptions {
+            deployments: Some(Deployments {
+                states: Some(vec![DeploymentState::Success, DeploymentState::Failure]),
+                ..Deployments::default()
+            }),
+            ..options("octocat/example")
+        })
+        .is_ok()
+    );
+    assert!(
         GitLabKind::checked(SourceOptions {
             deployments: Some(Deployments {
                 states: Some(vec![DeploymentState::InProgress]),
