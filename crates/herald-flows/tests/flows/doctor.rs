@@ -68,36 +68,6 @@ fn keys(gaps: &[Gap]) -> Vec<&str> {
 }
 
 #[test]
-fn a_config_on_a_store_that_keeps_records_has_no_gaps_and_notes_a_derived_marker_key() {
-    let branch = on("git-branch", "");
-    let noted = doctor(&branch, &layer(&STORES), &[], &Here::default()).notes;
-    assert!(noted[1].starts_with(LISTED), "{noted:?}");
-    let findings = doctored(&branch, &layer(&STORES));
-    assert_eq!(findings.gaps, []);
-    assert_eq!(findings.notes.len(), 1);
-    assert!(findings.notes[0].contains("forgets every earlier marker, so the route releases leaves its pin from before the rotation pinned"));
-    let mut twice = branch.clone();
-    let mut again = twice.routes[0].clone();
-    again.route.id = herald_core::RouteId::new("again");
-    twice.routes.push(again);
-    assert!(doctored(&twice, &layer(&STORES)).notes[0].contains("so the routes releases and again leave their pins from before the rotation pinned, as pin = \"markers\" finds those pins by their markers."));
-    let mut unpinned = branch;
-    unpinned.routes[0].route.delivery.pin = None;
-    assert_eq!(
-        doctored(&unpinned, &layer(&STORES)).notes,
-        Vec::<String>::new()
-    );
-    let keyed = on(
-        "git-branch",
-        "[markers]\nkey = { secret = \"HERALD_MARKER_SECRET\" }\n",
-    );
-    assert_eq!(
-        doctored(&keyed, &layer(&STORES)).notes,
-        Vec::<String>::new()
-    );
-}
-
-#[test]
 fn the_actions_cache_and_repository_variables_note_what_they_cannot_hold() {
     const ALL: [&str; 4] = ["git-branch", "markers", "actions-cache", "repo-variables"];
     let cache = doctored(&on("actions-cache", ""), &layer(&ALL));
@@ -790,6 +760,7 @@ fn a_herald_source_fitted_to_the_store_names_what_was_lowered_with_its_pages() {
     );
 }
 
+mod markers;
 mod merging;
 mod off;
 mod oidc;

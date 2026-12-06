@@ -1,6 +1,6 @@
 # ADR-0011: Markers count only on herald's own posts, a route keeps one pin, and a lock archives
 
-**Status:** Accepted; how many pins the unpin step looks up extended by [ADR-0022](0022-a-read-back-that-fails-stops-the-step-and-pin-lookups-are-bounded.md); the command that prints the marker secret, `herald init` in decision 3, superseded in part by [ADR-0091](0091-herald-init-writes-a-first-config-and-its-workflow-and-posts-one-test-message.md)
+**Status:** Accepted; how many pins the unpin step looks up extended by [ADR-0022](0022-a-read-back-that-fails-stops-the-step-and-pin-lookups-are-bounded.md); the command that prints the marker secret, `herald init` in decision 3, superseded in part by [ADR-0091](0091-herald-init-writes-a-first-config-and-its-workflow-and-posts-one-test-message.md); decision 3's doctor note on a resumed step amended in place on 2026-12-06
 **Date:** 2026-11-01
 
 ## Context
@@ -84,10 +84,14 @@ after a month.
      credential costs, as it forgets every earlier marker:
      - on the `markers` store, a rerun of an announcement made before the
        rotation posts it again;
+     - on a store that keeps records, a step a run stopped in before
+       recording it is read back by its marker where a later run resumes
+       it, so on each route whose destination reads its posts back, a
+       resume after the rotation takes that step again;
      - on a route with `pin = "markers"`, the pin made before the rotation
        is no longer found, and stays pinned.
 
-     A config that uses neither gets no note.
+     A config none of these apply to gets no note.
 
 4. **A route that pins keeps one pin, found as its config says.** A route's
    `pin` is `"markers"` or `"store"`, and pinning is off where it is absent.
@@ -157,8 +161,9 @@ user the bot is before it reads the channel, and so does the unpin step
 under `markers`.
 
 **A rotated credential under the fallback forgets earlier markers.** Doctor
-says so wherever the fallback is in use on the `markers` store or a route
-that pins by markers, and `HERALD_MARKER_SECRET` removes the cost.
+says so wherever the fallback is in use on the `markers` store, on a route
+whose destination reads its posts back, or on a route that pins by
+markers, and `HERALD_MARKER_SECRET` removes the cost.
 
 **Routes sharing a channel keep a pin each.** A forum, which holds one, is
 pinned by the route that posted last.

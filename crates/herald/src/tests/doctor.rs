@@ -38,6 +38,10 @@ fn derived(costs: &str) -> String {
 /// What a derived marker key costs the markers store.
 const REPOSTED: &str = "the markers store can post again an announcement made before the rotation";
 
+/// What a derived marker key costs the route `releases` on a store that
+/// keeps records, as its destination reads back a step a run stopped in.
+const RESUMED: &str = "a step a run stopped in before recording it is taken again on the route releases where a run after the rotation resumes it, as that run looks for the step by its marker";
+
 /// What a derived marker key costs the route `releases` pinning by markers.
 const UNPINNED: &str = "the route releases leaves its pin from before the rotation pinned, as pin = \"markers\" finds that pin by its marker";
 
@@ -127,7 +131,7 @@ fn doctor_names_the_stores_each_host_keeps_records_in() {
 fn doctor_names_what_the_config_leaves_to_chance() {
     assert_eq!(
         doctored(&setup(CONFIG), &["doctor", "--layer", "actions"]),
-        (DONE, format!("{READS}{LISTED}"))
+        (DONE, format!("{READS}{}{LISTED}", derived(RESUMED)))
     );
     let keyed = setup(&format!(
         "{CONFIG}[markers]\nkey = {{ secret = \"HERALD_MARKER_SECRET\" }}\n"
@@ -147,9 +151,10 @@ fn doctor_names_what_the_config_leaves_to_chance() {
         (
             STOPPED,
             format!(
-                "{READS}[store] activity keeps up to 2000 entries a day, and the deno-kv store keeps at most 65536 bytes in a record, room for about 168 entries; each entry past what a day's record holds is counted, not kept.
+                "{READS}{}[store] activity keeps up to 2000 entries a day, and the deno-kv store keeps at most 65536 bytes in a record, room for about 168 entries; each entry past what a day's record holds is counted, not kept.
 store.kind: keeping records in deno-kv cannot be served: this herald keeps records in sqlite, postgres, d1, durable-object, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them. The serverless layer is the first that serves it.
-"
+",
+                derived(RESUMED)
             )
         )
     );
@@ -164,7 +169,7 @@ fn doctor_lists_each_value_still_to_fill_and_stops_on_one_where_strict() {
     let line = "routes[0].channel is still to fill: \"<the releases channel's id>\"; the route releases runs once it is.\n";
     assert_eq!(
         doctored(&unfilled, &["doctor"]),
-        (DONE, format!("{READS}{LISTED}{line}"))
+        (DONE, format!("{READS}{}{LISTED}{line}", derived(RESUMED)))
     );
     assert_eq!(doctored(&unfilled, &["doctor", "--strict"]).0, STOPPED);
     assert_eq!(doctored(&setup(CONFIG), &["doctor", "--strict"]).0, DONE);
@@ -178,7 +183,13 @@ fn doctor_names_a_derived_marker_key_only_where_markers_are_read_back() {
     ));
     assert_eq!(
         doctored(&pinned, &["doctor", "--layer", "actions"]),
-        (DONE, format!("{READS}{}{LISTED}", derived(UNPINNED)))
+        (
+            DONE,
+            format!(
+                "{READS}{}{LISTED}",
+                derived(&format!("{RESUMED}, and {UNPINNED}"))
+            )
+        )
     );
     let noted = |config: &str| {
         herald(&setup(config), &World::default(), &["doctor"])
@@ -221,14 +232,15 @@ fn doctor_names_a_pin_the_actions_cache_keeps_only_when_told() {
         (
             STOPPED,
             format!(
-                "{READS}{REFS}routes[0].pin: a pin the store remembers cannot be served: the actions-cache store keeps no pins; add \"pins\" to its keeps, or set pin = \"markers\".
-"
+                "{READS}{}{REFS}routes[0].pin: a pin the store remembers cannot be served: the actions-cache store keeps no pins; add \"pins\" to its keeps, or set pin = \"markers\".
+",
+                derived(RESUMED)
             )
         )
     );
     assert_eq!(
         pinned("keeps = [\"pins\"]"),
-        (DONE, format!("{READS}{REFS}"))
+        (DONE, format!("{READS}{}{REFS}", derived(RESUMED)))
     );
 }
 
