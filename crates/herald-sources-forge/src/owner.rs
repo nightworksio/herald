@@ -757,7 +757,7 @@ impl Expand for Owned {
             );
             let packages = self
                 .asking(&origin, &list, self.options.prerelease.unwrap_or_default())
-                .listed(&Erased(http), (&self.owner, owner), None)
+                .listed(&Erased(http), (&self.owner, owner), (None, None))
                 .await?;
             Ok(Rounded::Read {
                 named: packages.linked().cloned().collect(),

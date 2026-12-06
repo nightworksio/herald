@@ -131,7 +131,9 @@ pub(crate) struct Asking<'a> {
 /// What one poll found of a repository's packages: the events of its
 /// newest versions, the versions it remembers without reading them, the
 /// validators of each package's versions, whether the cursor after it
-/// marks packages polled, and whether anything changed since the cursor.
+/// marks packages polled, whether anything changed since the cursor, when
+/// the newest version it read was published, and whether a listing it read
+/// back stopped at the most pages one poll reads (ADR-0128).
 #[derive(Debug, Default)]
 pub(crate) struct Packaged {
     pub(crate) events: Vec<Event>,
@@ -139,6 +141,8 @@ pub(crate) struct Packaged {
     pub(crate) validators: BTreeMap<String, Validators>,
     pub(crate) marked: bool,
     pub(crate) changed: bool,
+    pub(crate) reached: Option<Timestamp>,
+    pub(crate) cut: bool,
 }
 
 impl Packaged {
@@ -149,9 +153,16 @@ impl Packaged {
                 .map(|cursor| cursor.packages.clone())
                 .unwrap_or_default(),
             marked: seen_packages(cursor),
+            reached: reached(cursor),
             ..Self::default()
         }
     }
+}
+
+/// When the newest version the poll before `cursor` read was published:
+/// how far a listing of versions reads back (ADR-0128).
+fn reached(cursor: Option<&Cursor>) -> Option<Timestamp> {
+    cursor.and_then(|cursor| cursor.reached.get(Signal::Package.name()).copied())
 }
 
 /// One version of a package, as a forge lists it.
@@ -298,8 +309,9 @@ impl Asking<'_> {
 
     /// `found`, the versions of a repository announced as `project` and
     /// seen as `repository`, made what a poll found since `cursor`: the
-    /// newest page of them as events where `cursor` has polled packages
-    /// before or the source is new, and every other remembered unannounced.
+    /// newest page of them, and each published after the newest the poll
+    /// before read, as events where `cursor` has polled packages before or
+    /// the source is new, and every other remembered unannounced.
     fn finished(
         &self,
         (project, repository, mut versions): (&str, Visibility, Vec<Found>),
@@ -310,8 +322,10 @@ impl Asking<'_> {
         let page = self.origin.reading().page;
         let what = self.origin.forge().api().versions;
         let fresh = cursor.is_none() || seen_packages(cursor);
+        let since = reached(cursor);
+        found.reached = since.max(versions.first().map(|version| version.published));
         for (at, version) in versions.into_iter().enumerate() {
-            if fresh && at < page {
+            if fresh && (at < page || since.is_some_and(|since| version.published > since)) {
                 found
                     .events
                     .push(self.event(what, (project, repository), version)?);
@@ -375,7 +389,7 @@ pub(crate) async fn packaged_of(
             };
             Arc::new(
                 asking
-                    .listed(http, (&holder.login, owner), Some(&id))
+                    .listed(http, (&holder.login, owner), (Some(&id), reached(cursor)))
                     .await?,
             )
         };
@@ -420,6 +434,9 @@ pub(crate) fn merged(
         signals: cursor
             .map(|cursor| cursor.signals.clone())
             .unwrap_or_default(),
+        reached: cursor
+            .map(|cursor| cursor.reached.clone())
+            .unwrap_or_default(),
         ..Polled::default()
     });
     polled.events.extend(packaged.events);
@@ -428,6 +445,12 @@ pub(crate) fn merged(
         .sort_by_key(|event| std::cmp::Reverse(event.occurred()));
     polled.unread = packaged.unread;
     polled.packages = packaged.validators;
+    polled.cut |= packaged.cut;
+    if let Some(reached) = packaged.reached {
+        polled
+            .reached
+            .insert(Signal::Package.name().to_owned(), reached);
+    }
     if packaged.marked {
         polled
             .signals

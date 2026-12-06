@@ -86,6 +86,11 @@ pub struct Cursor {
     /// (ADR-0127).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub polled: BTreeSet<Signal>,
+    /// When the newest item each listing a poll reads back listed was made
+    /// or last changed, by the listing's name: how far its next poll reads
+    /// back (ADR-0128).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub reached: BTreeMap<String, Timestamp>,
 }
 
 /// When the proof of the newest envelope a source took of one identity from
@@ -196,6 +201,12 @@ pub struct Polled {
     /// The signals it asked for the first time since the cursor, whose
     /// events announce as a new source's do (ADR-0127).
     pub begun: BTreeSet<Signal>,
+    /// When the newest item each listing it read back listed was made or
+    /// last changed, by the listing's name (ADR-0128).
+    pub reached: BTreeMap<String, Timestamp>,
+    /// Whether it stopped reading a listing at the most pages a poll reads
+    /// before it reached what the poll before had read (ADR-0128).
+    pub cut: bool,
 }
 
 impl Polled {
@@ -289,6 +300,7 @@ impl Cursor {
             pending: self.pending.clone(),
             verdicts: self.verdicts.clone(),
             polled: polled.asked.clone(),
+            reached: polled.reached.clone(),
         }
     }
 
@@ -311,6 +323,7 @@ impl Cursor {
             log: self.log,
             ahead: self.ahead.clone(),
             polled: self.polled.clone(),
+            reached: self.reached.clone(),
             ..advanced
         }
     }

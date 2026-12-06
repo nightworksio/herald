@@ -160,6 +160,38 @@ fn a_failed_poll_fails_the_run_where_how_its_source_stood_cannot_be_kept() {
     );
 }
 
+fn polled(cut: bool) -> Sweep {
+    Sweep::Polled {
+        first: false,
+        begun: std::collections::BTreeSet::new(),
+        cut,
+        found: 3,
+        announced: Vec::new(),
+        cursor: herald_flows::Remembered::Advanced,
+        remembers: 3,
+    }
+}
+
+#[test]
+fn a_poll_cut_at_its_most_pages_is_kept_and_a_poll_that_reached_clears_it() {
+    let store = healthy();
+    assert_eq!(
+        round(&store, vec![swept("gate", polled(true))]),
+        [polled(true)],
+        "a cut poll is not a failed one"
+    );
+    assert_eq!(
+        standings(&store).of("gate"),
+        Stood {
+            failed: 0,
+            since: None,
+            cut: Some(NOON),
+        }
+    );
+    round(&store, vec![swept("gate", polled(false))]);
+    assert_eq!(standings(&store).of("gate"), Stood::default());
+}
+
 #[test]
 fn a_failed_sweep_fails_the_run_once_as_many_polls_in_a_row_failed_as_may() {
     let failing = |polls: Result<u32, String>| Sweep::Failed {

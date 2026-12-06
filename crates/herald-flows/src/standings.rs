@@ -1,6 +1,7 @@
 //! How each source stood after a round, kept, so a failed poll fails the
 //! run only once as many polls of its source in a row failed as `[run]
-//! failing_polls` lets (ADR-0125).
+//! failing_polls` lets (ADR-0125), and whether its last poll stopped at
+//! the most pages one poll reads (ADR-0128).
 
 use std::collections::BTreeMap;
 
@@ -23,6 +24,7 @@ pub async fn stood<S: Store, C: Clock, G>(
     for one in &swept {
         let source = went.entry(one.source.as_str()).or_default();
         source.failed |= one.outcome.failed();
+        source.cut |= matches!(one.outcome, Sweep::Polled { cut: true, .. });
     }
     let standings = kept(config, ports, &went).await;
     let most = config.run.failing_polls.get();

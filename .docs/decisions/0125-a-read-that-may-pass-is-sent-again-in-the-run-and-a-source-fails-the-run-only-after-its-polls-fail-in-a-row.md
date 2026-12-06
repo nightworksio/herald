@@ -1,6 +1,6 @@
 # ADR-0125: A read that may pass is sent again in the run, and a source fails the run only after its polls fail in a row
 
-**Status:** Accepted; extends [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md), whose `attempts` also bound a write settled by reading it back
+**Status:** Accepted; extends [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md), whose `attempts` also bound a write settled by reading it back; extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll cut short is recorded as `cut`
 **Date:** 2026-12-05
 
 ## Context

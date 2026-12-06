@@ -435,4 +435,5 @@ fn a_ci_run_s_own_event_announces_its_run_from_its_repository() {
 }
 
 mod forges;
+mod pages;
 mod polls;

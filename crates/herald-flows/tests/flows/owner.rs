@@ -10,7 +10,6 @@ use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 
 use crate::harness::*;
-
 mod apps;
 mod discovery;
 mod feed;
@@ -172,6 +171,7 @@ fn first_remembering(found: usize, remembers: usize) -> Sweep {
     Sweep::Polled {
         first: true,
         begun: BTreeSet::new(),
+        cut: false,
         found,
         announced: Vec::new(),
         cursor: Remembered::Advanced,
@@ -480,6 +480,7 @@ fn a_store_that_fails_an_owner_s_records_stops_what_it_cannot_keep() {
             Sweep::Polled {
                 first: true,
                 begun: BTreeSet::new(),
+                cut: false,
                 found: 1,
                 announced: Vec::new(),
                 cursor: Remembered::Failed(Stop::Store(

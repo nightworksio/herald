@@ -18,7 +18,7 @@ fn asking(http: &ScriptedHttp, cursor: Option<&Cursor>) -> Asked {
     pollster::block_on(Asked::asked(
         &http,
         (&origin, None),
-        "/things",
+        ("/things?state=all", WHAT),
         (cursor, "thing"),
     ))
     .unwrap()
@@ -86,6 +86,72 @@ fn a_rate_limited_listing_stops_as_one() {
     let http = ScriptedHttp::new(vec![limited]);
     match asking(&http, None).read(WHAT) {
         Err(Unpolled::RateLimited(reason)) => assert!(reason.contains(WHAT), "{reason}"),
+        other => panic!("{other:?}"),
+    }
+}
+
+const SINCE: &str = "2026-11-18T09:00:00Z";
+
+const SECOND: &str = "https://api.github.com/repos/o/r/things?state=all&page=2";
+
+fn marked() -> Cursor {
+    Cursor {
+        reached: BTreeMap::from([("thing".to_owned(), SINCE.parse().unwrap())]),
+        ..Cursor::default()
+    }
+}
+
+fn linked(updated: &str) -> Response {
+    let mut response = answer(200, &json!([{ "updated_at": updated }]));
+    response
+        .headers
+        .push(("Link".to_owned(), format!("<{SECOND}>; rel=\"next\"")));
+    response
+}
+
+#[test]
+fn a_listing_is_read_back_by_its_link_and_each_page_s_body_is_read() {
+    let http = ScriptedHttp::new(vec![
+        linked("2026-11-18T10:00:00Z"),
+        answer(200, &json!([{ "updated_at": SINCE }])),
+    ]);
+    let asked = asking(&http, Some(&marked()));
+    assert_eq!(http.asked()[1].0, SECOND);
+    let (kept, bodies) = asked.bodies(WHAT).unwrap();
+    assert_eq!(kept.etag.as_deref(), Some("\"new\""));
+    assert_eq!(bodies.len(), 2);
+    assert_eq!(
+        asked.read(WHAT).unwrap().1,
+        Some(linked("2026-11-18T10:00:00Z").body.as_slice())
+    );
+    let found = asked.reaching(Found::default(), "thing");
+    assert_eq!(found.reached["thing"].to_string(), "2026-11-18T10:00:00Z");
+    assert!(!found.cut);
+}
+
+#[test]
+fn a_listing_without_a_marker_reads_its_first_page_alone_and_an_unchanged_one_keeps_its_marker() {
+    let http = ScriptedHttp::new(vec![linked("2026-11-18T10:00:00Z")]);
+    let asked = asking(&http, None);
+    assert_eq!(http.asked().len(), 1);
+    assert_eq!(asked.bodies(WHAT).unwrap().1.len(), 1);
+    let found = asked.reaching(Found::default(), "thing");
+    assert_eq!(found.reached["thing"].to_string(), "2026-11-18T10:00:00Z");
+    let quiet = ScriptedHttp::new(vec![answer(304, &serde_json::Value::Null)]);
+    let unchanged = asking(&quiet, Some(&marked()));
+    let found = unchanged.reaching(Found::default(), "thing");
+    assert_eq!(found.reached["thing"].to_string(), SINCE);
+    assert_eq!(unchanged.bodies(WHAT).unwrap().1, [] as [&[u8]; 0]);
+}
+
+#[test]
+fn a_later_page_that_fails_refuses_the_listing() {
+    let http = ScriptedHttp::new(vec![
+        linked("2026-11-18T10:00:00Z"),
+        answer(500, &json!([])),
+    ]);
+    match asking(&http, Some(&marked())).bodies(WHAT) {
+        Err(Unpolled::Unreadable(reason)) => assert!(reason.contains(WHAT), "{reason}"),
         other => panic!("{other:?}"),
     }
 }

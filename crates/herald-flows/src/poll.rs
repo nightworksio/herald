@@ -42,6 +42,10 @@ pub enum Sweep {
         /// first time, whose events it announced only as `backfill` asks
         /// (ADR-0127).
         begun: BTreeSet<Signal>,
+        /// Whether a listing it read stopped at the most pages one poll
+        /// reads before it reached what the poll before had read
+        /// (ADR-0128).
+        cut: bool,
         /// How many events the source answered with.
         found: usize,
         /// Each event announced, the oldest first.
@@ -190,6 +194,7 @@ pub(crate) fn stored(error: impl std::fmt::Display) -> Stop {
 pub(crate) struct Found {
     pub(crate) count: usize,
     pub(crate) begun: BTreeSet<Signal>,
+    pub(crate) cut: bool,
     pub(crate) announced: Vec<Fresh>,
     pub(crate) advanced: Option<Cursor>,
     pub(crate) withdrawn: Vec<Sweep>,
@@ -300,6 +305,7 @@ pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer, H: Http>(
     Ok(Some(Found {
         count: releases.events.len(),
         begun: cursor.map_or_else(BTreeSet::new, |_| releases.begun.clone()),
+        cut: releases.cut,
         announced,
         advanced,
         withdrawn: Vec::new(),
@@ -384,6 +390,7 @@ async fn sweep<S: Store, C: Clock, G: Signer, H: Http>(
     let polled = Sweep::Polled {
         first: record.is_none(),
         begun: found.begun,
+        cut: found.cut,
         found: found.count,
         announced: found.announced,
         cursor,

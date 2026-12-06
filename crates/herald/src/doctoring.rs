@@ -12,7 +12,7 @@ use herald_crypto::RingSigner;
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{
     Announced, EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier,
-    approve_bot_doctored, approve_tokens_doctored, doctor, egress_guarded, handed_over,
+    approve_bot_doctored, approve_tokens_doctored, cut_short, doctor, egress_guarded, handed_over,
     kept_tokens, keys, online, recalls, shared, trial,
 };
 use herald_ports::{Clock as _, Keyring, Secrets as _, Store};
@@ -99,8 +99,9 @@ impl<H: Host> Through<H> for Keeping {
 }
 
 /// Whether each peer whose rotation is signed handed over to keys
-/// herald.toml does not pin, and which instances' tombstones fill a herald
-/// source's share, as the store keeps them (ADR-0049).
+/// herald.toml does not pin, which instances' tombstones fill a herald
+/// source's share, and which sources' last polls stopped at the most pages
+/// one poll reads, as the store keeps them (ADR-0049, ADR-0128).
 struct Rotating;
 
 impl<H: Host> Through<H> for Rotating {
@@ -113,6 +114,7 @@ impl<H: Host> Through<H> for Rotating {
     ) -> Findings {
         let mut findings = handed_over(serving.config, &serving.ports.store.published()).await;
         findings.extend(shared(serving.config, &serving.ports.store.cursors()).await);
+        findings.extend(cut_short(serving.config, &serving.ports.store.cursors()).await);
         findings.extend(approve_tokens_doctored(serving).await);
         findings.extend(approve_bot_doctored(serving).await);
         findings.extend(

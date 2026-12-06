@@ -123,10 +123,19 @@ pub struct SourceOptions {
     /// organization's deliveries, and announces one only where the owner's
     /// last membership record holds the repository when its work runs.
     pub webhook: Option<SecretRef>,
-    /// How many of the newest releases, and of the newest tags, one poll
-    /// reads; 30 where absent.
+    /// How many of the newest items one page of each listing a poll reads
+    /// asks for: releases, tags, runs, pull requests, issues, alerts and
+    /// package versions; 30 where absent.
     #[schemars(with = "Option<NonZeroUsize>")]
     pub page: Option<NonZeroUsize>,
+    /// The most pages of each listing one poll reads, a page after the
+    /// first read only where the one before holds nothing the poll before
+    /// had read; 4 where absent, and at most 16. A first poll, and the
+    /// first poll of a signal taken later, read one. A poll that stops
+    /// there before it reaches what the poll before had read says so, and
+    /// `herald status` and `herald doctor` name the source (ADR-0128).
+    #[schemars(with = "Option<NonZeroUsize>")]
+    pub pages: Option<NonZeroUsize>,
     /// How many identities the cursor remembers, newest first; 500 where
     /// absent, and at least `page`.
     #[schemars(with = "Option<NonZeroUsize>")]
@@ -555,7 +564,7 @@ impl SourceOptions {
     /// How a poll of the source reads.
     #[must_use]
     pub fn reading(&self) -> Reading {
-        Reading::of(self.page, self.remembered, self.parse, PARSE_LIMIT)
+        Reading::of(self.page, self.remembered, self.parse, PARSE_LIMIT).paging(self.pages)
     }
 }
 

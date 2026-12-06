@@ -219,7 +219,14 @@ impl Asking<'_> {
             Forge::GitLab => gitlab::listing_path(page),
             Forge::Forgejo => github::forgejo_listing_path(page),
         };
-        Asked::asked(http, (self.origin, self.token), &path, (cursor, KEPT)).await
+        let what = LISTED.on(self.origin.forge());
+        Asked::asked(
+            http,
+            (self.origin, self.token),
+            (&path, what),
+            (cursor, KEPT),
+        )
+        .await
     }
 
     /// The pull requests of `repository` the listing `asked` found.
@@ -227,9 +234,9 @@ impl Asking<'_> {
         let forge = self.origin.forge();
         let what = LISTED.on(forge);
         let mut found = Found::default();
-        let (kept, body) = asked.read(what)?;
-        if let Some(body) = body {
-            let parse = self.origin.reading().parse;
+        let (kept, bodies) = asked.bodies(what)?;
+        let parse = self.origin.reading().parse;
+        for body in bodies {
             let pulls = match forge {
                 Forge::GitLab => gitlab::listed(parse, body),
                 Forge::GitHub | Forge::Forgejo => github::listed(what, parse, body),
@@ -242,8 +249,9 @@ impl Asking<'_> {
                 found.events.push(event);
             }
         }
+        found.events = crate::paging::once(found.events);
         found.listings.insert(KEPT.to_owned(), kept);
-        Ok(found)
+        Ok(asked.reaching(found, KEPT))
     }
 }
 

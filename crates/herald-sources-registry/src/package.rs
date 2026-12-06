@@ -1,11 +1,14 @@
 use std::collections::BTreeMap;
 
+use std::collections::BTreeSet;
+
 use herald_core::{
-    Address, Cursor, Draft, Event, Kind, Origin, Polled, RELEASE_LINK, path_of_names,
+    Address, Cursor, Draft, Event, Kind, Origin, Polled, RELEASE_LINK, Signal, path_of_names,
     prerelease_version, versioned,
 };
 use herald_core::{media, status};
 use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_wire::back::{Back, Next, Stamp};
 use herald_wire::{Reading, SourceError, answered};
 use jiff::Timestamp;
 
@@ -338,6 +341,19 @@ impl Package {
         }
     }
 
+    /// The request for `url`, carrying `token` where the registry takes
+    /// one.
+    fn get(&self, url: String, token: Option<&Secret>) -> Request {
+        let request = Request::new(Method::Get, SecretText::plain(url))
+            .at_most(self.reading.parse)
+            .accepting(media::JSON)
+            .identified();
+        match token.filter(|_| self.registry.takes_token()) {
+            Some(token) => self.authorised(request, token),
+            None => request,
+        }
+    }
+
     /// The request for the newest versions, conditional on the validators
     /// `cursor` holds, carrying `token` where the registry takes one.
     #[must_use]
@@ -348,49 +364,89 @@ impl Package {
             Registry::Npm => npm::path(&self.name),
             Registry::DockerHub => docker_hub::path(&self.name, self.reading.page, self.ordering),
         };
-        let mut request = Request::new(
-            Method::Get,
-            SecretText::plain(format!("{}{path}", self.api)),
-        )
-        .at_most(self.reading.parse)
-        .accepting(media::JSON)
-        .identified();
-        if let Some(token) = token.filter(|_| self.registry.takes_token()) {
-            request = self.authorised(request, token);
-        }
-        request.conditional(
+        self.get(format!("{}{path}", self.api), token).conditional(
             cursor.and_then(|cursor| cursor.etag.as_deref()),
             cursor.and_then(|cursor| cursor.last_modified.as_deref()),
         )
     }
 
-    /// The newest versions in the registry's answer to
-    /// [`Package::versions_request`], the newest first.
+    /// Where a page of the versions writes when each was made, as the
+    /// listing orders them: on crates.io, listed by date, and on Docker
+    /// Hub, listed the most recently pushed first. None where the registry
+    /// answers every version at once, or lists them by name (ADR-0128).
+    #[must_use]
+    pub const fn stamp(&self) -> Option<Stamp> {
+        match (self.registry, self.ordering) {
+            (Registry::CratesIo, _) => Some(crates_io::STAMP),
+            (Registry::DockerHub, TagOrdering::LastUpdated) => Some(docker_hub::STAMP),
+            (Registry::Packagist | Registry::Npm, _) | (Registry::DockerHub, TagOrdering::Name) => {
+                None
+            }
+        }
+    }
+
+    /// The page of versions after `page`, asked with `token`: the one
+    /// crates.io's `meta.next_page` or Docker Hub's `next` names, where it
+    /// is under the registry's API (ADR-0128).
+    #[must_use]
+    pub fn next(&self, page: &Response, token: Option<&Secret>) -> Next {
+        let url = match self.registry {
+            Registry::CratesIo => crates_io::next(&self.name, self.reading.parse, &page.body)
+                .map(|path| format!("{}{path}", self.api)),
+            Registry::DockerHub => docker_hub::next(self.reading.parse, &page.body),
+            Registry::Packagist | Registry::Npm => None,
+        };
+        match url {
+            None => Next::Ended,
+            Some(url) if url.starts_with(&format!("{}/", self.api)) => {
+                Next::Asked(self.get(url, token))
+            }
+            Some(_) => Next::Unasked,
+        }
+    }
+
+    /// The newest versions on the pages `read` holds, the newest first:
+    /// the newest page of them, and each published after `since`, when
+    /// the newest the poll before read was (ADR-0128).
     ///
     /// # Errors
     ///
     /// When the registry did not answer with the package's versions, or one
     /// makes no event.
-    pub fn versions(&self, response: &Response) -> Result<Polled, SourceError> {
+    pub fn versions(&self, read: &Back, since: Option<Timestamp>) -> Result<Polled, SourceError> {
         let api = self.registry.api();
-        answered(api.versions, response)?;
-        let body = &response.body;
-        let mut found = match self.registry {
-            Registry::Packagist => packagist::found(api, self.reading.parse, &self.name, body)?,
-            Registry::CratesIo => crates_io::found(api, self.reading.parse, body)?,
-            Registry::Npm => npm::found(api, self.reading.parse, body)?,
-            Registry::DockerHub => docker_hub::found(api, self.reading.parse, body)?,
-        };
+        let mut found = Vec::new();
+        for response in read.pages() {
+            answered(api.versions, response)?;
+            let body = &response.body;
+            found.extend(match self.registry {
+                Registry::Packagist => packagist::found(api, self.reading.parse, &self.name, body)?,
+                Registry::CratesIo => crates_io::found(api, self.reading.parse, body)?,
+                Registry::Npm => npm::found(api, self.reading.parse, body)?,
+                Registry::DockerHub => docker_hub::found(api, self.reading.parse, body)?,
+            });
+        }
+        let mut listed = BTreeSet::new();
+        found.retain(|found| listed.insert(found.version.clone()));
         found.sort_by_key(|found| std::cmp::Reverse(found.published));
-        found.truncate(self.reading.page);
+        let newest = since.max(found.first().map(|found| found.published));
         let events = found
             .into_iter()
-            .map(|found| self.event(api.versions, found))
+            .enumerate()
+            .filter(|(at, found)| {
+                *at < self.reading.page || since.is_some_and(|since| found.published > since)
+            })
+            .map(|(_, found)| self.event(api.versions, found))
             .collect::<Result<Vec<Event>, SourceError>>()?;
+        let first = read.first();
         Ok(Polled {
             events,
-            etag: response.header("etag").map(ToOwned::to_owned),
-            last_modified: response.header("last-modified").map(ToOwned::to_owned),
+            etag: first.header("etag").map(ToOwned::to_owned),
+            last_modified: first.header("last-modified").map(ToOwned::to_owned),
+            reached: newest
+                .map(|newest| BTreeMap::from([(Signal::Package.name().to_owned(), newest)]))
+                .unwrap_or_default(),
+            cut: read.cut,
             ..Polled::default()
         })
     }

@@ -658,9 +658,9 @@ impl Asking<'_> {
             .map_err(Unpolled::unreadable)?;
         Ok(Found {
             events,
-            validators: None,
             listings: followed.listings,
             ids: followed.ids,
+            ..Found::default()
         })
     }
 }

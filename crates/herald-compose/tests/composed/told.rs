@@ -13,6 +13,7 @@ use herald_flows::{
     Interacted, Job, Outcome, Remembered, Stop, Sweep, Swept, Worked,
 };
 
+mod cut;
 mod failed;
 
 fn did(did: Did) -> Worked {
@@ -112,6 +113,7 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
         swept(Sweep::Polled {
             first: false,
             begun: BTreeSet::new(),
+            cut: false,
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
@@ -123,6 +125,7 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
         swept(Sweep::Polled {
             first: false,
             begun: BTreeSet::from([Signal::PullRequest, Signal::Issue]),
+            cut: false,
             found: 4,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
@@ -137,6 +140,7 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
         swept(Sweep::Polled {
             first: true,
             begun: BTreeSet::new(),
+            cut: false,
             found: 3,
             announced: Vec::new(),
             cursor: Remembered::Failed(refused()),
@@ -363,6 +367,7 @@ fn a_tag_held_for_its_release_and_one_let_go_say_so() {
         swept(Sweep::Polled {
             first: false,
             begun: BTreeSet::new(),
+            cut: false,
             found: 1,
             announced: vec![fresh(Some(jiff::Timestamp::UNIX_EPOCH))],
             cursor: Remembered::Advanced,
@@ -731,6 +736,7 @@ fn a_poll_s_line_has_the_level_of_what_it_found() {
     let polled = |cursor| Sweep::Polled {
         first: false,
         begun: BTreeSet::new(),
+        cut: false,
         found: 1,
         announced: Vec::new(),
         cursor,
@@ -800,6 +806,7 @@ fn a_failed_poll_says_how_many_in_a_row_failed_and_whether_the_run_fails() {
         sweep: Box::new(Sweep::Polled {
             first: false,
             begun: BTreeSet::new(),
+            cut: false,
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Failed(refused()),

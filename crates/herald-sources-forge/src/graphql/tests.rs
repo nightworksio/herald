@@ -653,3 +653,63 @@ fn a_gitlab_owner_s_members_are_asked_by_project_id_and_announce_releases_as_res
         ))]
     );
 }
+
+#[test]
+fn a_member_whose_full_page_of_releases_holds_none_its_cursor_has_seen_is_cut() {
+    let api = member("api");
+    let page: Vec<Value> = (1..=30)
+        .map(|number| release(&format!("v{number}"), false))
+        .collect();
+    let kept = |identities: &[&str]| Cursor {
+        polled: std::collections::BTreeSet::from([Signal::Release]),
+        ..seen(identities)
+    };
+    let cut = |cursor: &Cursor, releases: &[Value]| {
+        let http = ScriptedHttp::new(vec![
+            data(&[repository(9, releases)]),
+            data(&[repository(9, releases)]),
+        ]);
+        match &together(&http, &[(&api, Some(cursor))])[0] {
+            Ok(Some(polled)) => polled.cut,
+            other => panic!("an unseen release is read in full: {other:?}"),
+        }
+    };
+    assert!(cut(&kept(&["github.com/9/v0"]), &page));
+    assert!(!cut(&kept(&["github.com/9/v30"]), &page));
+    assert!(!cut(&kept(&["github.com/9/v0"]), &page[..29]));
+    assert!(!cut(&seen(&["github.com/9/v0"]), &page));
+}
+
+#[test]
+fn a_member_whose_full_page_of_tags_polled_before_holds_none_its_cursor_has_seen_is_cut() {
+    let api = member("api");
+    let listed = |count: usize| -> Vec<Value> {
+        (1..=count)
+            .map(|number| {
+                json!({
+                    "name": format!("t{number}"),
+                    "target": { "committedDate": "2026-11-01T00:00:00Z" }
+                })
+            })
+            .collect()
+    };
+    let cut = |polled: &[Signal], count: usize| {
+        let cursor = Cursor {
+            polled: polled.iter().copied().collect(),
+            ..seen(&["github.com/9/t0"])
+        };
+        let page = listed(count);
+        let http = ScriptedHttp::new(vec![
+            data(&[tagged(9, &[], &page)]),
+            data(&[tagged(9, &[], &page)]),
+        ]);
+        let answered = together_signalled(&http, &[(&api, Some(&cursor), signals(&[Signal::Tag]))]);
+        let Ok(Some(polled)) = &answered[0] else {
+            panic!("{answered:?}");
+        };
+        polled.cut
+    };
+    assert!(cut(&[Signal::Tag], 30));
+    assert!(!cut(&[], 30));
+    assert!(!cut(&[Signal::Tag], 29));
+}

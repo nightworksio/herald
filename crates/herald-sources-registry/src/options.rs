@@ -118,9 +118,18 @@ pub struct RegistryOptions {
     /// absent (ADR-0003).
     #[serde(default)]
     pub backfill: usize,
-    /// How many of the newest versions one poll reads; 30 where absent.
+    /// How many of the newest versions one page a poll reads asks for; 30
+    /// where absent.
     #[schemars(with = "Option<NonZeroUsize>")]
     pub page: Option<NonZeroUsize>,
+    /// The most pages of crates.io's or Docker Hub's versions one poll
+    /// reads, a page after the first read only where the one before holds
+    /// nothing the poll before had read; 4 where absent, and at most 16. A
+    /// first poll reads one. A poll that stops there before it reaches
+    /// what the poll before had read says so, and `herald status` and
+    /// `herald doctor` name the source (ADR-0128).
+    #[schemars(with = "Option<NonZeroUsize>")]
+    pub pages: Option<NonZeroUsize>,
     /// How many identities the cursor remembers, newest first; 500 where
     /// absent, and at least `page`.
     #[schemars(with = "Option<NonZeroUsize>")]
@@ -180,6 +189,6 @@ impl RegistryOptions {
     /// How a poll of the package on `registry` reads.
     #[must_use]
     pub fn reading(&self, registry: Registry) -> Reading {
-        Reading::of(self.page, self.remembered, self.parse, registry.api().limit)
+        Reading::of(self.page, self.remembered, self.parse, registry.api().limit).paging(self.pages)
     }
 }

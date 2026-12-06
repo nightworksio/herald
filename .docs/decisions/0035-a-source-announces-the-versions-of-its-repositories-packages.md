@@ -1,6 +1,6 @@
 # ADR-0035: A source announces the versions of its repositories' packages
 
-**Status:** Accepted
+**Status:** Accepted; extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a round also keeps each version published since the poll before
 **Date:** 2026-11-16
 
 ## Context

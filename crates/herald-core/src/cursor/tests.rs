@@ -2,6 +2,8 @@ use super::*;
 use crate::event::Draft;
 use crate::event::tests::draft;
 
+const REACHED: Timestamp = Timestamp::constant(1_765_000_000, 0);
+
 fn event(identity: &str) -> Event {
     Event::normalise(Draft {
         identity: identity.to_owned(),
@@ -139,6 +141,8 @@ fn an_advanced_cursor_keeps_the_newest_first_once_each_with_the_new_validators()
             relisted: false,
             asked: BTreeSet::from([Signal::Tag]),
             begun: BTreeSet::new(),
+            reached: BTreeMap::from([("status".to_owned(), REACHED)]),
+            cut: true,
         },
         500,
     );
@@ -171,6 +175,7 @@ fn an_advanced_cursor_keeps_the_newest_first_once_each_with_the_new_validators()
             pending: Vec::new(),
             verdicts: std::collections::BTreeMap::new(),
             polled: BTreeSet::from([Signal::Tag]),
+            reached: BTreeMap::from([("status".to_owned(), REACHED)]),
         }
     );
     assert_eq!(advanced.validators(Signal::Tag), Some(&tags));
@@ -839,4 +844,31 @@ fn a_cursor_keeps_the_signals_its_last_poll_asked_and_a_delivery_leaves_them() {
     assert_eq!(polled.received(&Polled::default(), 500).polled, asked.asked);
     let bare = serde_json::to_string(&Cursor::default()).unwrap();
     assert!(!bare.contains("polled"), "{bare}");
+}
+
+#[test]
+fn a_cursor_keeps_how_far_each_listing_its_last_poll_read_reached_and_a_delivery_leaves_it() {
+    let kept = Cursor {
+        reached: BTreeMap::from([("run".to_owned(), REACHED)]),
+        ..Cursor::default()
+    };
+    let read = Polled {
+        reached: BTreeMap::from([("issue".to_owned(), REACHED)]),
+        cut: true,
+        ..Polled::default()
+    };
+    let polled = kept.advanced(&read, 500);
+    assert_eq!(polled.reached, read.reached);
+    assert_eq!(kept.received(&read, 500).reached, kept.reached);
+    let written = serde_json::to_string(&polled).unwrap();
+    assert!(
+        written.contains(r#""reached":{"issue":"2025-12-06T05:46:40Z"}"#),
+        "{written}"
+    );
+    assert_eq!(serde_json::from_str::<Cursor>(&written).unwrap(), polled);
+    assert!(
+        !serde_json::to_string(&Cursor::default())
+            .unwrap()
+            .contains("reached")
+    );
 }

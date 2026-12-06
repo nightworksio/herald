@@ -8790,7 +8790,13 @@
               }
             },
             "page": {
-              "description": "How many of the newest releases, and of the newest tags, one poll\nreads; 30 where absent.",
+              "description": "How many of the newest items one page of each listing a poll reads\nasks for: releases, tags, runs, pull requests, issues, alerts and\npackage versions; 30 where absent.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "pages": {
+              "description": "The most pages of each listing one poll reads, a page after the\nfirst read only where the one before holds nothing the poll before\nhad read; 4 where absent, and at most 16. A first poll, and the\nfirst poll of a signal taken later, read one. A poll that stops\nthere before it reaches what the poll before had read says so, and\n`herald status` and `herald doctor` name the source (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -9163,7 +9169,13 @@
               }
             },
             "page": {
-              "description": "How many of the newest releases, and of the newest tags, one poll\nreads; 30 where absent.",
+              "description": "How many of the newest items one page of each listing a poll reads\nasks for: releases, tags, runs, pull requests, issues, alerts and\npackage versions; 30 where absent.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "pages": {
+              "description": "The most pages of each listing one poll reads, a page after the\nfirst read only where the one before holds nothing the poll before\nhad read; 4 where absent, and at most 16. A first poll, and the\nfirst poll of a signal taken later, read one. A poll that stops\nthere before it reaches what the poll before had read says so, and\n`herald status` and `herald doctor` name the source (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -9536,7 +9548,13 @@
               }
             },
             "page": {
-              "description": "How many of the newest releases, and of the newest tags, one poll\nreads; 30 where absent.",
+              "description": "How many of the newest items one page of each listing a poll reads\nasks for: releases, tags, runs, pull requests, issues, alerts and\npackage versions; 30 where absent.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "pages": {
+              "description": "The most pages of each listing one poll reads, a page after the\nfirst read only where the one before holds nothing the poll before\nhad read; 4 where absent, and at most 16. A first poll, and the\nfirst poll of a signal taken later, read one. A poll that stops\nthere before it reaches what the poll before had read says so, and\n`herald status` and `herald doctor` name the source (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -9743,7 +9761,13 @@
               "$ref": "#/$defs/PackageVisibility"
             },
             "page": {
-              "description": "How many of an image's newest versions one poll reads; 30 where\nabsent.",
+              "description": "How many of an image's newest versions one page a poll reads asks\nfor; 30 where absent.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "pages": {
+              "description": "The most pages of an image's versions one poll reads, a page after\nthe first read only where the one before holds nothing the poll\nbefore had read; 4 where absent, and at most 16. A first poll reads\none. A poll that stops there before it reaches what the poll before\nhad read says so, and `herald status` and `herald doctor` name the\nsource (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -9873,7 +9897,13 @@
               ]
             },
             "page": {
-              "description": "How many of the newest versions one poll reads; 30 where absent.",
+              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "pages": {
+              "description": "The most pages of crates.io's or Docker Hub's versions one poll\nreads, a page after the first read only where the one before holds\nnothing the poll before had read; 4 where absent, and at most 16. A\nfirst poll reads one. A poll that stops there before it reaches\nwhat the poll before had read says so, and `herald status` and\n`herald doctor` name the source (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -10010,7 +10040,13 @@
               ]
             },
             "page": {
-              "description": "How many of the newest versions one poll reads; 30 where absent.",
+              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "pages": {
+              "description": "The most pages of crates.io's or Docker Hub's versions one poll\nreads, a page after the first read only where the one before holds\nnothing the poll before had read; 4 where absent, and at most 16. A\nfirst poll reads one. A poll that stops there before it reaches\nwhat the poll before had read says so, and `herald status` and\n`herald doctor` name the source (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -10147,7 +10183,13 @@
               ]
             },
             "page": {
-              "description": "How many of the newest versions one poll reads; 30 where absent.",
+              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "pages": {
+              "description": "The most pages of crates.io's or Docker Hub's versions one poll\nreads, a page after the first read only where the one before holds\nnothing the poll before had read; 4 where absent, and at most 16. A\nfirst poll reads one. A poll that stops there before it reaches\nwhat the poll before had read says so, and `herald status` and\n`herald doctor` name the source (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1
@@ -10284,7 +10326,13 @@
               ]
             },
             "page": {
-              "description": "How many of the newest versions one poll reads; 30 where absent.",
+              "description": "How many of the newest versions one page a poll reads asks for; 30\nwhere absent.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "pages": {
+              "description": "The most pages of crates.io's or Docker Hub's versions one poll\nreads, a page after the first read only where the one before holds\nnothing the poll before had read; 4 where absent, and at most 16. A\nfirst poll reads one. A poll that stops there before it reaches\nwhat the poll before had read says so, and `herald status` and\n`herald doctor` name the source (ADR-0128).",
               "type": "integer",
               "format": "uint",
               "minimum": 1

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_core::{
     Cursor, Draft, Duration, Event, Glob, KEEP_MEMBERS, Kind, Listed, Listing, Owner, PACKAGE,
-    PACKAGE_TYPE, Polled, ProjectName, RELEASE_LINK, Sandbox, SecretRef, Selection, Size,
+    PACKAGE_TYPE, Polled, ProjectName, RELEASE_LINK, Sandbox, SecretRef, Selection, Signal, Size,
     Visibility, path_of_names, prerelease_version, status, versioned, web_url,
 };
 use herald_kinds::{
@@ -26,6 +26,7 @@ use crate::options::{
 };
 use crate::owner::{GitHub, named, next};
 use crate::packages::container;
+use crate::paging::{Back, Further, Held, Stamp, back, once};
 use crate::{Forge, Token};
 
 /// A `ghcr` source's options in `herald.toml`.
@@ -76,10 +77,18 @@ pub struct GhcrOptions {
     /// where absent.
     #[serde(default)]
     pub backfill: usize,
-    /// How many of an image's newest versions one poll reads; 30 where
-    /// absent.
+    /// How many of an image's newest versions one page a poll reads asks
+    /// for; 30 where absent.
     #[schemars(with = "Option<NonZeroUsize>")]
     pub page: Option<NonZeroUsize>,
+    /// The most pages of an image's versions one poll reads, a page after
+    /// the first read only where the one before holds nothing the poll
+    /// before had read; 4 where absent, and at most 16. A first poll reads
+    /// one. A poll that stops there before it reaches what the poll before
+    /// had read says so, and `herald status` and `herald doctor` name the
+    /// source (ADR-0128).
+    #[schemars(with = "Option<NonZeroUsize>")]
+    pub pages: Option<NonZeroUsize>,
     /// How many identities each image's cursor remembers; 500 where
     /// absent, and at least `page`.
     #[schemars(with = "Option<NonZeroUsize>")]
@@ -185,7 +194,7 @@ impl GhcrOptions {
     /// How a poll of an image reads.
     #[must_use]
     pub fn reading(&self) -> Reading {
-        Reading::of(self.page, self.remembered, self.parse, PARSE_LIMIT)
+        Reading::of(self.page, self.remembered, self.parse, PARSE_LIMIT).paging(self.pages)
     }
 }
 
@@ -572,6 +581,8 @@ struct ImageVersions {
 
 /// What a request names an image.
 const IMAGE: &str = "image";
+/// When GitHub lists a package version as made.
+const CREATED_AT: &str = "created_at";
 
 /// The path under which GitHub serves the packages of the owner `name`, as
 /// an `owner`; or why the name names nothing.
@@ -584,34 +595,46 @@ fn packages(api: &str, (owner, name): (Owner, &str)) -> Result<String, Unpolled>
 }
 
 impl ImageVersions {
-    fn request(&self, owner: Owner, cursor: Option<&Cursor>) -> Result<Request, Unpolled> {
+    /// Where the image's versions are listed under the packages of its
+    /// owner as an `owner`.
+    fn listing(&self, owner: Owner) -> Result<String, Unpolled> {
         let base = packages(&self.api, (owner, &self.owner))?;
-        Ok(authorized(
+        Ok(format!(
+            "{base}/container/{}/versions?per_page={}",
+            whole(&self.image, IMAGE)?,
+            self.reading.page
+        ))
+    }
+
+    /// The request for `url`, with the image's token.
+    fn get(&self, url: String) -> Request {
+        authorized(
             Forge::GitHub,
-            Request::new(
-                Method::Get,
-                SecretText::plain(format!(
-                    "{base}/container/{}/versions?per_page={}",
-                    whole(&self.image, IMAGE)?,
-                    self.reading.page
-                )),
-            )
-            .at_most(self.reading.parse),
+            Request::new(Method::Get, SecretText::plain(url)).at_most(self.reading.parse),
             self.token.as_ref(),
         )
-        .conditional(
+    }
+
+    fn request(&self, owner: Owner, cursor: Option<&Cursor>) -> Result<Request, Unpolled> {
+        Ok(self.get(self.listing(owner)?).conditional(
             cursor.and_then(|cursor| cursor.etag.as_deref()),
             cursor.and_then(|cursor| cursor.last_modified.as_deref()),
         ))
     }
 
-    fn events(&self, answer: &Response) -> Result<Polled, SourceError> {
-        crate::limited::answered(Forge::GitHub, Forge::GitHub.api().versions, answer)?;
-        let versions: Vec<Version> = herald_wire::read(
-            Forge::GitHub.api().versions,
-            self.reading.parse,
-            &answer.body,
-        )?;
+    /// The versions `read` lists, the newest page of them and each made
+    /// after `since`, when the newest the poll before read was made.
+    fn events(&self, read: &Back, since: Option<Timestamp>) -> Result<Polled, SourceError> {
+        let what = Forge::GitHub.api().versions;
+        let mut versions: Vec<Version> = Vec::new();
+        for answer in read.pages() {
+            crate::limited::answered(Forge::GitHub, what, answer)?;
+            versions.extend(herald_wire::read::<Vec<Version>>(
+                what,
+                self.reading.parse,
+                &answer.body,
+            )?);
+        }
         let mut found: Vec<(String, Option<String>, Timestamp)> = versions
             .into_iter()
             .flat_map(|version| {
@@ -626,15 +649,24 @@ impl ImageVersions {
             .filter(|(tag, _, _)| !self.moving.iter().any(|glob| glob.matches(tag)))
             .collect();
         found.sort_by_key(|(_, _, created)| std::cmp::Reverse(*created));
-        found.truncate(self.reading.page);
+        let newest = since.max(found.first().map(|(_, _, created)| *created));
         let events = found
             .into_iter()
-            .map(|(tag, url, created)| self.event(&tag, url, created))
+            .enumerate()
+            .filter(|(at, (_, _, created))| {
+                *at < self.reading.page || since.is_some_and(|since| *created > since)
+            })
+            .map(|(_, (tag, url, created))| self.event(&tag, url, created))
             .collect::<Result<Vec<Event>, SourceError>>()?;
+        let first = read.first();
         Ok(Polled {
-            events,
-            etag: answer.header("etag").map(ToOwned::to_owned),
-            last_modified: answer.header("last-modified").map(ToOwned::to_owned),
+            events: once(events),
+            etag: first.header("etag").map(ToOwned::to_owned),
+            last_modified: first.header("last-modified").map(ToOwned::to_owned),
+            reached: newest
+                .map(|newest| BTreeMap::from([(Signal::Package.name().to_owned(), newest)]))
+                .unwrap_or_default(),
+            cut: read.cut,
             ..Polled::default()
         })
     }
@@ -694,24 +726,49 @@ impl Poll for ImageVersions {
     ) -> Boxed<'a, Result<Option<Polled>, Unpolled>> {
         Box::pin(async move {
             let http = Erased(http);
+            let mut owner = self.first;
             let mut answer = http
-                .send(self.request(self.first, cursor)?)
+                .send(self.request(owner, cursor)?)
                 .await
                 .map_err(Unpolled::unreachable)?;
-            if let Some(fallback) = self
-                .fallback
-                .as_ref()
-                .filter(|_| answer.status == status::NOT_FOUND)
-            {
+            if let Some(fallback) = self.fallback.filter(|_| answer.status == status::NOT_FOUND) {
+                owner = fallback;
                 answer = http
-                    .send(self.request(*fallback, cursor)?)
+                    .send(self.request(owner, cursor)?)
                     .await
                     .map_err(Unpolled::unreachable)?;
             }
             if Forge::unchanged(&answer) {
                 return Ok(None);
             }
-            self.events(&answer)
+            let since =
+                cursor.and_then(|cursor| cursor.reached.get(Signal::Package.name()).copied());
+            let url = self.listing(owner)?;
+            let numbered =
+                |number: usize| Ok::<_, Unpolled>(self.get(format!("{url}&page={number}")));
+            let weighed = |page: &Response| {
+                Held::dated(
+                    (Stamp::listed(CREATED_AT), self.reading.parse),
+                    &page.body,
+                    since,
+                )
+            };
+            let further = Further {
+                forge: Forge::GitHub,
+                api: &self.api,
+                token: self.token.as_ref(),
+                what: Forge::GitHub.api().versions,
+                reading: self.reading,
+            };
+            let read = back(
+                &http,
+                further,
+                (answer, since.is_some()),
+                &numbered,
+                &weighed,
+            )
+            .await?;
+            self.events(&read, since)
                 .map(Some)
                 .map_err(crate::limited::unread)
         })
