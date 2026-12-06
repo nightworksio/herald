@@ -1,7 +1,9 @@
 //! Whether a workflow of the repository makes a release with the run's own
 //! token, read from its workflow files as files, so a first run defaults
 //! to the trigger that announces it (ADR-0091 decisions 3 and 5). Each
-//! step that makes a release is known by [`ACTIONS`] or [`COMMANDS`].
+//! step that makes a release is known by [`ACTIONS`] or [`COMMANDS`]. The
+//! refs they name an action at are read too, so `herald doctor --online`
+//! judges herald's Action at each (ADR-0117).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -478,12 +480,62 @@ impl MarkedEventReceiver for Tree {
     }
 }
 
+/// The workflow `text`, where it loads.
+fn loaded(text: &str) -> Option<Node> {
+    let mut tree = Tree::default();
+    Parser::new_from_str(text)
+        .load(&mut tree, false)
+        .ok()
+        .and(tree.root)
+}
+
+/// The refs the workflows `ci` runs in `directory` name the action
+/// `action` at, as `owner/repo`, each once in the order read; none where
+/// none is read.
+pub(crate) async fn pinned(ci: Ci, directory: &Path, action: &str) -> Vec<String> {
+    let files = listed(&directory.join(ci.directory()))
+        .await
+        .unwrap_or_default();
+    pins(&files, action)
+}
+
+/// The refs `files`, each by name and as read, name `action` at.
+fn pins(files: &[(String, Result<String, String>)], action: &str) -> Vec<String> {
+    let action = action.to_ascii_lowercase();
+    let mut found = Vec::new();
+    for text in files.iter().filter_map(|(_, read)| read.as_ref().ok()) {
+        if refused(text).is_some() {
+            continue;
+        }
+        let Some(workflow) = loaded(text) else {
+            continue;
+        };
+        for (_, job) in workflow.get("jobs").map(Node::entries).unwrap_or_default() {
+            for step in job.get("steps").map(Node::items).unwrap_or_default() {
+                let Some((named, reference)) = step
+                    .get("uses")
+                    .and_then(Node::text)
+                    .and_then(|uses| uses.split_once('@'))
+                else {
+                    continue;
+                };
+                let reference = reference.trim().to_owned();
+                if action_named(named) == action
+                    && !reference.is_empty()
+                    && !found.contains(&reference)
+                {
+                    found.push(reference);
+                }
+            }
+        }
+    }
+    found
+}
+
 /// Each step of the workflow `name`, whose text is `text` and loads, that
 /// makes a release.
 fn made(name: &str, text: &str) -> Vec<Making> {
-    let mut tree = Tree::default();
-    let loaded = Parser::new_from_str(text).load(&mut tree, false).ok();
-    let Some(workflow) = loaded.and(tree.root) else {
+    let Some(workflow) = loaded(text) else {
         return Vec::new();
     };
     let mut found = Vec::new();

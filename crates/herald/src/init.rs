@@ -29,11 +29,11 @@ use crate::asking::{Asking, NONE, Question};
 use crate::cli::CONFIG;
 use crate::{DONE, STOPPED};
 
-mod made;
+pub(crate) mod made;
 pub(crate) mod remote;
 mod tested;
 mod trigger;
-mod workflow;
+pub(crate) mod workflow;
 pub(crate) mod written;
 
 /// herald's page on making each credential a first run names.

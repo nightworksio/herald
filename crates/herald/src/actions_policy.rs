@@ -20,6 +20,7 @@ use serde::de::DeserializeOwned;
 
 use crate::Connect;
 use crate::connect::Connection;
+use crate::init::workflow::Ci;
 
 /// What GitHub's answers are read as.
 const SETTINGS: &str = "the Actions settings";
@@ -511,9 +512,10 @@ fn api_of(config: &Config, host: &str) -> Option<String> {
 
 /// What `herald doctor --online` finds of the Actions settings of the
 /// repository whose `origin` holds the config at `path`, read through
-/// `connect` with the token in `vars`' `GITHUB_TOKEN`: nothing in a
-/// workflow's own run, which started under them, nor where the origin is
-/// on no GitHub herald knows.
+/// `connect` with the token in `vars`' `GITHUB_TOKEN`, for herald's Action
+/// at each ref the repository's workflows name it at, or at any ref where
+/// they name none: nothing in a workflow's own run, which started under
+/// them, nor where the origin is on no GitHub herald knows.
 pub(crate) async fn doctored(
     config: &Config,
     path: &str,
@@ -534,10 +536,20 @@ pub(crate) async fn doctored(
         return Findings::default();
     };
     let token = crate::var(vars, GITHUB_TOKEN).map(|token| Secret::new(GITHUB_TOKEN, token));
-    let runs = [Run {
-        action: herald_action(),
-        reference: None,
-    }];
+    let pins = crate::init::made::pinned(Ci::Actions, directory, herald_action()).await;
+    let runs = if pins.is_empty() {
+        vec![Run {
+            action: herald_action(),
+            reference: None,
+        }]
+    } else {
+        pins.iter()
+            .map(|pin| Run {
+                action: herald_action(),
+                reference: Some(pin),
+            })
+            .collect()
+    };
     judged(connect, (&api, &remote.path), token, &runs).await
 }
 

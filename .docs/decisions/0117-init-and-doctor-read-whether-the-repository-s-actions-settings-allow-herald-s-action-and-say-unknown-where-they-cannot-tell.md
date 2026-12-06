@@ -33,7 +33,9 @@ having said why.
    GitHub `origin`, read the repository's Actions settings with the token
    in `GITHUB_TOKEN`. `init` asks of `nightworksio/herald` at the commit
    it pins and of the checkout at its pin; `doctor` asks of
-   `nightworksio/herald` at any ref. The API is GitHub's own for
+   `nightworksio/herald` at each ref a step of the repository's
+   `.github/workflows` names it at, and at any ref where none names it.
+   The API is GitHub's own for
    `github.com`, `https://api.<host>` for a GHE.com tenant, and for a
    GitHub Enterprise Server the `api` of a GitHub source whose host is the
    origin's. `init` reads at the API it asks for where that is GitHub's

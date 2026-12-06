@@ -366,3 +366,26 @@ fn an_anchor_s_step_is_read_where_its_alias_stands() {
         ["a", "b"]
     );
 }
+
+#[test]
+fn each_ref_a_step_names_the_action_at_is_read_once_in_order() {
+    let first = one_job(
+        "announce",
+        "      - uses: actions/checkout@v5\n      - uses: NightWorksIO/Herald@0123456789abcdef0123456789abcdef01234567 # v0.1.0\n      - uses: nightworksio/herald@v0.1.0\n",
+    );
+    let second = one_job(
+        "again",
+        "      - uses: https://github.com/nightworksio/herald@v0.1.0\n      - uses: nightworksio/herald-other@v1\n      - uses: nightworksio/herald\n",
+    );
+    let files = [
+        ("a.yml".to_owned(), Ok(first)),
+        ("b.yml".to_owned(), Err("it could not be read".to_owned())),
+        ("c.yml".to_owned(), Ok(second)),
+        ("d.yml".to_owned(), Ok("jobs: [".to_owned())),
+    ];
+    assert_eq!(
+        pins(&files, "nightworksio/herald"),
+        ["0123456789abcdef0123456789abcdef01234567", "v0.1.0"]
+    );
+    assert!(pins(&files[1..2], "nightworksio/herald").is_empty());
+}
