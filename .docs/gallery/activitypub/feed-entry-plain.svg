@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="288" viewBox="0 0 720 288" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="208" viewBox="0 0 720 208" role="img">
   <style>
     text { font-family: system-ui, sans-serif; font-size: 14px; fill: #1f2328; }
     .destination { font-size: 12px; fill: #57606a; }
@@ -6,12 +6,11 @@
     .button { font-size: 13px; }
     .cut { fill: #57606a; font-style: italic; }
   </style>
-  <rect width="720" height="288" fill="#f6f8fa"/>
+  <rect width="720" height="208" fill="#f6f8fa"/>
   <text x="16" y="36" class="destination">activitypub</text>
-  <rect x="16" y="44" width="688" height="212" rx="6" fill="#ffffff" stroke="#d0d7de"/>
-  <rect x="16" y="44" width="4" height="212" fill="#57606a"/>
-  <text x="32" y="80" xml:space="preserve">sample-project: Sample project 1.2.0</text>
-  <text x="32" y="120" xml:space="preserve">Added</text>
-  <text x="32" y="180" xml:space="preserve">a sample change</text>
-  <text x="32" y="240" xml:space="preserve">https://example.org/entry</text>
+  <rect x="16" y="44" width="688" height="132" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="16" y="44" width="4" height="132" fill="#57606a"/>
+  <text x="32" y="80" xml:space="preserve">sample-project: A sample entry</text>
+  <text x="32" y="120" xml:space="preserve">The sample entry's text.</text>
+  <text x="32" y="160" xml:space="preserve">https://example.org/entry</text>
 </svg>

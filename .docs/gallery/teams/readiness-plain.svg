@@ -10,9 +10,9 @@
   <text x="16" y="36" class="destination">teams</text>
   <rect x="16" y="44" width="688" height="128" rx="6" fill="#ffffff" stroke="#d0d7de"/>
   <rect x="16" y="44" width="4" height="128" fill="#57606a"/>
-  <text x="32" y="80" class="title">sample view is not ready</text>
-  <text x="32" y="100" xml:space="preserve">1 still hold the release of sample view back; sample milestone_title is due in 1</text>
-  <text x="32" y="120" xml:space="preserve">days, on sample due.</text>
+  <text x="32" y="80" class="title">queue is not ready</text>
+  <text x="32" y="100" xml:space="preserve">1 still hold the release of queue back; sample milestone_title is due in 1 days, on</text>
+  <text x="32" y="120" xml:space="preserve">sample due.</text>
   <rect x="32" y="136" width="104" height="20" rx="4" fill="#ffffff" stroke="#8c959f"/>
   <text x="84" y="151" class="button" text-anchor="middle">milestone</text>
 </svg>
