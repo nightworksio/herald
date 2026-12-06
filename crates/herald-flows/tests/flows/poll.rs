@@ -309,6 +309,7 @@ fn a_source_that_cannot_be_read_or_reached_stops_its_poll() {
             &Script::answering(&[(RELEASES, 200, &body), (REPOSITORY.0, 404, "{}")])
         ),
         Sweep::Stopped(Stop::Denied(
+            404,
             "GitHub's repository was answered with 404; check the names and ids the config gives"
                 .to_owned()
         ))
@@ -415,6 +416,7 @@ fn a_registry_is_polled_as_a_forge_is_with_one_request() {
     assert_eq!(
         swept(&config, &store, &refused),
         Sweep::Stopped(Stop::Denied(
+            404,
             "crates.io's versions was answered with 404; check the names and ids the config gives"
                 .to_owned()
         ))
@@ -470,7 +472,8 @@ fn a_docker_hub_token_is_exchanged_before_each_poll_and_a_refused_exchange_stops
         serde_json::json!({ "identifier": "wessel", "secret": "dckr_pat_1" })
     );
     let refused = Script::answering(&[(exchanged.0, 401, r#"{"detail":"no"}"#)]);
-    let Sweep::Stopped(Stop::Denied(reason)) = swept_with(&config, &healthy(), &refused, &secrets)
+    let Sweep::Stopped(Stop::Denied(401, reason)) =
+        swept_with(&config, &healthy(), &refused, &secrets)
     else {
         panic!("a refused exchange did not stop the poll for good");
     };

@@ -66,6 +66,7 @@ fn a_failed_poll_is_told_with_how_many_of_its_source_s_polls_in_a_row_failed() {
         Stood {
             failed: 3,
             since: Some(NOON),
+            refused: None,
             cut: None,
         }
     );
@@ -185,6 +186,7 @@ fn a_poll_cut_at_its_most_pages_is_kept_and_a_poll_that_reached_clears_it() {
         Stood {
             failed: 0,
             since: None,
+            refused: None,
             cut: Some(NOON),
         }
     );
@@ -219,10 +221,12 @@ fn a_failed_sweep_fails_the_run_once_as_many_polls_in_a_row_failed_as_may() {
 
 #[test]
 fn a_poll_its_forge_refused_for_good_fails_the_run_at_the_first_failure() {
-    let denied = Sweep::Stopped(Stop::Denied("GitHub answered 404".to_owned()));
-    assert!(denied.denied());
-    assert!(!stopped().denied());
-    assert!(!Sweep::Unchanged.denied());
+    let denied = Sweep::Stopped(Stop::Denied(404, "GitHub answered 404".to_owned()));
+    assert_eq!(denied.refused(), Some(404));
+    assert_eq!(
+        (stopped().refused(), Sweep::Unchanged.refused()),
+        (None, None)
+    );
     let store = healthy();
     let outcome = round(&store, vec![swept("gate", denied.clone())]);
     assert_eq!(
@@ -235,4 +239,14 @@ fn a_poll_its_forge_refused_for_good_fails_the_run_at_the_first_failure() {
     );
     assert!(outcome[0].fails_the_run());
     assert!(!failed(Ok(1)).fails_the_run());
+    assert_eq!(standings(&store).of("gate").refused, Some(404));
+    round(&store, vec![swept("gate", stopped())]);
+    assert_eq!(
+        (
+            standings(&store).of("gate").failed,
+            standings(&store).of("gate").refused
+        ),
+        (2, None),
+        "a failure that may pass names no refusal"
+    );
 }

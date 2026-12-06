@@ -55,11 +55,14 @@ impl Unpolled {
         }
     }
 
-    /// Whether its forge refused the read in a way a later poll is
-    /// refused too: with one of the 400s but 408 and 429 (ADR-0125).
+    /// The status its forge refused the read with, where a later poll is
+    /// refused the same: one of the 400s but 408 and 429 (ADR-0125).
     #[must_use]
-    pub const fn lasts(&self) -> bool {
-        matches!(self, Self::Answered { status, .. } if lasting(*status))
+    pub const fn refused(&self) -> Option<u16> {
+        match self {
+            Self::Answered { status, .. } if lasting(*status) => Some(*status),
+            _ => None,
+        }
     }
 
     /// Why the source was not read, in plain words.

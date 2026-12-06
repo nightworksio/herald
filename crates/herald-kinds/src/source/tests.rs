@@ -224,7 +224,7 @@ fn a_poll_that_finds_nothing_to_read_says_why() {
 }
 
 #[test]
-fn a_refusal_carries_its_status_and_only_one_of_the_400s_but_408_and_429_lasts() {
+fn a_refusal_carries_its_status_and_only_one_of_the_400s_but_408_and_429_is_refused_for_good() {
     let answered = |status| Unpolled::answered(status, "said");
     assert_eq!(answered(200), Unpolled::Unreadable("said".to_owned()));
     assert_eq!(
@@ -235,12 +235,12 @@ fn a_refusal_carries_its_status_and_only_one_of_the_400s_but_408_and_429_lasts()
         }
     );
     for lasting in [400, 401, 403, 404, 410] {
-        assert!(answered(lasting).lasts(), "{lasting}");
+        assert_eq!(answered(lasting).refused(), Some(lasting), "{lasting}");
     }
     for passing in [408, 429, 500, 502, 200] {
-        assert!(!answered(passing).lasts(), "{passing}");
+        assert_eq!(answered(passing).refused(), None, "{passing}");
     }
-    assert!(!Unpolled::Unreadable("404".to_owned()).lasts());
+    assert_eq!(Unpolled::Unreadable("404".to_owned()).refused(), None);
 }
 
 #[test]

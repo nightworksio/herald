@@ -24,6 +24,7 @@ pub async fn stood<S: Store, C: Clock, G>(
     for one in &swept {
         let source = went.entry(one.source.as_str()).or_default();
         source.failed |= one.outcome.failed();
+        source.refused = source.refused.or(one.outcome.refused());
         source.cut |= matches!(one.outcome, Sweep::Polled { cut: true, .. });
     }
     let standings = kept(config, ports, &went).await;

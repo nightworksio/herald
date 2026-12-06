@@ -159,17 +159,21 @@ impl Sweep {
     pub fn fails_the_run(&self) -> bool {
         match self {
             Self::Failed { sweep, polls, most } => {
-                sweep.denied() || !polls.as_ref().is_ok_and(|polls| polls < most)
+                sweep.refused().is_some() || !polls.as_ref().is_ok_and(|polls| polls < most)
             }
             failed => failed.failed(),
         }
     }
 
-    /// Whether its source's forge refused the read as it refuses every
-    /// later one, until its config or token changes (ADR-0125).
+    /// The status its source's forge refused the read with, where it
+    /// refuses every later read the same until its config or token changes
+    /// (ADR-0125).
     #[must_use]
-    pub const fn denied(&self) -> bool {
-        matches!(self, Self::Stopped(Stop::Denied(_)))
+    pub const fn refused(&self) -> Option<u16> {
+        match self {
+            Self::Stopped(Stop::Denied(status, _)) => Some(*status),
+            _ => None,
+        }
     }
 }
 
@@ -218,11 +222,11 @@ pub(crate) struct Found {
 pub(crate) fn halted(unpolled: Unpolled) -> Stop {
     match unpolled {
         Unpolled::Unreachable(reason) => Stop::Unreachable(reason),
-        unpolled if unpolled.lasts() => Stop::Denied(unpolled.into_reason()),
-        Unpolled::Unreadable(reason)
-        | Unpolled::Answered { reason, .. }
-        | Unpolled::Missing(reason) => Stop::Source(reason),
         Unpolled::RateLimited(reason) => Stop::RateLimited(reason),
+        unpolled => match unpolled.refused() {
+            Some(status) => Stop::Denied(status, unpolled.into_reason()),
+            None => Stop::Source(unpolled.into_reason()),
+        },
     }
 }
 

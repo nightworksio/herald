@@ -174,7 +174,7 @@ impl Window {
     }
 
     /// Whether a route stopped part-way in it, or a source's polls failed
-    /// as many times in a row as fail a run.
+    /// as many times in a row as fail a run or were last refused for good.
     pub(crate) fn stopped(&self) -> bool {
         self.entries.iter().any(Happened::stopped) || self.sources.failing()
     }

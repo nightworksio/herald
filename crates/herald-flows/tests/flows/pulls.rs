@@ -376,7 +376,7 @@ fn a_pull_that_reads_nothing_stops_saying_why() {
     };
     assert_eq!(
         pulled(&config, &healthy(), &refusing(404)),
-        Sweep::Stopped(Stop::Denied("the feed was answered 404".to_owned()))
+        Sweep::Stopped(Stop::Denied(404, "the feed was answered 404".to_owned()))
     );
     assert_eq!(
         pulled(&config, &healthy(), &refusing(502)),
