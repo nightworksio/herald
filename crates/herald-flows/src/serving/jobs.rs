@@ -515,13 +515,10 @@ async fn done<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
             .await
             .map_err(|error| error.to_string()),
         ),
-        Job::Step { source, .. } => Did::Stepped(match serving.merging {
-            Some(handing) => {
-                let flow = (serving.config, serving.connected, serving.ports);
-                merge_served(flow, handing, Some(&source)).await
-            }
-            None => Vec::new(),
-        }),
+        Job::Step { source, .. } => {
+            let flow = (serving.config, serving.connected, serving.ports);
+            Did::Stepped(merge_served(flow, serving.merging, Some(&source)).await)
+        }
         Job::Fanned { jobs, .. } | Job::Each(jobs) => {
             let mut each = Vec::new();
             for job in jobs {

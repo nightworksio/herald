@@ -183,6 +183,15 @@ fn a_merge_round_steps_only_where_herald_takes_steps_and_a_queue_is_its_own() {
     );
     assert_eq!(
         rounds(
+            queued("rounds", "update_wait = \"10s\"\n", ""),
+            herald_compose::Hosting::Worker,
+            timed()
+        ),
+        (app(), Vec::new()),
+        "a round on a host that bounds it runs within its bound"
+    );
+    assert_eq!(
+        rounds(
             queued("server", "", ""),
             herald_compose::Hosting::Deno,
             timed()
@@ -245,5 +254,12 @@ fn a_webhook_wakes_a_worker_s_alarm_in_place_of_the_work_it_leaves_elsewhere() {
             woken,
             "{hosting:?}"
         );
+        if let Some(left) = answer.left {
+            let worked = pollster::block_on(composed.work(left));
+            assert!(
+                matches!(worked.did, herald_flows::Did::Stepped(_)),
+                "{hosting:?}"
+            );
+        }
     }
 }

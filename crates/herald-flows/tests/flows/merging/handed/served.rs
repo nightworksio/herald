@@ -59,11 +59,13 @@ fn serve(
     };
     assert_eq!(format!("{handing:?}"), "Handing { .. }");
     let flow = (&config, &connected, &ports);
+    assert!(pollster::block_on(merge_round(flow, None, true)).is_empty());
+    assert!(pollster::block_on(merge_served(flow, None, None)).is_empty());
     let read = match woke {
-        Woke::Round(serving) => pollster::block_on(merge_round(flow, &handing, serving)),
+        Woke::Round(serving) => pollster::block_on(merge_round(flow, Some(&handing), serving)),
         Woke::Webhook(source) => {
             let source = source.map(SourceName::new);
-            pollster::block_on(merge_served(flow, &handing, source.as_ref()))
+            pollster::block_on(merge_served(flow, Some(&handing), source.as_ref()))
         }
     };
     (read, bases.into_inner().unwrap())

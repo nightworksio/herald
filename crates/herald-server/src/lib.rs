@@ -489,7 +489,7 @@ impl<'a> Rounds<'a> {
         let handing = serving.merging?;
         once(&self.merging, async {
             let flow = (serving.config, serving.connected, serving.ports);
-            Some(Heard::Stepped(merge_round(flow, handing, true).await))
+            Some(Heard::Stepped(merge_round(flow, Some(handing), true).await))
         })
         .await
     }
