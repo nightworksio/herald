@@ -319,10 +319,10 @@ pub fn load_with(
     let (sections, expanded) = loader.expanding((root.into_inner(), &syntax), files, &mut adopting);
     let allowed = loader.allowed(sections.files, files);
     let lists = !allowed.is_empty();
-    let named = std::cell::Cell::new(false);
+    let reached = std::cell::Cell::new(false);
     let contained = contained(files, file, allowed);
     let read = &|path: &str| {
-        named.set(true);
+        reached.set(true);
         contained(path)
     };
     loader.version(sections.version);
@@ -415,7 +415,7 @@ pub fn load_with(
             log,
             kinds: std::mem::take(&mut loader.specs),
             secret_keys,
-            names_files: lists || named.get(),
+            names_files: lists || reached.get(),
         },
         loader,
         (&source_spans, &queue_spans),
