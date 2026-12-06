@@ -3294,6 +3294,7 @@ Generations of the GitHub Actions cache.
 | `store.key.secret` | string | The secret's name. |
 | `store.kind` | string |  |
 | `store.prefix` | string | What every generation's key starts with, so two configs in one repository keep their records apart; `herald-state` where absent. |
+| `store.saves` | [Saves](#saves) | Which runs save a generation: "default-branch", where absent, a run on the repository's default branch alone, whose generations every run restores; or "each-ref", a run on any ref, whose generations only later runs on that ref and on the default branch's restore. |
 
 ### `store` of kind `repo-variables`
 
@@ -3841,6 +3842,10 @@ What a run did that is announced.
 ### RunFrom
 
 What a run is read from.
+
+### Saves
+
+Which runs save a generation of the records (ADR-0005).
 
 ### Severity
 

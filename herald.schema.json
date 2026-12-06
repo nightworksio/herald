@@ -7939,6 +7939,21 @@
       },
       "additionalProperties": false
     },
+    "Saves": {
+      "description": "Which runs save a generation of the records (ADR-0005).",
+      "oneOf": [
+        {
+          "description": "A run on the repository's default branch alone: the Actions cache\nlets every run restore what a run on the default branch saved, so a\nrun on a tag, a pull request or another branch reads the records and\nwrites none.",
+          "type": "string",
+          "const": "default-branch"
+        },
+        {
+          "description": "A run on any ref: what it saves is restored by later runs on its own\nref alone, as for a job that reads its records back within one ref.",
+          "type": "string",
+          "const": "each-ref"
+        }
+      ]
+    },
     "Schedule": {
       "description": "How often a driver that keeps its own schedule polls and keeps house.",
       "type": "object",
@@ -11439,6 +11454,10 @@
             "prefix": {
               "description": "What every generation's key starts with, so two configs in one\nrepository keep their records apart; `herald-state` where absent.",
               "type": "string"
+            },
+            "saves": {
+              "description": "Which runs save a generation: \"default-branch\", where absent, a run\non the repository's default branch alone, whose generations every\nrun restores; or \"each-ref\", a run on any ref, whose generations\nonly later runs on that ref and on the default branch's restore.",
+              "$ref": "#/$defs/Saves"
             }
           },
           "additionalProperties": false,
