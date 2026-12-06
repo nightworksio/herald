@@ -74,10 +74,13 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    not fail the poll or the run: its standings record when, as `cut`;
    the poll's log line warns; `herald status` prints the source; and
    `herald doctor` notes it, read from the standings.
-9. **A member an owner polls through GraphQL is not read back**: its
-   releases and tags come in one batched request. Where the full page of
-   either holds none its cursor has seen, and its cursor names the
-   signal as polled, its poll is cut.
+9. **A member an owner polls through GraphQL is read back on its own**:
+   its releases and tags come in one batched request, which reads no
+   next page. Where the full page of either holds none its cursor has
+   seen, and its cursor names the signal as polled, that round polls the
+   member again on its own through REST, as a repository source is
+   polled, its listings read back under `pages`; only what that poll
+   reads is announced for it, and it is cut only where that poll is.
 10. **Listings read whole are left as they were**: an owner's members
     and packages, GitLab's image tags and an OCI registry's tags, each
     bounded by `most_packages` or their own limits.
@@ -101,8 +104,9 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
 - A poll cut short says so in the log, in `herald status` and in
   `herald doctor`, with the setting to raise.
 - The cursor holds one time for each listing it reads, a few bytes.
-- A GraphQL owner's member whose burst passes a page is named cut, not
-  read further.
+- A GraphQL owner's member whose burst passes a page costs that round
+  the requests of its own REST poll, and is read back as a repository
+  source is.
 
 ## Related
 

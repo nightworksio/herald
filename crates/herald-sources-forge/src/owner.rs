@@ -534,6 +534,29 @@ impl Owned {
         })
     }
 
+    /// What `repository`, an owner's member, answers to its own poll since
+    /// `cursor` through `http`, its packages listed from `list` where the
+    /// owner's listing holds it or its cursor has seen none: as a poll of
+    /// that repository alone reads it, its listings read back under `pages`
+    /// (ADR-0128).
+    async fn alone(
+        &self,
+        http: &dyn DynHttp,
+        (repository, cursor): (&Listed, Option<&Cursor>),
+        list: &PackageList,
+        now: jiff::Timestamp,
+    ) -> Result<Option<Polled>, Unpolled> {
+        let list = match list {
+            PackageList::Owners(owned) if !owned.holds(&repository.id) && seen_packages(cursor) => {
+                PackageList::Kept
+            }
+            list => list.clone(),
+        };
+        self.releases(repository, list)
+            .polled(http, cursor, now)
+            .await
+    }
+
     /// Each of `members` polled on its own through `http` at `now`, its
     /// packages read from `list`, where no GraphQL endpoint reads them
     /// together.
@@ -546,19 +569,7 @@ impl Owned {
     ) -> Vec<Result<Option<Polled>, Unpolled>> {
         let mut answered = Vec::new();
         for (repository, cursor) in members {
-            let list = match list {
-                PackageList::Owners(owned)
-                    if !owned.holds(&repository.id) && seen_packages(*cursor) =>
-                {
-                    PackageList::Kept
-                }
-                list => list.clone(),
-            };
-            answered.push(
-                self.releases(repository, list)
-                    .polled(http, *cursor, now)
-                    .await,
-            );
+            answered.push(self.alone(http, (*repository, *cursor), list, now).await);
         }
         answered
     }
@@ -807,6 +818,10 @@ impl Expand for Owned {
             let answered = polled_together(&http, &asking, &signalled).await;
             let mut polled = Vec::new();
             for (answered, (repository, cursor, signals)) in answered.into_iter().zip(&signalled) {
+                if matches!(&answered, Ok(Some(found)) if found.cut) {
+                    polled.push(self.alone(http.0, (*repository, *cursor), &list, now).await);
+                    continue;
+                }
                 let answered = match answered {
                     Ok(found) if signals.takes(Signal::Package) => self
                         .packaged(&http, (repository, &list), (signals, *cursor))
