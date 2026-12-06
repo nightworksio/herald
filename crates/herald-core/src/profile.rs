@@ -393,6 +393,26 @@ mod tests {
     }
 
     #[test]
+    fn a_person_is_lacking_only_where_the_destination_names_none() {
+        let person = Delivery {
+            mentions: Mentions {
+                people: Some("recipient".to_owned()),
+                ..Mentions::default()
+            },
+            ..Delivery::default()
+        };
+        let named = Features {
+            people: true,
+            ..features(MentionStyle::Users(ROOM))
+        };
+        assert_eq!(named.lacking(&person), Vec::<&str>::new());
+        assert_eq!(
+            features(MentionStyle::Users(ROOM)).lacking(&person),
+            ["mentions.people"]
+        );
+    }
+
+    #[test]
     fn crossposting_and_pinning_are_lacking_where_the_destination_cannot() {
         let delivery = Delivery {
             crosspost: true,

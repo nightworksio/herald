@@ -2,6 +2,8 @@
 //! event names, mentioned by their id on its destination or mailed, each
 //! mistake named by key (ADR-0115).
 
+use std::collections::BTreeMap;
+
 use herald_config::{Config, Unmentioned, load};
 use herald_core::{DestinationName, Draft, Event, Kind};
 
@@ -61,8 +63,8 @@ fn incident(recipient: Option<&str>) -> Event {
         project: "euclid".to_owned(),
         title: "Down".to_owned(),
         body: String::new(),
-        links: Default::default(),
-        attributes: Default::default(),
+        links: BTreeMap::default(),
+        attributes: BTreeMap::default(),
         occurred: "2026-12-05T10:00:00Z".parse().unwrap(),
     };
     if let Some(recipient) = recipient {
@@ -186,4 +188,16 @@ fn a_person_is_named_on_a_destination_that_mentions_or_mails_them_as_it_names_pe
         let errors = read(&text).unwrap_err();
         assert!(errors.contains(said), "{person}: {errors}");
     }
+}
+
+#[test]
+fn a_route_whose_kinds_cannot_carry_its_mention_is_read_no_further() {
+    let errors = read(&routed(
+        "destination = \"discord\"\nkinds = [\"incident\", \"deploy\"]\nmentions = { people = \"recipient\" }\nmatch = { projects = [\"[\"] }\n",
+    ))
+    .unwrap_err();
+    assert!(
+        errors.contains("routes[0].mentions.people") && !errors.contains("routes[0].match"),
+        "{errors}"
+    );
 }

@@ -47,6 +47,7 @@ mod load;
 mod matching;
 #[cfg(test)]
 mod mentions_people;
+#[cfg(test)]
 mod models;
 mod needs;
 #[cfg(test)]

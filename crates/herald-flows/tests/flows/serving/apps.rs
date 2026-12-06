@@ -340,7 +340,9 @@ fn an_app_s_event_no_route_takes_is_answered_unprocessable_each_route_passed_and
     assert_eq!(unrouted.job, None);
     assert_eq!(
         unrouted.refused.as_deref(),
-        Some(herald_flows::unrouted_reason("ci").as_str())
+        Some(
+            "no route the app \"ci\" announces to takes the event, by its kind, its attributes or who may see it, so nothing announces it; give a route that takes it"
+        )
     );
     assert_eq!(
         world.admits(herald_sources_app::ADMITTED, "app/ci/7"),

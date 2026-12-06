@@ -578,3 +578,15 @@ fn a_mailgun_route_may_name_every_recipient_herald_writes() {
     );
     assert_eq!(placed, []);
 }
+
+#[test]
+fn a_person_is_named_by_the_address_they_are_mailed_at() {
+    let options = options(&json!({}));
+    assert_eq!(options.person("ada@example.org"), Ok(()));
+    assert!(
+        options
+            .person("ada")
+            .unwrap_err()
+            .starts_with("a person is mailed at their address: "),
+    );
+}

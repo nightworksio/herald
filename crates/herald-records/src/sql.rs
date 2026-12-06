@@ -408,4 +408,26 @@ mod tests {
         assert!(format!("{sealed:?}").contains("seal: Some("));
         assert!(format!("{unsealed:?}").contains("seal: None"));
     }
+
+    #[test]
+    fn a_path_is_listed_removed_and_versioned_in_its_dialect_s_own_parameters() {
+        for (dialect, [one, two, three]) in [
+            (Dialect::Sqlite, ["?1", "?2", "?3"]),
+            (Dialect::Postgres, ["$1", "$2", "$3"]),
+        ] {
+            assert_eq!(
+                [dialect.listed(), dialect.removed(), dialect.versioned()],
+                [
+                    format!(
+                        "SELECT path FROM herald_records WHERE path >= {one} AND path < {two} ORDER BY path"
+                    ),
+                    format!(
+                        "DELETE FROM herald_records WHERE path = {one} AND epoch = {two} AND version = {three}"
+                    ),
+                    format!("SELECT version FROM herald_records WHERE path = {one}"),
+                ],
+                "{dialect:?}"
+            );
+        }
+    }
 }

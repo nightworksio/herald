@@ -56,12 +56,17 @@ fn the_worker_s_own_crons_say_what_asks_it_for_rounds_and_the_schedule_is_held_t
         read.contains(&"On the worker layer, the cron triggers in worker/wrangler.toml asks for rounds: a poll every 10m and housekeeping every 2h.".to_owned()),
         "{read:?}"
     );
-    assert!(
-        !read
-            .iter()
-            .any(|note| note.contains("names no") || note.contains("never keeps house")),
-        "{read:?}"
-    );
+    for unsaid in [
+        "[store] reaches its D1 database",
+        "A destination takes commands over a session",
+        "The model ai is asked",
+        "never keeps house",
+    ] {
+        assert!(
+            !read.iter().any(|note| note.contains(unsaid)),
+            "{unsaid}\n{read:?}"
+        );
+    }
     let scheduled = loaded(&format!(
         "{}[schedule]\npoll = \"5m\"\n",
         r#"version = 1

@@ -565,3 +565,13 @@ fn a_press_is_deferred_for_the_presser_alone_posted_or_over_the_gateway() {
         "{heard:?}"
     );
 }
+
+#[test]
+fn a_person_is_named_by_their_discord_user_id_alone() {
+    let options = options(&json!({ "webhook": { "secret": "HERALD_DISCORD_WEBHOOK" } }));
+    assert_eq!(options.person("623456789012345678"), Ok(()));
+    assert_eq!(
+        options.person("@ada"),
+        Err("a Discord user id is digits alone, as Discord copies it".to_owned())
+    );
+}

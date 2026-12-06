@@ -178,6 +178,7 @@ mod tests {
             ("0 24 * * *", None),
             ("0 9 * * 1-5", None),
             ("*/5 9 * * *", None),
+            ("*/5 */2 * * *", None),
             ("@hourly", None),
         ] {
             assert_eq!(every(cron), period, "{cron}");
