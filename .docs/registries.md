@@ -77,10 +77,10 @@ names it. A listed name that is not a package's name, as
 
 Docker Hub names each repository's visibility. Elsewhere a package is
 public where the source has no token and private where it has one, as a
-token may list private packages; `visibility = "public"` declares a
-namespace's packages public. Docker Hub tags take the identity
-`docker.io/<namespace>/<repository>/<tag>`, the one a forge's container
-package and any other source of the image share.
+token may list private packages, and so is a package a source names on
+its own; `visibility = "public"` declares them public. Docker Hub tags
+take the identity `docker.io/<namespace>/<repository>/<tag>`, the one a
+forge's container package and any other source of the image share.
 
 ## An owner's container images
 

@@ -85,10 +85,10 @@ pub struct RegistryOptions {
     /// the registry pages it; the most it allows where absent.
     #[schemars(with = "Option<NonZeroUsize>")]
     pub listed_page: Option<NonZeroUsize>,
-    /// Who may see a namespace's packages where its listing does not say:
-    /// `public` declares them public. Where absent, they are public when
-    /// the source has no token and private when it has one, which a token
-    /// may list.
+    /// Who may see the source's packages, where a namespace's listing does
+    /// not say: `public` declares them public. Where absent, they are
+    /// public when the source has no token and private when it has one,
+    /// which a token may read.
     pub visibility: Option<Declared>,
     /// Whether an npm scope source also takes the packages its
     /// organization owns outside the scope.

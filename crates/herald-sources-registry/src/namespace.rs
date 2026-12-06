@@ -165,7 +165,7 @@ impl Namespaced {
             path: name,
             topics: Vec::new(),
             properties: BTreeMap::new(),
-            visibility: visibility.unwrap_or_else(|| self.options.listed_visibility()),
+            visibility: visibility.unwrap_or_else(|| self.options.visibility()),
             archived: false,
             fork: false,
             template: false,
@@ -417,7 +417,7 @@ impl Expand for Namespaced {
             self.selection,
             self.options.listing(),
             self.options.unscoped,
-            self.options.listed_visibility(),
+            self.options.visibility(),
             self.options.listed_page(self.lister)
         ))
     }

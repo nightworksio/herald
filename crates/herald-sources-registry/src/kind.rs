@@ -134,10 +134,10 @@ impl SourceConfig for RegistrySource {
     }
 
     fn unlisted(&self) -> bool {
-        self.options.namespace_of(self.registry).is_some()
-            && (self.options.listed_visibility() != Visibility::Public
-                || (self.registry.lister().is_some_and(Lister::lists_visibility)
-                    && self.options.token.is_some()))
+        self.options.visibility() != Visibility::Public
+            || (self.options.namespace_of(self.registry).is_some()
+                && self.registry.lister().is_some_and(Lister::lists_visibility)
+                && self.options.token.is_some())
     }
 
     fn projects(&self) -> Vec<String> {

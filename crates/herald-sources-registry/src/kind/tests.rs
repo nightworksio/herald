@@ -309,10 +309,19 @@ fn a_namespace_source_is_polled_as_its_packages_and_names_no_project() {
             .is_empty()
     );
     assert!(
-        !NpmKind::checked(options(Some("NPM_TOKEN")))
+        NpmKind::checked(options(Some("NPM_TOKEN")))
             .unwrap()
             .unlisted()
     );
+    assert!(
+        !NpmKind::checked(RegistryOptions {
+            visibility: Some(Declared::Public),
+            ..options(Some("NPM_TOKEN"))
+        })
+        .unwrap()
+        .unlisted()
+    );
+    assert!(!NpmKind::checked(options(None)).unwrap().unlisted());
 }
 
 fn called(source: &RegistrySource, token: Option<&str>) -> Vec<(&'static str, String)> {

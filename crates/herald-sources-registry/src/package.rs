@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use herald_core::{
-    Address, Cursor, Draft, Event, Kind, Origin, Polled, RELEASE_LINK, path_of_names,
+    Address, Cursor, Draft, Event, Kind, Origin, Polled, RELEASE_LINK, Visibility, path_of_names,
     pep440_prerelease, prerelease_version, versioned,
 };
 use herald_core::{media, status};
@@ -69,6 +69,7 @@ pub struct Package {
     reading: Reading,
     username: Option<String>,
     ordering: TagOrdering,
+    visibility: Visibility,
 }
 
 impl Registry {
@@ -292,6 +293,7 @@ impl Package {
             reading: options.reading(registry),
             username: options.username.clone(),
             ordering: options.ordering.unwrap_or_default(),
+            visibility: options.visibility(),
         }
     }
 
@@ -367,7 +369,8 @@ impl Package {
     }
 
     /// Where its events come from: the registry at its API's host, the
-    /// package's scope, vendor or namespace, and the package.
+    /// package's scope, vendor or namespace, and the package, seen as the
+    /// source sees its packages.
     pub(crate) fn origin(&self) -> Origin {
         let owner = match self.registry {
             Registry::DockerHub => docker_hub::namespace(&self.name),
@@ -381,7 +384,10 @@ impl Package {
             .as_ref()
             .map(Address::authority)
             .unwrap_or_default();
-        Origin::of_package(self.registry.kind(), &host, owner, &self.name)
+        Origin {
+            visibility: self.visibility,
+            ..Origin::of_package(self.registry.kind(), &host, owner, &self.name)
+        }
     }
 
     fn public(&self) -> bool {
