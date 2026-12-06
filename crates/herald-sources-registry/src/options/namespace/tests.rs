@@ -229,13 +229,6 @@ fn a_source_of_one_package_gives_no_key_that_chooses_among_a_namespace_s() {
             },
         ),
         (
-            "visibility",
-            RegistryOptions {
-                visibility: Some(Declared::Public),
-                ..package()
-            },
-        ),
-        (
             "unscoped",
             RegistryOptions {
                 unscoped: true,
@@ -394,20 +387,33 @@ fn a_namespace_s_settings_default_as_owners_do_and_take_what_is_given() {
 }
 
 #[test]
-fn a_namespace_s_packages_are_private_where_a_token_may_list_them_unless_declared_public() {
-    assert_eq!(scoped().listed_visibility(), Visibility::Public);
+fn a_source_s_packages_are_private_where_a_token_may_read_them_unless_declared_public() {
+    assert_eq!(scoped().visibility(), Visibility::Public);
     let tokened = RegistryOptions {
         token: Some(token()),
         ..scoped()
     };
-    assert_eq!(tokened.listed_visibility(), Visibility::Private);
+    assert_eq!(tokened.visibility(), Visibility::Private);
     assert_eq!(
         RegistryOptions {
             visibility: Some(Declared::Public),
             ..tokened
         }
-        .listed_visibility(),
+        .visibility(),
         Visibility::Public
+    );
+    let named = RegistryOptions {
+        token: Some(token()),
+        ..package()
+    };
+    assert_eq!(named.visibility(), Visibility::Private);
+    assert_eq!(
+        RegistryOptions {
+            visibility: Some(Declared::Public),
+            ..named
+        }
+        .check(Registry::Npm),
+        Ok(())
     );
 }
 

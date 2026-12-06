@@ -59,14 +59,13 @@ impl<'a> CratesOwner<'a> {
 }
 
 /// The keys only a namespace source may give.
-const NAMESPACED: [&str; 8] = [
+const NAMESPACED: [&str; 7] = [
     "include",
     "exclude",
     "most_listed",
     "most_members",
     "keep_members",
     "listed_page",
-    "visibility",
     "unscoped",
 ];
 
@@ -138,12 +137,12 @@ impl RegistryOptions {
         self.listing.unwrap_or_default()
     }
 
-    /// Who may see a package the namespace's listing names without saying:
-    /// anyone where the source lists anonymously or declares its packages
-    /// public, and those given access where its token may list private
-    /// ones.
+    /// Who may see the package a source names, or one its namespace's
+    /// listing names without saying: anyone where the source reads
+    /// anonymously or declares its packages public, and those given access
+    /// where its token may read private ones.
     #[must_use]
-    pub fn listed_visibility(&self) -> Visibility {
+    pub fn visibility(&self) -> Visibility {
         if self.token.is_none() || self.visibility == Some(Declared::Public) {
             Visibility::Public
         } else {
@@ -214,7 +213,6 @@ impl RegistryOptions {
             self.most_members.is_some(),
             self.keep_members.is_some(),
             self.listed_page.is_some(),
-            self.visibility.is_some(),
             self.unscoped,
         ];
         match NAMESPACED
