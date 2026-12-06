@@ -124,6 +124,7 @@ pub enum Upgrade {
 
 /// What a layer of support serves (ADR-0002), as its host describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct Layer {
     /// Its name, as `herald doctor --layer` writes it.
     pub name: &'static str,
