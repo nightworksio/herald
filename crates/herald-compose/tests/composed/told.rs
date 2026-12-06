@@ -316,7 +316,7 @@ fn a_report_says_its_window_how_many_it_shows_of_those_it_read_and_where_its_cur
     assert_eq!(
         reported(Vec::new(), Remembered::Limited(limit())),
         [
-            "gate:  reports 3 open pull requests; the run's limit came first: the run's time ran out. The next round reports the window again"
+            "gate: report/gate/2026-10-31T12:00:00Z shows 2 of the 3 open pull requests read; the run's limit came first: the run's time ran out. The next round reports the window again"
         ]
     );
 }
