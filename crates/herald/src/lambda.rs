@@ -180,7 +180,7 @@ impl Handing {
 ///
 /// Where the role is not set, or the secret cannot be read or holds no JSON
 /// object of each secret's name and its text. No error names a value.
-async fn managed(
+pub(crate) async fn managed(
     arn: &str,
     vars: &BTreeMap<String, String>,
     connect: Connect<'_>,

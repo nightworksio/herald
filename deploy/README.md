@@ -254,7 +254,9 @@ Put the `herald` binary from the release's
   `{"HERALD_WEBHOOK": "..."}`. The function reads it once, before its first
   invocation, from `HERALD_SECRETS_ARN`, with its own role, which may read
   that secret and no other (ADR-0135). A secret also set in the function's
-  environment is refused as given twice.
+  environment is refused as given twice. `herald doctor --online` reads the
+  same secret, where `HERALD_SECRETS_ARN` names it, with the AWS credentials
+  where it runs.
 - `Memory`, `Timeout` and `LogRetention` size the function and its logs: 256
   MB, 900 seconds and 30 days where not given.
 - `Concurrency` reserves how many invocations may run at once; none is

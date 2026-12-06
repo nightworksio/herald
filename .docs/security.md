@@ -671,6 +671,7 @@ Not encrypted beyond the seal: `key`, what the status page's links are signed un
 Where a secret is read, and where each credential the Action's deploy takes goes. Each line is held by the named test.
 
 - `herald lambda` reads its secrets from the one AWS Secrets Manager secret `HERALD_SECRETS_ARN` names, once, before its first invocation, with the function's own role (ADR-0135). (`a_secret_held_in_secrets_manager_is_read_once_with_the_role_and_verifies_a_webhook`, crates/herald/src/tests/lambda.rs)
+- `herald doctor --online` reads that secret where `HERALD_SECRETS_ARN` names one, with the AWS credentials in its own environment; offline, it does not read it. (`online_doctor_reads_the_secrets_the_secret_herald_secrets_arn_names_holds`, crates/herald/src/tests/doctoring.rs)
 - The shipped Lambda template lets the function's role read that one secret and no other. (`the_shipped_function_may_read_the_one_secret_its_stack_names`, crates/herald/src/tests/lambda.rs)
 - A secret that secret holds and that is also given another way is refused as given twice, naming it alone. (`a_secret_a_store_holds_is_read_and_one_also_given_another_way_clashes`, crates/herald-environment/src/lib.rs)
 - The Action's deploy hands `cloudflare-api-token` and `cloudflare-account-id` to wrangler alone, as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and its `token` to `gh` alone; herald and npm hold none of them (ADR-0136). (`test_a_worker_is_deployed_by_wrangler_with_the_cloudflare_credentials_alone`, .github/scripts/test_action_deploy.py)
