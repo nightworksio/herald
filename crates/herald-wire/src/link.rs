@@ -50,37 +50,60 @@ pub fn next(answer: &Response) -> Option<&str> {
 }
 
 /// The links `header`, a `Link` field value, names, in its order. A link
-/// not written as `<target>` and `;`-led parameters is passed over up to
-/// the next comma outside its target and outside a quoted string.
+/// not written as `<target>` and `;`-led parameters is passed over.
 pub fn links(header: &str) -> impl Iterator<Item = Link<'_>> {
-    let mut rest = header;
-    std::iter::from_fn(move || {
-        loop {
-            rest = rest.trim_start_matches(|c| c == ',' || blank(c));
-            if rest.is_empty() {
-                return None;
-            }
-            if let Some((link, after)) = link(rest) {
-                rest = after;
-                return Some(link);
-            }
-            rest = past_link(rest);
-        }
-    })
+    split(header).into_iter().filter_map(link)
 }
 
-/// The link `text` begins with, and what follows its closing comma, where
-/// it is written as `<target>` and `;`-led parameters.
-fn link(text: &str) -> Option<(Link<'_>, &str)> {
-    let (target, mut rest) = text.strip_prefix('<')?.split_once('>')?;
+/// Where a character of a `Link` field value stands.
+#[derive(Debug, Clone, Copy)]
+enum Within {
+    /// Outside a target and a quoted string.
+    Link,
+    /// Inside a `<…>` target.
+    Target,
+    /// Inside a quoted string.
+    Quoted,
+    /// After a backslash inside a quoted string.
+    Escaped,
+}
+
+/// `header` split at each comma outside a `<…>` target and outside a
+/// quoted string: what each of its links is written as.
+fn split(header: &str) -> Vec<&str> {
+    let mut written = Vec::new();
+    let mut within = Within::Link;
+    let mut from = 0;
+    for (at, c) in header.char_indices() {
+        within = match (within, c) {
+            (Within::Link, ',') => {
+                written.extend(header.get(from..at));
+                from = at.saturating_add(1);
+                Within::Link
+            }
+            (Within::Link, '<') => Within::Target,
+            (Within::Link, '"') | (Within::Escaped, _) => Within::Quoted,
+            (Within::Target, '>') | (Within::Quoted, '"') => Within::Link,
+            (Within::Quoted, '\\') => Within::Escaped,
+            _ => within,
+        };
+    }
+    written.extend(header.get(from..));
+    written
+}
+
+/// The link `text` is, where it is written as `<target>` and `;`-led
+/// parameters.
+fn link(text: &str) -> Option<Link<'_>> {
+    let (target, mut rest) = text
+        .trim_start_matches(blank)
+        .strip_prefix('<')?
+        .split_once('>')?;
     let mut rel = None;
     loop {
         rest = rest.trim_start_matches(blank);
         if rest.is_empty() {
-            return Some((Link { target, rel }, rest));
-        }
-        if let Some(after) = rest.strip_prefix(',') {
-            return Some((Link { target, rel }, after));
+            return Some(Link { target, rel });
         }
         let (name, value, after) = param(rest.strip_prefix(';')?)?;
         if rel.is_none() && name.eq_ignore_ascii_case("rel") {
@@ -108,9 +131,7 @@ fn param(text: &str) -> Option<(&str, Cow<'_, str>, &str)> {
         let (value, after) = unquoted(quoted)?;
         return Some((name, value, after));
     }
-    let end = value
-        .find(|c| c == ';' || c == ',' || blank(c))
-        .unwrap_or(value.len());
+    let end = value.find(|c| c == ';' || blank(c)).unwrap_or(value.len());
     let (value, after) = value.split_at(end);
     (!value.is_empty()).then_some((name, Cow::Borrowed(value), after))
 }
@@ -141,37 +162,6 @@ fn unquoted(text: &str) -> Option<(Cow<'_, str>, &str)> {
         }
     }
     None
-}
-
-/// Where a character of a link passed over stands.
-#[derive(Debug, Clone, Copy)]
-enum Within {
-    /// Outside a target and a quoted string.
-    Link,
-    /// Inside a `<…>` target.
-    Target,
-    /// Inside a quoted string.
-    Quoted,
-    /// After a backslash inside a quoted string.
-    Escaped,
-}
-
-/// `text` from the comma that ends the link it begins with: the first
-/// outside a `<…>` target and outside a quoted string; nothing where none
-/// does.
-fn past_link(text: &str) -> &str {
-    let mut within = Within::Link;
-    for (at, c) in text.char_indices() {
-        within = match (within, c) {
-            (Within::Link, ',') => return text.get(at..).unwrap_or_default(),
-            (Within::Link, '<') => Within::Target,
-            (Within::Link, '"') | (Within::Escaped, _) => Within::Quoted,
-            (Within::Target, '>') | (Within::Quoted, '"') => Within::Link,
-            (Within::Quoted, '\\') => Within::Escaped,
-            _ => within,
-        };
-    }
-    ""
 }
 
 /// Whether `c` is optional whitespace, a space or a tab.
