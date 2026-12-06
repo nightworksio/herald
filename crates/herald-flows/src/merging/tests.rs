@@ -659,44 +659,6 @@ fn a_queue_says_each_reason_it_takes_no_step_and_holds_back_its_hand_offs() {
         ),
         [UNRECORDED]
     );
-    let mut served = started.clone();
-    served.applied_by = AppliedBy::Server;
-    assert_eq!(
-        idle(&served, (&queued, None, Applier::Command), Some(&store)),
-        [SERVED]
-    );
-    assert_eq!(
-        idle(&served, (&queued, None, Applier::Woken), Some(&store)),
-        Vec::<String>::new()
-    );
-    assert_eq!(
-        idle(&started, (&queued, None, Applier::Woken), Some(&store)),
-        [COMMANDED]
-    );
-    let unserving = Applier::Round { serving: false };
-    let serving = Applier::Round { serving: true };
-    assert_eq!(
-        idle(&served, (&queued, None, unserving), Some(&store)),
-        [SERVED]
-    );
-    assert_eq!(
-        idle(&served, (&queued, None, serving), Some(&store)),
-        Vec::<String>::new()
-    );
-    let mut rounded = started.clone();
-    rounded.applied_by = AppliedBy::Rounds;
-    for applier in [Applier::Command, Applier::Woken] {
-        assert_eq!(
-            idle(&rounded, (&queued, None, applier), Some(&store)),
-            [ROUNDED]
-        );
-    }
-    for applier in [unserving, serving] {
-        assert_eq!(
-            idle(&rounded, (&queued, None, applier), Some(&store)),
-            Vec::<String>::new()
-        );
-    }
     let mut own = started.clone();
     own.runs = Runs::Herald;
     assert_eq!(
@@ -730,6 +692,54 @@ fn a_queue_says_each_reason_it_takes_no_step_and_holds_back_its_hand_offs() {
         next: Next::Draft,
     };
     assert_eq!(idled(draft, &["why".to_owned()]).next, Next::Draft);
+}
+
+#[test]
+fn a_queue_takes_its_steps_only_in_the_runs_its_applied_by_names() {
+    let started = started();
+    let queued = Branched {
+        queue: Some(true),
+        ..base()
+    };
+    let store = FakeStore::default();
+    let mut served = started.clone();
+    served.applied_by = AppliedBy::Server;
+    assert_eq!(
+        idle(&served, (&queued, None, Applier::Command), Some(&store)),
+        [SERVED]
+    );
+    assert_eq!(
+        idle(&served, (&queued, None, Applier::Woken), Some(&store)),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        idle(&started, (&queued, None, Applier::Woken), Some(&store)),
+        [COMMANDED]
+    );
+    let unserving = Applier::Round { serving: false };
+    let serving = Applier::Round { serving: true };
+    assert_eq!(
+        idle(&served, (&queued, None, unserving), Some(&store)),
+        [SERVED]
+    );
+    assert_eq!(
+        idle(&served, (&queued, None, serving), Some(&store)),
+        Vec::<String>::new()
+    );
+    let mut rounded = started;
+    rounded.applied_by = AppliedBy::Rounds;
+    for applier in [Applier::Command, Applier::Woken] {
+        assert_eq!(
+            idle(&rounded, (&queued, None, applier), Some(&store)),
+            [ROUNDED]
+        );
+    }
+    for applier in [unserving, serving] {
+        assert_eq!(
+            idle(&rounded, (&queued, None, applier), Some(&store)),
+            Vec::<String>::new()
+        );
+    }
 }
 
 #[test]

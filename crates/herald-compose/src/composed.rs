@@ -3,7 +3,7 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use herald_config::{Config, Uses, Work};
+use herald_config::{Config, Uses};
 use herald_core::{Board, Printed, RouteId, RunKind, status};
 use herald_flows::{
     Admission, Budget, Connected, Handing, Housekept, Inbound, Job, Keys, Missed, Orphaned, Place,
@@ -75,7 +75,7 @@ enum Keeping {
 impl Keeping {
     /// The run that `uses` the config is kept as in the activity record:
     /// none where it keeps no record (ADR-0099).
-    const fn run(&self, uses: Uses) -> Option<RunKind> {
+    const fn run(self, uses: Uses) -> Option<RunKind> {
         match self {
             Self::Stored(_) => Some(match uses {
                 Uses::Announces => RunKind::Announce,
@@ -86,17 +86,29 @@ impl Keeping {
         }
     }
 
-    /// How long `work` may run after its answer and how many outbound
-    /// requests it may make, the config's bounds or else the host's; or why
-    /// `work`'s spares leave no time or room for a send within them.
-    fn bounds(&self, work: Work) -> Result<(Option<SignedDuration>, Option<NonZeroUsize>), String> {
-        let (after, requests) = match self {
-            Self::Stored(hosting) => (
-                work.after.or(hosting.after()),
-                work.requests.or(hosting.requests()),
-            ),
-            Self::Remembered => (work.after, work.requests),
-        };
+    /// The host it keeps records on, where it keeps them in a store.
+    const fn hosting(self) -> Option<Hosting> {
+        match self {
+            Self::Stored(hosting) => Some(hosting),
+            Self::Remembered => None,
+        }
+    }
+
+    /// How long the work `config` leaves may run after its answer, and how
+    /// many outbound requests a request may make, each where bounded.
+    ///
+    /// # Errors
+    ///
+    /// Where `[server.work]`'s spares leave no room within those bounds, or
+    /// a merge queue's waits do not fit the host it keeps records on.
+    fn bounds(
+        self,
+        config: &Config,
+    ) -> Result<(Option<SignedDuration>, Option<NonZeroUsize>), String> {
+        let work = &config.server.work;
+        let hosting = self.hosting();
+        let after = work.after.or(hosting.and_then(Hosting::after));
+        let requests = work.requests.or(hosting.and_then(Hosting::requests));
         if let Some(after) = after
             && after <= work.spare
         {
@@ -112,6 +124,9 @@ impl Keeping {
                 "[server.work] spare_requests, {}, leaves no room for a send in the {most} outbound requests a request may make; make it fewer",
                 work.spare_requests
             ));
+        }
+        if let Some(hosting) = hosting {
+            stepping::fits(config, hosting, after)?;
         }
         Ok((after, requests))
     }
@@ -171,10 +186,7 @@ where
         let host = Arc::new(host);
         let made = Arc::new(AtomicUsize::new(0));
         let outbound = config.http.clone().timed(host.var(TIMEOUT_MS));
-        let (after, requests) = keeping.bounds(config.server.work)?;
-        if let Keeping::Stored(hosting) = keeping {
-            stepping::fits(&config, hosting, after)?;
-        }
+        let (after, requests) = keeping.bounds(&config)?;
         let scrubber = host
             .scrubber()
             .unwrap_or_else(|| config.log.scrubber().timed(host.clock().clone()));
@@ -253,10 +265,7 @@ where
             polling: AtomicBool::new(false),
             merging: AtomicBool::new(false),
             housekeeping: AtomicBool::new(false),
-            hosting: match keeping {
-                Keeping::Stored(hosting) => Some(hosting),
-                Keeping::Remembered => None,
-            },
+            hosting: keeping.hosting(),
             run,
             kind,
             missed,
