@@ -396,6 +396,21 @@ fn a_description_is_cut_on_a_character_and_a_link_that_is_no_web_address_is_left
 }
 
 #[test]
+fn a_deployment_of_a_repository_whose_name_is_blank_is_no_event() {
+    let unnamed = Repository {
+        name: " ".to_owned(),
+        ..repository()
+    };
+    let error = deployment(DeploymentState::Success)
+        .event("test", &unnamed, DeploymentAnnounce::Final)
+        .unwrap_err();
+    assert!(
+        matches!(error, SourceError::Invalid { what: "test", .. }),
+        "{error}"
+    );
+}
+
+#[test]
 fn a_choice_takes_a_deployment_by_its_state_environment_and_whether_it_is_production() {
     let mut chosen = choice(&[DeploymentState::Success], DeploymentAnnounce::Final);
     assert!(chosen.takes("production", true, DeploymentState::Success));

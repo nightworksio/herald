@@ -1,11 +1,11 @@
 use herald_core::Permission;
-use herald_core::merging::{Check, CheckState, Enter, Vouches};
+use herald_core::merging::{Check, CheckState, Enter, EnteredBy, Rule, RuleMark, Vouches};
 use herald_ports::Response;
 use serde_json::{Value, json};
 
 use super::super::tests::{
     LABEL, approved_by, at, at_second, base, branched, branched_at, chat_mark, entered,
-    entered_chat, entered_least, entry, ok, pages, proved, refused, stamp,
+    entered_chat, entered_least, entered_ruled, entry, ok, pages, proved, refused, stamp,
 };
 use super::*;
 use crate::Forge;
@@ -625,4 +625,37 @@ fn a_chat_gesture_herald_keeps_stands_as_a_forge_gesture_on_the_head_its_post_na
     let (http, read) = entered_chat(Forge::GitHub, vec![ok(&pull("h2"))], &elsewhere);
     assert_eq!(read.unwrap(), []);
     assert_eq!(http.requests().len(), 1);
+}
+
+#[test]
+fn a_rule_s_mark_herald_keeps_stands_as_a_gesture_of_the_queue_s_least_role_unasked() {
+    let rule: Rule = serde_json::from_value(json!({
+        "name": "deps",
+        "labels": { "any": ["dependencies"] }
+    }))
+    .unwrap();
+    let rules = std::collections::BTreeMap::from([(
+        1,
+        vec![RuleMark {
+            id: 10,
+            rule: "deps".to_owned(),
+            head: "h2".to_owned(),
+            at: at(10),
+            into: true,
+        }],
+    )]);
+    let read = entered_ruled(
+        Forge::GitHub,
+        vec![ok(&pull("h2")), ok(&json!([pushed("h1", 5)]))],
+        (Enter::Rule(Box::new(rule)), &rules),
+    )
+    .unwrap();
+    assert_eq!(read.len(), 1);
+    let gesture = &read[0].gesture;
+    assert_eq!(
+        (gesture.id, gesture.by.as_str(), gesture.at),
+        (Some(10), "rule:deps", at(10))
+    );
+    assert_eq!(gesture.role, Some(Permission::Write));
+    assert_eq!(gesture.entered_by, EnteredBy::Rule("deps".to_owned()));
 }

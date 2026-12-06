@@ -358,6 +358,40 @@ fn an_app_s_event_no_route_takes_is_answered_unprocessable_each_route_passed_and
 }
 
 #[test]
+fn an_app_s_event_from_a_repository_not_everyone_may_see_reaches_no_route_not_declared_private() {
+    let world = World::new(Script::default());
+    let from = |id: &str, visibility: &str| {
+        format!(
+            r#"{{"id": "{id}", "project": "herald", "title": "Deployed", "origin": {{"forge": "github", "host": "github.com", "owner": "nightworksio", "repository": "nightworksio/herald", "id": "7", "visibility": "{visibility}"}}}}"#
+        )
+    };
+    let private = from("12", "private");
+    let unrouted = world.answer(&posted(
+        "/api/projects/herald/events",
+        BEARER,
+        private.as_bytes(),
+    ));
+    assert_eq!(
+        said(&unrouted),
+        (
+            422,
+            "application/json",
+            r#"{"id":"12","project":"herald","routes":[{"route":"deployed","standing":"passed"}]}"#
+                .to_owned()
+        )
+    );
+    assert_eq!(unrouted.job, None);
+    let public = from("13", "public");
+    let routed = world.answer(&posted(
+        "/api/projects/herald/events",
+        BEARER,
+        public.as_bytes(),
+    ));
+    assert_eq!(routed.reply.status, 202);
+    assert!(routed.job.is_some());
+}
+
+#[test]
 fn an_app_s_event_naming_a_person_a_route_cannot_mention_is_answered_unprocessable_and_not_kept() {
     let text = super::config_text()
         .replace(

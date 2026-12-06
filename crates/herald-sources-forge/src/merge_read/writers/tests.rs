@@ -314,6 +314,29 @@ fn workflow_files_past_herald_s_reach_are_named_unread() {
 }
 
 #[test]
+fn a_workflow_file_the_forge_does_not_answer_or_that_is_not_utf_8_is_named_unread() {
+    let one = || ok(&json!([{ "path": ".github/workflows/bump.yml", "type": "file", "size": 10 }]));
+    let (_, unanswered) = read(Forge::GitHub, vec![defaults("read"), one()]);
+    assert_eq!(
+        unanswered.unread[0],
+        ".github/workflows/bump.yml could not be read: the host did not answer in time"
+    );
+    let garbled = Response {
+        status: 200,
+        headers: Vec::new(),
+        body: vec![0xff, 0xfe],
+    };
+    let (_, unreadable) = read(
+        Forge::GitHub,
+        vec![defaults("read"), one(), garbled, installations()],
+    );
+    assert_eq!(
+        unreadable.unread,
+        [".github/workflows/bump.yml could not be read: it is not UTF-8"]
+    );
+}
+
+#[test]
 fn an_owner_with_as_many_installations_as_herald_reads_names_its_apps_unread() {
     let installed: Vec<Value> = (0..MOST_INSTALLATIONS)
         .map(|index| {

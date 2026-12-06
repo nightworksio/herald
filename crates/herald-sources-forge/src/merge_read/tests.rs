@@ -85,6 +85,27 @@ pub(super) fn entered_chat(
     (http, read)
 }
 
+/// The entries `answers` give a queue whose gesture is the rule `rule`,
+/// herald keeping `rules`.
+pub(super) fn entered_ruled(
+    forge: Forge,
+    answers: Vec<Response>,
+    (rule, rules): (Enter, &BTreeMap<u64, Vec<RuleMark>>),
+) -> Result<Vec<Entered>, Unpolled> {
+    let http = ScriptedHttp::new(answers);
+    let enter = [rule];
+    let asked = EnterAsked {
+        enter: &enter,
+        least: Permission::Write,
+        vouches: Vouches::Gesture,
+        skew: SKEW,
+        updated: herald_core::merging::Updated::Signed,
+        chat: &herald_kinds::UNCHATTED,
+        rules,
+    };
+    pollster::block_on(reader(forge).entered(&http, "main", asked))
+}
+
 /// A chat gesture by `by` at `minute`, queuing where `into`, vouching for
 /// `h2`.
 pub(super) fn chat_mark(

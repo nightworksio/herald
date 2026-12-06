@@ -170,6 +170,10 @@ fn the_endpoint_runs_nothing_for_a_statement_not_herald_s_or_a_body_that_is_no_t
     let refused = pollster::block_on(served.answer(&serde_json::to_vec(&foreign).unwrap()));
     assert_eq!(refused, Err(Unserved::Foreign));
     assert_eq!(Unserved::Foreign.status(), status::UNPROCESSABLE);
+    assert_eq!(
+        Unserved::Foreign.to_string(),
+        "a statement is not one herald keeps its records with"
+    );
     let postgres = Served {
         sql: &sql,
         dialect: Dialect::Postgres,
@@ -191,6 +195,12 @@ fn the_endpoint_runs_nothing_for_a_statement_not_herald_s_or_a_body_that_is_no_t
         let refused = pollster::block_on(served.answer(unread)).unwrap_err();
         assert!(matches!(refused, Unserved::Unread(_)), "{refused:?}");
         assert_eq!(refused.status(), status::BAD_REQUEST);
+        assert!(
+            refused
+                .to_string()
+                .starts_with("the body is not a transaction: "),
+            "{refused}"
+        );
     }
     assert_eq!(sql.sent().len(), 0);
 }

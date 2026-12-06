@@ -98,3 +98,13 @@ fn the_settings_reference_lists_the_route_options_a_preset_writing_a_route_takes
     );
     assert!(!queue.contains("| `discord` | "), "{queue}");
 }
+
+#[test]
+fn the_settings_reference_lists_no_route_options_where_no_destination_kind_takes_any() {
+    let reference = herald_config::reference("{}", &herald_config::Kinds::new());
+    assert!(reference.contains("of [`routes`](#routes),"), "{reference}");
+    assert!(
+        !reference.contains("Its routes take their destination kind's own route options too"),
+        "{reference}"
+    );
+}

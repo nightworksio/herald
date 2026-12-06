@@ -391,6 +391,39 @@ fn a_source_waiting_for_its_repository_reads_it_not_found_as_nothing_yet() {
 }
 
 #[test]
+fn doctor_online_notes_the_repository_a_waiting_source_finds_not_found() {
+    let mut config = config("");
+    forged(&mut config, |options| {
+        options.missing = Some(herald_core::Missing::Wait);
+    });
+    let script = Script::keyed(std::collections::BTreeMap::from([(
+        format!("https://api.github.com{}", REPOSITORY.0),
+        herald_ports::Response {
+            status: 404,
+            headers: Vec::new(),
+            body: b"{}".to_vec(),
+        },
+    )]));
+    let prepared =
+        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
+    let findings = pollster::block_on(herald_flows::online(
+        &connected,
+        (&FakeSigner, NOON),
+        &herald_ports::Unstreamed,
+        None,
+    ));
+    assert!(
+        findings.notes.contains(
+            &"The source gate: GitHub's repository was not found; each poll reads it again until it is found, as missing = \"wait\" says."
+                .to_owned()
+        ),
+        "{:?}",
+        findings.notes
+    );
+}
+
+#[test]
 fn a_source_token_is_resolved_with_the_rest_of_the_config() {
     let mut config = config("");
     forged(&mut config, |options| {

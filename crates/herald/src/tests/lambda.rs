@@ -474,6 +474,29 @@ fn a_secret_secrets_manager_does_not_give_stops_the_function_before_it_takes_an_
 }
 
 #[test]
+fn a_secrets_manager_that_does_not_answer_stops_the_function_saying_so() {
+    let world = World::default();
+    world
+        .state
+        .lock()
+        .unwrap()
+        .unanswered
+        .push("secretsmanager.eu-west-1.amazonaws.com/".to_owned());
+    invoked(&world, vec![webhook()]);
+    let run = herald(&managed(&hooked(), true), &world, &LAMBDA);
+    assert_eq!(run.code, STOPPED);
+    assert!(
+        format!("{}{}", run.out, run.err).contains(&format!(
+            "the secret {ARN} could not be read: the host did not answer in time"
+        )),
+        "{}{}",
+        run.out,
+        run.err
+    );
+    assert_eq!(given(&world), Vec::new());
+}
+
+#[test]
 fn the_shipped_function_may_read_the_one_secret_its_stack_names() {
     let template = include_str!("../../../../deploy/lambda/template.yaml");
     assert!(template.contains("          HERALD_SECRETS_ARN: !Ref Secrets\n"));
