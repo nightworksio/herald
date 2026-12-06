@@ -100,23 +100,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
-
-### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `boards.<name>.versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
 | `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.viewers` | array of string | The ids of the roles, and of any member a permission overwrite of their own lets in, expected to view the channel: an advisories section is sent there only where every role but `@everyone` that may view it is listed here, an Administrator role and the bot's own role included, and no member it does not list is let in by an overwrite; the server's owner sees every channel and is not checked (ADR-0067). |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
@@ -183,23 +170,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
 | `boards.<name>.title` | integer | The longest title, a status's first line, in characters; 100 where unset. |
-
-### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `boards.<name>.versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
 | `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.visibility` | [Visibility](#visibility) | Who sees each status. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
@@ -262,23 +236,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
-
-### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `boards.<name>.versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
 | `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `boards.<name>.withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -342,23 +303,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
-
-### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `boards.<name>.versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
 | `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `boards.<name>.withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -423,23 +371,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
 | `boards.<name>.threads` | boolean | Whether the bot posts each overflow part as a reply in its post's thread, through Microsoft's `replyChains`, which Microsoft marks as a preview; each part is posted on its own where unset. |
-
-### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `boards.<name>.versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
 | `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `boards.<name>.withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -504,23 +439,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
 | `boards.<name>.to` | [Addresses](#addresses) | The addresses written in each message's `To` field. |
-
-### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `boards.<name>.versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
 | `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `boards.<name>.withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -584,23 +506,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
-
-### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `boards.<name>.versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
 | `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.visibility` | [Audience](#audience) | Who sees each Note on the timelines. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
@@ -662,23 +571,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
-
-### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `boards.<name>.versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
 | `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `boards.<name>.withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -739,23 +635,10 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `boards.<name>.thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `boards.<name>.thread.name` | string | The template of the thread's name. |
-
-### `boards.<name>.versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `boards.<name>.versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.versions` | table | A glob or a regular expression, and what is left out. |
 | `boards.<name>.versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `boards.<name>.versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `boards.<name>.view` | string | The view it shows: "queue", every source's open pull requests, where absent. |
 | `boards.<name>.vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `boards.<name>.withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -1641,30 +1524,12 @@ The presets the config adopts, by name: each expanded into the tables it writes,
 |---------|------|--------------|
 | `presets.<name>` | table | `herald:merge-queue-small-team`: A merge queue on one base branch, which a writer enters a pull request into by a label or a comment. |
 | `presets.<name>.branch` | string | The base branch it merges into, such as `main`. |
-
-### `presets.<name>.enter`: A label of this name added to the pull request
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `presets.<name>.enter` | table | A label of this name added to the pull request. |
 | `presets.<name>.enter.label` | string |  |
-
-### `presets.<name>.enter`: A comment on the pull request whose whole body, trimmed, is this command
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `presets.<name>.enter` | table | A comment on the pull request whose whole body, trimmed, is this command. |
 | `presets.<name>.enter.comment` | string |  |
-
-### `presets.<name>.enter`: Where true, a chat user's press of Queue that herald records, made by a person the operator names, signed in at the forge (ADR-0098)
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `presets.<name>.enter` | table | Where true, a chat user's press of Queue that herald records, made by a person the operator names, signed in at the forge (ADR-0098). |
 | `presets.<name>.enter.chat` | boolean |  |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `presets.<name>.method` | [Method](#method) | How it merges: `squash` where not given; `merge`, `rebase`, `fast-forward`, or `repository`, the repository's one allowed method. |
 | `presets.<name>.runs` | [MergeRuns](#mergeruns) | Who runs it: `herald`, herald's own serial queue, which works on every forge and plan, where not given; or `forge`, the forge's own merge queue or merge train. |
 | `presets.<name>.source` | string | The source whose repository it merges in, of kind `github`, `gitlab` or `forgejo`, as `[sources]` names it. |
@@ -1778,23 +1643,10 @@ Which events go where, rendered how.
 | `routes[].thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
-
-### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `routes[].versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | table | A glob or a regular expression, and what is left out. |
 | `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].viewers` | array of string | The ids of the roles, and of any member a permission overwrite of their own lets in, expected to view the channel: an advisories section is sent there only where every role but `@everyone` that may view it is listed here, an Administrator role and the bot's own role included, and no member it does not list is let in by an overwrite; the server's owner sees every channel and is not checked (ADR-0067). |
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -1858,23 +1710,10 @@ Which events go where, rendered how.
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
 | `routes[].title` | integer | The longest title, a status's first line, in characters; 100 where unset. |
-
-### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `routes[].versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | table | A glob or a regular expression, and what is left out. |
 | `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].visibility` | [Visibility](#visibility) | Who sees each status. |
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -1934,23 +1773,10 @@ Which events go where, rendered how.
 | `routes[].thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
-
-### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `routes[].versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | table | A glob or a regular expression, and what is left out. |
 | `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
 
@@ -2011,23 +1837,10 @@ Which events go where, rendered how.
 | `routes[].thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
-
-### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `routes[].versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | table | A glob or a regular expression, and what is left out. |
 | `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
 
@@ -2089,23 +1902,10 @@ Which events go where, rendered how.
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
 | `routes[].threads` | boolean | Whether the bot posts each overflow part as a reply in its post's thread, through Microsoft's `replyChains`, which Microsoft marks as a preview; each part is posted on its own where unset. |
-
-### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `routes[].versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | table | A glob or a regular expression, and what is left out. |
 | `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
 
@@ -2167,23 +1967,10 @@ Which events go where, rendered how.
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
 | `routes[].to` | [Addresses](#addresses) | The addresses written in each message's `To` field. |
-
-### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `routes[].versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | table | A glob or a regular expression, and what is left out. |
 | `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
 
@@ -2244,23 +2031,10 @@ Which events go where, rendered how.
 | `routes[].thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
-
-### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `routes[].versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | table | A glob or a regular expression, and what is left out. |
 | `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].visibility` | [Audience](#audience) | Who sees each Note on the timelines. |
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
@@ -2319,23 +2093,10 @@ Which events go where, rendered how.
 | `routes[].thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
-
-### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `routes[].versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | table | A glob or a regular expression, and what is left out. |
 | `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
 
@@ -2393,23 +2154,10 @@ Which events go where, rendered how.
 | `routes[].thread.archive_after` | [Duration](#duration) | How long after the announcement the thread is archived. |
 | `routes[].thread.lock_after` | [Duration](#duration) | How long after the announcement the thread is locked, and archived. |
 | `routes[].thread.name` | string | The template of the thread's name. |
-
-### `routes[].versions`: A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one, such as `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`. |
-
-### `routes[].versions`: A glob or a regular expression, and what is left out
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].versions` | table | A glob or a regular expression, and what is left out. |
 | `routes[].versions.glob` | string | A glob the whole version matches, in which `*` stands for any run of characters and `?` for any one; exclusive with `regex`. |
 | `routes[].versions.regex` | string | A regular expression the whole version matches, such as `'\d+\.\d+\.\d+'`, which leaves out `2.8.4-alpine` and `latest`; exclusive with `glob`. Every version where both are absent. |
-
-| Setting | Type | What it sets |
-|---------|------|--------------|
 | `routes[].vouch_unchecked` | boolean | Whether the operator vouches that its place is private where herald cannot check who may read it, as for a Discord or Slack route reached by a webhook: with `private = true` it is then shown a view's advisories on the operator's word, which doctor lists. Refused on a route herald checks before each run's first advisory send, and on one that posts where anyone may read. False where absent. |
 | `routes[].withdraw` | [Withdraw](#withdraw) | What it does with an announcement whose Release the forge deletes: keeps its post (`keep`), or deletes every message herald recorded of it where the destination can (`delete`). |
 
