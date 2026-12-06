@@ -199,6 +199,19 @@ write = { token = { secret = "HERALD_MERGE" } }
             "The merge queue served on the lambda layer: its steps are taken in each merge round, after each poll the schedule asks for, every 5m, and as each webhook of its source wakes it, in the event invocation the function hands itself."
         ]
     );
+    let crontab = Layer {
+        name: "cron",
+        rounds: Rounds::Platform(herald_flows::Cadence {
+            by: "the crontab".into(),
+            poll: herald_flows::Period::As("*/5 * * * *".to_owned()),
+            housekeep: herald_flows::Period::Never,
+        }),
+        ..lambda.clone()
+    };
+    assert_eq!(
+        said(&crontab).0[0],
+        "The merge queue rounded on the cron layer: its steps are taken in each merge round, after each poll the crontab asks for, which polls as \"*/5 * * * *\" says."
+    );
     let worker = Layer {
         name: "worker",
         rounds: Rounds::Asked,

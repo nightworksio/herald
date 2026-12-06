@@ -143,19 +143,6 @@ impl Default for Enter {
     }
 }
 
-impl Enter {
-    /// What an entry it made says it entered by.
-    #[must_use]
-    pub fn entered_by(&self) -> EnteredBy {
-        match self {
-            Self::Label(_) => EnteredBy::Label,
-            Self::Comment(_) => EnteredBy::Comment,
-            Self::Chat(_) => EnteredBy::Chat,
-            Self::Rule(rule) => EnteredBy::Rule(rule.name.clone()),
-        }
-    }
-}
-
 /// Which of a queue's gestures made a mark, or entered a pull request
 /// (ADR-0078).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]

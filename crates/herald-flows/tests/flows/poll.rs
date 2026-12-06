@@ -5,8 +5,8 @@ use herald_core::{Cursor, Identity, Signal, SourceName};
 use herald_flows::{
     Fresh, Outcome, Ports, PrepareError, Remembered, Stop, Sweep, UnreadSecret, poll, prepare,
 };
-use herald_ports::Cursors;
 use herald_ports::SecretError;
+use herald_ports::{Announcements, Cursors};
 use herald_sources_feed::FeedOptions;
 use herald_sources_forge::{ForgeSource, SourceOptions};
 use herald_sources_registry::{Registry, RegistryOptions, RegistrySource};
@@ -245,6 +245,43 @@ fn a_route_that_stops_leaves_the_cursor_so_the_next_poll_offers_the_event_again(
 
 fn faulty(fault: Fault) -> Failing {
     Failing { fault, ..healthy() }
+}
+
+#[test]
+fn a_poll_on_a_store_that_keeps_no_latest_announces_and_moves_its_cursor_keeping_no_latest() {
+    let store = faulty(Fault::KeepsNoLatest);
+    let known = Cursor {
+        seen: seen(&["v1"]),
+        ..Cursor::default()
+    };
+    pollster::block_on(
+        store
+            .inner
+            .put_cursor(&SourceName::new("gate"), &known, None),
+    )
+    .unwrap();
+    let body = releases(&["v2", "v1"]);
+    let mut answers = vec![(RELEASES, 200, body.as_str()), REPOSITORY];
+    answers.extend(announced());
+    let Sweep::Polled {
+        announced,
+        cursor: remembered,
+        ..
+    } = swept(&config(""), &store, &Script::answering(&answers))
+    else {
+        panic!("the source was not polled");
+    };
+    assert_eq!(remembered, Remembered::Advanced);
+    assert_eq!(
+        announced[0].announced[0].outcome,
+        Outcome::Sent { steps: all() }
+    );
+    assert_eq!(cursor(&store).unwrap().seen, seen(&["v2", "v1"]));
+    assert!(
+        pollster::block_on(store.inner.latest("php-mutation-gate"))
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]

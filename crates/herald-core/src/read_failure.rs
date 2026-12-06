@@ -13,9 +13,7 @@ pub trait ReadFailure: fmt::Display {
     }
 
     /// The status the source answered with, where it answered one.
-    fn status(&self) -> Option<u16> {
-        None
-    }
+    fn status(&self) -> Option<u16>;
 
     /// Whether the source said the rate limit on its credential or address
     /// was reached.

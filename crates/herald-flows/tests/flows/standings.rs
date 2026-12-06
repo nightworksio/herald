@@ -221,6 +221,20 @@ fn a_poll_waiting_for_what_its_source_names_is_no_failure_and_clears_its_source(
 }
 
 #[test]
+fn a_report_whose_cursor_could_not_be_written_is_a_failed_poll() {
+    let reported = |cursor| Sweep::Reported {
+        window: herald_core::Identity::new("report/weekly/2027-01-15"),
+        pulls: 2,
+        shown: 1,
+        announced: Vec::new(),
+        cursor,
+    };
+    let unwritten = herald_flows::Remembered::Failed(Stop::Store("broken".to_owned()));
+    assert!(reported(unwritten).failed());
+    assert!(!reported(herald_flows::Remembered::Advanced).failed());
+}
+
+#[test]
 fn a_failed_sweep_fails_the_run_once_as_many_polls_in_a_row_failed_as_may() {
     let failing = |polls: Result<u32, String>| Sweep::Failed {
         sweep: Box::new(stopped()),

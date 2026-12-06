@@ -92,6 +92,41 @@ fn a_queue_is_the_forge_s_entered_by_the_herald_merge_label_and_waits_two_hours_
 }
 
 #[test]
+fn each_gesture_is_named_as_an_event_says_it_entered_by_and_kept_by_its_maker() {
+    for (entered_by, name, made) in [
+        (EnteredBy::Label, "label", Made::Forge),
+        (EnteredBy::Comment, "comment", Made::Forge),
+        (EnteredBy::Chat, "chat", Made::Chat),
+        (EnteredBy::Rule("deps".to_owned()), "rule:deps", Made::Rule),
+    ] {
+        assert_eq!(entered_by.name(), name);
+        assert_eq!(entered_by.made(), made, "{name}");
+    }
+}
+
+#[test]
+fn a_queue_is_entered_by_one_gesture_or_any_of_a_list_and_by_nothing_else() {
+    let enters = |written: serde_json::Value| {
+        serde_json::from_value::<Enters>(written).map_err(|error| error.to_string())
+    };
+    assert_eq!(
+        enters(serde_json::json!({ "label": "ship" })),
+        Ok(Enters(vec![Enter::Label("ship".to_owned())]))
+    );
+    assert_eq!(
+        enters(serde_json::json!([{ "comment": "/merge" }, { "chat": true }])),
+        Ok(Enters(vec![
+            Enter::Comment("/merge".to_owned()),
+            Enter::Chat(true)
+        ]))
+    );
+    assert_eq!(
+        enters(serde_json::json!(7)),
+        Err("invalid type: integer `7`, expected a gesture, or a list of gestures".to_owned())
+    );
+}
+
+#[test]
 fn a_flight_s_lease_holds_the_branch_from_other_gestures_until_it_ends_or_is_released() {
     let key = FlightKey {
         api: "https://api.github.com".to_owned(),

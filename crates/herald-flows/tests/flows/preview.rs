@@ -26,6 +26,19 @@ fn each_route_renders_the_event_as_its_destination_would_show_it() {
 }
 
 #[test]
+fn a_route_whose_destination_cannot_be_reached_is_cut_by_its_own_profile() {
+    let config = config("");
+    let mut unreached = config.clone();
+    unreached.destinations.clear();
+    let previewed = preview(&unreached, &event("v1"), None);
+    assert_eq!(
+        previewed[0].rendered.as_ref().unwrap().parts[0].body,
+        "## Added"
+    );
+    assert_eq!(previewed, preview(&config, &event("v1"), None));
+}
+
+#[test]
 fn an_event_a_template_cannot_render_says_why() {
     let previewed = preview(&config(""), &event("boom"), None);
     let error = previewed[0].rendered.as_ref().unwrap_err();

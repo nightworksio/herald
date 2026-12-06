@@ -411,7 +411,7 @@ mod tests {
     }
 
     #[test]
-    fn a_chat_gesture_s_key_names_its_maker_and_a_forge_s_key_does_not() {
+    fn a_chat_or_rule_gesture_s_key_names_its_maker_and_a_forge_s_key_does_not() {
         let forge = record(None);
         let chat = GestureRecord {
             key: GestureKey {
@@ -421,6 +421,11 @@ mod tests {
             ..forge.clone()
         };
         assert_eq!(chat.key.to_string(), "https://api.github.com/o/r/7/70/chat");
+        let rule = GestureKey {
+            made: Made::Rule,
+            ..forge.key.clone()
+        };
+        assert_eq!(rule.to_string(), "https://api.github.com/o/r/7/70/rule");
         let forge_written = serde_json::to_string(&forge).unwrap();
         assert!(!forge_written.contains(r#""made""#), "{forge_written}");
         let chat_written = serde_json::to_string(&chat).unwrap();
