@@ -166,7 +166,7 @@ write = { token = { secret = "HERALD_MERGE" } }
         let notes: Vec<String> = found
             .notes
             .into_iter()
-            .filter(|note| note.starts_with("The merge queue"))
+            .filter(|note| note.starts_with("The merge queue") && note.contains(" layer: "))
             .collect();
         let gaps: Vec<String> = found
             .gaps
