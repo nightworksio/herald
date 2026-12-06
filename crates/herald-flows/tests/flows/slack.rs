@@ -1,9 +1,11 @@
+use std::collections::BTreeMap;
+
 use herald_config::{Config, Uses, load};
 use herald_core::{
-    Chore, DestinationName, Identity, Key, Marker, RouteId, Schedule, SourceName, Step,
-    Subscription,
+    Attribute, Chore, DestinationName, Draft, Event, Identity, Key, Kind, Marker, RouteId,
+    Schedule, SourceName, Step, Subscription,
 };
-use herald_flows::{Chored, Outcome, Ports, announce, prepare};
+use herald_flows::{Chored, Outcome, Ports, Stop, announce, prepare};
 use herald_kinds::Reached;
 use herald_ports::{Markers as _, Schedules, Subscriptions};
 use herald_testing::{FakeClock, FakeSecrets, FakeSigner};
@@ -53,7 +55,82 @@ fn secrets() -> FakeSecrets {
         )
 }
 
+const PAGING: &str = r#"version = 1
+[store]
+kind = "sqlite"
+[destinations.team]
+kind = "slack"
+token = { secret = "HERALD_SLACK_TOKEN" }
+[kinds.incident]
+description = "An incident."
+attributes = { on_call = { type = "text" } }
+[apps.console]
+projects = ["euclid"]
+[people.ada]
+chat = { team = "U0ADA00000" }
+[[routes]]
+id = "paged"
+sources = ["console"]
+destination = "team"
+template = "t"
+channel = "C0123456789"
+private = true
+kinds = ["incident"]
+mentions = { people = "on_call" }
+[templates.t]
+title = "{{ event.title }}"
+body = "{{ event.body }}"
+"#;
+
+fn incident(id: u8, on_call: Option<&str>) -> Event {
+    Event::normalise(Draft {
+        identity: format!("app/console/{id}"),
+        kind: Kind::new("incident").unwrap(),
+        project: "euclid".to_owned(),
+        title: "Down".to_owned(),
+        body: "The API answers nothing.".to_owned(),
+        links: BTreeMap::new(),
+        attributes: on_call
+            .map(|name| ("on_call".to_owned(), Attribute::Text(name.to_owned())))
+            .into_iter()
+            .collect(),
+        occurred: NOON,
+    })
+    .unwrap()
+}
+
+fn posting() -> Script {
+    Script::answering(&[
+        (
+            "/api/chat.postMessage",
+            200,
+            r#"{"ok":true,"channel":"C0123456789","ts":"1793448000.000100"}"#,
+        ),
+        (
+            "/api/chat.getPermalink?channel=C0123456789&message_ts=1793448000.000100",
+            200,
+            r#"{"ok":true,"permalink":"https://team.slack.com/archives/C0123456789/p1793448000000100"}"#,
+        ),
+    ])
+}
+
 fn announced(config: &Config, store: &Failing, script: &Script) -> Outcome {
+    announced_from(
+        config,
+        store,
+        script,
+        &SourceName::new("gate"),
+        &event("v1"),
+    )
+}
+
+fn announced_from(
+    config: &Config,
+    store: &Failing,
+    script: &Script,
+    source: &SourceName,
+    event: &Event,
+) -> Outcome {
     let prepared =
         pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
@@ -65,14 +142,7 @@ fn announced(config: &Config, store: &Failing, script: &Script) -> Outcome {
         signer: &FakeSigner,
         budget: herald_flows::Budget::UNBOUNDED,
     };
-    let announced = pollster::block_on(announce(
-        config,
-        &connected,
-        &ports,
-        &SourceName::new("gate"),
-        &event("v1"),
-        "r1",
-    ));
+    let announced = pollster::block_on(announce(config, &connected, &ports, source, event, "r1"));
     outcome(&announced).clone()
 }
 
@@ -87,18 +157,7 @@ fn a_slack_bot_mentions_the_subscribers_herald_keeps_and_records_its_permalink()
         pending: None,
     };
     pollster::block_on(store.subscribe(&subscription)).unwrap();
-    let script = Script::answering(&[
-        (
-            "/api/chat.postMessage",
-            200,
-            r#"{"ok":true,"channel":"C0123456789","ts":"1793448000.000100"}"#,
-        ),
-        (
-            "/api/chat.getPermalink?channel=C0123456789&message_ts=1793448000.000100",
-            200,
-            r#"{"ok":true,"permalink":"https://team.slack.com/archives/C0123456789/p1793448000000100"}"#,
-        ),
-    ]);
+    let script = posting();
     let config = slack(
         BOT,
         "channel = \"C0123456789\"\nmentions = { subscribers = true }",
@@ -122,6 +181,49 @@ fn a_slack_bot_mentions_the_subscribers_herald_keeps_and_records_its_permalink()
         "{content}"
     );
     assert_eq!(content["channel"], "C0123456789");
+}
+
+#[test]
+fn a_slack_bot_mentions_the_person_an_event_names_and_stops_at_an_event_naming_none() {
+    let config = load(
+        "herald.toml",
+        PAGING,
+        &|_| Err(String::new()),
+        &crate::harness::kinds(),
+    )
+    .unwrap();
+    let (store, script) = (healthy(), posting());
+    let console = SourceName::new("console");
+    assert_eq!(
+        announced_from(
+            &config,
+            &store,
+            &script,
+            &console,
+            &incident(1, Some("ada"))
+        ),
+        Outcome::Sent {
+            steps: vec![Step::Post]
+        }
+    );
+    let content: serde_json::Value = serde_json::from_slice(&script.bodies()[0]).unwrap();
+    assert!(
+        content["text"].as_str().unwrap().contains("<@U0ADA00000>"),
+        "{content}"
+    );
+    let Outcome::Stopped { reason, .. } =
+        announced_from(&config, &store, &script, &console, &incident(2, None))
+    else {
+        panic!("an event naming no one stops");
+    };
+    assert_eq!(
+        reason,
+        Stop::Template(
+            "the event names no person in its attribute \"on_call\", which the route mentions one by; give it"
+                .to_owned()
+        )
+    );
+    assert_eq!(script.seen().len(), 2);
 }
 
 #[test]

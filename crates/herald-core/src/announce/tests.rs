@@ -374,7 +374,7 @@ fn a_template_that_fails_fails_the_announcement() {
             (&event()).into(),
             &unkinded,
             &broken,
-            &profile(256, 4096),
+            (&WIDE, &|candidate| WIDE.fits(candidate)),
             "0",
             marks(),
             &links()

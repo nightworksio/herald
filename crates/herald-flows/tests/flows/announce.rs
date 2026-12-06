@@ -469,6 +469,18 @@ fn credentials_and_marker_keys_that_cannot_be_resolved_say_why() {
 }
 
 #[test]
+fn a_run_stepping_merge_queues_reads_no_destination_s_credential_and_prepares_no_route() {
+    let prepared = pollster::block_on(prepare(
+        &config(""),
+        &FakeSecrets::default(),
+        &FakeSigner,
+        Uses::Merges,
+    ))
+    .unwrap();
+    assert_eq!(prepared.derived(), Vec::<&RouteId>::new());
+}
+
+#[test]
 fn a_post_an_earlier_run_attempted_and_the_channel_does_not_show_is_sent_again() {
     let store = healthy();
     let clock = FakeClock::at(NOON);

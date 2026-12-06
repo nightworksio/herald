@@ -610,7 +610,8 @@ async fn a_composed_herald_answers_polls_and_keeps_house() {
 }
 
 #[wasm_bindgen_test]
-async fn a_host_listens_where_it_is_told_and_otherwise_where_the_config_says() {
+async fn a_host_listens_where_it_is_told_and_otherwise_where_the_config_or_the_variable_it_reads_says()
+ {
     let composed = Herald::compose(
         host(&object(&[])),
         "version = 1\n[store]\nkind = \"deno-kv\"\n[server]\nlisten = \"[::1]:9000\"\n".to_owned(),
@@ -634,6 +635,17 @@ async fn a_host_listens_where_it_is_told_and_otherwise_where_the_config_says() {
     );
     assert_eq!(member(&told, "port").as_f64(), Some(8081.0));
     assert!(composed.listen(Some("herald:8080".to_owned())).is_err());
+    let read = Herald::compose(
+        host(&object(&[("LISTEN", "[::1]:9001".into())])),
+        "version = 1\n[store]\nkind = \"deno-kv\"\n[server]\nlisten = { env = \"LISTEN\" }\n"
+            .to_owned(),
+        JsValue::UNDEFINED,
+        "deno".to_owned(),
+    )
+    .await
+    .unwrap_or_else(|_| panic!("composed"));
+    let variable = read.listen(None).unwrap_or_else(|_| panic!("listens"));
+    assert_eq!(member(&variable, "port").as_f64(), Some(9001.0));
 }
 
 #[wasm_bindgen_test]

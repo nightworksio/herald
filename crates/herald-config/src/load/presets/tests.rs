@@ -1,6 +1,14 @@
 use std::collections::BTreeSet;
 
-use super::WRITABLE;
+use super::{NAMED_SECTIONS, WRITABLE};
+
+#[test]
+fn each_section_a_preset_writes_tables_in_takes_keys_and_no_other_section_does() {
+    for section in NAMED_SECTIONS.into_iter().chain(["routes"]) {
+        assert!(!crate::presets::taken(section).is_empty(), "{section}");
+    }
+    assert_eq!(crate::presets::taken("presets"), BTreeSet::new());
+}
 
 #[test]
 fn every_key_of_a_table_a_local_preset_holds_is_allowed_or_refused_with_why_once() {

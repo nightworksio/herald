@@ -12,6 +12,7 @@ pub mod git;
 pub mod github;
 pub mod github_app;
 pub mod gitlab;
+pub mod link;
 pub mod oci;
 pub mod yaml;
 

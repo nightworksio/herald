@@ -133,6 +133,7 @@ fn doctored_online(config: &Config, script: &Script) -> herald_flows::Findings {
         &connected,
         (&FakeSigner, NOON),
         &herald_ports::Unstreamed,
+        None,
     ))
 }
 

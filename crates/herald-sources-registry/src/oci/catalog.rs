@@ -88,8 +88,8 @@ impl Catalogued {
                     ),
                 )));
             }
-            let more =
-                !listed.is_empty() && (wire::next(answer.header("link")) || listed.len() >= page);
+            let more = !listed.is_empty()
+                && (herald_wire::link::next(&answer).is_some() || listed.len() >= page);
             known.extend(listed.iter().cloned());
             names.extend(listed);
             if names.len() > most_listed.get() {

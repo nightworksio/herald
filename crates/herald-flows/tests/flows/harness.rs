@@ -364,6 +364,8 @@ pub(crate) enum Fault {
     ReadsMembersOnce,
     /// Every read of a cursor after the first fails.
     ReadsCursorOnce,
+    /// Every read of a repository's rule entries after the first fails.
+    ReadsRulesOnce,
     /// Every read of a stored Approve token fails.
     ReadsApproveTokens,
     /// Every write or deletion of a stored Approve token fails.

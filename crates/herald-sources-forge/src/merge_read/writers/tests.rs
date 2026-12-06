@@ -1,10 +1,10 @@
 use herald_kinds::{MergeReader, WRITERS_UNSAID, Writers, WritingApp};
 use herald_ports::Response;
 use herald_testing::ScriptedHttp;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::super::tests::{ok, reader, refused};
-use super::{Writes, written};
+use super::{MOST_BYTES, MOST_INSTALLATIONS, MOST_WORKFLOWS, WORKFLOWS, Writes, written};
 use crate::Forge;
 
 fn raw(text: &str) -> Response {
@@ -196,6 +196,10 @@ fn a_job_s_permissions_stand_in_place_of_the_workflow_s() {
             "jobs:\n  a:\n    permissions:\n      contents: read\n  b:\n    runs-on: x\n",
             Writes::ByDefault,
         ),
+        (
+            "permissions:\n  - contents\njobs:\n  a:\n    runs-on: x\n",
+            Writes::No,
+        ),
         ("on: push\n", Writes::No),
         ("", Writes::No),
     ] {
@@ -210,4 +214,149 @@ fn a_forge_whose_reader_names_no_other_writer_says_so_and_asks_nothing() {
         assert_eq!(writers.unread, [WRITERS_UNSAID]);
         assert_eq!(http.requests().len(), 0);
     }
+}
+
+#[test]
+fn a_repository_path_naming_nothing_is_asked_nothing_and_named_unread() {
+    let mut nowhere = reader(Forge::GitHub);
+    nowhere.origin = crate::Origin::new(Forge::GitHub, &crate::SourceOptions::default(), "../r");
+    let http = ScriptedHttp::new(Vec::new());
+    let writers = pollster::block_on(nowhere.writers(&http, "main"));
+    assert_eq!(
+        writers,
+        Writers {
+            workflows: Vec::new(),
+            apps: Vec::new(),
+            unread: vec![
+                "the repository's workflow files could not be read: the repository's path \"..\" is empty or a dot segment, or holds one, which names nothing in a URL path, so it is not asked for".to_owned(),
+                "the Apps installed on the repository's owner could not be read: the owner \"..\" is empty or a dot segment, or holds one, which names nothing in a URL path, so it is not asked for".to_owned(),
+            ],
+        }
+    );
+    assert_eq!(http.requests().len(), 0);
+}
+
+#[test]
+fn a_repository_with_no_workflow_files_names_its_apps_alone() {
+    let (http, writers) = read(
+        Forge::GitHub,
+        vec![refused(404), refused(404), installations()],
+    );
+    assert_eq!(writers.workflows, Vec::<String>::new());
+    assert_eq!(writers.apps.len(), 1);
+    assert_eq!(writers.unread, Vec::<String>::new());
+    assert_eq!(http.requests().len(), 3);
+}
+
+#[test]
+fn a_workflow_taking_a_default_github_does_not_say_is_named_unread() {
+    let (_, writers) = read(
+        Forge::GitHub,
+        vec![
+            refused(404),
+            ok(&json!([{ "path": ".github/workflows/unset.yaml", "type": "file", "size": 40 }])),
+            raw(UNSET),
+            installations(),
+        ],
+    );
+    assert_eq!(writers.workflows, Vec::<String>::new());
+    assert_eq!(
+        writers.unread,
+        [
+            "whether .github/workflows/unset.yaml may write: it sets no permissions, so it takes the repository's default, and the repository's default workflow permissions could not be read: GitHub did not say them"
+        ]
+    );
+}
+
+#[test]
+fn workflow_files_past_herald_s_reach_are_named_unread() {
+    let many: Vec<Value> = (0..=MOST_WORKFLOWS)
+        .map(|index| json!({ "path": format!("{WORKFLOWS}/w{index}.yml"), "type": "file", "size": 10 }))
+        .collect();
+    let (http, writers) = read(
+        Forge::GitHub,
+        vec![defaults("write"), ok(&json!(many)), installations()],
+    );
+    assert_eq!(writers.workflows, Vec::<String>::new());
+    assert_eq!(
+        writers.unread,
+        [format!(
+            "the repository's workflow files could not be read: it holds more than {MOST_WORKFLOWS} workflow files, and herald reads no more"
+        )]
+    );
+    assert_eq!(http.requests().len(), 3);
+    let over = usize::try_from(MOST_BYTES).unwrap() + 1;
+    let (http, writers) = read(
+        Forge::GitHub,
+        vec![
+            defaults("write"),
+            ok(&json!([
+                { "path": ".github/workflows/bump.yml", "type": "file", "size": MOST_BYTES + 1 },
+                { "path": ".github/workflows/test.yml", "type": "file", "size": 10 },
+            ])),
+            raw(&"#".repeat(over)),
+            installations(),
+        ],
+    );
+    assert_eq!(writers.workflows, Vec::<String>::new());
+    assert_eq!(
+        writers.unread,
+        [
+            format!(
+                ".github/workflows/bump.yml could not be read: it is larger than {MOST_BYTES} bytes"
+            ),
+            format!(
+                ".github/workflows/test.yml could not be read: it is larger than {MOST_BYTES} bytes"
+            ),
+        ]
+    );
+    assert_eq!(http.requests().len(), 4);
+}
+
+#[test]
+fn a_workflow_file_the_forge_does_not_answer_or_that_is_not_utf_8_is_named_unread() {
+    let one = || ok(&json!([{ "path": ".github/workflows/bump.yml", "type": "file", "size": 10 }]));
+    let (_, unanswered) = read(Forge::GitHub, vec![defaults("read"), one()]);
+    assert_eq!(
+        unanswered.unread[0],
+        ".github/workflows/bump.yml could not be read: the host did not answer in time"
+    );
+    let garbled = Response {
+        status: 200,
+        headers: Vec::new(),
+        body: vec![0xff, 0xfe],
+    };
+    let (_, unreadable) = read(
+        Forge::GitHub,
+        vec![defaults("read"), one(), garbled, installations()],
+    );
+    assert_eq!(
+        unreadable.unread,
+        [".github/workflows/bump.yml could not be read: it is not UTF-8"]
+    );
+}
+
+#[test]
+fn an_owner_with_as_many_installations_as_herald_reads_names_its_apps_unread() {
+    let installed: Vec<Value> = (0..MOST_INSTALLATIONS)
+        .map(|index| {
+            json!({ "id": index, "app_id": index, "app_slug": format!("a{index}"),
+                "repository_selection": "selected", "permissions": { "contents": "write" } })
+        })
+        .collect();
+    let (_, writers) = read(
+        Forge::GitHub,
+        vec![
+            defaults("read"),
+            refused(404),
+            ok(&json!({ "installations": installed })),
+        ],
+    );
+    assert_eq!(writers.apps, Vec::new());
+    assert_eq!(
+        writers.unread,
+        [format!(
+            "the Apps installed on the repository's owner could not be read: the owner has {MOST_INSTALLATIONS} or more, and herald reads no more"
+        )]
+    );
 }

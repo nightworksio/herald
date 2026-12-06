@@ -1,7 +1,26 @@
-//! What doctor says of a source announcing deployments.
+//! A source announcing deployments: what a deployment delivered to it
+//! makes, and what doctor says of it.
 
 use super::*;
 use crate::{DeploymentAnnounce, Deployments};
+
+const GITHUB_STATUS: &str =
+    include_str!("../../../fixtures/github/deployment-status-event.reference.json");
+
+#[test]
+fn a_deployment_delivered_to_a_source_announcing_deployments_of_its_repository_is_its_event() {
+    let source = signalled(Forge::GitHub, "octocat/example", true, Signal::Deployment);
+    let Ok(Hooked::Event(event)) = source.hooked(
+        &[("X-GitHub-Event", "deployment_status")],
+        GITHUB_STATUS.as_bytes(),
+    ) else {
+        panic!("not an event");
+    };
+    assert_eq!(
+        event.identity().as_str(),
+        "github.com/1296269/deployment/42/success"
+    );
+}
 
 #[test]
 fn doctor_says_how_deployments_come_and_what_each_forge_leaves_out() {

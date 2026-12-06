@@ -592,4 +592,12 @@ fn a_rule_s_areas_are_its_source_s_and_one_its_source_lacks_is_refused() {
         refused.contains("merge_queues.main.enter: the area \"web\" is named by no table"),
         "{refused}"
     );
+    let codeowned = loaded(
+        "[sources.owned]\nkind = \"github\"\nrepository = \"acme/owned\"\nareas = \"codeowners\"\n[merge_queues.main]\nsource = \"owned\"\nbranch = \"main\"\nenter = { rule = { name = \"deps\", areas = [\"deps\"] } }\n",
+    )
+    .unwrap_err();
+    assert!(
+        codeowned.contains("merge_queues.main.enter: the area \"deps\" is named by no table"),
+        "{codeowned}"
+    );
 }

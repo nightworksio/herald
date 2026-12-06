@@ -623,6 +623,21 @@ mod merge_queues {
             ),
             "{alone}"
         );
+        let unread = Writers {
+            unread: vec!["the Apps could not be listed".to_owned()],
+            ..writers
+        };
+        let partly = super::super::merging::others("q", (&signing(Some("2"), None), None), &unread);
+        assert!(
+            partly.ends_with(
+                "give updated = \"never\" or \"approved\". herald could not tell every other writer: the Apps could not be listed."
+            ),
+            "{partly}"
+        );
+        assert!(
+            partly.contains("the App own, the App installed"),
+            "{partly}"
+        );
     }
 }
 

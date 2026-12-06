@@ -229,7 +229,8 @@ impl Served<'_> {
             answers: answers.into_iter().map(Answer::from).collect(),
         };
         serde_json::to_vec(&answered)
-            .map_err(|error| Unserved::Refused(SqlError::unavailable(error)))
+            .map_err(SqlError::unavailable)
+            .map_err(Unserved::Refused)
     }
 }
 

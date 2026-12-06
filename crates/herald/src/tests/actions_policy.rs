@@ -192,6 +192,25 @@ fn doctor_says_the_organization_s_settings_where_the_repository_s_cannot_be_read
 }
 
 #[test]
+fn doctor_says_settings_github_does_not_answer_could_not_be_read() {
+    let setup = setup(CONFIG);
+    git(setup.directory.path(), "git@github.com:cli/cli.git");
+    let world = answering(&[]);
+    world
+        .state
+        .lock()
+        .unwrap()
+        .unanswered
+        .push(PERMISSIONS.to_owned());
+    let run = herald(&setup, &world, &["doctor", "--online"]);
+    assert!(
+        run.out.contains("Whether cli/cli's Actions settings let a workflow run nightworksio/herald is unknown: they could not be read, as GitHub could not be asked: the host did not answer in time"),
+        "{}",
+        run.out
+    );
+}
+
+#[test]
 fn doctor_reads_no_settings_in_a_workflow_s_run_nor_off_github_and_names_a_missing_token() {
     let forge = [(
         PERMISSIONS,

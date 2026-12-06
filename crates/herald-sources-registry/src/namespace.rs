@@ -288,14 +288,6 @@ fn failed(error: SourceError) -> Unlisted {
     Unlisted::Failed(Unpolled::unread(error))
 }
 
-/// Why a listing failed, in plain words.
-fn said(unlisted: Unlisted) -> String {
-    match unlisted {
-        Unlisted::Over(said) => said,
-        Unlisted::Failed(unpolled) => unpolled.into_reason(),
-    }
-}
-
 impl Namespaced {
     /// What reading the first page of a Docker Hub namespace's listing
     /// through `http` finds that doctor's listing of the namespace does not
@@ -332,7 +324,10 @@ impl Namespaced {
                 )]
             }
             Ok(_) => Vec::new(),
-            Err(error) => vec![Probed::gap(self.lister.key(), said(failed(error)))],
+            Err(error) => vec![Probed::gap(
+                self.lister.key(),
+                Unpolled::unread(error).into_reason(),
+            )],
         }
     }
 }

@@ -139,6 +139,14 @@ fn a_signed_update_herald_cannot_prove_is_said_where_set_and_never_the_default()
     }
 }
 
+fn crontab_rounds() -> Rounds {
+    Rounds::Platform(herald_flows::Cadence {
+        by: "the crontab".into(),
+        poll: herald_flows::Period::As("*/5 * * * *".to_owned()),
+        housekeep: herald_flows::Period::Never,
+    })
+}
+
 #[test]
 fn each_layer_says_what_asks_for_its_merge_rounds_and_what_wakes_a_queue_it_serves() {
     let config = config(
@@ -198,6 +206,15 @@ write = { token = { secret = "HERALD_MERGE" } }
             "The merge queue rounded on the lambda layer: its steps are taken in each merge round, after each poll the schedule asks for, every 5m.",
             "The merge queue served on the lambda layer: its steps are taken in each merge round, after each poll the schedule asks for, every 5m, and as each webhook of its source wakes it, in the event invocation the function hands itself."
         ]
+    );
+    let crontab = Layer {
+        name: "cron",
+        rounds: crontab_rounds(),
+        ..lambda.clone()
+    };
+    assert_eq!(
+        said(&crontab).0[0],
+        "The merge queue rounded on the cron layer: its steps are taken in each merge round, after each poll the crontab asks for, which polls as \"*/5 * * * *\" says."
     );
     let worker = Layer {
         name: "worker",

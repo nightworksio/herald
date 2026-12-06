@@ -595,7 +595,7 @@ fn a_delivery_enters_and_leaves_the_queue_and_a_merge_group_moves_a_waiting_entr
 }
 
 #[test]
-fn a_delivery_moves_a_kept_branch_and_milestone_only_where_it_names_them() {
+fn a_delivery_moves_a_kept_branch_milestone_and_association_only_where_it_names_them() {
     let begun = KeptPull::fold(None, key(), &Folded::Pull(Box::new(described(2_500)))).unwrap();
     let unsaid = Described {
         base: None,
@@ -616,9 +616,18 @@ fn a_delivery_moves_a_kept_branch_and_milestone_only_where_it_names_them() {
         base: Some("release/2".to_owned()),
         head_branch: Some("fix".to_owned()),
         milestone: Milestoned::Said(None),
+        association: Some(Association::Member),
         ..described(2_700)
     };
     let moved = KeptPull::fold(Some(kept), key(), &Folded::Pull(Box::new(moved))).unwrap();
+    assert_eq!(moved.pull.association, Some(Association::Member));
+    let unnamed = KeptPull::fold(
+        Some(moved.clone()),
+        key(),
+        &Folded::Pull(Box::new(described(2_800))),
+    )
+    .unwrap();
+    assert_eq!(unnamed.pull.association, Some(Association::Member));
     assert_eq!(
         (
             moved.pull.base.as_deref(),

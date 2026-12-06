@@ -95,3 +95,6 @@ pub(crate) fn read(path: &str, text: &str) -> Result<Wrangler, String> {
             .and_then(|ai| text_of(ai, "binding")),
     })
 }
+
+#[cfg(test)]
+mod tests;

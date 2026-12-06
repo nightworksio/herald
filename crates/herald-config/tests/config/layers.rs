@@ -88,6 +88,15 @@ fn a_layer_names_a_host_herald_runs_on_and_its_store_alone() {
 }
 
 #[test]
+fn a_layer_is_a_table() {
+    let error = loaded(&format!("{HEAD}\n[layers]\nworker = \"d1\"\n")).unwrap_err();
+    assert!(
+        error.contains("layers.worker: layers.worker is a table; write [layers.worker]"),
+        "{error}"
+    );
+}
+
+#[test]
 fn a_layer_s_store_is_checked_at_its_own_key_and_against_every_route() {
     let error = loaded(&format!(
         "{HEAD}\n[layers.worker.store]\nkind = \"d1\"\nretention = 3\n"

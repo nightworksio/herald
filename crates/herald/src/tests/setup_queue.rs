@@ -101,7 +101,7 @@ const MERGER: &str = "[github_apps.merger]\nclient_id = \"Iv23liABCDEF\"\nprivat
 
 /// The table every default writes for `main` of cli/cli, where the forge
 /// has no queue on it.
-const DEFAULTS: &str = "[merge_queues.cli-main]
+pub(super) const DEFAULTS: &str = "[merge_queues.cli-main]
 source = \"cli\"
 branch = \"main\"
 runs = \"herald\"

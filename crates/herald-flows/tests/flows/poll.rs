@@ -5,8 +5,8 @@ use herald_core::{Cursor, Identity, Signal, SourceName};
 use herald_flows::{
     Fresh, Outcome, Ports, PrepareError, Remembered, Stop, Sweep, UnreadSecret, poll, prepare,
 };
-use herald_ports::Cursors;
 use herald_ports::SecretError;
+use herald_ports::{Announcements, Cursors};
 use herald_sources_feed::FeedOptions;
 use herald_sources_forge::{ForgeSource, SourceOptions};
 use herald_sources_registry::{Registry, RegistryOptions, RegistrySource};
@@ -248,6 +248,43 @@ fn faulty(fault: Fault) -> Failing {
 }
 
 #[test]
+fn a_poll_on_a_store_that_keeps_no_latest_announces_and_moves_its_cursor_keeping_no_latest() {
+    let store = faulty(Fault::KeepsNoLatest);
+    let known = Cursor {
+        seen: seen(&["v1"]),
+        ..Cursor::default()
+    };
+    pollster::block_on(
+        store
+            .inner
+            .put_cursor(&SourceName::new("gate"), &known, None),
+    )
+    .unwrap();
+    let body = releases(&["v2", "v1"]);
+    let mut answers = vec![(RELEASES, 200, body.as_str()), REPOSITORY];
+    answers.extend(announced());
+    let Sweep::Polled {
+        announced,
+        cursor: remembered,
+        ..
+    } = swept(&config(""), &store, &Script::answering(&answers))
+    else {
+        panic!("the source was not polled");
+    };
+    assert_eq!(remembered, Remembered::Advanced);
+    assert_eq!(
+        announced[0].announced[0].outcome,
+        Outcome::Sent { steps: all() }
+    );
+    assert_eq!(cursor(&store).unwrap().seen, seen(&["v2", "v1"]));
+    assert!(
+        pollster::block_on(store.inner.latest("php-mutation-gate"))
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
 fn a_cursor_that_cannot_be_written_or_moved_first_by_another_run_says_so() {
     let body = releases(&["v1"]);
     let answers = [(RELEASES, 200, body.as_str()), REPOSITORY];
@@ -350,6 +387,39 @@ fn a_source_waiting_for_its_repository_reads_it_not_found_as_nothing_yet() {
         Sweep::Stopped(Stop::Source(
             "GitHub's releases was answered with 500".to_owned()
         ))
+    );
+}
+
+#[test]
+fn doctor_online_notes_the_repository_a_waiting_source_finds_not_found() {
+    let mut config = config("");
+    forged(&mut config, |options| {
+        options.missing = Some(herald_core::Missing::Wait);
+    });
+    let script = Script::keyed(std::collections::BTreeMap::from([(
+        format!("https://api.github.com{}", REPOSITORY.0),
+        herald_ports::Response {
+            status: 404,
+            headers: Vec::new(),
+            body: b"{}".to_vec(),
+        },
+    )]));
+    let prepared =
+        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
+    let findings = pollster::block_on(herald_flows::online(
+        &connected,
+        (&FakeSigner, NOON),
+        &herald_ports::Unstreamed,
+        None,
+    ));
+    assert!(
+        findings.notes.contains(
+            &"The source gate: GitHub's repository was not found; each poll reads it again until it is found, as missing = \"wait\" says."
+                .to_owned()
+        ),
+        "{:?}",
+        findings.notes
     );
 }
 

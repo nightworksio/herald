@@ -191,25 +191,6 @@ pub fn catalog(limit: usize, body: &[u8]) -> Result<Vec<String>, SourceError> {
     }
 }
 
-/// Whether `link`, a `Link` header, names a next page.
-#[must_use]
-pub fn next(link: Option<&str>) -> bool {
-    link.is_some_and(|link| {
-        link.split(',').any(|value| {
-            value.split(';').skip(1).any(|param| {
-                param.trim().split_once('=').is_some_and(|(name, value)| {
-                    name.trim().eq_ignore_ascii_case("rel")
-                        && value
-                            .trim()
-                            .trim_matches('"')
-                            .split_ascii_whitespace()
-                            .any(|rel| rel.eq_ignore_ascii_case("next"))
-                })
-            })
-        })
-    })
-}
-
 /// Whether `tag` is written as a registry gives a tag.
 #[must_use]
 pub fn names_tag(tag: &str) -> bool {

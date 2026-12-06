@@ -1025,13 +1025,12 @@ milestone to mastodon, sample milestone (no-body):
 
 ```text
 deployment to mastodon, sample deployment (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
-    Added
+    Deployment finished successfully.
     
-    - a sample change
-    - commit sample commit
-    - by sample creator
+    - commit 0123456789abcdef0123456789abcdef01234567
+    - by sample-author
 ```
 
 ```text
@@ -1043,7 +1042,7 @@ deployment to mastodon, sample deployment (plain):
     Content-Type: application/json
     Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3
     
-    {"status":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n- commit sample commit\n- by sample creator\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: Deployment of v1.2.0 to production succeeded\n\nDeployment finished successfully.\n\n- commit 0123456789abcdef0123456789abcdef01234567\n- by sample-author\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### long
@@ -1052,7 +1051,7 @@ deployment to mastodon, sample deployment (plain):
 
 ```text
 deployment to mastodon, sample deployment (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
     - a sample change
     - a sample change
@@ -1103,7 +1102,7 @@ deployment to mastodon, sample deployment (long):
     Content-Type: application/json
     Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3
     
-    {"status":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"status":"sample-project: Deployment of v1.2.0 to production succeeded\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.…
   chunk 1:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -1144,10 +1143,10 @@ deployment to mastodon, sample deployment (long):
 
 ```text
 deployment to mastodon, sample deployment (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
-    - commit sample commit
-    - by sample creator
+    - commit 0123456789abcdef0123456789abcdef01234567
+    - by sample-author
 ```
 
 ```text
@@ -1159,7 +1158,7 @@ deployment to mastodon, sample deployment (no-body):
     Content-Type: application/json
     Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3
     
-    {"status":"sample-project: Sample project 1.2.0\n\n- commit sample commit\n- by sample creator\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: Deployment of v1.2.0 to production succeeded\n\n- commit 0123456789abcdef0123456789abcdef01234567\n- by sample-author\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ## report

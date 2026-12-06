@@ -165,7 +165,9 @@ impl Actions for Failing {
     }
 
     async fn rule_marks(&self, key: &ChatKey) -> Result<Option<Versioned<RuleMarks>>, StoreError> {
-        if matches!(self.fault, Fault::ReadsActions | Fault::ReadsRules) {
+        if matches!(self.fault, Fault::ReadsActions | Fault::ReadsRules)
+            || (self.fault == Fault::ReadsRulesOnce && !self.read_once())
+        {
             return Err(broken());
         }
         self.inner.rule_marks(key).await

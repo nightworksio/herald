@@ -521,6 +521,7 @@ mod tests {
                 ("count", AttributeType::Number),
                 ("site", AttributeType::Url),
                 ("region", AttributeType::Text),
+                (SIGNAL, AttributeType::Text),
             ]
             .into_iter()
             .map(|(name, ty)| {
@@ -546,5 +547,10 @@ mod tests {
             deploy.attribute("region"),
             Some(&Attribute::Text("sample region".to_owned()))
         );
+        assert_eq!(
+            deploy.attribute(SIGNAL),
+            Some(&Attribute::Text("sample signal".to_owned()))
+        );
+        assert_eq!(deploy.signal(), None);
     }
 }

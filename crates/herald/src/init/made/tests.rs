@@ -382,6 +382,7 @@ fn each_ref_a_step_names_the_action_at_is_read_once_in_order() {
         ("b.yml".to_owned(), Err("it could not be read".to_owned())),
         ("c.yml".to_owned(), Ok(second)),
         ("d.yml".to_owned(), Ok("jobs: [".to_owned())),
+        ("e.yml".to_owned(), Ok(String::new())),
     ];
     assert_eq!(
         pins(&files, "nightworksio/herald"),

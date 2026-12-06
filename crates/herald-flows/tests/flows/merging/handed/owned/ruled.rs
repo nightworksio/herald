@@ -8,7 +8,7 @@ use herald_flows::{Acted, Budget, Found, Next, RULES_RACED, Ruled};
 use herald_ports::Actions as _;
 use jiff::SignedDuration;
 
-use super::{GITHUB_API, OWN, applied, github};
+use super::{GITHUB_API, MERGE, OWN, answer, applied, github};
 use crate::harness::{Failing, Fault, NOON, healthy};
 
 /// The rule `deps` entering whatever holds `label`, forks too.
@@ -134,22 +134,45 @@ fn a_rule_entry_that_cannot_be_recorded_says_why_and_enters_nothing() {
         assert!(why.starts_with(said), "{why}");
         assert_eq!(refused.found, Found::Entries(Vec::new()));
     }
-    let unread = Failing {
-        fault: Fault::ReadsRules,
-        ..healthy()
-    };
-    let unreadable = read(
-        &ruled("herald:merge"),
-        (&unread, &github("h7", &[], 0)),
-        true,
+    for fault in [Fault::ReadsRules, Fault::ReadsRulesOnce] {
+        let unread = Failing { fault, ..healthy() };
+        let forge = github("h7", &[], 0);
+        let unreadable = read(&ruled("herald:merge"), (&unread, &forge), true);
+        let Found::Unread(Some(why)) = &unreadable.found else {
+            panic!("{fault:?}: {unreadable:?}");
+        };
+        assert!(
+            why.starts_with("herald's record of the rule entries could not be read: "),
+            "{fault:?}: {why}"
+        );
+        assert_eq!(marks(&unread), Vec::new(), "{fault:?}");
+        assert!(!forge.lines().contains(&MERGE.to_owned()), "{fault:?}");
+    }
+}
+
+#[test]
+fn a_queue_that_cannot_be_read_again_once_a_rule_entered_a_head_keeps_the_mark_and_steps_nothing() {
+    let store = healthy();
+    let forge = github("h7", &[], 0).answering(
+        "GET https://api.github.com/repos/o/r/branches/main",
+        &[
+            answer(
+                200,
+                &serde_json::json!({ "commit": { "sha": "b1" }, "protected": false }),
+            ),
+            answer(502, &serde_json::json!({})),
+        ],
     );
-    let Found::Unread(Some(why)) = &unreadable.found else {
-        panic!("{unreadable:?}");
-    };
+    let unread = read(&ruled("herald:merge"), (&store, &forge), true);
     assert!(
-        why.starts_with("herald's record of the rule entries could not be read: "),
-        "{why}"
+        matches!(&unread.found, Found::Unread(Some(why)) if !why.is_empty()),
+        "{unread:?}"
     );
+    assert_eq!(
+        marks(&store),
+        [(7, "deps".to_owned(), "h7".to_owned(), true)]
+    );
+    assert!(!forge.lines().contains(&MERGE.to_owned()));
 }
 
 #[test]

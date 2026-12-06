@@ -1039,13 +1039,12 @@ milestone to activitypub, sample milestone (no-body):
 
 ```text
 deployment to activitypub, sample deployment (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
-    Added
+    Deployment finished successfully.
     
-    - a sample change
-    - commit sample commit
-    - by sample creator
+    - commit 0123456789abcdef0123456789abcdef01234567
+    - by sample-author
 ```
 
 ```text
@@ -1056,7 +1055,7 @@ deployment to activitypub, sample deployment (plain):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<h2>Added</h2>\n<ul>\n<li>\n<p>a sample change</p>\n</li>\n<li>\n<p>commit sample commit</p>\n</li>\n<li>\n<p>by sample creator</p>\n</li>\n</ul>\n<p><a href=\"https://example.org/environment\">https://example.org/environment</a></p>",
+      "content": "<p><strong>sample-project: Deployment of v1.2.0 to production succeeded</strong></p>\n<p>Deployment finished successfully.</p>\n<ul>\n<li>commit 0123456789abcdef0123456789abcdef01234567</li>\n<li>by sample-author</li>\n</ul>\n<p><a href=\"https://example.org/environment\">https://example.org/environment</a></p>",
       "id": "https://herald.example/users/herald/notes/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1074,7 +1073,7 @@ deployment to activitypub, sample deployment (plain):
 
 ```text
 deployment to activitypub, sample deployment (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
     - a sample change
     - a sample change
@@ -1124,7 +1123,7 @@ deployment to activitypub, sample deployment (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change<…
+      "content": "<p><strong>sample-project: Deployment of v1.2.0 to production succeeded</strong></p>\n<ul>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</…
       "id": "https://herald.example/users/herald/notes/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1143,10 +1142,10 @@ deployment to activitypub, sample deployment (long):
 
 ```text
 deployment to activitypub, sample deployment (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
-    - commit sample commit
-    - by sample creator
+    - commit 0123456789abcdef0123456789abcdef01234567
+    - by sample-author
 ```
 
 ```text
@@ -1157,7 +1156,7 @@ deployment to activitypub, sample deployment (no-body):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>commit sample commit</li>\n<li>by sample creator</li>\n</ul>\n<p><a href=\"https://example.org/environment\">https://example.org/environment</a></p>",
+      "content": "<p><strong>sample-project: Deployment of v1.2.0 to production succeeded</strong></p>\n<ul>\n<li>commit 0123456789abcdef0123456789abcdef01234567</li>\n<li>by sample-author</li>\n</ul>\n<p><a href=\"https://example.org/environment\">https://example.org/environment</a></p>",
       "id": "https://herald.example/users/herald/notes/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,

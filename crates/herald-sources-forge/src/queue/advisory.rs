@@ -4,13 +4,14 @@
 
 use herald_core::{Advisories, Advisory, Unread, Visibility};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased, Http as _, Method, Request, Response, SecretText};
+use herald_ports::{DynHttp, Erased, Http as _, Method, Request, SecretText};
 use herald_wire::answered;
 
 use crate::alerts::{ForgeAlert, OPENED, Scanner, github_listed, opened, opened_listing};
 use crate::forge::{OWNER, authorized, whole};
 use crate::limited::limited;
 use crate::options::{AlertAction, Tool};
+use crate::paging::next_page;
 use crate::{Forge, Origin, Token};
 
 /// The most alerts one page of a listing asks for.
@@ -82,23 +83,6 @@ enum Cut {
 
 /// One listing's advisories, and where it stopped.
 type Paged = (Vec<Advisory>, Cut);
-
-/// The URL of the next page `answer` names, where it names one.
-fn next_page(answer: &Response) -> Option<String> {
-    let link = answer.header("link")?;
-    link.split(',').find_map(|part| {
-        let (url, params) = part.split_once(';')?;
-        params
-            .split(';')
-            .any(|param| param.trim() == "rel=\"next\"")
-            .then(|| {
-                url.trim()
-                    .trim_start_matches('<')
-                    .trim_end_matches('>')
-                    .to_owned()
-            })
-    })
-}
 
 /// Where a listing of `holder` that kept `kept` advisories, at most `left`
 /// wanted, stops before its end, after its page `page` of at most `pages`,

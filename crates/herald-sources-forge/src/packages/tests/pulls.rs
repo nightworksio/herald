@@ -133,6 +133,43 @@ fn an_image_the_registry_will_not_pull_anonymously_fails_the_poll_naming_the_api
     );
 }
 
+#[test]
+fn a_registry_failing_to_list_an_image_fails_the_poll_with_its_answer() {
+    let releases = releases(Forge::GitHub, pulled());
+    let http = ScriptedHttp::new(vec![
+        github_repository("Organization"),
+        challenged(),
+        anonymous(),
+        Response {
+            status: 500,
+            headers: Vec::new(),
+            body: Vec::new(),
+        },
+    ]);
+    assert!(matches!(
+        polled(&releases, &http, None),
+        Err(Unpolled::Answered { status: 500, reason })
+            if reason.starts_with("the registry's tags of a repository was answered with 500")
+    ));
+    assert_eq!(http.requests().len(), 4);
+}
+
+#[test]
+fn a_source_pulling_images_from_a_forge_with_no_registry_named_finds_none_and_asks_no_registry() {
+    let http = ScriptedHttp::new(vec![ok(&json!({
+        "id": 7,
+        "name": "r",
+        "html_url": "https://forge.example/O/r",
+        "owner": {"login": "O"}
+    }))]);
+    let found = polled(&releases(Forge::Forgejo, pulled()), &http, None)
+        .unwrap()
+        .unwrap();
+    assert_eq!(identities(&found), [] as [&str; 0]);
+    assert_eq!(found.unread, Vec::<Identity>::new());
+    assert_eq!(http.requests().len(), 1);
+}
+
 fn with_job_token(releases: Releases) -> Releases {
     Releases {
         token: Some(crate::Token::Run(herald_ports::Secret::new(

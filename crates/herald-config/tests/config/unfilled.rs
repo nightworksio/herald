@@ -243,8 +243,7 @@ fn a_run_reads_the_config_without_each_route_and_destination_holding_one() {
     assert_eq!(lines.len(), 5);
 }
 
-#[test]
-fn a_board_holding_one_is_out_of_a_run_with_its_report() {
+fn boarded(tables: &str) -> Config {
     let filled = HEAD
         .replace("\"<the herald App's client id>\"", "\"Iv23liHerald\"")
         .replace("\"<owner's Discord user id>\"", "\"423456789012345678\"")
@@ -255,7 +254,12 @@ fn a_board_holding_one_is_out_of_a_run_with_its_report() {
             &format!("\"{}\"", "a".repeat(64)),
         );
     let board = "\n[boards.queue]\nevery = \"1h\"\ndestination = \"agency\"\nchannel = \"<queue channel id>\"\n";
-    let config = loaded(&format!("{filled}{board}")).unwrap();
+    loaded(&format!("{filled}{tables}{board}")).unwrap()
+}
+
+#[test]
+fn a_board_holding_one_is_out_of_a_run_with_its_report() {
+    let config = boarded("");
     assert!(config.reports.contains_key("queue"));
     assert!(config.unfilled.contains(&unfilled(
         "boards.queue.channel",
@@ -269,4 +273,20 @@ fn a_board_holding_one_is_out_of_a_run_with_its_report() {
             .iter()
             .all(|route| route.route.id.as_str() != "queue")
     );
+}
+
+#[test]
+fn a_board_holding_one_leaves_its_report_in_a_run_a_route_still_in_it_takes() {
+    let (run, _) = boarded(
+        "\n[[routes]]\nid = \"watching\"\nsources = [\"queue\"]\ndestination = \"agency\"\nchannel = \"523456789012345678\"\ntemplate = \"herald:queue\"\n",
+    )
+    .filled()
+    .unwrap();
+    let ids: Vec<&str> = run
+        .routes
+        .iter()
+        .map(|route| route.route.id.as_str())
+        .collect();
+    assert_eq!(ids, ["watching"]);
+    assert!(run.reports.contains_key("queue"));
 }
