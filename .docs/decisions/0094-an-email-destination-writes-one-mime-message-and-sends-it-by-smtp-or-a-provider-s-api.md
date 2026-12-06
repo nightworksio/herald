@@ -1,6 +1,6 @@
 # ADR-0094: An email destination writes one MIME message and sends it by SMTP or a provider's API
 
-**Status:** Accepted
+**Status:** Accepted; how a part is cut to `max_bytes` extended by [ADR-0137](0137-a-part-fits-where-the-message-its-destination-writes-of-it-is-within-the-destination-s-bound.md)
 **Date:** 2026-11-27
 
 ## Context

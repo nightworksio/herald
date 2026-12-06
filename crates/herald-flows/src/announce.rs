@@ -439,7 +439,7 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
             subject,
             route,
             templates,
-            profile,
+            (profile, &|candidate| self.route.reached.fits(candidate)),
             herald_core::itself::VERSION,
             marks,
             self.kinds.links(event.kind()),

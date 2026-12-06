@@ -14,6 +14,8 @@ mod config;
 #[cfg(test)]
 mod copies;
 #[cfg(test)]
+mod fits;
+#[cfg(test)]
 mod gmail;
 #[cfg(test)]
 mod graph;
