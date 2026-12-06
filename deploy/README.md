@@ -15,8 +15,6 @@ minutes on Lambda), and where the config's `[schedule]` disagrees with it.
 | Cloudflare Workers | `worker/` | `d1`, `durable-object`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | cron triggers |
 | Deno and Deno Deploy | `deno/` | `deno-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `Deno.cron` |
 | Node and Bun | `node/` | `sqlite`, `postgres`, `deno-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | the config's `[schedule]` |
-| Vercel | `vercel/` | `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | Vercel cron |
-| Netlify | `netlify/` | `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | scheduled functions |
 | AWS Lambda | `lambda/` | `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | an EventBridge schedule |
 | Azure Functions | `azure/` | `sqlite`, `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | timer triggers |
 | `wasmtime serve`, wasmCloud and other `wasi:http` hosts | `component/` | `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
@@ -102,20 +100,23 @@ helm install herald oci://ghcr.io/nightworksio/charts/herald --version 0.1.0 \
 `deploy/build.sh` builds `herald-wasm` for `wasm32-unknown-unknown` and
 writes its bindings to `deploy/pkg`, which every JavaScript shim imports. It
 needs `wasm-bindgen` at the version `Cargo.lock` pins.
+`deploy/build.sh <directory> models` writes a build with the `models` feature
+to `<directory>` instead.
 
-Each release attaches the module built, one archive per platform:
-`herald-wasm-deno.tar.gz`, `herald-wasm-vercel.tar.gz` and
-`herald-wasm-netlify.tar.gz`. Each holds `pkg/`, the platform's directory and
-every module they import, laid out as `deploy/` is, and carries its
-provenance attestation and SBOMs as every release file does
+Each release attaches the module built, one archive per platform,
+`herald-wasm-deno.tar.gz` and `herald-wasm-worker.tar.gz`, and
+`herald-wasm-worker-models.tar.gz`, the Worker with a build that has the
+`models` feature (ADR-0131). Each holds `pkg/`, the platform's directory and
+every module they import but your `herald.toml`, laid out as `deploy/` is,
+and carries its provenance attestation and SBOMs as every release file does
 ([SECURITY.md](../SECURITY.md#verifying-a-release)).
 
 ## Secrets
 
 Every shim reads the secrets `herald.toml` names from the host's own
 environment or secret store: `wrangler secret put` on a Worker, the
-project's environment variables on Deno Deploy, Vercel and Netlify, and the
-process environment on Node and Bun.
+project's environment variables on Deno Deploy, and the process environment
+on Node and Bun.
 
 A process reads a secret from its environment, from the file its
 `<NAME>_FILE` variable names, or from the file named as it is in the directory
@@ -126,11 +127,11 @@ clash.
 ## Requests herald makes on others' behalf
 
 herald fetches ActivityPub actors' keys and delivers to their inboxes only on
-public HTTPS origins. The Node, Bun, Deno, Vercel and Netlify shims resolve
-each such host themselves, and connect only where every address it resolves
-to is public. A Worker's `fetch` reaches no private network. The component and
-the Fastly service resolve nothing themselves, so they fetch nothing of this
-until told their host's egress is guarded, as
+public HTTPS origins. The Node, Bun and Deno shims resolve each such host
+themselves, and connect only where every address it resolves to is public. A
+Worker's `fetch` reaches no private network. The component and the Fastly
+service resolve nothing themselves, so they fetch nothing of this until told
+their host's egress is guarded, as
 [below](#fetching-on-others-behalf-where-herald-cannot-resolve-names) says.
 
 ## Cloudflare Workers
@@ -151,7 +152,8 @@ names in `worker/files.mjs`, and run `wrangler deploy` from `worker/`.
   Without the binding, no session is held.
 - A model with `kind = "workers-ai"` and `binding = "AI"` is asked through
   the Workers AI binding `wrangler.toml` names as `[ai] binding = "AI"`, in a
-  build with the `models` feature
+  build with the `models` feature: `herald-wasm-worker-models.tar.gz`, or
+  `deploy/build.sh deploy/pkg models`
   ([`.docs/deciders.md`](../.docs/deciders.md)).
 
 ## Deno
@@ -181,27 +183,11 @@ directory its `[files] allowed` names inside one `HERALD_FILES_ALLOWED` lists
 - `HERALD_TIMEOUT_MS` bounds each request herald sends in place of the
   config's `[http] total`.
 
-## Vercel
-
-Deploy `vercel/` with `herald.toml` and `pkg/` included; add any template
-file the config names to `includeFiles` in `vercel.json`, which herald reads
-beside the config. `vercel.json` sends every path to the function and
-schedules both rounds at `/herald/round/*`.
-Vercel calls them with the project's `CRON_SECRET`, which herald takes as
-`HERALD_ROUND_SECRET` where that is unset; a round asked for without it is
-refused.
-
-## Netlify
-
-Deploy `netlify/` with `herald.toml` and `pkg/` included; add any template
-file the config names to `included_files` in `netlify.toml`, which herald
-reads beside the config. The `poll` and `housekeep` scheduled functions run
-the rounds.
-
 ## AWS Lambda
 
-Put the `herald` binary for `aarch64-unknown-linux-gnu` and `herald.toml`
-beside `lambda/bootstrap`, and deploy `lambda/template.yaml` with SAM.
+Put the `herald` binary from the release's
+`herald-aarch64-unknown-linux-musl.tar.gz` and `herald.toml` beside
+`lambda/bootstrap`, and deploy `lambda/template.yaml` with SAM.
 
 - The function answers its URL at once and hands the work a request leaves
   to itself as an event invocation.
@@ -345,12 +331,6 @@ limits, from its documentation:
   minutes
   ([limits](https://developers.cloudflare.com/workers/platform/limits/)).
   `[server.work] after` is 30 seconds there where absent.
-- **Vercel** takes a request body of up to 4.5 MB, and a function runs 300
-  seconds by default, up to 800 on Pro and Enterprise
-  ([limits](https://vercel.com/docs/functions/limitations)).
-- **Netlify** runs a synchronous function for 60 seconds and a scheduled one
-  for 30, and buffers at most 6 MB of a request or a response
-  ([configuration](https://docs.netlify.com/build/functions/configuration/)).
 - **AWS Lambda** runs a function for at most 900 seconds, takes 6 MB of a
   synchronous invocation's payload, and 1 MB of an event invocation's
   ([quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)).
@@ -387,8 +367,9 @@ limits, from its documentation:
 
 ## Azure Functions
 
-Put the `herald` binary for `x86_64-unknown-linux-gnu` and `herald.toml`
-beside `azure/host.json`, and publish `azure/` as a custom-handler function
+Put the `herald` binary from the release's
+`herald-x86_64-unknown-linux-musl.tar.gz` and `herald.toml` beside
+`azure/host.json`, and publish `azure/` as a custom-handler function
 app. `herald server` listens on Azure's port and answers every path through
 the `herald` function.
 

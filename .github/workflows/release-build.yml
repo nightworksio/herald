@@ -3,7 +3,8 @@ name: release-build
 # Every release file, built from the run's commit with cargo auditable, with
 # its SPDX and CycloneDX SBOMs (ADR-0101, ADR-0009): the six targets' archives,
 # the wasi:http component and its Spin build, the wasm module's archive per
-# platform, and SHA256SUMS over them all. With `publish`, each file is
+# platform, the Worker's also with the `models` feature (ADR-0131), and
+# SHA256SUMS over them all. With `publish`, each file is
 # attested here, the bundles are laid beside the files, and the image, the
 # components and the chart are pushed to GHCR, signed and attested, once
 # each binary a runner runs and each file's SBOM name the tag's version. The
@@ -156,6 +157,7 @@ jobs:
         run: |
           set -euo pipefail
           deploy/build.sh
+          deploy/build.sh deploy/pkg-models models
           python3 .github/scripts/release.py wasm-archives
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -219,15 +221,15 @@ jobs:
             artifact: herald-wasm
             member: herald-wasm-deno/pkg/herald_wasm_bg.wasm
             crate: herald-wasm
-          - file: herald-wasm-vercel.tar.gz
-            stem: herald-wasm-vercel
+          - file: herald-wasm-worker.tar.gz
+            stem: herald-wasm-worker
             artifact: herald-wasm
-            member: herald-wasm-vercel/pkg/herald_wasm_bg.wasm
+            member: herald-wasm-worker/pkg/herald_wasm_bg.wasm
             crate: herald-wasm
-          - file: herald-wasm-netlify.tar.gz
-            stem: herald-wasm-netlify
+          - file: herald-wasm-worker-models.tar.gz
+            stem: herald-wasm-worker-models
             artifact: herald-wasm
-            member: herald-wasm-netlify/pkg/herald_wasm_bg.wasm
+            member: herald-wasm-worker-models/pkg/herald_wasm_bg.wasm
             crate: herald-wasm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

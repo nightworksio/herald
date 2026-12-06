@@ -530,8 +530,8 @@ and its service principal the mailbox,
 or with `oauth = "google"` with a refresh token or a Workspace service
 account, as Gmail's way in takes them. The host herald runs on opens the
 connection: `herald doctor --layer` names those that open none and the
-ports their providers block, port 25 among them on Workers, Lambda, Azure
-and Vercel. `herald doctor --online` connects, signs in and quits before
+ports their providers block, port 25 among them on Workers, Lambda and
+Azure. `herald doctor --online` connects, signs in and quits before
 `MAIL FROM`, which sends nothing.
 
 On every transport, a step sending several messages, as `separately` and
