@@ -4,8 +4,7 @@ use std::collections::BTreeSet;
 
 use herald_core::{
     Address, Cursor, Draft, Event, Kind, Origin, Polled, RELEASE_LINK, Signal, Visibility,
-    path_of_names,
-    pep440_prerelease, prerelease_version, versioned,
+    path_of_names, pep440_prerelease, prerelease_version, versioned,
 };
 use herald_core::{media, status};
 use herald_ports::{Method, Request, Response, Secret, SecretText};

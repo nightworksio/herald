@@ -1,8 +1,10 @@
+use std::collections::BTreeSet;
+
 use herald_compose::{Told, told};
 use herald_core::Identity;
-use herald_flows::{Stop, Sweep};
+use herald_flows::{Remembered, Stop, Sweep};
 
-use super::swept;
+use super::{refused, swept};
 
 #[test]
 fn a_failed_sweep_that_says_nothing_alone_still_says_how_many_polls_failed() {
@@ -42,5 +44,55 @@ fn a_poll_its_forge_refused_for_good_fails_the_run_at_once_however_few_failed() 
     assert_eq!(
         told::why(&Stop::Denied(401, "refused".to_owned())),
         "refused"
+    );
+}
+
+#[test]
+fn a_failed_poll_says_how_many_in_a_row_failed_and_whether_the_run_fails() {
+    let failed = |polls| Sweep::Failed {
+        sweep: Box::new(Sweep::Stopped(refused())),
+        polls,
+        most: 3,
+    };
+    let warned = swept(failed(Ok(1)));
+    assert_eq!(
+        warned,
+        [Told::warn(
+            "gate: stopped: no. The next poll asks again. 1 of its polls in a row failed; the run fails once 3 do."
+        )]
+    );
+    assert_eq!(
+        swept(failed(Ok(3))),
+        [Told::error(
+            "gate: stopped: no. The next poll asks again. 3 of its polls in a row failed, as many as [run] failing_polls lets, so the run fails."
+        )]
+    );
+    assert_eq!(
+        swept(failed(Err("the store could not be reached".to_owned()))),
+        [Told::error(
+            "gate: stopped: no. The next poll asks again. How many of its polls in a row failed is not known, as the store could not be reached, so the run fails."
+        )]
+    );
+    let polled = Sweep::Failed {
+        sweep: Box::new(Sweep::Polled {
+            first: false,
+            begun: BTreeSet::new(),
+            cut: false,
+            found: 2,
+            announced: Vec::new(),
+            cursor: Remembered::Failed(refused()),
+            remembers: 5,
+        }),
+        polls: Ok(2),
+        most: 3,
+    };
+    assert_eq!(
+        swept(polled),
+        [
+            Told::warn(
+                "gate: 2 found, 0 new; the cursor stays where it was: no. The next poll offers them again. 2 of its polls in a row failed; the run fails once 3 do."
+            ),
+            Told::debug("gate: seen and remembered: 5"),
+        ]
     );
 }

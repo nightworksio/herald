@@ -15,6 +15,7 @@ use herald_flows::{
 
 mod cut;
 mod failed;
+mod pressed;
 
 fn did(did: Did) -> Worked {
     Worked {
@@ -844,56 +845,6 @@ fn a_poll_s_line_has_the_level_of_what_it_found() {
 }
 
 #[test]
-fn a_failed_poll_says_how_many_in_a_row_failed_and_whether_the_run_fails() {
-    let failed = |polls| Sweep::Failed {
-        sweep: Box::new(Sweep::Stopped(refused())),
-        polls,
-        most: 3,
-    };
-    let warned = swept(failed(Ok(1)));
-    assert_eq!(
-        warned,
-        [Told::warn(
-            "gate: stopped: no. The next poll asks again. 1 of its polls in a row failed; the run fails once 3 do."
-        )]
-    );
-    assert_eq!(
-        swept(failed(Ok(3))),
-        [Told::error(
-            "gate: stopped: no. The next poll asks again. 3 of its polls in a row failed, as many as [run] failing_polls lets, so the run fails."
-        )]
-    );
-    assert_eq!(
-        swept(failed(Err("the store could not be reached".to_owned()))),
-        [Told::error(
-            "gate: stopped: no. The next poll asks again. How many of its polls in a row failed is not known, as the store could not be reached, so the run fails."
-        )]
-    );
-    let polled = Sweep::Failed {
-        sweep: Box::new(Sweep::Polled {
-            first: false,
-            begun: BTreeSet::new(),
-            cut: false,
-            found: 2,
-            announced: Vec::new(),
-            cursor: Remembered::Failed(refused()),
-            remembers: 5,
-        }),
-        polls: Ok(2),
-        most: 3,
-    };
-    assert_eq!(
-        swept(polled),
-        [
-            Told::warn(
-                "gate: 2 found, 0 new; the cursor stays where it was: no. The next poll offers them again. 2 of its polls in a row failed; the run fails once 3 do."
-            ),
-            Told::debug("gate: seen and remembered: 5"),
-        ]
-    );
-}
-
-#[test]
 fn an_announcement_and_a_chore_have_the_level_of_what_became_of_them() {
     for (outcome, level) in [
         (
@@ -1005,58 +956,5 @@ fn a_job_s_lines_have_the_level_of_what_it_did() {
     assert_eq!(
         levels(&told::worked(&did(Did::Interacted(interacted.to_vec())))),
         [Level::Error, Level::Error, Level::Info]
-    );
-}
-
-#[test]
-fn a_press_says_where_it_was_answered_or_why_it_was_not() {
-    let pressed = herald_core::Pressed {
-        destination: DestinationName::new("chat"),
-        workspace: Some("T1".to_owned()),
-        place: Place::new("100"),
-        message: "1.2".to_owned(),
-        user: "ana".to_owned(),
-        button: herald_core::OfferButton {
-            verb: herald_core::Verb::Review,
-            id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),
-            stage: herald_core::Stage::Pressed,
-        },
-    };
-    let pressing = |trouble: Option<&str>, sent: Result<(), String>| {
-        told::worked(&did(Did::Pressed(Box::new(herald_flows::Pressing {
-            pressed: pressed.clone(),
-            answer: Answer {
-                said: "Review it.".to_owned(),
-                public: false,
-                trouble: trouble.map(str::to_owned),
-                button: None,
-            },
-            sent,
-        }))))
-    };
-    let answered = pressing(None, Ok(()));
-    assert_eq!(answered, ["chat: a press of review was answered in 100"]);
-    assert_eq!(levels(&answered), [Level::Info]);
-    let troubled = pressing(Some("down"), Ok(()));
-    assert_eq!(
-        troubled,
-        ["chat: a press of review could not be answered: down"]
-    );
-    assert_eq!(levels(&troubled), [Level::Error]);
-    let unsent = pressing(None, Err("refused".to_owned()));
-    assert_eq!(
-        unsent,
-        ["chat: the answer to a press of review could not be sent: refused"]
-    );
-    assert_eq!(levels(&unsent), [Level::Error]);
-    assert_eq!(
-        told::unworked(
-            &Job::Press {
-                pressed: Box::new(pressed),
-                replying: herald_kinds::Replying::new(()),
-            },
-            &Ok(())
-        ),
-        "herald stopped before it worked a press on chat"
     );
 }
