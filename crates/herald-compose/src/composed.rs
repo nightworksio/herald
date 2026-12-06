@@ -28,6 +28,7 @@ use crate::hosting::Hosting;
 use crate::log::Log;
 use crate::records::{OpenedRecords, Opener, Served, reached};
 
+mod endpoint;
 mod merging;
 mod rerunning;
 mod stepping;
@@ -200,19 +201,8 @@ where
                 .hearing(traced.clone())
                 .bounded(deadlines.clone())
                 .minting(config.github_apps.clone());
-                let opener = match config.store.fronted() {
-                    Some(fronted) if hosting.fronted() => opener.fronted(
-                        config
-                            .server
-                            .url
-                            .as_deref()
-                            .ok_or_else(|| unaddressed(config.store.kind()))?,
-                        fronted.token,
-                    ),
-                    _ => opener,
-                };
                 reached(
-                    Arc::new(opener),
+                    Arc::new(endpoint::fronting(opener, &config, hosting)?),
                     (&config.store, &config.store_key()),
                     (config.attempts, log.heard()),
                     &hosting.stores(),
@@ -223,7 +213,7 @@ where
                 OpenedRecords::new(Opened::Kept(Box::new(RecordStore::new(Memory::default()))))
             }
         };
-        let served = served_store(&*host, &config, keeping, uses).await?;
+        let served = endpoint::served_store(&*host, &config, keeping, uses).await?;
         let counted = |http, within: &Outbound| {
             Counted::scrubbed(http, Arc::clone(&made), scrubber.clone())
                 .hearing(traced.clone())
@@ -303,34 +293,6 @@ fn spared(
         ));
     }
     Ok(())
-}
-
-/// Why a run on a layer reaching a store a Worker keeps through its store
-/// endpoint cannot open the `kind` store (ADR-0119).
-fn unaddressed(kind: &str) -> String {
-    format!(
-        "the {kind} store a Worker keeps is reached at the Worker's store endpoint under [server] url, which is not set; set it to the Worker's address"
-    )
-}
-
-/// The database a Worker run that `uses` the config serves at its store
-/// endpoint, a D1 database or a Durable Object's storage, both speaking
-/// SQLite: the one `config`'s `[store]` names, where the Worker keeps it
-/// itself, as `keeping` says, and `[store] tokens` holds a token
-/// (ADR-0119).
-async fn served_store<H: Host>(
-    host: &H,
-    config: &Config,
-    keeping: Keeping,
-    uses: Uses,
-) -> Result<Option<(H::Sql, Dialect)>, String> {
-    let (Keeping::Stored(hosting), Some(fronted)) = (keeping, config.store.fronted()) else {
-        return Ok(None);
-    };
-    if uses != Uses::Serves || hosting.fronted() || fronted.tokens.is_empty() {
-        return Ok(None);
-    }
-    Ok(Some((host.sql(fronted.at).await?, Dialect::Sqlite)))
 }
 
 /// The log `config` sets on `host`, each line scrubbed by `scrubber`, and
