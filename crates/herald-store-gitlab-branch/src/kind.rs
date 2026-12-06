@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{Local, Opened, Opening, StoreConfig, StoreKind};
-use herald_ports::RecordOptions;
+use herald_kinds::{Host, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call};
+use herald_ports::{Method, RecordOptions};
 use herald_wire::gitlab::{self, CI_API_V4_URL, CI_PROJECT_PATH};
 
 use crate::{GitLabBranch, StoreOptions};
@@ -23,6 +23,33 @@ impl StoreKind for GitLabBranchKind {
     const NAME: &str = "gitlab-branch";
     const DESCRIPTION: &str =
         "Numbered versions of each record on a `herald-state` branch of a GitLab project.";
+    const PERMITS: &[Permit] = &[Permit {
+        feature: "keep each record as numbered versions on the branch, each written by one commit",
+        platform_permission: &["`api`, with the Developer role or above"],
+        why: "GitLab's scope page gives `write_repository` Git-over-HTTP and the repository files API alone, and `api` the commits API; its permissions page lets the Developer role push to a branch that is not protected",
+        documented: &[
+            "https://docs.gitlab.com/security/tokens/access_token_scopes/",
+            "https://docs.gitlab.com/api/commits/",
+            "https://docs.gitlab.com/user/permissions/",
+        ],
+        when: When::Always,
+        calls: &[
+            call(Method::Get, "/projects/{}/repository/branches/{}"),
+            call(Method::Get, "/projects/{}/repository/tree"),
+            call(Method::Get, "/projects/{}/repository/blobs/{}/raw"),
+            call(Method::Post, "/projects/{}/repository/commits"),
+        ],
+    }];
+    const HOSTS: &[Host] = &[Host {
+        origin: "{api=GitLab.com's `https://gitlab.com/api/v4` where `repository` is given, else the run's own `CI_API_V4_URL`}",
+        when: When::Always,
+    }];
+    const CARRIES: &[&str] = &[
+        "the token as `Authorization: Bearer`, and herald's `User-Agent`",
+        "the project's path and the branch's name in the path",
+        "each record, sealed with the store's key, and its path",
+        "a commit message naming the record's path",
+    ];
 
     type Options = StoreOptions;
 }

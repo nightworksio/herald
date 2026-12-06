@@ -1,6 +1,6 @@
 # ADR-0100: A generated page names every permission, host and record herald uses, and doctor names this config's
 
-**Status:** Accepted
+**Status:** Accepted; decisions 1 to 4 extended in place to the store's kinds on 2026-12-06
 **Date:** 2026-11-27
 
 ## Context
@@ -16,18 +16,26 @@ permission.
 
 ## Decision
 
-1. **One declared table per kind.** `DestinationKind::PERMITS` and
-   `SourceKind::PERMITS` are const tables of `Permit { feature,
-   platform_permission, why, when }`; Slack's is built from its Web API
+1. **One declared table per kind.** `DestinationKind::PERMITS`,
+   `SourceKind::PERMITS` and `StoreKind::PERMITS` are const tables of
+   `Permit { feature, platform_permission, why, when }`, each beside the
+   kind's `HOSTS` and `CARRIES`; a store's names what keeping its records
+   needs, such as repo-variables' Variables: write, git-branch's
+   Contents: write, forgejo-branch's `write:repository`, gitlab-branch's
+   `api` with the Developer role, DynamoDB's item actions and Postgres's
+   table privileges, and a store kept through a host's binding or a file
+   names none; Slack's is built from its Web API
    table so the two cannot drift; the forges' write permissions are the
    consts the code mints narrowed tokens with and checks GitHub's answer
    against.
 2. **A test per kind** fails where a request in that kind's recorded
-   fixtures uses a method or permission its table does not name.
+   fixtures uses a method or permission its table does not name; for a
+   store, where a request its conformance run makes is not one its table
+   names.
 3. **`.docs/security.md` is generated** by
    `cargo run -p herald-compose --example security` and a test fails where
    the committed page differs, as for the settings reference. It holds,
-   per kind: each permission and why; the hosts it calls, as patterns from
+   per kind of destination, source and store: each permission and why; the hosts it calls, as patterns from
    `Reach::base` and each source's origin; what each request carries; per
    record kind, its fields, the stores that keep it, its retention key and
    default, and whether it is sealed; and a closed list of what herald
@@ -38,7 +46,8 @@ permission.
    README's "Security" and SECURITY.md link it.
 4. **`herald doctor --permissions`** prints the same for this config
    alone: each credential, the least permission each route and feature
-   needs, and each host it reaches.
+   needs, and each host it reaches, for each destination, each source and
+   the `[store]`.
 
 ## Alternatives
 

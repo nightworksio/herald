@@ -1,8 +1,11 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{GITHUB_TOKEN, Local, Opened, Opening, StoreApp, StoreConfig, StoreKind};
-use herald_ports::{Boxed, RecordOptions, Secret};
+use herald_kinds::{
+    GITHUB_TOKEN, Host, Local, Opened, Opening, Permit, StoreApp, StoreConfig, StoreKind, When,
+    call,
+};
+use herald_ports::{Boxed, Method, RecordOptions, Secret};
 use herald_wire::github;
 
 use crate::{LockLease, RepoVariables, StoreOptions, Writer};
@@ -25,6 +28,50 @@ pub enum RepoVariablesKind {}
 impl StoreKind for RepoVariablesKind {
     const NAME: &str = "repo-variables";
     const DESCRIPTION: &str = "The repository's variables.";
+    const PERMITS: &[Permit] = &[
+        Permit {
+            feature: "keep each record as a repository variable: list, read, create, update and delete them",
+            platform_permission: &["Variables: write", "a classic token's `repo`"],
+            why: "GitHub's repository variable boxes name Variables: write for each write, and a classic token's `repo` scope; no workflow's GITHUB_TOKEN can be given it",
+            documented: &[
+                "https://docs.github.com/en/rest/actions/variables#create-a-repository-variable--fine-grained-access-tokens",
+                "https://docs.github.com/en/rest/actions/variables#update-a-repository-variable--fine-grained-access-tokens",
+            ],
+            when: When::Always,
+            calls: &[
+                call(Method::Get, "/repos/{}/{}/actions/variables"),
+                call(Method::Post, "/repos/{}/{}/actions/variables"),
+                call(Method::Get, "/repos/{}/{}/actions/variables/{}"),
+                call(Method::Patch, "/repos/{}/{}/actions/variables/{}"),
+                call(Method::Delete, "/repos/{}/{}/actions/variables/{}"),
+            ],
+        },
+        Permit {
+            feature: "write as the GitHub App `app` names, with an installation token herald mints for the one repository and Variables: write alone, revoking one GitHub answers wider",
+            platform_permission: &["the App's Variables: write"],
+            why: "GitHub mints an installation token holding the repositories and permissions it is asked for, within the App's own (ADR-0118)",
+            documented: &[
+                "https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app",
+            ],
+            when: When::Set("app"),
+            calls: &[
+                call(Method::Get, "/repos/{}/{}/installation"),
+                call(Method::Post, "/app/installations/{}/access_tokens"),
+                call(Method::Delete, "/installation/token"),
+            ],
+        },
+    ];
+    const HOSTS: &[Host] = &[Host {
+        origin: "{api=https://api.github.com}",
+        when: When::Always,
+    }];
+    const CARRIES: &[&str] = &[
+        "the token, or the installation token minted as `app`, as `Authorization: Bearer`, GitHub's `Accept` and API version headers, and herald's `User-Agent`",
+        "where `app` is set, a JSON Web Token signed with the App's private key, to mint the installation token",
+        "the repository's name in the path",
+        "each record, sealed with the store's key, and its path",
+        "the store's lock, a variable of its own holding a value no other run takes it as",
+    ];
 
     type Options = StoreOptions;
 }

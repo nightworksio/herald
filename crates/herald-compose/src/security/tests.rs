@@ -60,6 +60,22 @@ fn each_claim_is_held_by_the_test_it_names() {
 }
 
 #[test]
+fn each_kind_of_store_says_what_it_may_do_at_its_platform() {
+    let page = security();
+    let (_, stores) = page.split_once("\n## Stores\n").unwrap();
+    let (stores, _) = stores.split_once("\n## Records\n").unwrap();
+    for kind in crate::kinds().store_kinds() {
+        assert!(stores.contains(&format!("\n### `{kind}`\n")), "{kind}");
+    }
+    for permission in ["Variables: write", "Contents: write", "`write:repository`"] {
+        assert!(
+            stores.contains(&format!("| {permission}")),
+            "{permission}\n{stores}"
+        );
+    }
+}
+
+#[test]
 fn a_permit_the_platform_documents_none_for_is_said_so_and_a_pipe_is_escaped() {
     let permit = Permit {
         feature: "enqueue | jump",

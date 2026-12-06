@@ -1,6 +1,6 @@
-//! What a config needs at each platform: each permission its destinations
-//! and sources use, the routes, views, rules and merge queues that need
-//! it, and each host they call (ADR-0100).
+//! What a config needs at each platform: each permission its destinations,
+//! sources and store use, the routes, views, rules and merge queues that
+//! need it, and each host they call (ADR-0100).
 
 use std::fmt;
 
@@ -11,14 +11,19 @@ use crate::kinds::Kinds;
 use crate::load::Tables;
 use crate::views::BUILT_IN_VIEW;
 
-/// Whether a table is a destination's or a source's.
+/// Whether a table is a destination's, a source's or the store's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     /// A destination.
     Destination,
     /// A source.
     Source,
+    /// The store.
+    Store,
 }
+
+/// The name the store's needs go by, as its table is named.
+const STORE: &str = "store";
 
 /// A table of the config that has a destination or source need a
 /// permission beyond its own table.
@@ -47,10 +52,11 @@ pub struct Need {
     pub depends: Vec<&'static str>,
 }
 
-/// What one destination or source of a config needs at its platform.
+/// What one destination, source or the store of a config needs at its
+/// platform.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Needs {
-    /// Whether it is a destination or a source.
+    /// Whether it is a destination, a source or the store.
     pub role: Role,
     /// Its name, as its table is named.
     pub name: String,
@@ -77,9 +83,9 @@ struct Reach<'a> {
 /// How a condition reads a dotted key's setting.
 type Reader<'a> = Box<dyn Fn(&str) -> Option<Setting> + 'a>;
 
-/// What each destination and then each source of the config `tables`
-/// needs at its platform, read through the kinds `kinds` declares; a table
-/// of a kind none declares names nothing.
+/// What each destination, then each source and then the store of the
+/// config `tables` needs at its platform, read through the kinds `kinds`
+/// declares; a table of a kind none declares names nothing.
 #[must_use]
 pub fn needs(tables: &Tables, kinds: &Kinds) -> Vec<Needs> {
     let destinations = kinds.destinations_declared();
@@ -109,6 +115,13 @@ pub fn needs(tables: &Tables, kinds: &Kinds) -> Vec<Needs> {
         reaches.extend(merged(tables, name, table));
         all.extend(needed(Role::Source, name, table, &reaches, &sources));
     }
+    all.extend(needed(
+        Role::Store,
+        STORE,
+        &tables.store,
+        &[],
+        &kinds.stores_declared(),
+    ));
     all
 }
 
