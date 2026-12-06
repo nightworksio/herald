@@ -12,6 +12,7 @@ mod herald;
 mod hosts;
 mod http;
 mod mail;
+mod records;
 mod services;
 mod wait;
 

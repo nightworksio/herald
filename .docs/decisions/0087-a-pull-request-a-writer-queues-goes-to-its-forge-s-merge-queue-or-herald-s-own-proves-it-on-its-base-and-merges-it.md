@@ -1,6 +1,6 @@
 # ADR-0087: a pull request a writer queues goes to its forge's merge queue, or herald's own proves it on its base and merges it
 
-**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02; decision 7's other writers doctor names amended in place on 2026-12-05; decision 12's Action amended in place on 2026-12-05; decision 1's queue kept off amended in place on 2026-12-05; decisions 3, 5, 6, 11 and 14 extended with the rule gesture by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md)
+**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02; decision 7's other writers doctor names amended in place on 2026-12-05; decision 12's Action amended in place on 2026-12-05; decision 1's queue kept off amended in place on 2026-12-05; decisions 3, 5, 6, 11 and 14 extended with the rule gesture by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md); decision 12's Vercel and Netlify dropped by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md)
 **Date:** 2026-11-24
 
 ## Context
@@ -316,15 +316,20 @@ once.
     wakes it, through the host's own deferral: the work a server or
     Azure Functions custom handler leaves after its answer, the event
     invocation a Lambda function hands itself, a Cloudflare Durable
-    Object's alarm, which runs one at a time; Deno Deploy, Vercel and
-    Netlify step it in their rounds alone. The run that takes the steps
+    Object's alarm, which runs one at a time; Deno Deploy steps it in its
+    rounds alone. The run that takes the steps
     then reads that queue's write credential, and doctor says so, names
     on each layer what asks for its rounds and what wakes it, and says
     on every layer where no run takes them that no step of that queue is
     taken there. The config does not load where `update_wait` with the
     host's spare time leaves no room in one invocation's bound, or where
     rounds alone step a queue and its `wait` is no longer than their
-    period (ADR-0028). `"command"` is the default.
+    period (ADR-0028). `"command"` is the default. `herald
+    merge-queue` reads, beside its store's secrets, only the token of each
+    source a queue merges in, or the private key of the GitHub App it
+    reads as: no destination's credential, no marker key, no model's key
+    and no federation key, since it posts nothing; `--apply` reads a
+    queue's write credential as it takes a step.
 13. **The write credential.** `[merge_queues.<name>] write` is a token
     (`{ token = { secret } }`) or a GitHub App (`{ app }`), held apart
     from every credential herald reads with by ADR-0068's rules, and sent

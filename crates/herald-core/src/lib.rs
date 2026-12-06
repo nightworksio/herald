@@ -90,8 +90,8 @@ pub use activity_record::{
 };
 pub use address::{Address, domain, path_of_names, socket_under, under_domain, web_url};
 pub use announce::{
-    Announcement, Button, Title, announce, body_template, group_template, shortened,
-    thread_template, title_template,
+    Announcement, Button, Candidate, Fits, Title, announce, body_template, group_template,
+    shortened, thread_template, title_template,
 };
 pub use approve_token::{
     ApproveToken, ApproveTokenKey, form_field, hand_over_capability, handed_token,

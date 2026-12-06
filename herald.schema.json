@@ -8144,6 +8144,21 @@
       },
       "additionalProperties": false
     },
+    "Saves": {
+      "description": "Which runs save a generation of the records (ADR-0005).",
+      "oneOf": [
+        {
+          "description": "A run on the repository's default branch alone: the Actions cache\nlets every run restore what a run on the default branch saved, so a\nrun on a tag, a pull request or another branch reads the records and\nwrites none.",
+          "type": "string",
+          "const": "default-branch"
+        },
+        {
+          "description": "A run on any ref: what it saves is restored by later runs on its own\nref alone, as for a job that reads its records back within one ref.",
+          "type": "string",
+          "const": "each-ref"
+        }
+      ]
+    },
     "Schedule": {
       "description": "How often a driver that keeps its own schedule polls and keeps house.",
       "type": "object",
@@ -11924,6 +11939,10 @@
             "prefix": {
               "description": "What every generation's key starts with, so two configs in one\nrepository keep their records apart; `herald-state` where absent.",
               "type": "string"
+            },
+            "saves": {
+              "description": "Which runs save a generation: \"default-branch\", where absent, a run\non the repository's default branch alone, whose generations every\nrun restores; or \"each-ref\", a run on any ref, whose generations\nonly later runs on that ref and on the default branch's restore.",
+              "$ref": "#/$defs/Saves"
             }
           },
           "additionalProperties": false,
@@ -11941,7 +11960,11 @@
               "$ref": "#/$defs/ActivityFile"
             },
             "api": {
-              "description": "The API's base URL, for a GitHub Enterprise Server; GitHub's own API\nwhere absent.",
+              "description": "The API's base URL, for a GitHub Enterprise Server or a GHE.com\ntenant; GitHub's own API where absent.",
+              "type": "string"
+            },
+            "app": {
+              "description": "The GitHub App the store writes as, by the name of its\n`[github_apps.<name>]` table, in place of `token`: herald mints its\ninstallation tokens itself, each holding Variables: write on the\nrepository alone (ADR-0118).",
               "type": "string"
             },
             "attempts": {
@@ -11993,14 +12016,13 @@
               "type": "string"
             },
             "token": {
-              "description": "The secret holding a token with the repository's Variables\npermission; the job's own token cannot write variables.",
+              "description": "The secret holding a token with the repository's Variables\npermission, in place of `app`; the job's own token cannot write\nvariables.",
               "$ref": "#/$defs/SecretRef"
             }
           },
           "additionalProperties": false,
           "required": [
             "kind",
-            "token",
             "key"
           ]
         }

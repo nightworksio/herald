@@ -23,7 +23,7 @@ fn doctored(setup: &Setup, args: &[&str]) -> (u8, String) {
 const READS: &str = "herald.toml reads, its names resolve and its templates render.\nA poll takes sources, events and sends for 15m after it starts, as [run] deadline says, and the next poll takes the rest; keep it below the job's or the host's own timeout.\n";
 
 /// What `doctor` says of the Actions cache.
-const REFS: &str = "The Actions cache keeps records apart for each ref a run is on, and drops what no run reads for a week: a release run on its tag does not see what a run on the default branch wrote. Run housekeeping and polling on one ref, or choose a store that keeps records across refs.\n";
+const REFS: &str = "The Actions cache keeps what a run saves for runs on its ref, every run restoring what a run on the default branch saved, and drops what no run reads for a week: herald saves its records only from a run on the default branch, and a run on a tag, a pull request or another branch reads them and writes none. Announce a release from the default branch: the release's workflow dispatches herald's there.\n";
 
 /// What `doctor` says of the git-branch store.
 const LISTED: &str = "Each kind of record is one directory on the branch, listed in one answer of GitHub's Git Trees API, which GitHub cuts short past its own limit: a directory that outgrows it can no longer be listed. Keep few records with the store's retention, or choose a database for many.\n";
@@ -71,7 +71,13 @@ fn doctor_names_the_stores_each_host_keeps_records_in() {
         ))
     };
     let named: Vec<(&str, Option<String>)> = [
-        "node", "worker", "deno", "vercel", "netlify", "wasi", "spin", "fastly",
+        "node",
+        "worker",
+        "deno",
+        "wasi",
+        "spin",
+        "spin-postgres",
+        "fastly",
     ]
     .into_iter()
     .map(|host| {
@@ -100,24 +106,18 @@ fn doctor_names_the_stores_each_host_keeps_records_in() {
                 )
             ),
             (
-                "vercel",
-                unserved(
-                    "postgres, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers or repo-variables"
-                )
-            ),
-            (
-                "netlify",
-                unserved(
-                    "postgres, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers or repo-variables"
-                )
-            ),
-            (
                 "wasi",
                 unserved(
                     "dynamodb, git-branch, forgejo-branch, gitlab-branch, markers or repo-variables"
                 )
             ),
             ("spin", None),
+            (
+                "spin-postgres",
+                unserved(
+                    "postgres, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers or repo-variables"
+                )
+            ),
             (
                 "fastly",
                 unserved(
@@ -341,6 +341,13 @@ fn doctor_permissions_prints_what_the_config_needs_and_no_value_of_its_environme
         "{}",
         run.out
     );
+    assert!(
+        run.out.contains(
+            "\nThe store (git-branch):\n  - keep each record as a file on the branch, and make the branch where it is missing: Contents: write, or a classic token's `repo`\n"
+        ),
+        "{}",
+        run.out
+    );
     for held in ["GITHUB_TOKEN", "HERALD_DISCORD_TOKEN", "HERALD_STORE_KEY"] {
         assert!(!run.out.contains(config.vars[held].as_str()));
     }
@@ -373,4 +380,68 @@ fn herald_s_own_config_has_nothing_the_release_s_doctor_stops_at() {
     let own = setup(include_str!("../../../../herald.toml"));
     let (code, said) = doctored(&own, &["doctor"]);
     assert_eq!(code, DONE, "{said}");
+}
+
+#[test]
+fn doctor_permissions_for_actions_prints_the_job_s_permissions_block() {
+    let asked = ["doctor", "--permissions", "--for", "actions"];
+    let config = setup(CONFIG);
+    let run = herald(&config, &World::default(), &asked);
+    assert_eq!(run.code, DONE, "{}", run.err);
+    assert!(
+        run.out.starts_with(
+            "The `permissions:` a GitHub Actions job running this config grants its own token, GITHUB_TOKEN (ADR-0100):\n\npermissions:\n  contents: write # the checkout of the config, the store\n\nEach entry reaches"
+        ),
+        "{}",
+        run.out
+    );
+    let held = setup(&CONFIG.replace(
+        "repository = \"cli/cli\"",
+        "repository = \"cli/cli\"\ntoken = { secret = \"GITHUB_TOKEN\" }",
+    ));
+    let run = herald(&held, &World::default(), &asked);
+    assert_eq!(run.code, DONE, "{}", run.err);
+    assert!(
+        run.out.contains(
+            "\n  contents: write # the checkout of the config, source `cli`, the store\n"
+        ),
+        "{}",
+        run.out
+    );
+    assert!(
+        run.out.contains(
+            "\nGitHub's pages name no entry for these:\n  - source `cli`, read the repository, each member's, and its tags: "
+        ),
+        "{}",
+        run.out
+    );
+    let unasked = herald(&config, &World::default(), &["doctor", "--for", "actions"]);
+    assert_ne!(unasked.code, DONE);
+    assert!(unasked.err.contains("--permissions"), "{}", unasked.err);
+}
+
+#[test]
+fn doctor_names_an_owner_wide_read_a_job_s_own_token_cannot_make_and_an_app_for_it() {
+    let owned = setup(&CONFIG.replace(
+        "repository = \"cli/cli\"",
+        "owner = \"cli\"\ntoken = { secret = \"GITHUB_TOKEN\" }",
+    ));
+    let (_, out) = doctored(&owned, &["doctor"]);
+    assert!(
+        out.contains(
+            "source `cli` reads with GITHUB_TOKEN, and a GitHub Actions job's own token cannot list the owner's repositories: GitHub limits a job's token's permissions to the repository that contains the workflow"
+        ),
+        "{out}"
+    );
+    assert!(
+        out.contains(
+            "Give the source a GitHub App to read as, `app` naming a `[github_apps.<name>]` table"
+        ),
+        "{out}"
+    );
+    let (_, repository) = doctored(&setup(CONFIG), &["doctor"]);
+    assert!(
+        !repository.contains("job's own token cannot"),
+        "{repository}"
+    );
 }

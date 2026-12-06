@@ -1,8 +1,11 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{GITHUB_API_URL, Local, Opened, Opening, StoreConfig, StoreKind};
-use herald_ports::RecordOptions;
+use herald_kinds::{
+    GITHUB_API_URL, Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call,
+};
+use herald_ports::{Method, RecordOptions};
 use herald_wire::forgejo;
 
 use crate::{ForgejoBranch, StoreOptions};
@@ -23,6 +26,32 @@ impl StoreKind for ForgejoBranchKind {
     const NAME: &str = "forgejo-branch";
     const DESCRIPTION: &str =
         "One file per record on a `herald-state` branch of a Forgejo repository.";
+    const PERMITS: &[Permit] = &[Permit {
+        feature: "keep each record as a file on the branch",
+        platform_permission: &["`write:repository`"],
+        why: "Forgejo's token scope page maps each route under /repos to `repository`, and a write to its write scope",
+        documented: &["https://forgejo.org/docs/latest/user/authentication/token-scope/"],
+        when: When::Always,
+        job: Job::Apart,
+        calls: &[
+            call(Method::Get, "/repos/{}/{}/branches/*"),
+            call(Method::Get, "/repos/{}/{}/git/trees/{}"),
+            call(Method::Get, "/repos/{}/{}/contents/*"),
+            call(Method::Post, "/repos/{}/{}/contents/*"),
+            call(Method::Put, "/repos/{}/{}/contents/*"),
+            call(Method::Delete, "/repos/{}/{}/contents/*"),
+        ],
+    }];
+    const HOSTS: &[Host] = &[Host {
+        origin: "{api=Codeberg's `https://codeberg.org/api/v1` where `repository` is given, else the run's own `GITHUB_API_URL`}",
+        when: When::Always,
+    }];
+    const CARRIES: &[&str] = &[
+        "the token as `Authorization: token`, `Accept: application/json` and herald's `User-Agent`",
+        "the repository's and the branch's names in the path",
+        "each record, sealed with the store's key, and its path",
+        "a commit message naming the record's path",
+    ];
 
     type Options = StoreOptions;
 }
@@ -33,8 +62,8 @@ impl StoreOptions {
     async fn branch(&self, opening: &dyn Opening) -> Result<ForgejoBranch, String> {
         let repository = opening.repository(self.repository.as_deref())?;
         let api = match (&self.api, &self.repository) {
-            (Some(api), _) => api.as_str(),
-            (None, Some(_)) => forgejo::API,
+            (Some(api), _) => Cow::Borrowed(api.as_str()),
+            (None, Some(_)) => Cow::Borrowed(forgejo::API),
             (None, None) => opening.var(GITHUB_API_URL).ok_or_else(|| {
                 format!("{GITHUB_API_URL} is not set; give the store's api, or run herald in the repository's Forgejo Actions")
             })?,
@@ -46,10 +75,10 @@ impl StoreOptions {
             )
             .await?;
         Ok(ForgejoBranch::new(
-            repository,
+            &repository,
             token,
             self.branch.as_deref(),
-            api,
+            &api,
         ))
     }
 }

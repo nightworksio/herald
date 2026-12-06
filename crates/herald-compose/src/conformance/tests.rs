@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::future::{Future, ready};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -126,11 +127,13 @@ impl Host for Hosted {
         Ok(Unsent)
     }
 
-    fn var(&self, name: &str) -> Option<&str> {
+    fn var(&self, name: &str) -> Option<Cow<'_, str>> {
         match (name, self.fault) {
-            (CONFORMANCE_VAR, fault) if fault != Fault::MissesTheVariable => Some(CONFORMS),
-            (CONFORMANCE_EMPTY, Fault::ReadsAnEmptyVariable) => Some(""),
-            (UNSET, Fault::ReadsAnUnsetVariable) => Some(CONFORMS),
+            (CONFORMANCE_VAR, fault) if fault != Fault::MissesTheVariable => {
+                Some(Cow::Borrowed(CONFORMS))
+            }
+            (CONFORMANCE_EMPTY, Fault::ReadsAnEmptyVariable) => Some(Cow::Borrowed("")),
+            (UNSET, Fault::ReadsAnUnsetVariable) => Some(Cow::Borrowed(CONFORMS)),
             _ => None,
         }
     }

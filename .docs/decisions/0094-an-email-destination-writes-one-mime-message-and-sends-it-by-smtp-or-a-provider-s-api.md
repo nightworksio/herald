@@ -1,6 +1,6 @@
 # ADR-0094: An email destination writes one MIME message and sends it by SMTP or a provider's API
 
-**Status:** Accepted
+**Status:** Accepted; Vercel and Netlify dropped from the hosts of decision 6 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); how a part is cut to `max_bytes` extended by [ADR-0137](0137-a-part-fits-where-the-message-its-destination-writes-of-it-is-within-the-destination-s-bound.md)
 **Date:** 2026-11-27
 
 ## Context
@@ -365,3 +365,4 @@ Where a host can open a TCP connection for SMTP, read 2026-11-27:
 - [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md): hosts a destination reaches
 - [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md): what a host offers
 - [ADR-0067](0067-a-view-shows-its-repositories-advisories-to-private-routes-alone.md): private places
+- [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md): no Vercel or Netlify function

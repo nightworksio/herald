@@ -16,8 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: announce
-    # The markers store has no compare-and-set, so a release's announcement
-    # waits.
+    # One housekeeping run at a time; a release's announcement runs in its
+    # release's own group, which a housekeeping run never cancels.
     concurrency:
       group: herald
       cancel-in-progress: false

@@ -147,8 +147,8 @@ jobs:
           CLOUD_PLUGIN: https://raw.githubusercontent.com/spinframework/spin-plugins/6504b1709f2ed65f7da610db47685bada23077c7/manifests/cloud/cloud.json
         run: |
           set -euo pipefail
-          npm ci --ignore-scripts --prefix crates/herald-live/tools
-          echo "${GITHUB_WORKSPACE}/crates/herald-live/tools/node_modules/.bin" >> "$GITHUB_PATH"
+          npm ci --ignore-scripts --prefix deploy/tools
+          echo "${GITHUB_WORKSPACE}/deploy/tools/node_modules/.bin" >> "$GITHUB_PATH"
           .github/scripts/install-tool.sh spin
           "${HOME}/.cargo/bin/spin" plugins install --url "$CLOUD_PLUGIN" --yes
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

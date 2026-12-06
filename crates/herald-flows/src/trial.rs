@@ -5,9 +5,10 @@ use std::collections::BTreeMap;
 
 use herald_config::{Config, RouteConfig};
 use herald_core::{
-    Delivery, Draft, Event, Kind, Problem, Rendering, TemplateName, Templates, Visibility,
+    Delivery, Draft, Event, Facts, Key, Kind, Problem, Rendering, Step, TemplateName, Templates,
+    Visibility,
 };
-use herald_ports::{Clock, Http, Signer, Store};
+use herald_ports::{Clock, Http, Ledger, Signer, Store};
 use jiff::Timestamp;
 
 use crate::announce::{Announced, Outcome, Ports, Run, Stop};
@@ -75,6 +76,17 @@ pub fn trial_previewed(config: &Config, route: &RouteConfig, at: (&str, Timestam
     }
 }
 
+/// What a route did with its test message, and what its destination
+/// answered of the post where it landed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tried {
+    /// What the route did.
+    pub announced: Announced,
+    /// What the destination answered of the post: the message's id and its
+    /// link, where it gave them.
+    pub posted: Option<Facts>,
+}
+
 /// A test message posted to each route's destination through the
 /// announcement's own steps, as `herald doctor --post` asks: a plain post,
 /// with no crosspost, thread, pin or mention, worded by the destination's
@@ -85,7 +97,7 @@ pub async fn trial<S: Store, C: Clock, G: Signer, H: Http>(
     connected: &Connected<H>,
     ports: &Ports<'_, S, C, G>,
     run: &str,
-) -> Vec<Announced> {
+) -> Vec<Tried> {
     let templates = templates(config);
     let now = ports.clock.now();
     let mut tried = Vec::new();
@@ -97,8 +109,10 @@ pub async fn trial<S: Store, C: Clock, G: Signer, H: Http>(
             continue;
         }
         let (drafted, posting) = tested(config, &route.config, (run, now));
+        let mut key = None;
         let outcome = match drafted {
             Ok(event) => {
+                key = Some(Key::derive(&posting.route.id, event.identity()));
                 let mut tested = route.clone();
                 tested.config = posting;
                 Run {
@@ -124,10 +138,27 @@ pub async fn trial<S: Store, C: Clock, G: Signer, H: Http>(
                 reason: Stop::Template(problem.to_string()),
             },
         };
-        tried.push(Announced {
-            route: route.config.route.id.clone(),
-            outcome,
+        let posted = match (&outcome, key) {
+            (Outcome::Sent { .. }, Some(key)) => posted(ports, &key).await,
+            _ => None,
+        };
+        tried.push(Tried {
+            announced: Announced {
+                route: route.config.route.id.clone(),
+                outcome,
+            },
+            posted,
         });
     }
     tried
+}
+
+/// What the destination answered of the post the entry `key` keeps in
+/// `ports`' store, where the store keeps it.
+async fn posted<S: Store, C: Clock, G: Signer>(
+    ports: &Ports<'_, S, C, G>,
+    key: &Key,
+) -> Option<Facts> {
+    let entry = ports.store.ledger().entry(key).await.ok()??;
+    entry.value.facts(&Step::Post).cloned()
 }

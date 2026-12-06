@@ -57,6 +57,7 @@ pub(crate) struct Loader<'t> {
     numbers: std::collections::BTreeMap<usize, usize>,
     store_at: String,
     reads: Vec<variables::Read>,
+    store_span: Range<usize>,
 }
 
 impl<'t> Loader<'t> {
@@ -73,6 +74,7 @@ impl<'t> Loader<'t> {
             numbers: std::collections::BTreeMap::new(),
             store_at: crate::layers::STORE.to_owned(),
             reads: Vec::new(),
+            store_span: 0..0,
         }
     }
 }

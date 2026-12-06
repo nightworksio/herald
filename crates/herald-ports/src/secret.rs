@@ -169,6 +169,13 @@ pub enum SecretError {
         /// Why it could not be read.
         reason: String,
     },
+    /// Where the platform keeps the secret could not be read.
+    Unavailable {
+        /// The name asked for.
+        name: String,
+        /// Why it could not be read.
+        reason: String,
+    },
 }
 
 impl fmt::Display for SecretError {
@@ -188,6 +195,10 @@ impl fmt::Display for SecretError {
                     "{name} is named in {path}, which could not be read: {reason}"
                 )
             }
+            Self::Unavailable { name, reason } => write!(
+                f,
+                "{name} could not be read where this platform keeps secrets: {reason}"
+            ),
         }
     }
 }
@@ -269,6 +280,14 @@ mod tests {
         assert_eq!(
             unreadable.to_string(),
             "TOKEN is named in /run/secrets/token, which could not be read: permission denied"
+        );
+        let unavailable = SecretError::Unavailable {
+            name: "TOKEN".to_owned(),
+            reason: "the vault did not answer".to_owned(),
+        };
+        assert_eq!(
+            unavailable.to_string(),
+            "TOKEN could not be read where this platform keeps secrets: the vault did not answer"
         );
     }
 }

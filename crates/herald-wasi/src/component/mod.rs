@@ -6,7 +6,7 @@ mod handler;
 mod host;
 mod http;
 mod served;
-#[cfg(feature = "spin")]
+#[cfg(feature = "spin-postgres")]
 mod spin;
 #[cfg(test)]
 mod tests;

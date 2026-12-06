@@ -3,8 +3,6 @@
 //! through the bot's own API; and the interactions an application of a
 //! check's own signs as Discord signs those it posts to an endpoint.
 
-use std::fmt::Write as _;
-
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair as _};
 use serde_json::{Value, json};
@@ -14,6 +12,7 @@ use crate::env::{Env, Secret};
 use crate::events::{self, Action, Stamp, announce, marker, notes};
 use crate::herald::{BINARY, Given, Herald, Place};
 use crate::http::{Answer, Api, Body};
+use crate::records::hex;
 use crate::wait::{SETTLE, eventually};
 
 mod pressed;
@@ -312,14 +311,6 @@ pub(crate) fn deferred() -> Value {
     json!({ "type": DEFERRED, "data": { "flags": EPHEMERAL } })
 }
 
-/// `bytes` in lowercase hex.
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut text, byte| {
-        let _ = write!(text, "{byte:02x}");
-        text
-    })
-}
-
 fn id(message: &Value) -> Result<String, Failure> {
     message
         .pointer("/id")
@@ -386,7 +377,14 @@ fn doctor_posts(env: &Env) -> Result<(), Failure> {
             && embed(message, "description").contains(&route)
     })?;
     let posted = id(&posted)?;
-    bot.delete(&bot.channel, &posted)
+    let named = format!("{said} (post) as message {posted},");
+    bot.delete(&bot.channel, &posted)?;
+    ensure(ran.out.contains(&named), || {
+        format!(
+            "doctor did not name the message it posted, \"{named}\":\n{}",
+            ran.out
+        )
+    })
 }
 
 fn announcement(env: &Env) -> Result<(), Failure> {
@@ -611,11 +609,6 @@ mod tests {
         assert_eq!(press["message"]["id"], "1500000000000000004");
         assert_eq!(press["member"]["user"]["id"], "1500000000000000005");
         assert_eq!(press["id"], "1500000000000000006");
-    }
-
-    #[test]
-    fn hex_is_lowercase_and_padded() {
-        assert_eq!(hex(&[0, 10, 255]), "000aff");
     }
 
     #[test]

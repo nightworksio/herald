@@ -10,7 +10,7 @@ use crate::render::Form;
 use crate::route::tests::route_for;
 use crate::route::{Rendering, Thread};
 
-fn profile(title: usize, text: usize) -> Profile {
+const fn profile(title: usize, text: usize) -> Profile {
     Profile {
         markup: PLAIN,
         measure: Measure::Chars,
@@ -33,6 +33,10 @@ fn profile(title: usize, text: usize) -> Profile {
         symbols: crate::Symbols::DEFAULT,
     }
 }
+
+const WIDE: Profile = profile(256, 4096);
+
+const NARROW: Profile = profile(10, 5);
 
 fn marks() -> Marks {
     Marks {
@@ -94,7 +98,7 @@ fn an_event_is_announced_with_its_key_title_parts_thread_and_link() {
         (&event()).into(),
         &route,
         &templates(&route),
-        &profile(256, 4096),
+        (&WIDE, &|candidate| WIDE.fits(candidate)),
         "0.1.0",
         marks(),
         &links(),
@@ -139,7 +143,7 @@ fn each_list_of_users_past_the_room_is_a_message_after_the_parts() {
         (&event()).into(),
         &route,
         &templates(&route),
-        &profile(256, 4096),
+        (&WIDE, &|candidate| WIDE.fits(candidate)),
         "0.1.0",
         marks(),
         &links(),
@@ -169,7 +173,7 @@ fn a_route_without_a_thread_names_none_and_a_long_body_is_cut() {
         (&long).into(),
         &route,
         &templates(&route),
-        &profile(10, 5),
+        (&NARROW, &|candidate| NARROW.fits(candidate)),
         "0.1.0",
         marks(),
         &links(),
@@ -196,7 +200,7 @@ fn without_a_release_link_the_first_link_is_used_and_the_changelog_kept() {
         (&other).into(),
         &route,
         &templates(&route),
-        &profile(256, 4096),
+        (&WIDE, &|candidate| WIDE.fits(candidate)),
         "0",
         marks(),
         &links(),
@@ -221,7 +225,7 @@ fn without_a_release_link_the_first_link_is_used_and_the_changelog_kept() {
             (&bare).into(),
             &route,
             &templates(&route),
-            &profile(256, 4096),
+            (&WIDE, &|candidate| WIDE.fits(candidate)),
             "0",
             marks(),
             &links(),
@@ -230,6 +234,73 @@ fn without_a_release_link_the_first_link_is_used_and_the_changelog_kept() {
         .link,
         None
     );
+}
+
+#[test]
+fn a_part_is_cut_where_its_destination_says_it_no_longer_fits() {
+    let route = threaded();
+    let seen = std::cell::RefCell::new(Vec::new());
+    let fits = |candidate: Candidate<'_>| {
+        seen.borrow_mut().push((
+            candidate.title.to_owned(),
+            candidate.marks.clone(),
+            candidate.link.map(ToOwned::to_owned),
+            candidate.first,
+        ));
+        !candidate.text.body.contains("\n\n")
+    };
+    let announcement = announce(
+        (&event()).into(),
+        &route,
+        &templates(&route),
+        (&WIDE, &fits),
+        "0.1.0",
+        marks(),
+        &links(),
+    )
+    .unwrap();
+    assert_eq!(
+        announcement
+            .parts
+            .iter()
+            .map(|part| part.body.as_str())
+            .collect::<Vec<_>>(),
+        ["Added", "- the gate"]
+    );
+    let seen = seen.into_inner();
+    let link = "https://github.com/nightworksio/php-mutation-gate/releases/tag/v0.1.0";
+    assert!(seen.iter().all(|(title, marked, linked, _)| {
+        title == "📦 php-mutation-gate v0.1.0"
+            && *marked == marks()
+            && linked.as_deref() == Some(link)
+    }));
+    assert!(seen.iter().any(|(_, _, _, first)| *first));
+    assert!(seen.iter().any(|(_, _, _, first)| !*first));
+}
+
+#[test]
+fn a_profile_fits_a_first_part_to_its_text_and_a_later_one_to_its_followup() {
+    let profile = Profile {
+        limits: Limits {
+            followup: 3,
+            ..WIDE.limits
+        },
+        ..WIDE
+    };
+    let marks = marks();
+    let text = Text {
+        body: "four".to_owned(),
+        html: None,
+    };
+    let candidate = |first| Candidate {
+        title: "",
+        marks: &marks,
+        link: None,
+        text: &text,
+        first,
+    };
+    assert!(profile.fits(candidate(true)));
+    assert!(!profile.fits(candidate(false)));
 }
 
 #[test]
@@ -246,7 +317,7 @@ fn an_announcement_is_written_with_its_destination_s_symbols() {
         (&event()).into(),
         &route,
         &templates(&route),
-        &profile,
+        (&profile, &|candidate| profile.fits(candidate)),
         "0.1.0",
         marks(),
         &links(),
@@ -264,7 +335,7 @@ fn a_template_that_fails_fails_the_announcement() {
             (&event()).into(),
             &route,
             &broken,
-            &profile(256, 4096),
+            (&WIDE, &|candidate| WIDE.fits(candidate)),
             "0",
             marks(),
             &links()
@@ -282,7 +353,7 @@ fn a_template_that_fails_fails_the_announcement() {
             (&event()).into(),
             &untemplated,
             &broken,
-            &profile(256, 4096),
+            (&WIDE, &|candidate| WIDE.fits(candidate)),
             "0",
             marks(),
             &links()
@@ -326,7 +397,7 @@ fn a_template_that_fails_fails_the_announcement() {
             (&event()).into(),
             &route,
             &no_body,
-            &profile(256, 4096),
+            (&WIDE, &|candidate| WIDE.fits(candidate)),
             "0",
             marks(),
             &links(),
@@ -348,7 +419,7 @@ fn a_template_that_fails_fails_the_announcement() {
             (&event()).into(),
             &route,
             &no_thread,
-            &profile(256, 4096),
+            (&WIDE, &|candidate| WIDE.fits(candidate)),
             "0",
             marks(),
             &links(),
@@ -444,7 +515,7 @@ fn a_kind_s_links_become_buttons_in_its_order_where_the_event_carries_them() {
         (&linked).into(),
         &route,
         &templates(&route),
-        &profile(256, 4096),
+        (&WIDE, &|candidate| WIDE.fits(candidate)),
         "0",
         marks(),
         &order,
@@ -494,7 +565,7 @@ fn a_group_is_announced_under_its_key_as_its_lead_renders() {
         subject,
         &route,
         &templates(&route),
-        &profile(256, 4096),
+        (&WIDE, &|candidate| WIDE.fits(candidate)),
         "0.1.0",
         marks(),
         &links(),

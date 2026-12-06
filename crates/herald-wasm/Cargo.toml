@@ -1,6 +1,6 @@
 [package]
 name = "herald-wasm"
-description = "herald as one wasm module behind a JavaScript host: Cloudflare Workers, Vercel, Netlify, Deno, Node and Bun"
+description = "herald as one wasm module behind a JavaScript host: Cloudflare Workers, Deno, Node and Bun"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -24,6 +24,7 @@ zeroize.workspace = true
 
 [features]
 conformance = ["dep:herald-records", "dep:herald-testing"]
+models = ["herald-compose/models"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 herald-records = { workspace = true, optional = true }

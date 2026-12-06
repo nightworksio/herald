@@ -215,19 +215,7 @@ impl Minting {
 
     /// The App's assertion of itself, signed with its key.
     async fn jwt<G: Signer>(&self, signer: &G, now: Timestamp) -> Result<Secret, Unminted> {
-        let assertion = herald_wire::github_app::assertion(&self.issuer, now);
-        let signature = signer
-            .sign(Algorithm::RsaSha256, &self.key, assertion.as_bytes())
-            .await
-            .map_err(|error| {
-                Unminted::Unreadable(format!(
-                    "the GitHub App {}'s private key signs nothing: {error}",
-                    self.app
-                ))
-            })?;
-        Ok(herald_wire::github_app::jwt(
-            &self.app, &assertion, &signature,
-        ))
+        jwt(signer, (&self.app, &self.issuer, &self.key), now).await
     }
 
     /// The name its token is kept in the store as.
@@ -482,4 +470,64 @@ pub(crate) async fn refreshed_by<G: Signer, H: Http, T: Tokens>(
         }
     }
     refreshed
+}
+
+/// The assertion of itself the GitHub App `app`, `issuer` at GitHub,
+/// makes at `now`, signed by `signer` with `key`.
+async fn jwt<G: Signer>(
+    signer: &G,
+    (app, issuer, key): (&str, &str, &Secret),
+    now: Timestamp,
+) -> Result<Secret, Unminted> {
+    let assertion = herald_wire::github_app::assertion(issuer, now);
+    let signature = signer
+        .sign(Algorithm::RsaSha256, key, assertion.as_bytes())
+        .await
+        .map_err(|error| {
+            Unminted::Unreadable(format!(
+                "the GitHub App {app}'s private key signs nothing: {error}"
+            ))
+        })?;
+    Ok(herald_wire::github_app::jwt(app, &assertion, &signature))
+}
+
+/// A token of the GitHub App `name`, `app` in the config, asserting
+/// itself with `key`, that may write the Actions variables of
+/// `repository` (`owner/name`) alone, minted at `now` through `http` and
+/// signed by `signer`, with when it expires (ADR-0118). A token GitHub
+/// minted holding more is revoked and never used.
+///
+/// # Errors
+///
+/// Where the App signs nothing, no token is minted, or the one minted
+/// holds more than it was asked for, saying why.
+pub async fn variables_token<G: Signer, H: Http>(
+    (name, app, key): (&str, &GithubApp, Secret),
+    repository: &str,
+    (signer, http): (&G, &H),
+    now: Timestamp,
+) -> Result<(Secret, Timestamp), String> {
+    let unminted = |why: &dyn std::fmt::Display| {
+        format!("the GitHub App {name} minted no token for the repository's variables: {why}")
+    };
+    let jwt = jwt(signer, (name, &app.issuer, &key), now)
+        .await
+        .map_err(|error| unminted(&error))?;
+    let own = repository.rsplit('/').next().unwrap_or(repository);
+    let minted = herald_wire::github_app::minted_narrowed(
+        http,
+        (&app.api, Installation::Repository(repository), None),
+        (&format!("github_apps.{name}"), &jwt),
+        &herald_wire::github_app::keeping_variables(own),
+    )
+    .await
+    .map_err(|error| unminted(&error))?;
+    match minted {
+        Ok(token) => Ok((token.token, token.expires)),
+        Err(wide) => {
+            let why = wide.to_string();
+            let _ = wide.revoked(http, &app.api).await;
+            Err(unminted(&why))
+        }
+    }
 }

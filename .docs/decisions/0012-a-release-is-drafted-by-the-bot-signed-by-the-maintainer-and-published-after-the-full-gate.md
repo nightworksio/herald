@@ -1,6 +1,6 @@
 # ADR-0012: A release is drafted by the bot, signed by the maintainer, and published after the full gate
 
-**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's check before announcing and decision 4's `release` input and commit pins amended in place on 2026-12-05
+**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's check before announcing and decision 4's `release` input and commit pins amended in place on 2026-12-05; decision 4's components extended with the build for a Spin host with neither SQLite nor models and the pieces writer in place on 2026-12-06
 **Date:** 2026-11-01
 
 ## Context
@@ -62,14 +62,17 @@ releases this way, and herald follows it.
      dependents, and the whole workspace where none is found (ADR-0070).
    - **builds and attests.** Each of the six targets builds with
      `cargo build --locked --release`, into `herald-<target>.tar.gz`, or
-     `.zip` on Windows. The wasi:http component and its Spin build join
-     them as `herald-component.wasm` and `herald-component-spin.wasm`. One
+     `.zip` on Windows. The wasi:http component, its Spin build, its
+     build for a Spin host with neither SQLite nor models and the pieces
+     writer join them as `herald-component.wasm`,
+     `herald-component-spin.wasm`, `herald-component-spin-postgres.wasm` and
+     `herald-pieces-writer.wasm`. One
      `SHA256SUMS` lists every asset, and each asset and `SHA256SUMS` carry
      their build provenance attestation (ADR-0009).
    - **publishes.** In the environment `release`, whose deployment policy
      allows `v*` tags only, and only while the tag still points at the commit
      the gate passed, the release takes the version's section as its notes
-     and the archives, the two components and `SHA256SUMS` as its assets. A pre-release is marked
+     and the archives, the four components and `SHA256SUMS` as its assets. A pre-release is marked
      as one.
    - **moves the release line.** The tag of the version's line moves to it:
      `vMAJOR.MINOR` while the major is 0 (`v0.1`), and `vMAJOR` from 1.0.0. A

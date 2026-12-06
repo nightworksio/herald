@@ -1,6 +1,6 @@
 //! What a Microsoft Teams destination may do (ADR-0100).
 
-use herald_kinds::{Host, Permit, SECRET_URL, When, call};
+use herald_kinds::{Host, Job, Permit, SECRET_URL, When, call};
 use herald_ports::Method;
 
 const BOT: When = When::Set("app_id");
@@ -22,6 +22,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "herald sends the URL alone, and the trigger's other choices need an authentication token with each request",
         documented: &["https://learn.microsoft.com/en-us/connectors/teams/#parameters"],
         when: When::Set("webhook"),
+        job: Job::Apart,
         calls: &[call(Method::Post, SECRET_URL)],
     },
     Permit {
@@ -35,6 +36,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://learn.microsoft.com/en-us/azure/bot-service/bot-service-quickstart-registration?view=azure-bot-service-4.0",
         ],
         when: BOT,
+        job: Job::Apart,
         calls: &[call(Method::Post, "/{}/oauth2/v2.0/token")],
     },
     Permit {
@@ -47,6 +49,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/update-and-delete-bot-messages#update-and-delete-messages-sent-from-agent",
         ],
         when: BOT,
+        job: Job::Apart,
         calls: &[
             call(Method::Post, ACTIVITIES),
             call(Method::Put, ACTIVITY),
@@ -67,6 +70,7 @@ pub(crate) const PERMITS: &[Permit] = &[
                 When::All(&[When::Set("act"), When::Is("act_line", "thread")]),
             ]),
         ]),
+        job: Job::Apart,
         calls: &[call(
             Method::Post,
             "/teams/v3/conversations/{}/replyChains/{}",
@@ -78,6 +82,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "the bot answers an activity at the service URL the activity names, with its token",
         documented: &[REFERENCE, PROACTIVE],
         when: When::Set("interactions"),
+        job: Job::Apart,
         calls: &[call(Method::Post, "/*/v3/conversations/{}/activities/{}")],
     },
     Permit {
@@ -86,6 +91,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "the Bot Framework's metadata document is at a static URL and names the key set its tokens are signed with; both are read with no credential",
         documented: &[AUTHENTICATION],
         when: When::Set("interactions"),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/v1/.well-known/openidconfiguration"),
             call(Method::Get, "/v1/.well-known/keys"),

@@ -72,7 +72,9 @@ fn the_actions_cache_and_repository_variables_note_what_they_cannot_hold() {
     const ALL: [&str; 4] = ["git-branch", "markers", "actions-cache", "repo-variables"];
     let cache = doctored(&on("actions-cache", ""), &layer(&ALL));
     assert_eq!(cache.gaps, []);
-    assert!(cache.notes[1].starts_with("The Actions cache keeps records apart for each ref"));
+    assert!(
+        cache.notes[1].starts_with("The Actions cache keeps what a run saves for runs on its ref")
+    );
     let mut variables = on("git-branch", "");
     variables.store = load(
         "herald.toml",
@@ -83,6 +85,20 @@ fn the_actions_cache_and_repository_variables_note_what_they_cannot_hold() {
     .store;
     let noted = doctored(&variables, &layer(&ALL));
     assert!(noted.notes[1].starts_with("Each record is a repository variable"));
+    let mut split = on("git-branch", "");
+    split.store = load(
+        "herald.toml",
+        "version = 1\n[store]\nkind = \"actions-cache\"\nkey = { secret = \"K\" }\nsaves = \"each-ref\"\n",
+        &|_| Err(String::new()), &crate::harness::kinds(),
+    )
+    .unwrap()
+    .store;
+    let warned = doctored(&split, &layer(&ALL)).notes;
+    assert!(
+        warned.iter().any(|note| note
+            .starts_with("store.saves is set above its default, so the records split per ref")),
+        "{warned:?}"
+    );
     let filed = doctored(&on("sqlite", ""), &layer(&ALL));
     assert_eq!(
         filed.notes[1],

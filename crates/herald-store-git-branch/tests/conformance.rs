@@ -32,6 +32,8 @@ mod conformance {
         race: u32,
         fail: Option<(String, u16, String)>,
         refs: Option<u16>,
+        raced: bool,
+        reference: Option<u16>,
         truncated: bool,
     }
 
@@ -88,6 +90,14 @@ mod conformance {
             }
         }
 
+        fn reference(&self) -> Response {
+            match self.reference {
+                Some(status) => answer(status, &json!({})),
+                None if self.branch => answer(200, &json!({ "object": { "sha": "head" } })),
+                None => answer(404, &json!({})),
+            }
+        }
+
         fn put(&mut self, path: &str, body: &Value) -> Response {
             if !self.branch {
                 return answer(404, &json!({ "message": "Branch herald-state not found" }));
@@ -131,7 +141,7 @@ mod conformance {
                 }
                 "/git/refs" => {
                     let status = self.refs.unwrap_or(if self.branch { 422 } else { 201 });
-                    self.branch = true;
+                    self.branch |= status == 201 || self.raced;
                     answer(status, &json!({}))
                 }
                 _ => answer(400, &json!({})),
@@ -169,6 +179,9 @@ mod conformance {
                 (request.method, path.strip_prefix("/git/trees/"))
             {
                 return Ok(model.tree(reference));
+            }
+            if request.method == Method::Get && path == "/git/ref/heads/herald-state" {
+                return Ok(model.reference());
             }
             Ok(match (request.method, file) {
                 (Method::Get, Some(file)) => model.get(&file),
@@ -429,6 +442,103 @@ mod conformance {
                 reason: "GitHub answered 403".to_owned()
             })
         );
+    }
+
+    /// What GitHub was asked while one run wrote a pin for each of
+    /// `routes`, and what the last write came to.
+    fn written(model: Model, routes: &[&str]) -> (Vec<String>, Result<(), StoreError>) {
+        let github = GitHub {
+            model: Mutex::new(model),
+        };
+        let store = GitBranch::new("o/r", Secret::new("GITHUB_TOKEN", "hunter2"), None, None)
+            .store(&github);
+        let mut wrote = Ok(());
+        for route in routes {
+            wrote = pollster::block_on(store.put_pinned(&RouteId::new(*route), "1"));
+        }
+        let requests = github.model.lock().unwrap().requests.clone();
+        (requests, wrote)
+    }
+
+    fn reads_of_the_branch(requests: &[String]) -> usize {
+        requests
+            .iter()
+            .filter(|request| *request == "GET /git/ref/heads/herald-state")
+            .count()
+    }
+
+    fn unavailable(reason: &str) -> Result<(), StoreError> {
+        Err(StoreError::Unavailable {
+            reason: reason.to_owned(),
+        })
+    }
+
+    #[test]
+    fn a_branch_there_is_read_once_and_never_made_again() {
+        let model = Model {
+            branch: true,
+            ..Model::default()
+        };
+        let (requests, wrote) = written(model, &["r", "s"]);
+        assert_eq!(wrote, Ok(()));
+        assert_eq!(reads_of_the_branch(&requests), 1);
+        assert!(!requests.iter().any(|request| request.starts_with("POST")));
+    }
+
+    #[test]
+    fn a_missing_branch_is_made_with_no_parent_before_the_first_write() {
+        let (requests, wrote) = written(Model::default(), &["r"]);
+        assert_eq!(wrote, Ok(()));
+        let made = [
+            "GET /git/ref/heads/herald-state",
+            "POST /git/trees",
+            "POST /git/commits",
+            "POST /git/refs",
+        ];
+        assert!(
+            requests.windows(made.len()).any(|asked| asked == made),
+            "{requests:?}"
+        );
+        let first_put = requests
+            .iter()
+            .position(|request| request.starts_with("PUT"));
+        assert!(
+            first_put
+                > requests
+                    .iter()
+                    .position(|request| request == "POST /git/refs")
+        );
+    }
+
+    #[test]
+    fn a_branch_another_run_made_first_is_written_on() {
+        let model = Model {
+            refs: Some(422),
+            raced: true,
+            ..Model::default()
+        };
+        let (requests, wrote) = written(model, &["r"]);
+        assert_eq!(wrote, Ok(()));
+        assert_eq!(reads_of_the_branch(&requests), 2);
+    }
+
+    #[test]
+    fn a_reference_refused_and_not_made_by_another_run_says_so() {
+        let refused = Model {
+            refs: Some(422),
+            ..Model::default()
+        };
+        assert_eq!(
+            written(refused, &["r"]).1,
+            unavailable("GitHub answered 422")
+        );
+        let unread = Model {
+            reference: Some(409),
+            ..Model::default()
+        };
+        let (requests, wrote) = written(unread, &["r"]);
+        assert_eq!(wrote, unavailable("GitHub answered 409"));
+        assert!(!requests.iter().any(|request| request.starts_with("POST")));
     }
 
     struct Unreachable;

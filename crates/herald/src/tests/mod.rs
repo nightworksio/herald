@@ -3,6 +3,7 @@
     reason = "the model answers at once, and is written as the async trait it fakes"
 )]
 
+mod actions_policy;
 mod activitypub;
 mod announce;
 mod approve_token;
@@ -22,6 +23,7 @@ mod import;
 mod init;
 mod init_email;
 mod init_post;
+mod init_trigger;
 mod init_workflow;
 mod keygen;
 mod lambda;

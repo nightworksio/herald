@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use fastly::Backend;
 use herald_compose::{Host as _, KvAt};
 use herald_ports::{
@@ -42,42 +40,33 @@ fn the_service_reads_its_config_store_and_secret_store() {
 }
 
 #[test]
-fn the_service_gives_the_variables_it_holds_and_not_an_empty_one() {
-    let host = FastlyHost {
+fn the_service_reads_each_variable_from_its_config_store_and_not_an_empty_one() {
+    let host = FastlyHost::new();
+    assert_eq!(host.var("GITHUB_REPOSITORY").as_deref(), Some("cli/cli"));
+    assert_eq!(host.var("HERALD_CONFORMANCE").as_deref(), Some("conforms"));
+    assert_eq!(host.var("EMPTY").as_deref(), None);
+    assert_eq!(host.var("UNSET").as_deref(), None);
+    let unopened = FastlyHost {
         config: None,
-        vars: BTreeMap::from([
-            ("GITHUB_REPOSITORY", "cli/cli".to_owned()),
-            ("EMPTY", String::new()),
-        ]),
         secrets: StoreSecrets,
         signer: herald_crypto::RingSigner::default(),
     };
-    assert_eq!(host.var("GITHUB_REPOSITORY"), Some("cli/cli"));
-    assert_eq!(host.var("EMPTY"), None);
-    assert_eq!(host.var("UNSET"), None);
+    assert_eq!(unopened.var("GITHUB_REPOSITORY"), None);
 }
 
 #[test]
 fn the_service_passes_the_host_suite() {
-    use herald_compose::{CONFORMANCE_EMPTY, CONFORMANCE_VAR, CONFORMS, host_conformance};
-
-    let host = FastlyHost {
-        config: None,
-        vars: BTreeMap::from([
-            (CONFORMANCE_VAR, CONFORMS.to_owned()),
-            (CONFORMANCE_EMPTY, String::new()),
-        ]),
-        secrets: StoreSecrets,
-        signer: herald_crypto::RingSigner::default(),
-    };
-    assert_eq!(pollster::block_on(host_conformance(&host)), Ok(()));
+    let host = FastlyHost::new();
+    assert_eq!(
+        pollster::block_on(herald_compose::host_conformance(&host)),
+        Ok(())
+    );
 }
 
 #[test]
 fn each_nonce_the_service_gives_is_new() {
     let host = FastlyHost {
         config: None,
-        vars: BTreeMap::new(),
         secrets: StoreSecrets,
         signer: herald_crypto::RingSigner::default(),
     };

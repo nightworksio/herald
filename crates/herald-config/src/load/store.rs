@@ -37,15 +37,30 @@ impl Loader<'_> {
             return None;
         };
         let (kind, span, table) = self.kinded_table(value, &at, &kinds.store_kinds())?;
+        self.store_span = span.clone();
         let kind = kinds.store_named(&kind)?;
         if !kind.retained() {
-            let store = kind.parse(self, Spanned::new(span, DeValue::Table(table)))?;
-            return Some((store, Default::default()));
+            let store = kind.parse(self, Spanned::new(span.clone(), DeValue::Table(table)))?;
+            return self
+                .coherent(store, &span)
+                .map(|store| (store, Default::default()));
         }
-        let (rest, records) = kept(span, table);
+        let (rest, records) = kept(span.clone(), table);
         let kept = self.records(records);
         let store = kind.parse(self, rest)?;
-        Some((store, kept?))
+        Some((self.coherent(store, &span)?, kept?))
+    }
+
+    /// `store`, where its options hold together; refused at `span`
+    /// otherwise.
+    fn coherent(&mut self, store: ConfiguredStore, span: &Range<usize>) -> Option<ConfiguredStore> {
+        match store.checked() {
+            Ok(()) => Some(store),
+            Err((key, why)) => {
+                self.error(span, &format!("store.{key}"), why);
+                None
+            }
+        }
     }
 
     fn records(&mut self, records: Value<'_>) -> Option<(Retention, Attempts)> {

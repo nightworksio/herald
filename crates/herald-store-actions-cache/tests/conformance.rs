@@ -296,6 +296,40 @@ mod conformance {
         assert_eq!(pollster::block_on(one.unsubscribe(&subscription)), Ok(()));
     }
 
+    #[test]
+    fn a_run_that_saves_no_generation_reads_them_and_refuses_each_write_saying_why() {
+        let cache = Cache::default();
+        let entry = Entry::new(key("a"));
+        pollster::block_on(store(&cache).put_entry(&entry, None)).unwrap();
+        let tagged = ActionsCache::new(RESULTS, Secret::new("ACTIONS_RUNTIME_TOKEN", "t"), None)
+            .keeping(&EVERY)
+            .refusing(Some("this run is on refs/tags/v1".to_owned()))
+            .store(cache.clone(), blobs(&cache));
+        let read = pollster::block_on(tagged.entry(&key("a")))
+            .unwrap()
+            .unwrap();
+        assert_eq!(read.value, entry);
+        let refused = Err(StoreError::Refused {
+            reason: "this run is on refs/tags/v1".to_owned(),
+        });
+        assert_eq!(
+            pollster::block_on(tagged.put_entry(&Entry::new(key("b")), None)),
+            refused.clone()
+        );
+        let subscription = Subscription {
+            destination: herald_core::DestinationName::new("slack"),
+            project: "p".to_owned(),
+            subscriber: "u".to_owned(),
+            inbox: None,
+            pending: None,
+        };
+        assert_eq!(
+            pollster::block_on(tagged.subscribe(&subscription)),
+            refused.map(drop)
+        );
+        assert_eq!(cache.state.lock().unwrap().entries.len(), 1);
+    }
+
     fn failing(method: &str, status: u16, body: &str) -> Cache {
         let cache = Cache::default();
         cache.state.lock().unwrap().fail = Some((method.to_owned(), status, body.to_owned()));

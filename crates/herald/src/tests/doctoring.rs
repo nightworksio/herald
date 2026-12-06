@@ -171,6 +171,71 @@ fn each_layer_is_its_own_and_the_hosts_settings_are_read_here() {
     );
 }
 
+const ARN: &str = "arn:aws:secretsmanager:eu-west-1:111122223333:secret:herald";
+
+#[test]
+fn online_doctor_reads_the_secrets_the_secret_herald_secrets_arn_names_holds() {
+    let world = World::default();
+    {
+        let mut state = world.state.lock().unwrap();
+        state.discord = vec![
+            ("/users/@me".to_owned(), 200, "{}".to_owned()),
+            (
+                "/channels/1566200000000000100".to_owned(),
+                200,
+                "{}".to_owned(),
+            ),
+        ];
+        state.managed = Some((
+            200,
+            json!({ "ARN": ARN, "SecretString": json!({ "HERALD_DISCORD_TOKEN": "bot-token" }).to_string() }),
+        ));
+    }
+    let mut stored = setup(CONFIG);
+    stored.vars.remove("HERALD_DISCORD_TOKEN");
+    for (name, value) in [
+        ("HERALD_SECRETS_ARN", ARN),
+        ("AWS_REGION", "eu-west-1"),
+        ("AWS_ACCESS_KEY_ID", "AKID"),
+        ("AWS_SECRET_ACCESS_KEY", "secret-key"),
+    ] {
+        stored.vars.insert(name.to_owned(), value.to_owned());
+    }
+    let offline = herald(&stored, &world, &["doctor"]);
+    assert!(
+        offline.out.contains("HERALD_DISCORD_TOKEN"),
+        "{}",
+        offline.out
+    );
+    assert_eq!(world.state.lock().unwrap().asked_for, Vec::new());
+    let run = herald(&stored, &world, &["doctor", "--online"]);
+    assert_eq!(run.code, DONE, "{}", run.out);
+    assert!(
+        run.out
+            .contains("The destination \"discord\" takes its credential."),
+        "{}",
+        run.out
+    );
+    assert!(!run.out.contains("bot-token"), "{}", run.out);
+    assert_eq!(
+        world.state.lock().unwrap().asked_for,
+        [(
+            "secretsmanager.GetSecretValue".to_owned(),
+            json!({ "SecretId": ARN })
+        )]
+    );
+    world.state.lock().unwrap().managed = Some((400, json!({ "__type": "AccessDeniedException" })));
+    let refused = herald(&stored, &world, &["doctor", "--online"]);
+    assert_eq!(refused.code, STOPPED, "{}", refused.out);
+    assert!(
+        refused.out.contains(&format!(
+            "HERALD_SECRETS_ARN: reading the secrets Secrets Manager holds cannot be served: the secret {ARN} could not be read: Secrets Manager answered 400, AccessDeniedException."
+        )),
+        "{}",
+        refused.out
+    );
+}
+
 #[test]
 fn online_doctor_asks_each_destination_and_reads_every_secret() {
     let world = World::default();
@@ -217,6 +282,11 @@ fn online_doctor_asks_each_destination_and_reads_every_secret() {
     );
     assert!(
         unread.out.contains("No destination is asked, as "),
+        "{}",
+        unread.out
+    );
+    assert!(
+        !unread.out.contains("No session is opened"),
         "{}",
         unread.out
     );
@@ -299,6 +369,58 @@ fn online_doctor_asks_each_destination_where_a_source_s_token_cannot_be_read() {
 }
 
 #[test]
+fn online_doctor_opens_each_session_and_names_an_app_token_slack_refuses() {
+    let world = World::default();
+    world.state.lock().unwrap().discord = vec![
+        ("/users/@me".to_owned(), 200, "{}".to_owned()),
+        (
+            "/channels/1566200000000000100".to_owned(),
+            200,
+            "{}".to_owned(),
+        ),
+        (
+            "/apps.connections.open".to_owned(),
+            200,
+            r#"{"ok": false, "error": "missing_scope", "needed": "connections:write"}"#.to_owned(),
+        ),
+    ];
+    let socketed = format!(
+        "{CONFIG}[destinations.slack]\nkind = \"slack\"\ntoken = {{ secret = \"HERALD_DISCORD_TOKEN\" }}\n[destinations.slack.interactions]\nvia = \"socket\"\napp = {{ secret = \"HERALD_DISCORD_TOKEN\" }}\n"
+    );
+    let run = herald(&setup(&socketed), &world, &["doctor", "--online"]);
+    assert!(
+        run.out.contains("destinations.slack.interactions: carrying commands over the session of the destination \"slack\" cannot be served: Slack's Socket Mode could not be opened: Slack opened no Socket Mode connection: missing_scope."),
+        "{}",
+        run.out
+    );
+    assert!(!run.out.contains("discord-token"), "{}", run.out);
+    assert!(
+        world
+            .state
+            .lock()
+            .unwrap()
+            .seen
+            .contains(&"POST https://slack.com/api/apps.connections.open".to_owned())
+    );
+    let unset = socketed.replace(
+        "app = { secret = \"HERALD_DISCORD_TOKEN\" }",
+        "app = { secret = \"HERALD_UNSET_APP\" }",
+    );
+    let unopened = herald(&setup(&unset), &World::default(), &["doctor", "--online"]);
+    assert!(
+        unopened.out.contains("No session is opened, as "),
+        "{}",
+        unopened.out
+    );
+    let offline = herald(&setup(&socketed), &World::default(), &["doctor"]);
+    assert!(
+        !offline.out.contains("Socket Mode could not be opened"),
+        "{}",
+        offline.out
+    );
+}
+
+#[test]
 fn an_actor_on_fastly_is_noted_until_its_egress_is_said_to_be_guarded() {
     let mut fastly = setup(&format!(
         "{CONFIG}[destinations.fedi]\nkind = \"activitypub\"\ndomain = \"herald.example\"\nkey = {{ secret = \"HERALD_ACTIVITYPUB_KEY\" }}\n"
@@ -370,7 +492,7 @@ fn post_sends_one_test_message_per_route_and_keeps_no_record() {
     assert_eq!(run.code, DONE, "{}", run.out);
     assert!(
         run.out
-            .contains("A test message was posted on the route releases (post)."),
+            .contains("A test message was posted on the route releases (post) as message 1, its destination answering no link."),
         "{}",
         run.out
     );
@@ -427,7 +549,7 @@ fn a_test_message_that_did_not_land_is_named_at_its_own_route() {
     );
     assert!(
         run.out
-            .contains("A test message was posted on the route releases (post)."),
+            .contains("A test message was posted on the route releases (post) as message 1, its destination answering no link."),
         "{}",
         run.out
     );

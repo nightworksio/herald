@@ -13,11 +13,13 @@ mod conformance {
 
     use herald_core::{DestinationName, Entry, Identity, Key, RouteId, Subscription};
     use herald_ports::{
-        Http, HttpError, Ledger, Method, Pins, Request, Response, Schedules, Secret, StoreError,
-        Subscriptions, Written,
+        Boxed, Http, HttpError, Ledger, Method, Pins, Request, Response, Schedules, Secret,
+        StoreError, Subscriptions, Written,
     };
     use herald_records::{RecordBackend, Wrote};
-    use herald_store_repo_variables::{LockLease, LockPatience, RepoVariables, RepoVariablesStore};
+    use herald_store_repo_variables::{
+        LockLease, LockPatience, RepoVariables, RepoVariablesStore, Writer,
+    };
     use herald_testing::store_conformance;
     use serde_json::{Value, json};
 
@@ -219,23 +221,31 @@ mod conformance {
         }
     }
 
-    fn store(model: Model) -> RepoVariablesStore<GitHub> {
-        RepoVariables::new("o/r", Secret::new("HERALD_STATE_TOKEN", "t"), None).store(
+    fn writer() -> Writer<'static> {
+        Writer::Token(Secret::new("HERALD_STATE_TOKEN", "t"))
+    }
+
+    fn store(model: Model) -> RepoVariablesStore<'static, GitHub> {
+        RepoVariables::new("o/r", None).store(
             GitHub {
                 model: Mutex::new(model),
             },
             THIS_RUN,
+            writer(),
         )
     }
 
     /// A store over `model`, and the model, to change or read while the
     /// store runs.
-    fn shared(model: Model) -> (std::sync::Arc<GitHub>, RepoVariablesStore<Shared>) {
+    fn shared(model: Model) -> (std::sync::Arc<GitHub>, RepoVariablesStore<'static, Shared>) {
         let github = std::sync::Arc::new(GitHub {
             model: Mutex::new(model),
         });
-        let store = RepoVariables::new("o/r", Secret::new("HERALD_STATE_TOKEN", "t"), None)
-            .store(Shared(std::sync::Arc::clone(&github)), THIS_RUN);
+        let store = RepoVariables::new("o/r", None).store(
+            Shared(std::sync::Arc::clone(&github)),
+            THIS_RUN,
+            writer(),
+        );
         (github, store)
     }
 
@@ -296,7 +306,7 @@ mod conformance {
     fn a_lock_is_taken_as_abandoned_by_the_lease_and_patience_it_is_given() {
         let entry = Entry::new(key());
         let locking = |model| {
-            RepoVariables::new("o/r", Secret::new("HERALD_STATE_TOKEN", "t"), None)
+            RepoVariables::new("o/r", None)
                 .locked(
                     LockLease::new(jiff::SignedDuration::from_mins(4)).unwrap(),
                     LockPatience::new(1).unwrap(),
@@ -306,6 +316,7 @@ mod conformance {
                         model: Mutex::new(model),
                     },
                     THIS_RUN,
+                    writer(),
                 )
         };
         assert_eq!(
@@ -486,7 +497,7 @@ mod conformance {
         );
     }
 
-    fn failing(at: &str, status: u16) -> RepoVariablesStore<GitHub> {
+    fn failing(at: &str, status: u16) -> RepoVariablesStore<'static, GitHub> {
         store(Model {
             fail: Some((at.to_owned(), status)),
             ..Model::default()
@@ -499,7 +510,7 @@ mod conformance {
         assert_eq!(
             pollster::block_on(failing("POST", 403).put_entry(&entry, None)),
             Err(StoreError::Unavailable {
-                reason: "GitHub answered 403: the token cannot write the repository's variables; give the store a token with the Variables permission".to_owned()
+                reason: "GitHub answered 403: the token cannot write the repository's variables; give the store a token with the Variables permission, or its App Variables: write on the repository".to_owned()
             })
         );
         assert_eq!(
@@ -547,16 +558,51 @@ mod conformance {
 
     #[test]
     fn an_unreachable_github_is_an_unavailable_store() {
-        let variables = RepoVariables::new(
-            "o/r",
-            Secret::new("T", "t"),
-            Some("https://ghe.example/api/v3/"),
-        );
+        let variables = RepoVariables::new("o/r", Some("https://ghe.example/api/v3/"));
         assert_eq!(variables.api(), "https://ghe.example/api/v3");
         assert_eq!(
-            pollster::block_on(variables.store(Unreachable, THIS_RUN).entry(&key())),
+            pollster::block_on(
+                variables
+                    .store(Unreachable, THIS_RUN, writer())
+                    .entry(&key())
+            ),
             Err(StoreError::Unavailable {
                 reason: "the host did not answer in time".to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn a_minted_writer_is_asked_as_the_store_writes_and_its_refusal_leaves_the_store_unavailable() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let asked = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&asked);
+        let minted = Writer::Minted(Arc::new(
+            move || -> Boxed<'static, Result<Secret, String>> {
+                counted.fetch_add(1, Ordering::SeqCst);
+                Box::pin(std::future::ready(Ok(Secret::new(
+                    "HERALD_STATE_TOKEN",
+                    "minted",
+                ))))
+            },
+        ));
+        assert_eq!(format!("{minted:?}"), "Minted");
+        assert!(format!("{:?}", writer()).starts_with("Token("));
+        let store = RepoVariables::new("o/r", None).store(GitHub::default(), THIS_RUN, minted);
+        assert!(pollster::block_on(store.entry(&key())).is_ok());
+        assert!(asked.load(Ordering::SeqCst) >= 1);
+        let refused = Writer::Minted(Arc::new(|| -> Boxed<'static, Result<Secret, String>> {
+            Box::pin(std::future::ready(Err(
+                "the GitHub App variables minted no token".to_owned(),
+            )))
+        }));
+        let store = RepoVariables::new("o/r", None).store(GitHub::default(), THIS_RUN, refused);
+        assert_eq!(
+            pollster::block_on(store.entry(&key())),
+            Err(StoreError::Unavailable {
+                reason: "the GitHub App variables minted no token".to_owned()
             })
         );
     }

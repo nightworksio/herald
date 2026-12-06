@@ -16,35 +16,50 @@ pub struct Room {
     pub rest: usize,
 }
 
+impl Room {
+    /// Whether `text` fits it, as the first part where `first`.
+    #[must_use]
+    pub fn fits(&self, text: &Text, first: bool) -> bool {
+        size(text, self.measure) <= if first { self.first } else { self.rest }
+    }
+}
+
 /// `markdown` in `markup`, cut into parts that each fit `room`: at a block
 /// where it can, then at a line, a word and a grapheme. A code block cut in two
 /// is fenced again on both sides. There is always at least one part.
 #[must_use]
 pub fn chunk(markdown: &str, markup: Markup, room: Room) -> Vec<Text> {
-    chunk_in(markdown, markup, Symbols::DEFAULT, room)
+    chunk_in(markdown, markup, Symbols::DEFAULT, &|text, first| {
+        room.fits(text, first)
+    })
 }
 
 /// `markdown` cut as [`chunk`] cuts it, written with `symbols` where the
-/// markup has no markup of its own.
+/// markup has no markup of its own, each part one `fits` holds for as the
+/// first part or a later one.
 #[must_use]
-pub(crate) fn chunk_in(markdown: &str, markup: Markup, symbols: Symbols, room: Room) -> Vec<Text> {
-    let fits =
-        |text: &str, limit: usize| size(&convert_in(text, markup, symbols), room.measure) <= limit;
-    let narrowest = room.first.min(room.rest);
+pub(crate) fn chunk_in(
+    markdown: &str,
+    markup: Markup,
+    symbols: Symbols,
+    fits: &dyn Fn(&Text, bool) -> bool,
+) -> Vec<Text> {
+    let fits = |text: &str, first: bool| fits(&convert_in(text, markup, symbols), first);
+    let anywhere = |text: &str| fits(text, true) && fits(text, false);
     let pieces: Vec<String> = blocks(markdown)
         .into_iter()
         .flat_map(|block| {
-            if fits(&block, narrowest) {
+            if anywhere(&block) {
                 vec![block]
             } else if let Some((open, close, code)) = fenced(&block) {
                 let fenced = |open: &str| {
                     let wrap = |piece: &str| format!("{open}\n{piece}\n{close}");
                     let pieces: Vec<String> =
-                        split(&code, &|piece| fits(&wrap(piece), narrowest), Level::Lines)
+                        split(&code, &|piece| anywhere(&wrap(piece)), Level::Lines)
                             .iter()
                             .map(|piece| wrap(piece))
                             .collect();
-                    let whole = pieces.iter().all(|piece| fits(piece, narrowest));
+                    let whole = pieces.iter().all(|piece| anywhere(piece));
                     (pieces, whole)
                 };
                 match fenced(&open) {
@@ -52,20 +67,16 @@ pub(crate) fn chunk_in(markdown: &str, markup: Markup, symbols: Symbols, room: R
                     _ => fenced(&close).0,
                 }
             } else {
-                split(&block, &|piece| fits(piece, narrowest), Level::Lines)
+                split(&block, &anywhere, Level::Lines)
             }
         })
         .collect();
     let mut parts: Vec<String> = Vec::new();
     let mut current: Option<String> = None;
     for piece in pieces {
-        let limit = if parts.is_empty() {
-            room.first
-        } else {
-            room.rest
-        };
+        let first = parts.is_empty();
         current = Some(match current {
-            Some(text) if fits(&format!("{text}\n\n{piece}"), limit) => {
+            Some(text) if fits(&format!("{text}\n\n{piece}"), first) => {
                 format!("{text}\n\n{piece}")
             }
             Some(text) => {

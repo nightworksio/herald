@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use herald_kinds::{Call, Host, Permit, UNDOCUMENTED, When};
+use herald_kinds::{Call, Host, Job, Permit, UNDOCUMENTED, When};
 use herald_ports::{Method, Outbound};
 use herald_wire::{SourceError, read};
 use jiff::Timestamp;
@@ -201,6 +201,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "PyPI serves every project's page of the Simple API with no credential",
         documented: &["https://docs.pypi.org/api/index-api/"],
         when: When::Set("package"),
+        job: Job::Apart,
         calls: &[PROJECT],
     },
     Permit {
@@ -211,6 +212,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://packaging.python.org/en/latest/specifications/simple-repository-api/",
         ],
         when: When::All(&[When::Set("package"), When::Set("token")]),
+        job: Job::Apart,
         calls: &[PROJECT],
     },
 ];

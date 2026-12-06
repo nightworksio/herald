@@ -2,6 +2,7 @@
 //! JSON object, every secret herald resolved or sent scrubbed from it, on
 //! every host (ADR-0089).
 
+use std::borrow::Cow;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_config::{Level, LogFormat};
@@ -135,7 +136,7 @@ impl Log {
     /// Where a variable names no level or format, saying which it takes.
     pub fn of<'v>(
         config: &herald_config::Log,
-        var: impl Fn(&str) -> Option<&'v str>,
+        var: impl Fn(&str) -> Option<Cow<'v, str>>,
         scrubber: Scrubber,
         clock: impl Clock + Send + 'static,
     ) -> Result<Self, String> {
@@ -143,9 +144,11 @@ impl Log {
             format!("{variable} is \"{name}\"; {takes}")
         };
         let level = var(LOG_LEVEL)
+            .as_deref()
             .map(|name| level(name).map_err(|takes| named(LOG_LEVEL, name, takes)))
             .transpose()?;
         let format = var(LOG_FORMAT)
+            .as_deref()
             .map(|name| format(name).map_err(|takes| named(LOG_FORMAT, name, takes)))
             .transpose()?;
         let level = level.unwrap_or(config.level);
@@ -166,17 +169,19 @@ impl Log {
     /// each names, and else the defaults, a JSON line timed by `clock`.
     #[must_use]
     pub fn unconfigured<'v>(
-        var: impl Fn(&str) -> Option<&'v str>,
+        var: impl Fn(&str) -> Option<Cow<'v, str>>,
         clock: impl Clock + Send + 'static,
     ) -> Self {
         let config = herald_config::Log::default();
         let level = var(LOG_LEVEL)
+            .as_deref()
             .and_then(Level::named)
             .unwrap_or(config.level);
         let clock: Arc<dyn Clock + Send> = Arc::new(clock);
         Self {
             level,
             format: var(LOG_FORMAT)
+                .as_deref()
                 .and_then(LogFormat::named)
                 .unwrap_or(config.format),
             scrubber: config.scrubber(),

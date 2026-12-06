@@ -8,11 +8,13 @@ mod fronted;
 mod gitlab;
 mod logged;
 mod merging;
+mod minted;
 mod pages;
 mod reports;
 mod reran;
 mod work;
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
 use std::sync::{Arc, Mutex};
@@ -119,8 +121,10 @@ impl Host for Hosting {
         self.timer.as_ref().map(|timer| timer as &dyn DynTimer)
     }
 
-    fn var(&self, name: &str) -> Option<&str> {
-        self.vars.get(name).map(String::as_str)
+    fn var(&self, name: &str) -> Option<Cow<'_, str>> {
+        self.vars
+            .get(name)
+            .map(|value| Cow::Borrowed(value.as_str()))
     }
 
     fn secrets(&self) -> &FakeSecrets {
@@ -248,7 +252,7 @@ fn github() -> Hosting {
 fn an_opener_reads_its_host_s_variables_and_takes_its_nonces() {
     let host = Arc::new(github());
     let opener = opener(&host);
-    assert_eq!(opener.var("GITHUB_REPOSITORY"), Some("cli/cli"));
+    assert_eq!(opener.var("GITHUB_REPOSITORY").as_deref(), Some("cli/cli"));
     let nonce = opener.nonce();
     assert!(nonce.parse::<u64>().is_ok(), "{nonce}");
     assert_ne!(opener.nonce(), nonce);

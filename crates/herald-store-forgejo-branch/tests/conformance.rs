@@ -19,7 +19,7 @@ mod conformance {
         Subscriptions, Version, Written,
     };
     use herald_records::RecordBackend;
-    use herald_store_forgejo_branch::{ForgejoBranch, ForgejoBranchStore};
+    use herald_store_forgejo_branch::{ForgejoBranch, ForgejoBranchKind, ForgejoBranchStore};
     use herald_testing::store_conformance;
     use serde_json::{Value, json};
 
@@ -143,7 +143,7 @@ mod conformance {
                 .into_iter()
                 .map(|(name, kind)| {
                     let sha = if kind == "tree" {
-                        format!("{TREE}{prefix}{name}")
+                        format!("{TREE}{prefix}{name}").replace('/', ":")
                     } else {
                         format!("blob:{prefix}{name}")
                     };
@@ -167,13 +167,13 @@ mod conformance {
                 return answer(404, &json!({ "message": "sha not found" }));
             }
             let directory = match sha {
-                HEAD => "",
+                HEAD => String::new(),
                 _ => match sha.strip_prefix(TREE) {
-                    Some(directory) => directory,
+                    Some(directory) => directory.replace(':', "/"),
                     None => return answer(404, &json!({ "message": "sha not found" })),
                 },
             };
-            let entries = self.inside(directory);
+            let entries = self.inside(&directory);
             let start = self.page * (page - 1);
             let listed: Value = if start >= entries.len() {
                 Value::Null
@@ -327,6 +327,30 @@ mod conformance {
     }
 
     #[test]
+    fn each_request_the_store_makes_is_one_its_kind_declares() {
+        let forgejo = Forgejo::of(Model {
+            branch: false,
+            empty: true,
+            ..Model::default()
+        });
+        assert_eq!(
+            pollster::block_on(store_conformance(&store(forgejo.clone()))),
+            Ok(())
+        );
+        let permits = <ForgejoBranchKind as herald_kinds::StoreKind>::PERMITS;
+        let undeclared: Vec<String> = forgejo
+            .requests()
+            .into_iter()
+            .filter(|request| {
+                let (method, path) = request.split_once(' ').unwrap_or_default();
+                let path = path.split('?').next().unwrap_or_default();
+                !herald_kinds::declares(permits, method, &format!("/repos/o/r{path}"))
+            })
+            .collect();
+        assert_eq!(undeclared, Vec::<String>::new());
+    }
+
+    #[test]
     fn a_repository_holding_other_branches_but_not_the_store_s_says_how_to_make_it() {
         let forgejo = modelled(Model {
             branch: false,
@@ -385,9 +409,9 @@ mod conformance {
                 "GET /branches/herald-state",
                 "GET /git/trees/head?page=1&per_page=1000",
                 "GET /git/trees/tree:inboxes?page=1&per_page=1000",
-                "GET /git/trees/tree:inboxes/k?page=1&per_page=1000",
-                "GET /git/trees/tree:inboxes/k?page=2&per_page=1000",
-                "GET /git/trees/tree:inboxes/k?page=3&per_page=1000",
+                "GET /git/trees/tree:inboxes:k?page=1&per_page=1000",
+                "GET /git/trees/tree:inboxes:k?page=2&per_page=1000",
+                "GET /git/trees/tree:inboxes:k?page=3&per_page=1000",
             ]
         );
         assert_eq!(

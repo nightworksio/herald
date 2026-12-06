@@ -323,6 +323,10 @@ herald merge-queue                 # each queue's entries, verdicts and next ste
 herald merge-queue app-main --apply   # take the next steps
 ```
 
+`herald merge-queue` reads, beside the store's secrets, only the token of
+each source a queue merges in, or the key of the GitHub App it reads as:
+it posts nothing, so it needs no destination's secret and no marker key.
+
 Without `--apply` nothing is written and no write credential is read:
 herald prints what `--apply` would do, reading the store's records as
 `--apply` does, and a step recorded for a gesture with what came of it.

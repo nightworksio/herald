@@ -30,18 +30,18 @@ fn a_host_sends_by_smtp_where_it_offers_streams_and_names_the_port_its_provider_
     );
     assert_eq!(
         named(|hosting| hosting.smtp() == Smtp::Unoffered),
-        ["wasi", "spin", "fastly"]
+        ["wasi", "spin", "spin-postgres", "fastly"]
     );
     assert_eq!(
         named(|hosting| matches!(
             hosting.smtp(),
             Smtp::Blocks { ports: [25], source } if source.starts_with("https://")
         )),
-        ["worker", "vercel", "lambda", "azure"]
+        ["worker", "lambda", "azure"]
     );
     assert_eq!(
         named(|hosting| hosting.smtp() == Smtp::Undocumented),
-        ["deno", "netlify"]
+        ["deno"]
     );
     assert_eq!(Hosting::Server.layer().smtp, Smtp::Open);
 }
@@ -146,9 +146,7 @@ fn a_webhook_wakes_a_queue_s_steps_through_each_host_s_own_deferral() {
     assert_eq!(woken(Wake::Alarm), ["worker"]);
     assert_eq!(
         woken(Wake::Rounds),
-        [
-            "actions", "deno", "vercel", "netlify", "wasi", "spin", "fastly"
-        ]
+        ["actions", "deno", "wasi", "spin", "spin-postgres", "fastly"]
     );
 }
 
@@ -164,12 +162,11 @@ fn a_round_lasts_as_long_as_each_platform_lets_it_run() {
             ("actions", None),
             ("worker", Some(900)),
             ("deno", None),
-            ("vercel", Some(300)),
-            ("netlify", Some(30)),
             ("lambda", Some(900)),
             ("azure", None),
             ("wasi", None),
             ("spin", None),
+            ("spin-postgres", None),
             ("fastly", None),
             ("node", None),
             ("server", None),
@@ -200,12 +197,11 @@ fn each_host_is_described_as_doctor_s_help_names_it() {
             "The CLI, on GitHub Actions or anywhere else",
             "The wasm module on a Cloudflare Worker",
             "The wasm module on Deno",
-            "The wasm module as a Vercel function",
-            "The wasm module as a Netlify function",
             "`herald lambda`, as an AWS Lambda function",
             "`herald server` as an Azure Functions custom handler",
             "The WASI component on a `wasi:http` host",
             "The WASI component on Spin",
+            "The spin-postgres component on a Spin host without SQLite or models, as Akamai Functions",
             "herald on Fastly Compute",
             "The wasm module on Node or Bun",
             "`herald server`, in a container or on any host",
@@ -217,14 +213,11 @@ fn each_host_is_described_as_doctor_s_help_names_it() {
 fn an_artefact_runs_only_on_its_own_hosts() {
     assert_eq!(
         Hosting::running("server", Artefact::Module),
-        Err(
-            "server is no host herald knows; it runs on worker, deno, vercel, netlify, node"
-                .to_owned()
-        )
+        Err("server is no host herald knows; it runs on worker, deno, node".to_owned())
     );
     assert_eq!(
         Hosting::running("worker", Artefact::Component),
-        Err("worker is no host herald knows; it runs on wasi, spin".to_owned())
+        Err("worker is no host herald knows; it runs on wasi, spin, spin-postgres".to_owned())
     );
     assert_eq!(
         Hosting::running("spin", Artefact::Compute),
@@ -257,12 +250,11 @@ fn each_host_keeps_records_in_every_store_whose_needs_it_offers() {
         ),
         (Hosting::Worker, with(&["d1", "durable-object"])),
         (Hosting::Deno, with(&["deno-kv"])),
-        (Hosting::Vercel, with(&["postgres"])),
-        (Hosting::Netlify, with(&["postgres"])),
         (Hosting::Lambda, with(&["postgres"])),
         (Hosting::Azure, with(&["sqlite", "postgres"])),
         (Hosting::Wasi, with(&[])),
         (Hosting::Spin, with(&["sqlite", "postgres"])),
+        (Hosting::SpinPostgres, with(&["postgres"])),
         (Hosting::Fastly, with(&["fastly-kv"])),
         (Hosting::Node, with(&["sqlite", "postgres", "deno-kv"])),
         (Hosting::Server, with(&["sqlite", "postgres"])),
@@ -295,7 +287,12 @@ fn each_host_names_its_layer_its_egress_and_what_asks_it_for_rounds() {
         &[ROUND_SECRET][..],
         Memory::PerRequest,
     );
-    for hosting in [Hosting::Wasi, Hosting::Spin, Hosting::Fastly] {
+    for hosting in [
+        Hosting::Wasi,
+        Hosting::Spin,
+        Hosting::SpinPostgres,
+        Hosting::Fastly,
+    ] {
         assert_eq!(described(hosting), unchecked);
         assert_eq!(hosting.rounds(), Rounds::Asked);
     }
@@ -305,23 +302,9 @@ fn each_host_names_its_layer_its_egress_and_what_asks_it_for_rounds() {
         &[][..],
         Memory::PerRequest,
     );
-    for hosting in [
-        Hosting::Worker,
-        Hosting::Deno,
-        Hosting::Netlify,
-        Hosting::Lambda,
-    ] {
+    for hosting in [Hosting::Worker, Hosting::Deno, Hosting::Lambda] {
         assert_eq!(described(hosting), served);
     }
-    assert_eq!(
-        described(Hosting::Vercel),
-        (
-            Tier::Serverless,
-            Egress::Checked,
-            &[ROUND_SECRET, CRON_SECRET][..],
-            Memory::PerRequest
-        )
-    );
     assert_eq!(
         described(Hosting::Azure),
         (Tier::Serverless, Egress::Checked, &[][..], Memory::Lasting)
@@ -350,7 +333,7 @@ fn each_host_names_its_layer_its_egress_and_what_asks_it_for_rounds() {
 
 #[test]
 fn each_platform_s_deploy_files_ask_for_rounds_as_its_host_says() {
-    let shipped: [(Hosting, &str, &[&str]); 5] = [
+    let shipped: [(Hosting, &str, &[&str]); 3] = [
         (
             Hosting::Worker,
             "deploy/worker/wrangler.toml",
@@ -360,19 +343,6 @@ fn each_platform_s_deploy_files_ask_for_rounds_as_its_host_says() {
             Hosting::Deno,
             "deploy/deno/main.ts",
             &[include_str!("../../../../deploy/deno/main.ts")],
-        ),
-        (
-            Hosting::Vercel,
-            "deploy/vercel/vercel.json",
-            &[include_str!("../../../../deploy/vercel/vercel.json")],
-        ),
-        (
-            Hosting::Netlify,
-            "deploy/netlify/functions",
-            &[
-                include_str!("../../../../deploy/netlify/functions/poll.mjs"),
-                include_str!("../../../../deploy/netlify/functions/housekeep.mjs"),
-            ],
         ),
         (
             Hosting::Azure,
@@ -401,18 +371,42 @@ fn each_platform_s_deploy_files_ask_for_rounds_as_its_host_says() {
 }
 
 #[test]
+fn each_spin_manifest_names_its_host_and_gives_only_what_that_host_offers() {
+    let spin = include_str!("../../../../deploy/spin/spin.toml");
+    let postgres = include_str!("../../../../deploy/spin/spin-postgres.toml");
+    assert!(spin.contains(&format!("HERALD_HOST = \"{}\"", Hosting::Spin.name())));
+    assert!(postgres.contains(&format!(
+        "herald_host = {{ default = \"{}\" }}",
+        Hosting::SpinPostgres.name()
+    )));
+    assert!(postgres.contains("herald_host = \"{{ herald_host }}\""));
+    assert!(postgres.contains("key_value_stores = [\"default\"]"));
+    assert!(!postgres.contains("sqlite_databases") && !postgres.contains("ai_models"));
+    assert!(!postgres.contains("environment"));
+    let pieced = include_str!("../../../../deploy/spin/spin-postgres-pieces.toml");
+    let writer = pieced.strip_prefix(postgres).unwrap_or_default();
+    assert!(
+        writer.contains("route = \"/herald/pieces/...\""),
+        "{pieced}"
+    );
+    assert!(writer.contains("herald_pieces_writer.wasm"));
+    assert!(!writer.contains("[component.herald]"));
+    assert!(!Hosting::SpinPostgres.offers(Offer::Sqlite));
+    assert_eq!(Hosting::SpinPostgres.runs(), Vec::new());
+}
+
+#[test]
 fn the_deploy_readme_lists_the_stores_each_host_keeps_records_in() {
     let readme = include_str!("../../../../deploy/README.md");
     let shims = [
         (Hosting::Worker, "`worker/`"),
         (Hosting::Deno, "`deno/`"),
         (Hosting::Node, "`node/`"),
-        (Hosting::Vercel, "`vercel/`"),
-        (Hosting::Netlify, "`netlify/`"),
         (Hosting::Lambda, "`lambda/`"),
         (Hosting::Azure, "`azure/`"),
         (Hosting::Wasi, "`component/`"),
         (Hosting::Spin, "`spin/`"),
+        (Hosting::SpinPostgres, "`spin/spin-postgres.toml`"),
         (Hosting::Fastly, "`fastly/`"),
         (Hosting::Server, "`compose/`, `kubernetes/`, `helm/herald/`"),
     ];

@@ -17,9 +17,10 @@ repositories' rows unless their output is said private (ADR-0069).
 
 1. **An activity record, on by default.** A new `Activity` store port in
    every store that keeps records keeps one record per UTC day: each entry
-   holds the time, the run (`announce`, `poll`, `round`, `server`), the
-   source, the event's identity, kind, project and visibility, the host
-   and the full path of the repository it is of, or the package's name,
+   holds the time, the run (`announce`, `poll`, `round`, `server`,
+   `merge`), the source, the event's identity, kind, project and
+   visibility, the host and the full path of the repository it is of, or
+   the package's name,
    where its source says, private repositories' too, and per route its
    id, its outcome (sent, already, held or gathered with when,
    quiet with until, stopped with the reason, skipped with why, refused

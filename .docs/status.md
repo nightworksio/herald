@@ -18,7 +18,7 @@ holds any other:
 
 | Entry | Fields |
 |-------|--------|
-| every entry | `at`, the time; `run`: `announce`, `poll`, `round` (a scheduled round a server or host runs) or `server` |
+| every entry | `at`, the time; `run`: `announce`, `poll`, `round` (a scheduled round a server or host runs), `server` or `merge` (`herald merge-queue`) |
 | an event | `source`, `identity`, `kind`, `project`, `visibility` where the source says, `origin` (`host`, `repository`: the forge's or registry's host and the repository's full path or the package's name) where the source says, and for each route its `route`, `outcome` and `steps`, how many steps that run landed |
 | a press | `destination`, `workspace`, `chat` (the presser's id), `verb`, `login` (the presser's login the operator names), `pull` (`host`, `repository`, `number`, `head`) and `answer` |
 

@@ -935,6 +935,7 @@ async fn a_sync_waits_from_the_first_again_once_the_homeserver_answers() {
     assert_eq!(world.answers.spaced("/sync?"), [1, 2, 0, 1]);
 }
 
+mod greeted;
 mod positions;
 mod pressed;
 mod refusals;

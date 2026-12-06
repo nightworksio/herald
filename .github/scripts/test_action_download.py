@@ -20,8 +20,10 @@ with open({asked!r}, "a") as asked:
     asked.write(" ".join(arguments) + "\\n")
 if arguments[:2] == ["release", "download"]:
     directory = pathlib.Path(arguments[arguments.index("--dir") + 1])
-    for name in ({archive!r}, "SHA256SUMS"):
-        shutil.copy(pathlib.Path({assets!r}) / name, directory / name)
+    for at, argument in enumerate(arguments):
+        if argument == "--pattern":
+            name = arguments[at + 1]
+            shutil.copy(pathlib.Path({assets!r}) / name, directory / name)
     sys.exit(0)
 if arguments[:2] == ["attestation", "verify"]:
     if "--source-digest" in arguments and arguments[arguments.index("--source-digest") + 1] != {attested!r}:
@@ -53,7 +55,7 @@ class Download(unittest.TestCase):
         self.listed(hashlib.sha256(packed.getvalue()).hexdigest())
         gh = self.folder / "gh"
         gh.write_text(GH.format(
-            python=sys.executable, asked=str(self.asked), archive=ARCHIVE, assets=str(self.assets), attested=ATTESTED,
+            python=sys.executable, asked=str(self.asked), assets=str(self.assets), attested=ATTESTED,
         ))
         gh.chmod(0o755)
 
@@ -85,7 +87,7 @@ class Download(unittest.TestCase):
         self.assertTrue((self.temp / "herald" / "herald").exists())
         self.assertEqual(
             self.verified(),
-            f"attestation verify {ARCHIVE} --repo {REPOSITORY} --signer-workflow {REPOSITORY}/.github/workflows/release-build.yml"
+            f"attestation verify {self.temp}/herald/{ARCHIVE} --repo {REPOSITORY} --signer-workflow {REPOSITORY}/.github/workflows/release-build.yml"
             " --source-ref refs/tags/v0.1.0 --deny-self-hosted-runners",
         )
 

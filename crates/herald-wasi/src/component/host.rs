@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
 
@@ -5,7 +6,7 @@ use herald_compose::{EGRESS_GUARDED, Host, KvAt, Reaching, SqlAt, UNOFFERED, Uno
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
 
-use herald_ports::{Base, DynTimer, Outbound, Timer};
+use herald_ports::{Base, DynTimer, Outbound, Secret, SecretError, Secrets, Timer};
 use send_wrapper::SendWrapper;
 
 use super::http::WasiHttp;
@@ -21,20 +22,88 @@ impl Timer for WasiTimer {
     }
 }
 
-/// A `wasi:http` host: its environment, and what reaches out through it.
+/// Where a host holds variables beside its environment: the value it holds
+/// by a name, `None` where it holds none, or why it could not be read.
+pub(super) type Variables = fn(&str) -> Result<Option<String>, String>;
+
+/// What a host holds beside its environment: its variables, and where a
+/// secret too long for one of them is kept in pieces.
+#[derive(Clone, Copy)]
+pub(super) struct Held {
+    /// Its variables, where it holds any.
+    pub(super) variables: Option<Variables>,
+    /// Each secret its variables do not hold, joined from its pieces,
+    /// where it keeps any.
+    pub(super) pieces: Option<Variables>,
+}
+
+/// What the host the component is built for holds beside its environment:
+/// Spin's application variables, and the pieces in its key-value store
+/// `default`, in a build with the `spin` or `spin-postgres` feature, and
+/// nothing in another.
+#[cfg(feature = "spin-postgres")]
+pub(super) const HELD: Held = Held {
+    variables: Some(super::spin::variable),
+    pieces: Some(super::spin::pieces),
+};
+#[cfg(not(feature = "spin-postgres"))]
+pub(super) const HELD: Held = Held {
+    variables: None,
+    pieces: None,
+};
+
+/// The variable `name` `variables` hold, where there are any.
+fn held(variables: Option<Variables>, name: &str) -> Result<Option<String>, String> {
+    variables.map_or(Ok(None), |variables| variables(name))
+}
+
+/// Secrets read from the host's variables, then from the pieces it keeps,
+/// and from its environment and the files the environment names where
+/// neither holds one by the name (ADR-0007, ADR-0017).
+pub(super) struct WasiSecrets {
+    held: Held,
+    environment: EnvSecrets,
+}
+
+impl Secrets for WasiSecrets {
+    fn secret(&self, name: &str) -> impl Future<Output = Result<Secret, SecretError>> + Send {
+        let holding = match held(self.held.variables, name) {
+            Ok(Some(value)) if !value.is_empty() => Ok(Some(value)),
+            Ok(_) => held(self.held.pieces, name),
+            Err(reason) => Err(reason),
+        };
+        let name = name.to_owned();
+        async move {
+            match holding {
+                Ok(Some(value)) if !value.is_empty() => Ok(Secret::new(name, value)),
+                Ok(_) => self.environment.secret(&name).await,
+                Err(reason) => Err(SecretError::Unavailable { name, reason }),
+            }
+        }
+    }
+}
+
+/// A `wasi:http` host: its variables and environment, and what reaches out
+/// through it.
 pub(super) struct WasiHost {
     vars: BTreeMap<String, String>,
-    secrets: EnvSecrets,
+    variables: Option<Variables>,
+    secrets: WasiSecrets,
     signer: RingSigner,
 }
 
 impl WasiHost {
-    /// The host whose environment is `vars`, as `(name, value)`.
-    pub(super) fn new(vars: impl IntoIterator<Item = (String, String)>) -> Self {
+    /// The host whose environment is `vars`, as `(name, value)`, holding
+    /// what `held` names beside it.
+    pub(super) fn new(vars: impl IntoIterator<Item = (String, String)>, held: Held) -> Self {
         let vars: BTreeMap<String, String> = vars.into_iter().collect();
         Self {
-            secrets: EnvSecrets::from_vars(vars.clone()),
+            secrets: WasiSecrets {
+                held,
+                environment: EnvSecrets::from_vars(vars.clone()),
+            },
             signer: RingSigner::default(),
+            variables: held.variables,
             vars,
         }
     }
@@ -44,14 +113,14 @@ impl WasiHost {
 #[cfg(feature = "spin")]
 const SPIN_DATABASE: &str = "HERALD_SPIN_DATABASE";
 
-#[cfg(feature = "spin")]
+#[cfg(feature = "spin-postgres")]
 type Database = super::spin::SpinSql;
-#[cfg(not(feature = "spin"))]
+#[cfg(not(feature = "spin-postgres"))]
 type Database = Unoffered;
 
 impl Host for WasiHost {
     type Http = WasiHttp;
-    type Secrets = EnvSecrets;
+    type Secrets = WasiSecrets;
     type Clock = SystemClock;
     type Signer = RingSigner;
     type Verifier = RingVerifier;
@@ -60,7 +129,7 @@ impl Host for WasiHost {
 
     fn connect(&self, base: Base<'_>, outbound: &Outbound) -> Result<WasiHttp, String> {
         plain(outbound, "a WASI component")?;
-        Reaching::unresolved(base, self.var(EGRESS_GUARDED))
+        Reaching::unresolved(base, self.var(EGRESS_GUARDED).as_deref())
             .map(|reaching| WasiHttp::new(reaching, outbound))
     }
 
@@ -68,14 +137,18 @@ impl Host for WasiHost {
         Some(&WasiTimer)
     }
 
-    fn var(&self, name: &str) -> Option<&str> {
-        self.vars
-            .get(name)
-            .map(String::as_str)
-            .filter(|value| !value.is_empty())
+    fn var(&self, name: &str) -> Option<Cow<'_, str>> {
+        match held(self.variables, name) {
+            Ok(Some(value)) if !value.is_empty() => Some(Cow::Owned(value)),
+            _ => self
+                .vars
+                .get(name)
+                .filter(|value| !value.is_empty())
+                .map(|value| Cow::Borrowed(value.as_str())),
+        }
     }
 
-    fn secrets(&self) -> &EnvSecrets {
+    fn secrets(&self) -> &WasiSecrets {
         &self.secrets
     }
 
@@ -95,11 +168,14 @@ impl Host for WasiHost {
         &RingVerifier
     }
 
-    #[cfg(feature = "spin")]
+    #[cfg(feature = "spin-postgres")]
     fn sql(&self, at: SqlAt<'_>) -> impl Future<Output = Result<Database, String>> {
         ready(match at {
+            #[cfg(feature = "spin")]
             SqlAt::Sqlite { busy, .. } => Ok(Database::Sqlite {
-                label: self.var(SPIN_DATABASE).unwrap_or("default").to_owned(),
+                label: self
+                    .var(SPIN_DATABASE)
+                    .map_or_else(|| "default".to_owned(), Cow::into_owned),
                 busy,
             }),
             SqlAt::Postgres {
@@ -110,11 +186,16 @@ impl Host for WasiHost {
                 url.name(),
                 herald_store_postgres::within(url.expose(), connect, statement),
             ))),
+            #[cfg(not(feature = "spin"))]
+            SqlAt::Sqlite { .. } | SqlAt::D1(_) | SqlAt::DurableObject { .. } => {
+                Err(UNOFFERED.to_owned())
+            }
+            #[cfg(feature = "spin")]
             SqlAt::D1(_) | SqlAt::DurableObject { .. } => Err(UNOFFERED.to_owned()),
         })
     }
 
-    #[cfg(not(feature = "spin"))]
+    #[cfg(not(feature = "spin-postgres"))]
     fn sql(&self, _: SqlAt<'_>) -> impl Future<Output = Result<Database, String>> {
         ready(Err(UNOFFERED.to_owned()))
     }

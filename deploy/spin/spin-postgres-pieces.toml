@@ -1,0 +1,39 @@
+spin_manifest_version = 2
+
+[application]
+name = "herald"
+
+[variables]
+herald_host = { default = "spin-postgres" }
+herald_config = { default = "/herald.toml" }
+herald_round_secret = { default = "", secret = true }
+
+[[trigger.http]]
+route = "/..."
+component = "herald"
+
+[component.herald]
+source = "../../target/wasm32-wasip2/release/herald_wasi.wasm"
+files = [{ source = ".", destination = "/" }]
+allowed_outbound_hosts = ["https://*:*", "postgres://*:*"]
+key_value_stores = ["default"]
+
+[component.herald.variables]
+herald_host = "{{ herald_host }}"
+herald_config = "{{ herald_config }}"
+herald_round_secret = "{{ herald_round_secret }}"
+
+[variables.herald_pieces_secret]
+required = true
+secret = true
+
+[[trigger.http]]
+route = "/herald/pieces/..."
+component = "herald-pieces"
+
+[component.herald-pieces]
+source = "../../target/wasm32-wasip2/release/herald_pieces_writer.wasm"
+key_value_stores = ["default"]
+
+[component.herald-pieces.variables]
+herald_pieces_secret = "{{ herald_pieces_secret }}"

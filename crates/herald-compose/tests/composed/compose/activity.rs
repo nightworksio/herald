@@ -88,6 +88,7 @@ fn each_run_is_kept_as_what_its_herald_was_composed_to_do_and_a_dry_one_keeps_no
         (Uses::Announces, RunKind::Announce),
         (Uses::Polls, RunKind::Poll),
         (Uses::Serves, RunKind::Server),
+        (Uses::Merges, RunKind::Merge),
     ] {
         let recorded = pollster::block_on(composed(uses).run(Recording));
         assert_eq!(recorded, Some(run), "{uses:?}");

@@ -132,7 +132,7 @@ impl Herald {
     /// answering each name and the directory it must lie in (none for the
     /// config's own) with its text, or `null` where its links lead outside
     /// that directory, serving as the host
-    /// named `hosting`: `worker`, `deno`, `node`, `vercel` or `netlify`.
+    /// named `hosting`: `worker`, `deno` or `node`.
     ///
     /// # Errors
     ///

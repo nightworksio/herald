@@ -107,7 +107,7 @@ fn a_json_log_writes_an_object_a_line_with_its_level_and_its_scrubbed_message() 
 #[test]
 fn the_variables_take_the_config_s_place_and_the_flags_take_theirs() {
     let vars = BTreeMap::from([(LOG_LEVEL, "error"), (LOG_FORMAT, "json")]);
-    let var = |name: &str| vars.get(name).copied();
+    let var = |name: &str| vars.get(name).copied().map(Cow::Borrowed);
     let log = Log::of(
         &configured(Level::Info, LogFormat::Text),
         var,
@@ -140,12 +140,24 @@ fn a_variable_naming_no_level_or_format_is_a_mistake_that_says_what_it_takes() {
     let config = herald_config::Log::default();
     let loud = BTreeMap::from([(LOG_LEVEL, "loud")]);
     assert_eq!(
-        Log::of(&config, |name| loud.get(name).copied(), scrubber(), clock()).map(|_| ()),
+        Log::of(
+            &config,
+            |name| loud.get(name).copied().map(Cow::Borrowed),
+            scrubber(),
+            clock()
+        )
+        .map(|_| ()),
         Err("HERALD_LOG_LEVEL is \"loud\"; it takes debug, info, warn, error".to_owned())
     );
     let yaml = BTreeMap::from([(LOG_FORMAT, "yaml")]);
     assert_eq!(
-        Log::of(&config, |name| yaml.get(name).copied(), scrubber(), clock()).map(|_| ()),
+        Log::of(
+            &config,
+            |name| yaml.get(name).copied().map(Cow::Borrowed),
+            scrubber(),
+            clock()
+        )
+        .map(|_| ()),
         Err("HERALD_LOG_FORMAT is \"yaml\"; it takes text, json".to_owned())
     );
     assert_eq!(level("warn"), Ok(Level::Warn));
@@ -182,14 +194,14 @@ fn the_scrubber_a_log_holds_is_the_one_it_was_given() {
 #[test]
 fn a_log_before_any_config_takes_the_level_and_format_the_variables_name_and_else_the_defaults() {
     let vars = BTreeMap::from([(LOG_LEVEL, "error"), (LOG_FORMAT, "json")]);
-    let named = Log::unconfigured(|name| vars.get(name).copied(), clock());
+    let named = Log::unconfigured(|name| vars.get(name).copied().map(Cow::Borrowed), clock());
     assert_eq!(named.format(), LogFormat::Json);
     assert_eq!(
         named.lines(told()),
         vec![r#"{"time":"2026-11-27T15:00:00Z","level":"error","message":"stopped"}"#.to_owned()]
     );
     let wrong = BTreeMap::from([(LOG_LEVEL, "loud"), (LOG_FORMAT, "yaml")]);
-    let defaults = Log::unconfigured(|name| wrong.get(name).copied(), clock());
+    let defaults = Log::unconfigured(|name| wrong.get(name).copied().map(Cow::Borrowed), clock());
     assert_eq!(defaults.format(), LogFormat::Text);
     assert_eq!(defaults.lines(told()).len(), 3);
 }
@@ -271,7 +283,7 @@ impl Http for Taking {
 
 #[test]
 fn a_log_hears_a_run_only_where_it_writes_debug_lines() {
-    let debug = |name: &str| (name == LOG_LEVEL).then_some("debug");
+    let debug = |name: &str| (name == LOG_LEVEL).then_some(Cow::Borrowed("debug"));
     let info = Log::unconfigured(|_| None, clock());
     assert!(!info.heard().hears());
     assert!(Log::unconfigured(debug, clock()).heard().hears());
@@ -300,7 +312,10 @@ fn a_log_hears_a_run_only_where_it_writes_debug_lines() {
 #[test]
 fn a_log_at_debug_writes_what_it_heard_before_its_lines_and_what_the_store_did_after() {
     let clock = clock();
-    let log = Log::unconfigured(|name| (name == LOG_LEVEL).then_some("debug"), clock.clone());
+    let log = Log::unconfigured(
+        |name| (name == LOG_LEVEL).then_some(Cow::Borrowed("debug")),
+        clock.clone(),
+    );
     let heard = log.heard();
     heard.keeping("sqlite");
     heard.wrote("ledger");

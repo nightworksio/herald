@@ -1,6 +1,6 @@
 # ADR-0041: An owner learns of its repositories by push, and reads as a GitHub App
 
-**Status:** Accepted; deployments a GitHub App delivers, with Deployments: read, extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md)
+**Status:** Accepted; deployments a GitHub App delivers, with Deployments: read, extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); decision 4 extended by [ADR-0118](0118-a-repo-variables-store-writes-with-a-token-herald-mints-as-a-github-app-holding-variables-write-on-the-repository-alone.md), minting a `repo-variables` store's tokens
 **Date:** 2026-11-16
 
 ## Context

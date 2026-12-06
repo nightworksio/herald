@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use herald_core::{Kind, SecretRef};
 use herald_kinds::{
-    Bound, Call, Credential, Fault, Host, Permit, Polling, Probed, Remembers, Source, SourceConfig,
-    SourceKind, UNDOCUMENTED, When,
+    Bound, Call, Credential, Fault, Host, Job, Permit, Polling, Probed, Remembers, Source,
+    SourceConfig, SourceKind, UNDOCUMENTED, When,
 };
 use herald_ports::{Method, Secret};
 use herald_wire::oci::Failure;
@@ -48,6 +48,7 @@ impl SourceKind for OciKind {
                 "https://docs.docker.com/reference/api/registry/auth/",
             ],
             when: When::Set("repository"),
+            job: Job::Apart,
             calls: &[
                 Call {
                     method: Method::Get,
@@ -72,6 +73,7 @@ impl SourceKind for OciKind {
                 "https://distribution.github.io/distribution/spec/api/#catalog",
             ],
             when: When::Set("catalog"),
+            job: Job::Apart,
             calls: &[Call {
                 method: Method::Get,
                 path: "/v2/_catalog",
@@ -83,6 +85,7 @@ impl SourceKind for OciKind {
             why: "the token service the registry's challenge names issues it to the credential the registry takes",
             documented: &["https://docs.docker.com/reference/api/registry/auth/"],
             when: When::Always,
+            job: Job::Apart,
             calls: &[Call {
                 method: Method::Get,
                 path: "/*",

@@ -1,12 +1,15 @@
 #:schema ../../herald.schema.json
 # The config CI's dogfood job announces a sample release with, through
-# herald's own Action, against the recorded-fixture server (ADR-0010).
+# herald's own Action, against the recorded-fixture server (ADR-0010). The
+# job runs on a pull request or a tag and reads back only what it saved
+# itself, so a run on any ref saves.
 version = 1
 
 [store]
 kind = "actions-cache"
 prefix = "dogfood"
 key = { secret = "HERALD_STORE_KEY" }
+saves = "each-ref"
 
 [markers]
 key = { secret = "HERALD_MARKER_SECRET" }

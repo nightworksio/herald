@@ -1,6 +1,6 @@
 //! What an email destination may do through each transport (ADR-0100).
 
-use herald_kinds::{Call, Host, Permit, When, call};
+use herald_kinds::{Call, Host, Job, Permit, When, call};
 use herald_ports::Method;
 
 const SES: When = When::Is("transport", "ses");
@@ -31,6 +31,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.aws.amazon.com/ses/latest/dg/control-user-access.html",
         ],
         when: SES,
+        job: Job::Apart,
         calls: &[call(Method::Post, "/v2/email/outbound-emails")],
     },
     Permit {
@@ -39,6 +40,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "AWS maps SES v2's GetAccount operation to this IAM action",
         documented: &[SES_ACTIONS],
         when: SES,
+        job: Job::Apart,
         calls: &[call(Method::Get, "/v2/email/account")],
     },
     Permit {
@@ -52,6 +54,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             MAILGUN_RBAC,
         ],
         when: MAILGUN,
+        job: Job::Apart,
         calls: &[call(Method::Post, "/v3/{}/messages.mime")],
     },
     Permit {
@@ -66,6 +69,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://documentation.mailgun.com/docs/mailgun/api-reference/authentication#domain-sending-keys",
         ],
         when: MAILGUN,
+        job: Job::Apart,
         calls: &[call(Method::Get, "/v4/domains/{}")],
     },
     Permit {
@@ -79,6 +83,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://developers.google.com/identity/protocols/oauth2/service-account#delegatingauthority",
         ],
         when: GMAIL,
+        job: Job::Apart,
         calls: &[
             GOOGLE_TOKEN,
             call(Method::Post, "/upload/gmail/v1/users/me/messages/send"),
@@ -95,6 +100,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow#first-case-access-token-request-with-a-shared-secret",
         ],
         when: GRAPH,
+        job: Job::Apart,
         calls: &[
             MICROSOFT_TOKEN,
             call(Method::Post, "/v1.0/users/{}/sendMail"),
@@ -110,6 +116,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             POSTMARK_TOKEN,
         ],
         when: POSTMARK,
+        job: Job::Apart,
         calls: &[call(Method::Post, "/email"), call(Method::Get, "/server")],
     },
     Permit {
@@ -118,6 +125,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "a key restricted to sending can only send emails",
         documented: &[RESEND_KEYS],
         when: RESEND,
+        job: Job::Apart,
         calls: &[call(Method::Post, "/emails")],
     },
     Permit {
@@ -128,6 +136,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Resend answers a key restricted to sending with `restricted_api_key` for anything but sending",
         documented: &[RESEND_ERRORS, RESEND_KEYS],
         when: RESEND,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/emails/{}"),
             call(Method::Get, "/domains"),
@@ -143,6 +152,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://developers.google.com/workspace/gmail/imap/xoauth2-protocol#oauth_20_scopes",
         ],
         when: When::All(&[SMTP, When::Is("oauth", "google")]),
+        job: Job::Apart,
         calls: &[GOOGLE_TOKEN],
     },
     Permit {
@@ -155,6 +165,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth#add-the-pop-imap-or-smtp-permissions-to-your-microsoft-entra-application",
         ],
         when: When::All(&[SMTP, When::Is("oauth", "microsoft")]),
+        job: Job::Apart,
         calls: &[MICROSOFT_TOKEN],
     },
     Permit {
@@ -165,6 +176,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "SMTP submission is the server's own to allow; herald makes no HTTP request for it",
         documented: &["https://www.rfc-editor.org/rfc/rfc4954.html"],
         when: When::All(&[SMTP, When::Unset("oauth")]),
+        job: Job::Apart,
         calls: &[],
     },
 ];

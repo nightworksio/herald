@@ -10,6 +10,10 @@ format = "inline-toml"
 
 [local_server.config_stores.herald.contents]
 "herald.toml" = "version = 1\n[store]\nkind = \"fastly-kv\"\n"
+"GITHUB_REPOSITORY" = "cli/cli"
+"EMPTY" = ""
+"HERALD_CONFORMANCE" = "conforms"
+"HERALD_CONFORMANCE_EMPTY" = ""
 
 [local_server.secret_stores]
 [[local_server.secret_stores.herald]]

@@ -677,7 +677,7 @@ async fn prepared_models<S: Secrets>(
     uses: Uses,
 ) -> Result<Vec<PreparedModel>, PrepareError> {
     let mut models = Vec::new();
-    for (name, model) in config.models.iter().filter(|_| uses >= Uses::Polls) {
+    for (name, model) in config.models.iter().filter(|_| uses.asks()) {
         let key = herald_kinds::optional(read, model.key.as_ref()).await?;
         let aws = match (&model.bedrock, &key) {
             (Some(reached), None) => Some(bedrock::Keys {
@@ -719,7 +719,7 @@ async fn prepared_instance(
     uses: Uses,
 ) -> Result<(Vec<Secret>, Option<PreparedPages>), PrepareError> {
     let mut instance = Vec::new();
-    if uses == Uses::Serves || config.federation.pages.is_some() {
+    if uses.announces() && (uses == Uses::Serves || config.federation.pages.is_some()) {
         for key in &config.federation.keys {
             instance.push(read.secret(&key.secret).await?);
         }
@@ -728,7 +728,7 @@ async fn prepared_instance(
         .federation
         .pages
         .as_ref()
-        .filter(|_| uses != Uses::Serves)
+        .filter(|_| matches!(uses, Uses::Announces | Uses::Polls))
     {
         Some(pages) => Some(PreparedPages {
             token: match pages.branch {
@@ -843,12 +843,49 @@ pub(crate) fn signing(
     })
 }
 
+/// What a run that serves `config` answers with: each destination's
+/// commands, as `resolved` reaches it, and each source's and GitHub App's
+/// webhook secret, read from `read`.
+async fn served(
+    config: &Config,
+    resolved: &BTreeMap<&DestinationName, Resolved<'_>>,
+    read: &ReadSecrets,
+) -> Result<(Vec<(DestinationName, Interacted)>, Webhooks), PrepareError> {
+    let mut interacting = Vec::new();
+    for (name, resolved) in resolved {
+        if let Some(found) = resolved
+            .destination
+            .interacts(&resolved.secret, read)
+            .await?
+        {
+            interacting.push(((*name).clone(), found));
+        }
+    }
+    let mut webhooks = Webhooks::default();
+    for (name, source) in &config.sources {
+        if let Some(named) = source.webhook() {
+            webhooks
+                .sources
+                .insert(name.clone(), read.secret(&named.secret).await?);
+        }
+    }
+    for (name, app) in &config.github_apps {
+        if let Some(named) = &app.webhook {
+            webhooks
+                .apps
+                .insert(name.clone(), read.secret(&named.secret).await?);
+        }
+    }
+    Ok((interacting, webhooks))
+}
+
 /// `config`'s routes with every credential and marker key resolved through
 /// `secrets` and `signer`, with what else a run that `uses` it needs: each
 /// source's token where it polls, and where it serves, each destination's
-/// commands and each source's webhook secret. Every secret the run needs
-/// beside its store's is read first, and every one that cannot be is named
-/// at once.
+/// commands and each source's webhook secret. A run that merges resolves
+/// no route, and the token of each source a merge queue merges in alone.
+/// Every secret the run needs beside its store's is read first, and every
+/// one that cannot be is named at once.
 ///
 /// # Errors
 ///
@@ -861,11 +898,16 @@ pub async fn prepare<S: Secrets, G: Signer>(
     uses: Uses,
 ) -> Result<Prepared, PrepareError> {
     let read = read(config, secrets, uses).await?;
-    let resolved = destination_secrets(config, &read, signer).await?;
-    let routes = prepared_routes(config, &resolved)?;
+    let (resolved, routes) = if uses.announces() {
+        let resolved = destination_secrets(config, &read, signer).await?;
+        let routes = prepared_routes(config, &resolved)?;
+        (resolved, routes)
+    } else {
+        (BTreeMap::new(), Vec::new())
+    };
     let mut sources = Vec::new();
     let mut mintings = Mintings::default();
-    for (name, source) in config.sources.iter().filter(|_| uses >= Uses::Polls) {
+    for (name, source) in config.sources_used(uses) {
         let token = match source.installed() {
             Some(installed) => mintings
                 .of((&config.github_apps, &read), name, installed)
@@ -900,34 +942,12 @@ pub async fn prepare<S: Secrets, G: Signer>(
             hook,
         });
     }
-    let mut interacting = Vec::new();
-    let mut webhooks = Webhooks::default();
     let (instance, pages) = prepared_instance(config, &read, uses).await?;
-    if uses == Uses::Serves {
-        for (name, resolved) in &resolved {
-            if let Some(found) = resolved
-                .destination
-                .interacts(&resolved.secret, &read)
-                .await?
-            {
-                interacting.push(((*name).clone(), found));
-            }
-        }
-        for (name, source) in &config.sources {
-            if let Some(named) = source.webhook() {
-                webhooks
-                    .sources
-                    .insert(name.clone(), read.secret(&named.secret).await?);
-            }
-        }
-        for (name, app) in &config.github_apps {
-            if let Some(named) = &app.webhook {
-                webhooks
-                    .apps
-                    .insert(name.clone(), read.secret(&named.secret).await?);
-            }
-        }
-    }
+    let (interacting, webhooks) = if uses == Uses::Serves {
+        served(config, &resolved, &read).await?
+    } else {
+        (Vec::new(), Webhooks::default())
+    };
     Ok(Prepared {
         models: prepared_models(config, (&read, secrets), uses).await?,
         routes,
