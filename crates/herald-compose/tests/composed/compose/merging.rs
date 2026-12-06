@@ -120,6 +120,11 @@ fn a_queue_whose_pause_or_wait_leaves_its_host_no_room_is_not_composed() {
         Some("[merge_queues.app] update_wait, 25s, and [server.work] spare, 10s, leave no time for a step in the 30s a round may run on the netlify host; make update_wait shorter".to_owned())
     );
     assert_eq!(
+        refused(queued("command", "update_wait = \"25s\"\n", ""), Netlify),
+        None,
+        "a queue herald merge-queue --apply steps is judged by no host"
+    );
+    assert_eq!(
         refused(queued("rounds", room, ""), Fastly),
         None,
         "Fastly takes no step, so it judges none"
