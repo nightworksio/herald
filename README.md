@@ -137,7 +137,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: herald
+  group: herald-${{ github.ref_name }}
 
 jobs:
   announce:
@@ -155,7 +155,7 @@ jobs:
 
 The Action's `command` is `announce` where neither it nor `args` is given; `poll`, `housekeep`, `merge-queue` and `doctor` (with `online: true`, `--online`) run those commands, and `args` runs any of herald's, one argument to a line (inputs in [`action.yml`](action.yml)). The Action puts the binary's directory on the job's `PATH`, so a later step runs `herald`, and names it and its version as the outputs `binary` and `version`. `command: deploy` deploys a Cloudflare Worker or a Deno Deploy app from the release's attested archive, with the config, once `herald doctor` finds nothing it lacks on that host ([deploy](deploy/README.md#from-the-action)).
 
-The `markers` store keeps herald's never-twice ledger in the posts herald makes, so the run writes nothing to the repository. It has no compare-and-set, so the `concurrency` group keeps to one herald run at a time.
+The `markers` store keeps herald's never-twice ledger in the posts herald makes, so the run writes nothing to the repository. It has no compare-and-set, so the release's own `concurrency` group keeps to one herald run at a time.
 `[markers] key` names the secret every route's markers are keyed with; where
 it is absent, a route's key is derived from its destination's credential, so
 a new credential gives the route new markers. `herald token marker` prints a new
@@ -205,7 +205,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: herald
+  group: herald-${{ inputs.tag || github.ref_name }}
 
 jobs:
   herald:
@@ -226,6 +226,9 @@ jobs:
 A `workflow_dispatch` run starts even where the run's own token dispatches
 it, unlike most events that token makes
 ([GitHub](https://docs.github.com/en/actions/concepts/security/github_token)).
+Each announcement runs in its release's own `concurrency` group, and the polls
+in the default branch's, so no poll cancels an announcement waiting for its
+turn.
 
 ### herald's own ActivityPub actor
 
