@@ -238,6 +238,13 @@ fn doctor_permissions_prints_what_the_config_needs_and_no_value_of_its_environme
         "{}",
         run.out
     );
+    assert!(
+        run.out.contains(
+            "\nThe store (git-branch):\n  - keep each record as a file on the branch, and make the branch where it is missing: Contents: write, or a classic token's `repo`\n"
+        ),
+        "{}",
+        run.out
+    );
     for held in ["GITHUB_TOKEN", "HERALD_DISCORD_TOKEN", "HERALD_STORE_KEY"] {
         assert!(!run.out.contains(config.vars[held].as_str()));
     }

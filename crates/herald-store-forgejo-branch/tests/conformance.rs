@@ -19,7 +19,7 @@ mod conformance {
         Subscriptions, Version, Written,
     };
     use herald_records::RecordBackend;
-    use herald_store_forgejo_branch::{ForgejoBranch, ForgejoBranchStore};
+    use herald_store_forgejo_branch::{ForgejoBranch, ForgejoBranchKind, ForgejoBranchStore};
     use herald_testing::store_conformance;
     use serde_json::{Value, json};
 
@@ -324,6 +324,30 @@ mod conformance {
         });
         assert_eq!(pollster::block_on(store_conformance(&forgejo)), Ok(()));
         assert!(herald_ports::Store::writes_one_at_a_time(&forgejo));
+    }
+
+    #[test]
+    fn each_request_the_store_makes_is_one_its_kind_declares() {
+        let forgejo = Forgejo::of(Model {
+            branch: false,
+            empty: true,
+            ..Model::default()
+        });
+        assert_eq!(
+            pollster::block_on(store_conformance(&store(forgejo.clone()))),
+            Ok(())
+        );
+        let permits = <ForgejoBranchKind as herald_kinds::StoreKind>::PERMITS;
+        let undeclared: Vec<String> = forgejo
+            .requests()
+            .into_iter()
+            .filter(|request| {
+                let (method, path) = request.split_once(' ').unwrap_or_default();
+                let path = path.split('?').next().unwrap_or_default();
+                !herald_kinds::declares(permits, method, &format!("/repos/o/r{path}"))
+            })
+            .collect();
+        assert_eq!(undeclared, Vec::<String>::new());
     }
 
     #[test]

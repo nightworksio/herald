@@ -88,7 +88,7 @@ fn each_permission_is_said_with_the_tables_needing_it_what_it_depends_on_and_why
     );
     assert_eq!(
         printed(&[]),
-        "What this config needs at each platform (ADR-0100):\n\nNo destination or source.\n"
+        "What this config needs at each platform (ADR-0100):\n\nNo destination, source or store.\n"
     );
 }
 
@@ -106,6 +106,50 @@ fn a_name_holding_a_line_break_stays_on_its_line() {
         printed(&needs),
         "What this config needs at each platform (ADR-0100):\n\
          \n\
-         The destination chat   calls https://elsewhere (slack):\n"
+         The destination chat   calls https://elsewhere (slack):\n\
+         \x20 needs no permission, holds no credential and calls no host\n"
+    );
+}
+
+#[test]
+fn the_store_is_said_by_its_kind_alone() {
+    let needs = [
+        Needs {
+            role: Role::Store,
+            name: "store".to_owned(),
+            kind: "git-branch",
+            needs: vec![Need {
+                permit: Permit {
+                    feature: "keep each record",
+                    platform_permission: &["Contents: write"],
+                    ..PERMIT
+                },
+                by: Vec::new(),
+                depends: Vec::new(),
+            }],
+            hosts: vec!["https://api.github.com".to_owned()],
+            credentials: vec!["key".to_owned()],
+        },
+        Needs {
+            role: Role::Store,
+            name: "store".to_owned(),
+            kind: "markers",
+            needs: Vec::new(),
+            hosts: Vec::new(),
+            credentials: Vec::new(),
+        },
+    ];
+    assert_eq!(
+        printed(&needs),
+        "What this config needs at each platform (ADR-0100):\n\
+         \n\
+         The store (git-branch):\n\
+         \x20 - keep each record: Contents: write\n\
+         \x20   why: GitHub's box names it\n\
+         \x20 holds the credential `key`\n\
+         \x20 calls https://api.github.com\n\
+         \n\
+         The store (markers):\n\
+         \x20 needs no permission, holds no credential and calls no host\n"
     );
 }

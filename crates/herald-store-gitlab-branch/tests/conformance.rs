@@ -19,7 +19,7 @@ mod conformance {
         Subscriptions, Version, Written,
     };
     use herald_records::{RecordBackend, Wrote};
-    use herald_store_gitlab_branch::{GitLabBranch, GitLabBranchStore};
+    use herald_store_gitlab_branch::{GitLabBranch, GitLabBranchKind, GitLabBranchStore};
     use herald_testing::store_conformance;
     use serde_json::{Value, json};
 
@@ -318,6 +318,30 @@ mod conformance {
         });
         assert_eq!(block(store_conformance(&gitlab)), Ok(()));
         assert!(herald_ports::Store::writes_one_at_a_time(&gitlab));
+    }
+
+    #[test]
+    fn each_request_the_store_makes_is_one_its_kind_declares() {
+        let gitlab = GitLab::of(Model {
+            branch: Branched::Empty,
+            ..Model::default()
+        });
+        assert_eq!(block(store_conformance(&store(gitlab.clone()))), Ok(()));
+        let permits = <GitLabBranchKind as herald_kinds::StoreKind>::PERMITS;
+        let undeclared: Vec<String> = gitlab
+            .requests()
+            .into_iter()
+            .filter(|request| {
+                let (method, path) = request.split_once(' ').unwrap_or_default();
+                let path = path.split('?').next().unwrap_or_default();
+                !herald_kinds::declares(
+                    permits,
+                    method,
+                    &format!("/projects/group%2Fsub%2Fproject{path}"),
+                )
+            })
+            .collect();
+        assert_eq!(undeclared, Vec::<String>::new());
     }
 
     #[test]

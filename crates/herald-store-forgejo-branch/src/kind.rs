@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{GITHUB_API_URL, Local, Opened, Opening, StoreConfig, StoreKind};
-use herald_ports::RecordOptions;
+use herald_kinds::{
+    GITHUB_API_URL, Host, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call,
+};
+use herald_ports::{Method, RecordOptions};
 use herald_wire::forgejo;
 
 use crate::{ForgejoBranch, StoreOptions};
@@ -23,6 +25,31 @@ impl StoreKind for ForgejoBranchKind {
     const NAME: &str = "forgejo-branch";
     const DESCRIPTION: &str =
         "One file per record on a `herald-state` branch of a Forgejo repository.";
+    const PERMITS: &[Permit] = &[Permit {
+        feature: "keep each record as a file on the branch",
+        platform_permission: &["`write:repository`"],
+        why: "Forgejo's token scope page maps each route under /repos to `repository`, and a write to its write scope",
+        documented: &["https://forgejo.org/docs/latest/user/authentication/token-scope/"],
+        when: When::Always,
+        calls: &[
+            call(Method::Get, "/repos/{}/{}/branches/*"),
+            call(Method::Get, "/repos/{}/{}/git/trees/{}"),
+            call(Method::Get, "/repos/{}/{}/contents/*"),
+            call(Method::Post, "/repos/{}/{}/contents/*"),
+            call(Method::Put, "/repos/{}/{}/contents/*"),
+            call(Method::Delete, "/repos/{}/{}/contents/*"),
+        ],
+    }];
+    const HOSTS: &[Host] = &[Host {
+        origin: "{api=Codeberg's `https://codeberg.org/api/v1` where `repository` is given, else the run's own `GITHUB_API_URL`}",
+        when: When::Always,
+    }];
+    const CARRIES: &[&str] = &[
+        "the token as `Authorization: token`, `Accept: application/json` and herald's `User-Agent`",
+        "the repository's and the branch's names in the path",
+        "each record, sealed with the store's key, and its path",
+        "a commit message naming the record's path",
+    ];
 
     type Options = StoreOptions;
 }

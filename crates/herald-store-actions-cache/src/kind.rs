@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use herald_core::{RecordKind, SecretRef};
-use herald_kinds::{Local, Offer, Opened, Opening, StoreConfig, StoreKind};
-use herald_ports::RecordOptions;
+use herald_kinds::{
+    Host, Local, Offer, Opened, Opening, Permit, SECRET_URL, StoreConfig, StoreKind, When, call,
+};
+use herald_ports::{Method, RecordOptions};
 
 use crate::{ActionsCache, StoreOptions};
 
@@ -22,6 +24,44 @@ impl StoreKind for ActionsCacheKind {
     const NAME: &str = "actions-cache";
     const DESCRIPTION: &str = "Generations of the GitHub Actions cache.";
     const NEEDS: Offer = Offer::WorkflowCache;
+    const PERMITS: &[Permit] = &[Permit {
+        feature: "keep each generation of records as an entry of the Actions cache",
+        platform_permission: &[],
+        why: "the cache's results service takes the runner's own `ACTIONS_RUNTIME_TOKEN`, which herald's Action hands on",
+        documented: &[],
+        when: When::Always,
+        calls: &[
+            call(
+                Method::Post,
+                "/twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL",
+            ),
+            call(
+                Method::Post,
+                "/twirp/github.actions.results.api.v1.CacheService/CreateCacheEntry",
+            ),
+            call(
+                Method::Post,
+                "/twirp/github.actions.results.api.v1.CacheService/FinalizeCacheEntryUpload",
+            ),
+            call(Method::Get, SECRET_URL),
+            call(Method::Put, SECRET_URL),
+        ],
+    }];
+    const HOSTS: &[Host] = &[
+        Host {
+            origin: "the results service the run's `ACTIONS_RESULTS_URL` names",
+            when: When::Always,
+        },
+        Host {
+            origin: "the HTTPS blob URL the results service answers for each generation",
+            when: When::Always,
+        },
+    ];
+    const CARRIES: &[&str] = &[
+        "`ACTIONS_RUNTIME_TOKEN` as `Authorization: Bearer` and herald's `User-Agent`, to the results service alone",
+        "each cache key, its `prefix` and a generation's number, and the cache's version",
+        "each generation of records, sealed with the store's key, to the blob URL alone",
+    ];
 
     type Options = StoreOptions;
 }

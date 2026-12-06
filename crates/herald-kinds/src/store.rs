@@ -5,7 +5,7 @@ use std::sync::Arc;
 use herald_core::{RecordKind, SecretRef};
 use herald_ports::RecordOptions;
 
-use crate::{Itself, Local, Opened, Opening};
+use crate::{Host, Itself, Local, Opened, Opening, Permit};
 
 /// The `[store]` table in `herald.toml`, read: what every kind of store's
 /// options are to the config and the flows that read it.
@@ -143,6 +143,13 @@ pub trait StoreKind: 'static {
     /// Whether its table also says how long records are kept, with
     /// `keep_deliveries`, `keep_ledger` and `keep_notes`.
     const RETAINED: bool = true;
+
+    /// Each permission, scope or role it uses at its platform (ADR-0100).
+    const PERMITS: &[Permit];
+    /// Each host it calls.
+    const HOSTS: &[Host];
+    /// What its requests carry.
+    const CARRIES: &[&str];
 
     /// The options its table reads into.
     type Options: StoreConfig + Clone;

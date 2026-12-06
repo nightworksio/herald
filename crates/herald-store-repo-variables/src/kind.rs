@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{GITHUB_TOKEN, Local, Opened, Opening, StoreConfig, StoreKind};
-use herald_ports::RecordOptions;
+use herald_kinds::{
+    GITHUB_TOKEN, Host, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call,
+};
+use herald_ports::{Method, RecordOptions};
 
 use crate::{LockLease, RepoVariables, StoreOptions};
 
@@ -18,6 +20,33 @@ pub enum RepoVariablesKind {}
 impl StoreKind for RepoVariablesKind {
     const NAME: &str = "repo-variables";
     const DESCRIPTION: &str = "The repository's variables.";
+    const PERMITS: &[Permit] = &[Permit {
+        feature: "keep each record as a repository variable: list, read, create, update and delete them",
+        platform_permission: &["Variables: write", "a classic token's `repo`"],
+        why: "GitHub's repository variable boxes name Variables: write for each write, and a classic token's `repo` scope; no workflow's GITHUB_TOKEN can be given it",
+        documented: &[
+            "https://docs.github.com/en/rest/actions/variables#create-a-repository-variable--fine-grained-access-tokens",
+            "https://docs.github.com/en/rest/actions/variables#update-a-repository-variable--fine-grained-access-tokens",
+        ],
+        when: When::Always,
+        calls: &[
+            call(Method::Get, "/repos/{}/{}/actions/variables"),
+            call(Method::Post, "/repos/{}/{}/actions/variables"),
+            call(Method::Get, "/repos/{}/{}/actions/variables/{}"),
+            call(Method::Patch, "/repos/{}/{}/actions/variables/{}"),
+            call(Method::Delete, "/repos/{}/{}/actions/variables/{}"),
+        ],
+    }];
+    const HOSTS: &[Host] = &[Host {
+        origin: "{api=https://api.github.com}",
+        when: When::Always,
+    }];
+    const CARRIES: &[&str] = &[
+        "the token as `Authorization: Bearer`, GitHub's `Accept` and API version headers, and herald's `User-Agent`",
+        "the repository's name in the path",
+        "each record, sealed with the store's key, and its path",
+        "the store's lock, a variable of its own holding a value no other run takes it as",
+    ];
 
     type Options = StoreOptions;
 }

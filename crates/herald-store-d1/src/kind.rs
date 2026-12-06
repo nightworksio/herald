@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{Local, Offer, Opened, Opening, SqlAt, StoreConfig, StoreKind, unopened};
+use herald_kinds::{
+    Host, Local, Offer, Opened, Opening, Permit, SqlAt, StoreConfig, StoreKind, unopened,
+};
 use herald_ports::RecordOptions;
 use herald_records::{Dialect, SqlRecords};
 
@@ -15,6 +17,9 @@ impl StoreKind for D1Kind {
     const NAME: &str = "d1";
     const DESCRIPTION: &str = "Cloudflare D1, through the Worker's binding.";
     const NEEDS: Offer = Offer::D1;
+    const PERMITS: &[Permit] = &[];
+    const HOSTS: &[Host] = &[];
+    const CARRIES: &[&str] = &[];
 
     type Options = StoreOptions;
 }

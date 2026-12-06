@@ -10,22 +10,30 @@ use herald_kinds::UNDOCUMENTED;
 /// no config decides.
 const DEPENDS: &str = "needed only where";
 
-/// Writes to `out` each permission each destination and source of the
-/// config `needs` lists uses, the tables that need it, what it depends on
-/// where no config decides it, each key naming its credentials, and each
-/// host each one calls, each line said on its own so no value breaks one.
+/// What is said of a destination, source or store that needs nothing at a
+/// platform.
+const NOTHING: &str = "  needs no permission, holds no credential and calls no host";
+
+/// Writes to `out` each permission each destination, source and the store
+/// of the config `needs` lists uses, the tables that need it, what it
+/// depends on where no config decides it, each key naming its credentials,
+/// and each host each one calls, each line said on its own so no value
+/// breaks one.
 pub(crate) fn print(needs: &[Needs], out: &mut dyn Write) {
     let mut lines = vec!["What this config needs at each platform (ADR-0100):".to_owned()];
     if needs.is_empty() {
-        lines.extend([String::new(), "No destination or source.".to_owned()]);
+        lines.extend([String::new(), "No destination, source or store.".to_owned()]);
     }
     for needed in needs {
-        let role = match needed.role {
-            Role::Destination => "destination",
-            Role::Source => "source",
-        };
         lines.push(String::new());
-        lines.push(format!("The {role} {} ({}):", needed.name, needed.kind));
+        lines.push(match needed.role {
+            Role::Destination => format!("The destination {} ({}):", needed.name, needed.kind),
+            Role::Source => format!("The source {} ({}):", needed.name, needed.kind),
+            Role::Store => format!("The store ({}):", needed.kind),
+        });
+        if needed.needs.is_empty() && needed.credentials.is_empty() && needed.hosts.is_empty() {
+            lines.push(NOTHING.to_owned());
+        }
         for need in &needed.needs {
             lines.extend(said(need));
         }
