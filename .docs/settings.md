@@ -3952,7 +3952,7 @@ A source's `areas` as the schema shows it.
 
 ## Shipped presets
 
-Each preset herald ships, the parameters a `[presets.<name>]` table gives it, and the tables it expands to, each named `<name>-` and then as written here.
+Each preset herald ships, the parameters a `[presets.<name>]` table gives it, the keys it takes besides, and the tables it expands to, each named `<name>-` and then as written here.
 
 ### `herald:announce-releases`
 
@@ -3965,6 +3965,22 @@ Each release of its sources, announced once to its destination with its notes.
 | `prereleases` | optional | Which pre-releases it announces: `include`, `exclude` or `only`. |
 | `title` | optional | The template of each announcement's title. |
 | `body` | optional | The template of each announcement's body. |
+
+It also takes each key a table it writes takes, of [`routes`](#routes), [`templates`](#templates), written into each such table.
+
+Its routes take their destination kind's own route options too:
+
+| Destination kind | Route options |
+|---|---|
+| `discord` | `channel`, `forum`, `subscribe`, `viewers` |
+| `mastodon` | `content_warning`, `language`, `limit`, `link_length`, `title`, `visibility` |
+| `matrix` | `room` |
+| `slack` | `channel`, `subscribe` |
+| `teams` | `conversation`, `subscribe`, `threads` |
+| `email` | `bcc`, `cc`, `separately`, `to` |
+| `activitypub` | `actor`, `content_warning`, `language`, `visibility` |
+| `herald` |  |
+| `herald-push` |  |
 
 ```toml
 [[routes]]
@@ -3990,6 +4006,22 @@ Each open pull request waiting on review past each of its stages, nudged at 09:0
 | `at` | optional | The wall-clock time, as "HH:MM", it nudges at. |
 | `days` | optional | The days it nudges on. |
 | `zone` | optional | The IANA time zone `at` and `days` are read in, such as "Europe/Amsterdam". |
+
+It also takes each key a table it writes takes, of [`routes`](#routes), [`rules`](#rules), [`views`](#views), written into each such table.
+
+Its routes take their destination kind's own route options too:
+
+| Destination kind | Route options |
+|---|---|
+| `discord` | `channel`, `forum`, `subscribe`, `viewers` |
+| `mastodon` | `content_warning`, `language`, `limit`, `link_length`, `title`, `visibility` |
+| `matrix` | `room` |
+| `slack` | `channel`, `subscribe` |
+| `teams` | `conversation`, `subscribe`, `threads` |
+| `email` | `bcc`, `cc`, `separately`, `to` |
+| `activitypub` | `actor`, `content_warning`, `language`, `visibility` |
+| `herald` |  |
+| `herald-push` |  |
 
 ```toml
 [[routes]]
@@ -4021,6 +4053,8 @@ A merge queue on one base branch, which a writer enters a pull request into by a
 | `runs` | optional | Who runs it: `herald`, herald's own serial queue, which works on every forge and plan, where not given; or `forge`, the forge's own merge queue or merge train. |
 | `enter` | optional | The gesture that enters a pull request: `{ label = "herald:merge" }` where not given, or another label or a comment's command. |
 
+It also takes each key a table it writes takes, of [`merge_queues`](#merge_queues), written into each such table.
+
 ```toml
 [merge_queues.queue]
 runs = "herald"
@@ -4037,6 +4071,22 @@ Each security alert of its sources, announced to its destination, which its rout
 | `sources` | always | The sources whose events its routes take, as `[sources]` names them. |
 | `title` | optional | The template of each announcement's title. |
 | `body` | optional | The template of each announcement's body. |
+
+It also takes each key a table it writes takes, of [`routes`](#routes), [`templates`](#templates), written into each such table.
+
+Its routes take their destination kind's own route options too:
+
+| Destination kind | Route options |
+|---|---|
+| `discord` | `channel`, `forum`, `subscribe`, `viewers` |
+| `mastodon` | `content_warning`, `language`, `limit`, `link_length`, `title`, `visibility` |
+| `matrix` | `room` |
+| `slack` | `channel`, `subscribe` |
+| `teams` | `conversation`, `subscribe`, `threads` |
+| `email` | `bcc`, `cc`, `separately`, `to` |
+| `activitypub` | `actor`, `content_warning`, `language`, `visibility` |
+| `herald` |  |
+| `herald-push` |  |
 
 ```toml
 [[routes]]
