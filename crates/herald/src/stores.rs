@@ -1,6 +1,7 @@
 //! The native binary as the host herald is composed on, its stores reached
 //! over the run's connections (ADR-0005, ADR-0017).
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
 
@@ -70,11 +71,8 @@ impl Host for Native<'_> {
         Ok(Box::new(NativeStreams::new(outbound)?))
     }
 
-    fn var(&self, name: &str) -> Option<&str> {
-        self.vars
-            .get(name)
-            .map(String::as_str)
-            .filter(|value| !value.is_empty())
+    fn var(&self, name: &str) -> Option<Cow<'_, str>> {
+        crate::var(self.vars, name).map(Cow::Borrowed)
     }
 
     fn secrets(&self) -> &EnvSecrets {

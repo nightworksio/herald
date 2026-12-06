@@ -64,7 +64,7 @@ pub async fn host_conformance<H: Host>(host: &H) -> Result<(), Failure> {
     let nonces = [host.nonce(), host.nonce()];
     let checks = [
         (
-            host.var(CONFORMANCE_VAR) == Some(CONFORMS),
+            host.var(CONFORMANCE_VAR).as_deref() == Some(CONFORMS),
             "a variable the platform sets was not read as set",
         ),
         (

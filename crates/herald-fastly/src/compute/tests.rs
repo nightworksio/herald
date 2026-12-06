@@ -52,9 +52,9 @@ fn the_service_gives_the_variables_it_holds_and_not_an_empty_one() {
         secrets: StoreSecrets,
         signer: herald_crypto::RingSigner::default(),
     };
-    assert_eq!(host.var("GITHUB_REPOSITORY"), Some("cli/cli"));
-    assert_eq!(host.var("EMPTY"), None);
-    assert_eq!(host.var("UNSET"), None);
+    assert_eq!(host.var("GITHUB_REPOSITORY").as_deref(), Some("cli/cli"));
+    assert_eq!(host.var("EMPTY").as_deref(), None);
+    assert_eq!(host.var("UNSET").as_deref(), None);
 }
 
 #[test]

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use herald_core::SecretRef;
@@ -61,8 +62,8 @@ impl StoreOptions {
     async fn branch(&self, opening: &dyn Opening) -> Result<ForgejoBranch, String> {
         let repository = opening.repository(self.repository.as_deref())?;
         let api = match (&self.api, &self.repository) {
-            (Some(api), _) => api.as_str(),
-            (None, Some(_)) => forgejo::API,
+            (Some(api), _) => Cow::Borrowed(api.as_str()),
+            (None, Some(_)) => Cow::Borrowed(forgejo::API),
             (None, None) => opening.var(GITHUB_API_URL).ok_or_else(|| {
                 format!("{GITHUB_API_URL} is not set; give the store's api, or run herald in the repository's Forgejo Actions")
             })?,
@@ -74,10 +75,10 @@ impl StoreOptions {
             )
             .await?;
         Ok(ForgejoBranch::new(
-            repository,
+            &repository,
             token,
             self.branch.as_deref(),
-            api,
+            &api,
         ))
     }
 }

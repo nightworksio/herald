@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use herald_core::SecretRef;
@@ -61,14 +62,14 @@ impl StoreOptions {
     /// token.
     async fn branch(&self, opening: &dyn Opening) -> Result<GitLabBranch, String> {
         let repository = match &self.repository {
-            Some(repository) => repository.as_str(),
+            Some(repository) => Cow::Borrowed(repository.as_str()),
             None => opening.var(CI_PROJECT_PATH).ok_or_else(|| {
                 format!("{CI_PROJECT_PATH} is not set; name the store's repository, or run herald in the project's GitLab CI/CD")
             })?,
         };
         let api = match (&self.api, &self.repository) {
-            (Some(api), _) => api.as_str(),
-            (None, Some(_)) => gitlab::API,
+            (Some(api), _) => Cow::Borrowed(api.as_str()),
+            (None, Some(_)) => Cow::Borrowed(gitlab::API),
             (None, None) => opening.var(CI_API_V4_URL).ok_or_else(|| {
                 format!("{CI_API_V4_URL} is not set; give the store's api, or run herald in the project's GitLab CI/CD")
             })?,
@@ -80,10 +81,10 @@ impl StoreOptions {
             )
             .await?;
         Ok(GitLabBranch::new(
-            repository,
+            &repository,
             token,
             self.branch.as_deref(),
-            api,
+            &api,
         ))
     }
 }

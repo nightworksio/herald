@@ -161,7 +161,7 @@ impl StoreConfig for StoreOptions {
             let repository = opening.repository(self.repository.as_deref())?;
             let writer = if let (Some(app), None) = (&self.app, &self.token) {
                 let minting = Arc::clone(&opening);
-                let (app, repository) = (app.clone(), repository.to_owned());
+                let (app, repository) = (app.clone(), repository.clone().into_owned());
                 Writer::Minted(Arc::new(move || -> Boxed<'o, Result<Secret, String>> {
                     let minting = Arc::clone(&minting);
                     let (app, repository) = (app.clone(), repository.clone());
@@ -171,7 +171,7 @@ impl StoreConfig for StoreOptions {
                 let token = self.token.as_ref().ok_or(ONE_WRITER)?;
                 Writer::Token(opening.secret(token.secret.as_str(), NEEDS_TOKEN).await?)
             };
-            let variables = RepoVariables::new(repository, self.api.as_deref())
+            let variables = RepoVariables::new(&repository, self.api.as_deref())
                 .locked(self.lock_lease, self.lock_patience);
             let http = opening.connect(variables.api())?;
             Ok(Opened::Kept(Box::new(

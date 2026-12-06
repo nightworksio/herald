@@ -2000,7 +2000,6 @@ dependencies = [
 name = "herald-wasi"
 version = "0.1.0"
 dependencies = [
- "elsa",
  "herald-compose",
  "herald-config",
  "herald-core",

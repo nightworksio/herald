@@ -47,17 +47,26 @@ fn holding() -> WasiHost {
 fn a_variable_the_host_holds_comes_before_its_environment_which_gives_the_rest() {
     let host = holding();
     assert_eq!(
-        host.var("GITHUB_REPOSITORY"),
+        host.var("GITHUB_REPOSITORY").as_deref(),
         Some("held GITHUB_REPOSITORY")
     );
     assert_eq!(
-        host.var("GITHUB_REPOSITORY"),
+        host.var("GITHUB_REPOSITORY").as_deref(),
         Some("held GITHUB_REPOSITORY")
     );
-    assert_eq!(host.var("HELD_EMPTY"), Some("from the environment"));
-    assert_eq!(host.var("UNREADABLE"), Some("from the environment"));
-    assert_eq!(host.var("ENVIRONMENT_ONLY"), Some("from the environment"));
-    assert_eq!(host.var("UNSET"), None);
+    assert_eq!(
+        host.var("HELD_EMPTY").as_deref(),
+        Some("from the environment")
+    );
+    assert_eq!(
+        host.var("UNREADABLE").as_deref(),
+        Some("from the environment")
+    );
+    assert_eq!(
+        host.var("ENVIRONMENT_ONLY").as_deref(),
+        Some("from the environment")
+    );
+    assert_eq!(host.var("UNSET").as_deref(), None);
 }
 
 #[test]
@@ -99,9 +108,9 @@ fn a_host_holding_its_variables_beside_its_environment_passes_the_host_suite() {
 #[test]
 fn the_host_gives_its_variables_and_refuses_a_database() {
     let host = hosted();
-    assert_eq!(host.var("GITHUB_REPOSITORY"), Some("cli/cli"));
-    assert_eq!(host.var("EMPTY"), None);
-    assert_eq!(host.var("UNSET"), None);
+    assert_eq!(host.var("GITHUB_REPOSITORY").as_deref(), Some("cli/cli"));
+    assert_eq!(host.var("EMPTY").as_deref(), None);
+    assert_eq!(host.var("UNSET").as_deref(), None);
     assert!(wstd::runtime::block_on(host.kv(herald_compose::KvAt::DenoKv(None))).is_err());
 }
 

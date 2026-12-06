@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
 
@@ -85,11 +86,11 @@ impl Host for FastlyHost {
             .map(|reaching| FastlyHttp::new(reaching, outbound))
     }
 
-    fn var(&self, name: &str) -> Option<&str> {
+    fn var(&self, name: &str) -> Option<Cow<'_, str>> {
         self.vars
             .get(name)
-            .map(String::as_str)
             .filter(|value| !value.is_empty())
+            .map(|value| Cow::Borrowed(value.as_str()))
     }
 
     fn secrets(&self) -> &StoreSecrets {

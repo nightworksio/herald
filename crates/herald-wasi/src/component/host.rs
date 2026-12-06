@@ -1,7 +1,7 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
 
-use elsa::sync::FrozenMap;
 use herald_compose::{EGRESS_GUARDED, Host, KvAt, Reaching, SqlAt, UNOFFERED, Unoffered, plain};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
@@ -54,7 +54,6 @@ impl Secrets for WasiSecrets {
 pub(super) struct WasiHost {
     vars: BTreeMap<String, String>,
     variables: Option<Variables>,
-    read: FrozenMap<String, Box<str>>,
     secrets: WasiSecrets,
     signer: RingSigner,
 }
@@ -73,7 +72,6 @@ impl WasiHost {
                 environment: EnvSecrets::from_vars(vars.clone()),
             },
             signer: RingSigner::default(),
-            read: FrozenMap::default(),
             variables,
             vars,
         }
@@ -100,23 +98,18 @@ impl Host for WasiHost {
 
     fn connect(&self, base: Base<'_>, outbound: &Outbound) -> Result<WasiHttp, String> {
         plain(outbound, "a WASI component")?;
-        Reaching::unresolved(base, self.var(EGRESS_GUARDED))
+        Reaching::unresolved(base, self.var(EGRESS_GUARDED).as_deref())
             .map(|reaching| WasiHttp::new(reaching, outbound))
     }
 
-    fn var(&self, name: &str) -> Option<&str> {
-        if let Some(read) = self.read.get(name) {
-            return Some(read);
-        }
+    fn var(&self, name: &str) -> Option<Cow<'_, str>> {
         match held(self.variables, name) {
-            Ok(Some(value)) if !value.is_empty() => {
-                Some(self.read.insert(name.to_owned(), value.into_boxed_str()))
-            }
+            Ok(Some(value)) if !value.is_empty() => Some(Cow::Owned(value)),
             _ => self
                 .vars
                 .get(name)
-                .map(String::as_str)
-                .filter(|value| !value.is_empty()),
+                .filter(|value| !value.is_empty())
+                .map(|value| Cow::Borrowed(value.as_str())),
         }
     }
 
@@ -144,7 +137,9 @@ impl Host for WasiHost {
     fn sql(&self, at: SqlAt<'_>) -> impl Future<Output = Result<Database, String>> {
         ready(match at {
             SqlAt::Sqlite { busy, .. } => Ok(Database::Sqlite {
-                label: self.var(SPIN_DATABASE).unwrap_or("default").to_owned(),
+                label: self
+                    .var(SPIN_DATABASE)
+                    .map_or_else(|| "default".to_owned(), Cow::into_owned),
                 busy,
             }),
             SqlAt::Postgres {

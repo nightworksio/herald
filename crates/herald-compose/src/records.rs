@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::atomic::AtomicUsize;
@@ -156,7 +157,7 @@ where
         )))
     }
 
-    fn var(&self, name: &str) -> Option<&str> {
+    fn var(&self, name: &str) -> Option<Cow<'_, str>> {
         self.host.var(name)
     }
 

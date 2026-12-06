@@ -7,6 +7,7 @@
 //! way to reach each base URL and what stops a server, so it runs the same
 //! under test as on a runner.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::future::Future;
@@ -187,7 +188,7 @@ async fn stopping(
     let err = &mut Scrubbing::new(err, scrubber.clone());
     let log = match Log::of(
         &config.log,
-        |name| var(vars, name),
+        |name| var(vars, name).map(Cow::Borrowed),
         scrubber,
         herald_environment::SystemClock,
     ) {

@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use herald_compose::{Artefact, Composed, Host as _, HostRequest, Hosting, Left, Log, Told, told};
 use herald_config::{Config, Uses, load};
 use herald_core::status;
@@ -30,8 +32,13 @@ async fn composed(
     method: &str,
     target: &str,
 ) -> Result<Result<Composed<'static, WasiHost>, Reply>, String> {
-    let path = host.var(CONFIG_VAR).unwrap_or(CONFIG).to_owned();
-    let hosting = Hosting::running(host.var(HOST_VAR).unwrap_or(HOST), Artefact::Component)?;
+    let path = host
+        .var(CONFIG_VAR)
+        .map_or_else(|| CONFIG.to_owned(), Cow::into_owned);
+    let hosting = Hosting::running(
+        host.var(HOST_VAR).as_deref().unwrap_or(HOST),
+        Artefact::Component,
+    )?;
     let config = configured(&path)?;
     if let Some(reply) = uncomposed(method, target, &config.server.base) {
         return Ok(Err(reply));

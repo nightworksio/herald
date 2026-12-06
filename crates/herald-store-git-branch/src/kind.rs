@@ -108,7 +108,7 @@ impl StoreConfig for StoreOptions {
                 )
                 .await?;
             let branch = GitBranch::new(
-                repository,
+                &repository,
                 token,
                 self.branch.as_deref(),
                 self.api.as_deref(),

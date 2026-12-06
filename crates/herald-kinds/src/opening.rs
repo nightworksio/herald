@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::fmt;
 use std::future::Future;
 use std::path::Path;
@@ -37,7 +38,7 @@ pub trait Opening: Send + Sync {
     fn connect(&self, base: &str) -> Result<Owned<dyn DynHttp + Send>, String>;
 
     /// The variable `name`, where the platform sets it and it is not empty.
-    fn var(&self, name: &str) -> Option<&str>;
+    fn var(&self, name: &str) -> Option<Cow<'_, str>>;
 
     /// Where secrets are read.
     fn secrets(&self) -> &dyn DynSecrets;
@@ -92,8 +93,8 @@ pub trait Opening: Send + Sync {
     /// # Errors
     ///
     /// Where the store names none and the platform says none.
-    fn repository<'a>(&'a self, named: Option<&'a str>) -> Result<&'a str, String> {
-        named.or_else(|| self.var(GITHUB_REPOSITORY)).ok_or_else(|| {
+    fn repository<'a>(&'a self, named: Option<&'a str>) -> Result<Cow<'a, str>, String> {
+        named.map(Cow::Borrowed).or_else(|| self.var(GITHUB_REPOSITORY)).ok_or_else(|| {
             format!("{GITHUB_REPOSITORY} is not set; name the store's repository, or run herald in the repository's CI")
         })
     }

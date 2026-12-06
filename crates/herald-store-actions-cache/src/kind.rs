@@ -149,11 +149,14 @@ impl StoreConfig for StoreOptions {
                     "the actions-cache store runs through herald's Action",
                 )
                 .await?;
-            let refused = limited(opening.var(MODE))?.or_else(|| match self.saves {
-                Saves::DefaultBranch => unsaved(opening.var(REF), opening.var(DEFAULT_BRANCH)),
+            let refused = limited(opening.var(MODE).as_deref())?.or_else(|| match self.saves {
+                Saves::DefaultBranch => unsaved(
+                    opening.var(REF).as_deref(),
+                    opening.var(DEFAULT_BRANCH).as_deref(),
+                ),
                 Saves::EachRef => None,
             });
-            let cache = ActionsCache::new(results, token, self.prefix.as_deref())
+            let cache = ActionsCache::new(&results, token, self.prefix.as_deref())
                 .keeping(&self.keeps)
                 .refusing(refused);
             let http = opening.connect(cache.results())?;
