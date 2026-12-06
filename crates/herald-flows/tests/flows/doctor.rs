@@ -515,7 +515,7 @@ write = { token = { secret = "HERALD_MERGE" } }
         ..actions.clone()
     };
     let (notes, gaps) = said(&lambda);
-    assert!(gaps.is_empty(), "{gaps:?}");
+    assert_eq!(gaps, Vec::<String>::new());
     assert_eq!(
         notes,
         [
