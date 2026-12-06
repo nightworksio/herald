@@ -2150,6 +2150,7 @@ How many routes and sources a run goes through at once.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `run.deadline` | [Duration](#duration) | How long after its start a poll takes work; "15m" where absent, on every host. No source, event or send starts once less than `[server.work] spare` is left, and the next poll takes the rest; set it below the job's or the host's own timeout. |
 | `run.routes` | integer | How many routes an event is announced to at once; 4 where absent, and 1 announces to one route after another in the file's order. |
 | `run.sources` | integer | How many sources a poll reads at once; 4 where absent, and 1 reads one source after another. |
 
@@ -2200,7 +2201,7 @@ How `herald server` listens, and what it takes on at once.
 | `server.work` | table | How the work a request leaves keeps within its host's limits. |
 | `server.work.after` | [Duration](#duration) | How long the work may run after the answer; where absent, Cloudflare Workers' 30 seconds of `waitUntil` there, and unbounded on every other host. |
 | `server.work.requests` | integer | The most outbound requests a request and the work it leaves may make, counted from when herald began answering it; where absent, Fastly Compute's 32 backend requests there (set 10 on a trial), and unbounded on every other host. |
-| `server.work.spare` | [Duration](#duration) | How much of `after` must be left for a send to start; "10s" where absent, and less than `after`. |
+| `server.work.spare` | [Duration](#duration) | How much of `after`, and of a poll's `[run] deadline`, must be left for a source, an event or a send to start; "10s" where absent, and less than both. |
 | `server.work.spare_requests` | integer | How many of `requests` must be left for a send to start: the send, and the writes after it where the store writes over HTTP; 4 where absent, and fewer than `requests`. |
 
 ## `sources`

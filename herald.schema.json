@@ -7834,9 +7834,13 @@
       "additionalProperties": false
     },
     "Run": {
-      "description": "`[run]`: how many routes and sources a run goes through at once.",
+      "description": "`[run]`: how many routes and sources a run goes through at once, and how\nlong a poll takes work.",
       "type": "object",
       "properties": {
+        "deadline": {
+          "description": "How long after its start a poll takes work; \"15m\" where absent, on\nevery host. No source, event or send starts once less than\n`[server.work] spare` is left, and the next poll takes the rest; set\nit below the job's or the host's own timeout.",
+          "$ref": "#/$defs/Duration"
+        },
         "routes": {
           "description": "How many routes an event is announced to at once; 4 where absent,\nand 1 announces to one route after another in the file's order.",
           "type": "integer",
@@ -12427,7 +12431,7 @@
           "minimum": 1
         },
         "spare": {
-          "description": "How much of `after` must be left for a send to start; \"10s\" where\nabsent, and less than `after`.",
+          "description": "How much of `after`, and of a poll's `[run] deadline`, must be left\nfor a source, an event or a send to start; \"10s\" where absent, and\nless than both.",
           "$ref": "#/$defs/Duration"
         },
         "spare_requests": {

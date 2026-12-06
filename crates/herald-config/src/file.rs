@@ -710,7 +710,7 @@ pub(crate) struct RunFile {
     /// one source after another.
     pub(crate) sources: Option<NonZeroUsize>,
     /// How long after its start a poll takes work; "15m" where absent, on
-    /// every host. No source, event or send starts once less than
+    /// every host. No source, event or send starts once no more than
     /// `[server.work] spare` is left, and the next poll takes the rest; set
     /// it below the job's or the host's own timeout.
     #[schemars(with = "Option<Duration>")]
