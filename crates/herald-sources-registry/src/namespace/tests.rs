@@ -210,9 +210,12 @@ fn npm_s_refusal_to_list_an_organization_says_how_to_list_it_and_other_failures_
         let http = ScriptedHttp::new(vec![answer(status, &json!({}), None)]);
         assert_eq!(
             listed(&source, &http, None).unwrap_err(),
-            Unlisted::Failed(Unpolled::Unreadable(format!(
-                "npm answered {status} to the listing of the organization @acme; give a token that may read it, or name its packages one by one with package"
-            )))
+            Unlisted::Failed(Unpolled::Answered {
+                status,
+                reason: format!(
+                    "npm answered {status} to the listing of the organization @acme; give a token that may read it, or name its packages one by one with package"
+                )
+            })
         );
     }
     let http = ScriptedHttp::new(vec![answer(500, &json!({}), None)]);
@@ -457,7 +460,7 @@ fn a_docker_hub_namespace_is_listed_with_its_exchanged_token_and_each_repository
     let refused = ScriptedHttp::new(vec![answer(401, &json!({}), None)]);
     assert!(matches!(
         listed(&source, &refused, None),
-        Err(Unlisted::Failed(Unpolled::Unreadable(_)))
+        Err(Unlisted::Failed(Unpolled::Answered { status: 401, .. }))
     ));
 }
 

@@ -216,3 +216,23 @@ fn a_failed_sweep_fails_the_run_once_as_many_polls_in_a_row_failed_as_may() {
     assert!(stopped().fails_the_run());
     assert!(!Sweep::Unchanged.fails_the_run());
 }
+
+#[test]
+fn a_poll_its_forge_refused_for_good_fails_the_run_at_the_first_failure() {
+    let denied = Sweep::Stopped(Stop::Denied("GitHub answered 404".to_owned()));
+    assert!(denied.denied());
+    assert!(!stopped().denied());
+    assert!(!Sweep::Unchanged.denied());
+    let store = healthy();
+    let outcome = round(&store, vec![swept("gate", denied.clone())]);
+    assert_eq!(
+        outcome,
+        [Sweep::Failed {
+            sweep: Box::new(denied),
+            polls: Ok(1),
+            most: 3,
+        }]
+    );
+    assert!(outcome[0].fails_the_run());
+    assert!(!failed(Ok(1)).fails_the_run());
+}

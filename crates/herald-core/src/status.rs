@@ -57,6 +57,16 @@ pub const fn server_failing(status: u16) -> bool {
     status >= SERVER_ERROR && status < PAST_SERVER_ERRORS && status != NOT_IMPLEMENTED
 }
 
+/// Whether a refusal of `status` is one a later poll is answered with
+/// too: any of the 400s but 408 and 429 (ADR-0125).
+#[must_use]
+pub const fn lasting(status: u16) -> bool {
+    status >= BAD_REQUEST
+        && status < SERVER_ERROR
+        && status != REQUEST_TIMEOUT
+        && status != TOO_MANY_REQUESTS
+}
+
 /// Whether `status` may say a rate limit was reached: 403 or 429, as
 /// GitHub answers either (ADR-0125).
 #[must_use]
@@ -103,6 +113,16 @@ mod tests {
             600,
         ] {
             assert!(!server_failing(lasting), "{lasting}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_that_lasts_is_any_of_the_400s_but_408_and_429() {
+        for lasting_refusal in [BAD_REQUEST, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, GONE, 499] {
+            assert!(lasting(lasting_refusal), "{lasting_refusal}");
+        }
+        for passing in [399, REQUEST_TIMEOUT, TOO_MANY_REQUESTS, SERVER_ERROR, OK] {
+            assert!(!lasting(passing), "{passing}");
         }
     }
 

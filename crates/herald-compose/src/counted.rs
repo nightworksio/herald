@@ -1,12 +1,13 @@
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use std::fmt;
 
 use herald_ports::{
-    Binding, DynInfer, DynTimer, Heard, Http, HttpError, Infer, InferError, Inference, Outbound,
-    Request, Response, Retry, Scrubber,
+    Binding, Clock, DynInfer, DynTimer, Heard, Http, HttpError, Infer, InferError, Inference,
+    Outbound, Request, Response, Retry, Scrubber,
 };
+use jiff::{SignedDuration, Timestamp};
 
 use crate::host::Host;
 
@@ -26,13 +27,15 @@ pub struct Counted<H> {
     retrying: Retrying,
 }
 
-/// How a connection sends a request again: its settings, and what waits
-/// between sendings, where the host gives one; none is sent again where it
-/// gives none (ADR-0125).
+/// How a connection sends a request again: its settings, what waits
+/// between sendings, where the host gives one, and when the runs under way
+/// are stopped, where the host stops them; none is sent again where it
+/// gives nothing that waits (ADR-0125).
 #[derive(Clone)]
 pub struct Retrying {
     retry: Retry,
     timer: Option<Arc<dyn DynTimer + Send + Sync>>,
+    deadlines: Option<Deadlines>,
 }
 
 impl Retrying {
@@ -40,12 +43,17 @@ impl Retrying {
     pub const NEVER: Self = Self {
         retry: Retry::NEVER,
         timer: None,
+        deadlines: None,
     };
 
     /// Sending again as `retry` says, waiting on `timer` where there is one.
     #[must_use]
     pub const fn new(retry: Retry, timer: Option<Arc<dyn DynTimer + Send + Sync>>) -> Self {
-        Self { retry, timer }
+        Self {
+            retry,
+            timer,
+            deadlines: None,
+        }
     }
 
     /// Sending again as `outbound` says, waiting on what `host` offers.
@@ -53,14 +61,110 @@ impl Retrying {
     pub(crate) fn of<H: Host>(host: &H, outbound: &Outbound) -> Self {
         Self::new(outbound.retry, host.timer())
     }
+
+    /// The same, taking no wait that ends at or past the earliest of
+    /// `deadlines`, where they are given.
+    #[must_use]
+    pub(crate) fn within(self, deadlines: Option<Deadlines>) -> Self {
+        Self { deadlines, ..self }
+    }
+
+    /// How long to wait before sending again a request whose sending
+    /// numbered `sent` came to `answer`; none where it is not sent again,
+    /// or the wait would end at or past when a run under way is stopped.
+    fn wait(&self, sent: u32, answer: &Result<Response, HttpError>) -> Option<SignedDuration> {
+        self.retry.wait(sent, answer).filter(|wait| {
+            !self
+                .deadlines
+                .as_ref()
+                .is_some_and(|deadlines| deadlines.crossed(*wait))
+        })
+    }
 }
 
 impl fmt::Debug for Retrying {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Retrying")
             .field("retry", &self.retry)
+            .field("bounded", &self.deadlines.is_some())
             .field("waits", &self.timer.is_some())
             .finish()
+    }
+}
+
+/// When the host stops each run under way, where it stops one, read on its
+/// clock: a connection every run shares takes no wait to send a request
+/// again that would end at or past the earliest (ADR-0125).
+#[derive(Clone)]
+pub(crate) struct Deadlines {
+    clock: Arc<dyn Clock + Send>,
+    held: Arc<Mutex<Vec<Timestamp>>>,
+}
+
+impl Deadlines {
+    /// None held, read on `clock`.
+    pub(crate) fn new(clock: impl Clock + Send + 'static) -> Self {
+        Self {
+            clock: Arc::new(clock),
+            held: Arc::default(),
+        }
+    }
+
+    /// `until`, where it is some, held among them until what this returns
+    /// is dropped.
+    pub(crate) fn hold(&self, until: Option<Timestamp>) -> Held {
+        if let Some(until) = until {
+            self.held
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(until);
+        }
+        Held {
+            deadlines: self.clone(),
+            until,
+        }
+    }
+
+    /// Whether a wait of `wait` from now ends at or past the earliest held.
+    fn crossed(&self, wait: SignedDuration) -> bool {
+        let earliest = self
+            .held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .min()
+            .copied();
+        earliest.is_some_and(|until| {
+            !self
+                .clock
+                .now()
+                .checked_add(wait)
+                .is_ok_and(|end| end < until)
+        })
+    }
+}
+
+/// When the host stops one run, held among the [`Deadlines`] until it is
+/// dropped.
+#[must_use]
+pub(crate) struct Held {
+    deadlines: Deadlines,
+    until: Option<Timestamp>,
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let Some(until) = self.until else {
+            return;
+        };
+        let mut held = self
+            .deadlines
+            .held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(at) = held.iter().position(|kept| *kept == until) {
+            held.swap_remove(at);
+        }
     }
 }
 
@@ -121,7 +225,7 @@ impl<H: Http> Http for Counted<H> {
         let mut sent = 0;
         loop {
             let answer = self.once(request.clone()).await;
-            let Some(wait) = self.retrying.retry.wait(sent, &answer) else {
+            let Some(wait) = self.retrying.wait(sent, &answer) else {
                 return answer;
             };
             timer.sleep_boxed(wait.unsigned_abs()).await;
@@ -311,6 +415,48 @@ mod tests {
             sent(Retrying::new(Retry::STANDARD, timer()), query),
             (Ok(503), 3)
         );
+    }
+
+    #[test]
+    fn a_wait_that_would_end_when_a_run_under_way_is_stopped_is_not_taken() {
+        let now = jiff::Timestamp::UNIX_EPOCH;
+        let deadlines = Deadlines::new(herald_testing::FakeClock::at(now));
+        let at = |seconds| now.checked_add(SignedDuration::from_secs(seconds)).ok();
+        let sent = |deadlines: &Deadlines| {
+            let made = Arc::new(AtomicUsize::new(0));
+            let timer = Arc::new(herald_testing::FakeTimer::default());
+            let retrying =
+                Retrying::new(Retry::STANDARD, Some(timer.clone())).within(Some(deadlines.clone()));
+            let counted = Counted::new(
+                failing(vec![Ok(status(503)), Ok(status(503)), Ok(status(503))]),
+                Arc::clone(&made),
+            )
+            .retrying(retrying);
+            let request = Request::new(Method::Get, SecretText::plain("https://forge.example/x"));
+            let answer = pollster::block_on(counted.send(request));
+            assert_eq!(answer.map(|answer| answer.status), Ok(503));
+            (made.load(Ordering::Relaxed), timer.waited().len())
+        };
+        assert_eq!(sent(&deadlines), (3, 2), "no run under way is stopped");
+        let later = deadlines.hold(at(2));
+        assert_eq!(
+            sent(&deadlines),
+            (2, 1),
+            "the 2s wait ends as the run is stopped"
+        );
+        let sooner = deadlines.hold(at(1));
+        assert_eq!(
+            sent(&deadlines),
+            (1, 0),
+            "the earliest run stopped bounds every wait"
+        );
+        let unbounded = deadlines.hold(None);
+        drop(sooner);
+        assert_eq!(sent(&deadlines), (2, 1));
+        drop((later, unbounded));
+        assert_eq!(sent(&deadlines), (3, 2));
+        let shown = format!("{:?}", Retrying::NEVER.within(Some(deadlines)));
+        assert!(shown.contains("bounded: true"), "{shown}");
     }
 
     #[derive(Debug)]

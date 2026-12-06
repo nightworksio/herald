@@ -530,7 +530,7 @@ impl Asking<'_> {
                 for answer in read.pages() {
                     let found = self
                         .listed(ran, repository, answer)
-                        .map_err(crate::limited::unread)?;
+                        .map_err(Unpolled::from)?;
                     for run in found.into_iter().filter(|run| run.chosen(self.choice)) {
                         runs.events
                             .push(run.event(what, repository).map_err(Unpolled::unreadable)?);

@@ -257,17 +257,20 @@ impl Namespaced {
     fn answered(&self, answer: &Response) -> Result<(), Unlisted> {
         let refused = [status::UNAUTHORIZED, status::FORBIDDEN, status::NOT_FOUND];
         if self.registry == Registry::Npm && refused.contains(&answer.status) {
-            return Err(Unlisted::Failed(Unpolled::Unreadable(format!(
-                "npm answered {} to the listing of the organization {}; give a token that may read it, or name its packages one by one with package",
-                answer.status, self.namespace
-            ))));
+            return Err(Unlisted::Failed(Unpolled::answered(
+                answer.status,
+                format!(
+                    "npm answered {} to the listing of the organization {}; give a token that may read it, or name its packages one by one with package",
+                    answer.status, self.namespace
+                ),
+            )));
         }
         answered(self.registry.listing(), answer).map_err(failed)
     }
 }
 
 fn failed(error: SourceError) -> Unlisted {
-    Unlisted::Failed(Unpolled::unreadable(error))
+    Unlisted::Failed(Unpolled::from(error))
 }
 
 impl Expand for Namespaced {

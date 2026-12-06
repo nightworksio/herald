@@ -212,11 +212,64 @@ fn a_poll_that_finds_nothing_to_read_says_why() {
     for unpolled in [
         Unpolled::Unreachable("why".to_owned()),
         Unpolled::Unreadable("why".to_owned()),
+        Unpolled::Answered {
+            status: 404,
+            reason: "why".to_owned(),
+        },
         Unpolled::RateLimited("why".to_owned()),
         Unpolled::Missing("why".to_owned()),
     ] {
         assert_eq!(unpolled.into_reason(), "why");
     }
+}
+
+#[test]
+fn a_refusal_carries_its_status_and_only_one_of_the_400s_but_408_and_429_lasts() {
+    let answered = |status| Unpolled::answered(status, "said");
+    assert_eq!(answered(200), Unpolled::Unreadable("said".to_owned()));
+    assert_eq!(
+        answered(404),
+        Unpolled::Answered {
+            status: 404,
+            reason: "said".to_owned()
+        }
+    );
+    for lasting in [400, 401, 403, 404, 410] {
+        assert!(answered(lasting).lasts(), "{lasting}");
+    }
+    for passing in [408, 429, 500, 502, 200] {
+        assert!(!answered(passing).lasts(), "{passing}");
+    }
+    assert!(!Unpolled::Unreadable("404".to_owned()).lasts());
+}
+
+#[test]
+fn a_source_s_error_keeps_its_status_and_a_rate_limit_as_one() {
+    use herald_wire::SourceError;
+
+    assert_eq!(
+        Unpolled::from(SourceError::Answered {
+            what: "x",
+            status: 401
+        }),
+        Unpolled::Answered {
+            status: 401,
+            reason: "x was answered with 401; check the credential herald sends, and that it has not expired".to_owned()
+        }
+    );
+    assert_eq!(
+        Unpolled::from(SourceError::RateLimited {
+            reason: "slow".to_owned()
+        }),
+        Unpolled::RateLimited("slow".to_owned())
+    );
+    assert_eq!(
+        Unpolled::from(SourceError::Unreadable {
+            what: "x",
+            reason: "no".to_owned()
+        }),
+        Unpolled::Unreadable("x could not be read: no".to_owned())
+    );
 }
 
 #[test]

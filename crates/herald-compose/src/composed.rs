@@ -21,7 +21,7 @@ use jiff::{SignedDuration, Timestamp};
 use crate::ASKS_MODELS;
 use crate::answer::{Answer, Left};
 use crate::capped::Capped;
-use crate::counted::{Counted, Retrying, binding};
+use crate::counted::{Counted, Deadlines, Retrying, binding};
 use crate::host::Host;
 use crate::hosting::Hosting;
 use crate::log::Log;
@@ -45,6 +45,7 @@ pub struct Composed<'o, H: Host + 'o> {
     public: Capped<Counted<H::Http>>,
     streams: Box<dyn Streams + Send>,
     made: Arc<AtomicUsize>,
+    deadlines: Deadlines,
     log: Log,
     traced: Heard,
     after: Option<SignedDuration>,
@@ -146,6 +147,7 @@ where
             .scrubber()
             .unwrap_or_else(|| config.log.scrubber().timed(host.clock().clone()));
         let (log, traced) = logged(&*host, &config, scrubber.clone())?;
+        let deadlines = Deadlines::new(host.clock().clone());
         let secrets = Kept::new(host.secrets(), &scrubber);
         let prepared = prepare(&config, &secrets, host.signer(), uses)
             .await
@@ -163,7 +165,8 @@ where
                     Arc::clone(&made),
                     scrubber.clone(),
                 )
-                .hearing(traced.clone());
+                .hearing(traced.clone())
+                .bounded(deadlines.clone());
                 reached(
                     Arc::new(opener),
                     &config.store,
@@ -179,7 +182,7 @@ where
         let counted = |http, within: &Outbound| {
             Counted::scrubbed(http, Arc::clone(&made), scrubber.clone())
                 .hearing(traced.clone())
-                .retrying(Retrying::of(&*host, within))
+                .retrying(Retrying::of(&*host, within).within(Some(deadlines.clone())))
         };
         let connected = prepared
             .connect(|base| {
@@ -207,6 +210,7 @@ where
             public,
             streams,
             made,
+            deadlines,
             log,
             traced,
             after,
@@ -324,7 +328,9 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     pub(crate) fn counted(&self, http: H::Http) -> Counted<H::Http> {
         Counted::scrubbed(http, Arc::clone(&self.made), self.log.scrubber().clone())
             .hearing(self.traced.clone())
-            .retrying(Retrying::of(&*self.host, &self.config.http))
+            .retrying(
+                Retrying::of(&*self.host, &self.config.http).within(Some(self.deadlines.clone())),
+            )
     }
 
     /// Every route, source and destination, connected.
@@ -401,7 +407,9 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
             }),
             kind: self.kind,
         };
+        let held = self.deadlines.hold(started.until);
         let worked = self.through(Admission::Once, started, Working(job)).await;
+        drop(held);
         drop(place);
         worked
     }

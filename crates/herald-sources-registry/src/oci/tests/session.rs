@@ -163,8 +163,9 @@ fn a_token_service_refusing_or_failing_says_which_key_to_look_at() {
     let refused = ScriptedHttp::new(vec![challenged(HUB_CHALLENGE), answer(401, "")]);
     assert_eq!(
         sent(&reached, &refused, "/v2/").unwrap_err(),
-        Failure::at(
+        Failure::refused(
             "token",
+            401,
             "the token service at https://auth.docker.io answered 401; check username and token"
         )
     );
@@ -194,8 +195,9 @@ fn a_credential_refused_after_its_challenge_is_answered_says_to_give_one_that_re
     ]);
     assert_eq!(
         sent(&reached, &http, "/v2/").unwrap_err(),
-        Failure::at(
+        Failure::refused(
             "token",
+            403,
             "the registry answered 403 with the credential its challenge asked for; give a username and token that may read repository:x:pull"
         )
     );
@@ -245,11 +247,7 @@ fn an_answer_without_a_challenge_herald_answers_is_handed_back() {
     let silent = ScriptedHttp::new(Vec::new());
     assert_eq!(
         sent(&reached, &silent, "/v2/").unwrap_err(),
-        Failure {
-            key: "registry",
-            why: HttpError::TimedOut.to_string(),
-            unreachable: true,
-        }
+        Failure::unreached("registry", HttpError::TimedOut)
     );
 }
 
@@ -368,11 +366,7 @@ fn a_cdn_that_cannot_be_reached_fails_at_blobs() {
 
 #[test]
 fn a_failure_is_unreachable_or_unreadable_and_a_doctor_s_finding_at_its_key() {
-    let unreachable = Failure {
-        key: "registry",
-        why: "down".to_owned(),
-        unreachable: true,
-    };
+    let unreachable = Failure::unreached("registry", "down");
     assert_eq!(
         Unpolled::from(unreachable.clone()),
         Unpolled::Unreachable("down".to_owned())
@@ -380,6 +374,32 @@ fn a_failure_is_unreachable_or_unreadable_and_a_doctor_s_finding_at_its_key() {
     assert_eq!(
         Unpolled::from(Failure::at("auth", "refused")),
         Unpolled::Unreadable("refused".to_owned())
+    );
+    assert_eq!(
+        Unpolled::from(Failure::refused("token", 401, "refused")),
+        Unpolled::Answered {
+            status: 401,
+            reason: "refused".to_owned()
+        }
+    );
+    let read = Failure::read(
+        "repository",
+        &herald_wire::SourceError::Answered {
+            what: "the tags",
+            status: 404,
+        },
+    );
+    assert_eq!((read.key, read.status), ("repository", Some(404)));
+    assert_eq!(
+        Failure::read(
+            "repository",
+            &herald_wire::SourceError::Unreadable {
+                what: "the tags",
+                reason: "no".to_owned(),
+            }
+        )
+        .status,
+        None
     );
     assert_eq!(
         Probed::from(unreachable),

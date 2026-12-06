@@ -227,7 +227,12 @@ fn a_member_file_the_forge_does_not_serve_or_that_cannot_be_read_fails_the_listi
         let http = ScriptedHttp::new(vec![answer]);
         let failed = listed(&filed(Forge::GitHub, None), &http, None);
         assert!(
-            matches!(failed, Err(Unlisted::Failed(Unpolled::Unreadable(_)))),
+            matches!(
+                failed,
+                Err(Unlisted::Failed(
+                    Unpolled::Unreadable(_) | Unpolled::Answered { status: 404, .. }
+                ))
+            ),
             "{failed:?}"
         );
         assert_eq!(http.asked().len(), 1);

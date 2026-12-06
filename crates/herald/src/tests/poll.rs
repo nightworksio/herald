@@ -78,8 +78,9 @@ fn a_poll_that_stops_says_what_the_next_poll_does() {
         .lock()
         .unwrap()
         .forge
-        .insert(REPOSITORY.to_owned(), (404, "{}".to_owned()));
-    let stopped = "cli: stopped: GitHub's repository was answered with 404; check the names and ids the config gives. The next poll asks again.";
+        .insert(REPOSITORY.to_owned(), (502, "{}".to_owned()));
+    let stopped =
+        "cli: stopped: GitHub's repository was answered with 502. The next poll asks again.";
     for polls in 1..3 {
         let unread = herald(&setup, &world, &POLL);
         assert_eq!(
@@ -113,6 +114,20 @@ fn a_poll_that_stops_says_what_the_next_poll_does() {
             && failing.ends_with("; as many as [run] failing_polls lets, so its runs fail."),
         "{}",
         shown.out
+    );
+    world
+        .state
+        .lock()
+        .unwrap()
+        .forge
+        .insert(REPOSITORY.to_owned(), (401, "{}".to_owned()));
+    let denied = herald(&setup, &world, &POLL);
+    assert_eq!(
+        (denied.code, denied.out.as_str()),
+        (
+            STOPPED,
+            "cli: stopped: GitHub's repository was answered with 401; check the credential herald sends, and that it has not expired. The next poll asks again. A later poll is refused the same way until the config or its token changes, so the run fails at once.\n"
+        )
     );
 }
 

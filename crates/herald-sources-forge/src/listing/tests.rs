@@ -71,7 +71,10 @@ fn a_changed_listing_is_read_with_its_new_validators_and_a_failure_is_refused() 
     assert_eq!(body, Some(b"[]".as_slice()));
     let failed = ScriptedHttp::new(vec![answer(500, &json!([]))]);
     match asking(&failed, None).read(WHAT) {
-        Err(Unpolled::Unreadable(reason)) => assert!(reason.contains(WHAT), "{reason}"),
+        Err(Unpolled::Answered {
+            status: 500,
+            reason,
+        }) => assert!(reason.contains(WHAT), "{reason}"),
         other => panic!("{other:?}"),
     }
 }
@@ -151,7 +154,10 @@ fn a_later_page_that_fails_refuses_the_listing() {
         answer(500, &json!([])),
     ]);
     match asking(&http, Some(&marked())).bodies(WHAT) {
-        Err(Unpolled::Unreadable(reason)) => assert!(reason.contains(WHAT), "{reason}"),
+        Err(Unpolled::Answered {
+            status: 500,
+            reason,
+        }) => assert!(reason.contains(WHAT), "{reason}"),
         other => panic!("{other:?}"),
     }
 }

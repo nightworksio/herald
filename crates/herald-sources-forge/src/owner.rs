@@ -587,7 +587,7 @@ impl Owned {
 }
 
 fn failed(error: SourceError) -> Unlisted {
-    Unlisted::Failed(crate::limited::unread(error))
+    Unlisted::Failed(Unpolled::from(error))
 }
 
 /// Whether the forge's answer names a next page.

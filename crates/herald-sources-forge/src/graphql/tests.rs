@@ -190,7 +190,7 @@ fn a_member_github_names_no_repository_for_fails_alone_and_a_failed_request_fail
     assert!(
         together(&refused, &[(&cli, None)])
             .iter()
-            .all(|answered| matches!(answered, Err(Unpolled::Unreadable(_))))
+            .all(|answered| matches!(answered, Err(Unpolled::Answered { status: 502, .. })))
     );
     let errored = ScriptedHttp::new(vec![Response {
         status: 200,

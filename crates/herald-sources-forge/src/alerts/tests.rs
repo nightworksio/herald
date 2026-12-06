@@ -329,7 +329,10 @@ fn a_poll_announces_only_the_alerts_its_choice_takes_and_says_why_it_cannot_read
     assert_eq!(http.asked().len(), 1);
     let refused = ScriptedHttp::new(vec![answer(403, &json!({}), None)]);
     match polled((&origin, &choice), &refused, None) {
-        Err(Unpolled::Unreadable(reason)) => {
+        Err(Unpolled::Answered {
+            status: 403,
+            reason,
+        }) => {
             assert!(reason.contains("GitHub's Dependabot alerts"), "{reason}");
         }
         other => panic!("{other:?}"),

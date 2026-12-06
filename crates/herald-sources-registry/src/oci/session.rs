@@ -82,12 +82,14 @@ impl Reached {
 }
 
 /// Why asking the registry failed: the key of the source's table to look
-/// at, why, and whether the registry could not be reached at all.
+/// at, why, whether the registry could not be reached at all, and the
+/// status it refused with, where it answered one that is no success.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Failure {
     pub(crate) key: &'static str,
     pub(crate) why: String,
     pub(crate) unreachable: bool,
+    pub(crate) status: Option<u16>,
 }
 
 impl Failure {
@@ -97,21 +99,50 @@ impl Failure {
             key,
             why: why.into(),
             unreachable: false,
+            status: None,
+        }
+    }
+
+    /// A failure at `key`, the registry having answered with `status`, for
+    /// `why`.
+    pub(crate) fn refused(key: &'static str, status: u16, why: impl Into<String>) -> Self {
+        Self {
+            status: Some(status),
+            ..Self::at(key, why)
+        }
+    }
+
+    /// A failure at `key`, the registry not reached, as `error` says.
+    pub(crate) fn unreached(key: &'static str, error: impl std::fmt::Display) -> Self {
+        Self {
+            unreachable: true,
+            ..Self::at(key, error.to_string())
         }
     }
 
     /// A failure at `key`, as `error` says.
     pub(crate) fn read(key: &'static str, error: &SourceError) -> Self {
-        Self::at(key, error.to_string())
+        match error {
+            SourceError::Answered { status, .. } => Self::refused(key, *status, error.to_string()),
+            error => Self::at(key, error.to_string()),
+        }
     }
 }
 
 impl From<Failure> for Unpolled {
     fn from(failure: Failure) -> Self {
-        if failure.unreachable {
-            Self::Unreachable(failure.why)
-        } else {
-            Self::Unreadable(failure.why)
+        match failure {
+            Failure {
+                unreachable: true,
+                why,
+                ..
+            } => Self::Unreachable(why),
+            Failure {
+                status: Some(status),
+                why,
+                ..
+            } => Self::answered(status, why),
+            Failure { why, .. } => Self::Unreadable(why),
         }
     }
 }
@@ -191,8 +222,9 @@ impl<'a> Session<'a> {
         self.authorization = Some(self.authorized(challenge).await?);
         let answer = self.sent(request).await?;
         if answer.refuses_credential() {
-            return Err(Failure::at(
+            return Err(Failure::refused(
                 "token",
+                answer.status,
                 format!(
                     "the registry answered {} with the credential its challenge asked for; give a username and token that may read {}",
                     answer.status, self.scope
@@ -210,11 +242,7 @@ impl<'a> Session<'a> {
         Erased(self.http)
             .send(request)
             .await
-            .map_err(|error| Failure {
-                key: "registry",
-                why: error.to_string(),
-                unreachable: true,
-            })
+            .map_err(|error| Failure::unreached("registry", error))
     }
 
     /// The credential `challenge` asks for.
@@ -264,19 +292,16 @@ impl<'a> Session<'a> {
         let answer = Erased(self.http)
             .send(request)
             .await
-            .map_err(|error| Failure {
-                key: "auth",
-                why: error.to_string(),
-                unreachable: true,
-            })?;
+            .map_err(|error| Failure::unreached("auth", error))?;
         if !answer.succeeded() {
             let key = if answer.refuses_credential() {
                 "token"
             } else {
                 "auth"
             };
-            return Err(Failure::at(
+            return Err(Failure::refused(
                 key,
+                answer.status,
                 format!(
                     "the token service at {origin} answered {}; check username and token",
                     answer.status
@@ -329,11 +354,7 @@ impl<'a> Session<'a> {
                 .send(request)
                 .await
                 .map(Blob::Read)
-                .map_err(|error| Failure {
-                    key: "blobs",
-                    why: error.to_string(),
-                    unreachable: true,
-                }),
+                .map_err(|error| Failure::unreached("blobs", error)),
             origin => Ok(Blob::Redirected(
                 origin.unwrap_or_else(|| UNPARSED.to_owned()),
             )),

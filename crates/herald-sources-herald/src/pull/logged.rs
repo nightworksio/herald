@@ -135,10 +135,10 @@ async fn got(pulling: Pulling<'_>, trust: &Trust, url: &str) -> Result<Vec<u8>, 
         .await
         .map_err(|error| Unpulled::Unreachable(error.to_string()))?;
     if response.status != status::OK {
-        return Err(Unpulled::Unreadable(format!(
-            "the static log's {url} was answered {}",
-            response.status
-        )));
+        return Err(Unpulled::Answered {
+            status: response.status,
+            reason: format!("the static log's {url} was answered {}", response.status),
+        });
     }
     Ok(response.body)
 }

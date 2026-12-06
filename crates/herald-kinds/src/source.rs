@@ -14,6 +14,7 @@ use jiff::{SignedDuration, Timestamp};
 
 pub use herald_core::Installation;
 pub use remembers::{Bound, Remembers};
+pub use unpolled::Unpolled;
 
 use crate::{
     Credential, Fault, Host, Itself, Most, Peering, Permit, Pull, Queue, QueueCost, Receive,
@@ -885,46 +886,6 @@ pub trait Poll: fmt::Debug + Send + Sync {
     }
 }
 
-/// Why a poll found nothing to read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Unpolled {
-    /// The source could not be reached.
-    Unreachable(String),
-    /// Its answer could not be read.
-    Unreadable(String),
-    /// Its forge answered that the rate limit on its token or address was
-    /// reached, as the reason says, with when it resets where the forge
-    /// said: never a refusal, so nothing folds in its place.
-    RateLimited(String),
-    /// What its source names was answered as not found, as the reason
-    /// says, where the source waits for it (`missing = "wait"`, ADR-0129):
-    /// nothing yet, and never a failed poll.
-    Missing(String),
-}
-
-impl Unpolled {
-    /// The source could not be reached, as `error` says.
-    pub fn unreachable(error: impl fmt::Display) -> Self {
-        Self::Unreachable(error.to_string())
-    }
-
-    /// Its answer could not be read, as `error` says.
-    pub fn unreadable(error: impl fmt::Display) -> Self {
-        Self::Unreadable(error.to_string())
-    }
-
-    /// Why the source was not read, in plain words.
-    #[must_use]
-    pub fn into_reason(self) -> String {
-        match self {
-            Self::Unreachable(said)
-            | Self::Unreadable(said)
-            | Self::RateLimited(said)
-            | Self::Missing(said) => said,
-        }
-    }
-}
-
 /// A source's options, of any kind.
 #[derive(Clone)]
 pub struct Source(Arc<dyn SourceConfig>);
@@ -966,6 +927,7 @@ impl PartialEq for Source {
 impl Eq for Source {}
 
 mod remembers;
+mod unpolled;
 
 #[cfg(test)]
 mod tests;

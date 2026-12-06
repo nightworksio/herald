@@ -223,7 +223,7 @@ fn a_forge_unreached_or_unread_stops_the_read_and_names_no_member() {
     let http = ScriptedHttp::new(vec![answer(500, &json!({}))]);
     assert!(matches!(
         read(&http, &origin, "o"),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 500, .. })
     ));
     let http = ScriptedHttp::new(vec![
         answer(200, &json!([{ "slug": "web" }])),

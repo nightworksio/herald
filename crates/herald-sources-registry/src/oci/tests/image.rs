@@ -374,7 +374,7 @@ fn a_listing_manifest_or_config_the_registry_does_not_answer_refuses_the_poll() 
         let http = ScriptedHttp::new(answers);
         assert!(matches!(
             poll(&image, &http, Some(&cursor(&["z"], None))),
-            Err(Unpolled::Unreadable(_))
+            Err(Unpolled::Unreadable(_) | Unpolled::Answered { status: 500, .. })
         ));
     }
     let silent = ScriptedHttp::new(Vec::new());

@@ -171,6 +171,7 @@ impl<'a, H: Http, C: Clock> Budgeted<'a, H, C> {
             (
                 None,
                 Unpolled::Unreadable(reason)
+                | Unpolled::Answered { reason, .. }
                 | Unpolled::RateLimited(reason)
                 | Unpolled::Missing(reason),
             ) => {
@@ -309,6 +310,22 @@ mod tests {
         assert_eq!(
             said(Unpolled::RateLimited("slow".to_owned())),
             "its runs could not be read: slow"
+        );
+        assert_eq!(
+            said(Unpolled::answered(404, "gone")),
+            "its runs could not be read: gone"
+        );
+        assert_eq!(
+            budgeted.halted(Unpolled::answered(404, "gone")),
+            Stop::Denied("gone".to_owned())
+        );
+        assert_eq!(
+            budgeted.halted(Unpolled::answered(502, "failing")),
+            Stop::Source("failing".to_owned())
+        );
+        assert_eq!(
+            budgeted.halted(Unpolled::Missing("absent".to_owned())),
+            Stop::Source("absent".to_owned())
         );
         assert_eq!(
             said(Unpolled::Unreachable("down".to_owned())),
