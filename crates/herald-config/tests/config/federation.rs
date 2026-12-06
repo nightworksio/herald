@@ -269,7 +269,7 @@ fn an_activitypub_destination_with_no_domain_or_key_anywhere_names_both() {
             Some(
                 "herald.toml:7:1 destinations.fedi: give its domain, or domain in [federation]\n\
                  herald.toml:7:1 destinations.fedi: give its key, or actor_key in [federation]\n\
-                 herald.toml:17:15 routes[0].destination: no destination is named \"fedi\"; the destinations are "
+                 herald.toml:17:15 routes[0].destination: no destination is named \"fedi\"; the destinations are none"
                     .to_owned()
             )
         );
