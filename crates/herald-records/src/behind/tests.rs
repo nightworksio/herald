@@ -1,4 +1,4 @@
-use herald_ports::{Response, Secret, Sql as _, SqlError};
+use herald_ports::{Response, Secret, SqlError};
 use herald_testing::{ScriptedHttp, ScriptedSql};
 
 use super::*;
@@ -96,9 +96,7 @@ fn a_refusal_a_body_that_is_no_answer_or_a_short_answer_is_the_database_unavaila
             "x".repeat(SHOWN)
         ))
     );
-    let SqlError::Unavailable { reason } = refused(answered(200, "<html>")) else {
-        unreachable!();
-    };
+    let SqlError::Unavailable { reason } = refused(answered(200, "<html>"));
     assert!(
         reason.starts_with(&format!(
             "the store endpoint {URL} answered no transaction: "

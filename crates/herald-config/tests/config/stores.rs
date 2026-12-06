@@ -149,8 +149,8 @@ fn each_serverless_store_takes_its_own_options_and_none_of_another_s() {
     assert_eq!(
         refused,
         [
-            "herald.toml:4:1 store.object: unknown field `object`, expected `binding` or `key`",
-            "herald.toml:4:1 store.prefix: unknown field `prefix`, expected one of `binding`, `object`, `key`",
+            "herald.toml:4:1 store.object: unknown field `object`, expected one of `binding`, `key`, `tokens`, `token`",
+            "herald.toml:4:1 store.prefix: unknown field `prefix`, expected one of `binding`, `object`, `key`, `tokens`, `token`",
             "herald.toml:4:1 store.binding: unknown field `binding`, expected one of `path`, `prefix`, `key`",
             "herald.toml:4:1 store.table: unknown field `table`, expected one of `store`, `prefix`, `key`, `tombstone`",
             "herald.toml:4:1 store.store: unknown field `store`, expected one of `table`, `region`, `endpoint`, `access_key_id`, `secret_access_key`, `session_token`, `key`"

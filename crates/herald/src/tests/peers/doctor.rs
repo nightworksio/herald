@@ -177,7 +177,7 @@ fn doctor_shows_the_instance_among_its_peers_as_json() {
         .collect();
     assert_eq!(keys, ["federation.domain", "destinations.feed"]);
     let stored =
-        setup_of(&config_of(&setup).replace("kind = \"git-branch\"", "kind = \"deno-kv\""));
+        setup_of(&config_of(&setup).replace("kind = \"git-branch\"", "kind = \"fastly-kv\""));
     let mut stored_vars = stored;
     stored_vars.vars.clone_from(&setup.vars);
     let unkept = herald(&stored_vars, &world, &["doctor", "--format", "json"]);
