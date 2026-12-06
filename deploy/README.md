@@ -13,7 +13,7 @@ minutes on Lambda), and where the config's `[schedule]` disagrees with it.
 | Host | Shim | Stores | Rounds |
 |------|------|--------|--------|
 | Cloudflare Workers | `worker/` | `d1`, `durable-object`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | cron triggers |
-| Deno and Deno Deploy | `deno/` | `deno-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `Deno.cron` |
+| Deno | `deno/` | `deno-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `Deno.cron` |
 | Node and Bun | `node/` | `sqlite`, `postgres`, `deno-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | the config's `[schedule]` |
 | AWS Lambda | `lambda/` | `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | an EventBridge schedule |
 | Azure Functions | `azure/` | `sqlite`, `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | timer triggers |
@@ -114,9 +114,8 @@ and carries its provenance attestation and SBOMs as every release file does
 ## Secrets
 
 Every shim reads the secrets `herald.toml` names from the host's own
-environment or secret store: `wrangler secret put` on a Worker, the
-project's environment variables on Deno Deploy, and the process environment
-on Node and Bun.
+environment or secret store: `wrangler secret put` on a Worker, and the
+process environment on Deno, Node and Bun.
 
 A process reads a secret from its environment, from the file its
 `<NAME>_FILE` variable names, or from the file named as it is in the directory
@@ -213,13 +212,19 @@ deploy it [from the Action](#from-the-action).
 ## Deno
 
 Run `deno run --allow-read --allow-net --allow-env --allow-sys
---unstable-cron --unstable-kv deploy/deno/main.ts` beside `herald.toml`, or
-deploy it to Deno Deploy, [from the Action](#from-the-action) or by hand.
-`HERALD_CONFIG` names another config file. It
-listens on `HERALD_LISTEN`, or where unset on the config's `[server]
-listen`; Deno Deploy chooses its own. `HERALD_POLL_CRON` and
+--unstable-cron --unstable-kv deploy/deno/main.ts` beside `herald.toml`.
+`HERALD_CONFIG` names another config file. It listens on `HERALD_LISTEN`, or
+where unset on the config's `[server] listen`. `HERALD_POLL_CRON` and
 `HERALD_HOUSEKEEP_CRON` set the rounds' crons, every five minutes and hourly
 where unset.
+
+Deno Deploy is not among the hosts these files are for: Deno's
+documentation says it will be sunset in April 2027, and
+[Deno's post of 2026-10-09](https://deno.com/blog/cloudflare) offers its
+paying customers help moving to Cloudflare Workers. The shim runs there
+too, on the port Deno Deploy gives it: the Action deploys it there
+([from the Action](#from-the-action)), as herald's live checks do, and a
+Worker serves the same module ([above](#cloudflare-workers)).
 
 ## Node and Bun
 
@@ -419,8 +424,6 @@ limits, from its documentation:
   500 ms of CPU time in 20 MiB of memory, or 30 seconds, 1000 ms and 128 MiB
   on its extended tier, and takes a body of up to 10 MiB
   ([quotas and limits](https://techdocs.akamai.com/akamai-functions/docs/quotas-and-limits)).
-- **Deno Deploy** gives an application at most 512 MB of memory
-  ([limits](https://docs.deno.com/deploy/pricing_and_limits/)).
 - **Spin** keeps `sqlite` records in its own database, so `[store] path` is
   not read there. Its refusal of private addresses is set in a runtime config,
   passed with `--runtime-config-file`.

@@ -1,6 +1,6 @@
 # ADR-0017: herald runs wherever code runs, from one native binary and one wasm module
 
-**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; Vercel and Netlify dropped from the hosts of decision 2 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's AWS Lambda extended to read its secrets from Secrets Manager by [ADR-0135](0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md)
+**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; Vercel and Netlify dropped from the hosts of decision 2 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's AWS Lambda extended to read its secrets from Secrets Manager by [ADR-0135](0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md); Deno Deploy taken from the hosts of decision 2 in place on 2026-12-06
 **Date:** 2026-11-06
 
 ## Context
@@ -49,7 +49,9 @@ and Azure's timers call the function to poll.
    - **Cloudflare Workers**, with D1, and a Durable Object that holds the
      Discord gateway and Slack's Socket Mode sessions and can keep the
      records in its own storage;
-   - **Vercel, Netlify and Deno Deploy**, with Deno KV on Deno;
+   - **Vercel and Netlify**, and **Deno** with Deno KV. Deno Deploy runs
+     the Deno shim too; `deploy/` does not name it as a host, as Deno
+     says Deno Deploy will be sunset in April 2027;
    - **Node and Bun**, with SQLite or Postgres through the host's own
      client.
 
