@@ -55,7 +55,7 @@ impl fmt::Debug for HostRequest {
     }
 }
 
-impl<H: Host> Composed<'_, H> {
+impl<H: Host + Send> Composed<'_, H> {
     /// What comes of `asked`, a request a host with no script of its own
     /// read.
     pub async fn reached(&self, asked: &HostRequest) -> Answer {
@@ -87,8 +87,13 @@ impl<H: Host> Composed<'_, H> {
             return refusal(status::UNAUTHORIZED, round::unasked()).into();
         }
         let said = match round {
-            Round::Poll => self.poll().await.iter().flat_map(told::polled).collect(),
+            Round::Poll => {
+                let mut said: Vec<_> = self.poll().await.iter().flat_map(told::polled).collect();
+                said.extend(self.merge().await.iter().flat_map(told::stepped));
+                said
+            }
             Round::Report => self.report().await.iter().flat_map(told::polled).collect(),
+            Round::Merge => self.merge().await.iter().flat_map(told::stepped).collect(),
             Round::Housekeep => told::kept(&self.housekeep().await),
         };
         Answer {
@@ -96,6 +101,7 @@ impl<H: Host> Composed<'_, H> {
             refused: None,
             left: None,
             said,
+            wake: false,
         }
     }
 }

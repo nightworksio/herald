@@ -9,13 +9,13 @@ use std::collections::BTreeMap;
 use std::io::Write;
 
 use herald_compose::Hosting;
-use herald_compose::told::queue_lines;
 use herald_compose::told::why;
+use herald_compose::told::{queue_lines, stepped};
 use herald_config::{Config, Uses};
 use herald_core::Printed;
 use herald_native::TokioTimer;
 
-use super::output::say;
+use super::output::{Logged, say};
 use super::stores::composed;
 use super::{Connect, DONE};
 
@@ -53,5 +53,31 @@ pub(crate) async fn merging(
     for line in read.iter().flat_map(|read| queue_lines(read, PRIVATE_HINT)) {
         say(out, &line);
     }
+    Ok(DONE)
+}
+
+/// `herald merge`: a merge round, each queue with `applied_by =
+/// "rounds"` stepped with its own write credential, a private or internal
+/// repository's entries stepped and withheld from what is said (ADR-0087).
+pub(crate) async fn round(
+    config: &Config,
+    vars: &BTreeMap<String, String>,
+    connect: Connect<'_>,
+    out: &mut Logged<'_>,
+) -> Result<u8, String> {
+    let composed = composed(
+        config,
+        vars,
+        connect,
+        Hosting::Actions,
+        Uses::Polls,
+        "merge",
+    )
+    .await?;
+    let read = composed.merge().await;
+    if read.is_empty() {
+        out.info("No merge queue has applied_by = \"rounds\", so the merge round took no step.");
+    }
+    out.all(read.iter().flat_map(stepped));
     Ok(DONE)
 }

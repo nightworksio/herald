@@ -9,7 +9,7 @@ use herald_sources_forge::Forge;
 
 use herald_compose::Hosting;
 
-use super::doctoring::DoctorArgs;
+use super::doctoring::Doctoring;
 
 /// The config herald reads where none is named.
 pub(crate) use herald_config::CONFIG;
@@ -151,6 +151,9 @@ pub(crate) enum Tokens {
     /// Print a new token that reads the status page's JSON, once, with the
     /// hash herald.toml keeps under `[status] tokens`.
     Status,
+    /// Print a new token for a Worker's store endpoint, once, with the hash
+    /// herald.toml keeps under `[store] tokens`.
+    Store,
     /// Print a new token for an app, once, with the hash herald.toml keeps.
     New {
         /// The app's name, as `[apps.<name>]` names it.
@@ -165,9 +168,10 @@ pub(crate) enum Reading {
     #[command(flatten)]
     Run(Running),
     /// Check the config, and name what it asks for that herald cannot serve.
-    Doctor(DoctorArgs),
-    /// Print the kind of store the config keeps its records in, as
-    /// `[store] kind` writes it.
+    Doctor(Doctoring),
+    /// Print the kind of store the config keeps its records in where the
+    /// CLI runs it, as `[layers.actions.store] kind` writes it, or else
+    /// `[store] kind`.
     Store,
     /// Print a view's open pull requests: whose turn each is, why, and how
     /// long it has waited.
@@ -499,6 +503,9 @@ pub(crate) enum Running {
         #[arg(long)]
         private: bool,
     },
+    /// A merge round: take the steps of every merge queue with `applied_by =
+    /// "rounds"`, each with its own write credential (ADR-0087).
+    Merge,
     /// Archive and lock every announcement thread whose time has come.
     Housekeep,
     /// Serve forge webhooks and herald's ActivityPub actors over HTTP, and

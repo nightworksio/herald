@@ -4,12 +4,13 @@ use herald_flows::{
     Answered, Connected, Did, FollowError, Followed, Handing, Inbound, Job, Outcome, Ports,
     Serving, Stop, answer, busy, prepare, unplaced, unworked, work,
 };
-use herald_ports::{Admitted, Algorithm, CryptoError, Deliveries, Ledger, Sealing, Secret, Signer};
+use herald_ports::{Admitted, Algorithm, CryptoError, Deliveries, Ledger, Secret, Signer};
 use herald_records::MemoryKeyring;
-use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier, fake_ed25519};
+use herald_testing::{FakeClock, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier};
 
 use crate::harness::{Failing, Fault, Script, allowed, broken, healthy, keys_in};
 use crate::inbound::{ANA, ANA_KEY, FOLLOW, activity, at, borrowed, document};
+pub(crate) use signing::{Broken, Signing};
 
 pub(crate) const EVENT: &str =
     include_str!("../../../herald-sources-forge/fixtures/github/release-event.reference.json");
@@ -88,6 +89,7 @@ fn secrets() -> FakeSecrets {
         .with("HERALD_KEY_RSA", "not an Ed25519 key")
         .with("BAD", "unreadable")
         .with("HERALD_STATUS_SECRET", "client-secret-value")
+        .with("HERALD_DISCORD_TOKEN", "hunter2")
 }
 
 pub(crate) struct World {
@@ -103,79 +105,11 @@ pub(crate) struct World {
     pub(crate) broken: Broken,
     pub(crate) missed: Option<herald_flows::Missed>,
     refusing: herald_flows::RefusalCounts,
+    pub(crate) kept: Option<herald_testing::ScriptedSql>,
 }
 
 type Served<'a> =
     Serving<'a, Failing, FakeClock, Signing, FakeVerifier, Script, Script, MemoryKeyring>;
-
-/// The world's signer: the fake one, but where the world signs `sized`,
-/// an Ed25519 key of 32 bytes signs as long as a real key's signature is,
-/// as a peer reading a proof demands.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Signing(bool, Broken);
-
-/// What the world's signer fails at.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Broken {
-    Nothing,
-    Random,
-    Seal,
-    Sign,
-}
-
-impl Signer for Signing {
-    async fn sign(
-        &self,
-        algorithm: Algorithm,
-        key: &Secret,
-        message: &[u8],
-    ) -> Result<Vec<u8>, CryptoError> {
-        if self.1 == Broken::Sign {
-            return Err(CryptoError::BadKey {
-                name: key.name().to_owned(),
-            });
-        }
-        let value = key.expose().as_bytes();
-        if self.0 && algorithm == Algorithm::Ed25519 && value.len() == 32 {
-            return Ok(fake_ed25519(value, message));
-        }
-        FakeSigner.sign(algorithm, key, message).await
-    }
-
-    async fn seal(
-        &self,
-        key: &Secret,
-        sealing: Sealing<'_>,
-        plain: &[u8],
-    ) -> Result<Vec<u8>, CryptoError> {
-        if self.1 == Broken::Seal {
-            return Err(CryptoError::Unsealable {
-                name: key.name().to_owned(),
-            });
-        }
-        FakeSigner.seal(key, sealing, plain).await
-    }
-
-    async fn open(
-        &self,
-        key: &Secret,
-        sealing: Sealing<'_>,
-        sealed: &[u8],
-    ) -> Result<Vec<u8>, CryptoError> {
-        FakeSigner.open(key, sealing, sealed).await
-    }
-
-    async fn public(&self, algorithm: Algorithm, key: &Secret) -> Result<Vec<u8>, CryptoError> {
-        FakeSigner.public(algorithm, key).await
-    }
-
-    async fn random(&self, length: usize) -> Option<Vec<u8>> {
-        FakeSigner
-            .random(length)
-            .await
-            .filter(|_| self.1 != Broken::Random)
-    }
-}
 
 impl World {
     pub(crate) fn new(script: Script) -> Self {
@@ -199,7 +133,14 @@ impl World {
             broken: Broken::Nothing,
             missed: None,
             refusing: herald_flows::RefusalCounts::default(),
+            kept: None,
         }
+    }
+
+    /// It serving the database `sql` keeps at the store endpoint.
+    pub(crate) fn keeping(mut self, sql: herald_testing::ScriptedSql) -> Self {
+        self.kept = Some(sql);
+        self
     }
 
     /// It keeping what it did in the store's activity record.
@@ -288,6 +229,10 @@ impl World {
             admission,
             merging: self.stepping.then_some(&handing),
             pressing: self.pressing.then_some(&presses),
+            served: self.kept.as_ref().map(|sql| herald_records::Served {
+                sql,
+                dialect: herald_records::Dialect::Sqlite,
+            }),
         });
         pollster::block_on(herald_flows::entries_kept(&self.config, &ports));
         done
@@ -471,6 +416,7 @@ fn an_actor_whose_key_cannot_be_read_is_not_served() {
         admission: herald_flows::Admission::Once,
         merging: None,
         pressing: None,
+        served: None,
     };
     let answered = pollster::block_on(answer(&serving, &get("/users/php-mutation-gate")));
     assert_eq!(answered.reply.status, 500);
@@ -988,9 +934,11 @@ pub(crate) mod oidc;
 mod owned;
 mod peered;
 mod pushes;
+mod signing;
 mod status_link;
 mod status_page;
 mod status_sign_in;
 mod stepped;
+mod store;
 mod tagged;
 mod undestined;

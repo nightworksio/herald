@@ -1,8 +1,9 @@
 //! What every herald source shares (ADR-0001, ADR-0003): reading a bounded
-//! JSON answer, checking an answer's status, the error that names what was
-//! read, reading a listing back (ADR-0128), the requests GitHub's REST
-//! API, Forgejo's API and GitLab's REST API take, which their stores share
-//! too, and the OCI Distribution API a registry serves.
+//! JSON answer or YAML document, checking an answer's status, the error
+//! that names what was read, reading a listing back (ADR-0128), the
+//! requests GitHub's REST API, Forgejo's API and GitLab's REST API take,
+//! which their stores share too, and the OCI Distribution API a registry
+//! serves.
 
 pub mod back;
 mod error;
@@ -12,6 +13,7 @@ pub mod github;
 pub mod github_app;
 pub mod gitlab;
 pub mod oci;
+pub mod yaml;
 
 pub use error::SourceError;
 

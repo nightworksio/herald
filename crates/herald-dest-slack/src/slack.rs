@@ -443,6 +443,7 @@ pub fn profile(bot: bool) -> Profile {
             reads_back: bot,
             edits: bot,
             mentions: MentionStyle::Users(MENTION_ROOM),
+            people: true,
             interactions: bot,
         },
         symbols: herald_core::Symbols::DEFAULT,

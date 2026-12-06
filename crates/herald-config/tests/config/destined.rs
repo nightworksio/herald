@@ -32,7 +32,11 @@ fn each_destination_kind_that_renders_is_previewed_with_a_route_of_each_kind_fro
             let kind = template.kind;
             assert_eq!(route.route.id.as_str(), kind.as_str(), "{name}");
             assert_eq!(
-                route.route.template.as_ref(),
+                route
+                    .route
+                    .rendering
+                    .as_ref()
+                    .and_then(herald_core::Rendering::template),
                 Some(&TemplateName::new(format!("herald:{kind}"))),
                 "{name}"
             );

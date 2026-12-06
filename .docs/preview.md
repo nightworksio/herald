@@ -16,19 +16,29 @@ releases to discord, sample release (plain):
     - a sample change
 ```
 
+A config holding values still to fill, each written as a placeholder
+such as `channel = "<the releases channel's id>"`, previews as any other:
+each route holding one renders, and `herald doctor` lists each placeholder
+([ADR-0006](decisions/0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md)).
+Each value read from the environment, written `{ env = "NAME" }`, is named
+on standard error with its variable before the routes render, saying where
+the variable is not set.
+
 Without a flag, each route renders every sample of each kind it takes:
 the kinds its `kinds` names, or else every kind its sources announce. A
-route that takes a report renders it showing a sample view, as the report
-shows its view.
+route that names no template renders each sample with `herald:<kind>`, the
+template herald ships for the sample's kind. A route that takes a report
+renders it showing a sample view, as the report shows its view.
 
 | Flag | What it renders |
 |------|-----------------|
 | `--route <id>` | only that route |
 | `--kind <kind>` | only that kind's samples |
-| `--sample <name>` | only that sample of each kind: `plain`, `pre-release` (a kind that marks pre-releases), `long` (a body past every destination's limit) or `no-body` (a kind that names a signal) |
+| `--sample <name>` | only that sample of each kind: `plain`, `pre-release` (a kind that marks pre-releases), `long` (a body past every destination's limit) or `no-body` (a kind that names a signal and whose plain sample has a body, such as a release's tag) |
 | `--report <name>` | only that report, showing a sample view |
 | `--group <key>` | each route that groups, its samples as one group under the key ([one post for a release train](../README.md#one-post-for-a-release-train)) |
 | `--event <file> --from github\|gitlab\|forgejo` | a forge's event file (`-` for standard input), on each route that takes it, in place of a sample ([below](#an-event-file)) |
+| `--event <file> --app <name>` | an app's event, as herald's event JSON, checked as the HTTP API checks it, on each of the app's routes that takes it ([below](#an-apps-event)) |
 | `--format text\|wire\|json` | what is printed of each route's message: `text` (the default) as above, `wire` the requests its first post sends, `json` both |
 | `--destination <kind>` | no config: every kind's samples on a destination of that kind, each with the template herald ships for the kind ([below](#no-config)) |
 
@@ -78,6 +88,28 @@ pulls to discord:
   reads in full, or a payload it cannot read as the event named. It names
   neither the path, the event name given nor anything the file holds; a
   file that is not JSON is named by the line and column alone.
+
+## An app's event
+
+`--event <file> --app <name>` reads the file, or standard input for `-`,
+as herald's event JSON and checks it as the HTTP API checks the app's
+event, reading nothing and sending nothing: its kind is one the config
+knows and its attributes fit it, the app may announce its project, and
+at least one of the routes the app may announce to takes it, by its kind,
+its attributes and who may see it. Each of those routes renders it, and
+no other. Where a check fails, preview says why, as `herald announce
+--event` would, and exits 2; an event no route takes is the one `POST
+/api/projects/<project>/events` answers 422
+([ADR-0121](decisions/0121-an-app-s-event-no-route-takes-is-answered-422-each-route-standing-passed-and-doctor-names-a-declared-kind-no-route-takes.md),
+[ADR-0114](decisions/0114-preview-checks-an-app-s-event-as-the-http-api-does-and-renders-it-on-each-of-the-app-s-routes-that-takes-it.md)).
+
+```console
+$ herald preview --event deploy.json --app ci
+deploys to discord:
+  title: Deployed in eu
+  part 1:
+    …
+```
 
 ## The requests a first post sends
 

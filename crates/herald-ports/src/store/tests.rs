@@ -1,4 +1,4 @@
-use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
+use herald_core::merging::{Flight, FlightKey, GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{Offer, OfferId, RerunRecord, RunKey};
 
 use super::*;
@@ -591,6 +591,7 @@ pub(crate) fn kept_pull() -> herald_core::KeptPull {
         areas: Vec::new(),
         head_branch: None,
         milestone: None,
+        association: None,
         flips: Vec::new(),
     };
     let key = herald_core::PullKey {
@@ -698,6 +699,23 @@ impl Actions for OneGesture {
         ))))
     }
 
+    fn flight(
+        &self,
+        _: &FlightKey,
+    ) -> impl Future<Output = Result<Option<Versioned<Flight>>, StoreError>> + Send {
+        ready(Ok(None))
+    }
+
+    fn put_flight(
+        &self,
+        _: &Flight,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Ok(Written::Written(Version(
+            expected.map_or(1, |at| at.0 + 1),
+        ))))
+    }
+
     fn offer(
         &self,
         _: &OfferId,
@@ -748,6 +766,24 @@ impl Actions for OneGesture {
     ) -> impl Future<Output = Result<Written, StoreError>> + Send {
         ready(Ok(Written::Written(Version(
             expected.map_or(1, |at| at.0 + 6),
+        ))))
+    }
+
+    fn rule_marks(
+        &self,
+        _: &herald_core::merging::ChatKey,
+    ) -> impl Future<Output = Result<Option<Versioned<herald_core::merging::RuleMarks>>, StoreError>>
+    + Send {
+        ready(Ok(None))
+    }
+
+    fn put_rule_marks(
+        &self,
+        _: &herald_core::merging::RuleMarks,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
+        ready(Ok(Written::Written(Version(
+            expected.map_or(1, |at| at.0 + 8),
         ))))
     }
 
@@ -806,6 +842,7 @@ fn a_snooze_kept_somewhere_reads_and_writes_as_its_keeper_does() {
         hand_off: None,
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: None,
     };
     let keeper = OneGesture(record);
     let kept = Some(&keeper);
@@ -823,53 +860,9 @@ fn a_snooze_kept_somewhere_reads_and_writes_as_its_keeper_does() {
     }
 }
 
-#[test]
-fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() {
-    let key = GestureKey {
-        api: "https://api.github.com".to_owned(),
-        repository: "o/r".to_owned(),
-        number: 7,
-        gesture: 70,
-        made: herald_core::merging::Made::Forge,
-    };
-    let record = GestureRecord {
-        key: key.clone(),
-        by: "w".to_owned(),
-        at: Timestamp::UNIX_EPOCH,
-        queue: "main".to_owned(),
-        seen: "abc".to_owned(),
-        seen_at: Timestamp::UNIX_EPOCH,
-        hand_off: None,
-        taken_out: Vec::new(),
-        own: herald_core::merging::Own::default(),
-    };
-    let keeper = OneGesture(record.clone());
-    let kept = Some(&keeper);
-    assert_eq!(
-        pollster::block_on(kept.gesture(&key)),
-        Ok(Some(Versioned {
-            value: record.clone(),
-            version: Version(3)
-        }))
-    );
-    assert_eq!(
-        pollster::block_on(kept.put_gesture(&record, Some(Version(3)))),
-        Ok(Written::Written(Version(4)))
-    );
-    let left = LeftRecord {
-        key: key.pull(),
-        gesture: 70,
-        left: herald_core::Left {
-            at: Timestamp::UNIX_EPOCH,
-            reason: herald_core::Dequeued::Unread,
-        },
-    };
-    assert_eq!(pollster::block_on(kept.left_record(&left.key)), Ok(None));
-    assert_eq!(
-        pollster::block_on(kept.put_left_record(&left, None)),
-        Ok(Written::Written(Version(1)))
-    );
-    let offer = Offer {
+/// An offer to review pull request 7 of `o/r`.
+fn offer() -> Offer {
+    Offer {
         id: OfferId::drawn([1; herald_core::OFFER_BYTES]),
         verb: herald_core::Verb::Review,
         destination: herald_core::DestinationName::new("team"),
@@ -893,7 +886,73 @@ fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() 
         handing: std::collections::BTreeMap::new(),
         pressed: None,
         route: None,
+    }
+}
+
+#[test]
+fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() {
+    let key = GestureKey {
+        api: "https://api.github.com".to_owned(),
+        repository: "o/r".to_owned(),
+        number: 7,
+        gesture: 70,
+        made: herald_core::merging::Made::Forge,
     };
+    let record = GestureRecord {
+        key: key.clone(),
+        by: "w".to_owned(),
+        at: Timestamp::UNIX_EPOCH,
+        queue: "main".to_owned(),
+        seen: "abc".to_owned(),
+        seen_at: Timestamp::UNIX_EPOCH,
+        hand_off: None,
+        taken_out: Vec::new(),
+        own: herald_core::merging::Own::default(),
+        entered_by: None,
+    };
+    let keeper = OneGesture(record.clone());
+    let kept = Some(&keeper);
+    assert_eq!(
+        pollster::block_on(kept.gesture(&key)),
+        Ok(Some(Versioned {
+            value: record.clone(),
+            version: Version(3)
+        }))
+    );
+    assert_eq!(
+        pollster::block_on(kept.put_gesture(&record, Some(Version(3)))),
+        Ok(Written::Written(Version(4)))
+    );
+    let left = LeftRecord {
+        key: key.pull(),
+        gesture: 70,
+        left: herald_core::Left {
+            at: Timestamp::UNIX_EPOCH,
+            reason: herald_core::Dequeued::Unread,
+        },
+        entered_by: None,
+    };
+    assert_eq!(pollster::block_on(kept.left_record(&left.key)), Ok(None));
+    assert_eq!(
+        pollster::block_on(kept.put_left_record(&left, None)),
+        Ok(Written::Written(Version(1)))
+    );
+    let flight = Flight {
+        key: FlightKey {
+            api: key.api.clone(),
+            repository: key.repository.clone(),
+            branch: "main".to_owned(),
+        },
+        gesture: key.clone(),
+        at: Timestamp::UNIX_EPOCH,
+        until: Timestamp::UNIX_EPOCH,
+    };
+    assert_eq!(pollster::block_on(kept.flight(&flight.key)), Ok(None));
+    assert_eq!(
+        pollster::block_on(kept.put_flight(&flight, Some(Version(2)))),
+        Ok(Written::Written(Version(3)))
+    );
+    let offer = offer();
     assert_eq!(pollster::block_on(kept.offer(&offer.id)), Ok(None));
     assert_eq!(
         pollster::block_on(kept.put_offer(&offer, Some(Version(1)))),
@@ -918,79 +977,15 @@ fn the_record_of_a_gesture_kept_somewhere_reads_and_writes_as_its_keeper_does() 
             unsupported(unkept.put_left_record(&left, None)),
             naming("re-runs")
         );
-    }
-}
-
-struct OneDay(herald_core::ActivityDay);
-
-impl Activity for OneDay {
-    fn activity_day(
-        &self,
-        _: &str,
-    ) -> impl Future<Output = Result<Option<Versioned<herald_core::ActivityDay>>, StoreError>> + Send
-    {
-        ready(Ok(Some(Versioned {
-            value: self.0.clone(),
-            version: Version(2),
-        })))
-    }
-
-    fn put_activity_day(
-        &self,
-        _: &herald_core::ActivityDay,
-        expected: Option<Version>,
-    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
-        ready(Ok(Written::Written(Version(
-            expected.map_or(1, |at| at.0 + 1),
-        ))))
-    }
-
-    fn activity_days(
-        &self,
-    ) -> impl Future<Output = Result<Vec<herald_core::ActivityDay>, StoreError>> + Send {
-        ready(Ok(vec![self.0.clone()]))
-    }
-
-    fn expire_activity(&self, _: &str) -> impl Future<Output = Result<(), StoreError>> + Send {
-        ready(Ok(()))
-    }
-}
-
-#[test]
-fn activity_is_answered_by_the_store_that_keeps_it_and_refused_by_one_that_does_not() {
-    let day = herald_core::ActivityDay::of(Timestamp::UNIX_EPOCH);
-    let one = OneDay(day.clone());
-    let kept = Some(&one);
-    assert_eq!(
-        pollster::block_on(kept.activity_day(&day.day)).map(|kept| kept.map(|kept| kept.value)),
-        Ok(Some(day.clone()))
-    );
-    assert_eq!(
-        pollster::block_on(kept.put_activity_day(&day, Some(Version(2)))),
-        Ok(Written::Written(Version(3)))
-    );
-    assert_eq!(
-        pollster::block_on(kept.activity_days()),
-        Ok(vec![day.clone()])
-    );
-    assert_eq!(pollster::block_on(kept.expire_activity(&day.day)), Ok(()));
-    for unkept in [None, Some(&Unkept)] {
+        assert_eq!(unsupported(unkept.flight(&flight.key)), naming("re-runs"));
         assert_eq!(
-            unsupported(unkept.activity_day(&day.day)),
-            naming("activity")
-        );
-        assert_eq!(
-            unsupported(unkept.put_activity_day(&day, None)),
-            naming("activity")
-        );
-        assert_eq!(unsupported(unkept.activity_days()), naming("activity"));
-        assert_eq!(
-            unsupported(unkept.expire_activity(&day.day)),
-            naming("activity")
+            unsupported(unkept.put_flight(&flight, None)),
+            naming("re-runs")
         );
     }
 }
 
+mod activity;
 mod approve_tokens;
 mod chat;
 mod link_keys;

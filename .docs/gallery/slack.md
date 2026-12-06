@@ -328,11 +328,9 @@ package-version to slack, sample package-version (no-body):
 
 ```text
 feed-entry to slack, sample feed-entry (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample entry
   part 1:
-    *Added*
-    
-    • a sample change
+    The sample entry's text.
 ```
 
 ```text
@@ -342,7 +340,7 @@ feed-entry to slack, sample feed-entry (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"*Added*\n\n• a sample change","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/entry>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n*Added*\n\n• a sample change\n\n<https://example.org/entry>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: A sample entry","type":"plain_text"},"type":"header"},{"text":{"text":"The sample entry's text.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/entry>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: A sample entry\n\nThe sample entry's text.\n\n<https://example.org/entry>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ### long
@@ -351,7 +349,7 @@ feed-entry to slack, sample feed-entry (plain):
 
 ```text
 feed-entry to slack, sample feed-entry (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample entry
   part 1:
     • a sample change
     • a sample change
@@ -400,7 +398,7 @@ feed-entry to slack, sample feed-entry (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: A sample entry","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample …
   chunk 1:
     POST «secret:HERALD_SLACK_WEBHOOK»
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -445,11 +443,9 @@ feed-entry to slack, sample feed-entry (long):
 
 ```text
 message to slack, sample message (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample message
   part 1:
-    *Added*
-    
-    • a sample change
+    What the sample app says.
 ```
 
 ```text
@@ -459,7 +455,7 @@ message to slack, sample message (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"*Added*\n\n• a sample change","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/release>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n*Added*\n\n• a sample change\n\n<https://example.org/release>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: A sample message","type":"plain_text"},"type":"header"},{"text":{"text":"What the sample app says.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/release>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: A sample message\n\nWhat the sample app says.\n\n<https://example.org/release>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ### long
@@ -468,7 +464,7 @@ message to slack, sample message (plain):
 
 ```text
 message to slack, sample message (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample message
   part 1:
     • a sample change
     • a sample change
@@ -517,7 +513,7 @@ message to slack, sample message (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: A sample message","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
   chunk 1:
     POST «secret:HERALD_SLACK_WEBHOOK»
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -562,11 +558,9 @@ message to slack, sample message (long):
 
 ```text
 run to slack, sample run (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
-    *Added*
-    
-    • a sample change
+    Add a sample
 ```
 
 ```text
@@ -576,7 +570,7 @@ run to slack, sample run (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"*Added*\n\n• a sample change","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/run>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n*Added*\n\n• a sample change\n\n<https://example.org/run>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: CI failed on main","type":"plain_text"},"type":"header"},{"text":{"text":"Add a sample","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/run>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: CI failed on main\n\nAdd a sample\n\n<https://example.org/run>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ### long
@@ -585,7 +579,7 @@ run to slack, sample run (plain):
 
 ```text
 run to slack, sample run (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
     • a sample change
     • a sample change
@@ -634,7 +628,7 @@ run to slack, sample run (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: CI failed on main","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
   chunk 1:
     POST «secret:HERALD_SLACK_WEBHOOK»
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -677,7 +671,7 @@ run to slack, sample run (long):
 
 ```text
 run to slack, sample run (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
 ```
 
@@ -688,7 +682,7 @@ run to slack, sample run (no-body):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"<https://example.org/run>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n<https://example.org/run>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: CI failed on main","type":"plain_text"},"type":"header"},{"text":{"text":"<https://example.org/run>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: CI failed on main\n\n<https://example.org/run>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ## alert
@@ -699,9 +693,9 @@ run to slack, sample run (no-body):
 
 ```text
 alert to slack, sample alert (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Code scanning alert #1 opened: A sample finding
   part 1:
-    Severity: sample severity.
+    Severity: high.
 ```
 
 ```text
@@ -711,7 +705,7 @@ alert to slack, sample alert (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"Severity: sample severity.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/alert>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\nSeverity: sample severity.\n\n<https://example.org/alert>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Code scanning alert #1 opened: A sample finding","type":"plain_text"},"type":"header"},{"text":{"text":"Severity: high.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/alert>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Code scanning alert #1 opened: A sample finding\n\nSeverity: high.\n\n<https://example.org/alert>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ### long
@@ -720,9 +714,9 @@ alert to slack, sample alert (plain):
 
 ```text
 alert to slack, sample alert (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Code scanning alert #1 opened: A sample finding
   part 1:
-    Severity: sample severity.
+    Severity: high.
 ```
 
 ```text
@@ -732,28 +726,7 @@ alert to slack, sample alert (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"Severity: sample severity.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/alert>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\nSeverity: sample severity.\n\n<https://example.org/alert>","unfurl_links":false,"unfurl_media":false}
-```
-
-### no-body
-
-![alert (no-body) on slack](slack/alert-no-body.svg)
-
-```text
-alert to slack, sample alert (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    Severity: sample severity.
-```
-
-```text
-alert to slack, sample alert (no-body):
-  post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json; charset=utf-8
-    
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"Severity: sample severity.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/alert>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\nSeverity: sample severity.\n\n<https://example.org/alert>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Code scanning alert #1 opened: A sample finding","type":"plain_text"},"type":"header"},{"text":{"text":"Severity: high.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/alert>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Code scanning alert #1 opened: A sample finding\n\nSeverity: high.\n\n<https://example.org/alert>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ## pull-request
@@ -764,11 +737,11 @@ alert to slack, sample alert (no-body):
 
 ```text
 pull-request to slack, sample pull-request (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Pull request #1 merged: Add a sample
   part 1:
-    • by sample author
-    • sample head into sample base
-    • labels: sample labels
+    • by sample-author
+    • add-a-sample into main
+    • labels: enhancement
 ```
 
 ```text
@@ -778,7 +751,7 @@ pull-request to slack, sample pull-request (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• by sample author\n• sample head into sample base\n• labels: sample labels","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n• by sample author\n• sample head into sample base\n• labels: sample labels\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Pull request #1 merged: Add a sample","type":"plain_text"},"type":"header"},{"text":{"text":"• by sample-author\n• add-a-sample into main\n• labels: enhancement","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Pull request #1 merged: Add a sample\n\n• by sample-author\n• add-a-sample into main\n• labels: enhancement\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ### long
@@ -787,11 +760,11 @@ pull-request to slack, sample pull-request (plain):
 
 ```text
 pull-request to slack, sample pull-request (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Pull request #1 merged: Add a sample
   part 1:
-    • by sample author
-    • sample head into sample base
-    • labels: sample labels
+    • by sample-author
+    • add-a-sample into main
+    • labels: enhancement
 ```
 
 ```text
@@ -801,30 +774,7 @@ pull-request to slack, sample pull-request (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• by sample author\n• sample head into sample base\n• labels: sample labels","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n• by sample author\n• sample head into sample base\n• labels: sample labels\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
-```
-
-### no-body
-
-![pull-request (no-body) on slack](slack/pull-request-no-body.svg)
-
-```text
-pull-request to slack, sample pull-request (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    • by sample author
-    • sample head into sample base
-    • labels: sample labels
-```
-
-```text
-pull-request to slack, sample pull-request (no-body):
-  post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json; charset=utf-8
-    
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• by sample author\n• sample head into sample base\n• labels: sample labels","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n• by sample author\n• sample head into sample base\n• labels: sample labels\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Pull request #1 merged: Add a sample","type":"plain_text"},"type":"header"},{"text":{"text":"• by sample-author\n• add-a-sample into main\n• labels: enhancement","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Pull request #1 merged: Add a sample\n\n• by sample-author\n• add-a-sample into main\n• labels: enhancement\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ## issue
@@ -835,10 +785,10 @@ pull-request to slack, sample pull-request (no-body):
 
 ```text
 issue to slack, sample issue (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Issue #3 closed: A sample issue
   part 1:
-    • by sample author
-    • labels: sample labels
+    • by sample-author
+    • labels: bug
 ```
 
 ```text
@@ -848,7 +798,7 @@ issue to slack, sample issue (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• by sample author\n• labels: sample labels","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/issue>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n• by sample author\n• labels: sample labels\n\n<https://example.org/issue>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Issue #3 closed: A sample issue","type":"plain_text"},"type":"header"},{"text":{"text":"• by sample-author\n• labels: bug","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/issue>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Issue #3 closed: A sample issue\n\n• by sample-author\n• labels: bug\n\n<https://example.org/issue>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ### long
@@ -857,10 +807,10 @@ issue to slack, sample issue (plain):
 
 ```text
 issue to slack, sample issue (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Issue #3 closed: A sample issue
   part 1:
-    • by sample author
-    • labels: sample labels
+    • by sample-author
+    • labels: bug
 ```
 
 ```text
@@ -870,29 +820,7 @@ issue to slack, sample issue (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• by sample author\n• labels: sample labels","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/issue>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n• by sample author\n• labels: sample labels\n\n<https://example.org/issue>","unfurl_links":false,"unfurl_media":false}
-```
-
-### no-body
-
-![issue (no-body) on slack](slack/issue-no-body.svg)
-
-```text
-issue to slack, sample issue (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    • by sample author
-    • labels: sample labels
-```
-
-```text
-issue to slack, sample issue (no-body):
-  post:
-    POST «secret:HERALD_SLACK_WEBHOOK»
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json; charset=utf-8
-    
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• by sample author\n• labels: sample labels","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/issue>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n• by sample author\n• labels: sample labels\n\n<https://example.org/issue>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Issue #3 closed: A sample issue","type":"plain_text"},"type":"header"},{"text":{"text":"• by sample-author\n• labels: bug","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/issue>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Issue #3 closed: A sample issue\n\n• by sample-author\n• labels: bug\n\n<https://example.org/issue>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ## milestone
@@ -903,11 +831,9 @@ issue to slack, sample issue (no-body):
 
 ```text
 milestone to slack, sample milestone (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
-    *Added*
-    
-    • a sample change
+    The sample milestone's description.
 ```
 
 ```text
@@ -917,7 +843,7 @@ milestone to slack, sample milestone (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"*Added*\n\n• a sample change","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/milestone>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n*Added*\n\n• a sample change\n\n<https://example.org/milestone>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01","type":"plain_text"},"type":"header"},{"text":{"text":"The sample milestone's description.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/milestone>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nThe sample milestone's description.\n\n<https://example.org/milestone>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ### pre-release
@@ -926,11 +852,9 @@ milestone to slack, sample milestone (plain):
 
 ```text
 milestone to slack, sample milestone (pre-release):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
-    *Added*
-    
-    • a sample change
+    The sample milestone's description.
 ```
 
 ```text
@@ -940,7 +864,7 @@ milestone to slack, sample milestone (pre-release):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"*Added*\n\n• a sample change","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/milestone>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n*Added*\n\n• a sample change\n\n<https://example.org/milestone>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01","type":"plain_text"},"type":"header"},{"text":{"text":"The sample milestone's description.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/milestone>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nThe sample milestone's description.\n\n<https://example.org/milestone>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ### long
@@ -949,7 +873,7 @@ milestone to slack, sample milestone (pre-release):
 
 ```text
 milestone to slack, sample milestone (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
     • a sample change
     • a sample change
@@ -998,7 +922,7 @@ milestone to slack, sample milestone (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
   chunk 1:
     POST «secret:HERALD_SLACK_WEBHOOK»
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -1041,7 +965,7 @@ milestone to slack, sample milestone (long):
 
 ```text
 milestone to slack, sample milestone (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
 ```
 
@@ -1052,7 +976,7 @@ milestone to slack, sample milestone (no-body):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"<https://example.org/milestone>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n<https://example.org/milestone>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01","type":"plain_text"},"type":"header"},{"text":{"text":"<https://example.org/milestone>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\n<https://example.org/milestone>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ## deployment
@@ -1247,9 +1171,9 @@ report to slack, report daily (sample view):
 
 ```text
 nudge to slack, sample nudge (plain):
-  title: sample repository#1 has waited sample waited
+  title: sample-owner/sample-project#1 has waited sample waited
   part 1:
-    Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.
+    Add a sample: sample turn (sample reason), waiting on sample waiting_on.
 ```
 
 ```text
@@ -1259,7 +1183,7 @@ nudge to slack, sample nudge (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample repository#1 has waited sample waited","type":"plain_text"},"type":"header"},{"text":{"text":"Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample repository#1 has waited sample waited\n\nSample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-owner/sample-project#1 has waited sample waited","type":"plain_text"},"type":"header"},{"text":{"text":"Add a sample: sample turn (sample reason), waiting on sample waiting_on.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample-owner/sample-project#1 has waited sample waited\n\nAdd a sample: sample turn (sample reason), waiting on sample waiting_on.\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ### long
@@ -1268,9 +1192,9 @@ nudge to slack, sample nudge (plain):
 
 ```text
 nudge to slack, sample nudge (long):
-  title: sample repository#1 has waited sample waited
+  title: sample-owner/sample-project#1 has waited sample waited
   part 1:
-    Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.
+    Add a sample: sample turn (sample reason), waiting on sample waiting_on.
 ```
 
 ```text
@@ -1280,7 +1204,7 @@ nudge to slack, sample nudge (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample repository#1 has waited sample waited","type":"plain_text"},"type":"header"},{"text":{"text":"Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample repository#1 has waited sample waited\n\nSample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-owner/sample-project#1 has waited sample waited","type":"plain_text"},"type":"header"},{"text":{"text":"Add a sample: sample turn (sample reason), waiting on sample waiting_on.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample-owner/sample-project#1 has waited sample waited\n\nAdd a sample: sample turn (sample reason), waiting on sample waiting_on.\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ## rerun
@@ -1291,7 +1215,7 @@ nudge to slack, sample nudge (long):
 
 ```text
 rerun to slack, sample rerun (plain):
-  title: sample repository#1: sample check looks flaky
+  title: sample-owner/sample-project#1: sample check looks flaky
   part 1:
     sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.
 ```
@@ -1303,7 +1227,7 @@ rerun to slack, sample rerun (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample repository#1: sample check looks flaky","type":"plain_text"},"type":"header"},{"text":{"text":"sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample repository#1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\n<https://…
+    {"blocks":[{"text":{"emoji":true,"text":"sample-owner/sample-project#1: sample check looks flaky","type":"plain_text"},"type":"header"},{"text":{"text":"sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample-owner/sample-project#1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample …
 … cut here; `herald preview --destination slack --kind rerun --sample plain --format wire` prints it all
 ```
 
@@ -1313,7 +1237,7 @@ rerun to slack, sample rerun (plain):
 
 ```text
 rerun to slack, sample rerun (long):
-  title: sample repository#1: sample check looks flaky
+  title: sample-owner/sample-project#1: sample check looks flaky
   part 1:
     sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.
 ```
@@ -1325,7 +1249,7 @@ rerun to slack, sample rerun (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample repository#1: sample check looks flaky","type":"plain_text"},"type":"header"},{"text":{"text":"sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample repository#1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\n<https://…
+    {"blocks":[{"text":{"emoji":true,"text":"sample-owner/sample-project#1: sample check looks flaky","type":"plain_text"},"type":"header"},{"text":{"text":"sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample-owner/sample-project#1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample …
 … cut here; `herald preview --destination slack --kind rerun --sample long --format wire` prints it all
 ```
 
@@ -1337,9 +1261,9 @@ rerun to slack, sample rerun (long):
 
 ```text
 dequeued to slack, sample dequeued (plain):
-  title: sample repository#1 left the merge queue
+  title: sample-owner/sample-project#1 left the merge queue
   part 1:
-    Sample project 1.2.0 left the merge queue at sample left: sample reason.
+    Add a sample left the merge queue at sample left: sample reason.
 ```
 
 ```text
@@ -1349,7 +1273,7 @@ dequeued to slack, sample dequeued (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample repository#1 left the merge queue","type":"plain_text"},"type":"header"},{"text":{"text":"Sample project 1.2.0 left the merge queue at sample left: sample reason.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample repository#1 left the merge queue\n\nSample project 1.2.0 left the merge queue at sample left: sample reason.\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-owner/sample-project#1 left the merge queue","type":"plain_text"},"type":"header"},{"text":{"text":"Add a sample left the merge queue at sample left: sample reason.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample-owner/sample-project#1 left the merge queue\n\nAdd a sample left the merge queue at sample left: sample reason.\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ### long
@@ -1358,9 +1282,9 @@ dequeued to slack, sample dequeued (plain):
 
 ```text
 dequeued to slack, sample dequeued (long):
-  title: sample repository#1 left the merge queue
+  title: sample-owner/sample-project#1 left the merge queue
   part 1:
-    Sample project 1.2.0 left the merge queue at sample left: sample reason.
+    Add a sample left the merge queue at sample left: sample reason.
 ```
 
 ```text
@@ -1370,7 +1294,7 @@ dequeued to slack, sample dequeued (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample repository#1 left the merge queue","type":"plain_text"},"type":"header"},{"text":{"text":"Sample project 1.2.0 left the merge queue at sample left: sample reason.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample repository#1 left the merge queue\n\nSample project 1.2.0 left the merge queue at sample left: sample reason.\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-owner/sample-project#1 left the merge queue","type":"plain_text"},"type":"header"},{"text":{"text":"Add a sample left the merge queue at sample left: sample reason.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/pull>","type":"mrkdwn"},"type":"section"}],"text":"sample-owner/sample-project#1 left the merge queue\n\nAdd a sample left the merge queue at sample left: sample reason.\n\n<https://example.org/pull>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ## readiness
@@ -1381,9 +1305,9 @@ dequeued to slack, sample dequeued (long):
 
 ```text
 readiness to slack, sample readiness (plain):
-  title: sample view is not ready
+  title: queue is not ready
   part 1:
-    1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.
+    1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.
 ```
 
 ```text
@@ -1393,7 +1317,7 @@ readiness to slack, sample readiness (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample view is not ready","type":"plain_text"},"type":"header"},{"text":{"text":"1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/milestone>","type":"mrkdwn"},"type":"section"}],"text":"sample view is not ready\n\n1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.\n\n<https://example.org/milestone>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"queue is not ready","type":"plain_text"},"type":"header"},{"text":{"text":"1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/milestone>","type":"mrkdwn"},"type":"section"}],"text":"queue is not ready\n\n1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.\n\n<https://example.org/milestone>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ### long
@@ -1402,9 +1326,9 @@ readiness to slack, sample readiness (plain):
 
 ```text
 readiness to slack, sample readiness (long):
-  title: sample view is not ready
+  title: queue is not ready
   part 1:
-    1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.
+    1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.
 ```
 
 ```text
@@ -1414,5 +1338,5 @@ readiness to slack, sample readiness (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample view is not ready","type":"plain_text"},"type":"header"},{"text":{"text":"1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/milestone>","type":"mrkdwn"},"type":"section"}],"text":"sample view is not ready\n\n1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.\n\n<https://example.org/milestone>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"queue is not ready","type":"plain_text"},"type":"header"},{"text":{"text":"1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/milestone>","type":"mrkdwn"},"type":"section"}],"text":"queue is not ready\n\n1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.\n\n<https://example.org/milestone>","unfurl_links":false,"unfurl_media":false}
 ```

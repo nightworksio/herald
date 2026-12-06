@@ -54,6 +54,7 @@ impl Loader<'_> {
         for (name, value) in self.named(value, "github_apps") {
             let path = format!("github_apps.{name}");
             let span = value.span();
+            let value = self.stood_in(value, super::unfilled::GITHUB_APP);
             let Some(app) = self.typed::<GithubAppFile>(value, &path) else {
                 continue;
             };

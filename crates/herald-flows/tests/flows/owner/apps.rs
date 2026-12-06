@@ -241,6 +241,7 @@ fn doctor_online_mints_the_app_s_token_before_it_lists_the_owner() {
             &connected(&config, &script),
             (&FakeSigner, NOON),
             &herald_ports::Unstreamed,
+            None,
         ));
         (found, script)
     };

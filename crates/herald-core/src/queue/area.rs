@@ -214,6 +214,15 @@ impl Areas {
         self.named.iter().map(|(name, _)| name.as_str())
     }
 
+    /// The globs the area `name` is named by, where it is one.
+    #[must_use]
+    pub fn globs(&self, name: &str) -> Option<&[Glob]> {
+        self.named
+            .iter()
+            .find(|(named, _)| named == name)
+            .map(|(_, globs)| globs.as_slice())
+    }
+
     /// The areas any of `changed`'s paths falls in, in name order: none
     /// where its paths were not read.
     #[must_use]

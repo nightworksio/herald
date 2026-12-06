@@ -49,6 +49,7 @@ fn a_check_that_flipped_within_the_window_often_enough_is_a_flaky_candidate() {
     let recent = now.as_second() - 86_400;
     let old = now.as_second() - 8 * 86_400;
     let flipped = Pull {
+        association: None,
         flips: vec![
             flip("test", recent),
             flip("test", old),

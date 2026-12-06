@@ -328,6 +328,7 @@ impl World {
             admission: herald_flows::Admission::Once,
             merging: None,
             pressing: None,
+            served: None,
         };
         let heard = RefCell::new(Vec::new());
         let stop = Notify::new();

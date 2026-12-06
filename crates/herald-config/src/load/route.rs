@@ -17,6 +17,8 @@ use super::boards::BoardRoute;
 use crate::views::{Report, Rule};
 
 mod acting;
+mod mentioned;
+mod rendering;
 mod versions;
 
 /// What a route may name among its sources beside `[sources]`: the apps,
@@ -45,29 +47,35 @@ impl<'a> Others<'a> {
 use super::templates::Written;
 use super::{Loader, Value, list};
 use herald_kinds::{Destination, Placed, Placing, Source};
+use rendering::Renders;
 
 use crate::config::RouteConfig;
 use crate::file::{MatchFile, PinFile, ROUTE_KEYS, RouteFile, ThreadFile, VersionsFile};
 use crate::kinds::At;
 
+/// What a match is read against: the kinds it may take, and how its
+/// errors name them and what they carry; and the areas its globs may match,
+/// any where `areas` is none.
+#[derive(Clone, Copy)]
+pub(super) struct Matchable<'k> {
+    pub(super) kinds: &'k BTreeSet<Kind>,
+    pub(super) named: (&'static str, &'static str),
+    pub(super) areas: Option<&'k BTreeSet<String>>,
+}
+
+/// How a route's match names the kinds it may take, and what they carry.
+const ROUTE_TAKES: (&str, &str) = ("the route takes", "its kinds");
+
 /// A route as its keys say, before its templates are compiled.
 pub(super) struct Read {
     pub(super) config: RouteConfig,
-    pub(super) rendered: Option<Rendered>,
+    pub(super) rendered: Option<Renders>,
     pub(super) origins: bool,
     pub(super) thread: Option<Spanned<String>>,
     pub(super) group: Option<Spanned<String>>,
     pub(super) id_span: Range<usize>,
     pub(super) path: String,
-}
-
-/// The template a route renders with, and where its parts are written.
-pub(super) struct Rendered {
-    pub(super) template: TemplateName,
-    pub(super) title_span: Range<usize>,
-    pub(super) body_span: Range<usize>,
-    pub(super) title_path: String,
-    pub(super) body_path: String,
+    pub(super) off: bool,
 }
 
 /// The destinations routes may name, and the quiet hours of each that
@@ -96,16 +104,15 @@ struct Reach<'r> {
 }
 
 impl Loader<'_> {
-    /// The match `file` writes at `path`, where each of its globs reads,
+    /// The match `file` writes at `at`, where each of its globs reads,
     /// each attribute it names is one of a kind in `kinds`, and its `not`
     /// narrows by something and holds no `not` of its own.
-    fn matching(
+    pub(super) fn matching(
         &mut self,
         mut file: MatchFile,
-        path: &str,
-        (kinds, known): (&BTreeSet<Kind>, Option<&BTreeSet<String>>),
+        at: &str,
+        against: Matchable<'_>,
     ) -> Option<Match> {
-        let at = format!("{path}.match");
         let not = file.not.take().map(|not| {
             let (span, not) = (not.span(), not.into_inner());
             let refused = if not.not.is_some() {
@@ -118,9 +125,9 @@ impl Loader<'_> {
             if let Some(refused) = refused {
                 self.error(&span, &format!("{at}.not"), refused);
             }
-            self.matched(*not, &format!("{at}.not"), (kinds, known))
+            self.matched(*not, &format!("{at}.not"), against)
         });
-        let matching = self.matched(file, &at, (kinds, known))?;
+        let matching = self.matched(file, at, against)?;
         let not = match not {
             Some(not) => Some(Box::new(not?)),
             None => None,
@@ -129,12 +136,12 @@ impl Loader<'_> {
     }
 
     /// The match `file` writes at `at`, leaving `not` aside.
-    fn matched(
-        &mut self,
-        file: MatchFile,
-        at: &str,
-        (kinds, known): (&BTreeSet<Kind>, Option<&BTreeSet<String>>),
-    ) -> Option<Match> {
+    fn matched(&mut self, file: MatchFile, at: &str, against: Matchable<'_>) -> Option<Match> {
+        let Matchable {
+            kinds,
+            areas: known,
+            named: (taken, carrying),
+        } = against;
         let mut sound = true;
         let mut globs = |written: Vec<Spanned<String>>, key: &str| -> Vec<Glob> {
             written
@@ -172,7 +179,7 @@ impl Loader<'_> {
                     &span,
                     &format!("{at}.attributes.{unknown}"),
                     format!(
-                        "no kind the route takes carries an attribute \"{unknown}\"; its kinds carry {}",
+                        "no kind {taken} carries an attribute \"{unknown}\"; {carrying} carry {}",
                         list(&names)
                     ),
                 );
@@ -562,122 +569,6 @@ impl Loader<'_> {
         None
     }
 
-    /// The template `route` renders with on a destination writing
-    /// `dialect`: the one its `templates` gives that dialect, else its
-    /// `template`, each where `templates` has the one it names; none where
-    /// it is a route to a feed, which renders none.
-    ///
-    /// # Errors
-    ///
-    /// When a route to a feed names a template, another route names none,
-    /// its `templates` keys a dialect no destination kind writes, or
-    /// `templates` has not one it names.
-    fn rendered(
-        &mut self,
-        route: &RouteFile,
-        (path, span, dialect): (&str, &Range<usize>, &str),
-        feeds: bool,
-        templates: &BTreeMap<TemplateName, Written>,
-    ) -> Result<Option<Rendered>, ()> {
-        let key = format!("{path}.template");
-        let dialected = self.dialected(route, path, feeds, templates);
-        if feeds {
-            let Some(given) = &route.template else {
-                return dialected.map(|_| None);
-            };
-            self.error(&given.span(), &key, "a herald feed or push carries each event as an envelope and renders no template; remove template");
-            return Err(());
-        }
-        let own = route
-            .template
-            .as_ref()
-            .map(|given| self.template_named(given, &key, templates).ok_or(()));
-        if own.is_none() && !route.templates.contains_key(dialect) {
-            self.error(
-                span,
-                &key,
-                "give the template the route renders with: template = \"<name>\"",
-            );
-            return Err(());
-        }
-        let own = own.transpose()?;
-        Ok(dialected?.remove(dialect).or(own))
-    }
-
-    /// The template `route`'s `templates` gives each dialect, each keyed by
-    /// a dialect a destination kind writes and naming a template of
-    /// `templates`.
-    ///
-    /// # Errors
-    ///
-    /// When it gives a route to a feed any, keys a dialect no destination
-    /// kind writes, or names a template `templates` has not.
-    fn dialected(
-        &mut self,
-        route: &RouteFile,
-        path: &str,
-        feeds: bool,
-        templates: &BTreeMap<TemplateName, Written>,
-    ) -> Result<BTreeMap<String, Rendered>, ()> {
-        let dialects = self.kinds.dialects();
-        let mut sound = true;
-        let mut dialected = BTreeMap::new();
-        for (dialect, given) in &route.templates {
-            let key = format!("{path}.templates.{dialect}");
-            if feeds {
-                self.error(&given.span(), &key, "a herald feed or push carries each event as an envelope and renders no template; remove templates");
-                return Err(());
-            }
-            if !dialects.contains(&dialect.as_str()) {
-                self.error(
-                    &given.span(),
-                    &key,
-                    format!(
-                        "no destination kind writes a dialect named \"{dialect}\"; the dialects are {}",
-                        list(&dialects)
-                    ),
-                );
-                sound = false;
-            } else if let Some(rendered) = self.template_named(given, &key, templates) {
-                dialected.insert(dialect.clone(), rendered);
-            } else {
-                sound = false;
-            }
-        }
-        sound.then_some(dialected).ok_or(())
-    }
-
-    /// The template `given` names, written at `key`, where `templates` has
-    /// it; else the error naming those it has.
-    fn template_named(
-        &mut self,
-        given: &Spanned<String>,
-        key: &str,
-        templates: &BTreeMap<TemplateName, Written>,
-    ) -> Option<Rendered> {
-        let template = TemplateName::new(given.get_ref());
-        let Some(written) = templates.get(&template) else {
-            let names: Vec<&str> = templates.keys().map(TemplateName::as_str).collect();
-            self.error(
-                &given.span(),
-                key,
-                format!(
-                    "no template is named \"{}\"; the templates are {}",
-                    given.get_ref(),
-                    list(&names)
-                ),
-            );
-            return None;
-        };
-        Some(Rendered {
-            template,
-            title_span: written.title.span(),
-            body_span: written.body.span(),
-            title_path: written.title_path.clone(),
-            body_path: written.body_path.clone(),
-        })
-    }
-
     /// Whether the destination `destination`, as `reach` reaches it, can do
     /// everything `delivery` asks, each thing it cannot said at the route
     /// written at `path` and `span`.
@@ -717,6 +608,54 @@ impl Loader<'_> {
         sound
     }
 
+    /// The filter of the route at `path` taking from `named`, of
+    /// `sources`, the events of `kinds` its `taking` names, narrowed as
+    /// `written` says, and whether each source it takes from gives each
+    /// event's origin.
+    fn route_filter(
+        &mut self,
+        (path, named, kinds): (&str, &[Spanned<String>], &BTreeSet<Kind>),
+        sources: &BTreeMap<SourceName, Source>,
+        written: (MatchFile, Option<Spanned<AreaPaths>>),
+        (kinds_taken, prereleases, versions): (
+            Vec<Spanned<Kind>>,
+            Prereleases,
+            Option<Spanned<VersionsFile>>,
+        ),
+    ) -> Option<(Filter, bool)> {
+        let versions = self.versions(versions, path).ok()?;
+        let filter_sources = named_sources(named);
+        let known = area_names(&filter_sources, sources);
+        let known = (!codeowned(&filter_sources, sources)).then_some(&known);
+        let against = Matchable {
+            kinds,
+            named: ROUTE_TAKES,
+            areas: known,
+        };
+        let matching = self.matching(written.0, &format!("{path}.match"), against)?;
+        let area_paths = self.area_paths(written.1, path, &matching);
+        let origins = filter_sources
+            .iter()
+            .all(|name| sources.get(name).is_some_and(|source| source.origins()));
+        let taking = (kinds_taken, prereleases, versions);
+        let filter = filtered(filter_sources, taking, (matching, area_paths));
+        Some((filter, origins))
+    }
+
+    /// Whether the kinds `taken` by the route at `at` fit its `delivery`:
+    /// its quiet holds one of them, and the attribute it mentions a person
+    /// by is a text attribute of each.
+    fn taken_fit(
+        &mut self,
+        delivery: &Delivery,
+        taken: &BTreeSet<Kind>,
+        at: (&str, &Range<usize>),
+    ) -> bool {
+        let quiet = self.quiet_holds(delivery.quiet.as_ref(), taken, at);
+        let people = self.people_mentioned(delivery.mentions.people.as_deref(), taken, at);
+        quiet && people
+    }
+
     fn route(
         &mut self,
         path: String,
@@ -734,7 +673,7 @@ impl Loader<'_> {
         let reached = self.reached(&destination, &route, &path, destinations)?;
         let span = route.id.span();
         let feeds = reached.feeding().is_some() || reached.pushing().is_some();
-        let rendered = self.rendered(&route, (&path, &span, reached.kind()), feeds, templates);
+        let rendered = self.rendered(&route, (&path, reached.kind()), feeds, templates);
         let (options, name) =
             self.placed(reached, rest, &route, &path, &destination, &mut sound)?;
         let (profile, as_bot) = reached.profile(&options)?;
@@ -757,6 +696,7 @@ impl Loader<'_> {
             mentions: Mentions {
                 roles: mentioned(route.mentions.roles, options.opt_in_role()),
                 subscribers: route.mentions.subscribers,
+                people: route.mentions.people.clone(),
             },
             late_release: route.late_release,
             edits: route.edits,
@@ -782,26 +722,23 @@ impl Loader<'_> {
             versions: route.versions.as_ref(),
         };
         let sample_kinds = self.sample_kinds(taken, &path, sources, others)?;
-        let quiet = delivery.quiet.as_ref();
-        self.quiet_holds(quiet, &sample_kinds, (&path, &span))
+        let rendered = self
+            .renders(rendered, &sample_kinds, (&path, &span), templates)
+            .ok()?;
+        self.taken_fit(&delivery, &sample_kinds, (&path, &span))
             .then_some(())?;
-        let filter_sources = named_sources(&route.sources);
-        let known = area_names(&filter_sources, sources);
-        let known = (!codeowned(&filter_sources, sources)).then_some(&known);
-        let matching = self.matching(route.matching, &path, (&sample_kinds, known))?;
-        let area_paths = self.area_paths(route.area_paths, &path, &matching);
-        let origins = filter_sources
-            .iter()
-            .all(|name| sources.get(name).is_some_and(|source| source.origins()));
-        let versions = self.versions(route.versions, &path).ok()?;
-        let taking = (route.kinds, route.prereleases, versions);
-        let filter = filtered(filter_sources, taking, (matching, area_paths));
+        let (filter, origins) = self.route_filter(
+            (&path, &route.sources, &sample_kinds),
+            sources,
+            (route.matching, route.area_paths),
+            (route.kinds, route.prereleases, route.versions),
+        )?;
         let config = RouteConfig {
             route: Route {
                 id: RouteId::new(route.id.get_ref()),
                 filter,
                 destination,
-                template: rendered.as_ref().map(|rendered| rendered.template.clone()),
+                rendering: rendered.as_ref().map(Renders::rendering),
                 delivery,
             },
             options,
@@ -824,6 +761,7 @@ impl Loader<'_> {
             group: group_key,
             id_span: span,
             path,
+            off: route.off,
         })
     }
 }

@@ -5,7 +5,10 @@ use herald_core::merging::{
 use herald_core::{Permission, SourceName};
 use jiff::SignedDuration;
 
-use super::{BRANCHLESS, UNENTERED, UNFORGED_ROLE_LOST, UNMESSAGED, UNNAMED_CHECK, UNRETRIED};
+use super::{
+    BRANCHLESS, TWICE, UNENTERED, UNFORGED_ROLE_LOST, UNFORGED_RULE_LOST, UNMESSAGED,
+    UNNAMED_CHECK, UNRETRIED, UNRULED_RULE_LOST,
+};
 use crate::merging::UNSIGNING;
 use crate::{Config, Kinds, load};
 
@@ -84,7 +87,7 @@ fn a_queue_names_a_source_and_a_branch_and_takes_every_other_key_s_default() {
     assert_eq!(queue.forge.update, Update::Merge);
     assert_eq!(queue.branch, "main");
     assert_eq!(queue.runs, Runs::Forge);
-    assert_eq!(queue.enter, Enter::Label("herald:merge".to_owned()));
+    assert_eq!(queue.enter, [Enter::Label("herald:merge".to_owned())]);
     assert_eq!(queue.least, Permission::Write);
     assert_eq!(queue.vouches, Vouches::Gesture);
     assert_eq!(queue.skew, SKEW);
@@ -125,6 +128,7 @@ source = "org"
 repository = "acme/site"
 branch = "main"
 method = "rebase"
+applied_by = "rounds"
 write = {{ app = "merger", installation = 42 }}
 {MERGER}"#
     ))
@@ -133,7 +137,7 @@ write = {{ app = "merger", installation = 42 }}
     assert_eq!(lab.forge.api, "https://gitlab.example/api/v4");
     assert_eq!(lab.forge.update, Update::Rebase);
     assert_eq!(lab.runs, Runs::Herald);
-    assert_eq!(lab.enter, Enter::Comment("/merge".to_owned()));
+    assert_eq!(lab.enter, [Enter::Comment("/merge".to_owned())]);
     assert_eq!(lab.least, Permission::Maintain);
     assert_eq!(lab.vouches, Vouches::Approved);
     assert_eq!(config.merge_queues["org"].vouches, Vouches::Gesture);
@@ -150,6 +154,7 @@ write = {{ app = "merger", installation = 42 }}
     );
     assert_eq!(lab.applied_by, AppliedBy::Server);
     let org = &config.merge_queues["org"];
+    assert_eq!(org.applied_by, AppliedBy::Rounds);
     assert_eq!(org.forge.repository, "acme/site");
     let Some(herald_kinds::WriteCredential::App(installed)) = org.writing() else {
         panic!("{:?}", org.writing());
@@ -210,7 +215,7 @@ fn one_table_merges_into_a_branch_of_a_repository() {
         "{QUEUE}enter = {{ chat = true }}\n[merge_queues.labelled]\nsource = \"app\"\nbranch = \"next\"\n[merge_queues.lab]\nsource = \"lab\"\nbranch = \"main\"\nenter = {{ chat = true }}\n"
     ))
     .unwrap();
-    assert_eq!(chatted.merge_queues["main"].enter, Enter::Chat(true));
+    assert_eq!(chatted.merge_queues["main"].enter, [Enter::Chat(true)]);
     let chats = |source: &str, repository: &str| {
         chatted
             .chat_queues(&SourceName::new(source), repository)
@@ -490,5 +495,101 @@ fn a_queue_waits_for_its_updated_head_none_at_all_or_up_to_a_minute() {
     refused(
         &format!("{QUEUE}runs = \"herald\"\nupdate_wait = \"-1s\"\n"),
         "update_wait",
+    );
+}
+
+/// euclid's SPEC 9.3: its green patch and minor upgrades, touching only
+/// the manifest and the lockfile, enter the queue beside the label.
+const EUCLID: &str = r#"[merge_queues.main]
+source = "app"
+branch = "main"
+runs = "forge"
+rule_lost = "stay"
+enter = [
+  { label = "herald:merge" },
+  { rule = { name = "upgrades", authors = ["renovate*", "dependabot*"], bot = true, bump = ["patch", "minor"], packages = ["@conversiemeester/euclid-*"], checks = "green", paths = ["package.json", "package-lock.json"], after = "1h", not = { labels = { any = ["do-not-merge"] } } } },
+]
+"#;
+
+#[test]
+fn euclid_s_green_patch_and_minor_upgrades_enter_its_queue_by_a_rule_beside_the_label() {
+    let config = loaded(EUCLID).unwrap();
+    let queue = &config.merge_queues["main"];
+    assert_eq!(queue.enter.len(), 2);
+    assert_eq!(queue.enter[0], Enter::Label("herald:merge".to_owned()));
+    let Enter::Rule(rule) = &queue.enter[1] else {
+        panic!("{:?}", queue.enter);
+    };
+    assert_eq!(rule.name, "upgrades");
+    assert!(rule.needs().checks && rule.needs().paths && rule.needs().bumps);
+    assert_eq!(queue.rule_lost, RoleLost::Stay);
+    assert_eq!(
+        loaded(&format!(
+            "{QUEUE}enter = [{{ rule = {{ name = \"deps\", bot = true }} }}]\n"
+        ))
+        .unwrap()
+        .merge_queues["main"]
+            .rule_lost,
+        RoleLost::TakeOut
+    );
+}
+
+#[test]
+fn a_list_of_gestures_is_refused_empty_with_one_given_twice_or_beside_a_rule_lost_it_cannot_use() {
+    let rule = |name: &str| format!("{{ rule = {{ name = \"{name}\", bot = true }} }}");
+    for (rest, key, said) in [
+        ("enter = []\n".to_owned(), "enter", UNENTERED),
+        (
+            "enter = [{ label = \"herald:merge\" }, { label = \"herald:merge\" }]\n".to_owned(),
+            "enter",
+            TWICE,
+        ),
+        (
+            format!("enter = [{}, {}]\n", rule("deps"), rule("deps")),
+            "enter",
+            TWICE,
+        ),
+        (
+            "rule_lost = \"stay\"\n".to_owned(),
+            "rule_lost",
+            UNRULED_RULE_LOST,
+        ),
+        (
+            format!(
+                "runs = \"herald\"\nenter = [{}]\nrule_lost = \"stay\"\n",
+                rule("deps")
+            ),
+            "rule_lost",
+            UNFORGED_RULE_LOST,
+        ),
+    ] {
+        refused(
+            &format!("{QUEUE}{rest}"),
+            &format!("merge_queues.main.{key}: {said}"),
+        );
+    }
+    assert!(
+        loaded(&format!(
+            "{QUEUE}enter = [{{ label = \"a\" }}, {{ label = \"b\" }}, {}, {}]\n",
+            rule("one"),
+            rule("two")
+        ))
+        .is_ok()
+    );
+}
+
+#[test]
+fn a_rule_s_areas_are_its_source_s_and_one_its_source_lacks_is_refused() {
+    let areas = "[sources.app.areas]\ndeps = [\"package.json\", \"*.lock\"]\n";
+    let ruled = |named: &str| {
+        loaded(&format!(
+            "{areas}{QUEUE}enter = {{ rule = {{ name = \"deps\", areas = [\"{named}\"] }} }}\n"
+        ))
+    };
+    assert!(ruled("deps").is_ok());
+    let refused = ruled("web").unwrap_err();
+    assert!(
+        refused.contains("merge_queues.main.enter: the area \"web\" is named by no table"),
+        "{refused}"
     );
 }

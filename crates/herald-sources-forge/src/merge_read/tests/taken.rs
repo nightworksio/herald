@@ -6,12 +6,13 @@ type Read<T> = (ScriptedHttp, Result<T, Unpolled>);
 
 fn asked(enter: &Enter) -> EnterAsked<'_> {
     EnterAsked {
-        enter,
+        enter: std::slice::from_ref(enter),
         least: Permission::Write,
         vouches: Vouches::Gesture,
         skew: SKEW,
         updated: herald_core::merging::Updated::Signed,
         chat: &herald_kinds::UNCHATTED,
+        rules: &herald_kinds::UNRULED,
     }
 }
 
@@ -49,6 +50,15 @@ fn made(id: u64, by: &str, minute: u32) -> Marked {
         id: Some(id),
         by: by.to_owned(),
         at: at(minute),
+        entered_by: herald_core::merging::EnteredBy::Label,
+    }
+}
+
+/// The mark `id` that `by` made by comment at `minute`.
+fn commented(id: u64, by: &str, minute: u32) -> Marked {
+    Marked {
+        entered_by: herald_core::merging::EnteredBy::Comment,
+        ..made(id, by, minute)
     }
 }
 
@@ -228,8 +238,8 @@ fn a_cancel_on_a_merge_request_on_gitlab_s_train_or_set_to_join_it_takes_it_back
             number: 7,
             url: "u7".to_owned(),
             id: None,
-            gestures: vec![made(10, "w", 10)],
-            cancels: vec![made(12, "r", 12)],
+            gestures: vec![commented(10, "w", 10)],
+            cancels: vec![commented(12, "r", 12)],
             makers: BTreeMap::from([
                 ("w".to_owned(), Holds::Role(Permission::Write)),
                 ("r".to_owned(), Holds::Nothing),

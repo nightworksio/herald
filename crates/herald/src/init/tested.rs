@@ -125,7 +125,7 @@ async fn posting(
                     .cloned()
                     .chain(findings.gaps.iter().map(gapped))
                     .collect::<Vec<_>>();
-                (lines, code(&findings))
+                (lines, code(&findings, false))
             }
             Err(why) => (
                 vec![format!("No test message was posted, as {why}.")],

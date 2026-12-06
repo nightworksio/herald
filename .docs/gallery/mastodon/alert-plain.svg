@@ -10,8 +10,8 @@
   <text x="16" y="36" class="destination">mastodon</text>
   <rect x="16" y="44" width="688" height="152" rx="6" fill="#ffffff" stroke="#d0d7de"/>
   <rect x="16" y="44" width="4" height="152" fill="#57606a"/>
-  <text x="32" y="80" xml:space="preserve">sample-project: Sample project 1.2.0</text>
-  <text x="32" y="120" xml:space="preserve">Severity: sample severity.</text>
+  <text x="32" y="80" xml:space="preserve">sample-project: Code scanning alert #​1 opened: A sample finding</text>
+  <text x="32" y="120" xml:space="preserve">Severity: high.</text>
   <text x="32" y="160" xml:space="preserve">https://example.org/alert#herald-000000000000000000000000000000000000000000000000000</text>
   <text x="32" y="180" xml:space="preserve">0000000000000.0000000000000000000000000000000000000000000000000000000000000000</text>
 </svg>

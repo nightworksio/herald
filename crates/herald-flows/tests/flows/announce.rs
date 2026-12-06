@@ -255,7 +255,7 @@ fn a_refusal_or_an_unreachable_destination_stops_the_run() {
             landed: Vec::new(),
             remaining: all(),
             reason: Stop::Refused(
-                "Discord refused it with 403: 50013 Missing Permissions; check what herald's credential is allowed to do there".to_owned()
+                "Discord refused it with 403: 50013 Missing Permissions: herald cannot post each announcement without Send Messages in the channel; herald doctor --online names each permission the route lacks; check what herald's credential is allowed to do there".to_owned()
             ),
         }
     );

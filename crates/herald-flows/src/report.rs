@@ -841,6 +841,7 @@ async fn finished<S: Store, C: Clock, G: Signer, H: Http>(
             }
         }
     }
+    let window = begun.identity.clone();
     let cursor = settled(
         ports,
         (name, begun.identity),
@@ -849,7 +850,9 @@ async fn finished<S: Store, C: Clock, G: Signer, H: Http>(
     )
     .await;
     Sweep::Reported {
+        window,
         pulls: begun.read.pulls.len(),
+        shown: begun.decided.len(),
         announced: begun.announced,
         cursor,
     }

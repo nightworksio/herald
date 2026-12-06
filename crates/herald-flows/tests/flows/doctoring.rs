@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 
 use herald_config::{Config, KeyCache, Uses, load};
 use herald_flows::{
-    Cadence, Egress, Findings, Gap, Here, Layer, Memory, Outcome, Ports, Rounds, Stop, Tier,
-    doctor, online, prepare, secrets, trial,
+    Cadence, Egress, Findings, Gap, Here, Layer, Memory, Outcome, Period, Ports, Rounds, Stop,
+    Tier, doctor, online, prepare, secrets, trial,
 };
 use herald_testing::FakeClock;
 use herald_testing::{FakeSecrets, FakeSigner};
@@ -35,7 +35,9 @@ pub(crate) fn actions() -> Layer {
         rounds: Rounds::Workflow,
         round_secrets: &[],
         keyring: Memory::PerRequest,
+        peers: false,
         steps: false,
+        wakes: herald_flows::Wake::Rounds,
         smtp: herald_flows::Smtp::Open,
         upgrade: herald_flows::Upgrade::Known,
     }
@@ -61,9 +63,9 @@ fn worker() -> Layer {
         endpoint: true,
         sessions: true,
         rounds: Rounds::Platform(Cadence {
-            by: "the cron triggers",
-            poll: SignedDuration::from_mins(5),
-            housekeep: SignedDuration::from_hours(1),
+            by: "the cron triggers".into(),
+            poll: Period::Every(SignedDuration::from_mins(5)),
+            housekeep: Period::Every(SignedDuration::from_hours(1)),
         }),
         ..actions()
     }
@@ -77,7 +79,9 @@ fn server() -> Layer {
         sessions: true,
         rounds: Rounds::Scheduled,
         keyring: Memory::Lasting,
+        peers: true,
         steps: true,
+        wakes: herald_flows::Wake::Work,
         ..actions()
     }
 }
@@ -179,6 +183,7 @@ fn an_actor_on_a_host_that_cannot_check_addresses_needs_its_egress_guarded() {
         guarded: true,
         round_secrets: BTreeSet::from(["HERALD_ROUND_SECRET".to_owned()]),
         models: false,
+        wrangler: None,
     };
     let set = on(&served(), &fastly(), &guarded);
     assert_eq!(keyed(&set), []);
@@ -453,6 +458,7 @@ fn online_each_route_s_platform_is_asked_and_its_answers_named_once_per_destinat
                 &connected,
                 (&FakeSigner, crate::harness::NOON),
                 &herald_ports::Unstreamed,
+                None,
             )),
             script.seen().len(),
         )
@@ -498,15 +504,18 @@ fn findings_extend_in_order() {
         gaps: vec![gap("a")],
         notes: vec!["one".to_owned()],
         mistakes: vec!["first".to_owned()],
+        unfilled: vec!["k".to_owned()],
     };
     findings.extend(Findings {
         gaps: vec![gap("b")],
         notes: vec!["two".to_owned()],
         mistakes: vec!["second".to_owned()],
+        unfilled: vec!["l".to_owned()],
     });
     assert_eq!(keyed(&findings), [("a", None), ("b", None)]);
     assert_eq!(findings.notes, ["one", "two"]);
     assert_eq!(findings.mistakes, ["first", "second"]);
+    assert_eq!(findings.unfilled, ["k", "l"]);
 }
 
 #[test]
@@ -559,6 +568,7 @@ body = "{{ event.body }}"
         &connected,
         (&FakeSigner, crate::harness::NOON),
         &herald_ports::Unstreamed,
+        None,
     ));
     assert_eq!(keyed(&findings), [("routes[1]", None)]);
     assert_eq!(findings.gaps[0].feature, "announcing on the route chatted");
@@ -656,6 +666,7 @@ fn listed_online(config: &Config, script: &Script) -> Findings {
         &connected,
         (&FakeSigner, crate::harness::NOON),
         &herald_ports::Unstreamed,
+        None,
     ));
     findings
         .notes
@@ -882,8 +893,11 @@ mod codeowners;
 mod federation;
 mod kept;
 mod pressed;
+mod reached;
 mod reports;
 mod revised;
 mod tasks;
 mod teams;
 mod unhosted;
+mod unrouted;
+mod wrangler;

@@ -145,10 +145,7 @@ fn quiet_until(
         return None;
     }
     let quiet = delivery.quiet.as_ref()?;
-    let urgent = pending
-        .events
-        .iter()
-        .any(|held| !quiet.holds(held.event.kind()));
+    let urgent = pending.events.iter().any(|held| !quiet.holds(&held.event));
     if urgent {
         return None;
     }
@@ -627,6 +624,7 @@ pub(crate) async fn round<S: Store, C: Clock, G: Signer, H: Http>(
         ports,
         route: prepared,
         kinds: &config.kinds,
+        people: &config.people,
         http,
         holder: &holder,
         lease: config.announce.lease,

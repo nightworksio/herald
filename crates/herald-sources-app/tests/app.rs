@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod app {
     use herald_core::{Attribute, Kind, KindSpecs, Problem, Standing, Step};
-    use herald_sources_app::{UnreadEvent, event, identity, schema, standings};
+    use herald_sources_app::{UnreadEvent, event, id, identity, schema, standings};
     use jiff::Timestamp;
 
     fn now() -> Timestamp {
@@ -146,6 +146,8 @@ mod app {
         .unwrap();
         assert_eq!(read.identity().as_str(), identity("deploys", "7"));
         assert_eq!(identity("deploys", "7"), "app/deploys/7");
+        assert_eq!(id("deploys", &read), "7");
+        assert_eq!(id("other", &read), "app/deploys/7");
     }
 
     #[test]

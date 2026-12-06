@@ -11,6 +11,7 @@ mod commands;
 mod deployments;
 mod doctor;
 mod doctoring;
+mod doctoring_wrangler;
 mod files;
 mod first_run;
 mod followers;

@@ -1,7 +1,7 @@
 //! A merge queue's reads on GitLab.com, GitLab Self-Managed and Dedicated.
 
 use herald_core::merging::{Check, CheckState};
-use herald_kinds::{Branched, Entered, Holds, Proved, Queued, Unpolled};
+use herald_kinds::{Branched, Holds, Proved, Queued, Unpolled};
 use herald_ports::{DynHttp, Erased};
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
@@ -99,6 +99,8 @@ struct Merge {
     #[serde(default)]
     labels: Vec<String>,
     source_branch: Option<String>,
+    source_project_id: Option<u64>,
+    target_project_id: Option<u64>,
     #[serde(default)]
     state: String,
     target_branch: Option<String>,
@@ -117,6 +119,11 @@ impl From<Merge> for Opened {
             draft: merge.draft,
             head: merge.sha,
             author: merge.author.map(|user| user.username),
+            bot: None,
+            forked: merge
+                .source_project_id
+                .zip(merge.target_project_id)
+                .map(|(source, target)| source != target),
             labels: merge.labels,
             head_repository: None,
             head_branch: merge.source_branch,
@@ -511,17 +518,17 @@ async fn statuses(
     reader.paged(http, &ask, (MOST_STATUSES, STATUSES)).await
 }
 
-/// The commit statuses on `entered`'s head outside its head pipeline
+/// The commit statuses on the head `head` outside its head pipeline
 /// `piped`, each a check of its own, as the external services and other
 /// pipelines that set them name it, with whether they were read whole.
 async fn outside(
     reader: &ForgeMergeReader,
     http: &Erased<'_, dyn DynHttp + '_>,
-    (entered, piped): (&Entered, Option<&Pipeline>),
+    (head, piped): (&str, Option<&Pipeline>),
 ) -> Result<(Vec<Check>, bool), Unpolled> {
-    let (all, whole) = statuses(reader, http, (&entered.head, None)).await?;
+    let (all, whole) = statuses(reader, http, (head, None)).await?;
     let (inside, inside_whole) = match piped {
-        Some(pipeline) => statuses(reader, http, (&entered.head, Some(pipeline.id))).await?,
+        Some(pipeline) => statuses(reader, http, (head, Some(pipeline.id))).await?,
         None => (Vec::new(), true),
     };
     let checks = all
@@ -546,16 +553,16 @@ fn stated(status: &Status) -> CheckState {
     }
 }
 
-/// What proves `entered` green on `branched`: whether its source branch has
-/// fallen behind, GitLab's merge state, its head's pipeline, and every
-/// commit status on its head outside that pipeline.
+/// What proves the merge request `number`, its head `head`, green on
+/// `branched`: whether its source branch has fallen behind, GitLab's merge
+/// state, its head's pipeline, and every commit status on its head outside
+/// that pipeline.
 pub(super) async fn proved(
     reader: &ForgeMergeReader,
     http: &Erased<'_, dyn DynHttp + '_>,
-    entered: &Entered,
+    (number, head): (u64, &str),
     branched: &Branched,
 ) -> Result<Proved, Unpolled> {
-    let number = entered.number;
     let detailed: Detailed = reader
         .needed(
             http,
@@ -567,8 +574,8 @@ pub(super) async fn proved(
         .await?;
     let piped_head = detailed
         .head_pipeline
-        .filter(|pipeline| pipeline.sha == entered.head);
-    let (statused, whole) = outside(reader, http, (entered, piped_head.as_ref())).await?;
+        .filter(|pipeline| pipeline.sha == head);
+    let (statused, whole) = outside(reader, http, (head, piped_head.as_ref())).await?;
     let mut checks: Vec<Check> = piped_head
         .iter()
         .map(|pipeline| Check {

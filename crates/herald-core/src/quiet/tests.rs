@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::*;
 
 fn at(text: &str) -> Timestamp {
@@ -141,13 +143,34 @@ fn windows_that_touch_or_overlap_join_and_quiet_without_end_ends_a_hold_later() 
 }
 
 #[test]
-fn only_kinds_left_out_of_urgent_are_held() {
+fn only_events_urgent_leaves_out_are_held() {
+    let release = crate::event::tests::event();
+    let alert = Event::normalise(crate::Draft {
+        kind: Kind::ALERT,
+        attributes: BTreeMap::new(),
+        ..crate::event::tests::draft()
+    })
+    .unwrap();
     let mut night = quiet(vec![window(time(19, 0), time(8, 0))]);
-    assert!(!night.holds(&Kind::ALERT));
-    assert!(night.holds(&Kind::RELEASE));
-    night.urgent = vec![Kind::RELEASE];
-    assert!(night.holds(&Kind::ALERT));
-    assert!(!night.holds(&Kind::RELEASE));
+    assert!(!night.holds(&alert));
+    assert!(night.holds(&release));
+    assert!(!night.may_hold(&Kind::ALERT));
+    night.urgent = vec![Urgent::Kind(Kind::RELEASE)];
+    assert!(night.holds(&alert));
+    assert!(!night.holds(&release));
+    let gate = Match {
+        projects: vec![crate::Glob::new("php-mutation-gate").unwrap()],
+        ..Match::default()
+    };
+    night.urgent = vec![Urgent::Matching(gate)];
+    assert!(!night.holds(&release));
+    assert!(night.may_hold(&Kind::RELEASE));
+    let other = Event::normalise(crate::Draft {
+        project: "herald".to_owned(),
+        ..crate::event::tests::draft()
+    })
+    .unwrap();
+    assert!(night.holds(&other));
 }
 
 #[test]

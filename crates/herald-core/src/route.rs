@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use jiff::SignedDuration;
 
 use crate::event::Event;
@@ -67,7 +69,7 @@ impl SecretRef {
 
 /// How a secret is written, for an error that never repeats what was written
 /// in its place.
-const SECRET_FORM: &str = "a secret is written as { secret = \"NAME\" }, naming where the platform keeps it, never as its value";
+pub const SECRET_FORM: &str = "a secret is written as { secret = \"NAME\" }, naming where the platform keeps it, never as its value";
 
 /// How serde names a field the config leaves out, which holds no value to
 /// repeat.
@@ -309,6 +311,10 @@ pub struct Mentions {
     /// Whether it mentions the subscribers herald keeps, where the destination
     /// keeps none of its own.
     pub subscribers: bool,
+    /// The text attribute whose value names the one person of `[people]`
+    /// it mentions, where it mentions one: by their id on its destination,
+    /// or, where it mails, as a recipient.
+    pub people: Option<String>,
 }
 
 /// How a route keeps its newest announcement pinned: each pin unpins the
@@ -399,11 +405,41 @@ pub struct Route {
     pub filter: Filter,
     /// Where it announces them.
     pub destination: DestinationName,
-    /// The template it renders them with; none where it publishes each
-    /// event as an envelope, to a feed.
-    pub template: Option<TemplateName>,
+    /// What it renders them with; nothing where it publishes each event
+    /// as an envelope, to a feed.
+    pub rendering: Option<Rendering>,
     /// How it delivers them.
     pub delivery: Delivery,
+}
+
+/// What a route renders each event it takes with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Rendering {
+    /// One template, for every event.
+    Template(TemplateName),
+    /// The template of each event's kind, for every kind the route takes.
+    Kinds(BTreeMap<Kind, TemplateName>),
+}
+
+impl Rendering {
+    /// The template an event of `kind` is rendered with, where there is one.
+    #[must_use]
+    pub fn of(&self, kind: &Kind) -> Option<&TemplateName> {
+        match self {
+            Self::Template(template) => Some(template),
+            Self::Kinds(kinds) => kinds.get(kind),
+        }
+    }
+
+    /// The one template it renders every event with, where it renders by
+    /// one.
+    #[must_use]
+    pub const fn template(&self) -> Option<&TemplateName> {
+        match self {
+            Self::Template(template) => Some(template),
+            Self::Kinds(_) => None,
+        }
+    }
 }
 
 impl Route {
@@ -447,7 +483,7 @@ pub(crate) mod tests {
                 area_paths: AreaPaths::Kept,
             },
             destination: DestinationName::new("discord"),
-            template: Some(TemplateName::new("package-release")),
+            rendering: Some(Rendering::Template(TemplateName::new("package-release"))),
             delivery: Delivery::default(),
         }
     }
@@ -590,6 +626,18 @@ pub(crate) mod tests {
             .map(|route| route.id.as_str())
             .collect();
         assert_eq!(ids, ["first", "second"]);
+    }
+
+    #[test]
+    fn a_rendering_by_kind_has_a_template_for_its_kinds_alone() {
+        let release = TemplateName::new("herald:release");
+        let by_kind = Rendering::Kinds(BTreeMap::from([(Kind::RELEASE, release.clone())]));
+        assert_eq!(by_kind.of(&Kind::RELEASE), Some(&release));
+        assert_eq!(by_kind.of(&Kind::RUN), None);
+        assert_eq!(by_kind.template(), None);
+        let one = Rendering::Template(release.clone());
+        assert_eq!(one.of(&Kind::RUN), Some(&release));
+        assert_eq!(one.template(), Some(&release));
     }
 
     #[test]

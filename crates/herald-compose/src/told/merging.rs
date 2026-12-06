@@ -4,7 +4,7 @@
 
 use herald_core::merging::{HandedOff, TakenOut, Verdict};
 use herald_flows::{
-    Acted, Cancel, Cancels, Found, Judged, MergeQueueRead, Next, Took, TookOut, Undo,
+    Acted, Cancel, Cancels, Found, Judged, MergeQueueRead, Next, Ruled, Took, TookOut, Undo,
 };
 
 use crate::Told;
@@ -49,6 +49,12 @@ pub fn stepped(read: &MergeQueueRead) -> Vec<Told> {
                 .map(cancel_line),
         );
     }
+    said.extend(
+        read.ruled
+            .iter()
+            .filter(|ruled| ruled.recorded.is_some())
+            .map(ruled_line),
+    );
     if said.is_empty() {
         return Vec::new();
     }
@@ -178,7 +184,7 @@ fn undo_line(undo: &Undo) -> String {
             "due to be taken out of the forge's queue, but the queue takes no step".to_owned()
         }
         Undo::Uncarried(why) => format!("not taken out: {why}"),
-        Undo::Stays => "role_lost = \"stay\" leaves it in the forge's queue".to_owned(),
+        Undo::Stays(key) => format!("{key} = \"stay\" leaves it in the forge's queue"),
         Undo::Recorded { outcome, at } => format!(
             "herald recorded taking it out of the forge's queue at {at}: {}",
             outcome.said()
@@ -245,6 +251,27 @@ fn entry_line(judged: &Judged) -> String {
     )
 }
 
+/// The line saying what a rule's mark `ruled` did, or would do.
+fn ruled_line(ruled: &Ruled) -> String {
+    let (number, rule) = (ruled.number, &ruled.rule);
+    match (ruled.into, &ruled.recorded) {
+        (true, None) => format!("  pull request {number} would enter by rule {rule}"),
+        (true, Some(Ok(()))) => format!("  pull request {number} entered by rule {rule}"),
+        (true, Some(Err(why))) => {
+            format!("  pull request {number} did not enter by rule {rule}: {why}")
+        }
+        (false, None) => {
+            format!("  pull request {number} would leave: rule {rule} no longer stands")
+        }
+        (false, Some(Ok(()))) => {
+            format!("  pull request {number} left: rule {rule} no longer stands")
+        }
+        (false, Some(Err(why))) => format!(
+            "  pull request {number} did not leave though rule {rule} no longer stands: {why}"
+        ),
+    }
+}
+
 /// The line saying `withheld` entries of private or internal repositories
 /// were withheld, and that `hint` prints them, where any were.
 fn withheld_line(withheld: usize, hint: &str) -> Option<String> {
@@ -282,6 +309,7 @@ pub fn queue_lines(read: &MergeQueueRead, hint: &str) -> Vec<String> {
                     "  the forge's queue not read for cancels; {hint} why"
                 )),
             }
+            lines.extend(read.ruled.iter().map(ruled_line));
         }
         Found::Withheld(withheld) => lines.extend(withheld_line(*withheld, hint)),
         Found::Unread(Some(reason)) => lines.push(format!("  not read: {reason}")),

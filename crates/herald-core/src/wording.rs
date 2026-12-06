@@ -472,7 +472,8 @@ impl Phrase {
 
 /// Whether `label` may be written inside a mention as it is: letters,
 /// digits, spaces, `.` and `-`, starting with a letter or a digit.
-fn mention_label(label: &str) -> bool {
+#[must_use]
+pub fn mention_label(label: &str) -> bool {
     label.chars().next().is_some_and(char::is_alphanumeric)
         && label
             .chars()

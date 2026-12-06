@@ -85,13 +85,13 @@ pub(crate) async fn held<S: Store, C: Clock, G: Signer, H: Http>(
 }
 
 /// The record holding `first` from `now` until `quiet`'s hours end, where
-/// they hold it now: none where `now` is outside them, the event's kind is
-/// urgent, or it edits a post the route made before and `quiet` sends
+/// they hold it now: none where `now` is outside them, the event is urgent,
+/// or it edits a post the route made before and `quiet` sends
 /// edits.
 fn opened(quiet: &Quiet, hold: &Hold, first: &HeldEvent, now: Timestamp) -> Option<Pending> {
     let (due, _) = quiet.until(now)?;
     let edit_sent = first.event.edited() && quiet.edits == QuietEdits::Send;
-    (quiet.holds(first.event.kind()) && !edit_sent).then(|| Pending {
+    (quiet.holds(&first.event) && !edit_sent).then(|| Pending {
         hold: hold.clone(),
         events: vec![first.clone()],
         opened: now,

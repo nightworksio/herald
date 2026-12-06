@@ -37,7 +37,11 @@ ADR-0022).
    remaining steps without reading the destination back.
 5. **A config whose spare leaves no room is refused**: by the loader where
    both values are given, and when herald is composed where the limit is the
-   host's.
+   host's. So is a merge queue whose `update_wait` with `spare` does not fit
+   in one invocation of the host that takes its steps, or whose steps that
+   host's rounds alone take, with a `wait` no longer than the period
+   between them (ADR-0087). A merge queue's step checks the budget before
+   it starts, as a route's does.
 
 ```toml
 [server.work]
@@ -64,3 +68,4 @@ store's.
 - [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md): the ledger the next run finishes from
 - [ADR-0014](0014-herald-server-answers-first-and-works-after-on-one-task-within-limits.md): answering first and working after, extended here
 - [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md): where each host is described
+- [ADR-0087](0087-a-pull-request-a-writer-queues-goes-to-its-forge-s-merge-queue-or-herald-s-own-proves-it-on-its-base-and-merges-it.md): a merge queue refused where its pause leaves no room

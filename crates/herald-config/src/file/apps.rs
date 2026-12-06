@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use herald_core::{Duration, SHA256_HEX_DIGITS, TokenAlgorithm};
+use herald_core::{Duration, TokenAlgorithm, TokenHash};
 
 use crate::oidc::{Replay, Taking};
 use schemars::JsonSchema;
@@ -60,23 +60,10 @@ pub(crate) struct AppFile {
 }
 
 impl AppFile {
-    /// How a token's SHA-256 is written in `tokens`, before its hex digits.
-    pub(crate) const TOKEN_PREFIX: &str = "sha256:";
     /// The projects the schema and the loader's errors show as an example.
     pub(crate) const PROJECTS: [&str; 1] = ["herald"];
     /// The names the schema shows an app standing for.
     const PEERS: [&str; 1] = ["plugin-ci"];
-
-    /// The SHA-256 `token` names, where it is written `sha256:` and 64
-    /// lowercase hex digits.
-    pub(crate) fn hash(token: &str) -> Option<&str> {
-        token.strip_prefix(Self::TOKEN_PREFIX).filter(|hash| {
-            hash.len() == SHA256_HEX_DIGITS
-                && hash
-                    .bytes()
-                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-        })
-    }
 }
 
 /// The issuer of ID tokens an app takes, and what each token must say.
@@ -159,22 +146,5 @@ impl OidcFile {
             ("repository_id".to_owned(), "123456".to_owned()),
             ("ref".to_owned(), "refs/tags/v*".to_owned()),
         ])
-    }
-}
-
-/// A token's SHA-256, as `[apps.<name>] tokens` and `[status] tokens`
-/// write it.
-pub(crate) struct TokenHash;
-
-impl JsonSchema for TokenHash {
-    fn schema_name() -> std::borrow::Cow<'static, str> {
-        "TokenHash".into()
-    }
-
-    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        schemars::json_schema!({
-            "type": "string",
-            "pattern": format!("^{}[0-9a-f]{{{}}}$", AppFile::TOKEN_PREFIX, SHA256_HEX_DIGITS)
-        })
     }
 }

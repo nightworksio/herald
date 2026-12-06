@@ -255,6 +255,7 @@ impl<S: Store, C: Clock, G: Signer, H: Http> Releasing<'_, '_, S, C, G, H> {
             ports: self.ports,
             route: self.prepared,
             kinds: &self.config.kinds,
+            people: &self.config.people,
             http: self.http,
             holder: &holder,
             lease: self.config.announce.lease,

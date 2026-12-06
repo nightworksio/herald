@@ -6,12 +6,12 @@ use herald_core::{
 use herald_kinds::{Probe, Probing, Signing};
 use herald_ports::{Base, Dial, DynHttp, HttpError, Response};
 
-use crate::address::Mailbox;
+use crate::address::{AddrSpec, Mailbox, Unparsed};
 use crate::copies::{Copying, Mailing};
 use crate::gmail::{self, Gmail};
 use crate::graph::{self, Graph};
 use crate::mailgun::{self, Mailgun};
-use crate::message::{Letter, MessageId, Position, Recipients, Written};
+use crate::message::{Letter, List, MessageId, Position, Recipients, Written};
 use crate::options::Transport;
 use crate::parts::Parts;
 use crate::postmark::{self, Postmark};
@@ -80,6 +80,7 @@ pub const fn profile(most: usize) -> Profile {
             reads_back: false,
             edits: false,
             mentions: MentionStyle::None,
+            people: true,
             interactions: false,
         },
         symbols: Symbols::DEFAULT,
@@ -375,8 +376,12 @@ impl Email {
         let from = self.addressing.from.address();
         let first = MessageId::of(marker, 0, from);
         let id = MessageId::of(marker, usize::try_from(part).unwrap_or(usize::MAX), from);
-        let mut written = Vec::with_capacity(self.mailings.len());
-        for mailing in &self.mailings {
+        let mentioned = match mentioned(announcement) {
+            Ok(mentioned) => mentioned,
+            Err(why) => return Ok(Sent::Refused(why)),
+        };
+        let mut written = Vec::with_capacity(self.mailings.len() + mentioned.len());
+        for mailing in self.mailings.iter().chain(&mentioned) {
             if self.carrier.transport().fields_alone()
                 && !mailing.blind
                 && !mailing.recipients.bcc().is_empty()
@@ -424,6 +429,31 @@ impl Email {
         }
         Ok(Sent::Landed(landed.unwrap_or_default()))
     }
+}
+
+/// A message to each person `announcement` mentions, mailed apart from the
+/// route's recipients (ADR-0115).
+fn mentioned(announcement: &Announcement) -> Result<Vec<Mailing>, String> {
+    announcement
+        .mentioned
+        .iter()
+        .enumerate()
+        .map(|(at, address)| {
+            let unmailed = |unparsed: Unparsed| {
+                format!("the person mentions.people names cannot be mailed: {unparsed}")
+            };
+            let mailbox = Mailbox::new(None, AddrSpec::parse(address).map_err(unmailed)?)
+                .map_err(unmailed)?;
+            Ok(Mailing {
+                recipients: Recipients::alone(List::Mentioned, &mailbox),
+                blind: false,
+                reaches: vec![Position {
+                    list: List::Mentioned,
+                    at,
+                }],
+            })
+        })
+        .collect()
 }
 
 /// Why a message naming a blind copy in no field is not sent through a

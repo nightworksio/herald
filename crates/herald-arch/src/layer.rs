@@ -106,7 +106,15 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
             "url",
         ],
         Layer::Testing => &["futures-util", "jiff", "serde", "serde_json"],
-        Layer::Kits => &["base64", "hmac", "jiff", "serde", "serde_json", "sha2"],
+        Layer::Kits => &[
+            "base64",
+            "hmac",
+            "jiff",
+            "serde",
+            "serde_json",
+            "sha2",
+            "yaml-rust2",
+        ],
         Layer::Sources => &[
             "jiff",
             "quick-xml",

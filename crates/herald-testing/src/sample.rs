@@ -69,6 +69,7 @@ pub fn announcement() -> Announcement {
         replaces: None,
         mentioned: Vec::new(),
         mentioned_after: Vec::new(),
+        named: None,
         acts: None,
     }
 }
@@ -88,6 +89,7 @@ pub fn delivery(role: &str) -> Delivery {
         mentions: Mentions {
             roles: vec![RoleId::new(role)],
             subscribers: false,
+            people: None,
         },
         ..Delivery::default()
     }

@@ -286,11 +286,9 @@ package-version to matrix, sample package-version (no-body):
 
 ```text
 feed-entry to matrix, sample feed-entry (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample entry
   part 1:
-    Added
-    
-    - a sample change
+    The sample entry's text.
 ```
 
 ```text
@@ -301,7 +299,7 @@ feed-entry to matrix, sample feed-entry (plain):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/…
+    {"body":"sample-project: A sample entry\n\nThe sample entry's text.\n\nhttps://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: A sample entry</h4>\n<p>The sample entry's text.</p>\n<p><a href=\"https://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/entry#herald-…
 … cut here; `herald preview --destination matrix --kind feed-entry --sample plain --format wire` prints it all
 ```
 
@@ -311,7 +309,7 @@ feed-entry to matrix, sample feed-entry (plain):
 
 ```text
 feed-entry to matrix, sample feed-entry (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample entry
   part 1:
     - a sample change
     - a sample change
@@ -361,7 +359,7 @@ feed-entry to matrix, sample feed-entry (long):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+    {"body":"sample-project: A sample entry\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- …
   chunk 1: no request
   chunk 2: no request
   chunk 3: no request
@@ -378,11 +376,9 @@ feed-entry to matrix, sample feed-entry (long):
 
 ```text
 message to matrix, sample message (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample message
   part 1:
-    Added
-    
-    - a sample change
+    What the sample app says.
 ```
 
 ```text
@@ -393,7 +389,7 @@ message to matrix, sample message (plain):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.…
+    {"body":"sample-project: A sample message\n\nWhat the sample app says.\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: A sample message</h4>\n<p>What the sample app says.</p>\n<p><a href=\"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/release#herald-…
 … cut here; `herald preview --destination matrix --kind message --sample plain --format wire` prints it all
 ```
 
@@ -403,7 +399,7 @@ message to matrix, sample message (plain):
 
 ```text
 message to matrix, sample message (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample message
   part 1:
     - a sample change
     - a sample change
@@ -453,7 +449,7 @@ message to matrix, sample message (long):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+    {"body":"sample-project: A sample message\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\…
   chunk 1: no request
   chunk 2: no request
   chunk 3: no request
@@ -470,11 +466,9 @@ message to matrix, sample message (long):
 
 ```text
 run to matrix, sample run (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
-    Added
-    
-    - a sample change
+    Add a sample
 ```
 
 ```text
@@ -485,7 +479,7 @@ run to matrix, sample run (plain):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/run#…
+    {"body":"sample-project: CI failed on main\n\nAdd a sample\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: CI failed on main</h4>\n<p>Add a sample</p>\n<p><a href=\"https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/run#herald-…
 … cut here; `herald preview --destination matrix --kind run --sample plain --format wire` prints it all
 ```
 
@@ -495,7 +489,7 @@ run to matrix, sample run (plain):
 
 ```text
 run to matrix, sample run (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
     - a sample change
     - a sample change
@@ -545,7 +539,7 @@ run to matrix, sample run (long):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+    {"body":"sample-project: CI failed on main\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\…
   chunk 1: no request
   chunk 2: no request
   chunk 3: no request
@@ -560,7 +554,7 @@ run to matrix, sample run (long):
 
 ```text
 run to matrix, sample run (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
 ```
 
@@ -572,7 +566,7 @@ run to matrix, sample run (no-body):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<p><a href=\"https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"body":"sample-project: CI failed on main\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: CI failed on main</h4>\n<p><a href=\"https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind run --sample no-body --format wire` prints it all
 ```
 
@@ -584,9 +578,9 @@ run to matrix, sample run (no-body):
 
 ```text
 alert to matrix, sample alert (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Code scanning alert #1 opened: A sample finding
   part 1:
-    Severity: sample severity.
+    Severity: high.
 ```
 
 ```text
@@ -597,7 +591,7 @@ alert to matrix, sample alert (plain):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\nSeverity: sample severity.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<p>Severity: sample severity.</p>\n<p><a href=\"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/alert#herald-…
+    {"body":"sample-project: Code scanning alert #​1 opened: A sample finding\n\nSeverity: high.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Code scanning alert #​1 opened: A sample finding</h4>\n<p>Severity: high.</p>\n<p><a href=\"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https:/…
 … cut here; `herald preview --destination matrix --kind alert --sample plain --format wire` prints it all
 ```
 
@@ -607,9 +601,9 @@ alert to matrix, sample alert (plain):
 
 ```text
 alert to matrix, sample alert (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Code scanning alert #1 opened: A sample finding
   part 1:
-    Severity: sample severity.
+    Severity: high.
 ```
 
 ```text
@@ -620,31 +614,8 @@ alert to matrix, sample alert (long):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\nSeverity: sample severity.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<p>Severity: sample severity.</p>\n<p><a href=\"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/alert#herald-…
+    {"body":"sample-project: Code scanning alert #​1 opened: A sample finding\n\nSeverity: high.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Code scanning alert #​1 opened: A sample finding</h4>\n<p>Severity: high.</p>\n<p><a href=\"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https:/…
 … cut here; `herald preview --destination matrix --kind alert --sample long --format wire` prints it all
-```
-
-### no-body
-
-![alert (no-body) on matrix](matrix/alert-no-body.svg)
-
-```text
-alert to matrix, sample alert (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    Severity: sample severity.
-```
-
-```text
-alert to matrix, sample alert (no-body):
-  post:
-    PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
-    Content-Type: application/json
-    
-    {"body":"sample-project: Sample project 1.2.0\n\nSeverity: sample severity.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<p>Severity: sample severity.</p>\n<p><a href=\"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/alert#herald-…
-… cut here; `herald preview --destination matrix --kind alert --sample no-body --format wire` prints it all
 ```
 
 ## pull-request
@@ -655,11 +626,11 @@ alert to matrix, sample alert (no-body):
 
 ```text
 pull-request to matrix, sample pull-request (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Pull request #1 merged: Add a sample
   part 1:
-    - by sample author
-    - sample head into sample base
-    - labels: sample labels
+    - by sample-author
+    - add-a-sample into main
+    - labels: enhancement
 ```
 
 ```text
@@ -670,7 +641,7 @@ pull-request to matrix, sample pull-request (plain):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\n- by sample author\n- sample head into sample base\n- labels: sample labels\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<ul>\n<li>by sample author</li>\n<li>sample head into sample base</li>\n<li>labels: sample labels</li>\n</ul>\n<p><a href=\"https://example.org/pull#herald-…
+    {"body":"sample-project: Pull request #​1 merged: Add a sample\n\n- by sample-author\n- add-a-sample into main\n- labels: enhancement\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Pull request #​1 merged: Add a sample</h4>\n<ul>\n<li>by sample-author</li>\n<li>add-a-sample into main</li>\n<li>labels: enhancement</li>\n</ul>\n<p><a href=\"https://example.org/pull#herald-…
 … cut here; `herald preview --destination matrix --kind pull-request --sample plain --format wire` prints it all
 ```
 
@@ -680,11 +651,11 @@ pull-request to matrix, sample pull-request (plain):
 
 ```text
 pull-request to matrix, sample pull-request (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Pull request #1 merged: Add a sample
   part 1:
-    - by sample author
-    - sample head into sample base
-    - labels: sample labels
+    - by sample-author
+    - add-a-sample into main
+    - labels: enhancement
 ```
 
 ```text
@@ -695,33 +666,8 @@ pull-request to matrix, sample pull-request (long):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\n- by sample author\n- sample head into sample base\n- labels: sample labels\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<ul>\n<li>by sample author</li>\n<li>sample head into sample base</li>\n<li>labels: sample labels</li>\n</ul>\n<p><a href=\"https://example.org/pull#herald-…
+    {"body":"sample-project: Pull request #​1 merged: Add a sample\n\n- by sample-author\n- add-a-sample into main\n- labels: enhancement\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Pull request #​1 merged: Add a sample</h4>\n<ul>\n<li>by sample-author</li>\n<li>add-a-sample into main</li>\n<li>labels: enhancement</li>\n</ul>\n<p><a href=\"https://example.org/pull#herald-…
 … cut here; `herald preview --destination matrix --kind pull-request --sample long --format wire` prints it all
-```
-
-### no-body
-
-![pull-request (no-body) on matrix](matrix/pull-request-no-body.svg)
-
-```text
-pull-request to matrix, sample pull-request (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    - by sample author
-    - sample head into sample base
-    - labels: sample labels
-```
-
-```text
-pull-request to matrix, sample pull-request (no-body):
-  post:
-    PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
-    Content-Type: application/json
-    
-    {"body":"sample-project: Sample project 1.2.0\n\n- by sample author\n- sample head into sample base\n- labels: sample labels\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<ul>\n<li>by sample author</li>\n<li>sample head into sample base</li>\n<li>labels: sample labels</li>\n</ul>\n<p><a href=\"https://example.org/pull#herald-…
-… cut here; `herald preview --destination matrix --kind pull-request --sample no-body --format wire` prints it all
 ```
 
 ## issue
@@ -732,10 +678,10 @@ pull-request to matrix, sample pull-request (no-body):
 
 ```text
 issue to matrix, sample issue (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Issue #3 closed: A sample issue
   part 1:
-    - by sample author
-    - labels: sample labels
+    - by sample-author
+    - labels: bug
 ```
 
 ```text
@@ -746,7 +692,7 @@ issue to matrix, sample issue (plain):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\n- by sample author\n- labels: sample labels\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<ul>\n<li>by sample author</li>\n<li>labels: sample labels</li>\n</ul>\n<p><a href=\"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"body":"sample-project: Issue #​3 closed: A sample issue\n\n- by sample-author\n- labels: bug\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Issue #​3 closed: A sample issue</h4>\n<ul>\n<li>by sample-author</li>\n<li>labels: bug</li>\n</ul>\n<p><a href=\"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind issue --sample plain --format wire` prints it all
 ```
 
@@ -756,10 +702,10 @@ issue to matrix, sample issue (plain):
 
 ```text
 issue to matrix, sample issue (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Issue #3 closed: A sample issue
   part 1:
-    - by sample author
-    - labels: sample labels
+    - by sample-author
+    - labels: bug
 ```
 
 ```text
@@ -770,32 +716,8 @@ issue to matrix, sample issue (long):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\n- by sample author\n- labels: sample labels\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<ul>\n<li>by sample author</li>\n<li>labels: sample labels</li>\n</ul>\n<p><a href=\"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"body":"sample-project: Issue #​3 closed: A sample issue\n\n- by sample-author\n- labels: bug\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Issue #​3 closed: A sample issue</h4>\n<ul>\n<li>by sample-author</li>\n<li>labels: bug</li>\n</ul>\n<p><a href=\"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind issue --sample long --format wire` prints it all
-```
-
-### no-body
-
-![issue (no-body) on matrix](matrix/issue-no-body.svg)
-
-```text
-issue to matrix, sample issue (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    - by sample author
-    - labels: sample labels
-```
-
-```text
-issue to matrix, sample issue (no-body):
-  post:
-    PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
-    Content-Type: application/json
-    
-    {"body":"sample-project: Sample project 1.2.0\n\n- by sample author\n- labels: sample labels\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<ul>\n<li>by sample author</li>\n<li>labels: sample labels</li>\n</ul>\n<p><a href=\"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.…
-… cut here; `herald preview --destination matrix --kind issue --sample no-body --format wire` prints it all
 ```
 
 ## milestone
@@ -806,11 +728,9 @@ issue to matrix, sample issue (no-body):
 
 ```text
 milestone to matrix, sample milestone (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
-    Added
-    
-    - a sample change
+    The sample milestone's description.
 ```
 
 ```text
@@ -821,7 +741,7 @@ milestone to matrix, sample milestone (plain):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://…
+    {"body":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nThe sample milestone's description.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</h4>\n<p>The sample milestone's description.</p>\n<p><a href=\"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind milestone --sample plain --format wire` prints it all
 ```
 
@@ -831,11 +751,9 @@ milestone to matrix, sample milestone (plain):
 
 ```text
 milestone to matrix, sample milestone (pre-release):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
-    Added
-    
-    - a sample change
+    The sample milestone's description.
 ```
 
 ```text
@@ -846,7 +764,7 @@ milestone to matrix, sample milestone (pre-release):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://…
+    {"body":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nThe sample milestone's description.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</h4>\n<p>The sample milestone's description.</p>\n<p><a href=\"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind milestone --sample pre-release --format wire` prints it all
 ```
 
@@ -856,7 +774,7 @@ milestone to matrix, sample milestone (pre-release):
 
 ```text
 milestone to matrix, sample milestone (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
     - a sample change
     - a sample change
@@ -906,7 +824,7 @@ milestone to matrix, sample milestone (long):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+    {"body":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\…
   chunk 1: no request
   chunk 2: no request
   chunk 3: no request
@@ -921,7 +839,7 @@ milestone to matrix, sample milestone (long):
 
 ```text
 milestone to matrix, sample milestone (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
 ```
 
@@ -933,7 +851,7 @@ milestone to matrix, sample milestone (no-body):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<p><a href=\"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/milestone#herald-…
+    {"body":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</h4>\n<p><a href=\"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000\">https://example.org/milestone#…
 … cut here; `herald preview --destination matrix --kind milestone --sample no-body --format wire` prints it all
 ```
 
@@ -1107,9 +1025,9 @@ report to matrix, report daily (sample view):
 
 ```text
 nudge to matrix, sample nudge (plain):
-  title: sample repository#1 has waited sample waited
+  title: sample-owner/sample-project#1 has waited sample waited
   part 1:
-    Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.
+    Add a sample: sample turn (sample reason), waiting on sample waiting_on.
 ```
 
 ```text
@@ -1120,7 +1038,7 @@ nudge to matrix, sample nudge (plain):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample repository#​1 has waited sample waited\n\nSample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample repository#​1 has waited sample waited</h4>\n<p>Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.</p>\n<p><a href=\"https://example.org/pull#herald-…
+    {"body":"sample-owner/sample-project#​1 has waited sample waited\n\nAdd a sample: sample turn (sample reason), waiting on sample waiting_on.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1 has waited sample waited</h4>\n<p>Add a sample: sample turn (sample reason), waiting on sample waiting_on.</p>\n<p><a href=\"https://example.org/pull#herald-…
 … cut here; `herald preview --destination matrix --kind nudge --sample plain --format wire` prints it all
 ```
 
@@ -1130,9 +1048,9 @@ nudge to matrix, sample nudge (plain):
 
 ```text
 nudge to matrix, sample nudge (long):
-  title: sample repository#1 has waited sample waited
+  title: sample-owner/sample-project#1 has waited sample waited
   part 1:
-    Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.
+    Add a sample: sample turn (sample reason), waiting on sample waiting_on.
 ```
 
 ```text
@@ -1143,7 +1061,7 @@ nudge to matrix, sample nudge (long):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample repository#​1 has waited sample waited\n\nSample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample repository#​1 has waited sample waited</h4>\n<p>Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.</p>\n<p><a href=\"https://example.org/pull#herald-…
+    {"body":"sample-owner/sample-project#​1 has waited sample waited\n\nAdd a sample: sample turn (sample reason), waiting on sample waiting_on.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1 has waited sample waited</h4>\n<p>Add a sample: sample turn (sample reason), waiting on sample waiting_on.</p>\n<p><a href=\"https://example.org/pull#herald-…
 … cut here; `herald preview --destination matrix --kind nudge --sample long --format wire` prints it all
 ```
 
@@ -1155,7 +1073,7 @@ nudge to matrix, sample nudge (long):
 
 ```text
 rerun to matrix, sample rerun (plain):
-  title: sample repository#1: sample check looks flaky
+  title: sample-owner/sample-project#1: sample check looks flaky
   part 1:
     sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.
 ```
@@ -1168,7 +1086,7 @@ rerun to matrix, sample rerun (plain):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample repository#​1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample repository#​1: sample check looks flaky</h4>\n<p>sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample …
+    {"body":"sample-owner/sample-project#​1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1: sample check looks flaky</h4>\n<p>sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_…
 … cut here; `herald preview --destination matrix --kind rerun --sample plain --format wire` prints it all
 ```
 
@@ -1178,7 +1096,7 @@ rerun to matrix, sample rerun (plain):
 
 ```text
 rerun to matrix, sample rerun (long):
-  title: sample repository#1: sample check looks flaky
+  title: sample-owner/sample-project#1: sample check looks flaky
   part 1:
     sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.
 ```
@@ -1191,7 +1109,7 @@ rerun to matrix, sample rerun (long):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample repository#​1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample repository#​1: sample check looks flaky</h4>\n<p>sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample …
+    {"body":"sample-owner/sample-project#​1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1: sample check looks flaky</h4>\n<p>sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_…
 … cut here; `herald preview --destination matrix --kind rerun --sample long --format wire` prints it all
 ```
 
@@ -1203,9 +1121,9 @@ rerun to matrix, sample rerun (long):
 
 ```text
 dequeued to matrix, sample dequeued (plain):
-  title: sample repository#1 left the merge queue
+  title: sample-owner/sample-project#1 left the merge queue
   part 1:
-    Sample project 1.2.0 left the merge queue at sample left: sample reason.
+    Add a sample left the merge queue at sample left: sample reason.
 ```
 
 ```text
@@ -1216,7 +1134,7 @@ dequeued to matrix, sample dequeued (plain):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample repository#​1 left the merge queue\n\nSample project 1.2.0 left the merge queue at sample left: sample reason.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample repository#​1 left the merge queue</h4>\n<p>Sample project 1.2.0 left the merge queue at sample left: sample reason.</p>\n<p><a href=\"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"body":"sample-owner/sample-project#​1 left the merge queue\n\nAdd a sample left the merge queue at sample left: sample reason.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1 left the merge queue</h4>\n<p>Add a sample left the merge queue at sample left: sample reason.</p>\n<p><a href=\"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind dequeued --sample plain --format wire` prints it all
 ```
 
@@ -1226,9 +1144,9 @@ dequeued to matrix, sample dequeued (plain):
 
 ```text
 dequeued to matrix, sample dequeued (long):
-  title: sample repository#1 left the merge queue
+  title: sample-owner/sample-project#1 left the merge queue
   part 1:
-    Sample project 1.2.0 left the merge queue at sample left: sample reason.
+    Add a sample left the merge queue at sample left: sample reason.
 ```
 
 ```text
@@ -1239,7 +1157,7 @@ dequeued to matrix, sample dequeued (long):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample repository#​1 left the merge queue\n\nSample project 1.2.0 left the merge queue at sample left: sample reason.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample repository#​1 left the merge queue</h4>\n<p>Sample project 1.2.0 left the merge queue at sample left: sample reason.</p>\n<p><a href=\"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"body":"sample-owner/sample-project#​1 left the merge queue\n\nAdd a sample left the merge queue at sample left: sample reason.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-owner/sample-project#​1 left the merge queue</h4>\n<p>Add a sample left the merge queue at sample left: sample reason.</p>\n<p><a href=\"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.…
 … cut here; `herald preview --destination matrix --kind dequeued --sample long --format wire` prints it all
 ```
 
@@ -1251,9 +1169,9 @@ dequeued to matrix, sample dequeued (long):
 
 ```text
 readiness to matrix, sample readiness (plain):
-  title: sample view is not ready
+  title: queue is not ready
   part 1:
-    1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.
+    1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.
 ```
 
 ```text
@@ -1264,7 +1182,7 @@ readiness to matrix, sample readiness (plain):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample view is not ready\n\n1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample view is not ready</h4>\n<p>1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.</p>\n<p><a href=\"https://example.org/milestone#herald-…
+    {"body":"queue is not ready\n\n1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>queue is not ready</h4>\n<p>1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.</p>\n<p><a href=\"https://example.org/milestone#herald-…
 … cut here; `herald preview --destination matrix --kind readiness --sample plain --format wire` prints it all
 ```
 
@@ -1274,9 +1192,9 @@ readiness to matrix, sample readiness (plain):
 
 ```text
 readiness to matrix, sample readiness (long):
-  title: sample view is not ready
+  title: queue is not ready
   part 1:
-    1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.
+    1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.
 ```
 
 ```text
@@ -1287,6 +1205,6 @@ readiness to matrix, sample readiness (long):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample view is not ready\n\n1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample view is not ready</h4>\n<p>1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.</p>\n<p><a href=\"https://example.org/milestone#herald-…
+    {"body":"queue is not ready\n\n1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>queue is not ready</h4>\n<p>1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.</p>\n<p><a href=\"https://example.org/milestone#herald-…
 … cut here; `herald preview --destination matrix --kind readiness --sample long --format wire` prints it all
 ```

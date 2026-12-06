@@ -2,7 +2,7 @@
 //! held, and a report whose window begins inside them (ADR-0096).
 
 use herald_config::{Config, load};
-use herald_flows::{Cadence, Rounds, doctor};
+use herald_flows::{Cadence, Period, Rounds, doctor};
 use jiff::SignedDuration;
 
 use super::layer;
@@ -66,9 +66,9 @@ fn notes(config: &Config, rounds: Rounds) -> Vec<String> {
 fn each_layer_says_when_it_announces_what_quiet_hours_held() {
     let quiet = config("quiet = { between = [\"19:00\", \"08:00\"] }", "");
     let cadence = Cadence {
-        by: "the platform",
-        poll: SignedDuration::from_mins(5),
-        housekeep: SignedDuration::from_hours(1),
+        by: "the platform".into(),
+        poll: Period::Every(SignedDuration::from_mins(5)),
+        housekeep: Period::Every(SignedDuration::from_hours(1)),
     };
     for (rounds, said) in [
         (
@@ -78,6 +78,13 @@ fn each_layer_says_when_it_announces_what_quiet_hours_held() {
         (
             Rounds::Workflow,
             "On the actions layer, what a route's quiet hours held is announced by the first scheduled herald poll or herald housekeep run after they end, or the first run for an event: as late as the workflow's cron leaves it.",
+        ),
+        (
+            Rounds::Platform(Cadence {
+                poll: Period::As("0 9 * * 1-5".to_owned()),
+                ..cadence.clone()
+            }),
+            "On the actions layer, what a route's quiet hours held is announced at the first poll the platform asks for after they end, which polls as \"0 9 * * 1-5\" says.",
         ),
         (
             Rounds::Platform(cadence),

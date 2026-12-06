@@ -4,8 +4,8 @@
 //!   at once, and the work it leaves is handed to the function again as an
 //!   event invocation, or done before answering where it cannot be handed;
 //! - work handed in so is done over the request, answered again;
-//! - a scheduled event polls the sources, keeps house and forgets the keys
-//!   read longest ago.
+//! - a scheduled event polls the sources, runs a merge round, keeps house
+//!   and forgets the keys read longest ago.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -252,7 +252,7 @@ impl Function<'_, '_> {
                 .unwrap_or_default()
                 .to_owned();
             let event: Value = serde_json::from_slice(&invoked.body).unwrap_or(Value::Null);
-            let (path, body) = match self.invoked(&event).await {
+            let (path, body) = match Box::pin(self.invoked(&event)).await {
                 Ok(answer) => ("response", answer),
                 Err(why) => {
                     self.log(&Told::error(why.as_str()));
@@ -292,7 +292,7 @@ impl Function<'_, '_> {
             let inbound = carried.answered(&headers);
             if handed {
                 if let Some(left) = composed.answer(&inbound, Admission::Again).await.left {
-                    self.heard(Heard::Worked(composed.work(left).await));
+                    self.heard(Heard::Worked(Box::pin(composed.work(left)).await));
                 }
                 return Ok(json!({}));
             }
@@ -302,7 +302,7 @@ impl Function<'_, '_> {
             }
             self.out.borrow_mut().all(answered.said);
             if let Some(left) = answered.left {
-                self.leave(left, &carried).await;
+                Box::pin(self.leave(left, &carried)).await;
             }
             return Ok(replied(&answered.reply));
         }
@@ -316,6 +316,7 @@ impl Function<'_, '_> {
             );
         }
         self.heard(Heard::Polled(composed.poll().await));
+        self.heard(Heard::Stepped(composed.merge().await));
         self.heard(Heard::Kept(composed.housekeep().await));
         Ok(json!({}))
     }
@@ -345,7 +346,7 @@ impl Function<'_, '_> {
                 }
             }
         }
-        self.heard(Heard::Worked(self.composed.work(left).await));
+        self.heard(Heard::Worked(Box::pin(self.composed.work(left)).await));
     }
 }
 

@@ -162,7 +162,7 @@ fn every_mistake_is_reported_in_one_pass_in_file_order() {
             errors(text),
             [
                 "herald.toml:1:11 version: this herald reads version 1 of the config; write version = 1",
-                "herald.toml:2:1 unknown: herald.toml has no key \"unknown\"; the keys are \"version\", \"files\", \"presets\", \"kinds\", \"store\", \"markers\", \"destinations\", \"sources\", \"routes\", \"templates\", \"apps\", \"github_apps\", \"views\", \"merge_queues\", \"reports\", \"rules\", \"boards\", \"models\", \"tasks\", \"teams\", \"people\", \"schedule\", \"server\", \"federation\", \"peers\", \"http\", \"render\", \"announce\", \"run\", \"doctor\", \"cli\", \"status\", \"log\"",
+                "herald.toml:2:1 unknown: herald.toml has no key \"unknown\"; the keys are \"version\", \"files\", \"presets\", \"kinds\", \"store\", \"layers\", \"markers\", \"destinations\", \"sources\", \"routes\", \"templates\", \"apps\", \"github_apps\", \"views\", \"merge_queues\", \"reports\", \"rules\", \"boards\", \"models\", \"tasks\", \"teams\", \"people\", \"schedule\", \"server\", \"federation\", \"peers\", \"http\", \"render\", \"announce\", \"run\", \"doctor\", \"cli\", \"status\", \"log\"",
                 "herald.toml:4:8 store.kind: there is no kind \"nowhere\"; the kinds are \"sqlite\", \"postgres\", \"d1\", \"durable-object\", \"deno-kv\", \"fastly-kv\", \"dynamodb\", \"git-branch\", \"forgejo-branch\", \"gitlab-branch\", \"markers\", \"actions-cache\", \"repo-variables\"",
                 "herald.toml:5:1 destinations.d: a Discord destination needs a token or a webhook; give one",
                 "herald.toml:8:8 sources.s.kind: there is no kind \"bitbucket\"; the kinds are \"github\", \"gitlab\", \"forgejo\", \"ghcr\", \"packagist\", \"crates-io\", \"npm\", \"docker-hub\", \"pypi\", \"oci\", \"feed\", \"herald\"",
@@ -769,12 +769,21 @@ fn a_mistake_inside_a_section_is_named_by_its_key_path() {
             .contains("version: invalid type: string")
     );
     let untemplated = EXAMPLE.replace("template = \"package-release\"\n", "");
-    let error = errors(&untemplated);
-    assert!(
-        error.contains(
-            "routes[0].template: give the template the route renders with: template = \"<name>\""
-        ),
-        "{error}"
+    let config = load(
+        "herald.toml",
+        &untemplated,
+        &nothing,
+        &crate::common::kinds(),
+    )
+    .unwrap();
+    assert_eq!(
+        config.routes[0]
+            .route
+            .rendering
+            .as_ref()
+            .and_then(|rendering| rendering.of(&Kind::RELEASE))
+            .map(herald_core::TemplateName::as_str),
+        Some("herald:release")
     );
 }
 
@@ -825,7 +834,7 @@ fn the_committed_schema_is_the_one_the_types_generate() {
 #[test]
 fn the_committed_settings_reference_is_the_one_the_schema_generates() {
     assert_eq!(
-        herald_config::reference(&schema(&crate::common::kinds())),
+        herald_config::reference(&schema(&crate::common::kinds()), &crate::common::kinds()),
         include_str!("../../../../.docs/settings.md"),
         "regenerate it: cargo run -p herald-compose --example settings > .docs/settings.md"
     );

@@ -1,14 +1,14 @@
 //! The store a queue's judging is tested against: one whose records cannot
 //! be read, one whose writes all conflict, or one a dry run must never
-//! write to.
+//! write to; each keeping no rule entry.
 
-use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
+use herald_core::merging::{Flight, FlightKey, GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{Offer, OfferId, RerunRecord, RunKey};
 use herald_ports::{Actions, StoreError, Version, Versioned, Written};
 
 /// How a judged queue's store answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Judging {
+pub(in crate::merging) enum Judging {
     /// Every read of a gesture fails, and every write conflicts.
     Down,
     /// No gesture is kept, and every write conflicts.
@@ -87,6 +87,22 @@ impl Actions for Judging {
         clippy::unused_async_trait_impl,
         reason = "a fake answers at once, and is written as the async trait it fakes"
     )]
+    async fn flight(&self, _: &FlightKey) -> Result<Option<Versioned<Flight>>, StoreError> {
+        unreachable!("judging a queue reads no flight")
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn put_flight(&self, _: &Flight, _: Option<Version>) -> Result<Written, StoreError> {
+        unreachable!("judging a queue writes no flight")
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
     async fn offer(&self, _: &OfferId) -> Result<Option<Versioned<Offer>>, StoreError> {
         unreachable!("judging a queue reads no offer")
     }
@@ -143,6 +159,35 @@ impl Actions for Judging {
         _: Option<Version>,
     ) -> Result<Written, StoreError> {
         unreachable!("judging a queue writes no chat gesture")
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn rule_marks(
+        &self,
+        _: &herald_core::merging::ChatKey,
+    ) -> Result<Option<Versioned<herald_core::merging::RuleMarks>>, StoreError> {
+        if *self == Self::Down {
+            return Err(StoreError::Unavailable {
+                reason: "down".to_owned(),
+            });
+        }
+        Ok(None)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "a fake answers at once, and is written as the async trait it fakes"
+    )]
+    async fn put_rule_marks(
+        &self,
+        _: &herald_core::merging::RuleMarks,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        assert_ne!(*self, Self::ReadOnly, "a dry run writes no rule entry");
+        Ok(Written::Conflict)
     }
 
     #[expect(

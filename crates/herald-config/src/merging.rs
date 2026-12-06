@@ -2,8 +2,8 @@
 //! forge's merge queue or herald's own merges (ADR-0087).
 
 use herald_core::merging::{
-    AppliedBy, Enter, Message, Method, Retries, RoleLost, Runs, UPDATE_WAIT_MOST, Updated, Vouches,
-    Write,
+    AppliedBy, Enter, Enters, Message, Method, Retries, RoleLost, Runs, UPDATE_WAIT_MOST, Updated,
+    Vouches, Write,
 };
 use herald_core::{Duration, Installation, Lasting, Permission, SourceName};
 use herald_kinds::{Installed, Merging, WriteCredential};
@@ -32,14 +32,21 @@ pub(crate) struct MergeQueueFile {
     pub(crate) repository: Option<String>,
     /// The base branch it merges into; one table per branch.
     pub(crate) branch: String,
+    /// Whether it is kept off: loaded and checked as though it were on,
+    /// listed by doctor, and taking no step; on where absent.
+    #[serde(default)]
+    pub(crate) off: bool,
     /// Who runs it: "forge" hands each pull request to the forge's merge
     /// queue or merge train; "herald" runs herald's own serial queue, also
     /// where the forge has one. "forge" where absent.
     pub(crate) runs: Option<Runs>,
-    /// The gesture that queues a pull request: `{ label = "<name>" }`, or
-    /// `{ comment = "<command>" }`, a comment whose whole body is the
-    /// command; `{ label = "herald:merge" }` where absent.
-    pub(crate) enter: Option<Enter>,
+    /// The gesture that queues a pull request, or a list of them, any of
+    /// which queues it: `{ label = "<name>" }`; `{ comment = "<command>" }`,
+    /// a comment whose whole body is the command; `{ chat = true }`, a chat
+    /// user's press of Queue; or `{ rule = { name = "<name>", ... } }`, a
+    /// rule herald judges each open pull request by, entering the head it
+    /// holds for (ADR-0124). `{ label = "herald:merge" }` where absent.
+    pub(crate) enter: Option<Enters>,
     /// The least role the person who queues holds on the repository:
     /// "write" (GitHub write, GitLab Developer, Forgejo write, or above),
     /// "maintain" or "admin"; "write" where absent.
@@ -99,8 +106,10 @@ pub(crate) struct MergeQueueFile {
     /// Forgejo.
     pub(crate) retries: Option<Retries>,
     /// Where its steps are taken: "command", by `herald merge-queue
-    /// --apply`; "server", by `herald server`, which then reads the write
-    /// credential. "command" where absent.
+    /// --apply`; "rounds", by each merge round on any host; "server", by
+    /// the host serving herald's endpoint, in its merge rounds and as a
+    /// webhook of its source wakes it. The run taking them reads the
+    /// write credential. "command" where absent.
     pub(crate) applied_by: Option<AppliedBy>,
     /// What becomes of a pull request herald handed to the forge's queue,
     /// or found already there, once the person whose gesture it is no
@@ -110,6 +119,13 @@ pub(crate) struct MergeQueueFile {
     /// why; "stay", left in the forge's queue and said so. Refused with
     /// `runs = "herald"`. "take-out" where absent.
     pub(crate) role_lost: Option<RoleLost>,
+    /// What becomes of a pull request a rule entered and herald handed to
+    /// the forge's queue, once the rule no longer holds for its head:
+    /// "take-out", taken out on herald's next applying run, which says
+    /// why; "stay", left in the forge's queue and said so. Refused with
+    /// `runs = "herald"`, where a rule that stops holding takes the pull
+    /// request out, and without a rule. "take-out" where absent.
+    pub(crate) rule_lost: Option<RoleLost>,
     /// The credential its steps are made with, held apart from every one
     /// herald reads with: `{ token = { secret = "NAME" } }` or `{ app =
     /// "<github_apps name>" }`, the same as its source's `write` or another.
@@ -129,8 +145,8 @@ pub struct MergeQueue {
     pub branch: String,
     /// Who runs it.
     pub runs: Runs,
-    /// The gesture that queues a pull request.
-    pub enter: Enter,
+    /// The gestures that queue a pull request, any of which queues it.
+    pub enter: Vec<Enter>,
     /// The least role the person who queues holds.
     pub least: Permission,
     /// Which head a gesture vouches for.
@@ -160,6 +176,9 @@ pub struct MergeQueue {
     /// What becomes of a pull request it handed to the forge's queue once
     /// the person whose gesture it handed over lost its least role.
     pub role_lost: RoleLost,
+    /// What becomes of a pull request a rule entered and herald handed to
+    /// the forge's queue, once the rule no longer holds for its head.
+    pub rule_lost: RoleLost,
     /// The credential its steps are made with; it does not start without
     /// one.
     pub write: Option<Write>,
@@ -167,13 +186,13 @@ pub struct MergeQueue {
 
 impl crate::Config {
     /// The merge queues of `repository`, read through the source `source`,
-    /// whose gesture is a chat gesture (ADR-0098 decision 6).
+    /// one of whose gestures is a chat gesture (ADR-0098 decision 6).
     #[must_use]
     pub fn chat_queues(&self, source: &SourceName, repository: &str) -> Vec<&MergeQueue> {
         self.merge_queues
             .values()
             .filter(|queue| {
-                queue.enter == Enter::Chat(true)
+                queue.enter.contains(&Enter::Chat(true))
                     && queue.source == *source
                     && queue.forge.repository == repository
             })

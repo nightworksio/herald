@@ -43,6 +43,22 @@ fn a_published_release_is_announced_once_and_kept_on_the_state_branch() {
 }
 
 #[test]
+fn a_route_holding_a_value_still_to_fill_is_left_out_of_the_run_and_said_so() {
+    let setup = setup(&CONFIG.replace(
+        "channel = \"1566200000000000100\"",
+        "channel = \"<the releases channel's id>\"",
+    ));
+    let run = herald(&setup, &World::default(), &ANNOUNCE);
+    assert_ne!(run.code, MISTAKEN, "{}", run.err);
+    assert!(
+        run.out.contains("routes[0].channel is still to fill: \"<the releases channel's id>\"; the route releases runs once it is.\n"),
+        "{}",
+        run.out
+    );
+    assert!(!run.out.contains("announced"), "{}", run.out);
+}
+
+#[test]
 fn a_refusal_stops_the_run_and_says_what_remains() {
     let setup = setup(CONFIG);
     let world = World::default();
@@ -55,7 +71,7 @@ fn a_refusal_stops_the_run_and_says_what_remains() {
     assert_eq!(stopped.code, STOPPED);
     assert_eq!(
         stopped.out,
-        "releases: stopped: Discord refused it with 403: 50013 Missing Permissions; check what herald's credential is allowed to do there. Landed: nothing. The next run sends what remains: post.\n"
+        "releases: stopped: Discord refused it with 403: 50013 Missing Permissions: herald cannot post each announcement without Send Messages in the channel; herald doctor --online names each permission the route lacks; check what herald's credential is allowed to do there. Landed: nothing. The next run sends what remains: post.\n"
     );
 }
 
@@ -148,8 +164,8 @@ fn a_run_that_cannot_start_says_why() {
         (
             "GITHUB_RUN_ID",
             None,
-            &CONFIG.replace("kind = \"git-branch\"", "kind = \"d1\""),
-            "this herald keeps records in sqlite, postgres, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them",
+            &CONFIG.replace("kind = \"git-branch\"", "kind = \"deno-kv\""),
+            "this herald keeps records in sqlite, postgres, d1, durable-object, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them",
         ),
         (
             "GITHUB_RUN_ID",

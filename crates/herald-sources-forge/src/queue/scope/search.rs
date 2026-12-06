@@ -1,7 +1,7 @@
 //! The pull requests an owner's scope query lists on GitHub and Forgejo:
 //! issue searches, each item naming its repository (ADR-0062).
 
-use herald_core::{Checks, Mergeable, Pull, Review, Visibility};
+use herald_core::{Association, Checks, Mergeable, Pull, Review, Visibility};
 use herald_wire::SourceError;
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -38,6 +38,7 @@ struct Found {
     labels: Vec<Label>,
     milestone: Option<Titled>,
     repository_url: String,
+    author_association: Option<String>,
 }
 
 /// A repository as Forgejo's issue search names it.
@@ -114,6 +115,7 @@ fn bare(
         areas: Vec::new(),
         head_branch: None,
         milestone: milestone.map(|milestone| milestone.title),
+        association: None,
         flips: Vec::new(),
     }
 }
@@ -143,14 +145,21 @@ pub(super) fn github(body: &[u8], parse: usize) -> Result<Listing, SourceError> 
         .into_iter()
         .filter_map(|found| {
             let path = path_of(&found.repository_url)?;
-            let pull = bare(
-                (found.number, found.title, found.html_url),
-                (found.created_at, found.updated_at),
-                found.draft,
-                found.user,
-                found.labels,
-                found.milestone,
-            );
+            let association = found
+                .author_association
+                .as_deref()
+                .and_then(Association::of_github);
+            let pull = Pull {
+                association,
+                ..bare(
+                    (found.number, found.title, found.html_url),
+                    (found.created_at, found.updated_at),
+                    found.draft,
+                    found.user,
+                    found.labels,
+                    found.milestone,
+                )
+            };
             Some((Located::Path(path), pull))
         })
         .collect();

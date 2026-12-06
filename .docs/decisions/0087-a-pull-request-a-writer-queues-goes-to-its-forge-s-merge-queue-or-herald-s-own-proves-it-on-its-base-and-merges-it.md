@@ -1,6 +1,6 @@
 # ADR-0087: a pull request a writer queues goes to its forge's merge queue, or herald's own proves it on its base and merges it
 
-**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02; decision 12's Action amended in place on 2026-12-05
+**Status:** Accepted; decision 3's gestures extended with the chat gesture by [ADR-0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md); decision 6's GitLab take-out call amended in place on 2026-12-02; decision 7's other writers doctor names amended in place on 2026-12-05; decision 12's Action amended in place on 2026-12-05; decision 1's queue kept off amended in place on 2026-12-05; decisions 3, 5, 6, 11 and 14 extended with the rule gesture by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md)
 **Date:** 2026-11-24
 
 ## Context
@@ -45,7 +45,10 @@ once.
 1. **A merge queue is a table per base branch.** `[merge_queues.<name>]`
    names a `source` of kind `github`, `gitlab` or `forgejo`, the
    `repository` where the source is an owner, and one `branch`. Two
-   tables naming the same repository and branch do not load.
+   tables naming the same repository and branch do not load. A queue
+   saying `off = true` is loaded and checked as though it were on,
+   `herald doctor` names it, and herald takes no step for it: its
+   pull requests are not entered, proved or merged.
 2. **The forge's queue by default, herald's own as a setting.** `runs =
    "forge"` (the default) hands each pull request to the forge's merge
    queue or merge train; herald proves nothing and merges nothing
@@ -81,7 +84,9 @@ once.
    left. Of several gestures, the last one counted stands. An edited
    comment is never a gesture; an edited comment command followed by
    `cancel` still takes the pull request out. A label removed by an
-   account since deleted still takes it out.
+   account since deleted still takes it out. `enter` takes one gesture
+   or a list, and a rule is a gesture too: it enters each head the facts
+   herald reads of it hold the rule for ([ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md)).
 4. **A gesture vouches for one head.** `vouches` says which, and a head
    that changes past it by any push herald did not make takes the pull
    request out (`head-moved`). `"gesture"` (the default): the head the
@@ -117,7 +122,8 @@ once.
    Every read of the gestures, pushes or reviews that comes back partial
    leaves the pull request as `unread`.
 5. **Order.** First in, first out per base branch, by the forge's time
-   of each gesture. Nothing jumps the queue.
+   of each gesture, and by the time herald recorded a chat press or a
+   rule's entry. Nothing jumps the queue.
 6. **The hand-off.** With `runs = "forge"` herald checks the gesture,
    that the pull request is open and not a draft, and that its head is
    the head vouched for, each read again on its own right before the
@@ -152,7 +158,10 @@ once.
    id for, takes it out; else, where the anchor's maker no longer holds
    `least` (a lower role, none, or an account since deleted), it is
    taken out with `role_lost = "take-out"`, the default, or left with
-   `role_lost = "stay"`, said either way. Marks made before the anchor,
+   `role_lost = "stay"`, said either way. A rule's mark taking out the
+   head it entered, once the rule no longer stands, is a cancel like any
+   other, left in the forge's queue with `rule_lost = "stay"`
+   (ADR-0124). Marks made before the anchor,
    and marks by makers below `least`, never count for or against; such
    a cancel after the anchor is shown as one herald could not carry out
    where the anchor's maker holds `least`. A cancel stamped up to `skew`
@@ -211,7 +220,16 @@ once.
    and its reads' round trips; a commit pushed after that read is never
    vouched for, and a head no read within `update_wait` finds moved
    records nothing, so the pull request leaves as `head-moved` once it
-   moves. GitLab's rebase and
+   moves. `herald doctor --online` reads, with the source's read
+   credential, who besides herald may write such a commit: each workflow
+   file on the queue's branch whose jobs' token may write the repository's
+   contents (by a job's `permissions`, else the workflow's, else the
+   repository's default workflow permissions) and each App installed on
+   the owner with Contents write, leaving out the App herald's own write
+   credential is and the workflow file doctor runs from, as GitHub
+   Actions' `GITHUB_WORKFLOW_REF` and `GITHUB_API_URL` name it; it names
+   them, and what GitHub would not say, where `"signed"` vouches for more
+   than herald's own update. GitLab's rebase and
    Forgejo give no such proof (Forgejo's API cannot tell the instance's
    signature from an author's), so there it vouches for none. `"never"`: the pull request leaves as `head-moved`
    and a new gesture queues it. `"approved"`: where herald's record names
@@ -269,7 +287,9 @@ once.
     why (`checks-failed`, `checks-timed-out`, `conflict`,
     `cannot-update`, `head-moved`, `unrecorded`, `removed`,
     `unmergeable`, `merge-refused`, `unread`), so ADR-0078's `dequeued` rule tells
-    people, every reason but `removed` a failure of the pull request.
+    people, every reason but `removed` a failure of the pull request. A
+    rule's entry whose rule no longer stands right before a step leaves
+    as `removed` (ADR-0124).
     `unread` says that what decides whether a pull request stands or is
     green could not be read whole; it counts as a failure and is never
     taken as `removed`. `retries = { checks = [...], times = N }` re-runs
@@ -287,11 +307,24 @@ once.
     and `private`, or as `args` lines, and refuses `apply: true` and an
     `--apply` line in a job a `pull_request` or `pull_request_target`
     event starts, which may run a pull request's code (ADR-0009).
-    `applied_by = "server"` lets `herald
-    server` take the steps each round and as webhooks wake it; the server
-    then reads that queue's write credential, and doctor says so, and
-    says on every layer that does not run `herald server` that no step
-    of that queue is taken there. `"command"` is the default.
+    `applied_by = "rounds"` lets a merge round take the steps on any host
+    that pauses between reads of a head it updated (every host but Fastly
+    Compute): `herald merge`, the platform's poll trigger, `herald server`'s `[schedule] poll`, or
+    `POST /herald/round/merge` carrying `HERALD_ROUND_SECRET`.
+    `applied_by = "server"` lets the host serving herald's endpoint take
+    them in its merge rounds and as each webhook of the queue's source
+    wakes it, through the host's own deferral: the work a server or
+    Azure Functions custom handler leaves after its answer, the event
+    invocation a Lambda function hands itself, a Cloudflare Durable
+    Object's alarm, which runs one at a time; Deno Deploy, Vercel and
+    Netlify step it in their rounds alone. The run that takes the steps
+    then reads that queue's write credential, and doctor says so, names
+    on each layer what asks for its rounds and what wakes it, and says
+    on every layer where no run takes them that no step of that queue is
+    taken there. The config does not load where `update_wait` with the
+    host's spare time leaves no room in one invocation's bound, or where
+    rounds alone step a queue and its `wait` is no longer than their
+    period (ADR-0028). `"command"` is the default.
 13. **The write credential.** `[merge_queues.<name>] write` is a token
     (`{ token = { secret } }`) or a GitHub App (`{ app }`), held apart
     from every credential herald reads with by ADR-0068's rules, and sent
@@ -318,7 +351,9 @@ once.
     out compares the time alone, so a deleted account's gesture still
     counts as the role lost). A gesture fixes the head it
     vouches for, so this is one record per pull request, head and
-    gesture. It holds the head first read with the gesture standing and
+    gesture; a chat press's or a rule's is keyed by the id herald drew
+    for it, and the record keeps what entered the pull request (ADR-0124).
+    It holds the head first read with the gesture standing and
     each step (the head, the credential's name, the base's head, time,
     outcome), written with compare-and-set before the call, as
     ADR-0068's re-run record is: of two runs racing only the first
@@ -335,9 +370,20 @@ once.
     why and the gesture's id, never a title, a body or a credential. It
     is written once the gesture's record says it left, and again by a
     later run where that write failed; every view puts it on the pull
-    request's row as `queue.left`. Only
-    `herald merge-queue --apply` (or the server, with `applied_by =
-    "server"`) writes these; the dry run reads them. The markers store keeps
+    request's row as `queue.left`. Beside them one record per branch,
+    keyed by the forge's API, the repository and the branch, is the lease
+    of the gesture whose step is in flight there: written with
+    compare-and-set after the gesture's record says the step is being
+    made and before the call, refused while another gesture's lease has
+    not ended, renewed every 30 seconds while the step works and released
+    once it settled, so two runs never have two pull requests in flight
+    on one branch. A lease ends two minutes after it was last renewed:
+    shorter than the five minutes between the rounds the shipped
+    schedules run, so the round after a run that stopped mid-step finds
+    the branch free, and four renewals long, so three may fail to land,
+    each within `[http] total`'s 30 seconds, before it lapses. Only the run that takes the steps (`herald
+    merge-queue --apply`, or a merge round or the serving host as
+    `applied_by` says) writes these; the dry run reads them. The markers store keeps
     no records, so a queue on it does not start.
 15. **The setup wizard sets every key.** `herald setup merge-queue`
     asks for each key in turn, with its default chosen and the forge's
@@ -354,7 +400,8 @@ once.
     merge there only through it, the method and whether the repository
     allows it and, with `runs = "forge"`, whether it is the forge
     queue's, which head a gesture vouches for and its `skew`, the update style, whether the write credential is set and held
-    apart, whether the store keeps records, and where the steps run.
+    apart, whether the store keeps records, where the steps run, and on
+    each layer what asks for its merge rounds and what wakes it.
 17. **Every forge's own host.** Each read and step goes to the source's
     configured API base: github.com, a GHE.com tenant, GitHub Enterprise
     Server (whose merge queue serves organization repositories; a server
@@ -377,10 +424,13 @@ once.
 | The author without write, after a writer queued it | With `vouches = "gesture"`, a push after the gesture takes the pull request out (`head-moved`); it re-enters only by a new gesture. With `"seen"`, a push before herald's first read of the gesture is vouched for; with `"approved"`, only where a writer approved that commit. |
 | A forge record herald cannot read whole (pushes, gestures, reviews) | Nothing stands on it: the pull request leaves as `unread`, and a label vouches for no head. |
 | A comment from someone without the role | Ignored; an edited comment counts as its author's. |
+| An author whose pull request a rule enters (ADR-0124) | Only a head the rule holds for enters, once; a push is a new head the rule is judged on again, and the rule is judged again right before each step. A person's cancel keeps that head out. |
 | A fork pull request | Its CI and checks are the forge's; herald runs none of its code and checks out nothing. A fork that does not let maintainers edit is never updated. |
-| A forged or replayed webhook to `herald server` | It only wakes the queue: every step reads the gesture, the role, the head, the checks and mergeable from the forge's API first. |
+| A forged or replayed webhook to herald's endpoint | It only wakes the queue: every step reads the gesture, the role, the head, the checks and mergeable from the forge's API first. |
+| A forged or replayed `POST /herald/round/merge` | Without `HERALD_ROUND_SECRET` it is refused; with it, it only asks for a merge round, whose steps read the forge first. |
+| Two runs stepping one queue at once (a round and a webhook's wake) | The gesture's record and the branch's lease are written with compare-and-set before each call: one of them steps, and no second pull request goes in flight on the branch until the lease is released or ends. |
 | A network position between herald and the forge | TLS to the source's API origin alone, no redirect followed; a lost answer is read back, never asked again. |
-| A compromised `herald server` with `applied_by = "command"` | It holds no write credential, so it merges nothing. |
+| A compromised host that takes no step of the queue | herald reads the write credential only in the run that takes the steps; set on that host alone, it is not there to merge with. |
 | A stolen write credential | It merges without herald: give it no more than the steps need, on the repositories concerned. |
 
 ## Consequences
@@ -388,7 +438,8 @@ once.
 - The forge's audit log names the write credential, not the person who
   queued; herald's records name them.
 - A command-run queue moves as often as its schedule runs it; a
-  server-run one at each webhook.
+  rounds-run one at each merge round; a server-run one at each round and
+  at each webhook where its host defers work past its answer.
 - Batches and speculative trains (several pull requests proved together
   on a temporary branch) are not built: herald's own queue proves one
   pull request at a time. Priority and jumping the queue are not built.

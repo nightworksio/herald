@@ -110,7 +110,7 @@ pub(crate) fn event_id(id: &str) -> Result<&str, Declined> {
 }
 
 /// Whether `user` is written as a Matrix user id, so it can be mentioned.
-fn user_id(user: &str) -> bool {
+pub(crate) fn user_id(user: &str) -> bool {
     user.strip_prefix('@')
         .and_then(|rest| rest.split_once(':'))
         .is_some_and(|(local, server)| {

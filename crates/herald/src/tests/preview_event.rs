@@ -219,6 +219,7 @@ fn preview_reads_an_event_from_standard_input_for_a_dash() {
         event: Some("-".to_owned()),
         from: crate::cli::RunForge::Github,
         event_name: Some("pull_request".to_owned()),
+        app: None,
         private: false,
         group: None,
         format: crate::cli::PreviewFormat::Text,
@@ -294,4 +295,107 @@ fn no_refusal_of_an_event_file_repeats_its_path_its_name_or_what_it_holds() {
             refused.err
         );
     }
+}
+
+/// [`SOURCED`] with the app `ci`, which announces `herald` to `deploys`
+/// alone, a route of its declared kind `deploy`, beside `elsewhere`.
+fn deploying() -> String {
+    format!(
+        r#"{SOURCED}[kinds.deploy]
+description = "A deploy."
+attributes = {{ region = {{ type = "text", required = true }} }}
+[[routes]]
+id = "deploys"
+sources = ["ci"]
+kinds = ["deploy"]
+destination = "discord"
+channel = "1566200000000000200"
+template = "deployed"
+private = false
+[[routes]]
+id = "elsewhere"
+sources = ["ci"]
+destination = "discord"
+channel = "1566200000000000300"
+template = "shown"
+private = false
+[templates.deployed]
+title = "{{{{ event.title }}}} in {{{{ event.attributes.region }}}}"
+body = "{{{{ event.body }}}}"
+[apps.ci]
+projects = ["herald"]
+routes = ["deploys"]
+"#
+    )
+}
+
+#[test]
+fn an_app_s_event_is_checked_as_the_api_checks_it_and_shown_on_each_route_of_the_app_taking_it() {
+    let world = World::default();
+    let (setup, path) = with_file(
+        &deploying(),
+        r#"{"id": "7", "kind": "deploy", "project": "herald", "title": "Deployed", "body": "To production", "attributes": {"region": "eu"}}"#,
+    );
+    let shown = herald(
+        &setup,
+        &world,
+        &["preview", "--event", &path, "--app", "ci"],
+    );
+    assert_eq!(
+        (shown.code, shown.out.as_str()),
+        (
+            DONE,
+            "deploys to discord:\n  title: Deployed in eu\n  part 1:\n    To production\n"
+        ),
+        "{}",
+        shown.err
+    );
+    for (payload, said) in [
+        (
+            r#"{"id": "7", "kind": "deploy", "project": "herald", "title": "Deployed"}"#,
+            None,
+        ),
+        (
+            r#"{"id": "7", "project": "herald", "title": "Deployed"}"#,
+            Some(herald_flows::unrouted_reason("ci")),
+        ),
+        (
+            r#"{"id": "7", "kind": "deploy", "project": "other", "title": "Deployed", "attributes": {"region": "eu"}}"#,
+            Some("the app \"ci\" may not announce the project \"other\"; add it to [apps.ci] projects".to_owned()),
+        ),
+    ] {
+        let (setup, path) = with_file(&deploying(), payload);
+        let refused = herald(&setup, &world, &["preview", "--event", &path, "--app", "ci"]);
+        assert_eq!((refused.code, refused.out.as_str()), (MISTAKEN, ""), "{payload}");
+        match said {
+            Some(said) => assert_eq!(refused.err, format!("{said}\n"), "{payload}"),
+            None => assert!(refused.err.contains("region"), "{}", refused.err),
+        }
+    }
+    let nobody = herald(
+        &setup,
+        &world,
+        &["preview", "--event", &path, "--app", "nobody"],
+    );
+    assert_eq!(
+        (nobody.code, nobody.err.as_str()),
+        (
+            MISTAKEN,
+            "no app in the config is named \"nobody\"; add [apps.nobody]\n"
+        )
+    );
+    let named = herald(
+        &setup,
+        &world,
+        &[
+            "preview",
+            "--event",
+            &path,
+            "--app",
+            "ci",
+            "--event-name",
+            "push",
+        ],
+    );
+    assert_eq!(named.code, MISTAKEN);
 }

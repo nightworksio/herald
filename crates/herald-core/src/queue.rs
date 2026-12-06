@@ -71,8 +71,8 @@ pub use readiness::{
 };
 pub use triage::{Failure, Triage};
 pub use view::{
-    Batch, Beside, Board, Bots, Deciding, GroupBy, Grouped, Row, Showing, View, board, grouped,
-    rows,
+    Batch, Beside, Board, Bots, Deciding, GroupBy, Grouped, Row, Showing, Unshown, View, board,
+    grouped, rows,
 };
 
 /// Whose turn an open pull request is.
@@ -176,6 +176,52 @@ pub enum Mergeable {
     Conflict,
 }
 
+/// How the author of a pull request is associated with its repository, as
+/// GitHub names it.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Association {
+    /// They own the repository.
+    Owner,
+    /// They are a member of the organization that owns it.
+    Member,
+    /// They were invited to collaborate on it.
+    Collaborator,
+    /// They committed to it before.
+    Contributor,
+    /// They never committed to it before.
+    FirstTimeContributor,
+    /// They never committed anywhere on GitHub before.
+    FirstTimer,
+    /// They are a placeholder for an account no one has claimed.
+    Mannequin,
+    /// None of these.
+    None,
+}
+
+impl Association {
+    /// The association GitHub writes as `named`, such as
+    /// `FIRST_TIME_CONTRIBUTOR`, ignoring case.
+    #[must_use]
+    pub fn of_github(named: &str) -> Option<Self> {
+        [
+            ("OWNER", Self::Owner),
+            ("MEMBER", Self::Member),
+            ("COLLABORATOR", Self::Collaborator),
+            ("CONTRIBUTOR", Self::Contributor),
+            ("FIRST_TIME_CONTRIBUTOR", Self::FirstTimeContributor),
+            ("FIRST_TIMER", Self::FirstTimer),
+            ("MANNEQUIN", Self::Mannequin),
+            ("NONE", Self::None),
+        ]
+        .into_iter()
+        .find(|(written, _)| written.eq_ignore_ascii_case(named))
+        .map(|(_, association)| association)
+    }
+}
+
 /// An open pull request, as a view reads it from any forge.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[allow(clippy::struct_excessive_bools)]
@@ -194,6 +240,10 @@ pub struct Pull {
     pub url: String,
     /// Who opened it, where the forge names them.
     pub author: Option<String>,
+    /// How its author is associated with its repository, where the forge
+    /// names it: GitHub alone does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub association: Option<Association>,
     /// Whether its author is a bot or an app.
     pub bot: bool,
     /// Whether it is a draft.

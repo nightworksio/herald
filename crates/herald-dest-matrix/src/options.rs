@@ -61,3 +61,23 @@ impl RouteOptions {
         }
     }
 }
+
+/// The room id standing in for the config's `n`th placeholder (ADR-0006).
+pub(crate) fn room_stand_in(n: usize) -> String {
+    format!("!{}:{}", herald_kinds::named(n), herald_kinds::domain(n))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_stand_in_is_a_room_id_as_matrix_writes_one() {
+        for n in [0, 41, 99_999] {
+            let route = RouteOptions {
+                room: room_stand_in(n),
+            };
+            assert_eq!(route.check(), Ok(()));
+        }
+    }
+}

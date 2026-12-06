@@ -109,11 +109,12 @@ pub fn stored(stored: &Stored) -> Told {
     Told::debug(format!("store {}: {did}", stored.store))
 }
 
-/// What a report announced of its view's `pulls` open pull requests, its
-/// events named as `printed` says.
+/// What a report or rule announced for its `window`, its view showing
+/// `shown` of the `pulls` open pull requests it read, its events named as
+/// `printed` says.
 fn reported(
     (source, printed): (&str, Printed),
-    pulls: usize,
+    (window, pulls, shown): (&Identity, usize, usize),
     announced: &[Fresh],
     cursor: &Remembered,
 ) -> Vec<Told> {
@@ -131,13 +132,12 @@ fn reported(
             why(stop)
         ),
     };
-    let window = announced
-        .first()
-        .map(|fresh| fresh.event.identity().as_str())
-        .unwrap_or_default();
     let mut lines = vec![Told::at(
         standing(cursor),
-        format!("{source}: {window} reports {pulls} open pull requests{tail}"),
+        format!(
+            "{source}: {} shows {shown} of the {pulls} open pull requests read{tail}",
+            window.as_str()
+        ),
     )];
     lines.extend(freshly((source, printed), announced));
     lines
@@ -256,20 +256,11 @@ fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
             members,
             joined,
             left,
-        } => {
-            let named = |what: &str, paths: &[String]| {
-                if paths.is_empty() {
-                    String::new()
-                } else {
-                    format!("; {what}: {}", paths.join(", "))
-                }
-            };
-            vec![Told::info(format!(
-                "{source}: {members} members polled{}{}",
-                named("joined", joined),
-                named("left", left)
-            ))]
-        }
+        } => vec![listed(
+            &source,
+            *members,
+            (joined.as_slice(), left.as_slice()),
+        )],
         Sweep::Polled {
             first,
             begun,
@@ -290,10 +281,17 @@ fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
             lines
         }
         Sweep::Reported {
+            window,
             pulls,
+            shown,
             announced,
             cursor,
-        } => reported((&source, printed), *pulls, announced, cursor),
+        } => reported(
+            (&source, printed),
+            (window, *pulls, *shown),
+            announced,
+            cursor,
+        ),
         Sweep::Withdrawn {
             identity,
             announced,
@@ -363,6 +361,23 @@ fn failed(
         None => lines.push(Told::at(level, format!("{source}: {said}"))),
     }
     lines
+}
+
+/// What a listing of an owner source found: its `members` polled, and the
+/// paths of those that `joined` and `left` (ADR-0029).
+fn listed(source: &str, members: usize, (joined, left): (&[String], &[String])) -> Told {
+    let named = |what: &str, paths: &[String]| {
+        if paths.is_empty() {
+            String::new()
+        } else {
+            format!("; {what}: {}", paths.join(", "))
+        }
+    };
+    Told::info(format!(
+        "{source}: {members} members polled{}{}",
+        named("joined", joined),
+        named("left", left)
+    ))
 }
 
 /// What became of each of `announced`, events of `source` named as

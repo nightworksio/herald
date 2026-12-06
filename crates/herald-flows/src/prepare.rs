@@ -232,6 +232,25 @@ pub(crate) struct MergeReading {
     pub(crate) queueless: bool,
     /// What reads its repository with the source's read credential.
     pub(crate) reader: Arc<dyn herald_kinds::MergeReader>,
+    /// What herald's own update is, where a gesture vouches for it by the
+    /// forge's signature.
+    pub(crate) signing: Option<Signing>,
+}
+
+/// The write credential of a merge queue whose updates a gesture vouches
+/// for by the forge's signature, which doctor does not count among the
+/// repository's other writers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Signing {
+    /// Who issues the tokens of the App its write credential is, its client
+    /// id or its id, where it is one.
+    pub(crate) app: Option<String>,
+    /// The installation of that App, where the config names it.
+    pub(crate) installation: Option<u64>,
+    /// The base URL of the forge's API.
+    pub(crate) api: String,
+    /// The repository's full path.
+    pub(crate) repository: String,
 }
 
 /// A source ready to poll.
@@ -791,9 +810,37 @@ fn merge_readings(
                 forge: merging.forge.forge,
                 queueless: merging.forge.queueless.is_some(),
                 reader: source.merge_reader(&merging.forge, token.cloned())?,
+                signing: signing(&config.github_apps, merging),
             })
         })
         .collect()
+}
+
+/// herald's own write credential of `queue`, an App of `apps` where it
+/// writes as one, where a gesture vouches for herald's own update by the
+/// forge's signature.
+pub(crate) fn signing(
+    apps: &BTreeMap<String, herald_config::GithubApp>,
+    queue: &herald_config::MergeQueue,
+) -> Option<Signing> {
+    let signs = queue.runs == herald_core::merging::Runs::Herald
+        && queue.updated == herald_core::merging::Updated::Signed
+        && herald_config::MergeQueue::proves_signed(&queue.forge, queue.signer.as_deref());
+    signs.then(|| Signing {
+        app: queue
+            .write
+            .as_ref()
+            .and_then(|write| write.app.as_ref())
+            .and_then(|app| apps.get(app))
+            .map(|app| app.issuer.clone()),
+        installation: queue
+            .write
+            .as_ref()
+            .and_then(|write| write.installation)
+            .map(std::num::NonZeroU64::get),
+        api: queue.forge.api.clone(),
+        repository: queue.forge.repository.clone(),
+    })
 }
 
 /// `config`'s routes with every credential and marker key resolved through

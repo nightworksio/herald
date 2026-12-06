@@ -1,6 +1,6 @@
 # ADR-0056: A board keeps one post of a report, and a rule nudges each pull request past its stages
 
-**Status:** Accepted
+**Status:** Accepted; decision 2's board kept off amended in place on 2026-12-05
 **Date:** 2026-11-18
 
 ## Context
@@ -25,7 +25,11 @@ are sources routes name (ADR-0055).
    takes a report's keys and a route's but `id`, `sources` and `living`;
    it is read as a report named and a route identified by the board's
    name, rendering `herald:queue` where it names no template. One
-   implementation serves both forms.
+   implementation serves both forms. A board saying `off = true` is loaded
+   and checked as though it were on, `herald doctor` names it, and neither
+   its report nor its route runs, so it reads no view for it and posts
+   nothing. A view takes no `off`: it acts on nothing itself, and is read
+   only for the reports, boards and rules that name it.
 3. **A rule nudges by stages.** `[rules.<name>]` watches a view once a
    window, with a report's `view`, `every`, `at`, `days` and `zone`, and
    names `stages` (1 to 16 lengths) and `most` (20). A rule's name shares

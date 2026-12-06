@@ -256,7 +256,8 @@ fn herald_preset_show_reads_the_config_it_is_given() {
 #[test]
 fn a_config_named_without_a_directory_reads_its_preset_from_the_working_directory() {
     use herald_config::Files as _;
-    let beside = crate::Beside::new(Path::new(""), &std::collections::BTreeMap::new()).unwrap();
+    let vars = std::collections::BTreeMap::new();
+    let beside = crate::Beside::new(Path::new(""), &vars).unwrap();
     let read = beside.read_inside("Cargo.toml").unwrap();
     assert!(read.contains("name = \"herald\""), "{read}");
 }

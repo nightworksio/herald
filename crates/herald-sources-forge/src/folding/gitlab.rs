@@ -145,6 +145,7 @@ impl Delivered {
             milestone: Milestoned::Unsaid,
             opened: attributes.created_at.unwrap_or(updated),
             updated,
+            association: None,
             lifecycle,
         })
     }

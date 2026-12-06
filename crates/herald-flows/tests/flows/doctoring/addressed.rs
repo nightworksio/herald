@@ -72,6 +72,7 @@ body = "{{ event.body }}"
         &connected,
         (&FakeSigner, crate::harness::NOON),
         &herald_ports::Unstreamed,
+        None,
     ));
     assert_eq!(script.seen().len(), 8, "{:?}", script.seen());
     assert_eq!(

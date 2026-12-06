@@ -85,8 +85,10 @@ template = "herald:nudge"
     assert_eq!(review.most, 5);
     assert_eq!(config.rules["plain"].most, MOST_NUDGES);
     assert_eq!(
-        config.routes[0].route.template,
-        Some(TemplateName::new(NUDGE_TEMPLATE))
+        config.routes[0].route.rendering,
+        Some(herald_core::Rendering::Template(TemplateName::new(
+            NUDGE_TEMPLATE
+        )))
     );
     assert!(config.reports.is_empty());
 }
@@ -211,7 +213,12 @@ body = "{{ view.total }}"
         .map(|route| {
             (
                 route.route.id.as_str(),
-                route.route.template.as_ref().map(TemplateName::as_str),
+                route
+                    .route
+                    .rendering
+                    .as_ref()
+                    .and_then(herald_core::Rendering::template)
+                    .map(TemplateName::as_str),
                 route.route.delivery.living,
                 route.route.delivery.pin,
                 route.private,

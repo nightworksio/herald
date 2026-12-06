@@ -8,7 +8,7 @@ use super::{
     ADVISORIES, ALERTS, APP, APPROVE_SIGN_IN, BASE, CAPACITY, CODEOWNERS, DEPLOYMENTS, FILES,
     FLAKY, FORGE_RUNS, GHCR_PULLED_PACKAGES, HEADER, HERALD_RUNS, ISSUE_ROWS, ISSUES,
     LISTED_PACKAGES, MERGE_QUEUE, MILESTONES, OWNER, OWNER_VIEW, PULLED_PACKAGES, PULLS, RELEASES,
-    RETRIES, RUN, RUNS, SIGN_IN, TAGS, TEAMS, VIEW, WRITE_APP, call,
+    RETRIES, RUN, RUNS, SIGN_IN, TAGS, TEAMS, VIEW, WRITE_APP, WRITERS, call,
 };
 
 const RELEASE_DOCS: &str =
@@ -508,6 +508,41 @@ pub(crate) const PERMITS: &[Permit] = &[
             call(Method::Get, "/repos/{}/{}/issues/{}/events"),
             call(Method::Get, "/repos/{}/{}/issues/{}/comments"),
         ],
+    },
+    Permit {
+        feature: "read the repository's default workflow permissions, for who else may write it",
+        platform_permission: &["Administration: read"],
+        why: "GitHub's endpoint box names Administration: read; a classic token needs `repo`; without it doctor names the default unread",
+        documented: &[
+            "https://docs.github.com/en/rest/actions/permissions#get-default-workflow-permissions-for-a-repository",
+            "https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens",
+        ],
+        when: WRITERS,
+        calls: &[call(
+            Method::Get,
+            "/repos/{}/{}/actions/permissions/workflow",
+        )],
+    },
+    Permit {
+        feature: "read the repository's workflow files, for who else may write it",
+        platform_permission: CONTENTS_READ,
+        why: PUBLIC_WHY,
+        documented: &[
+            "https://docs.github.com/en/rest/repos/contents#get-repository-content--fine-grained-access-tokens",
+        ],
+        when: WRITERS,
+        calls: &[call(Method::Get, "/repos/{}/{}/contents/*")],
+    },
+    Permit {
+        feature: "list the Apps installed on the repository's organization, for who else may write it",
+        platform_permission: &["Administration: read, on the organization"],
+        why: "GitHub's endpoint page lists them to an organization's owners alone, and its permission tables name organization Administration: read; without it doctor names the Apps unread",
+        documented: &[
+            "https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization",
+            "https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps",
+        ],
+        when: When::All(&[WRITERS, When::Depends("the owner being an organization")]),
+        calls: &[call(Method::Get, "/orgs/{}/installations")],
     },
     Permit {
         feature: "hand a pull request to GitHub's merge queue with the merge queue's write credential",

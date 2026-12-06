@@ -20,10 +20,12 @@ use super::{
 };
 use crate::harness::{Failing, Fault, NOON, healthy};
 
+mod flown;
 mod made;
 mod minted;
 mod refreshed;
 mod retried;
+mod ruled;
 mod told;
 
 const OWN: &str = r#"[sources.app]
@@ -166,6 +168,7 @@ fn kept_on(store: &Failing, step: Step, api: &str) {
             steps: vec![step],
             left: None,
         },
+        entered_by: None,
     };
     pollster::block_on(store.inner.put_gesture(&record, None)).unwrap();
 }

@@ -18,7 +18,7 @@ use crate::files::{Files, contained};
 use crate::kinds::{At, Kinds};
 use herald_core::position;
 use herald_core::quoted_list as list;
-use secrets::secret_keys;
+use secrets::{Secrets, secret_keys};
 
 pub(crate) type Value<'i> = Spanned<DeValue<'i>>;
 
@@ -54,6 +54,9 @@ pub(crate) struct Loader<'t> {
     specs: KindSpecs,
     errors: Vec<ConfigError>,
     regions: Vec<presets::Region>,
+    numbers: std::collections::BTreeMap<usize, usize>,
+    store_at: String,
+    reads: Vec<variables::Read>,
 }
 
 impl<'t> Loader<'t> {
@@ -67,13 +70,39 @@ impl<'t> Loader<'t> {
             specs: KindSpecs::default(),
             errors: Vec::new(),
             regions: Vec::new(),
+            numbers: std::collections::BTreeMap::new(),
+            store_at: crate::layers::STORE.to_owned(),
+            reads: Vec::new(),
         }
+    }
+}
+
+impl<'t> Loader<'t> {
+    /// A loader of the file `file` holding `text`, reading kinds by
+    /// `kinds`, the values `reads` from the host's environment, and the
+    /// store of the host `host` where it reads its own; with each value
+    /// still to fill `root`, the file's table, writes.
+    fn reading(
+        (file, text, kinds): (&'t str, &'t str, &'t Kinds),
+        root: &DeTable<'_>,
+        (reads, host): (&[variables::Read], Option<&str>),
+    ) -> (Self, Vec<(usize, crate::Unfilled)>) {
+        let mut loader = Self::new(file, text, kinds);
+        loader.reads = reads.to_vec();
+        if let Some(host) = host {
+            loader.store_at = crate::layers::stored_at(host);
+        }
+        let found = unfilled::scanned(root, reads);
+        loader.numbers = unfilled::numbered(&found);
+        (loader, found)
     }
 }
 
 impl Loader<'_> {
     fn error(&mut self, span: &Range<usize>, path: &str, message: impl Into<String>) {
-        let message = message.into();
+        let Some(message) = self.read_at(span, message.into()) else {
+            return;
+        };
         let (at, message) = match self.regions.iter().find(|region| region.holds(span.start)) {
             Some(region) => region.told(span.start, message),
             None => (span.start, message),
@@ -312,12 +341,66 @@ pub fn load_with(
     files: &dyn Files,
     kinds: &Kinds,
 ) -> Result<Config, Errors> {
-    let mut loader = Loader::new(file, text, kinds);
     let (root, syntax) = DeTable::parse_recoverable(text);
-    let secret_keys = secret_keys(root.get_ref());
+    let root = root.into_inner();
+    let mut layering = Loader::new(file, text, kinds);
+    let secrets = secret_keys(&root);
+    let (mut root, reads) = layering.environment(root, (files, &secrets));
+    let stores = layering.layered(root.remove(crate::layers::LAYERS));
+    let mut errors = layering.errors;
+    let mut read = |root: DeTable<'_>, host: Option<&str>| {
+        let written = (file, text, reads.as_slice(), &secrets);
+        loaded(written, (root, &syntax), files, kinds, host).map_err(|failed| {
+            for error in failed.errors {
+                if !errors.contains(&error) {
+                    errors.push(error);
+                }
+            }
+        })
+    };
+    let base = read(root.clone(), None);
+    let mut each = std::collections::BTreeMap::new();
+    for (host, store) in stores {
+        let mut layered = root.clone();
+        layered.insert(
+            Spanned::new(store.span(), crate::layers::STORE.into()),
+            store,
+        );
+        if let Ok(config) = read(layered, Some(&host)) {
+            each.insert(host, config);
+        }
+    }
+    match base {
+        Ok(mut config) if errors.is_empty() => {
+            config.layers.each = each;
+            Ok(config)
+        }
+        _ => {
+            errors.sort_by_key(|error| (error.line, error.column));
+            Err(Errors {
+                file: file.to_owned(),
+                errors,
+            })
+        }
+    }
+}
+
+/// The config `root`, the file `file` holding `text` with its syntax's
+/// mistakes `syntax` and the values `reads` it reads from the host's
+/// environment, holds, read through `files` by `kinds`, as the host `host`
+/// reads it where its store is the host's own.
+fn loaded(
+    (file, text, reads, secrets): (&str, &str, &[variables::Read], &Secrets),
+    (root, syntax): (DeTable<'_>, &[toml::de::Error]),
+    files: &dyn Files,
+    kinds: &Kinds,
+    host: Option<&str>,
+) -> Result<Config, Errors> {
+    let (mut loader, found) = Loader::reading((file, text, kinds), &root, (reads, host));
     let mut adopting = Vec::new();
-    let (sections, expanded) = loader.expanding((root.into_inner(), &syntax), files, &mut adopting);
-    let read = &contained(files, file, loader.allowed(sections.files, files));
+    let (sections, expanded) = loader.expanding((root, syntax), files, &mut adopting);
+    let reached = std::cell::Cell::new(false);
+    let read = &contained(files, file, loader.allowed(sections.files, files), &reached);
     loader.version(sections.version);
     loader.specs = loader.declared(sections.kinds);
     let (store, kept) = loader.store(sections.store).unzip();
@@ -338,80 +421,81 @@ pub fn load_with(
     let tasks = loader.tasks(sections.tasks, &models);
     let people = loader.people(sections.people, &destinations);
     let views = loader.views(sections.views, expanded.views, &sources, &tasks);
-    let (merge_queues, queue_spans) =
-        loader.merge_queues(sections.merge_queues, expanded.merge_queues, &sources);
-    let (boarded, boards) = loader.boards(sections.boards, (expanded.reports, expanded.routes));
+    let mut queues = loader.merge_queues(sections.merge_queues, expanded.merge_queues, &sources);
+    let boards = loader.boards(sections.boards, (expanded.reports, expanded.routes));
     let named = listed.keys().map(String::as_str).collect();
-    let reports = loader.reports(sections.reports, boarded, &views, (&sources, &named));
+    let mut reports = loader.reports(sections.reports, boards.reports, &views, (&sources, &named));
     let rules = loader.sectioned(sections.rules, "rules", expanded.rules);
     let rules = loader.rules(rules, &views, (&sources, &named), &reports);
     let github_apps = loader.apps_of(
         sections.github_apps,
         store.as_ref(),
         (&sources, &source_spans),
-        (&merge_queues, &queue_spans),
+        (&queues.named, &queues.spans),
     );
     let routes = loader.every_route(
         sections.routes,
         (&destinations, &quiets),
         &sources,
-        (route::Others::of(&listed, &reports, &rules), boards),
+        (route::Others::of(&listed, &reports, &rules), boards.routes),
         &templates,
     );
     loader.kept(store.as_ref(), &destinations, (&routes, &templates));
     let render = loader.render(sections.render);
     let compiled = loader.compiled(&templates, &routes, render);
     let server = loader.server_section(sections.server, store.as_ref());
-    let apps = loader.app_routes(listed, &routes, (&server, &federation, &peers));
-    let schedule = loader.schedule(sections.schedule);
-    let http = loader.http_section(sections.http, read);
-    loader.waits(&destinations, &http);
+    let mut apps = loader.app_routes(listed, &routes, (&server, &federation, &peers));
+    let http = loader.http_section(sections.http, &destinations, read);
+    let (schedule, log) = (loader.schedule(sections.schedule), loader.log(sections.log));
     let (announce, run) = loader.announcing((sections.announce, sections.run), server.work.spare);
-    let doctor = loader.doctor(sections.doctor);
-    let status = loader.status(sections.status, (&apps, &sources), &server);
-    let (cli, log) = (loader.cli(sections.cli), loader.log(sections.log));
+    let (doctor, cli) = (loader.doctor(sections.doctor), loader.cli(sections.cli));
+    let status = loader.status(sections.status, (&apps, &sources), &server, store.as_ref());
     loader.guarded((&sources, &source_spans), &destinations, &routes, doctor);
     let (true, Some(store), Some(templates)) = (loader.errors.is_empty(), store, compiled) else {
         return Err(loader.failed());
     };
-    written::apart(
-        Config {
-            store,
-            retention,
-            attempts,
-            render,
-            marker_key,
-            destinations: destinations::unspanned(destinations),
-            sources,
-            routes: routes.into_iter().map(|read| read.config).collect(),
-            templates,
-            apps,
-            github_apps,
-            views,
-            merge_queues,
-            reports,
-            rules,
-            models,
-            tasks,
-            teams,
-            people,
-            schedule,
-            server,
-            federation,
-            peers,
-            http,
-            announce,
-            run,
-            doctor,
-            cli,
-            status,
-            log,
-            kinds: std::mem::take(&mut loader.specs),
-            secret_keys,
-        },
-        loader,
-        (&source_spans, &queue_spans),
-    )
+    let (off, routes) = off::kept_off(routes, boards.off, queues.off);
+    off::taken_out(&off, &mut queues.named, &mut reports, &mut apps);
+    let config = Config {
+        store,
+        retention,
+        attempts,
+        render,
+        marker_key,
+        destinations: destinations::unspanned(destinations),
+        sources,
+        routes,
+        off,
+        unfilled: found.into_iter().map(|(_, value)| value).collect(),
+        variables: variables::variables(reads),
+        layers: crate::Layers::read_on(host),
+        templates,
+        apps,
+        github_apps,
+        views,
+        merge_queues: queues.named,
+        reports,
+        rules,
+        models,
+        tasks,
+        teams,
+        people,
+        schedule,
+        server,
+        federation,
+        peers,
+        http,
+        announce,
+        run,
+        doctor,
+        cli,
+        status,
+        log,
+        kinds: std::mem::take(&mut loader.specs),
+        secret_keys: secrets.clone(),
+        names_files: reached.get(),
+    };
+    written::apart(config, loader, (&source_spans, &queues.spans))
 }
 
 mod apps;
@@ -422,8 +506,10 @@ mod federation;
 mod feeds;
 mod github_apps;
 mod group;
+mod layers;
 mod merging;
 mod models;
+mod off;
 mod oidc;
 mod pages;
 mod peers;
@@ -441,5 +527,7 @@ mod sources;
 mod status;
 mod store;
 mod templates;
+mod unfilled;
+mod variables;
 mod views;
 mod written;

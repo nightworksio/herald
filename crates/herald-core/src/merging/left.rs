@@ -6,7 +6,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use super::{GestureKey, Leaving};
+use super::{GestureKey, GestureRecord, Leaving};
 use crate::queue::Left;
 
 /// The pull request a leaving is kept for: the base URL of the forge's
@@ -50,20 +50,25 @@ pub struct LeftRecord {
     pub gesture: u64,
     /// When herald recorded that it left, and why.
     pub left: Left,
+    /// What entered it, as a `dequeued` event's `entered_by` writes it,
+    /// where herald recorded it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entered_by: Option<String>,
 }
 
 impl LeftRecord {
-    /// The leaving `leaving` of the pull request the gesture `gesture` was
-    /// made on.
+    /// The leaving `leaving` of the pull request the gesture `gesture`
+    /// made on it entered.
     #[must_use]
-    pub fn of(gesture: &GestureKey, leaving: Leaving) -> Self {
+    pub fn of(gesture: &GestureRecord, leaving: Leaving) -> Self {
         Self {
-            key: gesture.pull(),
-            gesture: gesture.gesture,
+            key: gesture.key.pull(),
+            gesture: gesture.key.gesture,
             left: Left {
                 at: leaving.at,
                 reason: leaving.left.dequeued(),
             },
+            entered_by: gesture.entered_by.clone(),
         }
     }
 

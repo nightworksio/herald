@@ -1,6 +1,8 @@
 //! The layers of support and what each host offers (ADR-0002).
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::fmt;
 
 use herald_models::Speaks;
 use jiff::SignedDuration;
@@ -41,19 +43,40 @@ pub enum Egress {
 }
 
 /// How often a platform's own scheduler asks for each round, as its deploy
-/// files ship.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// files ship or as the operator's own say (ADR-0116).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cadence {
     /// What asks, as a sentence names it.
-    pub by: &'static str,
+    pub by: Cow<'static, str>,
     /// How often it asks for a poll.
-    pub poll: SignedDuration,
+    pub poll: Period,
     /// How often it asks for housekeeping.
-    pub housekeep: SignedDuration,
+    pub housekeep: Period,
+}
+
+/// How often a scheduler asks for one round.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Period {
+    /// Once every so long.
+    Every(SignedDuration),
+    /// As the cron expression says, which doctor reads no period from.
+    As(String),
+    /// Never.
+    Never,
+}
+
+impl fmt::Display for Period {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Every(period) => write!(f, "every {period:#}"),
+            Self::As(cron) => write!(f, "as \"{cron}\" says"),
+            Self::Never => f.write_str("never"),
+        }
+    }
 }
 
 /// What asks a layer for its rounds of polling and housekeeping.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Rounds {
     /// A scheduled workflow, running `herald poll` and `herald housekeep`.
     Workflow,
@@ -63,6 +86,22 @@ pub enum Rounds {
     Platform(Cadence),
     /// Only a request holding the round secret.
     Asked,
+}
+
+/// What wakes, as a webhook of its source arrives, the steps of a merge
+/// queue the host serving herald's endpoint takes (ADR-0087).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wake {
+    /// The work the webhook leaves, which the process runs after its
+    /// answer.
+    Work,
+    /// The work the webhook leaves, which the function hands to itself as
+    /// an event invocation.
+    Invoked,
+    /// A Durable Object's alarm, which runs one at a time.
+    Alarm,
+    /// Nothing: the host's rounds alone step the queue.
+    Rounds,
 }
 
 /// How long what a layer holds in memory lasts.
@@ -108,6 +147,7 @@ pub enum Upgrade {
 
 /// What a layer of support serves (ADR-0002), as its host describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct Layer {
     /// Its name, as `herald doctor --layer` writes it.
     pub name: &'static str,
@@ -131,10 +171,17 @@ pub struct Layer {
     pub round_secrets: &'static [&'static str],
     /// How long the keys it keeps in memory last.
     pub keyring: Memory,
-    /// Whether `herald server` runs there, which alone takes the steps of
-    /// a merge queue with `applied_by = "server"` (ADR-0087) and names each
+    /// Whether `herald server` runs there, which alone names each
     /// request's peer address (ADR-0099).
+    pub peers: bool,
+    /// Whether herald takes merge queues' steps there, pausing between
+    /// reads of a head it updated: those of a queue with `applied_by =
+    /// "rounds"` in its merge rounds, and, where it serves herald's
+    /// endpoint, of one with `"server"` (ADR-0087).
     pub steps: bool,
+    /// What wakes the steps of a merge queue with `applied_by = "server"`
+    /// as a webhook arrives there.
+    pub wakes: Wake,
     /// Whether it sends email by SMTP (ADR-0094).
     pub smtp: Smtp,
     /// What is known of its upgrade of a connection to TLS in place
@@ -156,4 +203,6 @@ pub struct Here {
     /// Whether this build asks models, as its `models` feature says
     /// (ADR-0057).
     pub models: bool,
+    /// The Worker's own `wrangler.toml`, where doctor read one (ADR-0116).
+    pub wrangler: Option<crate::Wrangler>,
 }

@@ -63,6 +63,7 @@ fn a_teams_table_names_its_webhook_and_posts_only() {
             reads_back: false,
             edits: false,
             mentions: MentionStyle::None,
+            people: false,
             interactions: false,
         }
     );
@@ -157,4 +158,16 @@ fn a_webhook_reads_nothing_back_cannot_tell_who_reads_it_and_keeps_every_record_
     };
     assert!(!reached.declines(&refusal));
     replay.finish().unwrap();
+}
+
+#[test]
+fn a_person_is_named_by_their_microsoft_entra_object_id() {
+    assert_eq!(
+        options().person("8f4c1d2e-3a5b-4c6d-9e7f-0a1b2c3d4e5f"),
+        Ok(())
+    );
+    assert_eq!(
+        options().person("ada@example.org"),
+        Err("a Teams member is named by their Microsoft Entra object id, such as \"00000000-0000-0000-0000-000000000000\"".to_owned())
+    );
 }

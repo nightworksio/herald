@@ -14,7 +14,7 @@ use herald_core::{
     MOST_ADVISORY_REPOSITORIES, MOST_BLOCKER_LABELS, MOST_CAPACITY_REPOSITORIES, MOST_LATE_DAYS,
     MOST_LEAST_TEAM, MOST_NUDGES, MOST_RUNS, MOST_RUNS_ALLOWED, MOST_STAGES, MOST_TEAMS, Release,
     ReleasePull, ReportSchedule, Rows, Rules, SHORTEST_LOAD_WINDOW, Slot, SourceName, Stages, Team,
-    Teams, Triage, View, Withheld, zone,
+    Teams, Triage, Unshown, View, Withheld, zone,
 };
 use herald_kinds::{Most, Source};
 use jiff::SignedDuration;
@@ -50,6 +50,10 @@ const UNPICKED: &str = "a release picks its pull requests by milestone, label, b
 const IDLE: &str = "a rule nudges at its stages, plans re-runs of flaky checks with flaky = { rerun = true }, alerts on pull requests leaving the merge queue with dequeued = true, alerts on its view's release with release = { ready = true, late = 7 }, or any of them; this one does none";
 const UNRELEASED: &str = "a rule's release alerts judge the release of the view it watches, so that view needs one, such as release = { milestone = \"v2.0\" } in its [views.<name>]";
 const UNDATED: &str = "release.late reads the due days of the milestones the release's selector matches, so the view's release needs header = true or rows = \"issues\"";
+
+/// Why a view selecting by its authors' association reads none of a source.
+const UNASSOCIATED: &str =
+    "read a forge that names no author's association, which GitHub alone names";
 
 /// The names of `sources` that list their repositories' open pull requests.
 fn queued(sources: &BTreeMap<SourceName, Source>) -> Vec<SourceName> {
@@ -304,6 +308,44 @@ impl Loader<'_> {
         }
     }
 
+    /// Refuses the view `view` at `path` selecting by its authors'
+    /// association where one of `read`, the sources it reads, is on a
+    /// forge that names none.
+    fn associated(
+        &mut self,
+        view: &View,
+        (path, span): (&str, &Range<usize>),
+        (read, sources): (&[SourceName], &BTreeMap<SourceName, Source>),
+    ) {
+        let key = match (
+            view.associations.is_empty(),
+            view.not.associations.is_empty(),
+        ) {
+            (false, _) => "author_association",
+            (true, false) => "not.author_association",
+            (true, true) => return,
+        };
+        let unnamed: Vec<&str> = read
+            .iter()
+            .filter(|name| {
+                sources
+                    .get(*name)
+                    .is_some_and(|source| !source.associated())
+            })
+            .map(SourceName::as_str)
+            .collect();
+        if !unnamed.is_empty() {
+            self.error(
+                span,
+                &format!("{path}.{key}"),
+                format!(
+                    "the sources {} {UNASSOCIATED}; read GitHub's sources alone, or remove {key}",
+                    list(&unnamed)
+                ),
+            );
+        }
+    }
+
     /// The task of `tasks` deciding each slot `decide` names, at `path`,
     /// where it offers options the slot may settle on.
     fn deciding(
@@ -370,6 +412,11 @@ impl Loader<'_> {
             bots: file.bots.map_or(shipped.bots, BotsFile::bots),
             repositories: self.globs(&file.repositories, (&format!("{path}.repositories"), span)),
             authors: self.globs(&file.authors, (&format!("{path}.authors"), span)),
+            associations: file.author_association,
+            not: Unshown {
+                authors: self.globs(&file.not.authors, (&format!("{path}.not.authors"), span)),
+                associations: file.not.author_association,
+            },
             labels: self.globs(&file.labels, (&format!("{path}.labels"), span)),
             areas: self.globs(&file.areas, (&format!("{path}.areas"), span)),
             stale: file.stale.map_or(shipped.stale, |stale| stale.0),
@@ -413,6 +460,7 @@ impl Loader<'_> {
         let shipped = Most::default();
         let read = self.view_sources(file.sources, path, sources);
         self.known_areas(&view.areas, (path, span), (&read, sources));
+        self.associated(&view, (path, span), (&read, sources));
         ViewConfig {
             view,
             decide: self.deciding(file.decide, path, tasks),

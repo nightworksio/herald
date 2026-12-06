@@ -8,18 +8,22 @@
 use herald_config::{Config, MergeQueue};
 use herald_core::Duration;
 use herald_core::merging::{AppliedBy, RoleLost, Runs, Updated, Vouches};
-use herald_kinds::{Branched, Merging};
+use herald_kinds::{Branched, Merging, Writers, WritingApp};
 use herald_ports::DynHttp;
 
-use super::{Findings, Gap, Layer, gap, listed};
-use crate::prepare::{MergeReading, PreparedSource};
+use super::{Findings, Layer, Period, Rounds, Wake, gap, listed};
+use crate::prepare::{MergeReading, PreparedSource, Signing};
+use crate::{Applier, ROUND_SECRET};
 
 /// What the forge of each merge queue says of the queue's branch and
 /// repository, asked through each source's `Http`: whether it has a merge
 /// queue or merge train there that herald can hand a pull request to, by
 /// which method, whether it lets a pull request merge there only through
 /// it, and whether the repository allows the queue's method.
-pub(super) async fn forge_said(sources: &[(&PreparedSource, &dyn DynHttp)]) -> Findings {
+pub(super) async fn forge_said(
+    sources: &[(&PreparedSource, &dyn DynHttp)],
+    running: Option<&Workflow>,
+) -> Findings {
     let mut findings = Findings::default();
     let readings = sources
         .iter()
@@ -50,6 +54,12 @@ pub(super) async fn forge_said(sources: &[(&PreparedSource, &dyn DynHttp)]) -> F
                 Err(why) => findings.gaps.push(gap(&what, key("method"), why)),
             }
         }
+        if let Some(signing) = &reading.signing {
+            let writers = reading.reader.writers(http, &reading.branch).await;
+            findings
+                .notes
+                .push(others(name, (signing, running), &writers));
+        }
         if reading.queueless {
             continue;
         }
@@ -63,6 +73,103 @@ pub(super) async fn forge_said(sources: &[(&PreparedSource, &dyn DynHttp)]) -> F
         }
     }
     findings
+}
+
+/// The workflow file a run is from, as GitHub Actions names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Workflow {
+    /// The base URL of its forge's API.
+    api: String,
+    /// Its repository's full path.
+    repository: String,
+    /// Its path in that repository.
+    path: String,
+}
+
+impl Workflow {
+    /// The workflow `named` names, as `GITHUB_WORKFLOW_REF` holds it,
+    /// `owner/repo/<path>@<ref>`, in a repository of the forge whose API
+    /// is at `api`, as `GITHUB_API_URL` names it; none where it names no
+    /// path.
+    #[must_use]
+    pub fn running(api: &str, named: &str) -> Option<Self> {
+        let (named, _) = named.split_once(REF)?;
+        let mut parts = named.splitn(3, '/');
+        let (owner, repository, path) = (parts.next()?, parts.next()?, parts.next()?);
+        [owner, repository, path]
+            .iter()
+            .all(|part| !part.is_empty())
+            .then(|| Self {
+                api: api.trim_end_matches('/').to_owned(),
+                repository: format!("{owner}/{repository}"),
+                path: path.to_owned(),
+            })
+    }
+
+    /// Whether it is the workflow file at `path` in the repository
+    /// `signing` names.
+    fn is(&self, signing: &Signing, path: &str) -> bool {
+        self.path == path
+            && self.repository.eq_ignore_ascii_case(&signing.repository)
+            && self
+                .api
+                .eq_ignore_ascii_case(signing.api.trim_end_matches('/'))
+    }
+}
+
+/// What separates a workflow's path from its ref in `GITHUB_WORKFLOW_REF`.
+const REF: &str = "@refs/";
+
+/// What doctor says of who besides herald may write the repository of the
+/// merge queue `name`, whose updates a gesture vouches for by the forge's
+/// signature, `signing` naming herald's own write credential and `running`
+/// the workflow file doctor runs from, which it counts as herald's own.
+pub(super) fn others(
+    name: &str,
+    (signing, running): (&Signing, Option<&Workflow>),
+    writers: &Writers,
+) -> String {
+    let own = |app: &WritingApp| {
+        signing.installation == Some(app.installation)
+            || signing.app.as_deref().is_some_and(|issuer| {
+                issuer.parse::<u64>() == Ok(app.id) || app.client_id.as_deref() == Some(issuer)
+            })
+    };
+    let mut named: Vec<String> = writers
+        .workflows
+        .iter()
+        .filter(|path| !running.is_some_and(|running| running.is(signing, path)))
+        .map(|path| format!("the workflow {path}"))
+        .collect();
+    named.extend(writers.apps.iter().filter(|app| !own(app)).map(|app| {
+        if app.every {
+            format!("the App {}", app.name)
+        } else {
+            format!(
+                "the App {} where it is installed on this repository",
+                app.name
+            )
+        }
+    }));
+    let named: Vec<&str> = named.iter().map(String::as_str).collect();
+    let unread = writers.unread.join("; ");
+    let said = match (named.is_empty(), unread.is_empty()) {
+        (true, true) => "no workflow's token and no App but herald's own may write the repository's contents, so it vouches for herald's own update alone".to_owned(),
+        (true, false) => format!(
+            "herald found no other writer of the repository's contents, but could not tell them all, so it may vouch for more than herald's own update: {unread}"
+        ),
+        (false, true) => format!(
+            "{} may write the repository's contents, so it vouches for such a commit any of them makes as for herald's own update; where one may, give updated = \"never\" or \"approved\"",
+            listed(&named, "and")
+        ),
+        (false, false) => format!(
+            "{} may write the repository's contents, so it vouches for such a commit any of them makes as for herald's own update; where one may, give updated = \"never\" or \"approved\". herald could not tell every other writer: {unread}",
+            listed(&named, "and")
+        ),
+    };
+    format!(
+        "The merge queue {name}: updated = \"signed\" lets a gesture vouch for a commit the forge signed whose parents are the head it vouched for and the base's head, as herald's own update is; {said}."
+    )
 }
 
 /// What doctor says of `branched`, the branch of the merge queue `reading`
@@ -116,7 +223,10 @@ fn said(name: &str, queue: &MergeQueue) -> String {
     let applied = match queue.applied_by {
         AppliedBy::Command => "its steps taken by `herald merge-queue --apply`",
         AppliedBy::Server => {
-            "its steps taken by `herald server`, which then reads its write credential"
+            "its steps taken by the host serving herald's endpoint, which then reads its write credential"
+        }
+        AppliedBy::Rounds => {
+            "its steps taken by merge rounds, on whichever host runs them, which then reads its write credential"
         }
     };
     let role_lost = match (queue.runs, queue.role_lost) {
@@ -173,36 +283,120 @@ const UNSIGNED_FORGE: &str = "updated = \"signed\" never lets a gesture vouch fo
 /// Why `updated = "signed"` never carries off github.com without a signer.
 const UNSIGNED_HOST: &str = "updated = \"signed\" never lets a gesture vouch for the head herald's own update made here: off github.com herald knows no committer the instance signs its own commits for; give signer = the committer its web flow signs for, which you vouch is the instance's own and no user's, or updated = \"approved\" or \"never\"";
 
-/// A gap for each merge queue of `config` whose steps `herald server`
-/// alone takes, where `layer` does not run it, naming the `layers` that do.
-pub(super) fn unstepped(config: &Config, layer: &Layer, layers: &[Layer], gaps: &mut Vec<Gap>) {
-    if layer.steps {
-        return;
-    }
-    let serving: Vec<&str> = layers
-        .iter()
-        .filter(|layer| layer.steps)
-        .map(|layer| layer.name)
-        .collect();
-    let run = if serving.is_empty() {
-        String::new()
-    } else {
-        format!("run herald on the {} layer, or ", listed(&serving, "or"))
-    };
-    let served = config
-        .merge_queues
-        .iter()
-        .filter(|(_, queue)| queue.applied_by == AppliedBy::Server);
-    for (name, _) in served {
-        gaps.push(gap(
-            &format!("the merge queue \"{name}\""),
-            format!("merge_queues.{name}.applied_by"),
-            format!(
-                "applied_by = \"server\" leaves its steps to herald server, which does not run on the {} layer, so no step is ever taken here; {run}give applied_by = \"command\" and run herald merge-queue --apply on a schedule",
-                layer.name
-            ),
+/// What takes the steps of each merge queue of `config` on `layer`, of
+/// `layers`, said as a note, and a gap for each whose steps no run there
+/// takes (ADR-0087).
+pub(super) fn stepped_on(
+    config: &Config,
+    (layer, layers): (&Layer, &[Layer]),
+    findings: &mut Findings,
+) {
+    for (name, queue) in &config.merge_queues {
+        let by = queue.applied_by;
+        if by == AppliedBy::Command {
+            continue;
+        }
+        if !takes(layer, by) {
+            let stepping: Vec<&str> = layers
+                .iter()
+                .filter(|layer| takes(layer, by))
+                .map(|layer| layer.name)
+                .collect();
+            findings.gaps.push(gap(
+                &format!("the merge queue \"{name}\""),
+                format!("merge_queues.{name}.applied_by"),
+                unstepped(by, layer, &stepping),
+            ));
+            continue;
+        }
+        let woken = if by == AppliedBy::Server {
+            woken(layer.wakes)
+        } else {
+            ""
+        };
+        findings.notes.push(format!(
+            "The merge queue {name} on the {} layer: its steps are taken in each merge round, {}{woken}.",
+            layer.name,
+            merged(&layer.rounds)
         ));
     }
+}
+
+/// Whether a run on `layer` takes the steps of a queue applied by `by`:
+/// a merge round where herald takes steps there, and the host serving
+/// herald's endpoint where it serves one.
+fn takes(layer: &Layer, by: AppliedBy) -> bool {
+    let round = Applier::Round {
+        serving: layer.endpoint,
+    };
+    layer.steps && round.takes(by)
+}
+
+/// What asks a layer whose rounds `rounds` names for a merge round.
+fn merged(rounds: &Rounds) -> String {
+    match rounds {
+        Rounds::Workflow => "by herald merge in a scheduled workflow".to_owned(),
+        Rounds::Scheduled => "after each poll at [schedule] poll".to_owned(),
+        Rounds::Platform(cadence) => match cadence.poll {
+            Period::Every(_) => {
+                format!("after each poll {} asks for, {}", cadence.by, cadence.poll)
+            }
+            Period::As(_) | Period::Never => format!(
+                "after each poll {} asks for, which polls {}",
+                cadence.by, cadence.poll
+            ),
+        },
+        Rounds::Asked => format!(
+            "as POST /herald/round/poll or /herald/round/merge asks for one, carrying {ROUND_SECRET}"
+        ),
+    }
+}
+
+/// What wakes a queue's steps as a webhook arrives on a layer woken by
+/// `wake`, as the note on its steps ends.
+const fn woken(wake: Wake) -> &'static str {
+    match wake {
+        Wake::Work => {
+            ", and as each webhook of its source wakes it, in the work the webhook leaves"
+        }
+        Wake::Invoked => {
+            ", and as each webhook of its source wakes it, in the event invocation the function hands itself"
+        }
+        Wake::Alarm => {
+            ", and as each webhook of its source wakes it, in a Durable Object's alarm, which runs one at a time"
+        }
+        Wake::Rounds => ", and no webhook wakes it there",
+    }
+}
+
+/// Why no run on `layer` takes the steps of a queue applied by `by`,
+/// naming the layers in `stepping` that do.
+fn unstepped(by: AppliedBy, layer: &Layer, stepping: &[&str]) -> String {
+    let run = if stepping.is_empty() {
+        String::new()
+    } else {
+        format!("run herald on the {} layer, or ", listed(stepping, "or"))
+    };
+    let why = if layer.steps {
+        format!(
+            "leaves its steps to the host serving herald's endpoint, and the {} layer serves none",
+            layer.name
+        )
+    } else {
+        format!(
+            "leaves its steps to {}, and herald on the {} layer has no timer to pause between reads of a head it updated",
+            if by == AppliedBy::Server {
+                "the host serving herald's endpoint"
+            } else {
+                "merge rounds"
+            },
+            layer.name
+        )
+    };
+    format!(
+        "applied_by = \"{}\" {why}, so no step is ever taken here; {run}give applied_by = \"command\" and run herald merge-queue --apply on a schedule",
+        by.name()
+    )
 }
 
 /// Each merge queue of `config` said, and a gap for each reason one does

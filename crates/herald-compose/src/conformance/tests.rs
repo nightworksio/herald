@@ -270,3 +270,8 @@ fn a_host_that_keeps_no_log_of_its_own_hands_herald_nothing_to_hear_scrub_or_war
     assert!(host.scrubber().is_none());
     assert!(host.missed().is_none());
 }
+
+#[test]
+fn a_host_with_no_timer_of_its_own_pauses_nothing() {
+    assert!(hosted(Fault::Conforming).pauser().is_none());
+}

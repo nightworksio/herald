@@ -6,9 +6,10 @@ const REF_PREFIX: &str = "#/$defs/";
 
 /// The settings reference `.docs/settings.md` holds: every key of
 /// `herald.toml` the JSON Schema `schema` describes, by section and by kind,
-/// with its type and what it sets.
+/// with its type and what it sets, and the presets herald ships with the
+/// route options of each destination kind of `kinds`.
 #[must_use]
-pub fn reference(schema: &str) -> String {
+pub fn reference(schema: &str, kinds: &crate::Kinds) -> String {
     let root: Value = serde_json::from_str(schema).unwrap_or_default();
     let defs = root.get("$defs").and_then(Value::as_object);
     let mut written = Written {
@@ -21,7 +22,11 @@ pub fn reference(schema: &str) -> String {
     written.out.push_str(
         "# herald.toml settings\n\nEvery key `herald.toml` takes, generated from \
          [`herald.schema.json`](../herald.schema.json). Regenerate it with \
-         `cargo run -p herald-compose --example settings > .docs/settings.md`.\n",
+         `cargo run -p herald-compose --example settings > .docs/settings.md`. \
+         A `string` setting, and one of fixed words, but a `kind` and a \
+         `use`, may instead be written `{ env = \"NAME\" }`: the value of \
+         the host's variable `NAME`, still to fill where it is not set or is \
+         empty (ADR-0006).\n",
     );
     for (key, node) in properties(&root) {
         let mut rows = Vec::new();
@@ -30,7 +35,7 @@ pub fn reference(schema: &str) -> String {
         written.table(&rows);
     }
     written.types();
-    written.out.push_str(&crate::presets::reference());
+    written.out.push_str(&crate::presets::reference(kinds));
     written.out.push_str(&crate::shipped::reference());
     written.out
 }
@@ -137,9 +142,10 @@ impl<'a> Written<'a> {
             .or_else(|| node.get("anyOf"))
             .and_then(Value::as_array)
             .filter(|variants| {
-                variants
-                    .iter()
-                    .any(|variant| self.resolve(variant).1.get("properties").is_some())
+                variants.iter().any(|variant| {
+                    self.resolve(variant).0 != Some(crate::schema::VARIABLE)
+                        && self.resolve(variant).1.get("properties").is_some()
+                })
             })
     }
 
@@ -150,7 +156,12 @@ impl<'a> Written<'a> {
             }
             return format!("[{name}](#{})", name.to_lowercase());
         }
-        match node.get("type").and_then(Value::as_str) {
+        let typed = node.get("type").and_then(|typed| {
+            typed
+                .as_str()
+                .or_else(|| typed.as_array()?.first()?.as_str())
+        });
+        match typed {
             Some("array") => node.get("items").map_or_else(
                 || "array".to_owned(),
                 |item| format!("array of {}", self.typed(item)),
@@ -237,7 +248,9 @@ mod tests {
             }},
             "shape": {"description": "A shape.", "$ref": "#/$defs/Shape"},
             "held": {"description": "A held table.", "$ref": "#/$defs/Held"},
-            "named": {"type": "object", "additionalProperties": {"type": "boolean"}}
+            "named": {"type": "object", "additionalProperties": {"type": "boolean"}},
+            "read": {"type": ["string", "object"], "if": {"type": "object"}, "then": {"$ref": "#/$defs/Variable"}},
+            "word": {"oneOf": [{"const": "a"}, {"$ref": "#/$defs/Variable"}]}
         },
         "$defs": {
             "Tree": {
@@ -263,6 +276,7 @@ mod tests {
             },
             "Bare": {"type": "string"},
             "Row": {"type": "object", "properties": {"cell": {"type": "integer"}}},
+            "Variable": {"type": "object", "properties": {"env": {"type": "string"}}},
             "Shape": {
                 "oneOf": [
                     {"description": "A circle.", "type": "object", "properties": {"kind": {"const": "circle"}, "radius": {"type": "number"}, "tint": {"oneOf": [{"description": "A solid fill.", "type": "object", "properties": {"color": {"type": "string"}}}, {"description": "No fill.", "type": "object", "properties": {"none": {"type": "boolean"}}}]}}},
@@ -275,7 +289,8 @@ mod tests {
 
     #[test]
     fn a_reference_follows_refs_once_and_writes_each_kind_and_type() {
-        let written = reference(SCHEMA);
+        let kinds = crate::Kinds::new();
+        let written = reference(SCHEMA, &kinds);
         for row in [
             "| `tree.box` | table | A box. |",
             "| `tree.box.lid` | boolean |  |",
@@ -300,16 +315,21 @@ mod tests {
             "| `nest.named` | table | Its names. |",
             "| `nest.named.<name>` | string |  |",
             "| `held.right` | array of string | Its right. |",
+            "| `read` | string |  |",
+            "| `word` | any |  |",
         ] {
             assert!(written.contains(row), "{row} in {written}");
         }
         assert!(!written.contains("tree.child"), "{written}");
+        for unwritten in ["read.env", "word.env", "### Variable", "### `word`"] {
+            assert!(!written.contains(unwritten), "{unwritten} in {written}");
+        }
         assert!(!written.contains("### `held`"), "{written}");
         assert!(!written.contains("### `shape.edge`"), "{written}");
         assert!(!written.contains("\n\n\n"), "{written}");
-        assert!(reference("not json").ends_with(&format!(
+        assert!(reference("not json", &kinds).ends_with(&format!(
             "## Types\n{}{}",
-            crate::presets::reference(),
+            crate::presets::reference(&kinds),
             crate::shipped::reference()
         )));
     }

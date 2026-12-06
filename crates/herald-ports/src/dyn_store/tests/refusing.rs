@@ -49,6 +49,21 @@ impl crate::Actions for Refusing {
         Err(refused("put_left_record"))
     }
 
+    async fn flight(
+        &self,
+        _: &herald_core::merging::FlightKey,
+    ) -> Result<Option<Versioned<herald_core::merging::Flight>>, StoreError> {
+        Err(refused("flight"))
+    }
+
+    async fn put_flight(
+        &self,
+        _: &herald_core::merging::Flight,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        Err(refused("put_flight"))
+    }
+
     async fn offer(
         &self,
         _: &herald_core::OfferId,
@@ -92,6 +107,21 @@ impl crate::Actions for Refusing {
         _: Option<Version>,
     ) -> Result<Written, StoreError> {
         Err(refused("put_chat_marks"))
+    }
+
+    async fn rule_marks(
+        &self,
+        _: &herald_core::merging::ChatKey,
+    ) -> Result<Option<Versioned<herald_core::merging::RuleMarks>>, StoreError> {
+        Err(refused("rule_marks"))
+    }
+
+    async fn put_rule_marks(
+        &self,
+        _: &herald_core::merging::RuleMarks,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        Err(refused("put_rule_marks"))
     }
 
     async fn approve_token(

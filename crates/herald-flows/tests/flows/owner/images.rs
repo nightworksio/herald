@@ -282,6 +282,7 @@ fn an_oci_source_whose_registry_sends_its_tokens_from_an_untrusted_realm_is_a_ga
         &connected,
         (&FakeSigner, NOON),
         &herald_ports::Unstreamed,
+        None,
     ));
     assert_eq!(
         findings.gaps,
