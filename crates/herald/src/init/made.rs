@@ -420,7 +420,7 @@ struct Tree {
 impl Tree {
     /// `node`, closed under `anchor`, taken into what is open.
     fn take(&mut self, anchor: usize, node: Node) {
-        if anchor > 0 {
+        if anchor != 0 {
             self.anchors.insert(anchor, node.clone());
         }
         match self.open.last_mut() {
