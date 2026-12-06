@@ -110,20 +110,17 @@ impl StoreConfig for StoreOptions {
     ) -> Local<'s, Result<Opened<'o>, String>> {
         Box::pin(async move {
             let repository = opening.repository(self.repository.as_deref())?;
-            let writer = match (&self.app, &self.token) {
-                (Some(app), None) => {
-                    let minting = Arc::clone(&opening);
-                    let (app, repository) = (app.clone(), repository.to_owned());
-                    Writer::Minted(Arc::new(move || -> Boxed<'o, Result<Secret, String>> {
-                        let minting = Arc::clone(&minting);
-                        let (app, repository) = (app.clone(), repository.clone());
-                        Box::pin(async move { minting.variables_token(&app, &repository).await })
-                    }))
-                }
-                _ => {
-                    let token = self.token.as_ref().ok_or(ONE_WRITER)?;
-                    Writer::Token(opening.secret(token.secret.as_str(), NEEDS_TOKEN).await?)
-                }
+            let writer = if let (Some(app), None) = (&self.app, &self.token) {
+                let minting = Arc::clone(&opening);
+                let (app, repository) = (app.clone(), repository.to_owned());
+                Writer::Minted(Arc::new(move || -> Boxed<'o, Result<Secret, String>> {
+                    let minting = Arc::clone(&minting);
+                    let (app, repository) = (app.clone(), repository.clone());
+                    Box::pin(async move { minting.variables_token(&app, &repository).await })
+                }))
+            } else {
+                let token = self.token.as_ref().ok_or(ONE_WRITER)?;
+                Writer::Token(opening.secret(token.secret.as_str(), NEEDS_TOKEN).await?)
             };
             let variables = RepoVariables::new(repository, self.api.as_deref())
                 .locked(self.lock_lease, self.lock_patience);
