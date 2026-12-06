@@ -1137,6 +1137,144 @@ milestone to activitypub, sample milestone (no-body):
     }
 ```
 
+## deployment
+
+### plain
+
+![deployment (plain) on activitypub](activitypub/deployment-plain.svg)
+
+```text
+deployment to activitypub, sample deployment (plain):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    Added
+    
+    - a sample change
+    - commit sample commit
+    - by sample creator
+```
+
+```text
+deployment to activitypub, sample deployment (plain):
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+    {
+      "attributedTo": "https://herald.example/users/herald",
+      "cc": [
+        "https://herald.example/users/herald/followers"
+      ],
+      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<h2>Added</h2>\n<ul>\n<li>\n<p>a sample change</p>\n</li>\n<li>\n<p>commit sample commit</p>\n</li>\n<li>\n<p>by sample creator</p>\n</li>\n</ul>\n<p><a href=\"https://example.org/environment\">https://example.org/environment</a></p>",
+      "id": "https://herald.example/users/herald/notes/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3",
+      "published": "2026-10-31T12:00:00Z",
+      "sensitive": false,
+      "to": [
+        "https://www.w3.org/ns/activitystreams#Public"
+      ],
+      "type": "Note",
+      "url": "https://example.org/environment"
+    }
+```
+
+### long
+
+![deployment (long) on activitypub](activitypub/deployment-long.svg)
+
+```text
+deployment to activitypub, sample deployment (long):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+… cut here; `herald preview --destination activitypub --kind deployment --sample long` prints it all
+```
+
+```text
+deployment to activitypub, sample deployment (long):
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+    {
+      "attributedTo": "https://herald.example/users/herald",
+      "cc": [
+        "https://herald.example/users/herald/followers"
+      ],
+      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change<…
+      "id": "https://herald.example/users/herald/notes/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3",
+      "published": "2026-10-31T12:00:00Z",
+      "sensitive": false,
+      "to": [
+        "https://www.w3.org/ns/activitystreams#Public"
+      ],
+      "type": "Note",
+      "url": "https://example.org/environment"
+    }
+… cut here; `herald preview --destination activitypub --kind deployment --sample long --format wire` prints it all
+```
+
+### no-body
+
+![deployment (no-body) on activitypub](activitypub/deployment-no-body.svg)
+
+```text
+deployment to activitypub, sample deployment (no-body):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    - commit sample commit
+    - by sample creator
+```
+
+```text
+deployment to activitypub, sample deployment (no-body):
+  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
+    {
+      "attributedTo": "https://herald.example/users/herald",
+      "cc": [
+        "https://herald.example/users/herald/followers"
+      ],
+      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>commit sample commit</li>\n<li>by sample creator</li>\n</ul>\n<p><a href=\"https://example.org/environment\">https://example.org/environment</a></p>",
+      "id": "https://herald.example/users/herald/notes/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3",
+      "published": "2026-10-31T12:00:00Z",
+      "sensitive": false,
+      "to": [
+        "https://www.w3.org/ns/activitystreams#Public"
+      ],
+      "type": "Note",
+      "url": "https://example.org/environment"
+    }
+```
+
 ## report
 
 ### daily

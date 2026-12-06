@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="204" viewBox="0 0 720 204" role="img">
+  <style>
+    text { font-family: system-ui, sans-serif; font-size: 14px; fill: #1f2328; }
+    .destination { font-size: 12px; fill: #57606a; }
+    .title { font-weight: bold; font-size: 15px; }
+    .button { font-size: 13px; }
+    .cut { fill: #57606a; font-style: italic; }
+  </style>
+  <rect width="720" height="204" fill="#f6f8fa"/>
+  <text x="16" y="36" class="destination">teams</text>
+  <rect x="16" y="44" width="688" height="128" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="16" y="44" width="4" height="128" fill="#57606a"/>
+  <text x="32" y="80" class="title">sample-project: Sample project 1.2.0</text>
+  <text x="32" y="100" xml:space="preserve">- commit sample commit</text>
+  <text x="32" y="120" xml:space="preserve">- by sample creator</text>
+  <rect x="32" y="136" width="120" height="20" rx="4" fill="#ffffff" stroke="#8c959f"/>
+  <text x="92" y="151" class="button" text-anchor="middle">environment</text>
+  <rect x="160" y="136" width="56" height="20" rx="4" fill="#ffffff" stroke="#8c959f"/>
+  <text x="188" y="151" class="button" text-anchor="middle">log</text>
+</svg>
