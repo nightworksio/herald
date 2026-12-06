@@ -370,7 +370,10 @@ Build with `fastly compute build` from `fastly/`, which needs a clang that
 targets wasm, and enable dynamic backends on the service.
 
 - The Config Store `herald` holds `herald.toml`, each template file by its name,
-  and `GITHUB_REPOSITORY`. An item holds at most 8,000 characters.
+  and each setting herald reads from the environment on other hosts, such as
+  `GITHUB_REPOSITORY`, `HERALD_LOG_LEVEL` or `HERALD_EGRESS_GUARDED`, as an
+  item of that name; an empty item is read as unset. An item holds at most
+  8,000 characters.
 - The Secret Store `herald` holds every secret `herald.toml` names.
 - `[store] kind = "fastly-kv"` needs the service linked to the KV Store it names.
   A delete first claims the item at its generation, as Fastly's delete takes

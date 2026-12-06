@@ -1,6 +1,6 @@
 # ADR-0017: herald runs wherever code runs, from one native binary and one wasm module
 
-**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; Vercel and Netlify dropped from the hosts of decision 2 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's AWS Lambda extended to read its secrets from Secrets Manager by [ADR-0135](0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md); Deno Deploy taken from the hosts of decision 2 in place on 2026-12-06
+**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; Vercel and Netlify dropped from the hosts of decision 2 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's AWS Lambda extended to read its secrets from Secrets Manager by [ADR-0135](0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md); Deno Deploy taken from the hosts of decision 2, and decision 3's Fastly settings read from the Config Store, in place on 2026-12-06
 **Date:** 2026-11-06
 
 ## Context
@@ -90,6 +90,13 @@ and Azure's timers call the function to poll.
    `SPIN_VARIABLE_<NAME>`, a Vault or Azure Key Vault provider, or the
    platform's own command, so it never sits in the manifest a platform is
    sent.
+
+   **On Fastly Compute, a setting is an item of the Config Store.** A
+   Compute service has no environment of its own, so each setting herald
+   reads from the environment on another host, such as `GITHUB_REPOSITORY`,
+   `HERALD_LOG_LEVEL` or `HERALD_EGRESS_GUARDED`, is the item of that name in
+   the Config Store `herald`, read when herald asks for it; an empty item is
+   unset. Its secrets are items of the Secret Store `herald`.
 4. **Every driver shares one composition.** `herald-compose`, a layer of
    its own between flows and native, holds the `Host` trait a platform
    implements: its `Http`, secrets, clock, signer and verifier, its

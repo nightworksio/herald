@@ -1,11 +1,8 @@
 use std::borrow::Cow;
-use std::collections::BTreeMap;
 use std::future::{Future, ready};
 
 use fastly::{ConfigStore, SecretStore};
-use herald_compose::{
-    EGRESS_GUARDED, GITHUB_REPOSITORY, Host, KvAt, Reaching, SqlAt, UNOFFERED, Unoffered, plain,
-};
+use herald_compose::{EGRESS_GUARDED, Host, KvAt, Reaching, SqlAt, UNOFFERED, Unoffered, plain};
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::SystemClock;
 use herald_ports::{Base, Outbound, Secret, SecretError, Secrets};
@@ -15,10 +12,6 @@ use super::kv::FastlyKv;
 
 /// The name of the Config Store and of the Secret Store herald reads.
 pub(super) const STORE: &str = "herald";
-
-/// The variables herald reads, kept in the Config Store since a Compute
-/// service has no environment of its own.
-const VARIABLES: [&str; 1] = [GITHUB_REPOSITORY];
 
 /// Secrets from the Secret Store `herald`.
 #[derive(Debug, Default)]
@@ -39,27 +32,19 @@ impl Secrets for StoreSecrets {
     }
 }
 
-/// A Compute service: its stores, and what reaches out through it.
+/// A Compute service: its stores, and what reaches out through it. A
+/// Compute service has no environment of its own, so each variable herald
+/// reads is the Config Store's item of that name.
 pub(super) struct FastlyHost {
     pub(super) config: Option<ConfigStore>,
-    pub(super) vars: BTreeMap<&'static str, String>,
     pub(super) secrets: StoreSecrets,
     pub(super) signer: RingSigner,
 }
 
 impl FastlyHost {
     pub(super) fn new() -> Self {
-        let config = ConfigStore::try_open(STORE).ok();
-        let vars = VARIABLES
-            .into_iter()
-            .filter_map(|name| {
-                let value = config.as_ref()?.try_get(name).ok().flatten()?;
-                Some((name, value))
-            })
-            .collect();
         Self {
-            config,
-            vars,
+            config: ConfigStore::try_open(STORE).ok(),
             secrets: StoreSecrets,
             signer: RingSigner::default(),
         }
@@ -82,15 +67,14 @@ impl Host for FastlyHost {
 
     fn connect(&self, base: Base<'_>, outbound: &Outbound) -> Result<FastlyHttp, String> {
         plain(outbound, "Fastly Compute")?;
-        Reaching::unresolved(base, self.item(EGRESS_GUARDED).as_deref())
+        Reaching::unresolved(base, self.var(EGRESS_GUARDED).as_deref())
             .map(|reaching| FastlyHttp::new(reaching, outbound))
     }
 
     fn var(&self, name: &str) -> Option<Cow<'_, str>> {
-        self.vars
-            .get(name)
+        self.item(name)
             .filter(|value| !value.is_empty())
-            .map(|value| Cow::Borrowed(value.as_str()))
+            .map(Cow::Owned)
     }
 
     fn secrets(&self) -> &StoreSecrets {
