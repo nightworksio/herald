@@ -9,8 +9,11 @@
 //! compare-and-set built on the backend's. [`SqlRecords`] is the backend over
 //! the `Sql` port, which the SQL stores share, and [`KvRecords`] the one over
 //! the `Kv` port, which the key-value stores share. [`RecordStore`] is also a
-//! `Keyring`, and [`MemoryKeyring`] keeps keys in memory alone.
+//! `Keyring`, and [`MemoryKeyring`] keeps keys in memory alone. [`Served`]
+//! answers a store endpoint from the database a herald server keeps, and
+//! [`Behind`] is that database reached from elsewhere (ADR-0119).
 
+mod behind;
 mod catalog;
 mod keyring;
 mod kv;
@@ -21,6 +24,7 @@ mod records;
 mod seal;
 mod sql;
 
+pub use behind::{Behind, STORE, Served, Unserved};
 pub use catalog::{Fields, RECORDS, Record};
 pub use keyring::MemoryKeyring;
 pub use kv::{KvRecords, KvStore};

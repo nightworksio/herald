@@ -1,6 +1,6 @@
 //! What a Matrix destination may do in its rooms (ADR-0100).
 
-use herald_kinds::{Call, Host, Permit, When, call};
+use herald_kinds::{Call, Host, PINS, Permit, When, call};
 use herald_ports::Method;
 
 const SEND: Call = call(
@@ -36,7 +36,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://spec.matrix.org/latest/client-server-api/#mroompinned_events",
             "https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidstateeventtypestatekey",
         ],
-        when: When::Set("pin"),
+        when: PINS,
         calls: &[call(Method::Put, PINNED)],
     },
     Permit {
@@ -104,7 +104,7 @@ pub(crate) const HOSTS: &[Host] = &[Host {
 /// What a Matrix destination's requests carry.
 pub(crate) const CARRIES: &[&str] = &[
     "the token, or the application service's token for its answers, as `Authorization: Bearer`, and herald's `User-Agent`",
-    "each post's text and HTML, the user ids of the route's subscribers it mentions, and its route and marker",
+    "each post's text and HTML, the user ids of the route's subscribers and of the person its event names that it mentions, and its route and marker",
 ];
 
 #[cfg(test)]

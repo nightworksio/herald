@@ -4,15 +4,19 @@
 //! credential (ADR-0087).
 
 use herald_core::Printed;
+use herald_core::merging::AppliedBy;
 use herald_flows::{
-    Admission, BranchSaid, Handing, MergeQueueRead, Stop, merge_apply, merge_branch, merge_queues,
-    served,
+    Admission, Applier, BranchSaid, Handing, MergeQueueRead, Running, Stop, Wake, applied,
+    merge_apply, merge_branch, merge_queues, merge_round, merge_served, served,
 };
-use herald_ports::{Keyring, Store, Timer};
+use herald_ports::{Clock as _, DynTimer, Keyring, Store, Timer};
+use jiff::Timestamp;
 
-use super::{Composed, ServingOn, Through};
+use super::stepping::takes;
+use super::{Composed, ServingOn, Started, Through};
 use crate::counted::Counted;
 use crate::host::Host;
+use crate::hosting::Hosting;
 
 /// The merge queue a name names, or every one, as printed.
 struct Queues<'q>(Option<&'q str>, Printed);
@@ -77,6 +81,42 @@ impl<H: Host> Through<H> for Apply<'_, H> {
     }
 }
 
+/// A merge round's steps, on the host serving herald's endpoint where
+/// `serving` holds.
+struct Round {
+    serving: bool,
+}
+
+impl<H: Host> Through<H> for Round {
+    type Done = Vec<MergeQueueRead>;
+
+    async fn through<S: Store, K: Keyring>(
+        self,
+        serving: &ServingOn<'_, H, S, K>,
+        _: &str,
+    ) -> Self::Done {
+        let flow = (serving.config, serving.connected, serving.ports);
+        merge_round(flow, serving.merging, self.serving).await
+    }
+}
+
+/// The steps of every queue a webhook wakes, as a host's own deferral
+/// takes them after the webhook's answer.
+struct Woken;
+
+impl<H: Host> Through<H> for Woken {
+    type Done = Vec<MergeQueueRead>;
+
+    async fn through<S: Store, K: Keyring>(
+        self,
+        serving: &ServingOn<'_, H, S, K>,
+        _: &str,
+    ) -> Self::Done {
+        let flow = (serving.config, serving.connected, serving.ports);
+        merge_served(flow, serving.merging, None).await
+    }
+}
+
 impl<'o, H: Host + 'o> Composed<'o, H>
 where
     H: Send,
@@ -132,12 +172,13 @@ where
 
     /// `work` done through everything composed, as `herald server` does
     /// it: where a merge queue's steps are the server's (`applied_by =
-    /// "server"`), each round and each webhook of its source steps it with
-    /// its own write credential, read from the host's secrets then alone,
+    /// "server"`), each round and each webhook of its source steps it, and
+    /// where they are merge rounds' (`"rounds"`), each round does, with its
+    /// own write credential, read from the host's secrets then alone,
     /// waiting with `timer` for a head its update has not moved yet
     /// (ADR-0087). Where none is, no write credential is reached.
     pub async fn serve<W: Through<H>, T: Timer>(&self, work: W, timer: &T) -> W::Done {
-        if served(&self.config, None).is_empty() {
+        if applied(&self.config, Applier::Round { serving: true }).is_empty() {
             return self.run(work).await;
         }
         let connect = self.connecting();
@@ -166,5 +207,93 @@ where
     ) -> Result<BranchSaid, Option<String>> {
         self.through(Admission::Once, self.started(), Branch(name, printed))
             .await
+    }
+}
+
+impl<'o, H: Host + Send + 'o> Composed<'o, H> {
+    /// A merge round, where none is running: the steps of every queue with
+    /// `applied_by = "rounds"`, and, where this host serves herald's
+    /// endpoint, of every one with `"server"`, each with its own write
+    /// credential, read from the host's secrets then alone, within the time
+    /// a round may run here (ADR-0087). None where herald takes no steps
+    /// here, or no such queue is configured.
+    pub async fn merge(&self) -> Vec<MergeQueueRead> {
+        let Some((timer, serving, _running)) = self.rounding() else {
+            return Vec::new();
+        };
+        self.handed((Admission::Once, self.lasting()), timer, Round { serving })
+            .await
+    }
+
+    /// The timer a merge round pauses with, whether this host serves
+    /// herald's endpoint, and the round marked running, where herald takes
+    /// steps here, a queue's steps are a round's, and no round is running.
+    fn rounding(&self) -> Option<(&dyn DynTimer, bool, Running<'_>)> {
+        let hosting = self.hosting?;
+        let serving = hosting.endpoint();
+        let timer = self.host.timer().filter(|_| hosting.steps())?;
+        if applied(&self.config, Applier::Round { serving }).is_empty() {
+            return None;
+        }
+        Some((timer, serving, Running::start(&self.merging)?))
+    }
+
+    /// The steps of every queue with `applied_by = "server"`, as the
+    /// deferral a webhook woke takes them on this host, a Worker's Durable
+    /// Object alarm among them, within the time it may run here (ADR-0087).
+    /// None where this host takes no such steps.
+    pub async fn wake(&self) -> Vec<MergeQueueRead> {
+        let Some(timer) = self.woken() else {
+            return Vec::new();
+        };
+        let started = self.lasting();
+        self.handed((Admission::Once, started), timer, Woken).await
+    }
+
+    /// The timer a webhook's wake of the queues with `applied_by =
+    /// "server"` pauses with, where this host takes their steps and a
+    /// deferral of its own wakes them.
+    pub(super) fn woken(&self) -> Option<&dyn DynTimer> {
+        let hosting = self.hosting?;
+        let wakes = takes(hosting, AppliedBy::Server)
+            && hosting.wakes() != Wake::Rounds
+            && !served(&self.config, None).is_empty();
+        self.host.timer().filter(|_| wakes)
+    }
+
+    /// Where a round starting now counts its outbound requests from, and
+    /// when the time a round may run here ends, where the platform bounds
+    /// it.
+    fn lasting(&self) -> Started {
+        let Started { from, kind, .. } = self.round_started();
+        Started {
+            from,
+            until: self.hosting.and_then(Hosting::lasts).map(|lasts| {
+                self.host
+                    .clock()
+                    .now()
+                    .checked_add(lasts)
+                    .unwrap_or(Timestamp::MAX)
+            }),
+            kind,
+        }
+    }
+
+    /// `work`, admitted as `admission` from `started`, done with the merge
+    /// queues' steps taken through `timer`.
+    pub(super) async fn handed<W: Through<H>>(
+        &self,
+        (admission, started): (Admission, Started),
+        timer: &dyn DynTimer,
+        work: W,
+    ) -> W::Done {
+        let connect = self.connecting();
+        let secrets = self.secrets();
+        let handing = Handing {
+            secrets: &secrets,
+            connect: &connect,
+            timer,
+        };
+        Box::pin(self.stepping(admission, started, work, Some(&handing))).await
     }
 }

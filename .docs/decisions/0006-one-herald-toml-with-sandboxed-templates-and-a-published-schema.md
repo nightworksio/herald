@@ -1,6 +1,6 @@
 # ADR-0006: One `herald.toml`, with sandboxed templates and a published JSON Schema, validated before anything posts
 
-**Status:** Accepted; decision 1's one file extended with preset tables by [ADR-0092](0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md)
+**Status:** Accepted; decision 1's one file extended with preset tables by [ADR-0092](0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md); decision 4's values read from the environment and decision 7's routes kept off and values still to fill amended in place on 2026-12-05
 **Date:** 2026-10-31
 
 ## Context
@@ -91,6 +91,27 @@ template.
    A plain string where a secret belongs is refused, with the fix in the
    message (ADR-0007).
 
+   A value that is no secret may be read from the host's environment,
+   written `{ env = "NAME" }`: a repository variable of Actions, a Worker's
+   variable, or the environment of a process. `NAME` is letters, digits
+   and `_`, not starting with a digit. `{ env = "NAME" }` is read wherever
+   `herald.toml` writes text or one of a key's fixed words, but at a
+   `kind`, a secret, a secret's name and a preset's `use`; a preset's own
+   tables are read as they are written. The variable's value is read as
+   text, and checked as the key checks any text:
+   - a secret's key refuses it, saying that a secret is never read from a
+     variable;
+   - a variable the config names as a secret, `{ secret = "NAME" }`
+     anywhere, is refused, so no secret is read into a value herald
+     prints;
+   - a variable not set, or empty, is a value still to fill (decision 7),
+     standing in as `<NAME>`, and its line names the variable;
+   - a mistake in the value says the variable it is read from.
+
+   `herald doctor` notes each value read from a variable set, and
+   `herald preview` names each value read, set or not, on standard error.
+   `herald.schema.json` lets each such key take `{ env = "NAME" }`.
+
 5. **The JSON Schema is generated from the types and published.**
    - **The schemas.** `herald.schema.json`, for the config, and
      `herald-event.schema.json`, for an app's event (ADR-0003), are generated
@@ -134,6 +155,39 @@ template.
 
    `herald preview` renders a route's templates against a sample event, or an
    event file, and prints them as each destination would show them.
+
+   A route saying `off = true` is loaded and checked as though it were on,
+   `herald doctor` names it, and no run announces through it; it is on
+   where `off` is absent. A board
+   ([ADR-0056](0056-a-board-keeps-one-post-of-a-report-and-a-rule-nudges-each-pull-request-past-its-stages.md))
+   and a merge queue
+   ([ADR-0087](0087-a-pull-request-a-writer-queues-goes-to-its-forge-s-merge-queue-or-herald-s-own-proves-it-on-its-base-and-merges-it.md))
+   take `off` alike.
+
+   A value still to fill is written as a placeholder: a whole string of
+   `<`, one or more characters none of which is `<`, `>` or a control
+   character, and `>`, such as `channel = "<the releases channel's id>"`.
+   A string holding one inside other text is no placeholder, and
+   `[templates]` holds none. The config loads with its placeholders:
+   - where the platform issues the key's value and herald checks its
+     shape (a channel, room, role, user, application or server id, a
+     public key, a client id, a workspace, tenant or organization id, an
+     email address), the kind that checks the key gives a value of its
+     shape, and the config is checked with that value in the
+     placeholder's place: one value for each placeholder text, so the same
+     placeholder stands in as the same value and two apart as two;
+   - elsewhere the placeholder is read as it is written, and a key that
+     checks its shape refuses it as it refuses any other text.
+
+   Each placeholder is listed with its key and what holds it: a route, a
+   board, a destination with every route to it, or else the config as a
+   whole. `herald doctor` lists each as a value still to fill
+   ([ADR-0002](0002-three-layers-of-support-and-a-doctor-that-names-the-gaps.md)).
+   A run (announce, poll, housekeep, serve) leaves out each route, board
+   and destination holding one, each route to such a destination and each
+   report only those routes took, and warns of each; a placeholder the
+   config as a whole holds stops the run before anything posts, naming
+   each.
 
 ## Alternatives considered
 

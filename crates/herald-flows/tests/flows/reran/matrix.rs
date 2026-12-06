@@ -148,6 +148,7 @@ fn pushed(store: &Failing, script: &Script, transaction: &str, event: &Value) ->
         admission: herald_flows::Admission::Once,
         merging: None,
         pressing: Some(&reaching),
+        served: None,
     };
     let body = json!({ "events": [event] }).to_string().into_bytes();
     let answered = pollster::block_on(answer(

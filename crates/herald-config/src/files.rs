@@ -2,6 +2,7 @@
 //! beside the config, or in a directory `[files] allowed` names inside what
 //! the host lets a config reach (ADR-0092 decision 8).
 
+use std::cell::Cell;
 use std::path::{Component, Path};
 
 /// The variable listing the directories, each absolute and joined as the
@@ -128,7 +129,7 @@ pub enum Unread {
 
 /// How a host reads the files a config names: a template's, a member
 /// list's, a block list's and a CA file through `read`, and a local preset
-/// through `read_inside`.
+/// through `read_inside`; and the variables it reads through `variable`.
 pub trait Files {
     /// The text of the file at `path`, as the config names it, where it is
     /// a file inside `within` and, where `within` is a directory
@@ -159,18 +160,29 @@ pub trait Files {
     fn resolved(&self, _directory: &str) -> Option<String> {
         None
     }
+
+    /// The value of the variable `name` in this host's environment, which
+    /// the config reads where it writes `{ env = "NAME" }` (ADR-0006),
+    /// where it is set.
+    fn variable(&self, _name: &str) -> Option<String> {
+        None
+    }
 }
 
 /// How the config `config` reads each file it names: through `files`
 /// where it lies beside the config or in a directory of `allowed`, else
 /// refused, every link followed, saying why and never a word of what it
-/// holds.
+/// holds. `named` is set where `allowed` lists a directory, and as each
+/// file is read (ADR-0092 decision 8).
 pub(crate) fn contained<'a>(
     files: &'a dyn Files,
     config: &'a str,
     allowed: Vec<Allowed>,
+    named: &'a Cell<bool>,
 ) -> impl Fn(&str) -> Result<String, String> + 'a {
+    named.set(named.get() || !allowed.is_empty());
     move |path| {
+        named.set(true);
         let outside = || {
             format!(
                 "it lies outside the directory of {config} and every directory [files] allowed names; move it beside {config}, or name its directory in [files] allowed"

@@ -154,7 +154,7 @@ fn each_route_renders_every_sample_of_each_kind_it_takes_and_each_report_a_sampl
             (
                 "everything",
                 Some(sample(&issue, Sample::Plain)),
-                "issue sample-project 27".to_owned()
+                "issue sample-project 0".to_owned()
             ),
             (
                 "everything",
@@ -175,11 +175,7 @@ fn each_route_renders_every_sample_of_each_kind_it_takes_and_each_report_a_sampl
             .map(|(kind, which)| ("everything".to_owned(), Some(sample(kind, *which))))
             .collect()
     };
-    let issues = everything(&[
-        (&issue, Sample::Plain),
-        (&issue, Sample::Long),
-        (&issue, Sample::Bodiless),
-    ]);
+    let issues = everything(&[(&issue, Sample::Plain), (&issue, Sample::Long)]);
     let mut all = issues.clone();
     all.extend(everything(&[
         (&Kind::RELEASE, Sample::Plain),

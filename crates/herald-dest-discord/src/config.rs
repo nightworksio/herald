@@ -7,14 +7,14 @@ use herald_core::{
 use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Host, Interacted,
     Interacts, Permit, Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session,
-    Setup, UNREAD,
+    Setup, StandIn, UNREAD,
 };
 use herald_ports::{Boxed, DynSecrets, Request, Response, Secret, SecretError};
 
 use crate::discord::{self, DISCORD, Discord};
 use crate::held::Joined;
 use crate::interact::{self, Interacting, MESSAGE, Received, accepted, choices, pong};
-use crate::interactions::{Interactions, Subscribe, Via};
+use crate::interactions::{Interactions, Subscribe, Via, public_key_stand_in, snowflake_stand_in};
 use crate::options::{DestinationOptions, RouteOptions};
 use crate::setup::Setting;
 use herald_ports::Credential;
@@ -59,6 +59,12 @@ impl DestinationConfig for DestinationOptions {
 
     fn lines(&self, _: &Placed) -> &'static [ActLine] {
         &[ActLine::Thread, ActLine::Reply, ActLine::None]
+    }
+
+    fn person(&self, id: &str) -> Result<(), String> {
+        crate::interactions::snowflake(id)
+            .then_some(())
+            .ok_or_else(|| "a Discord user id is digits alone, as Discord copies it".to_owned())
     }
 
     fn workspace(&self) -> Result<String, String> {
@@ -218,6 +224,34 @@ impl DestinationKind for DiscordKind {
     const PRESET_WRITES: &[&str] = &["channel", "forum", "subscribe"];
     const ADDRESSING: &[&str] = &["channel", "forum"];
     const PRESET_REFUSES: &[&str] = &["viewers"];
+    const STAND_INS: &[StandIn] = &[
+        StandIn {
+            key: "interactions.application",
+            value: snowflake_stand_in,
+        },
+        StandIn {
+            key: "interactions.guild",
+            value: snowflake_stand_in,
+        },
+        StandIn {
+            key: "interactions.key",
+            value: public_key_stand_in,
+        },
+    ];
+    const ROUTE_STAND_INS: &[StandIn] = &[
+        StandIn {
+            key: "channel",
+            value: snowflake_stand_in,
+        },
+        StandIn {
+            key: "viewers",
+            value: snowflake_stand_in,
+        },
+        StandIn {
+            key: "subscribe.role",
+            value: snowflake_stand_in,
+        },
+    ];
 
     type Options = DestinationOptions;
     type Route = RouteOptions;

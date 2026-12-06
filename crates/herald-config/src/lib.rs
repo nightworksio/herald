@@ -13,10 +13,12 @@ mod example;
 mod file;
 mod files;
 mod kinds;
+mod layers;
 mod load;
 mod merging;
 mod models;
 mod needs;
+mod off;
 mod oidc;
 mod peers;
 mod people;
@@ -26,6 +28,8 @@ mod samples;
 mod schema;
 mod shipped;
 mod status;
+mod unfilled;
+mod variables;
 mod views;
 
 /// The name of herald's config file, as each driver reads it where it is
@@ -41,19 +45,23 @@ pub use error::{ConfigError, Errors};
 pub use files::{Allowed, FILES_ALLOWED, Files, Reach, UNCONTAINED, Unread, Within};
 pub use herald_kinds::{ConfiguredStore, Destination, Placed, Source};
 pub use kinds::{Kinds, PresetOptions};
+pub use layers::Layers;
 pub use load::{Tables, expansion, load, load_with, tables};
 pub use merging::MergeQueue;
 pub use models::{MOST_ASKED, ModelConfig, Task};
 pub use needs::{By, Need, Needs, Role, needs};
+pub use off::Off;
 pub use oidc::{Oidc, Replay, Taking};
 pub use peers::{Peer, Rotation};
-pub use people::{MOST_PEOPLE, People, Person};
+pub use people::{MOST_PEOPLE, People, Person, Unmentioned};
 pub use presets::{Lands, Parameter, Preset, SHIPPED, SHIPPED_PREFIX, shipped};
 pub use reference::reference;
 pub use samples::{SAMPLED, Sample, sample_boards, sample_origin, sampled, samples, samples_from};
 pub use schema::schema;
 pub use shipped::{KIND_TEMPLATES, KindTemplate, kind_template};
 pub use status::{Status, StatusAccess, StatusProxy, StatusSignIn};
+pub use unfilled::{Holder, Unfilled, placeholder};
+pub use variables::Variable;
 pub use views::{
     BUILT_IN_VIEW, DEQUEUED_TEMPLATE, NUDGE_TEMPLATE, QUEUE_TEMPLATE, READINESS_TEMPLATE,
     RECALL_TEMPLATE, RERUN_TEMPLATE, Report, Rule, ViewConfig, ViewMode,

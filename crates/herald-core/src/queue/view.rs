@@ -3,7 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use jiff::{SignedDuration, Timestamp};
 
 use super::base::{Based, Bases};
-use super::{Failure, Judging, Overviews, Pull, Readiness, Reason, Release, Rules, Triage, Turn};
+use super::{
+    Association, Failure, Judging, Overviews, Pull, Readiness, Reason, Release, Rules, Triage, Turn,
+};
 use crate::bump::{Bump, BumpPattern, read_bump};
 use crate::decide::Slot;
 use crate::glob::Glob;
@@ -54,6 +56,16 @@ pub enum GroupBy {
     Nothing,
 }
 
+/// What a view leaves out of what the rest of it shows.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Unshown {
+    /// The authors it leaves out.
+    pub authors: Vec<Glob>,
+    /// The associations with its repository whose authors' pull requests
+    /// it leaves out.
+    pub associations: Vec<Association>,
+}
+
 /// Which open pull requests a surface shows, and how.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct View {
@@ -65,6 +77,11 @@ pub struct View {
     pub repositories: Vec<Glob>,
     /// The authors shown, every one where empty.
     pub authors: Vec<Glob>,
+    /// The associations, any one of which the author of a pull request
+    /// shown has with its repository, every pull request where empty.
+    pub associations: Vec<Association>,
+    /// What it leaves out of what the rest of it shows.
+    pub not: Unshown,
     /// The labels, any one of which a pull request shown carries, every
     /// pull request where empty.
     pub labels: Vec<Glob>,
@@ -97,6 +114,8 @@ impl Default for View {
             bots: Bots::default(),
             repositories: Vec::new(),
             authors: Vec::new(),
+            associations: Vec::new(),
+            not: Unshown::default(),
             labels: Vec::new(),
             areas: Vec::new(),
             stale: SignedDuration::from_hours(14 * 24),
@@ -263,8 +282,16 @@ impl View {
             Bots::Only => pull.bot,
             Bots::Include | Bots::Batch => true,
         };
+        let author = pull.author.as_deref().unwrap_or_default();
+        let associated = |associations: &[Association]| {
+            pull.association
+                .is_some_and(|association| associations.contains(&association))
+        };
         bots && self.holds(&pull.repository)
-            && named(&self.authors, pull.author.as_deref().unwrap_or_default())
+            && named(&self.authors, author)
+            && !self.not.authors.iter().any(|glob| glob.matches(author))
+            && (self.associations.is_empty() || associated(&self.associations))
+            && !associated(&self.not.associations)
             && (self.labels.is_empty()
                 || pull.labels.iter().any(|label| named(&self.labels, label)))
             && (self.areas.is_empty()

@@ -39,7 +39,12 @@ impl Loader<'_> {
         store: Option<&ConfiguredStore>,
     ) -> BTreeMap<String, Named> {
         let mut apps = BTreeMap::new();
-        let mut held: BTreeMap<String, String> = BTreeMap::new();
+        let mut held: BTreeMap<String, String> = store
+            .and_then(|store| store.fronted())
+            .map_or(&[][..], |fronted| fronted.tokens)
+            .iter()
+            .map(|hash| (hash.hex().to_owned(), "store".to_owned()))
+            .collect();
         for (name, value) in self.named(value, "apps") {
             let path = format!("apps.{name}");
             let span = value.span();
@@ -84,7 +89,7 @@ impl Loader<'_> {
             }
             let mut tokens = Vec::new();
             for token in &app.tokens {
-                if let Some(hash) = AppFile::hash(token.get_ref()) {
+                if let Some(hash) = herald_core::token_hash(token.get_ref()) {
                     if let Some(holder) = held.insert(hash.to_owned(), path.clone()) {
                         self.error(
                             &token.span(),

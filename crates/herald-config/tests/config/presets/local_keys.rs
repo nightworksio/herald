@@ -216,16 +216,25 @@ const DESTINATION_QUIET: &str = "\n[destinations.discord.quiet]\nbetween = [\"19
 fn a_preset_s_quiet_hours_take_no_kind_out_of_urgent() {
     let errors = local(&with(ADOPT_TEAM), &silenced_preset()).unwrap_err();
     assert!(
-        errors.contains("herald.toml:15:1 presets.team.quiet.urgent: ./team.toml:7:50: a preset takes no kind out of urgent: it would hold \"alert\", which the route announces at once without the preset's quiet hours; keep \"alert\" in urgent, or give quiet in the adopting table in herald.toml"),
+        errors.contains("herald.toml:15:1 presets.team.quiet.urgent: ./team.toml:7:50: a preset takes nothing out of urgent: it would hold \"alert\", which the route announces at once without the preset's quiet hours; keep \"alert\" in urgent, or give quiet in the adopting table in herald.toml"),
         "{errors}"
     );
     let unsaid = quieted("[{ between = [\"19:00\", \"08:00\"] }]");
     let errors = local(&with(&format!("{ADOPT_TEAM}{DESTINATION_QUIET}")), &unsaid).unwrap_err();
     assert!(
-        errors.contains("presets.team.quiet.urgent: ./team.toml:7:22: a preset takes no kind out of urgent: it would hold \"run\","),
+        errors.contains("presets.team.quiet.urgent: ./team.toml:7:22: a preset takes nothing out of urgent: it would hold \"run\","),
         "{errors}"
     );
     assert!(!errors.contains("\"alert\""), "{errors}");
+    let matched = DESTINATION_QUIET.replace(
+        "urgent = [\"alert\", \"run\"]",
+        "urgent = [\"alert\", { projects = [\"herald\"] }]",
+    );
+    let errors = local(&with(&format!("{ADOPT_TEAM}{matched}")), &unsaid).unwrap_err();
+    assert!(
+        errors.contains("a preset takes nothing out of urgent: it would hold \"a match\","),
+        "{errors}"
+    );
 }
 
 #[test]
@@ -241,11 +250,15 @@ fn a_preset_s_quiet_hours_add_urgent_kinds_or_keep_none_and_the_adopting_table_d
             herald_core::Kind::ALERT,
             herald_core::Kind::ISSUE
         ]
+        .map(herald_core::Urgent::Kind)
     );
     let alone = quieted("{ between = [\"19:00\", \"08:00\"] }");
     let config = local(&with(ADOPT_TEAM), &alone).unwrap();
     let quiet = config.routes[0].route.delivery.quiet.as_ref().unwrap();
-    assert_eq!(quiet.urgent, [herald_core::Kind::ALERT]);
+    assert_eq!(
+        quiet.urgent,
+        [herald_core::Urgent::Kind(herald_core::Kind::ALERT)]
+    );
     let off = local(
         &with(&format!("{ADOPT_TEAM}{DESTINATION_QUIET}")),
         &quieted("false"),
@@ -258,7 +271,7 @@ fn a_preset_s_quiet_hours_add_urgent_kinds_or_keep_none_and_the_adopting_table_d
     );
     let config = local(&with(&adopting), &silenced_preset()).unwrap();
     let quiet = config.routes[0].route.delivery.quiet.as_ref().unwrap();
-    assert_eq!(quiet.urgent, Vec::<herald_core::Kind>::new());
+    assert_eq!(quiet.urgent, Vec::<herald_core::Urgent>::new());
 }
 
 fn silenced_preset() -> String {

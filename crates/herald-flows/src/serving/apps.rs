@@ -1,15 +1,17 @@
 //! The HTTP API for apps: an app's event posted to its project, and where
 //! its announcement stands, each request's token, or a CI run's ID token
-//! (ADR-0064), and project checked before it is read (ADR-0007, ADR-0015).
+//! (ADR-0064), and project checked before it is read (ADR-0007, ADR-0015);
+//! an event no route of its app takes is answered so, not dropped (ADR-0121).
 
 use herald_config::{App, Config, Taking};
-use herald_core::{IdToken, Identity, Key, Standing, Untaken, digest, same};
+use herald_core::{Event, IdToken, Identity, Key, RouteId, Standing, Untaken, digest, same};
 use herald_core::{media, status};
 use herald_ports::{Clock, DynVerifier, Http, Ledger, Store, Verifier};
 
 use super::jobs::Job;
 use super::replies::{Answered, refusal, refused, replied, text_reply};
 use super::{Inbound, Serving};
+use crate::announce::{app_routes, unmentioned, unrouted_reason};
 use crate::oidc::taken;
 use crate::verification::{Admission, Rejected, Verified, admitted};
 
@@ -21,7 +23,7 @@ pub(super) async fn posted<S: Store, C: Clock, G, V: Verifier, H: Http, P, K>(
     project: &str,
     inbound: &Inbound<'_>,
 ) -> Answered {
-    let (name, _) = match scoped(serving, project, inbound).await {
+    let (name, app) = match scoped(serving, project, inbound).await {
         Ok(scoped) => scoped,
         Err(refused) => return refused.answered(),
     };
@@ -38,6 +40,13 @@ pub(super) async fn posted<S: Store, C: Clock, G, V: Verifier, H: Http, P, K>(
                 event.project()
             ),
         );
+    }
+    let routes = app_routes(serving.config, (name, app), &event);
+    if !routes.iter().any(|(_, takes)| *takes) {
+        return unrouted(name, &event, &routes);
+    }
+    if let Some(why) = unmentioned(serving.config, &routes, &event) {
+        return refusal(status::UNPROCESSABLE, why);
     }
     let verified = Verified {
         delivery: Some(event.identity().as_str().to_owned()),
@@ -68,6 +77,28 @@ pub(super) async fn posted<S: Store, C: Clock, G, V: Verifier, H: Http, P, K>(
                 _ => answered,
             }
         }
+    }
+}
+
+/// The answer to an app's event no route it may announce to takes: 422,
+/// each of the routes standing passed, and nothing admitted or left to do,
+/// so the event's next delivery is read afresh (ADR-0121).
+fn unrouted(name: &str, event: &Event, routes: &[(&RouteId, bool)]) -> Answered {
+    let passed: Vec<(&str, Standing)> = routes
+        .iter()
+        .map(|(route, _)| (route.as_str(), Standing::Passed))
+        .collect();
+    Answered {
+        refused: Some(unrouted_reason(name)),
+        ..replied(
+            status::UNPROCESSABLE,
+            media::JSON,
+            herald_sources_app::standings(
+                herald_sources_app::id(name, event),
+                event.project(),
+                &passed,
+            ),
+        )
     }
 }
 

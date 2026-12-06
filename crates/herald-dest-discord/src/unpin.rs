@@ -1,11 +1,12 @@
 use herald_core::status;
-use herald_core::{Announcement, Declined, Entry, Facts, Marker, Sent, unreserved};
+use herald_core::{Announcement, Declined, Entry, Facts, Marker, Sent, Step, unreserved};
 use herald_ports::{Http, HttpError};
 use serde_json::Value;
 
+use crate::acts::Act;
 use crate::discord::Discord;
 use crate::markers::{author, marks};
-use crate::read::{failure, id, json};
+use crate::read::{failure, id, json, refusal};
 use crate::request::{PINNED, channel, get, path, posted, unpin, webhook_cannot};
 
 /// What is said where Discord names no user for the bot's token.
@@ -200,7 +201,11 @@ pub(crate) async fn unpinned<H: Http>(
         if response.status == GONE {
             continue;
         }
-        if let Some(sent) = failure(&response, discord.waits) {
+        if let Some(sent) = refusal(
+            &response,
+            discord.waits,
+            Act::of(discord, &Step::Unpin, entry),
+        ) {
             return Ok(sent);
         }
     }

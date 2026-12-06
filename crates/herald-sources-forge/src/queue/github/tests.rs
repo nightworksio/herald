@@ -348,6 +348,7 @@ fn a_view_reading_the_queue_asks_each_pull_request_s_entry_in_the_same_query() {
             since: Some("2026-11-18T10:00:00Z".parse().unwrap()),
             estimate: Some(900),
             left: None,
+            entered_by: None,
         })
     );
     let unestimated = one(&json!({ "isInMergeQueue": true, "mergeQueueEntry": {

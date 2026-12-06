@@ -164,6 +164,10 @@ pub struct QueueEntry {
     pub estimate: Option<u64>,
     /// When and why it left the queue, where it did.
     pub left: Option<Left>,
+    /// What entered it in herald's own queue, as a `dequeued` event's
+    /// `entered_by` writes it, where herald recorded it (ADR-0078).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entered_by: Option<String>,
 }
 
 impl QueueEntry {
@@ -176,6 +180,7 @@ impl QueueEntry {
             since,
             estimate: None,
             left: None,
+            entered_by: None,
         }
     }
 
@@ -196,14 +201,17 @@ impl QueueEntry {
     }
 
     /// The entry `read` with herald's own queue's last leaving `left` on
-    /// it: `read` where the pull request is in the forge's queue now or
-    /// last left it no earlier than `left`, else `read` left as `left`
-    /// says.
+    /// it, of an entry `entered_by` made where herald recorded it: `read`
+    /// where the pull request is in the forge's queue now or last left it
+    /// no earlier than `left`, else `read` left as `left` says.
     #[must_use]
-    pub fn left_own(read: Option<Self>, left: Left) -> Self {
+    pub fn left_own(read: Option<Self>, (left, entered_by): (Left, Option<String>)) -> Self {
         match read {
             Some(read) if read.left.is_none_or(|last| last.at >= left.at) => read,
-            read => Self::leaving(read.as_ref(), left),
+            read => Self {
+                entered_by,
+                ..Self::leaving(read.as_ref(), left)
+            },
         }
     }
 

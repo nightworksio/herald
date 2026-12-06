@@ -3,7 +3,7 @@ use std::sync::Arc;
 use herald_core::{Event, Kind, Polled, Scheme, SecretRef, Selection, Signal};
 use herald_kinds::{
     Credential, Fault, Hooked, Host, Installed, Permit, Polling, Registering, SourceConfig,
-    SourceKind, Unpolled,
+    SourceKind, StandIn, Unpolled,
 };
 
 use herald_wire::SourceError;
@@ -120,6 +120,20 @@ const GITLAB_GROUPED: &str = "GitLab sends a group's own webhooks only on Premiu
 /// What doctor says of a GitLab source discovering by push.
 const GITLAB_UNPUSHED: &str = "herald reads no GitLab event of a project joining or leaving a group, so discovery \"push\" lists the group only where it holds no listing or its selection changed";
 
+/// The keys of a GitHub or GitLab source naming the client id an
+/// application its forge issues signs in with, each with the value its
+/// placeholder stands in as (ADR-0006).
+const SIGN_INS: &[StandIn] = &[
+    StandIn {
+        key: "sign_in.client_id",
+        value: herald_kinds::named,
+    },
+    StandIn {
+        key: "approve_sign_in.client_id",
+        value: herald_kinds::named,
+    },
+];
+
 /// GitHub, as a kind of source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GitHubKind {}
@@ -130,6 +144,7 @@ impl SourceKind for GitHubKind {
     const PERMITS: &[Permit] = crate::declared::github::PERMITS;
     const HOSTS: &[Host] = crate::declared::github::HOSTS;
     const CARRIES: &[&str] = crate::declared::github::CARRIES;
+    const STAND_INS: &[StandIn] = SIGN_INS;
 
     type File = SourceOptions;
     type Options = ForgeSource;
@@ -156,6 +171,7 @@ impl SourceKind for GitLabKind {
     const PERMITS: &[Permit] = crate::declared::gitlab::PERMITS;
     const HOSTS: &[Host] = crate::declared::gitlab::HOSTS;
     const CARRIES: &[&str] = crate::declared::gitlab::CARRIES;
+    const STAND_INS: &[StandIn] = SIGN_INS;
 
     type File = SourceOptions;
     type Options = ForgeSource;
@@ -621,6 +637,10 @@ impl SourceConfig for ForgeSource {
 
     fn forge_teams(&self) -> bool {
         self.options.forge_teams()
+    }
+
+    fn associated(&self) -> bool {
+        self.forge == Forge::GitHub
     }
 
     fn teams_note(&self) -> Option<String> {

@@ -174,6 +174,15 @@ fn hosted() -> JsHost {
 }
 
 #[wasm_bindgen_test]
+async fn the_host_waits_with_the_event_loop_s_timer() {
+    hosted()
+        .timer()
+        .unwrap()
+        .sleep_boxed(std::time::Duration::from_millis(1))
+        .await;
+}
+
+#[wasm_bindgen_test]
 fn each_nonce_the_host_gives_is_16_hex_digits_and_new() {
     let host = hosted();
     let first = host.nonce();

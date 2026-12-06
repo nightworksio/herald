@@ -17,8 +17,9 @@ A permission is needed where its condition holds, read from the destination's or
 | post each announcement, open a forum's post for it and publish it to an announcement channel's followers | Send Messages | `token` set | Discord asks it to post in a channel, to open a forum's post, and to crosspost a message the bot posted [1](https://discord.com/developers/docs/resources/message#create-message) [2](https://discord.com/developers/docs/resources/channel#start-thread-in-forum-or-media-channel) [3](https://discord.com/developers/docs/resources/message#crosspost-message) |
 | post the further parts of a long announcement, and an action's line, in the announcement's thread | Send Messages in Threads | `token` set and (`thread` set or `forum` set or `act` set and (`act_line = "thread"` or `act_line` unset)) | Discord asks it to post in a thread [1](https://discord.com/developers/docs/topics/permissions#permissions-bitwise-permission-flags) |
 | open a thread from an announcement | Create Public Threads | `token` set and (`thread` set or `act` set and (`act_line = "thread"` or `act_line` unset)) | Discord's permissions name it for opening a public thread; the endpoint's page names none [1](https://discord.com/developers/docs/topics/permissions#permissions-bitwise-permission-flags) [2](https://discord.com/developers/docs/resources/channel#start-thread-from-message) |
-| rename, archive and lock the threads it opened, and pin a forum's post | Manage Threads | `token` set and (`thread` set or `forum` set and `pin` set) | Discord asks it to edit a thread's name, archive, lock or pinned flag [1](https://discord.com/developers/docs/resources/channel#modify-channel) [2](https://discord.com/developers/docs/topics/threads#editing-&-deleting-threads) |
-| pin each announcement and unpin the route's earlier one | Pin Messages | `token` set and `pin` set | Discord asks it to pin or unpin a message [1](https://discord.com/developers/docs/resources/message#pin-message) [2](https://discord.com/developers/docs/resources/message#unpin-message) |
+| lock the threads it opened, change one once it is locked, and pin a forum's post | Manage Threads | `token` set and (`thread.lock_after` set or `forum` set and (`pin` set or `living` set and `pin` unset)) | Discord asks it to lock a thread, to change a locked thread or a message in it, and to set a thread's pinned flag; the thread's opener renames and archives it without it [1](https://discord.com/developers/docs/resources/channel#modify-channel) [2](https://discord.com/developers/docs/topics/threads#editing-&-deleting-threads) [3](https://discord.com/developers/docs/topics/threads#locked-threads) |
+| rename and archive the threads it opened | none beyond the credential | `token` set and `thread` set | Discord lets a thread's opener rename and archive it [1](https://discord.com/developers/docs/topics/threads#editing-&-deleting-threads) |
+| pin each announcement and unpin the route's earlier one | Pin Messages | `token` set and (`pin` set or `living` set and `pin` unset) | Discord asks it to pin or unpin a message [1](https://discord.com/developers/docs/resources/message#pin-message) [2](https://discord.com/developers/docs/resources/message#unpin-message) |
 | read its posts and pins back by their markers, and reply to an announcement with an action's line | Read Message History | `token` set | Discord returns a channel's messages and pins only with it, and asks it for a reply [1](https://discord.com/developers/docs/resources/message#get-channel-messages) [2](https://discord.com/developers/docs/resources/message#get-channel-pins) [3](https://discord.com/developers/docs/resources/message#get-channel-message) [4](https://discord.com/developers/docs/resources/message#message-reference-types) |
 | edit and delete its own posts | none beyond the credential | `token` set | Discord lets a message's author edit or delete it [1](https://discord.com/developers/docs/resources/message) |
 | read the bot's own user, the route's channel and server, the server's onboarding and active threads, and the bot's roles there | not documented by the platform | `token` set | Discord's pages name no permission for these reads [1](https://discord.com/developers/docs/resources/user#get-current-user) [2](https://discord.com/developers/docs/resources/channel#get-channel) [3](https://discord.com/developers/docs/resources/guild#get-guild) [4](https://discord.com/developers/docs/resources/guild#get-guild-onboarding) [5](https://discord.com/developers/docs/resources/guild#list-active-guild-threads) [6](https://discord.com/developers/docs/resources/guild#get-guild-member) [7](https://discord.com/developers/docs/resources/guild#get-guild-roles) The platform documents none, so it may need a permission herald cannot name. |
@@ -35,7 +36,7 @@ It calls:
 Its requests carry:
 
 - the bot token as `Authorization: Bot`, and herald's `User-Agent`; a webhook's or an interaction's own token in its URL
-- each post's embed: its title, its first part, its colour, its time and a link holding its marker; its link and subscribe buttons and its role mentions
+- each post's embed: its title, its first part, its colour, its time and a link holding its marker; its link and subscribe buttons, its role mentions and the user id of the person its event names that it mentions
 - a subscriber's user id in the path, and `X-Audit-Log-Reason`, where it gives or takes the opt-in role
 - the bot token, intents 0 and the operating system in the gateway's IDENTIFY, where interactions come by gateway
 
@@ -62,7 +63,7 @@ Its requests carry:
 | What | Permission | When | Why |
 |------|------------|------|-----|
 | post each announcement, its further parts and an action's line, and edit its own posts | the power level `events["m.room.message"]`, else `events_default` | always | a room takes a message event from a member whose power level reaches the level set for it; an edit must come from the post's sender [1](https://spec.matrix.org/latest/client-server-api/#mroompower_levels) [2](https://spec.matrix.org/latest/client-server-api/#validity-of-replacement-events) |
-| pin each announcement and unpin the route's earlier one | the power level `events["m.room.pinned_events"]`, else `state_default` | `pin` set | a room takes a state event from a member whose power level reaches the level set for it [1](https://spec.matrix.org/latest/client-server-api/#mroompinned_events) [2](https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidstateeventtypestatekey) |
+| pin each announcement and unpin the route's earlier one | the power level `events["m.room.pinned_events"]`, else `state_default` | (`pin` set or `living` set and `pin` unset) | a room takes a state event from a member whose power level reaches the level set for it [1](https://spec.matrix.org/latest/client-server-api/#mroompinned_events) [2](https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidstateeventtypestatekey) |
 | redact its own posts | the power level `events["m.room.redaction"]`, else `events_default` | always | a room takes a redaction of a member's own event at the level set for redactions [1](https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidredacteventidtxnid) |
 | read the room's pins, join rules, history visibility, power levels and messages, and its own posts, by their markers and for doctor | room membership | always | a homeserver answers a room's state, messages and events to its members [1](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomidstateeventtypestatekey) [2](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomidmessages) [3](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomideventeventid) |
 | name its own user, and take presses by sync | none beyond the credential | always | a homeserver answers who a token is, and syncs it, with no more [1](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3accountwhoami) [2](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3sync) |
@@ -75,7 +76,7 @@ It calls:
 Its requests carry:
 
 - the token, or the application service's token for its answers, as `Authorization: Bearer`, and herald's `User-Agent`
-- each post's text and HTML, the user ids of the route's subscribers it mentions, and its route and marker
+- each post's text and HTML, the user ids of the route's subscribers and of the person its event names that it mentions, and its route and marker
 
 ### `slack`
 
@@ -86,8 +87,8 @@ Its requests carry:
 | link to each post and name the bot | none beyond the credential | `token` set | a permalink and the token's own identity need no scope |
 | find the bot's own user, to tell its posts from others' | users:read | `token` set | Slack asks it to read a bot's user |
 | read its own posts back by their markers | channels:history, or groups:history | `token` set | Slack asks it to read a channel's messages and a thread's replies |
-| pin a route's post and unpin the one before | pins:write | `token` set and `pin` set | Slack asks it to pin or unpin a message |
-| find the post a route pinned before | pins:read | `token` set and `pin` set | Slack asks it to read a channel's pins |
+| pin a route's post and unpin the one before | pins:write | `token` set and (`pin` set or `living` set and `pin` unset) | Slack asks it to pin or unpin a message |
+| find the post a route pinned before | pins:read | `token` set and (`pin` set or `living` set and `pin` unset) | Slack asks it to read a channel's pins |
 | check who may read a private route's channel | channels:read, or groups:read | `token` set and `private` set | Slack asks it to read whether a channel is private and whom it is shared with |
 | answer a command or a press | none beyond the credential | `interactions` set | Slack's response URL is the answer's own credential |
 | take commands and presses over Socket Mode | connections:write | `interactions.via = "socket"` | Slack asks the app-level token to open a connection |
@@ -103,7 +104,7 @@ It calls:
 Its requests carry:
 
 - the bot token as `Authorization: Bearer`; a webhook's or a response URL's own secret in its URL
-- each post's blocks: its title, its text, its links, its buttons and the `<@user>` mentions of the route's subscribers
+- each post's blocks: its title, its text, its links, its buttons and the `<@user>` mentions of the route's subscribers and of the person its event names
 - with a bot token, each post's route and marker as its `metadata`
 - `team_id` on every call where `team` is set
 
@@ -134,7 +135,7 @@ Its requests carry:
 
 - the webhook's URL, which is its credential, and each post's Adaptive Card
 - the bot's app id and client secret, to the sign-in service alone; the token it answers as `Authorization: Bearer`, to the service URL's origin alone; and herald's `User-Agent`
-- each post's Adaptive Card, the Microsoft Entra object ids of the route's subscribers it mentions, and its conversation id
+- each post's Adaptive Card, the Microsoft Entra object ids of the route's subscribers and of the person its event names that it mentions, the person's `[people]` name as their mention's label, and its conversation id
 
 ### `email`
 
@@ -167,7 +168,7 @@ It calls:
 
 Its requests carry:
 
-- each announcement as one MIME message: its sender, its recipients, its subject, its text and HTML parts, and the headers that thread its later parts
+- each announcement as one MIME message: its sender, its recipients or the address of the person its event names that the route mentions, its subject, its text and HTML parts, and the headers that thread its later parts
 - the transport's credential, to its own host alone: a request signed by AWS Signature Version 4, a Basic or bearer API key, a server token, a client secret or service account assertion to the sign-in service, or an SMTP password or XOAUTH2 token
 - herald's `User-Agent`, on each HTTP request
 
@@ -247,6 +248,9 @@ Its requests carry:
 | read the repository's merge settings, branches, rules and the role of each person a merge queue meets | Metadata: read | `merge_queue` set | GitHub's boxes name Metadata: read; its repository page says merge-related settings need Contents: read and write [1](https://docs.github.com/en/rest/repos/repos#get-a-repository) [2](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/collaborators/collaborators#get-repository-permissions-for-a-user--fine-grained-access-tokens) |
 | read the branches, commits, comparisons and fork activity a merge queue proves pull requests on | Contents: read | `merge_queue` set | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/branches/branches#get-a-branch--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/commits/commits#get-a-commit--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/commits/commits#compare-two-commits--fine-grained-access-tokens) [4](https://docs.github.com/en/rest/repos/repos#list-repository-activities--fine-grained-access-tokens) |
 | read the events and comments a merge queue reads gestures from | Issues: read, or Pull requests: read | `merge_queue` set | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/issues/events#list-issue-events--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/issues/comments#list-issue-comments--fine-grained-access-tokens) |
+| read the repository's default workflow permissions, for who else may write it | Administration: read | `merge_queue.runs = "herald"` and (`merge_queue.updated` unset or `merge_queue.updated = "signed"`) and depends on `herald doctor --online` being run | GitHub's endpoint box names Administration: read; a classic token needs `repo`; without it doctor names the default unread [1](https://docs.github.com/en/rest/actions/permissions#get-default-workflow-permissions-for-a-repository) [2](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens) |
+| read the repository's workflow files, for who else may write it | Contents: read | `merge_queue.runs = "herald"` and (`merge_queue.updated` unset or `merge_queue.updated = "signed"`) and depends on `herald doctor --online` being run | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/repos/contents#get-repository-content--fine-grained-access-tokens) |
+| list the Apps installed on the repository's organization, for who else may write it | Administration: read, on the organization | `merge_queue.runs = "herald"` and (`merge_queue.updated` unset or `merge_queue.updated = "signed"`) and depends on `herald doctor --online` being run and depends on the owner being an organization | GitHub's endpoint page lists them to an organization's owners alone, and its permission tables name organization Administration: read; without it doctor names the Apps unread [1](https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization) [2](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps) |
 | hand a pull request to GitHub's merge queue with the merge queue's write credential | not documented by the platform | `merge_queue` set and (`merge_queue.runs` unset or `merge_queue.runs = "forge"`) | GitHub's GraphQL reference names no permission for `enqueuePullRequest`; a "Merge queues" repository permission exists, which GitHub's installation-token page says manages a repository's merge queues, but no page ties it to this mutation, so it may be needed; herald narrows a minted App token to Contents: write and Pull requests: write [1](https://docs.github.com/en/graphql/reference/pulls#mutation-enqueuepullrequest) [2](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app) [3](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-graphql) The platform documents none, so it may need a permission herald cannot name. |
 | take a pull request out of GitHub's merge queue with the merge queue's write credential | not documented by the platform | `merge_queue` set and (`merge_queue.runs` unset or `merge_queue.runs = "forge"`) | GitHub's GraphQL reference names no permission for `dequeuePullRequest`; the "Merge queues" repository permission may be needed, as for the hand-off [1](https://docs.github.com/en/graphql/reference/pulls#mutation-dequeuepullrequest) [2](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app) [3](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-graphql) The platform documents none, so it may need a permission herald cannot name. |
 | update a pull request's branch from its base, for herald's own queue | Pull requests: write, and for a GitHub App also Contents: write on the head repository | `merge_queue.runs = "herald"` | GitHub's box names Pull requests: write, and its description adds write on the head repository's contents for an App [1](https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch--fine-grained-access-tokens) |
@@ -665,6 +669,13 @@ An event's entry names, in its `OfRepository`, the host and the full path of the
 Kept by every store that keeps records.
 No setting bounds how long it is kept.
 Not encrypted beyond the seal: `key`, what the status page's links are signed under: whoever reads the store can sign a link, and can already read everything the page shows; `herald status --new-key` replaces it.
+
+## The status and store tokens
+
+| Token | Sent as | What it opens |
+|-------|---------|---------------|
+| each token whose SHA-256 `[status] tokens` holds, as `herald token status` prints it | `Authorization: Bearer <token>` | `/herald/status.json`, the status page's JSON, and nothing else (ADR-0099) |
+| each token whose SHA-256 `[store] tokens` holds, as `herald token store` prints it, on a `d1` or `durable-object` store | `Authorization: Bearer <token>` | the Worker's `/herald/store`, where it runs the statements herald keeps its records with: whoever holds one reads and writes every record above, sealed ones as sealed, as a run of herald does, and reaches what `herald queue`, `herald status`, `herald rerun --apply` and `herald peer log` reach; with none, the Worker serves no store endpoint (ADR-0119) |
 
 ## What herald never does
 

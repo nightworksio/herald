@@ -24,6 +24,7 @@ mod rerunning;
 mod session;
 mod setup;
 mod source;
+mod stand_in;
 mod store;
 mod viewing;
 
@@ -40,15 +41,17 @@ pub use interacts::{
 pub use itself::Itself;
 pub use kind::{DestinationKind, Fault, Inherited, Placing};
 pub use merging::{
-    Answered, Branched, Done, EnterAsked, Entered, Gesture, Holds, Marked, Merge, MergeAsked,
-    MergeReader, MergeWriter, Merging, Methods, Proved, Queued, TakenBack, UNCHATTED, Unmerged,
-    WriteWith,
+    Answered, Branched, Candidate, Done, EnterAsked, Entered, Gesture, Holds, Marked, Merge,
+    MergeAsked, MergeReader, MergeWriter, Merging, Methods, Proved, Queued, RuleAsked, TakenBack,
+    UNCHATTED, UNRULED, Unmerged, WRITERS_UNSAID, WriteWith, Writers, WritingApp,
 };
 pub use opening::{
-    GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN, KvAt, Local, Opened, Opening, SqlAt, unopened,
+    GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_WORKFLOW_REF, KvAt, Local, Opened,
+    Opening, SqlAt, unopened,
 };
 pub use permit::{
-    Call, Decision, Declared, Host, Permit, SECRET_URL, Setting, UNDOCUMENTED, When, call, declares,
+    Call, Decision, Declared, Host, PINS, Permit, SECRET_URL, Setting, UNDOCUMENTED, When, call,
+    declares,
 };
 pub use placement::{Placed, Placement};
 pub use pulling::{Instance, Origin, Peering, PublicKey, Pull, Pulling, Receive, Trust, Unpulled};
@@ -72,5 +75,6 @@ pub use source::{
     Registered, Registering, Remembers, Rounded, Source, SourceConfig, SourceKind, Standing,
     Unlisted, Unpolled, each_polled,
 };
-pub use store::{ConfiguredStore, Offer, StoreConfig, StoreKind};
+pub use stand_in::{StandIn, address, digits, domain, hex, named};
+pub use store::{Binding, ConfiguredStore, Fronted, Offer, STORE_TOKEN, StoreConfig, StoreKind};
 pub use viewing::{Authorizing, Exchanging, UNVIEWED, Viewer, Viewing};

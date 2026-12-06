@@ -48,10 +48,16 @@ Each window may also give these, and windows that give one give it alike:
   came, as the route announces every event.
 - `most`: how many events one message takes, 50 where absent, from 1 to
   100; the rest go in the next.
-- `urgent`: the kinds never held, `["alert"]` where absent. A route whose
-  every kind is urgent does not load with quiet hours. Quiet hours a
-  preset writes keep urgent each kind the destination's keep, or `alert`
-  where it keeps none; the adopting table gives `quiet` to keep fewer.
+- `urgent`: what is never held, `["alert"]` where absent. Each entry is a
+  kind, every event of which goes through, or a match written as a
+  route's `match` is ([where each event goes](../README.md#where-each-event-goes)), every event
+  of which goes through: `urgent = ["alert", { attributes = { severity =
+  ["critical"] } }]` holds everything but alerts and critical events. A
+  match narrows by something and names no `areas`. A route whose every
+  kind is urgent does not load with quiet hours. Quiet hours a preset
+  writes keep urgent each kind and match the destination's keep, or
+  `alert` where it keeps none; the adopting table gives `quiet` to keep
+  fewer.
 - `edits`: `"send"` (the default) sends an edit of a post the route made
   before at once; `"hold"` holds it too, and it is sent alone when the
   hours end.

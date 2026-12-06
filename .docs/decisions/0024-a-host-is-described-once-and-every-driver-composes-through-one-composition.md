@@ -26,7 +26,9 @@ the same. The keys kept in the store were forgotten by `herald server`,
    the wasm module, the `wasi:http` component or Fastly Compute), what it
    offers a store beyond `Http`, its layer of ADR-0002, whether it serves
    herald's endpoint and holds sessions, its egress, what asks it for rounds
-   and the secrets a round is asked with. Doctor's layers are read from it,
+   and the secrets a round is asked with, whether it takes merge queues'
+   steps, what wakes them there as a webhook arrives, and how long one
+   invocation of a round may last (ADR-0087). Doctor's layers are read from it,
    and the CLI's `--layer` lists its names. A driver accepts only the hosts
    its own artefact runs on.
 2. **A store kind says what it needs, and a host's stores follow.** Each
@@ -82,3 +84,4 @@ only the CLI keeps house.
 - [ADR-0016](0016-commands-are-carried-every-way-a-destination-offers-and-answered-from-what-herald-keeps.md): the commands each destination is set up to take
 - [ADR-0017](0017-herald-runs-wherever-code-runs-from-one-native-binary-and-one-wasm-module.md): the hosts and the composition, extended here
 - [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md): kinds as data, which store kinds' needs join
+- [ADR-0087](0087-a-pull-request-a-writer-queues-goes-to-its-forge-s-merge-queue-or-herald-s-own-proves-it-on-its-base-and-merges-it.md): whether a host takes merge queues' steps and what wakes them

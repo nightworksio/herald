@@ -4,6 +4,7 @@
 mod activity;
 mod answering;
 mod forgejo;
+mod fronted;
 mod gitlab;
 mod logged;
 mod merging;
@@ -24,7 +25,7 @@ use herald_config::{Config, Uses, load};
 use herald_core::DestinationName;
 use herald_flows::{Admission, Did, Housekept, Inbound, Job, Stop, Sweep, Taker, Worked};
 use herald_kinds::{Opening, StoreKind};
-use herald_ports::{Base, Changed, Frame, Heard, Outbound, Scrubber, Value};
+use herald_ports::{Base, Changed, DynTimer, Frame, Heard, Outbound, Scrubber, Value};
 use herald_testing::{
     FakeClock, FakeKv, FakeSecrets, FakeSigner, FakeTimer, FakeVerifier, ScriptedSockets,
     ScriptedSql,
@@ -46,6 +47,7 @@ struct Hosting {
     unlaid: bool,
     heard: Option<Heard>,
     answers: Answering,
+    timer: Option<FakeTimer>,
 }
 
 impl Default for Hosting {
@@ -60,6 +62,7 @@ impl Default for Hosting {
             unlaid: false,
             heard: None,
             answers: Answering::default(),
+            timer: None,
         }
     }
 }
@@ -110,6 +113,10 @@ impl Host for Hosting {
 
     fn heard(&self) -> Option<Heard> {
         self.heard.clone()
+    }
+
+    fn timer(&self) -> Option<&dyn DynTimer> {
+        self.timer.as_ref().map(|timer| timer as &dyn DynTimer)
     }
 
     fn var(&self, name: &str) -> Option<&str> {
@@ -211,7 +218,7 @@ fn kept(host: &Arc<Hosting>, store: &str) -> Result<&'static str, String> {
     let config = config(store);
     let records = pollster::block_on(reached(
         opener(host),
-        &config.store,
+        (&config.store, "store"),
         (config.attempts, &Heard::DEAF),
         &every(),
     ))?;
@@ -377,7 +384,7 @@ fn a_kind_the_host_does_not_keep_records_in_is_refused_by_name() {
     let d1 = config("kind = \"d1\"");
     let refused = pollster::block_on(reached(
         opener(&host),
-        &d1.store,
+        (&d1.store, "store"),
         (d1.attempts, &Heard::DEAF),
         &[herald_store_markers::MarkersKind::NAME],
     ));
@@ -388,7 +395,7 @@ fn a_kind_the_host_does_not_keep_records_in_is_refused_by_name() {
     let cached = config("kind = \"actions-cache\"");
     let unkept = pollster::block_on(reached(
         opener(&host),
-        &cached.store,
+        (&cached.store, "store"),
         (cached.attempts, &Heard::DEAF),
         &every(),
     ));
@@ -676,7 +683,7 @@ fn a_request_is_answered_or_runs_the_round_it_holds_the_secret_for() {
         (unheld.reply.status, unheld.refused.as_deref()),
         (401, Some(herald_flows::round::unasked().as_str()))
     );
-    for round in ["poll", "report", "housekeep"] {
+    for round in ["poll", "report", "merge", "housekeep"] {
         let held = reach(
             &composed,
             &asked(

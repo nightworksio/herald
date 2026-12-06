@@ -57,6 +57,7 @@ fn secret_reviewed(world: &World) {
         areas: Vec::new(),
         head_branch: None,
         milestone: None,
+        association: None,
         flips: Vec::new(),
     };
     let pulled = PullKey {

@@ -240,6 +240,7 @@ fn serving_over<T>(
         admission: herald_flows::Admission::Once,
         merging: None,
         pressing: takes.then_some(&reaching),
+        served: None,
     };
     act(&serving)
 }

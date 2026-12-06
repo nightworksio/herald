@@ -3,8 +3,14 @@
 A `[presets.<name>]` table adopts a preset: tables herald writes for it as
 the config loads, each named `<name>-` and then as the preset names it
 ([ADR-0092](decisions/0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md)).
-A key the table gives wins over the preset's, and one the preset does not
-take is refused:
+The table gives the preset's parameters and any key a table it writes
+takes: a key the preset writes is overridden, and another lands in the
+tables whose section takes it, so a merge queue preset takes `updated`,
+`wait`, `may_fail` or `vouches`, and a route's destination kind's options,
+such as `channel`, land in its routes. A key the tables of two of its
+sections take and none writes, such as `release` of a view and of a rule,
+is refused; `herald preset eject` writes the tables out to give it in the
+one meant. A key no table it writes takes is refused:
 
 ```toml
 [presets.releases]
@@ -24,8 +30,10 @@ herald ships four:
 | `herald:merge-queue-small-team` | a [merge queue](merging.md) on one branch, entered by the label `herald:merge`, run by herald's own serial queue, which works on every forge and plan, and merging by squash |
 | `herald:security-alerts-private` | a route of its sources' [alerts](alerts.md) to a place it states is private, `private = true`, and its template |
 
-The [settings reference](settings.md#presets) lists each one's parameters
-and the tables it writes. `herald preset show <name>`
+The [settings reference](settings.md#shipped-presets) lists each one's
+parameters, the sections whose keys it takes besides, each destination
+kind's route options for a preset writing a route, and the tables it
+writes. `herald preset show <name>`
 prints the tables a preset writes, and `herald preset eject <name>` writes
 them into `herald.toml` in place of the `[presets.<name>]` table.
 

@@ -40,6 +40,16 @@ impl JsonSchema for StoreSchema {
     }
 }
 
+/// `[layers.<host>]`: a host's own store.
+#[derive(JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "Layer")]
+#[allow(dead_code, reason = "read only by the schema's derive")]
+struct LayerSchema {
+    /// The store the host keeps its records in, in `[store]`'s place.
+    store: StoreSchema,
+}
+
 /// A destination, by its kind: its schema is its kind's.
 struct DestinationSchema;
 
@@ -80,8 +90,8 @@ impl JsonSchema for RouteSchema {
 }
 
 /// A table adopting a preset: one of the shipped presets with its
-/// parameters, or a local preset's file, either with any key its tables
-/// write.
+/// parameters, or a local preset's file, either with any key a table it
+/// writes takes.
 struct PresetSchema;
 
 impl JsonSchema for PresetSchema {
@@ -134,7 +144,7 @@ impl JsonSchema for PresetSchema {
             "required": ["use"],
         }));
         schemars::json_schema!({
-            "description": "A table adopting a preset by `use`, given its parameters and any key its tables write.",
+            "description": "A table adopting a preset by `use`, given its parameters and any key a table it writes takes.",
             "oneOf": variants,
         })
     }
@@ -207,8 +217,8 @@ pub(crate) struct Destined<T> {
     options: T,
     /// Its quiet hours, for every route to it that gives none of its own:
     /// one window, or a list of them. What comes in them is held and
-    /// announced when they end; an alert, or a kind `urgent` names, never
-    /// waits (ADR-0096).
+    /// announced when they end; an alert, or a kind or an event a match
+    /// `urgent` names takes, never waits (ADR-0096).
     quiet: Option<crate::file::QuietsFile>,
 }
 
@@ -235,6 +245,61 @@ const ROUTE: &str = "Route";
 const BOARD: &str = "Board";
 /// The schema's name for a report.
 const REPORT: &str = "Report";
+
+/// The schema's name for a value read from the host's environment, which
+/// the settings reference shows as the text it stands for (ADR-0006).
+pub(crate) const VARIABLE: &str = "Variable";
+
+/// The keys of a schema that hold values, or names, rather than schemas.
+const UNSCHEMED: [&str; 6] = [
+    "const",
+    "enum",
+    "default",
+    "examples",
+    "required",
+    "propertyNames",
+];
+
+/// `schema` with each text but a kind's, a secret, a secret's name and a
+/// preset's name also taking `{ env = "NAME" }`, read from the host's
+/// environment (ADR-0006).
+fn read_from_env(schema: &mut serde_json::Value) {
+    let node = match schema {
+        serde_json::Value::Object(node) => node,
+        serde_json::Value::Array(items) => {
+            items.iter_mut().for_each(read_from_env);
+            return;
+        }
+        _ => return,
+    };
+    for (key, child) in node.iter_mut() {
+        match (key.as_str(), child) {
+            ("properties", serde_json::Value::Object(properties)) => properties
+                .iter_mut()
+                .filter(|(name, _)| !crate::variables::UNREAD.contains(&name.as_str()))
+                .for_each(|(_, property)| read_from_env(property)),
+            (key, _) if UNSCHEMED.contains(&key) => {}
+            (_, child) => read_from_env(child),
+        }
+    }
+    let variable = serde_json::json!({ "$ref": format!("#/$defs/{VARIABLE}") });
+    if node.get("type").is_some_and(|kind| kind == "string") && !node.contains_key("const") {
+        node.insert("type".to_owned(), serde_json::json!(["string", "object"]));
+        if let Some(words) = node.remove("enum") {
+            node.insert("else".to_owned(), serde_json::json!({ "enum": words }));
+        }
+        node.insert("if".to_owned(), serde_json::json!({ "type": "object" }));
+        node.insert("then".to_owned(), variable);
+        return;
+    }
+    for branches in ["oneOf", "anyOf"] {
+        if let Some(words) = node.get_mut(branches).and_then(|any| any.as_array_mut())
+            && words.iter().all(|word| word.get("const").is_some())
+        {
+            words.push(variable.clone());
+        }
+    }
+}
 
 /// `schema` with null taken out of every type it allows, as TOML has no
 /// null: a key left out is how a config gives none.
@@ -361,6 +426,15 @@ struct FileSchema {
     kinds: BTreeMap<String, KindFile>,
     /// The store herald keeps its records in.
     store: StoreSchema,
+    /// The store each host named keeps its records in where it is not
+    /// `[store]`'s, such as `[layers.worker.store]`, by the host's name as
+    /// `herald doctor --layer` writes it (ADR-0002).
+    #[serde(default)]
+    #[expect(
+        clippy::zero_sized_map_values,
+        reason = "only the schema's derive reads the map, and the store kinds' schemas take the value's place"
+    )]
+    layers: BTreeMap<String, LayerSchema>,
     /// The installation's marker key.
     markers: Option<MarkersFile>,
     /// The places herald posts to, by name.
@@ -524,7 +598,40 @@ pub fn schema(kinds: &Kinds) -> String {
         "$defs".to_owned(),
         serde_json::Value::Object(definitions.into_iter().collect()),
     );
+    if let Some(layers) = root
+        .get_mut("properties")
+        .and_then(|properties| properties.get_mut(crate::layers::LAYERS))
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        layers.insert(
+            "propertyNames".to_owned(),
+            serde_json::json!({ "enum": kinds.host_names() }),
+        );
+    }
     unnulled(&mut root);
+    let mut root = root.to_value();
+    read_from_env(&mut root);
+    if let Some(definitions) = root
+        .get_mut("$defs")
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        definitions.insert(
+            VARIABLE.to_owned(),
+            serde_json::json!({
+                "description": "A value read from the host's environment, as `{ env = \"NAME\" }`: the variable's value, or a value still to fill where it is not set or is empty.",
+                "type": "object",
+                "properties": {
+                    (crate::variables::ENV): {
+                        "description": "The variable's name: letters, digits and _, not starting with a digit.",
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    }
+                },
+                "required": [crate::variables::ENV],
+                "additionalProperties": false
+            }),
+        );
+    }
     format!(
         "{}\n",
         serde_json::to_string_pretty(&root).unwrap_or_default()
@@ -557,6 +664,58 @@ mod tests {
                 schema.pointer("/properties/keep_ledger").is_some(),
                 retained
             );
+        }
+    }
+
+    #[test]
+    fn every_text_but_a_kind_a_secret_and_a_preset_s_name_takes_a_variable() {
+        let mut schema = serde_json::json!({
+            "properties": {
+                "channel": {"type": "string", "pattern": "^[0-9]+$"},
+                "mode": {"type": "string", "enum": ["a", "b"]},
+                "words": {"oneOf": [{"type": "string", "const": "a"}, {"const": "b"}]},
+                "kind": {"type": "string"},
+                "use": {"type": "string"},
+                "names": {"type": "array", "items": {"type": "string"}},
+                "token": {"properties": {"secret": {"type": "string"}}},
+                "fixed": {"type": "string", "const": "x"},
+                "retry": {"type": "integer"}
+            }
+        });
+        read_from_env(&mut schema);
+        let variable = serde_json::json!({ "$ref": "#/$defs/Variable" });
+        let at = |pointer: &str| schema.pointer(pointer).cloned();
+        for read in [
+            "/properties/channel",
+            "/properties/mode",
+            "/properties/names/items",
+        ] {
+            assert_eq!(
+                at(&format!("{read}/type")),
+                Some(serde_json::json!(["string", "object"])),
+                "{read}"
+            );
+            assert_eq!(
+                at(&format!("{read}/then")),
+                Some(variable.clone()),
+                "{read}"
+            );
+        }
+        assert_eq!(at("/properties/channel/pattern"), Some("^[0-9]+$".into()));
+        assert_eq!(
+            at("/properties/mode/else"),
+            Some(serde_json::json!({ "enum": ["a", "b"] }))
+        );
+        assert_eq!(at("/properties/mode/enum"), None);
+        assert_eq!(at("/properties/words/oneOf/2"), Some(variable));
+        for unread in [
+            "/properties/kind",
+            "/properties/use",
+            "/properties/token/properties/secret",
+            "/properties/fixed",
+            "/properties/retry",
+        ] {
+            assert_eq!(at(&format!("{unread}/then")), None, "{unread}");
         }
     }
 }

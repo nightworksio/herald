@@ -177,6 +177,10 @@ fn a_destination_is_its_kind_equal_only_to_the_same_options_and_keeps_every_defa
         [ActLine::Thread, ActLine::None]
     );
     assert!(!destination.offers_by_post());
+    assert_eq!(
+        destination.person("ada"),
+        Err("a plain destination names no one person in a post".to_owned())
+    );
     assert_eq!(destination.unread_why(), crate::UNREAD);
     assert_eq!(destination.notes(), Vec::<String>::new());
     assert_eq!(destination.session_domains(), Vec::<&str>::new());

@@ -329,11 +329,9 @@ package-version to discord, sample package-version (no-body):
 
 ```text
 feed-entry to discord, sample feed-entry (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample entry
   part 1:
-    ## Added
-    
-    - a sample change
+    The sample entry\'s text\.
 ```
 
 ```text
@@ -343,7 +341,7 @@ feed-entry to discord, sample feed-entry (plain):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"Read","style":5,"type":2,"url":"https://example.org/entry"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"## Added\n\n- a sample change","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"Read","style":5,"type":2,"url":"https://example.org/entry"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"The sample entry\\'s text\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: A sample entry","url":"https://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ### long
@@ -352,7 +350,7 @@ feed-entry to discord, sample feed-entry (plain):
 
 ```text
 feed-entry to discord, sample feed-entry (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample entry
   part 1:
     - a sample change
     - a sample change
@@ -446,11 +444,9 @@ feed-entry to discord, sample feed-entry (long):
 
 ```text
 message to discord, sample message (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample message
   part 1:
-    ## Added
-    
-    - a sample change
+    What the sample app says\.
 ```
 
 ```text
@@ -460,7 +456,7 @@ message to discord, sample message (plain):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"Release","style":5,"type":2,"url":"https://example.org/release"},{"label":"Changelog","style":5,"type":2,"url":"https://example.org/changelog"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"## Added\n\n- a sample change","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"Release","style":5,"type":2,"url":"https://example.org/release"},{"label":"Changelog","style":5,"type":2,"url":"https://example.org/changelog"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"What the sample app says\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: A sample message","url":"https://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ### long
@@ -469,7 +465,7 @@ message to discord, sample message (plain):
 
 ```text
 message to discord, sample message (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample message
   part 1:
     - a sample change
     - a sample change
@@ -563,11 +559,9 @@ message to discord, sample message (long):
 
 ```text
 run to discord, sample run (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
-    ## Added
-    
-    - a sample change
+    Add a sample
 ```
 
 ```text
@@ -577,7 +571,7 @@ run to discord, sample run (plain):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"run","style":5,"type":2,"url":"https://example.org/run"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"## Added\n\n- a sample change","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"run","style":5,"type":2,"url":"https://example.org/run"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Add a sample","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: CI failed on main","url":"https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ### long
@@ -586,7 +580,7 @@ run to discord, sample run (plain):
 
 ```text
 run to discord, sample run (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
     - a sample change
     - a sample change
@@ -678,7 +672,7 @@ run to discord, sample run (long):
 
 ```text
 run to discord, sample run (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
 ```
 
@@ -689,7 +683,7 @@ run to discord, sample run (no-body):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"run","style":5,"type":2,"url":"https://example.org/run"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"run","style":5,"type":2,"url":"https://example.org/run"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: CI failed on main","url":"https://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ## alert
@@ -700,9 +694,9 @@ run to discord, sample run (no-body):
 
 ```text
 alert to discord, sample alert (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Code scanning alert #1 opened: A sample finding
   part 1:
-    Severity\: sample severity\.
+    Severity\: high\.
 ```
 
 ```text
@@ -712,7 +706,7 @@ alert to discord, sample alert (plain):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"alert","style":5,"type":2,"url":"https://example.org/alert"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Severity\\: sample severity\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"alert","style":5,"type":2,"url":"https://example.org/alert"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Severity\\: high\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Code scanning alert #1 opened: A sample finding","url":"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ### long
@@ -721,9 +715,9 @@ alert to discord, sample alert (plain):
 
 ```text
 alert to discord, sample alert (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Code scanning alert #1 opened: A sample finding
   part 1:
-    Severity\: sample severity\.
+    Severity\: high\.
 ```
 
 ```text
@@ -733,28 +727,7 @@ alert to discord, sample alert (long):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"alert","style":5,"type":2,"url":"https://example.org/alert"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Severity\\: sample severity\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
-```
-
-### no-body
-
-![alert (no-body) on discord](discord/alert-no-body.svg)
-
-```text
-alert to discord, sample alert (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    Severity\: sample severity\.
-```
-
-```text
-alert to discord, sample alert (no-body):
-  post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
-    User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
-    Content-Type: application/json
-    
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"alert","style":5,"type":2,"url":"https://example.org/alert"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Severity\\: sample severity\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"alert","style":5,"type":2,"url":"https://example.org/alert"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Severity\\: high\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Code scanning alert #1 opened: A sample finding","url":"https://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ## pull-request
@@ -765,11 +738,11 @@ alert to discord, sample alert (no-body):
 
 ```text
 pull-request to discord, sample pull-request (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Pull request #1 merged: Add a sample
   part 1:
-    - by sample author
-    - sample head into sample base
-    - labels\: sample labels
+    - by sample\-author
+    - add\-a\-sample into main
+    - labels\: enhancement
 ```
 
 ```text
@@ -779,7 +752,7 @@ pull-request to discord, sample pull-request (plain):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- by sample author\n- sample head into sample base\n- labels\\: sample labels","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- by sample\\-author\n- add\\-a\\-sample into main\n- labels\\: enhancement","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Pull request #1 merged: Add a sample","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ### long
@@ -788,11 +761,11 @@ pull-request to discord, sample pull-request (plain):
 
 ```text
 pull-request to discord, sample pull-request (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Pull request #1 merged: Add a sample
   part 1:
-    - by sample author
-    - sample head into sample base
-    - labels\: sample labels
+    - by sample\-author
+    - add\-a\-sample into main
+    - labels\: enhancement
 ```
 
 ```text
@@ -802,30 +775,7 @@ pull-request to discord, sample pull-request (long):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- by sample author\n- sample head into sample base\n- labels\\: sample labels","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
-```
-
-### no-body
-
-![pull-request (no-body) on discord](discord/pull-request-no-body.svg)
-
-```text
-pull-request to discord, sample pull-request (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    - by sample author
-    - sample head into sample base
-    - labels\: sample labels
-```
-
-```text
-pull-request to discord, sample pull-request (no-body):
-  post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
-    User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
-    Content-Type: application/json
-    
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- by sample author\n- sample head into sample base\n- labels\\: sample labels","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- by sample\\-author\n- add\\-a\\-sample into main\n- labels\\: enhancement","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Pull request #1 merged: Add a sample","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ## issue
@@ -836,10 +786,10 @@ pull-request to discord, sample pull-request (no-body):
 
 ```text
 issue to discord, sample issue (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Issue #3 closed: A sample issue
   part 1:
-    - by sample author
-    - labels\: sample labels
+    - by sample\-author
+    - labels\: bug
 ```
 
 ```text
@@ -849,7 +799,7 @@ issue to discord, sample issue (plain):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"issue","style":5,"type":2,"url":"https://example.org/issue"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- by sample author\n- labels\\: sample labels","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"issue","style":5,"type":2,"url":"https://example.org/issue"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- by sample\\-author\n- labels\\: bug","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Issue #3 closed: A sample issue","url":"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ### long
@@ -858,10 +808,10 @@ issue to discord, sample issue (plain):
 
 ```text
 issue to discord, sample issue (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Issue #3 closed: A sample issue
   part 1:
-    - by sample author
-    - labels\: sample labels
+    - by sample\-author
+    - labels\: bug
 ```
 
 ```text
@@ -871,29 +821,7 @@ issue to discord, sample issue (long):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"issue","style":5,"type":2,"url":"https://example.org/issue"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- by sample author\n- labels\\: sample labels","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
-```
-
-### no-body
-
-![issue (no-body) on discord](discord/issue-no-body.svg)
-
-```text
-issue to discord, sample issue (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    - by sample author
-    - labels\: sample labels
-```
-
-```text
-issue to discord, sample issue (no-body):
-  post:
-    POST «secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true
-    User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
-    Content-Type: application/json
-    
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"issue","style":5,"type":2,"url":"https://example.org/issue"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- by sample author\n- labels\\: sample labels","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"issue","style":5,"type":2,"url":"https://example.org/issue"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"- by sample\\-author\n- labels\\: bug","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Issue #3 closed: A sample issue","url":"https://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ## milestone
@@ -904,11 +832,9 @@ issue to discord, sample issue (no-body):
 
 ```text
 milestone to discord, sample milestone (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
-    ## Added
-    
-    - a sample change
+    The sample milestone\'s description\.
 ```
 
 ```text
@@ -918,7 +844,7 @@ milestone to discord, sample milestone (plain):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"milestone","style":5,"type":2,"url":"https://example.org/milestone"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"## Added\n\n- a sample change","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"milestone","style":5,"type":2,"url":"https://example.org/milestone"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"The sample milestone\\'s description\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01","url":"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ### pre-release
@@ -927,11 +853,9 @@ milestone to discord, sample milestone (plain):
 
 ```text
 milestone to discord, sample milestone (pre-release):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
-    ## Added
-    
-    - a sample change
+    The sample milestone\'s description\.
 ```
 
 ```text
@@ -941,7 +865,7 @@ milestone to discord, sample milestone (pre-release):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"milestone","style":5,"type":2,"url":"https://example.org/milestone"}],"type":1}],"content":"","embeds":[{"color":9406663,"description":"## Added\n\n- a sample change","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"milestone","style":5,"type":2,"url":"https://example.org/milestone"}],"type":1}],"content":"","embeds":[{"color":9406663,"description":"The sample milestone\\'s description\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01","url":"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ### long
@@ -950,7 +874,7 @@ milestone to discord, sample milestone (pre-release):
 
 ```text
 milestone to discord, sample milestone (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
     - a sample change
     - a sample change
@@ -1042,7 +966,7 @@ milestone to discord, sample milestone (long):
 
 ```text
 milestone to discord, sample milestone (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
 ```
 
@@ -1053,7 +977,7 @@ milestone to discord, sample milestone (no-body):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"milestone","style":5,"type":2,"url":"https://example.org/milestone"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Sample project 1.2.0","url":"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"milestone","style":5,"type":2,"url":"https://example.org/milestone"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"","timestamp":"2026-10-31T12:00:00Z","title":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01","url":"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ## report
@@ -1107,9 +1031,9 @@ report to discord, report daily (sample view):
 
 ```text
 nudge to discord, sample nudge (plain):
-  title: sample repository#1 has waited sample waited
+  title: sample-owner/sample-project#1 has waited sample waited
   part 1:
-    Sample project 1\.2\.0\: sample turn \(sample reason\)\, waiting on sample waiting\_on\.
+    Add a sample\: sample turn \(sample reason\)\, waiting on sample waiting\_on\.
 ```
 
 ```text
@@ -1119,7 +1043,7 @@ nudge to discord, sample nudge (plain):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Sample project 1\\.2\\.0\\: sample turn \\(sample reason\\)\\, waiting on sample waiting\\_on\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample repository#1 has waited sample waited","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Add a sample\\: sample turn \\(sample reason\\)\\, waiting on sample waiting\\_on\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-owner/sample-project#1 has waited sample waited","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ### long
@@ -1128,9 +1052,9 @@ nudge to discord, sample nudge (plain):
 
 ```text
 nudge to discord, sample nudge (long):
-  title: sample repository#1 has waited sample waited
+  title: sample-owner/sample-project#1 has waited sample waited
   part 1:
-    Sample project 1\.2\.0\: sample turn \(sample reason\)\, waiting on sample waiting\_on\.
+    Add a sample\: sample turn \(sample reason\)\, waiting on sample waiting\_on\.
 ```
 
 ```text
@@ -1140,7 +1064,7 @@ nudge to discord, sample nudge (long):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Sample project 1\\.2\\.0\\: sample turn \\(sample reason\\)\\, waiting on sample waiting\\_on\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample repository#1 has waited sample waited","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Add a sample\\: sample turn \\(sample reason\\)\\, waiting on sample waiting\\_on\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-owner/sample-project#1 has waited sample waited","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ## rerun
@@ -1151,7 +1075,7 @@ nudge to discord, sample nudge (long):
 
 ```text
 rerun to discord, sample rerun (plain):
-  title: sample repository#1: sample check looks flaky
+  title: sample-owner/sample-project#1: sample check looks flaky
   part 1:
     sample check failed then passed on one head 1 times\; it fails on sample head\. A re\-run of run sample run\_id would call sample call\.
 ```
@@ -1163,7 +1087,7 @@ rerun to discord, sample rerun (plain):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"},{"label":"run","style":5,"type":2,"url":"https://example.org/run"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"sample check failed then passed on one head 1 times\\; it fails on sample head\\. A re\\-run of run sample run\\_id would call sample call\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample repository#1: sample check looks flaky","url":"https://example.org/pull#herald-…
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"},{"label":"run","style":5,"type":2,"url":"https://example.org/run"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"sample check failed then passed on one head 1 times\\; it fails on sample head\\. A re\\-run of run sample run\\_id would call sample call\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-owner/sample-project#1: sample check looks flaky","url":"https://example.org/pull#herald-…
 … cut here; `herald preview --destination discord --kind rerun --sample plain --format wire` prints it all
 ```
 
@@ -1173,7 +1097,7 @@ rerun to discord, sample rerun (plain):
 
 ```text
 rerun to discord, sample rerun (long):
-  title: sample repository#1: sample check looks flaky
+  title: sample-owner/sample-project#1: sample check looks flaky
   part 1:
     sample check failed then passed on one head 1 times\; it fails on sample head\. A re\-run of run sample run\_id would call sample call\.
 ```
@@ -1185,7 +1109,7 @@ rerun to discord, sample rerun (long):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"},{"label":"run","style":5,"type":2,"url":"https://example.org/run"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"sample check failed then passed on one head 1 times\\; it fails on sample head\\. A re\\-run of run sample run\\_id would call sample call\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample repository#1: sample check looks flaky","url":"https://example.org/pull#herald-…
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"},{"label":"run","style":5,"type":2,"url":"https://example.org/run"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"sample check failed then passed on one head 1 times\\; it fails on sample head\\. A re\\-run of run sample run\\_id would call sample call\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-owner/sample-project#1: sample check looks flaky","url":"https://example.org/pull#herald-…
 … cut here; `herald preview --destination discord --kind rerun --sample long --format wire` prints it all
 ```
 
@@ -1197,9 +1121,9 @@ rerun to discord, sample rerun (long):
 
 ```text
 dequeued to discord, sample dequeued (plain):
-  title: sample repository#1 left the merge queue
+  title: sample-owner/sample-project#1 left the merge queue
   part 1:
-    Sample project 1\.2\.0 left the merge queue at sample left\: sample reason\.
+    Add a sample left the merge queue at sample left\: sample reason\.
 ```
 
 ```text
@@ -1209,7 +1133,7 @@ dequeued to discord, sample dequeued (plain):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Sample project 1\\.2\\.0 left the merge queue at sample left\\: sample reason\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample repository#1 left the merge queue","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Add a sample left the merge queue at sample left\\: sample reason\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-owner/sample-project#1 left the merge queue","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ### long
@@ -1218,9 +1142,9 @@ dequeued to discord, sample dequeued (plain):
 
 ```text
 dequeued to discord, sample dequeued (long):
-  title: sample repository#1 left the merge queue
+  title: sample-owner/sample-project#1 left the merge queue
   part 1:
-    Sample project 1\.2\.0 left the merge queue at sample left\: sample reason\.
+    Add a sample left the merge queue at sample left\: sample reason\.
 ```
 
 ```text
@@ -1230,7 +1154,7 @@ dequeued to discord, sample dequeued (long):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Sample project 1\\.2\\.0 left the merge queue at sample left\\: sample reason\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample repository#1 left the merge queue","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"pull","style":5,"type":2,"url":"https://example.org/pull"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"Add a sample left the merge queue at sample left\\: sample reason\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample-owner/sample-project#1 left the merge queue","url":"https://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ## readiness
@@ -1241,9 +1165,9 @@ dequeued to discord, sample dequeued (long):
 
 ```text
 readiness to discord, sample readiness (plain):
-  title: sample view is not ready
+  title: queue is not ready
   part 1:
-    1 still hold the release of sample view back\; sample milestone\_title is due in 1 days\, on sample due\.
+    1 still hold the release of queue back\; sample milestone\_title is due in 1 days\, on sample due\.
 ```
 
 ```text
@@ -1253,7 +1177,7 @@ readiness to discord, sample readiness (plain):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"milestone","style":5,"type":2,"url":"https://example.org/milestone"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"1 still hold the release of sample view back\\; sample milestone\\_title is due in 1 days\\, on sample due\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample view is not ready","url":"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"milestone","style":5,"type":2,"url":"https://example.org/milestone"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"1 still hold the release of queue back\\; sample milestone\\_title is due in 1 days\\, on sample due\\.","timestamp":"2026-10-31T12:00:00Z","title":"queue is not ready","url":"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```
 
 ### long
@@ -1262,9 +1186,9 @@ readiness to discord, sample readiness (plain):
 
 ```text
 readiness to discord, sample readiness (long):
-  title: sample view is not ready
+  title: queue is not ready
   part 1:
-    1 still hold the release of sample view back\; sample milestone\_title is due in 1 days\, on sample due\.
+    1 still hold the release of queue back\; sample milestone\_title is due in 1 days\, on sample due\.
 ```
 
 ```text
@@ -1274,5 +1198,5 @@ readiness to discord, sample readiness (long):
     User-Agent: DiscordBot (https://github.com/nightworksio/herald, «version»)
     Content-Type: application/json
     
-    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"milestone","style":5,"type":2,"url":"https://example.org/milestone"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"1 still hold the release of sample view back\\; sample milestone\\_title is due in 1 days\\, on sample due\\.","timestamp":"2026-10-31T12:00:00Z","title":"sample view is not ready","url":"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
+    {"allowed_mentions":{"parse":[],"roles":[]},"components":[{"components":[{"label":"milestone","style":5,"type":2,"url":"https://example.org/milestone"}],"type":1}],"content":"","embeds":[{"color":14916134,"description":"1 still hold the release of queue back\\; sample milestone\\_title is due in 1 days\\, on sample due\\.","timestamp":"2026-10-31T12:00:00Z","title":"queue is not ready","url":"https://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"}]}
 ```

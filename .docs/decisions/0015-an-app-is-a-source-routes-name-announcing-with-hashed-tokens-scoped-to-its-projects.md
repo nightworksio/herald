@@ -1,6 +1,6 @@
 # ADR-0015: An app is a source routes name, announcing with hashed tokens scoped to its projects
 
-**Status:** Accepted; an event's kind and its `version` and `prerelease` superseded by [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md), under which an app sends any kind the config knows, with its attributes; extended by [ADR-0064](0064-a-ci-run-s-id-token-is-its-credential.md), under which a CI run's ID token is an app's credential too
+**Status:** Accepted; an event's kind and its `version` and `prerelease` superseded by [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md), under which an app sends any kind the config knows, with its attributes; extended by [ADR-0064](0064-a-ci-run-s-id-token-is-its-credential.md), under which a CI run's ID token is an app's credential too, and by [ADR-0121](0121-an-app-s-event-no-route-takes-is-answered-422-each-route-standing-passed-and-doctor-names-a-declared-kind-no-route-takes.md), under which an event no route takes is answered 422 and refused by the CLI, and by [ADR-0115](0115-a-route-mentions-the-one-person-an-attribute-of-its-event-names-by-their-id-on-its-destination-and-an-event-naming-one-it-cannot-is-refused.md), under which an event naming a person a route cannot mention is answered 422
 **Date:** 2026-11-05
 
 ## Context

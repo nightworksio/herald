@@ -6,7 +6,7 @@ use herald_core::{allowed, status};
 use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Host, Interacted,
     Interacts, Permit, Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session,
-    Setup, optional,
+    Setup, StandIn, optional,
 };
 use herald_ports::{Boxed, DynSecrets, Request, Response, Secret, SecretError};
 use jiff::SignedDuration;
@@ -15,7 +15,7 @@ use crate::held::Syncing;
 use crate::interact::{self, Heard, Interacting, accepted};
 use crate::interactions::{Interactions, Via};
 use crate::matrix::{self, MATRIX, Matrix};
-use crate::options::{DestinationOptions, RouteOptions};
+use crate::options::{DestinationOptions, RouteOptions, room_stand_in};
 use crate::setup::Setting;
 
 /// A homeserver's transaction: `Authorization: Bearer <hs_token>`.
@@ -81,6 +81,12 @@ impl DestinationConfig for DestinationOptions {
 
     fn answering(&self) -> Option<Answering> {
         self.interactions.as_ref().map(Interactions::answering)
+    }
+
+    fn person(&self, id: &str) -> Result<(), String> {
+        crate::request::user_id(id).then_some(()).ok_or_else(|| {
+            "a Matrix user id is written with its server, such as @ada:example.org".to_owned()
+        })
     }
 
     fn workspace(&self) -> Result<String, String> {
@@ -191,6 +197,10 @@ impl DestinationKind for MatrixKind {
     const CARRIES: &[&str] = crate::declared::CARRIES;
     const PRESET_WRITES: &[&str] = &["room"];
     const ADDRESSING: &[&str] = &["room"];
+    const ROUTE_STAND_INS: &[StandIn] = &[StandIn {
+        key: "room",
+        value: room_stand_in,
+    }];
 
     type Options = DestinationOptions;
     type Route = RouteOptions;

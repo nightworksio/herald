@@ -203,26 +203,13 @@ impl Loader<'_> {
     }
 
     fn dry_render(&mut self, templates: &Templates, read: &Read) {
-        let Some(rendered) = &read.rendered else {
+        let Some(renders) = &read.rendered else {
             return;
         };
         let route = &read.config.route;
         let limits = read.config.profile.limits;
-        let mut parts = vec![
-            (
-                title_template(&rendered.template),
-                rendered.title_span.clone(),
-                rendered.title_path.clone(),
-                Some(limits.title),
-            ),
-            (
-                body_template(&rendered.template),
-                rendered.body_span.clone(),
-                rendered.body_path.clone(),
-                None,
-            ),
-        ];
-        parts.extend(read.thread.as_ref().map(|thread| {
+        let mut shared = Vec::new();
+        shared.extend(read.thread.as_ref().map(|thread| {
             (
                 thread_template(&route.id),
                 thread.span(),
@@ -230,7 +217,7 @@ impl Loader<'_> {
                 Some(limits.thread_name),
             )
         }));
-        parts.extend(read.group.as_ref().map(|key| {
+        shared.extend(read.group.as_ref().map(|key| {
             (
                 group_template(&route.id),
                 key.span(),
@@ -252,6 +239,27 @@ impl Loader<'_> {
         });
         let boards = sample_boards();
         for event in &events {
+            let parts: Vec<Compiled> = renders
+                .of(event.kind())
+                .into_iter()
+                .flat_map(|rendered| {
+                    [
+                        (
+                            title_template(&rendered.template),
+                            rendered.title_span.clone(),
+                            rendered.title_path.clone(),
+                            Some(limits.title),
+                        ),
+                        (
+                            body_template(&rendered.template),
+                            rendered.body_span.clone(),
+                            rendered.body_path.clone(),
+                            None,
+                        ),
+                    ]
+                })
+                .chain(shared.iter().cloned())
+                .collect();
             let views: Vec<Option<Showing<'_>>> = if *event.kind() == Kind::REPORT {
                 boards
                     .iter()
@@ -288,7 +296,7 @@ impl Loader<'_> {
         &mut self,
         templates: &Templates,
         context: &Context<'_>,
-        parts: &[(String, Range<usize>, String, Option<usize>)],
+        parts: &[Compiled],
     ) -> bool {
         let sample = match context.group {
             Some(_) => format!("group of sample {} events", context.event.kind()),
@@ -325,6 +333,11 @@ impl Loader<'_> {
         true
     }
 }
+
+/// A compiled template a route renders a sample with: its name, where and
+/// at which key it is written, and the most characters it renders on one
+/// line, where it renders one.
+type Compiled = (String, Range<usize>, String, Option<usize>);
 
 /// The key a sample group is rendered under.
 const SAMPLE_KEY: &str = "v1.0.0";

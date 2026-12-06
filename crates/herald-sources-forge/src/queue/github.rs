@@ -1,7 +1,9 @@
 use std::fmt::Write as _;
 
 use super::Titled;
-use herald_core::{Changed, Checks, Mergeable, Pull, QueueEntry, Review, Turn, Visibility};
+use herald_core::{
+    Association, Changed, Checks, Mergeable, Pull, QueueEntry, Review, Turn, Visibility,
+};
 use herald_ports::Request;
 use herald_wire::SourceError;
 use jiff::Timestamp;
@@ -46,7 +48,7 @@ fn fields(ask: Ask) -> String {
     };
     let entry = if ask.queue { ENTRY } else { "" };
     format!(
-        "number title url isDraft createdAt updatedAt baseRefName{changed} author {{ __typename login }} labels(first: {MOST_NAMED}) {{ nodes {{ name }} }} reviewDecision reviewRequests(first: {MOST_NAMED}) {{ totalCount nodes {{ requestedReviewer {{ ... on User {{ login }} ... on Bot {{ login }} ... on Mannequin {{ login }} ... on Team {{ combinedSlug }} }} }} }} mergeable mergeStateStatus isInMergeQueue{entry} headRefOid headRefName milestone {{ title }} commits(last: 1) {{ nodes {{ commit {{ statusCheckRollup {{ state contexts(first: {MOST_NAMED}) {{ nodes {{ __typename ... on CheckRun {{ name conclusion }} ... on StatusContext {{ context state }} }} }} }} }} }} }}"
+        "number title url isDraft createdAt updatedAt baseRefName{changed} author {{ __typename login }} authorAssociation labels(first: {MOST_NAMED}) {{ nodes {{ name }} }} reviewDecision reviewRequests(first: {MOST_NAMED}) {{ totalCount nodes {{ requestedReviewer {{ ... on User {{ login }} ... on Bot {{ login }} ... on Mannequin {{ login }} ... on Team {{ combinedSlug }} }} }} }} mergeable mergeStateStatus isInMergeQueue{entry} headRefOid headRefName milestone {{ title }} commits(last: 1) {{ nodes {{ commit {{ statusCheckRollup {{ state contexts(first: {MOST_NAMED}) {{ nodes {{ __typename ... on CheckRun {{ name conclusion }} ... on StatusContext {{ context state }} }} }} }} }} }} }}"
     )
 }
 
@@ -273,6 +275,7 @@ struct Node {
     created_at: Timestamp,
     updated_at: Timestamp,
     author: Option<Author>,
+    author_association: Option<String>,
     labels: Option<Connection<Label>>,
     review_decision: Option<String>,
     review_requests: Option<Requests>,
@@ -307,6 +310,7 @@ impl Entry {
             since: Some(self.enqueued_at),
             estimate: self.estimated_time_to_merge,
             left: None,
+            entered_by: None,
         }
     }
 }
@@ -441,6 +445,10 @@ impl Node {
             title: self.title,
             url: self.url,
             author: self.author.map(|author| author.login),
+            association: self
+                .author_association
+                .as_deref()
+                .and_then(Association::of_github),
             bot,
             draft: self.is_draft,
             labels: self

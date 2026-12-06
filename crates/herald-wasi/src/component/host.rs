@@ -5,9 +5,21 @@ use herald_compose::{EGRESS_GUARDED, Host, KvAt, Reaching, SqlAt, UNOFFERED, Uno
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
 
-use herald_ports::{Base, Outbound};
+use herald_ports::{Base, DynTimer, Outbound, Timer};
+use send_wrapper::SendWrapper;
 
 use super::http::WasiHttp;
+
+/// Waiting, with the component's own monotonic clock.
+pub(super) struct WasiTimer;
+
+impl Timer for WasiTimer {
+    fn sleep(&self, duration: std::time::Duration) -> impl Future<Output = ()> + Send {
+        SendWrapper::new(async move {
+            wstd::task::sleep(duration.into()).await;
+        })
+    }
+}
 
 /// A `wasi:http` host: its environment, and what reaches out through it.
 pub(super) struct WasiHost {
@@ -50,6 +62,10 @@ impl Host for WasiHost {
         plain(outbound, "a WASI component")?;
         Reaching::unresolved(base, self.var(EGRESS_GUARDED))
             .map(|reaching| WasiHttp::new(reaching, outbound))
+    }
+
+    fn timer(&self) -> Option<&dyn DynTimer> {
+        Some(&WasiTimer)
     }
 
     fn var(&self, name: &str) -> Option<&str> {

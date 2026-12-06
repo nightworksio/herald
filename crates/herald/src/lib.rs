@@ -66,7 +66,7 @@ pub use signals::stopped;
 
 use announce::{Announce, Routed, announcing, announcing_from};
 use cli::{Activitypub, Cli, Command, Reading, RunForge, Running, Tokens};
-use doctoring::DoctorArgs;
+use doctoring::{DoctorArgs, Doctoring};
 use herald_compose::Log;
 use herald_compose::told::{chored, polled_as, skipped, why};
 use herald_compose::{GITHUB_TOKEN, Hosting};
@@ -128,7 +128,8 @@ async fn stopping(
     };
     let reading = match cli.command {
         Command::Init(asked) => {
-            return initialised(&cli.config, &asked, (vars, connect), (out, err)).await;
+            let init = initialised(&cli.config, &asked, (vars, connect), (out, err));
+            return Box::pin(init).await;
         }
         Command::Import(asked) => {
             return imported(&cli.config, &asked, (vars, connect), (out, err)).await;
@@ -136,6 +137,7 @@ async fn stopping(
         Command::Token(Tokens::Marker) => return marker(random_secret(), out, err),
         Command::Token(Tokens::New { app }) => return apps::token(&app, random_secret(), out, err),
         Command::Token(Tokens::Status) => return status::token(random_secret(), out, err),
+        Command::Token(Tokens::Store) => return stores::token(random_secret(), out, err),
         Command::Health { url, timeout } => {
             let listen = vars.get(LISTEN).map(String::as_str);
             let configured = || {
@@ -151,8 +153,8 @@ async fn stopping(
         }
         Command::Read(reading) => reading,
     };
-    let doctored = match reading {
-        Reading::Doctor(asked) => Some(asked),
+    let doctored = match &reading {
+        Reading::Doctor(Doctoring { asked, .. }) => Some(*asked),
         _ => None,
     };
     if doctored.is_some_and(|asked| asked.permissions) {
@@ -194,10 +196,12 @@ async fn stopping(
         .hearing(log.heard().clone())
         .missing(log.missed().clone());
     let connect = &within;
-    let run = match answered(reading, &config, &cli.config, vars, connect, out, err).await {
+    let answering = answered(reading, &config, &cli.config, vars, connect, out, err);
+    let run = match Box::pin(answering).await {
         ControlFlow::Continue(run) => run,
         ControlFlow::Break(code) => return code,
     };
+    let log = log.unfilled(config.left_out());
     let done = {
         let out = &mut Logged::new(out, &log);
         out.told(&herald_compose::told::configured(&config));
@@ -231,7 +235,7 @@ async fn initialised(
             .then_some(&rpassword::read_password),
     };
     let done = init::initialising(path, asked, (answers, out), (random_secret, &trying));
-    finished(done.await, err)
+    finished(Box::pin(done).await, err)
 }
 
 /// `herald import` as `asked`, into the config at `path`, answered on
@@ -351,6 +355,7 @@ async fn ran(
             let printed = Printed::of(private, config.cli.private);
             polling(&config, vars, connect, printed, out).await
         }
+        Running::Merge => merging::round(&config, vars, connect, out).await,
         Running::Housekeep => housekeeping(&config, vars, connect, out).await,
         Running::Server { listen } => {
             serving(&config, vars, connect, listen.as_deref(), out, stop).await
@@ -411,10 +416,10 @@ async fn answered(
 ) -> ControlFlow<u8, Running> {
     ControlFlow::Break(match reading {
         Reading::Doctor(asked) => {
-            doctoring::doctoring(config, path, asked, vars, connect, out).await
+            doctoring::doctoring(config, path, &asked, vars, connect, (out, err)).await
         }
         Reading::Store => {
-            say(out, config.store.kind());
+            say(out, config.clone().on(Hosting::Actions.name()).store.kind());
             DONE
         }
         Reading::Orphans(cli::Orphaning::Clear {
@@ -447,7 +452,7 @@ async fn answered(
             let printed = Printed::of(private, config.cli.private);
             let asked = ((queue.as_deref(), printed), apply);
             let done = merging::merging(config, vars, connect, asked, out);
-            finished(done.await, err)
+            finished(Box::pin(done).await, err)
         }
         Reading::Queue {
             view,
@@ -589,20 +594,31 @@ fn loaded(path: &str, text: &str, vars: &BTreeMap<String, String>) -> Result<Con
     let beside = Beside::new(directory, vars)?;
     let mut config = load_with(path, text, &beside, &herald_compose::kinds())
         .map_err(|errors| errors.to_string())?;
+    beside_config(&mut config, directory);
+    for layered in config.layers.each.values_mut() {
+        beside_config(layered, directory);
+    }
+    Ok(config)
+}
+
+/// `config` with its SQLite store's file, where it keeps one, read beside
+/// the config in `directory`.
+fn beside_config(config: &mut Config, directory: &Path) {
     if let Some(options) = config.store.of::<herald_store_sqlite::StoreOptions>() {
         let mut options = options.clone();
         options.path = Some(options.file(directory).display().to_string());
         config.store = herald_config::ConfiguredStore::new(options);
     }
-    Ok(config)
 }
 
 /// The files a config in `directory` names, each read from beside it or
-/// from a directory `[files] allowed` names within `reach`.
+/// from a directory `[files] allowed` names within `reach`, and the
+/// variables it reads from `vars`.
 struct Beside<'a> {
     directory: &'a Path,
     own: Option<PathBuf>,
     reach: Reach,
+    vars: &'a BTreeMap<String, String>,
 }
 
 impl<'a> Beside<'a> {
@@ -613,7 +629,7 @@ impl<'a> Beside<'a> {
     ///
     /// Where [`FILES_ALLOWED`] lists a directory that is not absolute or
     /// not one on this host, naming none of it.
-    fn new(directory: &'a Path, vars: &BTreeMap<String, String>) -> Result<Self, String> {
+    fn new(directory: &'a Path, vars: &'a BTreeMap<String, String>) -> Result<Self, String> {
         let own = canonical(dotted(directory));
         let reach = match var(vars, FILES_ALLOWED) {
             Some(listed) => Reach::Listed(
@@ -636,6 +652,7 @@ impl<'a> Beside<'a> {
             directory,
             own,
             reach,
+            vars,
         })
     }
 
@@ -729,6 +746,10 @@ impl herald_config::Files for Beside<'_> {
 
     fn resolved(&self, directory: &str) -> Option<String> {
         canonical(Path::new(directory)).map(|resolved| resolved.display().to_string())
+    }
+
+    fn variable(&self, name: &str) -> Option<String> {
+        var(self.vars, name).map(str::to_owned)
     }
 }
 

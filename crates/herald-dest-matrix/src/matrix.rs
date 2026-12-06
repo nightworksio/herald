@@ -337,6 +337,7 @@ pub fn profile() -> Profile {
             reads_back: true,
             edits: true,
             mentions: MentionStyle::Users(MENTION_ROOM),
+            people: true,
             interactions: false,
         },
         symbols: herald_core::Symbols::DEFAULT,

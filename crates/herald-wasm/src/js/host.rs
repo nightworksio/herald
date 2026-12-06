@@ -134,6 +134,10 @@ impl Host for JsHost {
         &WebSigner
     }
 
+    fn timer(&self) -> Option<&dyn herald_ports::DynTimer> {
+        Some(&super::sessions::JsTimer)
+    }
+
     fn verifier(&self) -> &WebVerifier {
         &WebVerifier
     }

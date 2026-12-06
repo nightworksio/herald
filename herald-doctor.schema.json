@@ -153,6 +153,13 @@
     "online": {
       "description": "Whether every secret was read and each destination asked.",
       "type": "boolean"
+    },
+    "unfilled": {
+      "description": "Each value still to fill, as a placeholder holds its place, with\nwhat no run reads until it is filled.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "required": [
@@ -161,6 +168,7 @@
     "gaps",
     "notes",
     "mistakes",
+    "unfilled",
     "federation"
   ],
   "$defs": {

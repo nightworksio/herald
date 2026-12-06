@@ -42,6 +42,8 @@ pub enum Made {
     Forge,
     /// herald: a chat gesture (ADR-0098).
     Chat,
+    /// herald: a rule's entry (ADR-0124).
+    Rule,
 }
 
 impl Made {
@@ -57,6 +59,7 @@ impl fmt::Display for GestureKey {
         let made = match self.made {
             Made::Forge => "",
             Made::Chat => "/chat",
+            Made::Rule => "/rule",
         };
         write!(
             f,
@@ -236,6 +239,10 @@ pub struct GestureRecord {
     /// What herald's own queue recorded for it.
     #[serde(default, skip_serializing_if = "Own::is_empty")]
     pub own: Own,
+    /// What entered the pull request, as a `dequeued` event's
+    /// `entered_by` writes it, where herald recorded it (ADR-0078).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entered_by: Option<String>,
 }
 
 impl GestureRecord {
@@ -302,6 +309,7 @@ mod tests {
             }),
             taken_out: Vec::new(),
             own: Own::default(),
+            entered_by: None,
         }
     }
 

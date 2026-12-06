@@ -21,6 +21,7 @@ pub struct Kinds {
     destinations: Vec<Box<dyn Kinded>>,
     sources: Vec<Box<dyn SourceKinded>>,
     stores: Vec<Box<dyn StoreKinded>>,
+    hosts: Vec<&'static str>,
 }
 
 impl Kinds {
@@ -171,6 +172,20 @@ impl Kinds {
         self
     }
 
+    /// These kinds, read on the hosts named `hosts`, each of which may
+    /// keep its records in a store of its own under `[layers.<host>]`.
+    #[must_use]
+    pub fn hosts(mut self, hosts: &[&'static str]) -> Self {
+        self.hosts.extend_from_slice(hosts);
+        self
+    }
+
+    /// The name of every host it is read on.
+    #[must_use]
+    pub fn host_names(&self) -> &[&'static str] {
+        &self.hosts
+    }
+
     /// Every store kind's name, as `kind` writes it.
     #[must_use]
     pub fn store_kinds(&self) -> Vec<&'static str> {
@@ -206,6 +221,7 @@ impl fmt::Debug for Kinds {
             .field("destinations", &self.destination_kinds())
             .field("sources", &self.source_kinds())
             .field("stores", &self.store_kinds())
+            .field("hosts", &self.hosts)
             .finish()
     }
 }
@@ -326,6 +342,7 @@ where
         at: At<'_>,
         read: &dyn Fn(&str) -> Result<String, String>,
     ) -> Option<Destination> {
+        let rest = loader.stood_in(rest, K::STAND_INS);
         let options = loader.typed::<K::Options>(rest, at.path)?;
         admitted(
             loader,
@@ -343,6 +360,7 @@ where
         placing: Placing<'_>,
     ) -> Option<(Placed, &'static str, bool)> {
         let options = destination.of::<K::Options>()?;
+        let rest = loader.stood_in(rest, K::ROUTE_STAND_INS);
         let route = loader.typed::<K::Route>(rest, at.path)?;
         let faults = K::placed(options, &route, placing);
         Some((Placed::new(route), K::LABEL, clean(loader, at, &faults)))
@@ -491,6 +509,7 @@ where
         at: At<'_>,
         read: &dyn Fn(&str) -> Result<String, String>,
     ) -> Option<Source> {
+        let rest = loader.stood_in(rest, K::STAND_INS);
         let file = loader.typed::<K::File>(rest, at.path)?;
         match K::checked(file).and_then(|options| K::read(options, read)) {
             Ok(options) => Some(Source::new(options)),
@@ -537,8 +556,9 @@ where
     }
 
     fn parse(&self, loader: &mut Loader<'_>, rest: Value<'_>) -> Option<ConfiguredStore> {
+        let at = loader.store_at().to_owned();
         loader
-            .typed::<K::Options>(rest, "store")
+            .typed::<K::Options>(rest, &at)
             .map(ConfiguredStore::new)
     }
 
@@ -571,7 +591,7 @@ mod tests {
         assert_eq!(none.store_kinds(), Vec::<&str>::new());
         assert_eq!(
             format!("{none:?}"),
-            "Kinds { destinations: [], sources: [], stores: [] }"
+            "Kinds { destinations: [], sources: [], stores: [], hosts: [] }"
         );
         assert!(none.source_named("github").is_none());
         assert!(none.destination_named("discord").is_none());

@@ -87,11 +87,13 @@ pub async fn secrets<S: Secrets>(config: &Config, secrets: &S, here: &Here) -> F
 
 /// What each route's platform says of it, asked through the `Http`
 /// `connected` gives the route and the connections `streams` opens to what
-/// it names, with nothing posted (ADR-0002, ADR-0094).
+/// it names, with nothing posted, `running` the workflow file doctor runs
+/// from (ADR-0002, ADR-0087, ADR-0094).
 pub async fn online<H: Http, G: Signer>(
     connected: &Connected<H>,
     (signer, now): (&G, Timestamp),
     streams: &dyn Streams,
+    running: Option<&super::merging::Workflow>,
 ) -> Findings {
     let mut findings = Findings::default();
     let mut refused = BTreeSet::new();
@@ -156,7 +158,7 @@ pub async fn online<H: Http, G: Signer>(
         .map(|(source, http)| (source, http as &dyn DynHttp))
         .collect();
     findings.extend(probed(&sources).await);
-    findings.extend(super::merging::forge_said(&sources).await);
+    findings.extend(super::merging::forge_said(&sources, running).await);
     findings
 }
 

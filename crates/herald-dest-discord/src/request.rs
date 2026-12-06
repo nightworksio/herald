@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 
 use crate::discord::{DISCORD, Discord};
 use crate::interact::subscribe_button;
-use crate::interactions::{SNOWFLAKE_DIGITS, Subscribe};
+use crate::interactions::{SNOWFLAKE_DIGITS, Subscribe, snowflake};
 use crate::revise;
 
 /// The path of `segments` under Discord's API, each through the one
@@ -131,7 +131,17 @@ pub(crate) fn message(
         .iter()
         .map(herald_core::RoleId::as_str)
         .collect();
-    let content: Vec<String> = roles.iter().map(|role| format!("<@&{role}>")).collect();
+    let users: Vec<&str> = announcement
+        .mentioned
+        .iter()
+        .map(String::as_str)
+        .filter(|user| snowflake(user))
+        .collect();
+    let content: Vec<String> = roles
+        .iter()
+        .map(|role| format!("<@&{role}>"))
+        .chain(users.iter().map(|user| format!("<@{user}>")))
+        .collect();
     let mut embed = Map::new();
     embed.insert("title".to_owned(), json!(announcement.title.plain()));
     embed.insert(
@@ -173,10 +183,11 @@ pub(crate) fn message(
         buttons(&discord.wording, announcement, subscribe)
             .map(|components| ("components".to_owned(), components)),
     );
-    body.insert(
-        "allowed_mentions".to_owned(),
-        json!({ "parse": [], "roles": roles }),
-    );
+    let mut allowed = Map::new();
+    allowed.insert("parse".to_owned(), json!([]));
+    allowed.insert("roles".to_owned(), json!(roles));
+    allowed.extend((!users.is_empty()).then(|| ("users".to_owned(), json!(users))));
+    body.insert("allowed_mentions".to_owned(), Value::Object(allowed));
     body.extend(deduplicated.then(|| {
         (
             "nonce".to_owned(),

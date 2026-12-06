@@ -3,6 +3,7 @@ use herald_ports::{Credential, Response};
 use jiff::SignedDuration;
 use serde_json::Value;
 
+use crate::acts::{Act, lacked};
 use crate::discord::{DISCORD, Discord};
 
 /// The id `field` of `value` holds, where it holds one that is not empty.
@@ -43,15 +44,34 @@ pub(crate) fn error_text(body: &Value) -> String {
 
 /// What a failed response means: when to ask again, or why Discord refused.
 pub(crate) fn failure(response: &Response, waits: Waits) -> Option<Sent> {
-    let body = json(response);
-    response.failure(waits, waited(&body), DISCORD, || error_text(&body))
+    refusal(response, waits, None)
 }
 
-pub(crate) fn read(discord: &Discord, step: &Step, response: &Response) -> Sent {
+/// What a failed response to the bot's `act` means: as [`failure`] reads
+/// it, and where Discord says the bot lacks a permission, the permissions
+/// the act needs.
+pub(crate) fn refusal(response: &Response, waits: Waits, act: Option<Act>) -> Option<Sent> {
+    let body = json(response);
+    response.failure(waits, waited(&body), DISCORD, || {
+        let said = error_text(&body);
+        match act.filter(|_| lacked(&body)) {
+            Some(act) => format!("{said}: {}", act.missing()),
+            None => said,
+        }
+    })
+}
+
+/// What Discord's `response` to `step`, the bot's `act` where a bot took
+/// it, says landed.
+pub(crate) fn read(
+    discord: &Discord,
+    (step, act): (&Step, Option<Act>),
+    response: &Response,
+) -> Sent {
     if herald_core::already_deleted(step, response.status) {
         return Sent::Landed(Facts::default());
     }
-    if let Some(sent) = failure(response, discord.waits) {
+    if let Some(sent) = refusal(response, discord.waits, act) {
         return sent;
     }
     let body = json(response);

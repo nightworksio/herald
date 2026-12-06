@@ -74,6 +74,27 @@ and nothing else.
    - **Housekeeping.** It archives or locks a release thread after the route's
      `archive_after` or `lock_after`, and pins the newest release, unpinning
      the one it replaces.
+   - **Permissions.** Each step the bot takes needs the channel permissions
+     Discord's documentation names for it: View Channel to see the channel;
+     Send Messages to post, to open a forum's post and to crosspost its own
+     message; Create Public Threads to open a thread from a message; Send
+     Messages in Threads to post into a thread, which Send Messages does not
+     grant there; Pin Messages to pin and unpin a message; Manage Threads to
+     lock a thread, to change a locked thread or a message in it, and to pin
+     a forum's post; Read Message History to read its posts and pins back
+     and to reply to a post. The bot renames and archives a thread it opened,
+     and edits and deletes its own messages, with no permission more.
+     `herald doctor --online` resolves the bot's permissions in each routed
+     channel as Discord does: `@everyone`'s with each of the bot's roles',
+     every permission for the server's owner or where one of them is
+     Administrator; then the channel's overwrite of `@everyone`, the union
+     of its overwrites of the bot's roles, and the bot's own overwrite, each
+     deny laid before its allow. Without View Channel nothing else is left.
+     A thread the bot opens takes the channel's overwrites. Doctor names each
+     permission the route's steps need and the channel withholds, with what
+     herald cannot do without it. Where Discord refuses a step with its
+     error code 50013, the refusal names what the step does and the
+     permissions it needs.
    - **Bot or webhook.** A webhook URL posts with nothing to set up, into a
      text or announcement channel or as a forum post. It cannot crosspost,
      open a thread from a message, list the channel's posts for destination

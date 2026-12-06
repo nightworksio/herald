@@ -193,6 +193,9 @@ Every host answering herald's requests serves the record as a page where
   status` prints one with the line `[status] tokens` keeps, its SHA-256
   alone, and the reader sends it as `Authorization: Bearer <token>`. A
   request with no such token is refused with 401 before the record is read.
+- A `[status]` token opens nothing else: a Worker's store endpoint takes
+  only the tokens `[store] tokens` holds
+  ([ADR-0119](decisions/0119-the-cli-reaches-a-store-a-worker-keeps-through-the-worker-s-store-endpoint-with-a-store-token.md)).
 
 ```toml
 [status]

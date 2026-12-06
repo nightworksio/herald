@@ -62,6 +62,7 @@ fn cars(body: &[u8], parse: usize) -> Result<BTreeMap<u64, QueueEntry>, herald_w
             since: Some(car.created_at),
             estimate: None,
             left: None,
+            entered_by: None,
         };
         entries.insert(car.merge_request.iid, entry);
     }

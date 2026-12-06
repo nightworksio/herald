@@ -67,7 +67,10 @@ mod verification;
 mod vouching;
 mod withdraw;
 
-pub use announce::{Announced, Outcome, Ports, Stop, Within, announce, announce_within};
+pub use announce::{
+    Announced, Outcome, Ports, Stop, Within, announce, announce_within, app_routes, unmentioned,
+    unrouted_reason,
+};
 pub use applying::{
     Applied, Applying, Done, Planned, PlansAsked, RerunApplied, RerunPlans, SHARED_INSTALLATION,
     SigningIn, UNCHOSEN, UNFINISHED, UNKEPT, UNPLANNED, UNPLANNED_WITHHELD, UNSEPARATED,
@@ -83,10 +86,10 @@ pub use budget::{Budget, Requests};
 pub use command_answers::{Answer, completed, deferral, interact, press_deferral, replied};
 pub use doctor::{
     Cadence, EGRESS_GUARDED, Egress, Federation, FeedShown, Findings, Gap, GrantShown, Here, Layer,
-    MOST_SKIPPED_NAMED, Memory, OwnKey, PeerShown, Pulls, PushShown, Reached, Rounds, RunShown,
-    Shown, Smtp, SourceShown, Tier, Upgrade, codeowners, doctor, egress_guarded, federation,
-    forge_teams, granted, handed_over, kept_tokens, keys, online, recalls, secrets, shared,
-    unserved, unsigned,
+    MOST_SKIPPED_NAMED, Memory, OwnKey, PeerShown, Period, Pulls, PushShown, Reached, Rounds,
+    RunShown, Shown, Smtp, SourceShown, Tier, Upgrade, Wake, Workflow, Wrangler, codeowners,
+    doctor, egress_guarded, federation, forge_teams, granted, handed_over, kept_tokens, keys,
+    online, recalls, secrets, shared, unserved, unsigned,
 };
 pub use follows::{FollowError, Followed, followed};
 pub use halted::UNSAID_FAILURE;
@@ -94,12 +97,13 @@ pub use herald_kinds::Replying;
 pub use housekeep::{Chored, Housekept, HousekeptSchedule, housekeep, housekeep_announcing};
 pub use installations::AHEAD as MINTED_AHEAD;
 pub use merging::{
-    Acted, BranchSaid, COMMANDED, Cancel, Cancels, DRAFTED, Found, GONE, Handing, Judged,
-    METHODS_UNREAD, MergeQueueRead, Next, OWN_DRAFTED, OWN_REGESTURED, OWN_UNSAID, RACED,
-    RACED_OUT, RECANCELLED, REGESTURED, SERVED, Took, TookOut, UNDUE, UNHANDED, UNMATCHED,
-    UNMATCHED_OUT, UNNAMED, UNNAMED_CANCEL, UNREAD_AGAIN, UNREAD_CANCEL, UNRECORDED_HEAD, UNROLED,
-    UNROLED_CANCEL, UNSAID_ROLE, UNTAKEN, Undo, allowed, merge_apply, merge_branch, merge_queues,
-    merge_served, served,
+    Acted, Applier, BranchSaid, COMMANDED, Cancel, Cancels, DRAFTED, FLOWN, Found, GONE, Handing,
+    Judged, METHODS_UNREAD, MergeQueueRead, Next, OWN_DRAFTED, OWN_REGESTURED, OWN_UNSAID, RACED,
+    RACED_OUT, RECANCELLED, REGESTURED, ROUNDED, RULES_RACED, Ruled, SERVED, Took, TookOut,
+    UNCLAIMED, UNDRAWN, UNDUE, UNHANDED, UNMATCHED, UNMATCHED_OUT, UNNAMED, UNNAMED_CANCEL,
+    UNREAD_AGAIN, UNREAD_CANCEL, UNRECORDED_HEAD, UNROLED, UNROLED_CANCEL, UNSAID_ROLE, UNTAKEN,
+    Undo, allowed, applied, merge_apply, merge_branch, merge_queues, merge_round, merge_served,
+    served,
 };
 pub use orphans::{Orphaned, orphans, orphans_cleared};
 pub use poll::{

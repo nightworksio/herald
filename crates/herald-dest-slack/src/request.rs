@@ -95,7 +95,7 @@ pub(crate) fn call(slack: &Slack, method: WebMethod, body: &Value) -> Request {
 }
 
 /// Whether `user` is written as a Slack user id, so it can be mentioned.
-fn user_id(user: &str) -> bool {
+pub(crate) fn user_id(user: &str) -> bool {
     user.strip_prefix(['U', 'W']).is_some_and(|rest| {
         rest.len() >= 2
             && rest

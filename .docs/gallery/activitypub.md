@@ -342,11 +342,9 @@ package-version to activitypub, sample package-version (no-body):
 
 ```text
 feed-entry to activitypub, sample feed-entry (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample entry
   part 1:
-    Added
-    
-    - a sample change
+    The sample entry's text.
 ```
 
 ```text
@@ -357,7 +355,7 @@ feed-entry to activitypub, sample feed-entry (plain):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/entry\">https://example.org/entry</a></p>",
+      "content": "<p><strong>sample-project: A sample entry</strong></p>\n<p>The sample entry's text.</p>\n<p><a href=\"https://example.org/entry\">https://example.org/entry</a></p>",
       "id": "https://herald.example/users/herald/notes/9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -375,7 +373,7 @@ feed-entry to activitypub, sample feed-entry (plain):
 
 ```text
 feed-entry to activitypub, sample feed-entry (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample entry
   part 1:
     - a sample change
     - a sample change
@@ -425,7 +423,7 @@ feed-entry to activitypub, sample feed-entry (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change<…
+      "content": "<p><strong>sample-project: A sample entry</strong></p>\n<ul>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\…
       "id": "https://herald.example/users/herald/notes/9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -446,11 +444,9 @@ feed-entry to activitypub, sample feed-entry (long):
 
 ```text
 message to activitypub, sample message (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample message
   part 1:
-    Added
-    
-    - a sample change
+    What the sample app says.
 ```
 
 ```text
@@ -461,7 +457,7 @@ message to activitypub, sample message (plain):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/release\">https://example.org/release</a></p>",
+      "content": "<p><strong>sample-project: A sample message</strong></p>\n<p>What the sample app says.</p>\n<p><a href=\"https://example.org/release\">https://example.org/release</a></p>",
       "id": "https://herald.example/users/herald/notes/c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -479,7 +475,7 @@ message to activitypub, sample message (plain):
 
 ```text
 message to activitypub, sample message (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample message
   part 1:
     - a sample change
     - a sample change
@@ -529,7 +525,7 @@ message to activitypub, sample message (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change<…
+      "content": "<p><strong>sample-project: A sample message</strong></p>\n<ul>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>…
       "id": "https://herald.example/users/herald/notes/c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -550,11 +546,9 @@ message to activitypub, sample message (long):
 
 ```text
 run to activitypub, sample run (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
-    Added
-    
-    - a sample change
+    Add a sample
 ```
 
 ```text
@@ -565,7 +559,7 @@ run to activitypub, sample run (plain):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/run\">https://example.org/run</a></p>",
+      "content": "<p><strong>sample-project: CI failed on main</strong></p>\n<p>Add a sample</p>\n<p><a href=\"https://example.org/run\">https://example.org/run</a></p>",
       "id": "https://herald.example/users/herald/notes/491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -583,7 +577,7 @@ run to activitypub, sample run (plain):
 
 ```text
 run to activitypub, sample run (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
     - a sample change
     - a sample change
@@ -633,7 +627,7 @@ run to activitypub, sample run (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change<…
+      "content": "<p><strong>sample-project: CI failed on main</strong></p>\n<ul>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</…
       "id": "https://herald.example/users/herald/notes/491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -652,7 +646,7 @@ run to activitypub, sample run (long):
 
 ```text
 run to activitypub, sample run (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
 ```
 
@@ -664,7 +658,7 @@ run to activitypub, sample run (no-body):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<p><a href=\"https://example.org/run\">https://example.org/run</a></p>",
+      "content": "<p><strong>sample-project: CI failed on main</strong></p>\n<p><a href=\"https://example.org/run\">https://example.org/run</a></p>",
       "id": "https://herald.example/users/herald/notes/491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -684,9 +678,9 @@ run to activitypub, sample run (no-body):
 
 ```text
 alert to activitypub, sample alert (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Code scanning alert #1 opened: A sample finding
   part 1:
-    Severity: sample severity.
+    Severity: high.
 ```
 
 ```text
@@ -697,7 +691,7 @@ alert to activitypub, sample alert (plain):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<p>Severity: sample severity.</p>\n<p><a href=\"https://example.org/alert\">https://example.org/alert</a></p>",
+      "content": "<p><strong>sample-project: Code scanning alert #​1 opened: A sample finding</strong></p>\n<p>Severity: high.</p>\n<p><a href=\"https://example.org/alert\">https://example.org/alert</a></p>",
       "id": "https://herald.example/users/herald/notes/d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -715,9 +709,9 @@ alert to activitypub, sample alert (plain):
 
 ```text
 alert to activitypub, sample alert (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Code scanning alert #1 opened: A sample finding
   part 1:
-    Severity: sample severity.
+    Severity: high.
 ```
 
 ```text
@@ -728,38 +722,7 @@ alert to activitypub, sample alert (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<p>Severity: sample severity.</p>\n<p><a href=\"https://example.org/alert\">https://example.org/alert</a></p>",
-      "id": "https://herald.example/users/herald/notes/d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c",
-      "published": "2026-10-31T12:00:00Z",
-      "sensitive": false,
-      "to": [
-        "https://www.w3.org/ns/activitystreams#Public"
-      ],
-      "type": "Note",
-      "url": "https://example.org/alert"
-    }
-```
-
-### no-body
-
-![alert (no-body) on activitypub](activitypub/alert-no-body.svg)
-
-```text
-alert to activitypub, sample alert (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    Severity: sample severity.
-```
-
-```text
-alert to activitypub, sample alert (no-body):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
-    {
-      "attributedTo": "https://herald.example/users/herald",
-      "cc": [
-        "https://herald.example/users/herald/followers"
-      ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<p>Severity: sample severity.</p>\n<p><a href=\"https://example.org/alert\">https://example.org/alert</a></p>",
+      "content": "<p><strong>sample-project: Code scanning alert #​1 opened: A sample finding</strong></p>\n<p>Severity: high.</p>\n<p><a href=\"https://example.org/alert\">https://example.org/alert</a></p>",
       "id": "https://herald.example/users/herald/notes/d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -779,11 +742,11 @@ alert to activitypub, sample alert (no-body):
 
 ```text
 pull-request to activitypub, sample pull-request (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Pull request #1 merged: Add a sample
   part 1:
-    - by sample author
-    - sample head into sample base
-    - labels: sample labels
+    - by sample-author
+    - add-a-sample into main
+    - labels: enhancement
 ```
 
 ```text
@@ -794,7 +757,7 @@ pull-request to activitypub, sample pull-request (plain):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>by sample author</li>\n<li>sample head into sample base</li>\n<li>labels: sample labels</li>\n</ul>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
+      "content": "<p><strong>sample-project: Pull request #​1 merged: Add a sample</strong></p>\n<ul>\n<li>by sample-author</li>\n<li>add-a-sample into main</li>\n<li>labels: enhancement</li>\n</ul>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
       "id": "https://herald.example/users/herald/notes/b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -812,11 +775,11 @@ pull-request to activitypub, sample pull-request (plain):
 
 ```text
 pull-request to activitypub, sample pull-request (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Pull request #1 merged: Add a sample
   part 1:
-    - by sample author
-    - sample head into sample base
-    - labels: sample labels
+    - by sample-author
+    - add-a-sample into main
+    - labels: enhancement
 ```
 
 ```text
@@ -827,40 +790,7 @@ pull-request to activitypub, sample pull-request (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>by sample author</li>\n<li>sample head into sample base</li>\n<li>labels: sample labels</li>\n</ul>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
-      "id": "https://herald.example/users/herald/notes/b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5",
-      "published": "2026-10-31T12:00:00Z",
-      "sensitive": false,
-      "to": [
-        "https://www.w3.org/ns/activitystreams#Public"
-      ],
-      "type": "Note",
-      "url": "https://example.org/pull"
-    }
-```
-
-### no-body
-
-![pull-request (no-body) on activitypub](activitypub/pull-request-no-body.svg)
-
-```text
-pull-request to activitypub, sample pull-request (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    - by sample author
-    - sample head into sample base
-    - labels: sample labels
-```
-
-```text
-pull-request to activitypub, sample pull-request (no-body):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
-    {
-      "attributedTo": "https://herald.example/users/herald",
-      "cc": [
-        "https://herald.example/users/herald/followers"
-      ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>by sample author</li>\n<li>sample head into sample base</li>\n<li>labels: sample labels</li>\n</ul>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
+      "content": "<p><strong>sample-project: Pull request #​1 merged: Add a sample</strong></p>\n<ul>\n<li>by sample-author</li>\n<li>add-a-sample into main</li>\n<li>labels: enhancement</li>\n</ul>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
       "id": "https://herald.example/users/herald/notes/b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -880,10 +810,10 @@ pull-request to activitypub, sample pull-request (no-body):
 
 ```text
 issue to activitypub, sample issue (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Issue #3 closed: A sample issue
   part 1:
-    - by sample author
-    - labels: sample labels
+    - by sample-author
+    - labels: bug
 ```
 
 ```text
@@ -894,7 +824,7 @@ issue to activitypub, sample issue (plain):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>by sample author</li>\n<li>labels: sample labels</li>\n</ul>\n<p><a href=\"https://example.org/issue\">https://example.org/issue</a></p>",
+      "content": "<p><strong>sample-project: Issue #​3 closed: A sample issue</strong></p>\n<ul>\n<li>by sample-author</li>\n<li>labels: bug</li>\n</ul>\n<p><a href=\"https://example.org/issue\">https://example.org/issue</a></p>",
       "id": "https://herald.example/users/herald/notes/fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -912,10 +842,10 @@ issue to activitypub, sample issue (plain):
 
 ```text
 issue to activitypub, sample issue (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Issue #3 closed: A sample issue
   part 1:
-    - by sample author
-    - labels: sample labels
+    - by sample-author
+    - labels: bug
 ```
 
 ```text
@@ -926,39 +856,7 @@ issue to activitypub, sample issue (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>by sample author</li>\n<li>labels: sample labels</li>\n</ul>\n<p><a href=\"https://example.org/issue\">https://example.org/issue</a></p>",
-      "id": "https://herald.example/users/herald/notes/fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5",
-      "published": "2026-10-31T12:00:00Z",
-      "sensitive": false,
-      "to": [
-        "https://www.w3.org/ns/activitystreams#Public"
-      ],
-      "type": "Note",
-      "url": "https://example.org/issue"
-    }
-```
-
-### no-body
-
-![issue (no-body) on activitypub](activitypub/issue-no-body.svg)
-
-```text
-issue to activitypub, sample issue (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    - by sample author
-    - labels: sample labels
-```
-
-```text
-issue to activitypub, sample issue (no-body):
-  served, not sent: the actor herald publishes this document in its outbox and delivers it to each follower's inbox in a request signed by «secret:HERALD_ACTIVITYPUB_KEY»:
-    {
-      "attributedTo": "https://herald.example/users/herald",
-      "cc": [
-        "https://herald.example/users/herald/followers"
-      ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>by sample author</li>\n<li>labels: sample labels</li>\n</ul>\n<p><a href=\"https://example.org/issue\">https://example.org/issue</a></p>",
+      "content": "<p><strong>sample-project: Issue #​3 closed: A sample issue</strong></p>\n<ul>\n<li>by sample-author</li>\n<li>labels: bug</li>\n</ul>\n<p><a href=\"https://example.org/issue\">https://example.org/issue</a></p>",
       "id": "https://herald.example/users/herald/notes/fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -978,11 +876,9 @@ issue to activitypub, sample issue (no-body):
 
 ```text
 milestone to activitypub, sample milestone (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
-    Added
-    
-    - a sample change
+    The sample milestone's description.
 ```
 
 ```text
@@ -993,7 +889,7 @@ milestone to activitypub, sample milestone (plain):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/milestone\">https://example.org/milestone</a></p>",
+      "content": "<p><strong>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</strong></p>\n<p>The sample milestone's description.</p>\n<p><a href=\"https://example.org/milestone\">https://example.org/milestone</a></p>",
       "id": "https://herald.example/users/herald/notes/6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1011,11 +907,9 @@ milestone to activitypub, sample milestone (plain):
 
 ```text
 milestone to activitypub, sample milestone (pre-release):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
-    Added
-    
-    - a sample change
+    The sample milestone's description.
 ```
 
 ```text
@@ -1026,7 +920,7 @@ milestone to activitypub, sample milestone (pre-release):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<h2>Added</h2>\n<ul>\n<li>a sample change</li>\n</ul>\n<p><a href=\"https://example.org/milestone\">https://example.org/milestone</a></p>",
+      "content": "<p><strong>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</strong></p>\n<p>The sample milestone's description.</p>\n<p><a href=\"https://example.org/milestone\">https://example.org/milestone</a></p>",
       "id": "https://herald.example/users/herald/notes/6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1044,7 +938,7 @@ milestone to activitypub, sample milestone (pre-release):
 
 ```text
 milestone to activitypub, sample milestone (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
     - a sample change
     - a sample change
@@ -1094,7 +988,7 @@ milestone to activitypub, sample milestone (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<ul>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change<…
+      "content": "<p><strong>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</strong></p>\n<ul>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a sample change</li>\n<li>a …
       "id": "https://herald.example/users/herald/notes/6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1113,7 +1007,7 @@ milestone to activitypub, sample milestone (long):
 
 ```text
 milestone to activitypub, sample milestone (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
 ```
 
@@ -1125,7 +1019,7 @@ milestone to activitypub, sample milestone (no-body):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample-project: Sample project 1.2.0</strong></p>\n<p><a href=\"https://example.org/milestone\">https://example.org/milestone</a></p>",
+      "content": "<p><strong>sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01</strong></p>\n<p><a href=\"https://example.org/milestone\">https://example.org/milestone</a></p>",
       "id": "https://herald.example/users/herald/notes/6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1197,9 +1091,9 @@ report to activitypub, report daily (sample view):
 
 ```text
 nudge to activitypub, sample nudge (plain):
-  title: sample repository#1 has waited sample waited
+  title: sample-owner/sample-project#1 has waited sample waited
   part 1:
-    Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.
+    Add a sample: sample turn (sample reason), waiting on sample waiting_on.
 ```
 
 ```text
@@ -1210,7 +1104,7 @@ nudge to activitypub, sample nudge (plain):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample repository#​1 has waited sample waited</strong></p>\n<p>Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.</p>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
+      "content": "<p><strong>sample-owner/sample-project#​1 has waited sample waited</strong></p>\n<p>Add a sample: sample turn (sample reason), waiting on sample waiting_on.</p>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
       "id": "https://herald.example/users/herald/notes/4e07ec5c32c533ecf5d9affd8cabc3c9f53881c8b9951c410b8c6187246d3efa",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1228,9 +1122,9 @@ nudge to activitypub, sample nudge (plain):
 
 ```text
 nudge to activitypub, sample nudge (long):
-  title: sample repository#1 has waited sample waited
+  title: sample-owner/sample-project#1 has waited sample waited
   part 1:
-    Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.
+    Add a sample: sample turn (sample reason), waiting on sample waiting_on.
 ```
 
 ```text
@@ -1241,7 +1135,7 @@ nudge to activitypub, sample nudge (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample repository#​1 has waited sample waited</strong></p>\n<p>Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.</p>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
+      "content": "<p><strong>sample-owner/sample-project#​1 has waited sample waited</strong></p>\n<p>Add a sample: sample turn (sample reason), waiting on sample waiting_on.</p>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
       "id": "https://herald.example/users/herald/notes/4e07ec5c32c533ecf5d9affd8cabc3c9f53881c8b9951c410b8c6187246d3efa",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1261,7 +1155,7 @@ nudge to activitypub, sample nudge (long):
 
 ```text
 rerun to activitypub, sample rerun (plain):
-  title: sample repository#1: sample check looks flaky
+  title: sample-owner/sample-project#1: sample check looks flaky
   part 1:
     sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.
 ```
@@ -1274,7 +1168,7 @@ rerun to activitypub, sample rerun (plain):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample repository#​1: sample check looks flaky</strong></p>\n<p>sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.</p>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
+      "content": "<p><strong>sample-owner/sample-project#​1: sample check looks flaky</strong></p>\n<p>sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.</p>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
       "id": "https://herald.example/users/herald/notes/c77410e25da4e9ba707a9eace771799b6c879b4256dcab05d206645508e307aa",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1292,7 +1186,7 @@ rerun to activitypub, sample rerun (plain):
 
 ```text
 rerun to activitypub, sample rerun (long):
-  title: sample repository#1: sample check looks flaky
+  title: sample-owner/sample-project#1: sample check looks flaky
   part 1:
     sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.
 ```
@@ -1305,7 +1199,7 @@ rerun to activitypub, sample rerun (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample repository#​1: sample check looks flaky</strong></p>\n<p>sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.</p>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
+      "content": "<p><strong>sample-owner/sample-project#​1: sample check looks flaky</strong></p>\n<p>sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.</p>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
       "id": "https://herald.example/users/herald/notes/c77410e25da4e9ba707a9eace771799b6c879b4256dcab05d206645508e307aa",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1325,9 +1219,9 @@ rerun to activitypub, sample rerun (long):
 
 ```text
 dequeued to activitypub, sample dequeued (plain):
-  title: sample repository#1 left the merge queue
+  title: sample-owner/sample-project#1 left the merge queue
   part 1:
-    Sample project 1.2.0 left the merge queue at sample left: sample reason.
+    Add a sample left the merge queue at sample left: sample reason.
 ```
 
 ```text
@@ -1338,7 +1232,7 @@ dequeued to activitypub, sample dequeued (plain):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample repository#​1 left the merge queue</strong></p>\n<p>Sample project 1.2.0 left the merge queue at sample left: sample reason.</p>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
+      "content": "<p><strong>sample-owner/sample-project#​1 left the merge queue</strong></p>\n<p>Add a sample left the merge queue at sample left: sample reason.</p>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
       "id": "https://herald.example/users/herald/notes/7ab21de25db644d29142d5af5ca608cfe06e55a38ed3076464d2e5ec134c3194",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1356,9 +1250,9 @@ dequeued to activitypub, sample dequeued (plain):
 
 ```text
 dequeued to activitypub, sample dequeued (long):
-  title: sample repository#1 left the merge queue
+  title: sample-owner/sample-project#1 left the merge queue
   part 1:
-    Sample project 1.2.0 left the merge queue at sample left: sample reason.
+    Add a sample left the merge queue at sample left: sample reason.
 ```
 
 ```text
@@ -1369,7 +1263,7 @@ dequeued to activitypub, sample dequeued (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample repository#​1 left the merge queue</strong></p>\n<p>Sample project 1.2.0 left the merge queue at sample left: sample reason.</p>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
+      "content": "<p><strong>sample-owner/sample-project#​1 left the merge queue</strong></p>\n<p>Add a sample left the merge queue at sample left: sample reason.</p>\n<p><a href=\"https://example.org/pull\">https://example.org/pull</a></p>",
       "id": "https://herald.example/users/herald/notes/7ab21de25db644d29142d5af5ca608cfe06e55a38ed3076464d2e5ec134c3194",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1389,9 +1283,9 @@ dequeued to activitypub, sample dequeued (long):
 
 ```text
 readiness to activitypub, sample readiness (plain):
-  title: sample view is not ready
+  title: queue is not ready
   part 1:
-    1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.
+    1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.
 ```
 
 ```text
@@ -1402,7 +1296,7 @@ readiness to activitypub, sample readiness (plain):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample view is not ready</strong></p>\n<p>1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.</p>\n<p><a href=\"https://example.org/milestone\">https://example.org/milestone</a></p>",
+      "content": "<p><strong>queue is not ready</strong></p>\n<p>1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.</p>\n<p><a href=\"https://example.org/milestone\">https://example.org/milestone</a></p>",
       "id": "https://herald.example/users/herald/notes/7c4c6665719fd508966375fc75eba8db29a7c72d9576c3133db891a378f7bb9e",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,
@@ -1420,9 +1314,9 @@ readiness to activitypub, sample readiness (plain):
 
 ```text
 readiness to activitypub, sample readiness (long):
-  title: sample view is not ready
+  title: queue is not ready
   part 1:
-    1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.
+    1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.
 ```
 
 ```text
@@ -1433,7 +1327,7 @@ readiness to activitypub, sample readiness (long):
       "cc": [
         "https://herald.example/users/herald/followers"
       ],
-      "content": "<p><strong>sample view is not ready</strong></p>\n<p>1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.</p>\n<p><a href=\"https://example.org/milestone\">https://example.org/milestone</a></p>",
+      "content": "<p><strong>queue is not ready</strong></p>\n<p>1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.</p>\n<p><a href=\"https://example.org/milestone\">https://example.org/milestone</a></p>",
       "id": "https://herald.example/users/herald/notes/7c4c6665719fd508966375fc75eba8db29a7c72d9576c3133db891a378f7bb9e",
       "published": "2026-10-31T12:00:00Z",
       "sensitive": false,

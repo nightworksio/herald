@@ -14,6 +14,10 @@ use jiff::SignedDuration;
 use super::*;
 use stores::Judging;
 
+/// What a queue asked of the gestures a read took: its gestures, the least
+/// role, how a gesture vouches and the skew allowed.
+pub(super) type Asked = (Vec<Enter>, Permission, Vouches, SignedDuration);
+
 #[derive(Debug, Default)]
 pub(super) struct Fixed {
     pub(super) fresh: Option<Entered>,
@@ -23,9 +27,12 @@ pub(super) struct Fixed {
     pub(super) entries: Option<Vec<Entered>>,
     pub(super) taken: Option<Vec<TakenBack>>,
     pub(super) took: Option<Vec<TakenBack>>,
-    pub(super) asked: Mutex<Vec<(Enter, Permission, Vouches, SignedDuration)>>,
+    pub(super) asked: Mutex<Vec<Asked>>,
     pub(super) methods: Option<herald_kinds::Methods>,
     pub(super) methods_read: AtomicUsize,
+    pub(super) candidates: Option<Vec<herald_kinds::Candidate>>,
+    pub(super) whole: Option<Vec<herald_kinds::Candidate>>,
+    pub(super) ruled: Mutex<Vec<herald_kinds::RuleAsked>>,
 }
 
 impl Fixed {
@@ -49,6 +56,9 @@ impl Fixed {
             asked: Mutex::default(),
             methods: None,
             methods_read: AtomicUsize::new(0),
+            candidates: None,
+            whole: None,
+            ruled: Mutex::default(),
         }
     }
 }
@@ -74,7 +84,7 @@ impl MergeReader for Fixed {
         asked: EnterAsked<'a>,
     ) -> Boxed<'a, Result<Vec<Entered>, Unpolled>> {
         self.asked.lock().unwrap().push((
-            asked.enter.clone(),
+            asked.enter.to_vec(),
             asked.least,
             asked.vouches,
             asked.skew,
@@ -95,6 +105,32 @@ impl MergeReader for Fixed {
             .find(|(number, _)| *number == entered.number)
             .map(|(_, proved)| proved.clone())
             .ok_or_else(|| Unpolled::Unreadable(format!("#{} proved", entered.number)));
+        Box::pin(async move { found })
+    }
+
+    fn candidates<'a>(
+        &'a self,
+        _: &'a dyn DynHttp,
+        _: &'a str,
+        asked: herald_kinds::RuleAsked,
+    ) -> Boxed<'a, Result<Vec<herald_kinds::Candidate>, Unpolled>> {
+        self.ruled.lock().unwrap().push(asked);
+        let read = if asked.number.is_some() && self.whole.is_some() {
+            &self.whole
+        } else {
+            &self.candidates
+        };
+        let found = read
+            .clone()
+            .map(|listed| {
+                listed
+                    .into_iter()
+                    .filter(|candidate| {
+                        asked.number.is_none_or(|number| number == candidate.number)
+                    })
+                    .collect()
+            })
+            .ok_or_else(|| unasked("the candidates"));
         Box::pin(async move { found })
     }
 
@@ -187,6 +223,7 @@ pub(super) fn entry(number: u64, (gestured, head): (&str, &str), whole: bool) ->
             head: Some(gestured.to_owned()),
             named: None,
             role: Some(Permission::Write),
+            entered_by: herald_core::merging::EnteredBy::Label,
         },
         arrived: None,
         approved: false,
@@ -221,7 +258,7 @@ pub(super) fn queue(runs: Runs) -> MergeQueue {
         },
         branch: "main".to_owned(),
         runs,
-        enter: Enter::default(),
+        enter: vec![Enter::default()],
         least: Permission::Write,
         vouches: Vouches::Gesture,
         skew: SKEW,
@@ -235,7 +272,46 @@ pub(super) fn queue(runs: Runs) -> MergeQueue {
         retries: None,
         applied_by: AppliedBy::Command,
         role_lost: RoleLost::TakeOut,
+        rule_lost: RoleLost::TakeOut,
         write: None,
+    }
+}
+
+#[test]
+fn herald_s_own_queue_vouches_by_the_forge_s_signature_where_updated_is_signed_and_provable() {
+    let apps = std::collections::BTreeMap::new();
+    let signed = MergeQueue {
+        write: Some(herald_core::merging::Write {
+            token: None,
+            app: Some("merge".to_owned()),
+            installation: std::num::NonZeroU64::new(9),
+        }),
+        ..queue(Runs::Herald)
+    };
+    assert_eq!(
+        crate::prepare::signing(&apps, &signed),
+        Some(crate::prepare::Signing {
+            app: None,
+            installation: Some(9),
+            api: "https://api.github.com".to_owned(),
+            repository: "o/r".to_owned(),
+        })
+    );
+    for unsigned in [
+        queue(Runs::Forge),
+        MergeQueue {
+            updated: herald_core::merging::Updated::Never,
+            ..queue(Runs::Herald)
+        },
+        MergeQueue {
+            forge: Merging {
+                api: "https://ghe.example/api/v3".to_owned(),
+                ..queue(Runs::Herald).forge
+            },
+            ..queue(Runs::Herald)
+        },
+    ] {
+        assert_eq!(crate::prepare::signing(&apps, &unsigned), None);
     }
 }
 
@@ -366,7 +442,7 @@ fn found_in(reader: &Fixed, queue: &MergeQueue, printed: Printed) -> Found {
     let asked = (
         ("app-main", queue),
         None::<&FakeStore>,
-        (false, AppliedBy::Command),
+        (false, Applier::Command),
     );
     match pollster::block_on(found((reader, &http), asked, printed, now())) {
         Reading::Done(found) => found,
@@ -455,7 +531,7 @@ fn without_a_store_s_record_of_the_first_seen_head_those_settings_vouch_for_none
 fn a_queue_s_read_asks_for_its_gesture_role_vouching_and_skew() {
     let reader = Fixed::listing(Some(base()), Some(Vec::new()));
     let mut asked = queue(Runs::Herald);
-    asked.enter = Enter::Comment("/merge".to_owned());
+    asked.enter = vec![Enter::Comment("/merge".to_owned())];
     asked.least = Permission::Maintain;
     asked.vouches = Vouches::Seen;
     asked.skew = SignedDuration::from_secs(30);
@@ -466,7 +542,7 @@ fn a_queue_s_read_asks_for_its_gesture_role_vouching_and_skew() {
     assert_eq!(
         *reader.asked.lock().unwrap(),
         [(
-            Enter::Comment("/merge".to_owned()),
+            vec![Enter::Comment("/merge".to_owned())],
             Permission::Maintain,
             Vouches::Seen,
             SignedDuration::from_secs(30)
@@ -507,6 +583,7 @@ pub(super) fn record(seen: &str, outcome: Option<HandedOff>) -> GestureRecord {
         }),
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: None,
     }
 }
 
@@ -618,7 +695,7 @@ fn a_queue_says_each_reason_it_takes_no_step_and_holds_back_its_hand_offs() {
     };
     let store = FakeStore::default();
     assert_eq!(
-        idle(&started, (&queued, None, AppliedBy::Command), Some(&store)),
+        idle(&started, (&queued, None, Applier::Command), Some(&store)),
         Vec::<String>::new()
     );
     let unsaid = Branched {
@@ -626,26 +703,26 @@ fn a_queue_says_each_reason_it_takes_no_step_and_holds_back_its_hand_offs() {
         ..base()
     };
     assert_eq!(
-        idle(&started, (&unsaid, None, AppliedBy::Command), Some(&store)),
+        idle(&started, (&unsaid, None, Applier::Command), Some(&store)),
         Vec::<String>::new()
     );
     let mut gitlab = started.clone();
     gitlab.forge.forge = "gitlab";
     assert_eq!(
-        idle(&gitlab, (&unsaid, None, AppliedBy::Command), Some(&store)),
+        idle(&gitlab, (&unsaid, None, Applier::Command), Some(&store)),
         [branch::TRAINS_UNSAID]
     );
     assert_eq!(
-        idle(&gitlab, (&queued, None, AppliedBy::Command), Some(&store)),
+        idle(&gitlab, (&queued, None, Applier::Command), Some(&store)),
         Vec::<String>::new()
     );
     gitlab.runs = Runs::Herald;
     assert_eq!(
-        idle(&gitlab, (&unsaid, None, AppliedBy::Command), Some(&store)),
+        idle(&gitlab, (&unsaid, None, Applier::Command), Some(&store)),
         Vec::<String>::new()
     );
     assert_eq!(
-        idle(&started, (&base(), None, AppliedBy::Command), Some(&store)),
+        idle(&started, (&base(), None, Applier::Command), Some(&store)),
         [format!(
             "the forge says the branch has no merge queue or merge train{}",
             branch::UNSTARTED
@@ -654,34 +731,20 @@ fn a_queue_says_each_reason_it_takes_no_step_and_holds_back_its_hand_offs() {
     assert_eq!(
         idle(
             &started,
-            (&queued, None, AppliedBy::Command),
+            (&queued, None, Applier::Command),
             None::<&FakeStore>
         ),
         [UNRECORDED]
     );
-    let mut served = started.clone();
-    served.applied_by = AppliedBy::Server;
-    assert_eq!(
-        idle(&served, (&queued, None, AppliedBy::Command), Some(&store)),
-        [SERVED]
-    );
-    assert_eq!(
-        idle(&served, (&queued, None, AppliedBy::Server), Some(&store)),
-        Vec::<String>::new()
-    );
-    assert_eq!(
-        idle(&started, (&queued, None, AppliedBy::Server), Some(&store)),
-        [COMMANDED]
-    );
     let mut own = started.clone();
     own.runs = Runs::Herald;
     assert_eq!(
-        idle(&own, (&base(), None, AppliedBy::Command), Some(&store)),
+        idle(&own, (&base(), None, Applier::Command), Some(&store)),
         Vec::<String>::new()
     );
     let bare = queue(Runs::Forge);
     assert_eq!(
-        idle(&bare, (&queued, None, AppliedBy::Command), Some(&store)),
+        idle(&bare, (&queued, None, Applier::Command), Some(&store)),
         [METHODLESS.to_owned(), UNWRITTEN.to_owned()]
     );
     let mut forgejo = started;
@@ -706,6 +769,54 @@ fn a_queue_says_each_reason_it_takes_no_step_and_holds_back_its_hand_offs() {
         next: Next::Draft,
     };
     assert_eq!(idled(draft, &["why".to_owned()]).next, Next::Draft);
+}
+
+#[test]
+fn a_queue_takes_its_steps_only_in_the_runs_its_applied_by_names() {
+    let started = started();
+    let queued = Branched {
+        queue: Some(true),
+        ..base()
+    };
+    let store = FakeStore::default();
+    let mut served = started.clone();
+    served.applied_by = AppliedBy::Server;
+    assert_eq!(
+        idle(&served, (&queued, None, Applier::Command), Some(&store)),
+        [SERVED]
+    );
+    assert_eq!(
+        idle(&served, (&queued, None, Applier::Woken), Some(&store)),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        idle(&started, (&queued, None, Applier::Woken), Some(&store)),
+        [COMMANDED]
+    );
+    let unserving = Applier::Round { serving: false };
+    let serving = Applier::Round { serving: true };
+    assert_eq!(
+        idle(&served, (&queued, None, unserving), Some(&store)),
+        [SERVED]
+    );
+    assert_eq!(
+        idle(&served, (&queued, None, serving), Some(&store)),
+        Vec::<String>::new()
+    );
+    let mut rounded = started;
+    rounded.applied_by = AppliedBy::Rounds;
+    for applier in [Applier::Command, Applier::Woken] {
+        assert_eq!(
+            idle(&rounded, (&queued, None, applier), Some(&store)),
+            [ROUNDED]
+        );
+    }
+    for applier in [unserving, serving] {
+        assert_eq!(
+            idle(&rounded, (&queued, None, applier), Some(&store)),
+            Vec::<String>::new()
+        );
+    }
 }
 
 #[test]
@@ -771,11 +882,13 @@ pub(super) fn taken_back(role: Option<Permission>) -> TakenBack {
             id: Some(10),
             by: "w".to_owned(),
             at: now() - SignedDuration::from_mins(1),
+            entered_by: herald_core::merging::EnteredBy::Label,
         }],
         cancels: vec![herald_kinds::Marked {
             id: Some(12),
             by: "x".to_owned(),
             at: now(),
+            entered_by: herald_core::merging::EnteredBy::Label,
         }],
         makers: std::collections::BTreeMap::from([
             ("w".to_owned(), herald_kinds::Holds::Role(Permission::Write)),
@@ -803,7 +916,7 @@ fn a_take_out_is_held_back_where_the_queue_takes_no_step() {
     };
     let why = idle(
         &gitlab,
-        (&unsaid, None, AppliedBy::Command),
+        (&unsaid, None, Applier::Command),
         Some(&FakeStore::default()),
     );
     assert_eq!(why, [branch::TRAINS_UNSAID]);
@@ -815,29 +928,8 @@ fn a_take_out_is_held_back_where_the_queue_takes_no_step() {
     };
     assert_eq!(idled_out(cancel(Undo::TakeOut), &why).next, Undo::Idle);
     assert_eq!(idled_out(cancel(Undo::TakeOut), &[]).next, Undo::TakeOut);
-    assert_eq!(idled_out(cancel(Undo::Stays), &why).next, Undo::Stays);
-}
-
-#[test]
-fn only_a_queue_the_forge_runs_reads_the_forge_s_queue_for_cancels() {
-    let mut reader = Fixed::listing(Some(base()), Some(Vec::new()));
-    let mut partial = taken_back(Some(Permission::Write));
-    partial.whole = false;
-    reader.taken = Some(vec![partial]);
-    let http = ScriptedHttp::new(Vec::new());
-    let cancels = |runs: Runs| {
-        let asked = (
-            ("app-main", &queue(runs)),
-            None::<&FakeStore>,
-            (false, AppliedBy::Command),
-        );
-        match pollster::block_on(found((&reader, &http), asked, Printed::Asked, now())) {
-            Reading::Due(due) => due.cancels.unwrap().len(),
-            Reading::Done(found) => panic!("{found:?}"),
-        }
-    };
-    assert_eq!(cancels(Runs::Forge), 1);
-    assert_eq!(cancels(Runs::Herald), 0);
+    let stays = Undo::Stays("role_lost");
+    assert_eq!(idled_out(cancel(stays.clone()), &why).next, stays);
 }
 
 #[test]
@@ -866,25 +958,6 @@ fn a_record_naming_another_maker_or_time_for_the_gesture_s_id_writes_nothing() {
     }
 }
 
-#[test]
-fn a_failed_read_of_the_forge_s_queue_leaves_the_entries_judged() {
-    let mut reader = Fixed::listing(Some(base()), Some(vec![entry(1, ("h1", "h1"), true)]));
-    reader.taken = None;
-    let http = ScriptedHttp::new(Vec::new());
-    let queue = queue(Runs::Forge);
-    let asked = (
-        ("app-main", &queue),
-        None::<&FakeStore>,
-        (false, AppliedBy::Command),
-    );
-    let Reading::Due(due) =
-        pollster::block_on(found((&reader, &http), asked, Printed::Asked, now()))
-    else {
-        panic!("the entries were not read");
-    };
-    assert_eq!(due.judged.len(), 1);
-    assert!(due.cancels.is_err());
-}
-
+mod flying;
 mod forge;
-mod stores;
+pub(super) mod stores;

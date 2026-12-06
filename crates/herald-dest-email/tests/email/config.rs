@@ -116,6 +116,7 @@ fn an_email_profile_replies_to_its_first_message_and_fills_a_twelfth_of_it() {
             reads_back: false,
             edits: false,
             mentions: MentionStyle::None,
+            people: true,
             interactions: false,
         }
     );
@@ -576,4 +577,16 @@ fn a_mailgun_route_may_name_every_recipient_herald_writes() {
         },
     );
     assert_eq!(placed, []);
+}
+
+#[test]
+fn a_person_is_named_by_the_address_they_are_mailed_at() {
+    let options = options(&json!({}));
+    assert_eq!(options.person("ada@example.org"), Ok(()));
+    assert!(
+        options
+            .person("ada")
+            .unwrap_err()
+            .starts_with("a person is mailed at their address: "),
+    );
 }

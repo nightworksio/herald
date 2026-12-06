@@ -1,6 +1,6 @@
 # ADR-0088: A template is checked against its route's kinds as the config loads
 
-**Status:** Accepted
+**Status:** Accepted; decision 1 for a route rendering each kind by herald's template amended in place on 2026-12-05
 **Date:** 2026-11-26
 
 ## Context
@@ -16,7 +16,9 @@ the config from loading, named by its key.
 ## Decision
 
 1. **The check runs as the config loads.** Each template is rendered
-   against a sample event of each kind its route takes. One that prints an
+   against a sample event of each kind its route takes; a route that names
+   no template renders each kind's samples with that kind's `herald:<kind>`
+   (ADR-0095). One that prints an
    attribute the kind does not carry is refused with its key and the
    attribute, such as `templates.deploy.title: it does not render a sample
    release event: it prints event.attributes.region, which release events do

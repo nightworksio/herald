@@ -699,12 +699,21 @@ fn a_mistake_inside_a_section_is_named_by_its_key_path() {
             .contains("version: invalid type: string")
     );
     let untemplated = EXAMPLE.replace("template = \"package-release\"\n", "");
-    let error = errors(&untemplated);
-    assert!(
-        error.contains(
-            "routes[0].template: give the template the route renders with: template = \"<name>\""
-        ),
-        "{error}"
+    let config = load(
+        "herald.toml",
+        &untemplated,
+        &nothing,
+        &crate::common::kinds(),
+    )
+    .unwrap();
+    assert_eq!(
+        config.routes[0]
+            .route
+            .rendering
+            .as_ref()
+            .and_then(|rendering| rendering.of(&Kind::RELEASE))
+            .map(herald_core::TemplateName::as_str),
+        Some("herald:release")
     );
 }
 
@@ -755,7 +764,7 @@ fn the_committed_schema_is_the_one_the_types_generate() {
 #[test]
 fn the_committed_settings_reference_is_the_one_the_schema_generates() {
     assert_eq!(
-        herald_config::reference(&schema(&crate::common::kinds())),
+        herald_config::reference(&schema(&crate::common::kinds()), &crate::common::kinds()),
         include_str!("../../../../.docs/settings.md"),
         "regenerate it: cargo run -p herald-compose --example settings > .docs/settings.md"
     );

@@ -1,4 +1,8 @@
-use herald_flows::{Cadence, Egress, Layer, Memory, ROUND_SECRET, Rounds, Smtp, Tier, Upgrade};
+use std::borrow::Cow;
+
+use herald_flows::{
+    Cadence, Egress, Layer, Memory, Period, ROUND_SECRET, Rounds, Smtp, Tier, Upgrade, Wake,
+};
 use herald_kinds::Offer;
 use herald_models::Speaks;
 use std::num::NonZeroUsize;
@@ -63,6 +67,22 @@ pub const HOUSEKEPT: SignedDuration = SignedDuration::from_hours(1);
 /// <https://developers.cloudflare.com/workers/platform/limits/>.
 const WORKER_AFTER: SignedDuration = SignedDuration::from_secs(30);
 
+/// How long a Worker's Cron Trigger or a Durable Object's alarm runs:
+/// <https://developers.cloudflare.com/workers/platform/limits/>.
+const WORKER_ROUND: SignedDuration = SignedDuration::from_mins(15);
+
+/// How long a Vercel function runs by default:
+/// <https://vercel.com/docs/functions/limitations>.
+const VERCEL_ROUND: SignedDuration = SignedDuration::from_secs(300);
+
+/// How long a scheduled Netlify function runs:
+/// <https://docs.netlify.com/build/functions/configuration/>.
+const NETLIFY_ROUND: SignedDuration = SignedDuration::from_secs(30);
+
+/// How long a Lambda function runs at most:
+/// <https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html>.
+const LAMBDA_ROUND: SignedDuration = SignedDuration::from_secs(900);
+
 /// How many backend requests Fastly Compute lets a request make:
 /// <https://docs.fastly.com/products/compute-resource-limits>.
 const FASTLY_REQUESTS: NonZeroUsize = NonZeroUsize::new(32).unwrap();
@@ -107,9 +127,9 @@ pub const CRON_SECRET: &str = "CRON_SECRET";
 /// housekeeping every `housekeep`.
 const fn platform(by: &'static str, poll: SignedDuration, housekeep: SignedDuration) -> Rounds {
     Rounds::Platform(Cadence {
-        by,
-        poll,
-        housekeep,
+        by: Cow::Borrowed(by),
+        poll: Period::Every(poll),
+        housekeep: Period::Every(housekeep),
     })
 }
 
@@ -216,6 +236,8 @@ impl Hosting {
             Self::Actions => &[
                 Offer::Sqlite,
                 Offer::Postgres,
+                Offer::D1,
+                Offer::DurableObject,
                 Offer::WorkflowCache,
                 Offer::Streams,
             ],
@@ -281,6 +303,14 @@ impl Hosting {
         offer == Offer::Http || self.offered().contains(&offer)
     }
 
+    /// Whether it reaches the database a Worker keeps records in through
+    /// the Worker's store endpoint, as the CLI does, rather than through a
+    /// binding of its own (ADR-0119).
+    #[must_use]
+    pub const fn fronted(self) -> bool {
+        matches!(self, Self::Actions)
+    }
+
     /// The store kinds it keeps records in: every kind whose needs it
     /// offers.
     #[must_use]
@@ -339,11 +369,61 @@ impl Hosting {
         matches!(self, Self::Worker | Self::Server)
     }
 
-    /// Whether `herald server` runs there, which alone takes the steps of
-    /// a merge queue with `applied_by = "server"` (ADR-0087).
+    /// Whether `herald server` runs there, which alone names each
+    /// request's peer address (ADR-0099).
+    #[must_use]
+    pub const fn peers(self) -> bool {
+        matches!(self, Self::Server | Self::Azure)
+    }
+
+    /// Whether herald takes merge queues' steps there: everywhere but on
+    /// Fastly Compute, where herald has no timer to pause between reads of
+    /// a head it updated (ADR-0087).
     #[must_use]
     pub const fn steps(self) -> bool {
-        matches!(self, Self::Server | Self::Azure)
+        !matches!(self, Self::Fastly)
+    }
+
+    /// What wakes the steps of a merge queue with `applied_by = "server"`
+    /// as a webhook arrives: the work it leaves, where a process or a
+    /// function invoked again runs it; a Durable Object's alarm on a
+    /// Worker, whose `waitUntil` runs 30 seconds; and else the host's
+    /// rounds alone (ADR-0087).
+    #[must_use]
+    pub const fn wakes(self) -> Wake {
+        match self {
+            Self::Server | Self::Azure | Self::Node => Wake::Work,
+            Self::Lambda => Wake::Invoked,
+            Self::Worker => Wake::Alarm,
+            Self::Actions
+            | Self::Deno
+            | Self::Vercel
+            | Self::Netlify
+            | Self::Wasi
+            | Self::Spin
+            | Self::Fastly => Wake::Rounds,
+        }
+    }
+
+    /// How long a round, or the alarm or invocation a webhook's merge steps
+    /// run in, may run there, where the platform's documentation bounds it,
+    /// as `deploy/README.md` cites each.
+    #[must_use]
+    pub const fn lasts(self) -> Option<SignedDuration> {
+        match self {
+            Self::Worker => Some(WORKER_ROUND),
+            Self::Vercel => Some(VERCEL_ROUND),
+            Self::Netlify => Some(NETLIFY_ROUND),
+            Self::Lambda => Some(LAMBDA_ROUND),
+            Self::Actions
+            | Self::Deno
+            | Self::Azure
+            | Self::Wasi
+            | Self::Spin
+            | Self::Fastly
+            | Self::Node
+            | Self::Server => None,
+        }
     }
 
     /// How it reaches what herald fetches on others' behalf (ADR-0017).
@@ -472,7 +552,9 @@ impl Hosting {
             rounds: self.rounds(),
             round_secrets: self.round_secrets(),
             keyring: self.keyring(),
+            peers: self.peers(),
             steps: self.steps(),
+            wakes: self.wakes(),
             smtp: self.smtp(),
             upgrade: self.upgrade(),
         }
@@ -486,387 +568,4 @@ impl Hosting {
 }
 
 #[cfg(test)]
-mod tests {
-    use jiff::SignedDuration;
-
-    use super::*;
-
-    const HTTP: [&str; 6] = [
-        "dynamodb",
-        "git-branch",
-        "forgejo-branch",
-        "gitlab-branch",
-        "markers",
-        "repo-variables",
-    ];
-
-    fn with(offered: &[&'static str]) -> Vec<&'static str> {
-        offered.iter().copied().chain(HTTP).collect()
-    }
-
-    #[test]
-    fn a_host_sends_by_smtp_where_it_offers_streams_and_names_the_port_its_provider_blocks() {
-        let named = |kept: fn(Hosting) -> bool| -> Vec<&str> {
-            Hosting::ALL
-                .into_iter()
-                .filter(|hosting| kept(*hosting))
-                .map(Hosting::name)
-                .collect()
-        };
-        assert_eq!(
-            named(|hosting| hosting.offers(Offer::Streams) == (hosting.smtp() == Smtp::Unoffered)),
-            [] as [&str; 0]
-        );
-        assert_eq!(
-            named(|hosting| hosting.smtp() == Smtp::Unoffered),
-            ["wasi", "spin", "fastly"]
-        );
-        assert_eq!(
-            named(|hosting| matches!(
-                hosting.smtp(),
-                Smtp::Blocks { ports: [25], source } if source.starts_with("https://")
-            )),
-            ["worker", "vercel", "lambda", "azure"]
-        );
-        assert_eq!(
-            named(|hosting| hosting.smtp() == Smtp::Undocumented),
-            ["deno", "netlify"]
-        );
-        assert_eq!(Hosting::Server.layer().smtp, Smtp::Open);
-    }
-
-    #[test]
-    fn a_host_whose_platform_upgrades_in_place_unseen_says_what_is_not_known() {
-        let unknown: Vec<(&str, &str)> = Hosting::ALL
-            .into_iter()
-            .filter_map(|hosting| match hosting.layer().upgrade {
-                Upgrade::Unknown(why) => Some((hosting.name(), why)),
-                Upgrade::Known => None,
-            })
-            .collect();
-        assert_eq!(
-            unknown,
-            [
-                ("worker", WORKER_UPGRADE),
-                ("deno", DENO_UPGRADE),
-                ("node", BUN_UPGRADE)
-            ]
-        );
-        for (_, why) in unknown {
-            assert!(why.contains("TLS handshake, which refuses them"), "{why}");
-        }
-    }
-
-    #[test]
-    fn only_a_worker_and_spin_run_models_beside_herald() {
-        for hosting in Hosting::ALL {
-            let runs = match hosting {
-                Hosting::Worker => vec![Speaks::WorkersAi],
-                Hosting::Spin => vec![Speaks::Spin],
-                _ => Vec::new(),
-            };
-            assert_eq!(hosting.runs(), runs, "{}", hosting.name());
-        }
-    }
-
-    #[test]
-    fn each_host_is_found_by_its_name_and_serves_what_it_describes() {
-        for hosting in Hosting::ALL {
-            assert_eq!(
-                Hosting::running(hosting.name(), hosting.artefact()),
-                Ok(hosting)
-            );
-            assert!(hosting.offers(Offer::Http));
-            assert_eq!(hosting.endpoint(), hosting != Hosting::Actions);
-            assert_eq!(
-                hosting.layer(),
-                Layer {
-                    name: hosting.name(),
-                    tier: hosting.tier(),
-                    stores: hosting.stores(),
-                    runs: hosting.runs(),
-                    endpoint: hosting.endpoint(),
-                    sessions: hosting.sessions(),
-                    egress: hosting.egress(),
-                    rounds: hosting.rounds(),
-                    round_secrets: hosting.round_secrets(),
-                    keyring: hosting.keyring(),
-                    steps: hosting.steps(),
-                    smtp: hosting.smtp(),
-                    upgrade: hosting.upgrade(),
-                }
-            );
-        }
-        assert_eq!(Hosting::layers(), Hosting::ALL.map(Hosting::layer).to_vec());
-        assert_eq!(
-            Hosting::running("cloud", Artefact::Native),
-            Err(
-                "cloud is no host herald knows; it runs on actions, lambda, azure, server"
-                    .to_owned()
-            )
-        );
-        let sessions: Vec<Hosting> = Hosting::ALL
-            .into_iter()
-            .filter(|hosting| hosting.sessions())
-            .collect();
-        assert_eq!(sessions, [Hosting::Worker, Hosting::Server]);
-        let steps: Vec<Hosting> = Hosting::ALL
-            .into_iter()
-            .filter(|hosting| hosting.steps())
-            .collect();
-        assert_eq!(steps, [Hosting::Azure, Hosting::Server]);
-    }
-
-    #[test]
-    fn only_workers_bound_the_time_after_an_answer_and_only_fastly_the_requests() {
-        for hosting in Hosting::ALL {
-            assert_eq!(
-                hosting.after(),
-                (hosting == Hosting::Worker).then_some(SignedDuration::from_secs(30))
-            );
-            assert_eq!(
-                hosting.requests().map(NonZeroUsize::get),
-                (hosting == Hosting::Fastly).then_some(32)
-            );
-        }
-    }
-
-    #[test]
-    fn each_host_is_described_as_doctor_s_help_names_it() {
-        let described: Vec<&str> = Hosting::ALL.map(Hosting::description).to_vec();
-        assert_eq!(
-            described,
-            [
-                "The CLI, on GitHub Actions or anywhere else",
-                "The wasm module on a Cloudflare Worker",
-                "The wasm module on Deno",
-                "The wasm module as a Vercel function",
-                "The wasm module as a Netlify function",
-                "`herald lambda`, as an AWS Lambda function",
-                "`herald server` as an Azure Functions custom handler",
-                "The WASI component on a `wasi:http` host",
-                "The WASI component on Spin",
-                "herald on Fastly Compute",
-                "The wasm module on Node or Bun",
-                "`herald server`, in a container or on any host",
-            ]
-        );
-    }
-
-    #[test]
-    fn an_artefact_runs_only_on_its_own_hosts() {
-        assert_eq!(
-            Hosting::running("server", Artefact::Module),
-            Err(
-                "server is no host herald knows; it runs on worker, deno, vercel, netlify, node"
-                    .to_owned()
-            )
-        );
-        assert_eq!(
-            Hosting::running("worker", Artefact::Component),
-            Err("worker is no host herald knows; it runs on wasi, spin".to_owned())
-        );
-        assert_eq!(
-            Hosting::running("spin", Artefact::Compute),
-            Err("spin is no host herald knows; it runs on fastly".to_owned())
-        );
-        assert_eq!(
-            Hosting::running("wasi", Artefact::Native),
-            Err(
-                "wasi is no host herald knows; it runs on actions, lambda, azure, server"
-                    .to_owned()
-            )
-        );
-    }
-
-    #[test]
-    fn each_host_keeps_records_in_every_store_whose_needs_it_offers() {
-        let kept = [
-            (
-                Hosting::Actions,
-                vec![
-                    "sqlite",
-                    "postgres",
-                    "dynamodb",
-                    "git-branch",
-                    "forgejo-branch",
-                    "gitlab-branch",
-                    "markers",
-                    "actions-cache",
-                    "repo-variables",
-                ],
-            ),
-            (Hosting::Worker, with(&["d1", "durable-object"])),
-            (Hosting::Deno, with(&["deno-kv"])),
-            (Hosting::Vercel, with(&["postgres"])),
-            (Hosting::Netlify, with(&["postgres"])),
-            (Hosting::Lambda, with(&["postgres"])),
-            (Hosting::Azure, with(&["sqlite", "postgres"])),
-            (Hosting::Wasi, with(&[])),
-            (Hosting::Spin, with(&["sqlite", "postgres"])),
-            (Hosting::Fastly, with(&["fastly-kv"])),
-            (Hosting::Node, with(&["sqlite", "postgres", "deno-kv"])),
-            (Hosting::Server, with(&["sqlite", "postgres"])),
-        ];
-        for (hosting, stores) in kept {
-            assert_eq!(hosting.stores(), stores, "{}", hosting.name());
-        }
-        assert!(!Hosting::Server.offers(Offer::WorkflowCache));
-        assert!(Hosting::Actions.offers(Offer::WorkflowCache));
-    }
-
-    #[test]
-    fn each_host_names_its_layer_its_egress_and_what_asks_it_for_rounds() {
-        let described = |hosting: Hosting| {
-            (
-                hosting.tier(),
-                hosting.egress(),
-                hosting.round_secrets(),
-                hosting.keyring(),
-            )
-        };
-        let unchecked = (
-            Tier::Serverless,
-            Egress::Unchecked,
-            &[ROUND_SECRET][..],
-            Memory::PerRequest,
-        );
-        for hosting in [Hosting::Wasi, Hosting::Spin, Hosting::Fastly] {
-            assert_eq!(described(hosting), unchecked);
-            assert_eq!(hosting.rounds(), Rounds::Asked);
-        }
-        let served = (
-            Tier::Serverless,
-            Egress::Checked,
-            &[][..],
-            Memory::PerRequest,
-        );
-        for hosting in [
-            Hosting::Worker,
-            Hosting::Deno,
-            Hosting::Netlify,
-            Hosting::Lambda,
-        ] {
-            assert_eq!(described(hosting), served);
-        }
-        assert_eq!(
-            described(Hosting::Vercel),
-            (
-                Tier::Serverless,
-                Egress::Checked,
-                &[ROUND_SECRET, CRON_SECRET][..],
-                Memory::PerRequest
-            )
-        );
-        assert_eq!(
-            described(Hosting::Azure),
-            (Tier::Serverless, Egress::Checked, &[][..], Memory::Lasting)
-        );
-        let held = (Tier::Container, Egress::Checked, &[][..], Memory::Lasting);
-        for hosting in [Hosting::Node, Hosting::Server] {
-            assert_eq!(described(hosting), held);
-            assert_eq!(hosting.rounds(), Rounds::Scheduled);
-        }
-        assert_eq!(
-            described(Hosting::Actions),
-            (Tier::Actions, Egress::Checked, &[][..], Memory::PerRequest)
-        );
-        assert_eq!(Hosting::Actions.rounds(), Rounds::Workflow);
-        assert_eq!(
-            Hosting::Lambda.rounds(),
-            Rounds::Platform(Cadence {
-                by: "the Rounds schedule in deploy/lambda/template.yaml",
-                poll: POLLED,
-                housekeep: POLLED,
-            })
-        );
-        assert_eq!(POLLED, SignedDuration::from_mins(5));
-        assert_eq!(HOUSEKEPT, SignedDuration::from_hours(1));
-    }
-
-    #[test]
-    fn each_platform_s_deploy_files_ask_for_rounds_as_its_host_says() {
-        let shipped: [(Hosting, &str, &[&str]); 5] = [
-            (
-                Hosting::Worker,
-                "deploy/worker/wrangler.toml",
-                &[include_str!("../../../deploy/worker/wrangler.toml")],
-            ),
-            (
-                Hosting::Deno,
-                "deploy/deno/main.ts",
-                &[include_str!("../../../deploy/deno/main.ts")],
-            ),
-            (
-                Hosting::Vercel,
-                "deploy/vercel/vercel.json",
-                &[include_str!("../../../deploy/vercel/vercel.json")],
-            ),
-            (
-                Hosting::Netlify,
-                "deploy/netlify/functions",
-                &[
-                    include_str!("../../../deploy/netlify/functions/poll.mjs"),
-                    include_str!("../../../deploy/netlify/functions/housekeep.mjs"),
-                ],
-            ),
-            (
-                Hosting::Azure,
-                "deploy/azure",
-                &[
-                    include_str!("../../../deploy/azure/poll/function.json"),
-                    include_str!("../../../deploy/azure/housekeep/function.json"),
-                ],
-            ),
-        ];
-        for (hosting, path, files) in shipped {
-            let asked = matches!(
-                hosting.rounds(),
-                Rounds::Platform(cadence) if cadence.by.contains(path)
-                    && (cadence.poll, cadence.housekeep) == (POLLED, HOUSEKEPT)
-            );
-            assert!(asked, "{}", hosting.name());
-            let text = files.concat();
-            assert!(text.contains("*/5 * * * *\""), "{path}");
-            assert!(
-                text.contains(" 17 * * * *\"") || text.contains("\"17 * * * *\""),
-                "{path}"
-            );
-        }
-    }
-
-    #[test]
-    fn the_deploy_readme_lists_the_stores_each_host_keeps_records_in() {
-        let readme = include_str!("../../../deploy/README.md");
-        let shims = [
-            (Hosting::Worker, "`worker/`"),
-            (Hosting::Deno, "`deno/`"),
-            (Hosting::Node, "`node/`"),
-            (Hosting::Vercel, "`vercel/`"),
-            (Hosting::Netlify, "`netlify/`"),
-            (Hosting::Lambda, "`lambda/`"),
-            (Hosting::Azure, "`azure/`"),
-            (Hosting::Wasi, "`component/`"),
-            (Hosting::Spin, "`spin/`"),
-            (Hosting::Fastly, "`fastly/`"),
-            (Hosting::Server, "`compose/`, `kubernetes/`, `helm/herald/`"),
-        ];
-        for (hosting, shim) in shims {
-            let row: Vec<&str> = readme
-                .lines()
-                .map(|line| line.split('|').map(str::trim).collect::<Vec<_>>())
-                .find(|cells| cells.get(2) == Some(&shim))
-                .unwrap_or_default();
-            let listed: Vec<String> = hosting
-                .stores()
-                .iter()
-                .map(|store| format!("`{store}`"))
-                .collect();
-            assert_eq!(
-                row.get(3).copied(),
-                Some(listed.join(", ").as_str()),
-                "{shim}"
-            );
-        }
-    }
-}
+mod tests;

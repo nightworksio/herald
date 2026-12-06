@@ -5,14 +5,16 @@ use herald_core::{
 use herald_kinds::{
     Carried, Checking, DestinationConfig, DestinationKind, Endpoint, Fault, Host, Interacted,
     Interacts, Permit, Placed, Placement, Placing, Post, Reached, Read, Replying, Said, Session,
-    Setup, optional,
+    Setup, StandIn, optional,
 };
 use herald_ports::{Boxed, DynSecrets, Request, Response, Secret, SecretError};
 
 use crate::held::Socketed;
 use crate::interact::{self, Interacting, Received, SECTION, accepted, workspace};
 use crate::interactions::{Interactions, Via};
-use crate::options::{DestinationOptions, RouteOptions};
+use crate::options::{
+    DestinationOptions, RouteOptions, channel_stand_in, enterprise_stand_in, team_stand_in,
+};
 use crate::setup::Setting;
 use crate::slack::{self, SLACK, Slack};
 use herald_ports::Credential;
@@ -70,6 +72,12 @@ impl DestinationConfig for DestinationOptions {
 
     fn answering(&self) -> Option<Answering> {
         self.interactions.as_ref().map(Interactions::answering)
+    }
+
+    fn person(&self, id: &str) -> Result<(), String> {
+        crate::request::user_id(id)
+            .then_some(())
+            .ok_or_else(|| "a Slack member id is written such as U0123456789".to_owned())
     }
 
     fn workspace(&self) -> Result<String, String> {
@@ -214,6 +222,20 @@ impl DestinationKind for SlackKind {
     const CARRIES: &[&str] = crate::web_api::CARRIES;
     const PRESET_WRITES: &[&str] = &["channel", "subscribe"];
     const ADDRESSING: &[&str] = &["channel"];
+    const STAND_INS: &[StandIn] = &[
+        StandIn {
+            key: "team",
+            value: team_stand_in,
+        },
+        StandIn {
+            key: "enterprise",
+            value: enterprise_stand_in,
+        },
+    ];
+    const ROUTE_STAND_INS: &[StandIn] = &[StandIn {
+        key: "channel",
+        value: channel_stand_in,
+    }];
 
     type Options = DestinationOptions;
     type Route = RouteOptions;

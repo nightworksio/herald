@@ -437,6 +437,7 @@ fn secret_queues(at: jiff::Timestamp) -> [herald_core::QueueEntry; 2] {
         since: Some(at),
         estimate: Some(SECRET_ESTIMATE),
         left: None,
+        entered_by: None,
     };
     let left = herald_core::Left {
         at,
@@ -486,6 +487,7 @@ fn secret_kept(world: &World) {
             title: format!("Merger plan, part {number}"),
             url: format!("https://github.com/acme/secret-plans/pull/{number}"),
             author: Some("ana".to_owned()),
+            association: None,
             bot: false,
             draft: false,
             labels: Vec::new(),

@@ -151,7 +151,7 @@ fn viewing<'a>(
     let everyone_laid = |base: u64| {
         laid(base, overwrite(guild)).ok_or_else(|| unread("the channel lets @everyone"))
     };
-    if everyone & ADMINISTRATOR != 0 || everyone_laid(everyone)? & VIEW_CHANNEL != 0 {
+    if everyone & ADMINISTRATOR != 0 || everyone_laid(everyone)? & VIEW_CHANNEL.bit != 0 {
         return Err(Audience::Public(
             "everyone in its server may view the channel, as its @everyone role and the channel's permission overwrites allow View Channel".to_owned(),
         ));
@@ -162,7 +162,7 @@ fn viewing<'a>(
         let base = everyone | own;
         let viewed = base & ADMINISTRATOR != 0
             || laid(everyone_laid(base)?, overwrite(&role.id)).ok_or_else(|| unread(&role.name))?
-                & VIEW_CHANNEL
+                & VIEW_CHANNEL.bit
                 != 0;
         if viewed {
             seeing.push(role);
@@ -251,7 +251,7 @@ pub(crate) async fn within<H: Http>(
             .iter()
             .filter(|overwrite| overwrite.kind == MEMBER && !listed.contains(overwrite.id.as_str()))
             .filter(|overwrite| {
-                bits(&overwrite.allow).is_none_or(|allow| allow & VIEW_CHANNEL != 0)
+                bits(&overwrite.allow).is_none_or(|allow| allow & VIEW_CHANNEL.bit != 0)
             })
             .map(|overwrite| format!("the member {}", overwrite.id)),
     );

@@ -291,3 +291,29 @@ fn a_bot_s_route_offers_subscribing_where_it_mentions_and_answers_and_a_webhook_
         Some(offered)
     );
 }
+
+#[test]
+fn the_person_an_event_names_is_mentioned_first_under_their_name_and_subscribers_numbered_after() {
+    let teams = bot(None, Wording::default());
+    let named = |name: &str| Announcement {
+        named: Some(name.to_owned()),
+        ..mentioning(Vec::new())
+    };
+    let card = carded(&teams, &Step::Post, &named("ada"));
+    assert_eq!(
+        card["msteams"]["entities"],
+        json!([entity("ada", MEMBER), entity("subscriber 1", OTHER)])
+    );
+    assert_eq!(
+        card["body"].as_array().unwrap().last().unwrap()["text"],
+        "<at>ada</at> <at>subscriber 1</at>"
+    );
+    let unlabelled = carded(&teams, &Step::Post, &named("<b>ada</b>"));
+    assert_eq!(
+        unlabelled["msteams"]["entities"],
+        json!([
+            entity("subscriber 1", MEMBER),
+            entity("subscriber 2", OTHER)
+        ])
+    );
+}

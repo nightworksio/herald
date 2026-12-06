@@ -2,69 +2,80 @@
 //! Discord resolves them, against those the route's delivery needs
 //! (ADR-0002, ADR-0004).
 
-use std::collections::BTreeMap;
-
-use herald_core::{ActLine, Delivery, Edits, Pinning};
+use herald_core::Delivery;
 use herald_kinds::{Probe, Recorded};
 use herald_ports::Http;
 use serde::Deserialize;
 
+use crate::acts::{acts, needed};
 use crate::audience::{Channel, Guild, MEMBER, Role, bits, laid};
 use crate::discord::Discord;
 use crate::request::{get, path};
 
-/// The permission to view a channel.
-pub(crate) const VIEW_CHANNEL: u64 = 1 << 10;
-/// The permission that grants every other.
-pub(crate) const ADMINISTRATOR: u64 = 1 << 3;
-/// The permission to post in a channel and to open a forum's posts.
-const SEND_MESSAGES: u64 = 1 << 11;
-/// The permission to post in a thread.
-const SEND_MESSAGES_IN_THREADS: u64 = 1 << 38;
-/// The permission to open a thread from a message.
-const CREATE_PUBLIC_THREADS: u64 = 1 << 35;
-/// The permission to archive, lock and rename a thread, and to pin a
-/// forum's post.
-const MANAGE_THREADS: u64 = 1 << 34;
-/// The permission to pin and unpin a message.
-const PIN_MESSAGES: u64 = 1 << 51;
-/// The permission to read a channel's earlier messages and pins.
-const READ_MESSAGE_HISTORY: u64 = 1 << 16;
-/// The permission to ping a role that is not mentionable.
-const MENTION_EVERYONE: u64 = 1 << 17;
-/// The permission to give and take a server's roles.
-const MANAGE_ROLES: u64 = 1 << 28;
-
-/// Discord's names of the permissions herald uses.
-pub(crate) mod names {
-    /// View Channel.
-    pub(crate) const VIEW_CHANNEL: &str = "View Channel";
-    /// Send Messages.
-    pub(crate) const SEND_MESSAGES: &str = "Send Messages";
-    /// Send Messages in Threads.
-    pub(crate) const SEND_MESSAGES_IN_THREADS: &str = "Send Messages in Threads";
-    /// Create Public Threads.
-    pub(crate) const CREATE_PUBLIC_THREADS: &str = "Create Public Threads";
-    /// Manage Threads.
-    pub(crate) const MANAGE_THREADS: &str = "Manage Threads";
-    /// Pin Messages.
-    pub(crate) const PIN_MESSAGES: &str = "Pin Messages";
-    /// Read Message History.
-    pub(crate) const READ_MESSAGE_HISTORY: &str = "Read Message History";
-    /// Manage Roles.
-    pub(crate) const MANAGE_ROLES: &str = "Manage Roles";
+/// A permission Discord grants in a server or a channel: its bit, and the
+/// name Discord's client shows for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Permission {
+    pub(crate) bit: u64,
+    pub(crate) name: &'static str,
 }
 
-/// The channel permissions a route may need, as Discord names them, in
-/// the order doctor says them.
-const NAMED: [(u64, &str); 7] = [
-    (VIEW_CHANNEL, names::VIEW_CHANNEL),
-    (SEND_MESSAGES, names::SEND_MESSAGES),
-    (SEND_MESSAGES_IN_THREADS, names::SEND_MESSAGES_IN_THREADS),
-    (CREATE_PUBLIC_THREADS, names::CREATE_PUBLIC_THREADS),
-    (MANAGE_THREADS, names::MANAGE_THREADS),
-    (PIN_MESSAGES, names::PIN_MESSAGES),
-    (READ_MESSAGE_HISTORY, names::READ_MESSAGE_HISTORY),
+/// The permission to view a channel.
+pub(crate) const VIEW_CHANNEL: Permission = Permission {
+    bit: 1 << 10,
+    name: "View Channel",
+};
+/// The permission to post in a channel and to open a forum's posts.
+pub(crate) const SEND_MESSAGES: Permission = Permission {
+    bit: 1 << 11,
+    name: "Send Messages",
+};
+/// The permission to post in a thread.
+pub(crate) const SEND_MESSAGES_IN_THREADS: Permission = Permission {
+    bit: 1 << 38,
+    name: "Send Messages in Threads",
+};
+/// The permission to open a thread from a message.
+pub(crate) const CREATE_PUBLIC_THREADS: Permission = Permission {
+    bit: 1 << 35,
+    name: "Create Public Threads",
+};
+/// The permission to lock a thread, to change a locked one, and to pin a
+/// forum's post.
+pub(crate) const MANAGE_THREADS: Permission = Permission {
+    bit: 1 << 34,
+    name: "Manage Threads",
+};
+/// The permission to pin and unpin a message.
+pub(crate) const PIN_MESSAGES: Permission = Permission {
+    bit: 1 << 51,
+    name: "Pin Messages",
+};
+/// The permission to read a channel's earlier messages and pins.
+pub(crate) const READ_MESSAGE_HISTORY: Permission = Permission {
+    bit: 1 << 16,
+    name: "Read Message History",
+};
+/// The permission to give and take a server's roles.
+pub(crate) const MANAGE_ROLES: Permission = Permission {
+    bit: 1 << 28,
+    name: "Manage Roles",
+};
+/// The permission that grants every other.
+pub(crate) const ADMINISTRATOR: u64 = 1 << 3;
+/// The permission to ping a role that is not mentionable.
+const MENTION_EVERYONE: u64 = 1 << 17;
+
+/// The channel permissions a route may need, in the order doctor says
+/// them.
+const ORDER: [Permission; 7] = [
+    VIEW_CHANNEL,
+    SEND_MESSAGES,
+    SEND_MESSAGES_IN_THREADS,
+    CREATE_PUBLIC_THREADS,
+    MANAGE_THREADS,
+    PIN_MESSAGES,
+    READ_MESSAGE_HISTORY,
 ];
 
 /// The bot as a member of the channel's server.
@@ -106,11 +117,12 @@ pub(crate) async fn lacking<H: Http>(
     let Some(granted) = channelled(base, placed, &member, bot) else {
         return unchecked("Discord did not say what the channel lets the bot do".to_owned());
     };
-    let needed = needed(discord, delivery, recorded);
-    let mut probes: Vec<Probe> = NAMED
+    let needed = needed(&acts(discord, delivery, recorded));
+    let mut probes: Vec<Probe> = ORDER
         .iter()
-        .filter(|(permission, _)| granted & permission == 0)
-        .filter_map(|(permission, name)| {
+        .filter(|permission| granted & permission.bit == 0)
+        .filter_map(|permission| {
+            let name = permission.name;
             let uses = needed.get(permission)?;
             Some(Probe::Route {
                 key: Some("channel"),
@@ -213,90 +225,13 @@ fn channelled(base: u64, placed: Placed<'_>, member: &Member, bot: &str) -> Opti
     }
     permissions = (permissions & !deny) | allow;
     permissions = laid(permissions, of(bot, own))?;
-    if permissions & VIEW_CHANNEL == 0 {
+    if permissions & VIEW_CHANNEL.bit == 0 {
         return Some(0);
     }
-    if permissions & SEND_MESSAGES == 0 {
+    if permissions & SEND_MESSAGES.bit == 0 {
         permissions &= !MENTION_EVERYONE;
     }
     Some(permissions)
-}
-
-/// Each channel permission a route of `discord` delivering as `delivery`,
-/// its announcements `recorded` so, needs, with what herald does with it.
-fn needed(
-    discord: &Discord,
-    delivery: &Delivery,
-    recorded: Recorded,
-) -> BTreeMap<u64, Vec<&'static str>> {
-    let forum = discord.route.forum;
-    let thread = delivery.thread.as_ref();
-    let mut needed: BTreeMap<u64, Vec<&'static str>> = BTreeMap::new();
-    let mut need = |permission: u64, uses: &'static str| {
-        needed.entry(permission).or_default().push(uses);
-    };
-    need(VIEW_CHANNEL, "see the channel");
-    if forum {
-        need(SEND_MESSAGES, "open a post for each announcement");
-    } else {
-        need(SEND_MESSAGES, "post each announcement");
-    }
-    if forum || thread.is_some() {
-        need(
-            SEND_MESSAGES_IN_THREADS,
-            "post the further parts of a long announcement in its thread",
-        );
-    }
-    if let (false, Some(thread)) = (forum, thread) {
-        need(
-            CREATE_PUBLIC_THREADS,
-            "open a thread from each announcement",
-        );
-        if delivery.edits != Edits::None {
-            need(MANAGE_THREADS, "rename a thread when its release is edited");
-        }
-        if thread.archive_after.is_some() || thread.lock_after.is_some() {
-            need(MANAGE_THREADS, "archive and lock the threads it opened");
-        }
-    }
-    match delivery.act.as_ref().map(|act| act.line) {
-        Some(ActLine::Reply) => need(
-            READ_MESSAGE_HISTORY,
-            "reply to an announcement with an action's line",
-        ),
-        Some(ActLine::Thread) if !forum => {
-            need(
-                SEND_MESSAGES_IN_THREADS,
-                "tell an action's line in the announcement's thread",
-            );
-            need(
-                CREATE_PUBLIC_THREADS,
-                "open the announcement's thread for an action's line",
-            );
-        }
-        _ => {}
-    }
-    match (&delivery.pin, forum) {
-        (None, _) => {}
-        (Some(_), true) => need(MANAGE_THREADS, "pin each announcement's post"),
-        (Some(_), false) => need(
-            PIN_MESSAGES,
-            "pin each announcement and unpin the route's earlier one",
-        ),
-    }
-    if delivery.pin == Some(Pinning::Markers) {
-        need(
-            READ_MESSAGE_HISTORY,
-            "find the route's earlier pin by its marker",
-        );
-    }
-    if recorded == Recorded::Posts && !forum {
-        need(
-            READ_MESSAGE_HISTORY,
-            "read its posts back for the markers the store finds its records in",
-        );
-    }
-    needed
 }
 
 /// What the route's mentions lack where the bot, granted `granted` in the
@@ -334,8 +269,9 @@ fn subscribing(server: &Guild, member: &Member, base: u64, owner: bool, role: &s
         key: Some("subscribe"),
         why,
     };
-    if base & MANAGE_ROLES == 0 {
-        probes.push(lacks("the bot lacks Manage Roles in the server, so herald cannot give or take the opt-in role as members subscribe and unsubscribe; give the bot's role Manage Roles".to_owned()));
+    if base & MANAGE_ROLES.bit == 0 {
+        let name = MANAGE_ROLES.name;
+        probes.push(lacks(format!("the bot lacks {name} in the server, so herald cannot give or take the opt-in role as members subscribe and unsubscribe; give the bot's role {name}")));
     }
     let Some(opt_in) = server.roles.iter().find(|found| found.id == role) else {
         probes.push(lacks(format!("the server has no role {role}, so no member can subscribe to it; name a role of the channel's server")));

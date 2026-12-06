@@ -19,7 +19,7 @@ mod status;
 
 pub(crate) use apps::{AppFile, OidcFile};
 pub(crate) use federation::{FederationFile, PagesFile};
-pub(crate) use quiet::{QuietFile, QuietsFile, RouteQuietFile};
+pub(crate) use quiet::{QuietFile, QuietsFile, RouteQuietFile, UrgentFile};
 pub(crate) use records::{ActivityFile, Keep, RecordsFile};
 pub(crate) use status::{AccessFile, FlowFile, ProxyFile, SignInFile, StatusFile};
 
@@ -136,6 +136,13 @@ pub(crate) struct MentionsFile {
     /// Whether it mentions the subscribers herald keeps.
     #[serde(default)]
     pub(crate) subscribers: bool,
+    /// The text attribute, which every kind it takes carries, whose value
+    /// names the one person of `[people]` it mentions: by their id on its
+    /// destination, as `people.<name>.chat` gives it, or, where it mails, as
+    /// a recipient. An event naming a person `[people]` does not, or one
+    /// with no id on the destination, is refused.
+    #[serde(default)]
+    pub(crate) people: Option<String>,
 }
 
 /// A link a declared kind's events carry: its name, or its name and its
@@ -226,9 +233,16 @@ pub(crate) struct RouteFile {
     /// The destination it announces to.
     #[schemars(with = "String", example = RouteFile::DESTINATION)]
     pub(crate) destination: Spanned<String>,
+    /// Whether it is kept off: loaded and checked as though it were on,
+    /// listed by doctor, and announcing nothing; on where absent. On a
+    /// board, neither its report nor its route runs.
+    #[serde(default)]
+    pub(crate) off: bool,
     /// The template it renders with: one of `[templates]`, or
     /// `herald:<kind>`, the template herald ships for each kind, such as
-    /// `herald:release`; none on a route to a herald feed or push, which
+    /// `herald:release`; where absent, each event is rendered with
+    /// `herald:<kind>` of its kind, and a route taking a kind herald ships
+    /// none for names one. None on a route to a herald feed or push, which
     /// carries each event as an envelope.
     #[schemars(with = "Option<String>", example = "package-release")]
     pub(crate) template: Option<Spanned<String>>,
@@ -306,7 +320,8 @@ pub(crate) struct RouteFile {
     /// Its quiet hours, in place of its destination's: one window, a list
     /// of them, or `false` to keep none where its destination keeps some.
     /// What comes in them is held and announced when they end; an alert,
-    /// or a kind `urgent` names, never waits (ADR-0096).
+    /// or a kind or an event a match `urgent` names takes, never waits
+    /// (ADR-0096).
     pub(crate) quiet: Option<RouteQuietFile>,
     /// The buttons each post of a pull request carries that act on the
     /// forge for the person who presses one, none where absent: `review`
@@ -468,8 +483,9 @@ impl PinFile {
 }
 
 /// The keys every route may give, whatever its destination.
-pub(crate) const ROUTE_KEYS: [&str; 28] = [
+pub(crate) const ROUTE_KEYS: [&str; 29] = [
     "id",
+    "off",
     "sources",
     "kinds",
     "prereleases",

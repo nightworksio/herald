@@ -60,34 +60,9 @@ fn an_erased_store_hands_the_record_of_each_re_run_to_the_one_it_erases() {
     );
 }
 
-#[test]
-fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
-    let store = Refusing { holding: true };
-    let erased = Erased(&store as &dyn DynStore);
-    let key = herald_core::merging::GestureKey {
-        api: "https://api.github.com".to_owned(),
-        repository: "o/r".to_owned(),
-        number: 7,
-        gesture: 70,
-        made: herald_core::merging::Made::Forge,
-    };
-    let gesture = herald_core::merging::GestureRecord {
-        key: key.clone(),
-        by: "w".to_owned(),
-        at: Timestamp::UNIX_EPOCH,
-        queue: "main".to_owned(),
-        seen: "abc".to_owned(),
-        seen_at: Timestamp::UNIX_EPOCH,
-        hand_off: None,
-        taken_out: Vec::new(),
-        own: herald_core::merging::Own::default(),
-    };
-    let leaving = herald_core::merging::Leaving {
-        left: herald_core::merging::Left::Unread,
-        at: Timestamp::UNIX_EPOCH,
-    };
-    let left = herald_core::merging::LeftRecord::of(&key, leaving);
-    let offer = herald_core::Offer {
+/// An offer to review pull request 7 of `o/r`.
+fn offer() -> herald_core::Offer {
+    herald_core::Offer {
         id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),
         verb: herald_core::Verb::Review,
         destination: herald_core::DestinationName::new("team"),
@@ -111,7 +86,48 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
         handing: std::collections::BTreeMap::new(),
         pressed: None,
         route: None,
+    }
+}
+
+#[test]
+fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
+    let store = Refusing { holding: true };
+    let erased = Erased(&store as &dyn DynStore);
+    let key = herald_core::merging::GestureKey {
+        api: "https://api.github.com".to_owned(),
+        repository: "o/r".to_owned(),
+        number: 7,
+        gesture: 70,
+        made: herald_core::merging::Made::Forge,
     };
+    let gesture = herald_core::merging::GestureRecord {
+        key: key.clone(),
+        by: "w".to_owned(),
+        at: Timestamp::UNIX_EPOCH,
+        queue: "main".to_owned(),
+        seen: "abc".to_owned(),
+        seen_at: Timestamp::UNIX_EPOCH,
+        hand_off: None,
+        taken_out: Vec::new(),
+        own: herald_core::merging::Own::default(),
+        entered_by: None,
+    };
+    let leaving = herald_core::merging::Leaving {
+        left: herald_core::merging::Left::Unread,
+        at: Timestamp::UNIX_EPOCH,
+    };
+    let left = herald_core::merging::LeftRecord::of(&gesture, leaving);
+    let flight = herald_core::merging::Flight {
+        key: herald_core::merging::FlightKey {
+            api: key.api.clone(),
+            repository: key.repository.clone(),
+            branch: "main".to_owned(),
+        },
+        gesture: key.clone(),
+        at: Timestamp::UNIX_EPOCH,
+        until: Timestamp::UNIX_EPOCH,
+    };
+    let offer = offer();
     let snoozed = herald_core::Snoozed {
         key: herald_core::SnoozeKey {
             rule: "stale".to_owned(),
@@ -126,30 +142,39 @@ fn an_erased_store_hands_the_record_of_each_gesture_to_the_one_it_erases() {
         api: "https://api.github.com".to_owned(),
         repository: "o/r".to_owned(),
     });
+    let rules = herald_core::merging::RuleMarks::new(chats.key.clone());
     assert_eq!(
         [
             answered(erased.gesture(&key)),
             answered(erased.put_gesture(&gesture, None)),
             answered(erased.left_record(&left.key)),
             answered(erased.put_left_record(&left, None)),
+            answered(erased.flight(&flight.key)),
+            answered(erased.put_flight(&flight, None)),
             answered(erased.offer(&offer.id)),
             answered(erased.put_offer(&offer, None)),
             answered(erased.snoozed(&snoozed.key)),
             answered(erased.put_snoozed(&snoozed, None)),
             answered(erased.chat_marks(&chats.key)),
             answered(erased.put_chat_marks(&chats, None)),
+            answered(erased.rule_marks(&rules.key)),
+            answered(erased.put_rule_marks(&rules, None)),
         ],
         [
             "gesture",
             "put_gesture",
             "left_record",
             "put_left_record",
+            "flight",
+            "put_flight",
             "offer",
             "put_offer",
             "snoozed",
             "put_snoozed",
             "chat_marks",
-            "put_chat_marks"
+            "put_chat_marks",
+            "rule_marks",
+            "put_rule_marks"
         ]
         .map(|what| Some(refused(what)))
     );

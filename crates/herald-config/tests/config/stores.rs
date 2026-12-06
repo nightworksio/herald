@@ -102,7 +102,9 @@ fn each_serverless_store_takes_its_own_options_and_none_of_another_s() {
         kind("d1", "binding = \"DB\"\n").unwrap().store,
         ConfiguredStore::new(herald_store_d1::StoreOptions {
             key: None,
-            binding: Some("DB".to_owned())
+            binding: Some("DB".to_owned()),
+            tokens: Vec::new(),
+            token: None,
         })
     );
     assert_eq!(
@@ -112,7 +114,9 @@ fn each_serverless_store_takes_its_own_options_and_none_of_another_s() {
         ConfiguredStore::new(herald_store_durable_object::StoreOptions {
             key: None,
             binding: None,
-            object: Some("records".to_owned())
+            object: Some("records".to_owned()),
+            tokens: Vec::new(),
+            token: None,
         })
     );
     assert_eq!(
@@ -145,8 +149,8 @@ fn each_serverless_store_takes_its_own_options_and_none_of_another_s() {
     assert_eq!(
         refused,
         [
-            "herald.toml:4:1 store.object: unknown field `object`, expected `binding` or `key`",
-            "herald.toml:4:1 store.prefix: unknown field `prefix`, expected one of `binding`, `object`, `key`",
+            "herald.toml:4:1 store.object: unknown field `object`, expected one of `binding`, `key`, `tokens`, `token`",
+            "herald.toml:4:1 store.prefix: unknown field `prefix`, expected one of `binding`, `object`, `key`, `tokens`, `token`",
             "herald.toml:4:1 store.binding: unknown field `binding`, expected one of `path`, `prefix`, `key`",
             "herald.toml:4:1 store.table: unknown field `table`, expected one of `store`, `prefix`, `key`, `tombstone`",
             "herald.toml:4:1 store.store: unknown field `store`, expected one of `table`, `region`, `endpoint`, `access_key_id`, `secret_access_key`, `session_token`, `key`"
@@ -275,4 +279,30 @@ fn a_host_keeps_records_in_every_store_kind_whose_need_it_offers() {
         ]
     );
     assert_eq!(kinds.store_kinds_offered(|_| true), kinds.store_kinds());
+}
+
+#[test]
+fn a_worker_s_store_takes_tokens_of_its_own_for_its_store_endpoint() {
+    let written = format!("sha256:{}", herald_core::digest("store-reader"));
+    let tokened = kind("d1", &format!("tokens = [\"{written}\"]\n")).unwrap();
+    let fronted = tokened.store.fronted().unwrap();
+    assert_eq!(
+        fronted.tokens,
+        [herald_core::TokenHash::new(&written).unwrap()]
+    );
+    assert_eq!(fronted.token, "HERALD_STORE_TOKEN");
+    let unwritten = kind("durable-object", "tokens = [\"store-reader\"]\n").unwrap_err();
+    assert!(
+        unwritten.contains("a token is written sha256: and its SHA-256 in 64 lowercase hex digits, as herald token prints it"),
+        "{unwritten}"
+    );
+    let shared = kind(
+        "d1",
+        &format!("tokens = [\"{written}\"]\n[status]\ntokens = [\"{written}\"]\n"),
+    )
+    .unwrap_err();
+    assert!(
+        shared.contains("store.tokens lists this token too; give the status page a token of its own, as herald token status prints it"),
+        "{shared}"
+    );
 }

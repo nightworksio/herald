@@ -177,7 +177,9 @@ fn a_private_event_is_named_as_private_unless_the_output_is_said_private() {
         withheld: None,
     };
     let reported = || Sweep::Reported {
+        window: Identity::new("report/gate/2026-10-31T12:00:00Z"),
         pulls: 1,
+        shown: 1,
         announced: vec![private()],
         cursor: Remembered::Advanced,
     };
@@ -210,27 +212,32 @@ fn a_private_event_is_named_as_private_unless_the_output_is_said_private() {
 }
 
 #[test]
-fn a_report_says_its_window_how_many_it_shows_and_where_its_cursor_stands() {
+fn a_report_says_its_window_how_many_it_shows_of_those_it_read_and_where_its_cursor_stands() {
     let reported = |announced: Vec<Fresh>, cursor| {
         swept(Sweep::Reported {
+            window: Identity::new("report/gate/2026-10-31T12:00:00Z"),
             pulls: 3,
+            shown: 2,
             announced,
             cursor,
         })
     };
     let lines = reported(vec![fresh(None)], Remembered::Advanced);
-    assert_eq!(lines[0], "gate: gate/v1.0.0 reports 3 open pull requests");
+    assert_eq!(
+        lines[0],
+        "gate: report/gate/2026-10-31T12:00:00Z shows 2 of the 3 open pull requests read"
+    );
     assert_eq!(lines.len(), 2);
     assert_eq!(
         reported(Vec::new(), Remembered::Kept),
         [
-            "gate:  reports 3 open pull requests; a route stopped, so the next round reports the window again"
+            "gate: report/gate/2026-10-31T12:00:00Z shows 2 of the 3 open pull requests read; a route stopped, so the next round reports the window again"
         ]
     );
     assert_eq!(
         reported(Vec::new(), Remembered::Failed(Stop::Store("no".to_owned()))),
         [
-            "gate:  reports 3 open pull requests; the window is not remembered: no. The next round reports it again"
+            "gate: report/gate/2026-10-31T12:00:00Z shows 2 of the 3 open pull requests read; the window is not remembered: no. The next round reports it again"
         ]
     );
 }
@@ -691,6 +698,7 @@ fn the_steps_of_a_source_s_merge_queues_say_what_they_did_and_one_left_undone_sa
         idle: Vec::new(),
         found: herald_flows::Found::Unread(None),
         cancels: herald_flows::Cancels::Read(Vec::new()),
+        ruled: Vec::new(),
     };
     assert_eq!(
         told::worked(&did(Did::Stepped(vec![unread]))),
@@ -737,7 +745,9 @@ fn a_poll_s_line_has_the_level_of_what_it_found() {
         ),
         (
             Sweep::Reported {
+                window: Identity::new("report/gate/2026-10-31T12:00:00Z"),
                 pulls: 1,
+                shown: 1,
                 announced: Vec::new(),
                 cursor: Remembered::Kept,
             },

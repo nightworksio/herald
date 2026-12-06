@@ -1,6 +1,6 @@
 [package]
 name = "herald-wire"
-description = "What every herald source shares: bounded JSON reading, answers checked, the error naming the source, and GitHub's REST requests"
+description = "What every herald source shares: bounded JSON and YAML reading, answers checked, the error naming the source, and GitHub's REST requests"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,6 +16,7 @@ herald-ports.workspace = true
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+yaml-rust2.workspace = true
 
 [dev-dependencies]
 herald-testing.workspace = true

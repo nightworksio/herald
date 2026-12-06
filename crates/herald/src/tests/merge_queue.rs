@@ -268,15 +268,13 @@ fn an_apply_in_a_queue_that_does_not_start_takes_no_step_and_says_why() {
     );
 }
 
-#[test]
-fn an_apply_hands_each_pull_request_due_to_the_forge_s_merge_queue() {
-    let queue = "[merge_queues.app]\nsource = \"cli\"\nbranch = \"main\"\nmethod = \"squash\"\nwrite = { token = { secret = \"HERALD_MERGE\" } }\n";
-    let mut setup = setup(&format!("{CONFIG}{queue}"));
+/// `world`'s forge answering as one whose merge queue takes pull requests
+/// 1 and 2, and `setup` holding the write credential.
+fn forged(setup: &mut Setup, world: &World) {
     setup
         .vars
         .insert("HERALD_MERGE".to_owned(), "write-value".to_owned());
-    let world = World::default();
-    answered(&world, false);
+    answered(world, false);
     let fresh = |number: u64, head: &str| {
         let mut fresh = pull(number, head);
         fresh["state"] = json!("open");
@@ -299,12 +297,19 @@ fn an_apply_hands_each_pull_request_due_to_the_forge_s_merge_queue() {
             } }),
         ),
     ];
-    {
-        let forge = &mut world.state.lock().unwrap().forge;
-        for (path, body) in answers {
-            forge.insert(path.to_owned(), (200, body.to_string()));
-        }
+    let forge = &mut world.state.lock().unwrap().forge;
+    for (path, body) in answers {
+        forge.insert(path.to_owned(), (200, body.to_string()));
     }
+}
+
+const WRITTEN: &str = "[merge_queues.app]\nsource = \"cli\"\nbranch = \"main\"\nmethod = \"squash\"\nwrite = { token = { secret = \"HERALD_MERGE\" } }\n";
+
+#[test]
+fn an_apply_hands_each_pull_request_due_to_the_forge_s_merge_queue() {
+    let mut setup = setup(&format!("{CONFIG}{WRITTEN}"));
+    let world = World::default();
+    forged(&mut setup, &world);
     let applied = herald(&setup, &world, &["merge-queue", "app", "--apply"]);
     assert_eq!(applied.code, DONE, "{}", applied.err);
     assert_eq!(
@@ -315,5 +320,32 @@ fn an_apply_hands_each_pull_request_due_to_the_forge_s_merge_queue() {
         2,
         "{}",
         applied.out
+    );
+}
+
+#[test]
+fn a_merge_round_steps_only_the_queues_applied_by_rounds() {
+    let world = World::default();
+    let mut command = setup(&format!("{CONFIG}{WRITTEN}"));
+    forged(&mut command, &world);
+    let idle = herald(&command, &world, &["merge"]);
+    assert_eq!(idle.code, DONE, "{}", idle.err);
+    let said = format!("{}{}", idle.out, idle.err);
+    assert!(
+        said.contains(
+            "No merge queue has applied_by = \"rounds\", so the merge round took no step."
+        ),
+        "{said}"
+    );
+    let mut rounds = setup(&format!("{CONFIG}{WRITTEN}applied_by = \"rounds\"\n"));
+    forged(&mut rounds, &world);
+    let stepped = herald(&rounds, &world, &["merge"]);
+    assert_eq!(stepped.code, DONE, "{}", stepped.err);
+    let said = format!("{}{}", stepped.out, stepped.err);
+    assert_eq!(
+        said.matches("handed to the forge's queue, which took it")
+            .count(),
+        2,
+        "{said}"
     );
 }

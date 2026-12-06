@@ -294,6 +294,13 @@ pub(crate) fn left(key: &herald_core::merging::LeftKey) -> String {
     format!("left/{}.json", segment(&key.to_string()))
 }
 
+/// Where the record of the pull request herald's own queue has in flight
+/// on the branch `key` is kept: every branch in one directory, its key
+/// written as one segment (ADR-0087).
+pub(crate) fn flight(key: &herald_core::merging::FlightKey) -> String {
+    format!("flights/{}.json", segment(&key.to_string()))
+}
+
 /// Where the offer `id` is kept: every offer in one directory, its id, of
 /// base64url characters alone, as the file's name (ADR-0098).
 pub(crate) fn offer(id: &herald_core::OfferId) -> String {
@@ -305,6 +312,13 @@ pub(crate) fn offer(id: &herald_core::OfferId) -> String {
 /// (ADR-0098).
 pub(crate) fn chat_marks(key: &herald_core::merging::ChatKey) -> String {
     format!("chats/{}.json", segment(&key.to_string()))
+}
+
+/// Where the entries the rules made in the repository `key` are kept:
+/// every repository's in one directory, its key written as one segment
+/// (ADR-0124).
+pub(crate) fn rule_marks(key: &herald_core::merging::ChatKey) -> String {
+    format!("rules/{}.json", segment(&key.to_string()))
 }
 
 /// Where the snooze `key` of a rule's nudges of a pull request is kept:

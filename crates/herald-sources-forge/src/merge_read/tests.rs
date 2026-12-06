@@ -73,12 +73,13 @@ pub(super) fn entered_chat(
 ) -> (ScriptedHttp, Result<Vec<Entered>, Unpolled>) {
     let http = ScriptedHttp::new(answers);
     let asked = EnterAsked {
-        enter: &Enter::Chat(true),
+        enter: &[Enter::Chat(true)],
         least: Permission::Write,
         vouches: Vouches::Gesture,
         skew: SKEW,
         updated: herald_core::merging::Updated::Signed,
         chat,
+        rules: &herald_kinds::UNRULED,
     };
     let read = pollster::block_on(reader(forge).entered(&http, "main", asked));
     (http, read)
@@ -110,12 +111,13 @@ pub(super) fn entered_least(
     let http = ScriptedHttp::new(answers);
     let reader = reader(forge);
     let asked = EnterAsked {
-        enter,
+        enter: std::slice::from_ref(enter),
         least,
         vouches,
         skew: SKEW,
         updated: herald_core::merging::Updated::Signed,
         chat: &herald_kinds::UNCHATTED,
+        rules: &herald_kinds::UNRULED,
     };
     pollster::block_on(reader.entered(&http, "main", asked))
 }
@@ -143,6 +145,8 @@ pub(super) fn approved_within(
         draft: false,
         head: "h2".to_owned(),
         author: Some("author".to_owned()),
+        bot: None,
+        forked: None,
         labels: Vec::new(),
         head_repository: None,
         head_branch: None,
@@ -189,6 +193,7 @@ pub(super) fn entry(head: &str) -> Entered {
             head: Some(head.to_owned()),
             named: None,
             role: Some(Permission::Write),
+            entered_by: herald_core::merging::EnteredBy::Label,
         },
         arrived: None,
         approved: false,
@@ -252,10 +257,7 @@ fn the_last_gesture_stands_unless_a_later_mark_counted_it_out() {
     assert_eq!(stood(marks), Some((actor("a"), at(3))));
     let marks = vec![mark("b", 2, true), mark("a", 1, true)];
     assert_eq!(stood(marks), Some((actor("b"), at(2))));
-    assert_eq!(
-        standing(vec![mark("a", 1, true), mark("x", 2, false)]),
-        None
-    );
+    assert_eq!(stood(vec![mark("a", 1, true), mark("x", 2, false)]), None);
     assert_eq!(stood(Vec::new()), None);
 }
 
@@ -400,7 +402,11 @@ fn more_pull_requests_that_may_hold_a_gesture_than_herald_reads_stop_the_read() 
 }
 
 fn stood(marks: Vec<Mark>) -> Option<(Actor, Timestamp)> {
-    standing(marks).map(|mark| (mark.by, mark.at))
+    let made = marks
+        .into_iter()
+        .map(|mark| (mark, Made::Comment))
+        .collect();
+    standing(made).map(|(mark, _)| (mark.by, mark.at))
 }
 
 fn review(login: &str, commit: &str, approves: Option<bool>) -> Review {
@@ -496,12 +502,13 @@ fn one(
 ) -> (ScriptedHttp, Result<Option<Entered>, Unpolled>) {
     let http = ScriptedHttp::new(answers);
     let asked = EnterAsked {
-        enter,
+        enter: std::slice::from_ref(enter),
         least: Permission::Write,
         vouches: Vouches::Gesture,
         skew: SKEW,
         updated: herald_core::merging::Updated::Signed,
         chat: &herald_kinds::UNCHATTED,
+        rules: &herald_kinds::UNRULED,
     };
     let entry = pollster::block_on(reader(forge).entry(&http, ("main", 7), asked));
     (http, entry)

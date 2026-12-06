@@ -140,6 +140,7 @@ impl Request {
             areas: Vec::new(),
             head_branch: self.source_branch,
             milestone: self.milestone.map(|milestone| milestone.title),
+            association: None,
             flips: Vec::new(),
         }
     }

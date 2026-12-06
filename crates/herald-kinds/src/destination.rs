@@ -83,6 +83,20 @@ pub trait DestinationConfig: fmt::Debug + Send + Sync + Itself {
         ))
     }
 
+    /// Whether `id` names a person on it, so a route mentioning one person
+    /// by an attribute of its event names them by `id`: a user it
+    /// mentions, or an address it mails (ADR-0115).
+    ///
+    /// # Errors
+    ///
+    /// Why `id` names no one it can name in a post.
+    fn person(&self, _id: &str) -> Result<(), String> {
+        Err(format!(
+            "a {} destination names no one person in a post",
+            self.kind()
+        ))
+    }
+
     /// Whether the buttons that act on its posts open the platform's own
     /// confirm dialog (ADR-0105).
     fn confirms(&self) -> bool {
