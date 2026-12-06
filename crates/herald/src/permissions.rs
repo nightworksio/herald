@@ -4,7 +4,7 @@
 
 use std::io::Write;
 
-use herald_config::{Granted, Need, Needs, Role};
+use herald_config::{Granted, Holder, Need, Needs, Role};
 use herald_kinds::{Grant, JOB_TOKEN_DOCS, PERMISSIONS_DOCS, UNDOCUMENTED};
 
 /// What a permission a config needs is said with where it depends on what
@@ -92,6 +92,24 @@ pub(crate) fn print_job(granted: &Granted, out: &mut dyn Write) {
     for line in &lines {
         crate::say(out, line);
     }
+}
+
+/// A note for each request a source makes with `GITHUB_TOKEN` that no
+/// entry of a GitHub Actions job's `permissions:` grants the job's own
+/// token, as `granted` holds them, each naming a GitHub App to read as.
+pub(crate) fn beyond(granted: &Granted) -> Vec<String> {
+    granted
+        .ungranted
+        .iter()
+        .filter(|ungranted| matches!(ungranted.holder, Holder::Table(Role::Source, _)))
+        .filter_map(|ungranted| match ungranted.grant {
+            Grant::Cannot(why) => Some(format!(
+                "{} reads with GITHUB_TOKEN, and a GitHub Actions job's own token cannot {}: {why}. Give the source a GitHub App to read as, `app` naming a `[github_apps.<name>]` table whose installation reaches it, or a token that does.",
+                ungranted.holder, ungranted.feature
+            )),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The lines saying `need`.

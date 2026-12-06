@@ -309,3 +309,29 @@ fn doctor_permissions_for_actions_prints_the_job_s_permissions_block() {
     assert_ne!(unasked.code, DONE);
     assert!(unasked.err.contains("--permissions"), "{}", unasked.err);
 }
+
+#[test]
+fn doctor_names_an_owner_wide_read_a_job_s_own_token_cannot_make_and_an_app_for_it() {
+    let owned = setup(&CONFIG.replace(
+        "repository = \"cli/cli\"",
+        "owner = \"cli\"\ntoken = { secret = \"GITHUB_TOKEN\" }",
+    ));
+    let (_, out) = doctored(&owned, &["doctor"]);
+    assert!(
+        out.contains(
+            "source `cli` reads with GITHUB_TOKEN, and a GitHub Actions job's own token cannot list the owner's repositories: GitHub limits a job's token's permissions to the repository that contains the workflow"
+        ),
+        "{out}"
+    );
+    assert!(
+        out.contains(
+            "Give the source a GitHub App to read as, `app` naming a `[github_apps.<name>]` table"
+        ),
+        "{out}"
+    );
+    let (_, repository) = doctored(&setup(CONFIG), &["doctor"]);
+    assert!(
+        !repository.contains("job's own token cannot"),
+        "{repository}"
+    );
+}

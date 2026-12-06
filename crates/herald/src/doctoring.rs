@@ -456,6 +456,10 @@ pub(crate) async fn doctoring(
 ) -> u8 {
     let mut findings = findings(config, asked, vars, connect).await;
     findings.notes.extend(crate::reach(path, vars));
+    if let Ok(needs) = crate::text(path).and_then(|text| crate::needs(path, &text, vars)) {
+        let granted = herald_config::granted(config, &needs);
+        findings.notes.extend(crate::permissions::beyond(&granted));
+    }
     let secrets = EnvSecrets::from_vars(vars.clone());
     let mut shown = herald_flows::federation(
         config,
