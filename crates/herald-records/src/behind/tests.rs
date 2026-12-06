@@ -233,3 +233,17 @@ fn every_statement_the_records_run_is_one_the_endpoint_takes() {
         }
     }
 }
+
+#[test]
+fn a_store_behind_or_served_shows_where_and_how_and_never_its_token_or_database() {
+    assert_eq!(
+        format!("{:?}", behind(Vec::new())),
+        format!("Behind {{ url: {URL:?}, .. }}")
+    );
+    let sql = ScriptedSql::default();
+    let served = Served {
+        sql: &sql,
+        dialect: Dialect::Sqlite,
+    };
+    assert_eq!(format!("{served:?}"), "Served { dialect: Sqlite, .. }");
+}

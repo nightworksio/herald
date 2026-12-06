@@ -137,12 +137,12 @@ fn the_cli_s_layer_reaches_a_worker_s_store_under_server_url_alone() {
 
 #[test]
 fn a_worker_serves_its_store_to_a_store_token_alone_and_none_where_it_holds_none() {
-    let store = |config: Config| {
+    let store = |config: Config, uses: Uses| {
         let composed = pollster::block_on(Composed::new(
             Hosting::default(),
             config,
             Layer::Worker,
-            Uses::Serves,
+            uses,
             "test",
         ))
         .unwrap();
@@ -165,17 +165,21 @@ fn a_worker_serves_its_store_to_a_store_token_alone_and_none_where_it_holds_none
         (composed.host().asked(), answered.reply.status)
     };
     assert_eq!(
-        store(tokened("kind = \"d1\"")),
+        store(tokened("kind = \"d1\""), Uses::Serves),
         (vec!["D1(\"HERALD_DB\")".to_owned(); 2], 200)
     );
-    for unserved in [
-        loaded("[store]\nkind = \"d1\"\n"),
-        loaded(&format!(
-            "[store]\nkind = \"durable-object\"\n[status]\ntokens = {}\n",
-            hashed(TOKEN)
-        )),
+    for (unserved, uses) in [
+        (loaded("[store]\nkind = \"d1\"\n"), Uses::Serves),
+        (
+            loaded(&format!(
+                "[store]\nkind = \"durable-object\"\n[status]\ntokens = {}\n",
+                hashed(TOKEN)
+            )),
+            Uses::Serves,
+        ),
+        (tokened("kind = \"d1\""), Uses::Polls),
     ] {
-        let (asked, status) = store(unserved);
+        let (asked, status) = store(unserved, uses);
         assert_eq!((asked.len(), status), (1, 404), "{asked:?}");
     }
 }

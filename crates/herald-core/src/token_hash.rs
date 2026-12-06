@@ -115,4 +115,11 @@ mod tests {
                 .starts_with("a token is written sha256: and its SHA-256")
         );
     }
+
+    #[test]
+    fn a_hash_s_schema_is_a_string_of_sha256_and_64_lowercase_hex_digits() {
+        let schema = serde_json::to_value(schemars::schema_for!(TokenHash)).unwrap();
+        assert_eq!(schema["type"], "string");
+        assert_eq!(schema["pattern"], "^sha256:[0-9a-f]{64}$");
+    }
 }

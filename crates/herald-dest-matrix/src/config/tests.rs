@@ -590,3 +590,13 @@ fn a_command_that_acts_is_taken_on_the_homeserver_only_through_interactions() {
         assert!(heard.offers_by_post());
     }
 }
+
+#[test]
+fn a_person_is_named_by_their_matrix_user_id_with_its_server() {
+    let options = options(None);
+    assert_eq!(options.person("@ada:example.org"), Ok(()));
+    assert_eq!(
+        options.person("ada"),
+        Err("a Matrix user id is written with its server, such as @ada:example.org".to_owned())
+    );
+}

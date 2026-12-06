@@ -33,6 +33,13 @@ fn a_store_the_cli_cannot_reach_is_named_with_the_commands_that_read_none_of_it(
     );
     let fastly = notes("[store]\nkind = \"fastly-kv\"\n", &kept);
     assert!(fastly.contains(&unreached), "{fastly:?}");
+    let behind = doctor(
+        &loaded("version = 1\n[store]\nkind = \"fastly-kv\"\n"),
+        &kept,
+        &[kept.clone(), actions()],
+        &Here::default(),
+    );
+    assert!(behind.notes.contains(&unreached), "{:?}", behind.notes);
     for (store, layer) in [
         ("[store]\nkind = \"sqlite\"\n", &kept),
         ("[store]\nkind = \"fastly-kv\"\n", &actions()),
@@ -68,7 +75,10 @@ fn the_cli_reaches_a_store_a_worker_keeps_at_its_endpoint_with_a_store_token() {
     let on = format!(
         "On the worker layer the Worker serves the d1 store at /herald/store to each token [store] tokens holds: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record herald keeps, sealed ones as sealed, and reaches what {COMMANDS} reach."
     );
-    assert!(!reached.contains(&on), "{reached:?}");
+    assert!(
+        !reached.iter().any(|note| note.starts_with("On the")),
+        "{reached:?}"
+    );
     let on_the_worker = notes(&addressed, &serving());
     assert!(on_the_worker.contains(&on), "{on_the_worker:?}");
     assert!(

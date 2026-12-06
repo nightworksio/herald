@@ -11,7 +11,7 @@ use herald_flows::{
     Sessions, Stop, Swept, Taker, Worked, answer, housekeep_announcing, orphans, orphans_cleared,
     poll, prepare, publish, queue, refusal, report, unplaced, work,
 };
-use herald_kinds::{GITHUB_REPOSITORY, Opened, SqlAt};
+use herald_kinds::{GITHUB_REPOSITORY, Opened};
 use herald_ports::{
     Base, Clock as _, Heard, Kept, Keyring, Scrubber, Sockets, Store, Streams, Timer,
 };
@@ -259,9 +259,10 @@ fn unaddressed(kind: &str) -> String {
 }
 
 /// The database a Worker run that `uses` the config serves at its store
-/// endpoint, and the SQL it speaks: the one `config`'s `[store]` names,
-/// where the Worker keeps it itself, as `keeping` says, and `[store] tokens`
-/// holds a token (ADR-0119).
+/// endpoint, a D1 database or a Durable Object's storage, both speaking
+/// SQLite: the one `config`'s `[store]` names, where the Worker keeps it
+/// itself, as `keeping` says, and `[store] tokens` holds a token
+/// (ADR-0119).
 async fn served_store<H: Host>(
     host: &H,
     config: &Config,
@@ -274,15 +275,7 @@ async fn served_store<H: Host>(
     if uses != Uses::Serves || hosting.fronted() || fronted.tokens.is_empty() {
         return Ok(None);
     }
-    Ok(Some((host.sql(fronted.at).await?, dialect(fronted.at))))
-}
-
-/// The SQL the database at `at` speaks.
-const fn dialect(at: SqlAt<'_>) -> Dialect {
-    match at {
-        SqlAt::Postgres { .. } => Dialect::Postgres,
-        SqlAt::Sqlite { .. } | SqlAt::D1(_) | SqlAt::DurableObject { .. } => Dialect::Sqlite,
-    }
+    Ok(Some((host.sql(fronted.at).await?, Dialect::Sqlite)))
 }
 
 /// The log `config` sets on `host`, each line scrubbed by `scrubber`, and
