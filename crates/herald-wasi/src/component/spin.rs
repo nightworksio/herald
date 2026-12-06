@@ -1,7 +1,8 @@
-//! The databases Spin offers, the models it runs and the application
-//! variables it holds, through its own stable interfaces: Postgres and the
-//! variables in every Spin build, SQLite and the models in one with the
-//! `spin` feature.
+//! The databases Spin offers, the models it runs, the application
+//! variables it holds and the secrets its key-value store keeps in pieces,
+//! through its own stable interfaces: Postgres, the variables and the
+//! key-value store in every Spin build, SQLite and the models in one with
+//! the `spin` feature.
 
 use std::future::{Future, ready};
 
@@ -16,9 +17,13 @@ use herald_spin::llm;
 use herald_spin::postgres as pg;
 #[cfg(feature = "spin")]
 use herald_spin::sqlite;
-use herald_spin::variables;
+use herald_spin::{key_value, variables};
 
 const UNKEPT: &str = "a column of a type herald keeps no records in";
+
+/// The key-value store a secret's pieces are kept in: Spin's `default`, the
+/// one label Akamai Functions allows.
+const PIECES_STORE: &str = "default";
 
 #[cfg(feature = "spin")]
 fn lite(value: Value) -> sqlite::Value {
@@ -265,4 +270,19 @@ pub(super) fn variable(name: &str) -> Result<Option<String>, String> {
         Err(variables::Error::InvalidName(_) | variables::Error::Undefined(_)) => Ok(None),
         Err(variables::Error::Provider(reason) | variables::Error::Other(reason)) => Err(reason),
     }
+}
+
+/// The secret `name` kept in pieces in Spin's key-value store `default`,
+/// each under the Spin name and its number, `herald_app_key.1` and on
+/// (ADR-0017): `None` where the component may open no such store or no
+/// first piece is kept, or why the store could not be read.
+pub(super) fn pieces(name: &str) -> Result<Option<String>, String> {
+    let store = match key_value::Store::open(PIECES_STORE) {
+        Ok(store) => store,
+        Err(key_value::Error::NoSuchStore | key_value::Error::AccessDenied) => return Ok(None),
+        Err(error) => return Err(format!("{error:?}")),
+    };
+    super::host::joined(&spin_name(name), |key| {
+        store.get(key).map_err(|error| format!("{error:?}"))
+    })
 }

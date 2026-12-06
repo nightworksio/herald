@@ -14,30 +14,85 @@ use super::http::WasiHttp;
 /// by a name, `None` where it holds none, or why it could not be read.
 pub(super) type Variables = fn(&str) -> Result<Option<String>, String>;
 
-/// The variables the host the component is built for holds beside its
-/// environment: Spin's application variables in a build with the `spin` or
-/// `spin-postgres` feature, and none in another.
+/// What a host holds beside its environment: its variables, and where a
+/// secret too long for one of them is kept in pieces.
+#[derive(Clone, Copy)]
+pub(super) struct Held {
+    /// Its variables, where it holds any.
+    pub(super) variables: Option<Variables>,
+    /// Each secret its variables do not hold, joined from its pieces,
+    /// where it keeps any.
+    pub(super) pieces: Option<Variables>,
+}
+
+/// What the host the component is built for holds beside its environment:
+/// Spin's application variables, and the pieces in its key-value store
+/// `default`, in a build with the `spin` or `spin-postgres` feature, and
+/// nothing in another.
 #[cfg(feature = "spin-postgres")]
-pub(super) const VARIABLES: Option<Variables> = Some(super::spin::variable);
+pub(super) const HELD: Held = Held {
+    variables: Some(super::spin::variable),
+    pieces: Some(super::spin::pieces),
+};
 #[cfg(not(feature = "spin-postgres"))]
-pub(super) const VARIABLES: Option<Variables> = None;
+pub(super) const HELD: Held = Held {
+    variables: None,
+    pieces: None,
+};
+
+/// The most pieces a secret is kept in.
+#[cfg(any(feature = "spin-postgres", test))]
+const MOST_PIECES: usize = 16;
+
+/// The value kept under `name.1`, `name.2` and on, each key as `get` reads
+/// it: the pieces joined in order up to the first missing one, `None` where
+/// there is no first, and why where `get` fails, the value is not UTF-8 or
+/// it is kept in more than [`MOST_PIECES`].
+#[cfg(any(feature = "spin-postgres", test))]
+pub(super) fn joined(
+    name: &str,
+    mut get: impl FnMut(&str) -> Result<Option<Vec<u8>>, String>,
+) -> Result<Option<String>, String> {
+    let mut value = Vec::new();
+    let mut read = 0;
+    while read < MOST_PIECES {
+        let Some(piece) = get(&format!("{name}.{}", read + 1))? else {
+            break;
+        };
+        value.extend(piece);
+        read += 1;
+    }
+    if read == 0 {
+        return Ok(None);
+    }
+    if read == MOST_PIECES && get(&format!("{name}.{}", MOST_PIECES + 1))?.is_some() {
+        return Err(format!("{name} is kept in more than {MOST_PIECES} pieces"));
+    }
+    String::from_utf8(value)
+        .map(Some)
+        .map_err(|_| format!("the pieces of {name} do not join into UTF-8 text"))
+}
 
 /// The variable `name` `variables` hold, where there are any.
 fn held(variables: Option<Variables>, name: &str) -> Result<Option<String>, String> {
     variables.map_or(Ok(None), |variables| variables(name))
 }
 
-/// Secrets read from the host's variables, and from its environment and
-/// the files the environment names where its variables hold none by the
-/// name (ADR-0007, ADR-0017).
+/// Secrets read from the host's variables, then from the pieces it keeps,
+/// and from its environment and the files the environment names where
+/// neither holds one by the name (ADR-0007, ADR-0017).
 pub(super) struct WasiSecrets {
-    variables: Option<Variables>,
+    held: Held,
     environment: EnvSecrets,
 }
 
 impl Secrets for WasiSecrets {
     fn secret(&self, name: &str) -> impl Future<Output = Result<Secret, SecretError>> + Send {
-        let holding = held(self.variables, name);
+        let holding = match held(self.held.variables, name) {
+            Ok(Some(value)) if !value.is_empty() => Ok(Some(value)),
+            Ok(_) => held(self.held.pieces, name),
+            Err(reason) => Err(reason),
+        };
         let name = name.to_owned();
         async move {
             match holding {
@@ -60,19 +115,16 @@ pub(super) struct WasiHost {
 
 impl WasiHost {
     /// The host whose environment is `vars`, as `(name, value)`, holding
-    /// `variables` beside it where it holds any.
-    pub(super) fn new(
-        vars: impl IntoIterator<Item = (String, String)>,
-        variables: Option<Variables>,
-    ) -> Self {
+    /// what `held` names beside it.
+    pub(super) fn new(vars: impl IntoIterator<Item = (String, String)>, held: Held) -> Self {
         let vars: BTreeMap<String, String> = vars.into_iter().collect();
         Self {
             secrets: WasiSecrets {
-                variables,
+                held,
                 environment: EnvSecrets::from_vars(vars.clone()),
             },
             signer: RingSigner::default(),
-            variables,
+            variables: held.variables,
             vars,
         }
     }

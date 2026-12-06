@@ -1,6 +1,6 @@
 # ADR-0017: herald runs wherever code runs, from one native binary and one wasm module
 
-**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; Vercel and Netlify dropped from the hosts of decision 2 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's AWS Lambda extended to read its secrets from Secrets Manager by [ADR-0135](0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md); Deno Deploy taken from the hosts of decision 2, decision 3's Fastly settings read from the Config Store, and its Spin build without SQLite or models, in place on 2026-12-06
+**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; Vercel and Netlify dropped from the hosts of decision 2 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's AWS Lambda extended to read its secrets from Secrets Manager by [ADR-0135](0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md); Deno Deploy's sunset named in decision 2, decision 3's Fastly settings read from the Config Store, its Spin build without SQLite or models, and a Spin secret kept in pieces in the key-value store, in place on 2026-12-06
 **Date:** 2026-11-06
 
 ## Context
@@ -50,8 +50,8 @@ and Azure's timers call the function to poll.
      Discord gateway and Slack's Socket Mode sessions and can keep the
      records in its own storage;
    - **Vercel and Netlify**, and **Deno** with Deno KV. Deno Deploy runs
-     the Deno shim too; `deploy/` does not name it as a host, as Deno
-     says Deno Deploy will be sunset in April 2027;
+     the Deno shim too, and the Action deploys it there, until the
+     sunset in April 2027 that Deno's documentation names;
    - **Node and Bun**, with SQLite or Postgres through the host's own
      client.
 
@@ -92,7 +92,15 @@ and Azure's timers call the function to poll.
    `[component.herald.variables]`, and set by `spin up --variable`,
    `SPIN_VARIABLE_<NAME>`, a Vault or Azure Key Vault provider, or the
    platform's own command, so it never sits in the manifest a platform is
-   sent.
+   sent. A secret too long for a variable, as a GitHub App's PEM key on
+   Akamai Functions, whose variables hold at most 1024 bytes, is kept in
+   pieces in Spin's key-value store `default`: where the component is given
+   no variable by its name, or an empty one, the Spin build reads
+   `<spin name>.1`, `<spin name>.2` and on, joined in order up to the first
+   missing key, before its environment. A secret is kept in at most 16
+   pieces, and one in more, or whose pieces do not join into UTF-8 text, is
+   a secret that could not be read. A component not given the store reads
+   no pieces.
 
    **On Fastly Compute, a setting is an item of the Config Store.** A
    Compute service has no environment of its own, so each setting herald

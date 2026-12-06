@@ -325,10 +325,11 @@ jobs:
       - run: cargo build --locked --release --target wasm32-wasip2 -p herald-wasi --features conformance
       - run: cp target/wasm32-wasip2/release/herald_wasi.wasm deploy/tests/spin-conformance/herald_wasi.wasm
       - run: cargo build --locked --release --target wasm32-wasip2 -p herald-wasi --features spin-postgres
-      - name: The component built with spin-postgres imports Spin's PostgreSQL and neither its SQLite nor its models
+      - name: The component built with spin-postgres imports Spin's PostgreSQL and key-value store and neither its SQLite nor its models
         run: |
           component=target/wasm32-wasip2/release/herald_wasi.wasm
           grep -aq 'spin:postgres/postgres@' "$component"
+          grep -aq 'fermyon:spin/key-value@' "$component"
           if grep -aq -e 'spin:sqlite/sqlite@' -e 'fermyon:spin/llm@' "$component"; then
             echo "::error::$component, built with spin-postgres, imports spin:sqlite or fermyon:spin/llm."
             exit 1

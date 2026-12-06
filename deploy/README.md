@@ -218,13 +218,13 @@ where unset on the config's `[server] listen`. `HERALD_POLL_CRON` and
 `HERALD_HOUSEKEEP_CRON` set the rounds' crons, every five minutes and hourly
 where unset.
 
-Deno Deploy is not among the hosts these files are for: Deno's
-documentation says it will be sunset in April 2027, and
+Deno's documentation says Deno Deploy will be sunset in April 2027, and
 [Deno's post of 2026-10-09](https://deno.com/blog/cloudflare) offers its
-paying customers help moving to Cloudflare Workers. The shim runs there
-too, on the port Deno Deploy gives it: the Action deploys it there
-([from the Action](#from-the-action)), as herald's live checks do, and a
-Worker serves the same module ([above](#cloudflare-workers)).
+paying customers help moving to Cloudflare Workers. Until then the shim
+runs on Deno Deploy too, on the port Deno Deploy gives it: the Action
+deploys it there ([from the Action](#from-the-action)), as herald's live
+checks do, and a Worker serves the same module
+([above](#cloudflare-workers)).
 
 ## Node and Bun
 
@@ -348,10 +348,28 @@ read the same way, a variable first.
   [secrets](https://techdocs.akamai.com/akamai-functions/docs/secure-an-akamai-function)).
   A variable holds at most 1024 bytes, and all of an app's at most 4096
   together, so a PEM private key, such as a GitHub App's, does not fit in
-  one. Its docs name no component environment, so give every secret as a
-  variable. It offers no SQLite, so build with `--features spin-postgres` and
+  one. Its docs name no component environment, so give every other secret
+  as a variable. It offers no SQLite, so build with `--features spin-postgres` and
   keep records in `postgres` or a store that needs only HTTP
   ([quotas and limits](https://techdocs.akamai.com/akamai-functions/docs/quotas-and-limits)).
+
+A secret too long for a variable is kept in pieces in the key-value store
+`default`, the one store Akamai Functions offers
+([key-value store](https://techdocs.akamai.com/akamai-functions/docs/use-the-key-value-store)).
+Where the component is given no variable by a secret's name, or an empty one,
+the Spin build reads the keys `<spin name>.1`, `<spin name>.2` and on, and
+joins their values in order up to the first missing key: `HERALD_APP_KEY`'s
+PEM, split into values of at most 1024 bytes, is kept as `herald_app_key.1`,
+`herald_app_key.2` and on. A secret is kept in at most 16 pieces; a 17th is
+refused, and so are pieces that do not join into UTF-8 text. List the store in
+the component, as `spin/spin-postgres.toml` does:
+
+```toml
+[component.herald]
+key_value_stores = ["default"]
+```
+
+A component not given the store reads no pieces.
 
 A model with `kind = "spin"` is asked through Spin's `llm` interface, in a
 build with the `models` feature as well; list it in the component's
