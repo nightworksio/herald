@@ -57,7 +57,7 @@ fn a_route_kept_off_is_checked_and_out_of_what_runs() {
     assert_eq!(ids, ["news"]);
     assert_eq!(config.off.routes, [RouteId::new("ci")]);
     assert!(config.off.boards.is_empty() && config.off.merge_queues.is_empty());
-    assert!(config.apps["ci"].routes.is_empty());
+    assert_eq!(config.apps["ci"].routes.len(), 0);
     let on = loaded(HEAD).unwrap();
     assert_eq!(on.routes.len(), 2);
     assert_eq!(on.off, herald_config::Off::default());
@@ -81,11 +81,11 @@ fn a_board_kept_off_runs_neither_its_report_nor_its_route() {
             .all(|route| route.route.id.as_str() != "queue")
     );
     assert_eq!(config.off.boards, ["queue"]);
-    assert!(config.off.routes.is_empty());
+    assert_eq!(config.off.routes.len(), 0);
     let on = loaded(&format!("{HEAD}{board}")).unwrap();
     assert!(on.reports.contains_key("queue"));
     let unoff = loaded(&format!("{HEAD}{board}off = false\n")).unwrap();
-    assert!(unoff.off.boards.is_empty());
+    assert_eq!(unoff.off.boards.len(), 0);
 }
 
 #[test]

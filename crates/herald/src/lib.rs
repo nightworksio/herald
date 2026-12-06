@@ -128,7 +128,8 @@ async fn stopping(
     };
     let reading = match cli.command {
         Command::Init(asked) => {
-            return initialised(&cli.config, &asked, (vars, connect), (out, err)).await;
+            let init = initialised(&cli.config, &asked, (vars, connect), (out, err));
+            return Box::pin(init).await;
         }
         Command::Import(asked) => {
             return imported(&cli.config, &asked, (vars, connect), (out, err)).await;
@@ -195,7 +196,8 @@ async fn stopping(
         .hearing(log.heard().clone())
         .missing(log.missed().clone());
     let connect = &within;
-    let run = match answered(reading, &config, &cli.config, vars, connect, out, err).await {
+    let answering = answered(reading, &config, &cli.config, vars, connect, out, err);
+    let run = match Box::pin(answering).await {
         ControlFlow::Continue(run) => run,
         ControlFlow::Break(code) => return code,
     };
@@ -233,7 +235,7 @@ async fn initialised(
             .then_some(&rpassword::read_password),
     };
     let done = init::initialising(path, asked, (answers, out), (random_secret, &trying));
-    finished(done.await, err)
+    finished(Box::pin(done).await, err)
 }
 
 /// `herald import` as `asked`, into the config at `path`, answered on
@@ -450,7 +452,7 @@ async fn answered(
             let printed = Printed::of(private, config.cli.private);
             let asked = ((queue.as_deref(), printed), apply);
             let done = merging::merging(config, vars, connect, asked, out);
-            finished(done.await, err)
+            finished(Box::pin(done).await, err)
         }
         Reading::Queue {
             view,

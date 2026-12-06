@@ -473,7 +473,7 @@ fn a_view_selects_by_its_authors_association_and_leaves_out_what_its_not_names()
     assert_eq!(view.not.associations, [Association::Owner]);
     let left: Vec<&str> = view.not.authors.iter().map(Glob::as_str).collect();
     assert_eq!(left, ["renovate*"]);
-    assert!(config.views[BUILT_IN_VIEW].view.associations.is_empty());
+    assert_eq!(config.views[BUILT_IN_VIEW].view.associations.len(), 0);
 }
 
 #[test]

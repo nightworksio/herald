@@ -237,8 +237,8 @@ fn a_queue_entered_by_a_rule_reads_the_rule_entries_kept_now_and_no_chat_gesture
     let mut chats = ChatMarks::new(key.clone());
     chats.mark(1, mark());
     pollster::block_on(store.put_chat_marks(&chats, None)).unwrap();
-    let mut rules = RuleMarks::new(key.clone());
-    rules.mark(
+    let mut rule_marks = RuleMarks::new(key.clone());
+    rule_marks.mark(
         3,
         herald_core::merging::RuleMark {
             id: 1,
@@ -248,7 +248,7 @@ fn a_queue_entered_by_a_rule_reads_the_rule_entries_kept_now_and_no_chat_gesture
             into: true,
         },
     );
-    pollster::block_on(store.put_rule_marks(&rules, None)).unwrap();
+    pollster::block_on(store.put_rule_marks(&rule_marks, None)).unwrap();
     let seen = Seen::default();
     let chatting = Chatting {
         inner: &seen,

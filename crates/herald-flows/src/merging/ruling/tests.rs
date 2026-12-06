@@ -317,7 +317,7 @@ fn marks_that_cannot_be_drawn_read_or_written_say_why_and_none_is_kept() {
 
 #[test]
 fn a_queue_s_rules_are_judged_with_its_entries_and_said_unless_its_entries_are_withheld() {
-    let queue = ruled(Runs::Herald);
+    let deps = ruled(Runs::Herald);
     let reader = Fixed {
         candidates: Some(vec![passing(1, "h1")]),
         ..Fixed::default()
@@ -333,7 +333,7 @@ fn a_queue_s_rules_are_judged_with_its_entries_and_said_unless_its_entries_are_w
     let unkept = (None::<&FakeStore>, &FakeSigner, true);
     let (kept_due, said) = pollster::block_on(queue_ruled(
         (&reader, &http),
-        &queue,
+        &deps,
         unkept,
         due(None),
         now(),
@@ -343,7 +343,7 @@ fn a_queue_s_rules_are_judged_with_its_entries_and_said_unless_its_entries_are_w
     assert_eq!(said, [unmarked(1, "deps", true)]);
     let (_, withheld) = pollster::block_on(queue_ruled(
         (&reader, &http),
-        &queue,
+        &deps,
         unkept,
         due(Some(1)),
         now(),
@@ -353,7 +353,7 @@ fn a_queue_s_rules_are_judged_with_its_entries_and_said_unless_its_entries_are_w
     let store = FakeStore::default();
     let (rereads, recorded) = pollster::block_on(queue_ruled(
         (&reader, &http),
-        &queue,
+        &deps,
         (Some(&store), &FakeSigner, true),
         due(None),
         now(),
@@ -374,7 +374,7 @@ fn a_queue_s_rules_are_judged_with_its_entries_and_said_unless_its_entries_are_w
     assert_eq!(none, Vec::new());
     let down = pollster::block_on(queue_ruled(
         (&reader, &http),
-        &queue,
+        &deps,
         (Some(&Judging::Down), &FakeSigner, false),
         due(None),
         now(),

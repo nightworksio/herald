@@ -431,7 +431,7 @@ fn loaded(
         sections.github_apps,
         store.as_ref(),
         (&sources, &source_spans),
-        (&queues.queues, &queues.spans),
+        (&queues.named, &queues.spans),
     );
     let routes = loader.every_route(
         sections.routes,
@@ -455,7 +455,7 @@ fn loaded(
         return Err(loader.failed());
     };
     let (off, routes) = off::kept_off(routes, boards.off, queues.off);
-    off::taken_out(&off, &mut queues.queues, &mut reports, &mut apps);
+    off::taken_out(&off, &mut queues.named, &mut reports, &mut apps);
     let config = Config {
         store,
         retention,
@@ -473,7 +473,7 @@ fn loaded(
         apps,
         github_apps,
         views,
-        merge_queues: queues.queues,
+        merge_queues: queues.named,
         reports,
         rules,
         models,

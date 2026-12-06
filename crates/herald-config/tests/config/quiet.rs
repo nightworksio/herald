@@ -210,7 +210,7 @@ fn urgent_takes_a_match_written_as_a_route_s_match_is() {
         vec!["failure".to_owned()]
     );
     assert!(matching.not.is_some());
-    assert_ne!(**matching, Match::default());
+    assert_ne!(*matching, Match::default());
     for (written, said) in [
         (
             "{}",

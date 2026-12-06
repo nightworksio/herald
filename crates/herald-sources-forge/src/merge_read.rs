@@ -261,7 +261,7 @@ fn ruled(name: &str, mark: &RuleMark) -> Mark {
         },
         at: mark.at,
         into: mark.into,
-        named: Some(mark.head.clone()).filter(|_| mark.into),
+        named: mark.into.then(|| mark.head.clone()),
     }
 }
 

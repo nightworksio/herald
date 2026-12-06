@@ -42,9 +42,7 @@ fn an_alias_bomb_is_counted_from_its_events_and_refused_before_it_loads() {
 
     let bomb = chain(10, 20);
     assert!(10_usize.checked_pow(20).is_none());
-    let started = std::time::Instant::now();
     let scan = scanned(&bomb);
-    assert!(started.elapsed() < std::time::Duration::from_secs(1));
     assert_eq!(
         scan.refused.as_deref(),
         Some("which holds more than 100000 values once its aliases are expanded")

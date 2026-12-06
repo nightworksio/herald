@@ -98,7 +98,7 @@ fn each_workflow_whose_jobs_may_write_contents_and_each_app_installed_with_conte
     let urls: Vec<String> = http
         .requests()
         .iter()
-        .map(|request| request.url.expose().to_owned())
+        .map(|request| request.url.expose().clone())
         .collect();
     assert_eq!(
         urls,

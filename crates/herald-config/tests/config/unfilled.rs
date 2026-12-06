@@ -214,10 +214,10 @@ fn a_run_reads_the_config_without_each_route_and_destination_holding_one() {
         .replace("\"<the herald App's client id>\"", "\"Iv23liHerald\"")
         .replace("\"<owner's Discord user id>\"", "\"423456789012345678\"");
     let (config, lines) = filled(&routed).unwrap();
-    assert!(config.routes.is_empty());
+    assert_eq!(config.routes.len(), 0);
     assert!(config.destinations.is_empty());
-    assert!(config.apps["ci"].routes.is_empty());
-    assert!(config.unfilled.is_empty());
+    assert_eq!(config.apps["ci"].routes.len(), 0);
+    assert_eq!(config.unfilled.len(), 0);
     assert_eq!(lines.len(), 8);
     assert_eq!(
         lines[0],

@@ -87,7 +87,7 @@ fn a_value_read_from_a_variable_set_is_the_variable_s_value() {
             read("routes[0].prereleases", "RELEASES_PRERELEASES", true),
         ]
     );
-    assert!(config.unfilled.is_empty());
+    assert_eq!(config.unfilled.len(), 0);
     assert_eq!(
         config.read_from_env(),
         [
@@ -117,7 +117,7 @@ fn a_variable_not_set_or_empty_is_a_value_still_to_fill() {
             "routes[0].channel is still to fill: it reads the variable RELEASES_CHANNEL, which is not set; the route releases runs once it is."
         );
         let (filled, left_out) = config.filled().unwrap();
-        assert!(filled.routes.is_empty());
+        assert_eq!(filled.routes.len(), 0);
         assert_eq!(left_out.len(), 1);
     }
 }

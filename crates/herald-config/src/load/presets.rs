@@ -757,7 +757,7 @@ impl<'i> Split<'i> {
             .map(|(section, _)| *section)
             .collect();
         if let [section] = taking.as_slice() {
-            return Landing::Section(*section);
+            return Landing::Section(section);
         }
         if taking.is_empty() {
             Landing::Section("routes")

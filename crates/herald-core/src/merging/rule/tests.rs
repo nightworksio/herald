@@ -82,7 +82,7 @@ fn euclid_s_rule_leaves_a_major_a_red_head_a_stray_path_another_package_or_a_vet
                 "@conversiemeester/euclid-ui",
                 Some("1.2.0"),
                 "2.0.0",
-            )])
+            )]);
         },
         |facts| facts.green = Some(false),
         |facts| facts.paths = Some(vec!["package.json".to_owned(), "src/app.ts".to_owned()]),

@@ -109,7 +109,7 @@ fn herald_keys(file: &MergeQueueFile) -> Vec<&'static str> {
 /// and the names of those it keeps off.
 pub(super) struct Queues {
     /// Each queue, by name.
-    pub(super) queues: BTreeMap<String, MergeQueue>,
+    pub(super) named: BTreeMap<String, MergeQueue>,
     /// Where each queue is written, by name.
     pub(super) spans: BTreeMap<String, Range<usize>>,
     /// The name of each queue kept off.
@@ -161,7 +161,11 @@ impl Loader<'_> {
             spans.insert(name.clone(), span);
             queues.insert(name, queue);
         }
-        Queues { queues, spans, off }
+        Queues {
+            named: queues,
+            spans,
+            off,
+        }
     }
 
     /// Each key of the merge queue `file` at `path` its `runs` leaves

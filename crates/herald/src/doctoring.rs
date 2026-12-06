@@ -39,6 +39,7 @@ pub(crate) enum Format {
 }
 
 /// How a doctor run is asked for.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Args)]
 pub(crate) struct DoctorArgs {
     /// The layer to check the config for.
@@ -415,7 +416,7 @@ async fn rotating(
 pub(crate) fn code(findings: &Findings, strict: bool) -> u8 {
     if !findings.mistakes.is_empty() {
         MISTAKEN
-    } else if findings.gaps.is_empty() && !(strict && !findings.unfilled.is_empty()) {
+    } else if findings.gaps.is_empty() && (!strict || findings.unfilled.is_empty()) {
         DONE
     } else {
         STOPPED

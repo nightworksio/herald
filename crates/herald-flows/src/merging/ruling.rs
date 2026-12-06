@@ -155,8 +155,8 @@ pub(super) async fn judged(
     (entries, marks): (&[Entered], Option<&RuleMarks>),
     now: Timestamp,
 ) -> Result<Vec<(Ruled, String)>, Unpolled> {
-    let rules = rules(queue);
-    if rules.is_empty() {
+    let entering = rules(queue);
+    if entering.is_empty() {
         return Ok(Vec::new());
     }
     let listed = read
@@ -183,7 +183,7 @@ pub(super) async fn judged(
     });
     let mut whole_reads = 0usize;
     for candidate in unmarked_heads {
-        let may: Vec<&Rule> = rules
+        let may: Vec<&Rule> = entering
             .iter()
             .copied()
             .filter(|rule| rule.may_hold(&candidate.facts, now))
@@ -382,7 +382,7 @@ pub(super) async fn queue_ruled<A: Actions, G: Signer>(
         .iter()
         .any(|ruled| matches!(ruled.recorded, Some(Ok(()))));
     let ruled = withheld_rules(&due, ruled);
-    Ok((Some(due).filter(|_| !written), ruled))
+    Ok(((!written).then_some(due), ruled))
 }
 
 /// `ruled`, none where the queue's entries are withheld from what is said.

@@ -14,6 +14,10 @@ use jiff::SignedDuration;
 use super::*;
 use stores::Judging;
 
+/// What a queue asked of the gestures a read took: its gestures, the least
+/// role, how a gesture vouches and the skew allowed.
+pub(super) type Asked = (Vec<Enter>, Permission, Vouches, SignedDuration);
+
 #[derive(Debug, Default)]
 pub(super) struct Fixed {
     pub(super) fresh: Option<Entered>,
@@ -23,7 +27,7 @@ pub(super) struct Fixed {
     pub(super) entries: Option<Vec<Entered>>,
     pub(super) taken: Option<Vec<TakenBack>>,
     pub(super) took: Option<Vec<TakenBack>>,
-    pub(super) asked: Mutex<Vec<(Vec<Enter>, Permission, Vouches, SignedDuration)>>,
+    pub(super) asked: Mutex<Vec<Asked>>,
     pub(super) methods: Option<herald_kinds::Methods>,
     pub(super) methods_read: AtomicUsize,
     pub(super) candidates: Option<Vec<herald_kinds::Candidate>>,
