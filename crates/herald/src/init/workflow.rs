@@ -24,6 +24,9 @@ const fn released(commit: Option<&'static str>, tag: Option<&'static str>) -> Op
 /// run's workflow takes.
 const OWN_CI: &str = include_str!("../../../../.github/workflows/ci.yml");
 
+/// The name of the workflow a first run writes.
+pub(crate) const FILE: &str = "herald.yml";
+
 /// The cron a first run's workflow polls on where its config holds a rule
 /// or a report: hourly, off the hour.
 pub(crate) const POLL_CRON: &str = "17 * * * *";
@@ -79,12 +82,9 @@ impl Ci {
         }
     }
 
-    /// The workflow's path in the repository.
-    pub(crate) const fn file(self) -> &'static str {
-        match self {
-            Self::Actions => ".github/workflows/herald.yml",
-            Self::ForgejoActions => ".forgejo/workflows/herald.yml",
-        }
+    /// The workflow's path in the repository: [`FILE`] in its directory.
+    pub(crate) fn file(self) -> String {
+        format!("{}/{FILE}", self.directory())
     }
 
     /// The directory of the repository's workflows.
@@ -279,17 +279,17 @@ impl Workflow<'_> {
     }
 }
 
-/// The step that starts the workflow `file` for the release its job made,
+/// The step that starts the workflow [`FILE`] for the release its job made,
 /// by the GitHub CLI with the run's own token, which a GitHub Enterprise
 /// Server reads where `enterprise` holds.
-pub(crate) fn dispatching(file: &str, enterprise: bool) -> String {
+pub(crate) fn dispatching(enterprise: bool) -> String {
     let token = if enterprise {
         "GH_ENTERPRISE_TOKEN"
     } else {
         "GH_TOKEN"
     };
     format!(
-        "      - name: Start herald for the release\n        env:\n          {token}: ${{{{ github.token }}}}\n          TAG: ${{{{ github.ref_name }}}}\n        run: gh workflow run {file} --repo \"${{GITHUB_SERVER_URL#https://}}/${{GITHUB_REPOSITORY}}\" --field tag=\"${{TAG}}\"\n"
+        "      - name: Start herald for the release\n        env:\n          {token}: ${{{{ github.token }}}}\n          TAG: ${{{{ github.ref_name }}}}\n        run: gh workflow run {FILE} --repo \"${{GITHUB_SERVER_URL#https://}}/${{GITHUB_REPOSITORY}}\" --field tag=\"${{TAG}}\"\n"
     )
 }
 

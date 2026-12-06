@@ -12,12 +12,20 @@ use yaml_rust2::scanner::{Marker, TScalarStyle};
 use super::workflow::Ci;
 use crate::importing::workflows::{listed, refused};
 
-/// How a step reads the token it makes a release with.
+/// How an action reads the token it makes a release with.
 #[derive(Debug, Clone, Copy)]
-enum Reads {
+enum Given {
     /// The action's input of this name, the run's own token where the step
     /// gives none, as the action's own default is.
     Input(&'static str),
+    /// The first of these environment variables that the step, its job or
+    /// its workflow sets.
+    Env(&'static [&'static str]),
+}
+
+/// How a command reads the token it makes a release with.
+#[derive(Debug, Clone, Copy)]
+enum Reads {
     /// The first of these environment variables that the step, its job or
     /// its workflow sets.
     Env(&'static [&'static str]),
@@ -30,7 +38,7 @@ enum Reads {
 /// and the input whose value holds the word where it makes one only so.
 struct Action {
     uses: &'static str,
-    reads: Reads,
+    given: Given,
     making: Option<(&'static str, &'static str)>,
 }
 
@@ -51,37 +59,37 @@ const GH: &[&str] = &["GH_TOKEN", "GITHUB_TOKEN"];
 const ACTIONS: [Action; 7] = [
     Action {
         uses: "softprops/action-gh-release",
-        reads: Reads::Input("token"),
+        given: Given::Input("token"),
         making: None,
     },
     Action {
         uses: "ncipollo/release-action",
-        reads: Reads::Input("token"),
+        given: Given::Input("token"),
         making: None,
     },
     Action {
         uses: "googleapis/release-please-action",
-        reads: Reads::Input("token"),
+        given: Given::Input("token"),
         making: None,
     },
     Action {
         uses: "actions/github-script",
-        reads: Reads::Input("github-token"),
+        given: Given::Input("github-token"),
         making: Some(("script", "createRelease")),
     },
     Action {
         uses: "actions/create-release",
-        reads: Reads::Env(&["GITHUB_TOKEN"]),
+        given: Given::Env(&["GITHUB_TOKEN"]),
         making: None,
     },
     Action {
         uses: "goreleaser/goreleaser-action",
-        reads: Reads::Env(&["GITHUB_TOKEN"]),
+        given: Given::Env(&["GITHUB_TOKEN"]),
         making: Some(("args", "release")),
     },
     Action {
         uses: "actions/forgejo-release",
-        reads: Reads::Input("token"),
+        given: Given::Input("token"),
         making: Some(("direction", "upload")),
     },
 ];
@@ -265,9 +273,10 @@ fn judged(ci: Ci, dir: &str, files: &[(String, Result<String, String>)]) -> Dete
     };
     let why = match ci {
         Ci::ForgejoActions => format!(
-            "{} makes a release ({}), and Forgejo documents no rule on whether a release a workflow makes starts another",
+            "{} makes a release ({}) with {}, and Forgejo documents no rule on whether a release a workflow makes starts another",
             making.at(dir),
-            making.named
+            making.named,
+            making.token.said()
         ),
         Ci::Actions => format!(
             "{} makes a release ({}) with {}, a token init cannot classify",
@@ -368,6 +377,37 @@ enum Open {
     },
 }
 
+impl Open {
+    /// It closed: its anchor and its node.
+    fn closed(self) -> (usize, Node) {
+        match self {
+            Self::Table {
+                line,
+                anchor,
+                entries,
+                ..
+            } => (
+                anchor,
+                Node {
+                    line,
+                    value: Value::Table(entries),
+                },
+            ),
+            Self::List {
+                line,
+                anchor,
+                items,
+            } => (
+                anchor,
+                Node {
+                    line,
+                    value: Value::List(items),
+                },
+            ),
+        }
+    }
+}
+
 /// A workflow file read into nodes: its first document, each anchor's
 /// node, and the tables and lists open.
 #[derive(Default)]
@@ -429,33 +469,9 @@ impl MarkedEventReceiver for Tree {
                 items: Vec::new(),
             }),
             Event::MappingEnd | Event::SequenceEnd => {
-                let (anchor, node) = match self.open.pop() {
-                    Some(Open::Table {
-                        line,
-                        anchor,
-                        entries,
-                        ..
-                    }) => (
-                        anchor,
-                        Node {
-                            line,
-                            value: Value::Table(entries),
-                        },
-                    ),
-                    Some(Open::List {
-                        line,
-                        anchor,
-                        items,
-                    }) => (
-                        anchor,
-                        Node {
-                            line,
-                            value: Value::List(items),
-                        },
-                    ),
-                    None => return,
-                };
-                self.take(anchor, node);
+                if let Some((anchor, node)) = self.open.pop().map(Open::closed) {
+                    self.take(anchor, node);
+                }
             }
             _ => {}
         }
@@ -466,10 +482,8 @@ impl MarkedEventReceiver for Tree {
 /// makes a release.
 fn made(name: &str, text: &str) -> Vec<Making> {
     let mut tree = Tree::default();
-    if Parser::new_from_str(text).load(&mut tree, false).is_err() {
-        return Vec::new();
-    }
-    let Some(workflow) = tree.root else {
+    let loaded = Parser::new_from_str(text).load(&mut tree, false).ok();
+    let Some(workflow) = loaded.and(tree.root) else {
         return Vec::new();
     };
     let mut found = Vec::new();
@@ -511,13 +525,12 @@ fn acted(uses: &Node, step: &Node, envs: &[Option<&Node>]) -> Option<(usize, Str
             return None;
         }
     }
-    let token = match action.reads {
-        Reads::Input(input) => with
+    let token = match action.given {
+        Given::Input(input) => with
             .and_then(|with| with.get(input))
             .and_then(Node::text)
             .map_or(Token::Own, classified),
-        Reads::Env(vars) => from_env(vars, envs),
-        Reads::Text => classified(uses.text().unwrap_or_default()),
+        Given::Env(vars) => from_env(vars, envs),
     };
     Some((uses.line, action.uses.to_owned(), token))
 }
@@ -563,7 +576,7 @@ fn commanded(run: &Node, envs: &[Option<&Node>]) -> Option<(usize, String, Token
         };
         let token = match known.reads {
             Reads::Env(vars) => from_env(vars, envs),
-            Reads::Text | Reads::Input(_) => from_text(&command, envs),
+            Reads::Text => from_text(&command, envs),
         };
         return Some((run.line_of(index), known.named.to_owned(), token));
     }
