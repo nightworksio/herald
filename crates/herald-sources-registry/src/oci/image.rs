@@ -10,10 +10,11 @@ use herald_ports::{Boxed, DynHttp};
 use herald_wire::oci::wire;
 use herald_wire::oci::{Dated, Failure, Reached, Repository};
 use herald_wire::{SourceError, answered};
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 
 use super::{probed, unpolled};
 use crate::docker_hub;
+use crate::options::{unseen, waiting};
 
 /// The kind of package a container image is.
 const CONTAINER: &str = "container";
@@ -24,6 +25,7 @@ pub(crate) struct Image {
     pub(crate) reached: Arc<Reached>,
     pub(crate) name: String,
     pub(crate) visibility: Visibility,
+    pub(crate) waits: Option<SignedDuration>,
 }
 
 impl Image {
@@ -33,7 +35,25 @@ impl Image {
             reached,
             name,
             visibility,
+            waits: None,
         }
+    }
+
+    /// It, waiting for its first tag for `waits` where that gives how long
+    /// (ADR-0122).
+    pub(crate) fn waiting(self, waits: Option<SignedDuration>) -> Self {
+        Self { waits, ..self }
+    }
+
+    /// Why a poll fails on a repository the registry has none of.
+    fn missing(&self) -> Failure {
+        Failure::at(
+            "repository",
+            format!(
+                "{} has no repository {}; check repository, or set unpublished = \"wait\" where its first image is still to come",
+                self.reached.name, self.name
+            ),
+        )
     }
 
     /// The repository as the registry reaches it.
@@ -80,7 +100,22 @@ impl Image {
     ) -> Result<Polled, Failure> {
         let repository = self.repository();
         let mut session = repository.session(http);
-        let listed = repository.listed(&mut session).await?;
+        let Some(listed) = repository.listed(&mut session).await? else {
+            return match self.waits.filter(|_| unseen(cursor)) {
+                Some(window) => waiting(window, cursor, now).map_err(|since| {
+                    Failure::at(
+                        "unpublished_window",
+                        format!(
+                            "{} has had no repository {} since {since}, past unpublished_window, {}; check repository, or raise unpublished_window",
+                            self.reached.name,
+                            self.name,
+                            herald_core::Duration(window).written()
+                        ),
+                    )
+                }),
+                None => Err(self.missing()),
+            };
+        };
         let seen: BTreeSet<&Identity> = cursor.iter().flat_map(|cursor| &cursor.seen).collect();
         let identified: Vec<(Identity, &String)> = listed
             .tags
@@ -176,6 +211,20 @@ impl Image {
             Ok(answer) => answer,
             Err(failure) => return vec![probed(failure)],
         };
+        if answer.status == herald_core::status::NOT_FOUND {
+            return vec![match self.waits {
+                Some(window) => Probed::note(
+                    "unpublished",
+                    format!(
+                        "{} has no repository {} yet; the source waits for its first image up to {} from the poll that first finds it missing",
+                        self.reached.name,
+                        self.name,
+                        herald_core::Duration(window).written()
+                    ),
+                ),
+                None => probed(self.missing()),
+            }];
+        }
         let tag = answered(wire::TAGS, &answer)
             .and_then(|()| wire::tags(self.reached.reading.parse, &answer.body));
         let tag = match tag {
@@ -224,6 +273,10 @@ impl Poll for Image {
 
     fn remembered(&self) -> usize {
         self.reached.reading.remembered
+    }
+
+    fn unpublished_window(&self) -> Option<SignedDuration> {
+        self.waits
     }
 
     fn polled<'a>(

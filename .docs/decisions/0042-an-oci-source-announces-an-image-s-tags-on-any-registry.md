@@ -1,6 +1,6 @@
 # ADR-0042: An oci source announces an image's tags on any registry
 
-**Status:** Accepted; decision 2's default `moving` amended in place on 2026-12-06
+**Status:** Accepted; decision 2's default `moving` and decision 1's wait for a repository's first tag amended in place on 2026-12-06
 **Date:** 2026-11-17
 
 ## Context
@@ -20,7 +20,8 @@ is the one the forge's `package` signal, ghcr and Docker Hub give
    repository the registry's `/v2/_catalog` lists,** each polled on its own
    as an owner's members are (ADR-0029), with `include` and `exclude` globs on
    the full path, `most_listed`, `most_members` and `keep_members`. `registry`
-   is the registry's base URL.
+   is the registry's base URL. A source naming one `repository` may wait
+   for its first tag with `unpublished = "wait"` (ADR-0122).
 2. **Tags are listed page by page with `n` and `last`.** `listed_page` sets
    the page size (1000, at most 10000). A listing over `most_tags` (10000, at
    most 100000), or one that names a tag twice, is refused for the round.

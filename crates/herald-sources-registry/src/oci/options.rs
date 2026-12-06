@@ -13,6 +13,13 @@ use jiff::SignedDuration;
 
 use crate::Declared;
 use crate::docker_hub;
+use crate::options::{Named, Unpublished, unpublished_check, waits};
+
+/// What an `oci` source names one of.
+const REPOSITORY: Named = (
+    "repository",
+    "a catalog lists only pushed repositories; give repository",
+);
 
 /// The most `most_tags` may be.
 pub(crate) const MOST_TAGS_ALLOWED: usize = 100_000;
@@ -131,6 +138,17 @@ pub struct OciOptions {
     /// absent, they are public when the source has no token and private
     /// when it has one.
     pub visibility: Option<Declared>,
+    /// What a source naming one repository does while the registry answers
+    /// that it has no such repository: `fail`, as on any other refusal,
+    /// where absent, or `wait`, finding nothing yet for
+    /// `unpublished_window` and announcing the repository's first tags once
+    /// they are pushed. A repository the source has seen tags of fails once
+    /// it is gone, either way.
+    pub unpublished: Option<Unpublished>,
+    /// How long `unpublished = "wait"` waits for the repository's first
+    /// tag, from the poll that first finds it missing, before the poll
+    /// fails; "30d" where absent, and at most "365d".
+    pub unpublished_window: Option<Duration>,
     /// How many of the newest tags the first poll announces; none where
     /// absent. The registry gives tags no time, so the first poll reads
     /// the last `page` tags its listing names to find the newest.
@@ -375,7 +393,19 @@ impl OciOptions {
         self.origins_check()?;
         self.registry_name_check()?;
         self.moving().map_err(|error| ("moving", error))?;
+        unpublished_check(
+            self.repository.is_some(),
+            (self.unpublished, self.unpublished_window),
+            REPOSITORY,
+        )?;
         self.tags_check()
+    }
+
+    /// How long the source waits for its repository's first tag, where it
+    /// waits for one.
+    #[must_use]
+    pub fn waits(&self) -> Option<SignedDuration> {
+        waits(self.unpublished, self.unpublished_window)
     }
 
     /// Whether one of `repository` and `catalog` is given, the repository

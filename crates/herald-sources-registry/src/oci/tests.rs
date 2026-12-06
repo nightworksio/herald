@@ -9,6 +9,7 @@ mod catalog;
 mod image;
 mod options;
 mod session;
+mod unpublished;
 
 /// When the registry answers, in each answer's `Date`.
 pub(super) const DATE: &str = "Tue, 17 Nov 2026 12:00:00 GMT";

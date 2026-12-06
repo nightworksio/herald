@@ -231,7 +231,7 @@ impl Poll for Versions {
 /// Whether `answer` says the registry has no such package, of which
 /// `cursor` has seen no version.
 fn unpublished(answer: &Response, cursor: Option<&Cursor>) -> bool {
-    answer.status == status::NOT_FOUND && cursor.is_none_or(|cursor| cursor.seen.is_empty())
+    answer.status == status::NOT_FOUND && crate::options::unseen(cursor)
 }
 
 impl Versions {
@@ -259,18 +259,13 @@ impl Versions {
         cursor: Option<&Cursor>,
         now: Timestamp,
     ) -> Result<Polled, Unpolled> {
-        let since = cursor.and_then(|cursor| cursor.unpublished).unwrap_or(now);
-        if now.duration_since(since) > window {
-            return Err(Unpolled::Unreadable(format!(
+        crate::options::waiting(window, cursor, now).map_err(|since| {
+            Unpolled::Unreadable(format!(
                 "{} has had no package {} since {since}, past unpublished_window, {}; check package, or raise unpublished_window",
                 self.package.registry().kind(),
                 self.package.name(),
                 herald_core::Duration(window).written()
-            )));
-        }
-        Ok(Polled {
-            unpublished: Some(since),
-            ..Polled::default()
+            ))
         })
     }
 

@@ -146,6 +146,7 @@ impl OciSource {
             options.repository_of(repository),
             options.visibility(),
         )
+        .waiting(options.waits())
     }
 }
 
