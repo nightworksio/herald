@@ -1,6 +1,6 @@
 # ADR-0125: A read that may pass is sent again in the run, and a source fails the run only after its polls fail in a row
 
-**Status:** Accepted; extends [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md), whose `attempts` also bound a write settled by reading it back; extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll cut short is recorded as `cut`; decision 4 extended by [ADR-0129](0129-a-source-may-wait-for-the-repository-or-package-it-names.md), under which a poll of a source that waits for what it names, answered as not found, is no failed poll
+**Status:** Accepted; extends [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md), whose `attempts` also bound a write settled by reading it back; extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll cut short is recorded as `cut`; decision 4 extended by [ADR-0129](0129-a-source-may-wait-for-the-repository-it-names.md), under which a poll of a source that waits for what it names, answered as not found, is no failed poll
 **Date:** 2026-12-05
 
 ## Context
@@ -75,13 +75,17 @@ so a post that failed is taken up by the next run, not repeated blind.
    but 408 and 429, such as 401, 403 without a rate limit, 404 or 410,
    fails the run at once, however few polls failed before it: the same
    read is refused again until the config or its token changes. It is
-   counted as every failed poll is, and its line says that the run fails
-   at once. A 403 or 429 that is a rate limit stops the poll as one, as
+   counted as every failed poll is, the standings keep the status it was
+   refused with as `refused` until a poll of the source is not so
+   refused, and its line says that the run fails at once. A 403 or 429 that is a rate limit stops the poll as one, as
    before.
 5. **`herald status` names each failing source** after its entries:
    how many polls in a row failed, since when, and whether that fails
-   its runs; `--format json` adds `sources` and `failing_polls`, and it
-   exits 1 where a source's count reached `failing_polls`.
+   its runs; where the last was refused for good, the status it was
+   refused with and that its runs fail at once. `--format json` adds
+   `sources`, each with its `refused` where it has one, and
+   `failing_polls`; it exits 1 where a source's count reached
+   `failing_polls` or its last poll was refused for good.
 
 ## Alternatives
 

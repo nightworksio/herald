@@ -304,7 +304,7 @@ releases, versions or entries the first poll announces, and the first poll of a 
 a poll reads asks for; `pages` (4, at most 16), how many pages of a listing a later poll
 reads back until a page holds what the poll before read, a poll stopped there named by
 `herald status` and `herald doctor` ([ADR-0128](.docs/decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)); `remembered` (500, at least `page`), how many its cursor remembers;
-and `parse` ("4MiB", "16MiB" on Packagist and "32MiB" on npm, and at most four times that), the most of an answer it parses. A repository or package source's `missing = "wait"` reads its repository, project or package answered 404 as nothing yet, never a failed poll, and `herald doctor --online` names it ([ADR-0129](.docs/decisions/0129-a-source-may-wait-for-the-repository-or-package-it-names.md)).
+and `parse` ("4MiB", "16MiB" on Packagist and "32MiB" on npm, and at most four times that), the most of an answer it parses. A `github`, `gitlab` or `forgejo` repository source's `missing = "wait"` reads its repository or project answered 404 as nothing yet, never a failed poll, and `herald doctor --online` names it ([ADR-0129](.docs/decisions/0129-a-source-may-wait-for-the-repository-it-names.md)).
 
 Housekeeping also forgets what the store keeps past `[store]`'s
 `keep_deliveries` (each webhook delivery's id, "7d", and at least "3d"),
