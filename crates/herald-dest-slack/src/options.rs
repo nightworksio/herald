@@ -145,9 +145,39 @@ fn slack_id(first: char, id: &str) -> bool {
     })
 }
 
+/// The workspace id standing in for the config's `n`th placeholder
+/// (ADR-0006).
+pub(crate) fn team_stand_in(n: usize) -> String {
+    format!("T{}", herald_kinds::digits(n, STAND_IN_DIGITS))
+}
+
+/// The organization id standing in for the config's `n`th placeholder
+/// (ADR-0006).
+pub(crate) fn enterprise_stand_in(n: usize) -> String {
+    format!("E{}", herald_kinds::digits(n, STAND_IN_DIGITS))
+}
+
+/// The channel id standing in for the config's `n`th placeholder
+/// (ADR-0006).
+pub(crate) fn channel_stand_in(n: usize) -> String {
+    format!("C{}", herald_kinds::digits(n, STAND_IN_DIGITS))
+}
+
+/// How many digits follow a stand-in id's letter, as many as Slack writes.
+const STAND_IN_DIGITS: usize = 10;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_stand_in_is_an_id_as_slack_writes_one() {
+        for n in [0, 41, 99_999] {
+            assert!(slack_id('T', &team_stand_in(n)));
+            assert!(slack_id('E', &enterprise_stand_in(n)));
+            assert!(channel_id(&channel_stand_in(n)));
+        }
+    }
 
     fn team(team: &str) -> Result<(), String> {
         serde_json::from_value::<DestinationOptions>(serde_json::json!({ "team": team }))

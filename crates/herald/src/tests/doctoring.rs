@@ -12,8 +12,8 @@ fn reported(run: &Run) -> Value {
 #[test]
 fn doctor_prints_its_findings_as_json_with_the_first_layer_of_each_gap() {
     let world = World::default();
-    let d1 = setup(&CONFIG.replace("kind = \"git-branch\"", "kind = \"d1\""));
-    let run = herald(&d1, &world, &["doctor", "--format", "json"]);
+    let deno_kv = setup(&CONFIG.replace("kind = \"git-branch\"", "kind = \"deno-kv\""));
+    let run = herald(&deno_kv, &world, &["doctor", "--format", "json"]);
     assert_eq!(run.code, STOPPED, "{}", run.err);
     let report = reported(&run);
     assert_eq!(report["layer"], "actions");
@@ -21,9 +21,9 @@ fn doctor_prints_its_findings_as_json_with_the_first_layer_of_each_gap() {
     assert_eq!(
         report["gaps"],
         json!([{
-            "feature": "keeping records in d1",
+            "feature": "keeping records in deno-kv",
             "key": "store.kind",
-            "why": "this herald keeps records in sqlite, postgres, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them",
+            "why": "this herald keeps records in sqlite, postgres, d1, durable-object, dynamodb, git-branch, forgejo-branch, gitlab-branch, markers, actions-cache or repo-variables; set [store] kind to one of them",
             "first_layer": "serverless",
         }])
     );
@@ -153,7 +153,11 @@ fn each_layer_is_its_own_and_the_hosts_settings_are_read_here() {
         let asked = matches!(
             layer.rounds(),
             herald_flows::Rounds::Platform(cadence)
-                if (cadence.poll, cadence.housekeep) == (herald_compose::POLLED, every)
+                if (&cadence.poll, &cadence.housekeep)
+                    == (
+                        &herald_flows::Period::Every(herald_compose::POLLED),
+                        &herald_flows::Period::Every(every)
+                    )
         );
         assert!(asked, "{layer:?}");
     }
@@ -536,5 +540,54 @@ fn doctor_names_each_signed_peer_and_the_keys_it_handed_over_to() {
         unopened.out.contains("No peer's key set is read, as "),
         "{}",
         unopened.out
+    );
+}
+
+#[test]
+fn online_doctor_names_the_permission_a_channel_withholds_from_the_bot_s_role() {
+    let world = World::default();
+    let guild = "1566200000000000900";
+    let channel = json!({
+        "id": "1566200000000000100",
+        "type": 5,
+        "guild_id": guild,
+        "permission_overwrites": [
+            { "id": guild, "type": 0, "allow": "0", "deny": (1u64 << 11).to_string() },
+            { "id": "1566200000000000902", "type": 0, "allow": (1u64 << 11).to_string(), "deny": "0" },
+        ],
+    });
+    let server = json!({
+        "id": guild,
+        "owner_id": "1",
+        "roles": [
+            { "id": guild, "name": "@everyone", "permissions": (1u64 << 10).to_string() },
+            { "id": "1566200000000000901", "name": "Herald", "permissions": (1u64 << 11).to_string() },
+            { "id": "1566200000000000902", "name": "Satellites", "permissions": "0" },
+        ],
+    });
+    discord(
+        &world,
+        &[
+            ("/users/@me", 200, r#"{"id":"1566200000000000999"}"#),
+            ("/channels/1566200000000000100", 200, &channel.to_string()),
+            (&format!("/guilds/{guild}"), 200, &server.to_string()),
+            (
+                &format!("/guilds/{guild}/members/1566200000000000999"),
+                200,
+                r#"{"roles":["1566200000000000901"]}"#,
+            ),
+            (
+                &format!("/guilds/{guild}/onboarding"),
+                200,
+                r#"{"default_channel_ids":[],"prompts":[]}"#,
+            ),
+        ],
+    );
+    let run = herald(&setup(CONFIG), &world, &["doctor", "--online"]);
+    assert_eq!(run.code, STOPPED, "{}", run.out);
+    assert!(
+        run.out.contains("routes[0].channel: announcing on the route releases cannot be served: the bot lacks Send Messages in the channel, so herald cannot post each announcement; give the bot's role Send Messages there"),
+        "{}",
+        run.out
     );
 }

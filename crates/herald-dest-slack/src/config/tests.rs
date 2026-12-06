@@ -539,3 +539,13 @@ fn a_press_is_taken_only_from_a_bot_with_interactions_in_its_named_team() {
         Ok("E0123456789/T0123456789".to_owned())
     );
 }
+
+#[test]
+fn a_person_is_named_by_their_slack_member_id_alone() {
+    let options = options(&json!({ "webhook": { "secret": "HERALD_SLACK_WEBHOOK" } }));
+    assert_eq!(options.person("U0123456789"), Ok(()));
+    assert_eq!(
+        options.person("@ada"),
+        Err("a Slack member id is written such as U0123456789".to_owned())
+    );
+}

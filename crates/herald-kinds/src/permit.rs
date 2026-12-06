@@ -115,6 +115,13 @@ pub const fn call(method: Method, path: &'static str) -> Call {
     Call { method, path }
 }
 
+/// Where a route pins: it sets `pin`, or it is a living route, as each
+/// board's is, and sets none (ADR-0056).
+pub const PINS: When = When::Any(&[
+    When::Set("pin"),
+    When::All(&[When::Set("living"), When::Unset("pin")]),
+]);
+
 /// What a permit names where the platform's documentation names no
 /// permission for its requests.
 pub const UNDOCUMENTED: &str = "not documented by the platform";

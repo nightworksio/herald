@@ -733,3 +733,15 @@ fn a_forge_source_folds_the_pull_request_changes_of_its_repository_or_its_owner_
         Ok(None)
     );
 }
+
+#[test]
+fn each_stand_in_is_a_client_id_as_a_forge_issues_one() {
+    assert_eq!(GitHubKind::STAND_INS.len(), SIGN_INS.len());
+    assert_eq!(GitLabKind::STAND_INS.len(), SIGN_INS.len());
+    assert!(ForgejoKind::STAND_INS.is_empty());
+    for stand_in in SIGN_INS {
+        for n in [0, 41, 99_999] {
+            assert!(crate::options::client_id(&(stand_in.value)(n)));
+        }
+    }
+}

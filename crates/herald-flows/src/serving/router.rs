@@ -7,6 +7,7 @@ use herald_kinds::Endpoint;
 use herald_peers::discovery::{API, NODEINFO, NODEINFO_LINKS};
 use herald_peers::keys::WELL_KNOWN;
 use herald_ports::{Clock, Http, Keyring, Signer, Store, Verifier};
+use herald_records::STORE;
 
 use super::actors::{actor, counted, documented, domain, fingered, inboxed, noted, outboxed};
 use super::apps::{posted, standing};
@@ -61,8 +62,9 @@ pub fn under<'a>(base: &str, path: &'a str) -> Option<&'a str> {
 }
 
 /// The reply to `inbound`, and the work it leaves: health, forge webhooks,
-/// and herald's ActivityPub actors, their Notes, inboxes and WebFinger
-/// (ADR-0002). Every webhook and activity is verified and admitted before
+/// herald's ActivityPub actors, their Notes, inboxes and WebFinger
+/// (ADR-0002), and the store a Worker keeps where this run serves it
+/// (ADR-0119). Every webhook and activity is verified and admitted before
 /// it is parsed (ADR-0007, ADR-0013), and its work is left for after the
 /// reply.
 pub async fn answer<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http, K: Keyring>(
@@ -74,6 +76,9 @@ pub async fn answer<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http
     };
     if let Some(answered) = super::status_page::served(serving, path, inbound).await {
         return answered;
+    }
+    if let Some(served) = serving.served.filter(|_| path == STORE) {
+        return super::store::kept(serving, served, inbound).await;
     }
     match (inbound.method, path) {
         ("GET", HEALTH) => text_reply(status::OK, UP),

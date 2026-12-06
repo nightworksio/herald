@@ -20,6 +20,7 @@ mod replies;
 mod router;
 mod status_page;
 mod status_sign_in;
+mod store;
 mod webhooks;
 
 pub use jobs::{
@@ -82,12 +83,18 @@ pub struct Serving<'a, S, C, G, V, H, P, K> {
     pub webhooks: &'a Webhooks,
     /// Whether a request's delivery is let through once, or again.
     pub admission: Admission,
-    /// What steps the merge queues whose steps `herald server` takes
-    /// (`applied_by = "server"`), where this run takes them: none on every
-    /// other run, which then reads no merge queue's write credential.
+    /// What steps the merge queues this run takes the steps of: those with
+    /// `applied_by = "server"` as a webhook wakes them on the host serving
+    /// herald's endpoint, and a merge round's; none on every other run,
+    /// which then reads no merge queue's write credential.
     pub merging: Option<&'a Handing<'a, H>>,
     /// What a press that signs in at the forge reaches, where this host
     /// reads write credentials for presses: none on a host that does not,
     /// which then refuses such a press (ADR-0098).
     pub pressing: Option<&'a crate::Presses<'a, H>>,
+    /// The database of the store a Worker keeps, served at `/herald/store`
+    /// to a token `[store] tokens` holds so the CLI reaches the store
+    /// through it, where this run serves it: none on every other run
+    /// (ADR-0119).
+    pub served: Option<herald_records::Served<'a>>,
 }

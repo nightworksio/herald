@@ -1,27 +1,11 @@
 use std::collections::BTreeSet;
 
-use schemars::JsonSchema;
-
 use super::WRITABLE;
-
-fn keys<T: JsonSchema>() -> BTreeSet<String> {
-    let schema = schemars::schema_for!(T);
-    schema
-        .get("properties")
-        .and_then(serde_json::Value::as_object)
-        .map(|properties| properties.keys().cloned().collect())
-        .unwrap_or_default()
-}
 
 #[test]
 fn every_key_of_a_table_a_local_preset_holds_is_allowed_or_refused_with_why_once() {
-    for (section, written) in [
-        ("routes", keys::<crate::file::RouteFile>()),
-        ("templates", keys::<crate::file::TemplateFile>()),
-        ("views", keys::<crate::views::ViewFile>()),
-        ("reports", keys::<crate::views::ReportFile>()),
-        ("rules", keys::<crate::views::RuleSchema>()),
-    ] {
+    for section in ["routes", "templates", "views", "reports", "rules"] {
+        let written = crate::presets::taken(section);
         let writable = WRITABLE
             .iter()
             .find(|writable| writable.section == section)

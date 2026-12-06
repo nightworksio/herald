@@ -1133,7 +1133,6 @@ dependencies = [
  "tokio",
  "toml",
  "toml_edit",
- "yaml-rust2",
 ]
 
 [[package]]
@@ -1990,6 +1989,7 @@ dependencies = [
  "pollster",
  "serde",
  "serde_json",
+ "yaml-rust2",
 ]
 
 [[package]]

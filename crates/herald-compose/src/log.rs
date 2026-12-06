@@ -2,7 +2,7 @@
 //! JSON object, every secret herald resolved or sent scrubbed from it, on
 //! every host (ADR-0089).
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_config::{Level, LogFormat};
 use herald_flows::Missed;
@@ -82,7 +82,8 @@ impl PartialEq<String> for Told {
 /// How herald's log writes: the least grave line it writes, how it writes
 /// each, what scrubs each, the clock a JSON line takes its time from, what
 /// hears what a run does for its `debug` lines, and what hears an activity
-/// entry the run could not keep.
+/// entry the run could not keep, and the values still to fill it says
+/// once.
 #[derive(Clone)]
 pub struct Log {
     level: Level,
@@ -91,6 +92,7 @@ pub struct Log {
     clock: Arc<dyn Clock + Send>,
     heard: Heard,
     missed: Missed,
+    unfilled: Arc<Mutex<Vec<String>>>,
 }
 
 /// The log's clock, as what hears a run times each request by it.
@@ -155,6 +157,7 @@ impl Log {
             heard: hearing(level, &clock),
             clock,
             missed: Missed::default(),
+            unfilled: Arc::default(),
         })
     }
 
@@ -180,6 +183,7 @@ impl Log {
             heard: hearing(level, &clock),
             clock,
             missed: Missed::default(),
+            unfilled: Arc::default(),
         }
     }
 
@@ -207,6 +211,25 @@ impl Log {
     #[must_use]
     pub fn missing(self, missed: Missed) -> Self {
         Self { missed, ..self }
+    }
+
+    /// The same log, saying once each of `unfilled`, a value still to fill
+    /// that keeps a route, board or destination out of the run (ADR-0006).
+    #[must_use]
+    pub fn unfilled(self, unfilled: Vec<String>) -> Self {
+        Self {
+            unfilled: Arc::new(Mutex::new(unfilled)),
+            ..self
+        }
+    }
+
+    /// The warning for each value still to fill not said yet.
+    #[must_use]
+    pub fn filling(&self) -> Vec<Told> {
+        std::mem::take(&mut *self.unfilled.lock().unwrap_or_else(PoisonError::into_inner))
+            .into_iter()
+            .map(Told::warn)
+            .collect()
     }
 
     /// What hears an activity entry the run could not keep.
@@ -288,6 +311,7 @@ impl Log {
         self.crowded()
             .into_iter()
             .chain(self.unkept())
+            .chain(self.filling())
             .chain(self.noted())
             .chain(told)
             .chain(self.stored())

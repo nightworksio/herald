@@ -44,6 +44,7 @@ pub(super) fn kept(id: &str, number: u64, title: &str) -> KeptPull {
         areas: Vec::new(),
         head_branch: None,
         milestone: None,
+        association: None,
         flips: Vec::new(),
     };
     let key = PullKey {

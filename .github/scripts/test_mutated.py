@@ -340,7 +340,16 @@ class Asked(unittest.TestCase):
             mutated.asked(self.WHOLE, "", "a\nb")
 
 
-FORGE_PLACES = frozenset({".github/CODEOWNERS", ".github/workflows", ".github/workflows/herald.yml"})
+FORGE_PLACES = frozenset({
+    ".github/CODEOWNERS",
+    ".github/workflows",
+    ".github/workflows/README.md",
+    ".github/workflows/bump.yml",
+    ".github/workflows/herald.yml",
+    ".github/workflows/shared",
+    ".github/workflows/test.yml",
+    ".github/workflows/unset.yaml",
+})
 
 
 class Repository(unittest.TestCase):

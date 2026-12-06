@@ -10,13 +10,19 @@ use serde::Deserialize;
 use crate::{SecretRef, kind_name};
 
 pub use chat::{ChatKey, ChatMark, ChatMarks, MOST_CHAT_MARKS, MOST_CHAT_PULLS};
+pub use flight::{FLIGHT_LEASE, FLIGHT_RENEWED, Flight, FlightKey};
 pub use left::{LeftKey, LeftRecord};
 pub use owning::{Leaving, Own, Step, StepKind, Stepped, rerun};
 pub use record::{
     CancelKey, GestureKey, GestureRecord, HandOff, HandedOff, Made, TakeOut, TakenOut,
 };
+pub use rule::{
+    Checks, Facts, Labels, MOST_RULE_GLOB, MOST_RULE_GLOBS, MOST_RULE_NAME, Needs, Rule, RuleFile,
+    ruled_by,
+};
+pub use ruled::{RuleMark, RuleMarks};
 pub use verdict::{
-    Check, CheckState, Heads, Left, Read, Verdict, failing, unvouched, verdict, vouched,
+    Check, CheckState, Heads, Left, Read, Verdict, failing, green, unvouched, verdict, vouched,
 };
 
 /// The label a pull request is queued by where `enter` is absent.
@@ -126,11 +132,123 @@ pub enum Enter {
     /// Where true, a chat user's press of Queue that herald records, made
     /// by a person the operator names, signed in at the forge (ADR-0098).
     Chat(bool),
+    /// A rule herald judges each open pull request by, entering the head
+    /// it holds for by a record it keeps (ADR-0124).
+    Rule(#[schemars(with = "RuleFile")] Box<Rule>),
 }
 
 impl Default for Enter {
     fn default() -> Self {
         Self::Label(ENTER_LABEL.to_owned())
+    }
+}
+
+impl Enter {
+    /// What an entry it made says it entered by.
+    #[must_use]
+    pub fn entered_by(&self) -> EnteredBy {
+        match self {
+            Self::Label(_) => EnteredBy::Label,
+            Self::Comment(_) => EnteredBy::Comment,
+            Self::Chat(_) => EnteredBy::Chat,
+            Self::Rule(rule) => EnteredBy::Rule(rule.name.clone()),
+        }
+    }
+}
+
+/// Which of a queue's gestures made a mark, or entered a pull request
+/// (ADR-0078).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum EnteredBy {
+    /// A label.
+    Label,
+    /// A comment.
+    Comment,
+    /// A chat press herald keeps.
+    Chat,
+    /// The rule of this name, by an entry herald keeps.
+    Rule(String),
+}
+
+impl EnteredBy {
+    /// As an event's `entered_by` writes it: `label`, `comment`, `chat` or
+    /// `rule:<name>`.
+    #[must_use]
+    pub fn name(&self) -> String {
+        match self {
+            Self::Label => "label".to_owned(),
+            Self::Comment => "comment".to_owned(),
+            Self::Chat => "chat".to_owned(),
+            Self::Rule(name) => ruled_by(name),
+        }
+    }
+
+    /// Who keeps the gesture: the forge, or herald for a chat press or a
+    /// rule's entry.
+    #[must_use]
+    pub const fn made(&self) -> Made {
+        match self {
+            Self::Label | Self::Comment => Made::Forge,
+            Self::Chat => Made::Chat,
+            Self::Rule(_) => Made::Rule,
+        }
+    }
+}
+
+/// The gestures that queue a pull request: one, or a list, any of which
+/// queues it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Enters(pub Vec<Enter>);
+
+impl Default for Enters {
+    fn default() -> Self {
+        Self(vec![Enter::default()])
+    }
+}
+
+impl JsonSchema for Enters {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "MergeEnters".into()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        let one = generator.subschema_for::<Enter>();
+        schemars::json_schema!({
+            "description": "A gesture that queues a pull request, or a list of them, any of which queues it.",
+            "anyOf": [one, { "type": "array", "items": one }]
+        })
+    }
+}
+
+impl<'de> Deserialize<'de> for Enters {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visiting;
+
+        impl<'de> serde::de::Visitor<'de> for Visiting {
+            type Value = Enters;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a gesture, or a list of gestures")
+            }
+
+            fn visit_map<M: serde::de::MapAccess<'de>>(self, map: M) -> Result<Enters, M::Error> {
+                Enter::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+                    .map(|enter| Enters(vec![enter]))
+            }
+
+            fn visit_seq<S: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: S,
+            ) -> Result<Enters, S::Error> {
+                let mut enters = Vec::new();
+                while let Some(enter) = seq.next_element()? {
+                    enters.push(enter);
+                }
+                Ok(Enters(enters))
+            }
+        }
+
+        deserializer.deserialize_any(Visiting)
     }
 }
 
@@ -188,8 +306,25 @@ pub enum AppliedBy {
     /// By `herald merge-queue --apply`.
     #[default]
     Command,
-    /// By `herald server`, each round and as webhooks arrive.
+    /// By the host that serves herald's endpoint, whichever it is: in each
+    /// of its rounds, and as a webhook of the queue's source wakes it
+    /// through the host's own deferral where it has one.
     Server,
+    /// By a merge round on any host: `herald merge`, a host's timer,
+    /// or `POST /herald/round/merge` carrying the round secret.
+    Rounds,
+}
+
+impl AppliedBy {
+    /// The setting as the config writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Command => "command",
+            Self::Server => "server",
+            Self::Rounds => "rounds",
+        }
+    }
 }
 
 /// What becomes of a pull request herald handed to the forge's queue once
@@ -277,9 +412,12 @@ impl Write {
 }
 
 mod chat;
+mod flight;
 mod left;
 mod owning;
 mod record;
+mod rule;
+mod ruled;
 #[cfg(test)]
 mod tests;
 mod verdict;

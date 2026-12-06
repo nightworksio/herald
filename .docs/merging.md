@@ -46,7 +46,7 @@ token, and starts no queue: `herald merge-queue` reads it next.
 | `repository` | the repository, where the source is an owner | the source's own |
 | `branch` | the base branch the queue merges into; one table per branch | required |
 | `runs` | `"forge"`: hand each pull request to the forge's merge queue or merge train; `"herald"`: herald's own serial queue, also where the forge has one | `"forge"` |
-| `enter` | `{ label = "<name>" }`, or `{ comment = "<command>" }`: a comment whose whole body is the command, or the command and a commit's full id; or `{ chat = true }`: a press of Queue on herald's post of the pull request (see [buttons that act](pulls.md#buttons-that-act)) | `{ label = "herald:merge" }` |
+| `enter` | one gesture or a list of them: `{ label = "<name>" }`, or `{ comment = "<command>" }`: a comment whose whole body is the command, or the command and a commit's full id; or `{ chat = true }`: a press of Queue on herald's post of the pull request (see [buttons that act](pulls.md#buttons-that-act)); or `{ rule = { ... } }`: a rule that enters each head the facts herald reads of it hold the rule for (see [a rule enters a pull request](#a-rule-enters-a-pull-request)) | `{ label = "herald:merge" }` |
 | `least` | the least role the person who queues holds: `"write"` (GitHub write, GitLab Developer, Forgejo write, or above), `"maintain"` or `"admin"` | `"write"` |
 | `vouches` | which head a gesture vouches for: `"gesture"`, `"seen"` or `"approved"` (see [which head a gesture vouches for](#which-head-a-gesture-vouches-for)) | `"gesture"` |
 | `skew` | how far apart the forge's stamps of a gesture and of a push may be: a push stamped up to this before a gesture, or before a GitLab approval's note, counts as after it, so the gesture never vouches for a head that push may have brought | `"5s"` |
@@ -59,7 +59,8 @@ token, and starts no queue: `herald merge-queue` reads it next.
 | `wait` | how long herald waits for a head's checks before the pull request leaves; herald's own queue alone, refused with `runs = "forge"` | `"2h"` |
 | `retries` | `{ checks = [...], times = N }`: re-run the failed job of a check named, at most N times on one head, before the pull request leaves; not on Forgejo; herald's own queue alone, refused with `runs = "forge"` | none |
 | `role_lost` | what `--apply` does with a pull request herald handed to the forge's queue whose gesture's maker no longer holds `least`: `"take-out"` takes it out, `"stay"` leaves it there and says so; `runs = "forge"` alone | `"take-out"` |
-| `applied_by` | `"command"`: `herald merge-queue --apply` takes the steps; `"server"`: `herald server` takes them each round and as webhooks arrive, and then reads the write credential | `"command"` |
+| `rule_lost` | what the run taking the steps does with a pull request a rule entered and herald handed to the forge's queue, once the rule no longer stands on its head: `"take-out"` takes it out, `"stay"` leaves it there and says so; `runs = "forge"` alone, with a rule in `enter` | `"take-out"` |
+| `applied_by` | `"command"`: `herald merge-queue --apply` takes the steps; `"rounds"`: each merge round takes them, on any host; `"server"`: the host serving herald's endpoint takes them in its merge rounds and as webhooks wake it. The run taking them reads the write credential | `"command"` |
 | `write` | the credential the steps are made with: `{ token = { secret } }` or `{ app = "<github_apps name>" }` | none: the queue does not start |
 
 A source sets how herald brings a branch up to date:
@@ -257,7 +258,18 @@ pushed after that read is never vouched for; where no read within
 request leaves as `head-moved` once the head moves, as with `"never"`. Where no GitHub App or Actions
 token but herald's own can write to the queue's pull request branches,
 `"signed"` vouches for herald's update alone; where one may, set
-`"never"` or `"approved"`.
+`"never"` or `"approved"`. `herald doctor --online` names them where its
+read credential lets GitHub say: each workflow on the queue's branch whose
+jobs' token may write the repository's contents, by the job's
+`permissions`, else the workflow's, else the repository's default workflow
+permissions, and each App installed on the owner with Contents write but
+herald's own. The workflow doctor runs from, which `GITHUB_WORKFLOW_REF`
+and `GITHUB_API_URL` name in GitHub Actions, counts as herald's own. What
+GitHub would not say, such as an organization's Apps to one who does not
+own it, it names as unread. Its read credential reads the
+workflow files with Contents: read, and the default workflow permissions and
+an organization's Apps with Administration: read on the repository and on the
+organization.
 
 It is green only where every check on the head passed, every check the forge
 requires on the base is there and passed, and the forge says it can
@@ -314,8 +326,8 @@ herald merge-queue app-main --apply   # take the next steps
 Without `--apply` nothing is written and no write credential is read:
 herald prints what `--apply` would do, reading the store's records as
 `--apply` does, and a step recorded for a gesture with what came of it.
-A queue that does not start, whose steps `herald server` takes
-(`applied_by = "server"`), or whose forge says the branch has no merge
+A queue that does not start, whose steps a merge round or the serving
+host takes (`applied_by = "rounds"` or `"server"`), or whose forge says the branch has no merge
 queue where the forge runs it, takes no step, and says why.
 
 herald's Action runs it with `command: merge-queue`, naming the queue
@@ -357,6 +369,55 @@ names, and the job's `permissions` are those the config's store needs.
 The Action refuses `apply: true`, and an `args` line `--apply`, in a
 job a `pull_request` or `pull_request_target` event starts, before it
 fetches or builds herald: such a job may run a pull request's code.
+
+### A rule enters a pull request
+
+A rule enters a pull request without a person's gesture, by the facts
+herald reads of it:
+
+```toml
+[merge_queues.main]
+source = "app"
+branch = "main"
+runs = "herald"
+method = "squash"
+write = { token = { secret = "HERALD_MERGE" } }
+enter = [
+  { label = "herald:merge" },
+  { rule = { name = "upgrades", authors = ["renovate*", "dependabot*"], bot = true, bump = ["patch", "minor"], packages = ["@acme/*"], checks = "green", paths = ["package.json", "package-lock.json"], after = "1h", not = { labels = { any = ["do-not-merge"] } } } },
+]
+```
+
+| Key | What it asks |
+|-----|--------------|
+| `name` | required: the rule's name, as an entry's `entered_by` names it, `rule:<name>` |
+| `authors` | globs the author's login matches one of |
+| `bot` | whether the forge marks the author's account as a bot; GitHub alone says, so on GitLab and Forgejo a rule asking it never holds |
+| `bump` | the sizes of bump taken, of `"patch"`, `"minor"` and `"major"`, read from the title by the bump patterns' `{from}` and `{to}`, or from Dependabot's commit metadata; a grouped bump is its largest member's size, and a bump of unknown size is never taken |
+| `packages` | globs every package the pull request bumps matches one of |
+| `checks` | `"green"`: every check the queue counts on the head is green |
+| `labels` | `{ any = [...], none = [...] }`: one of `any`, where it names any, and none of `none` |
+| `paths` | globs every changed path matches one of; not with `areas` |
+| `areas` | areas of the source (see [areas](queue.md#areas)) every changed path falls in one of; not with `paths` |
+| `approved` | whether someone holding `least` approved the head |
+| `after` | how long ago the head arrived, at least |
+| `forks` | whether a pull request from a fork may be taken |
+| `not` | the same facts but `name`, `forks` and `not`: what leaves out a pull request the rule takes |
+
+A fact herald could not read, or read only in part, never holds a rule.
+The run that takes the queue's steps judges each rule on the open pull
+requests into the branch, and records, in its store, an entry for each
+head a rule holds for that is no draft, not already queued, and that no
+rule entered before: the same head never enters by a rule twice, and a
+new head is judged again. The dry run says which pull requests would
+enter by which rule. Right before each step herald's own queue reads the
+facts again: where the rule no longer holds, the pull request leaves as
+`removed`. The checks and the head's age gate the entry alone, as
+herald's own update moves the head and runs its checks again. With
+`runs = "forge"`, each run that takes the steps takes out of the forge's
+queue an entry whose rule no longer holds, unless `rule_lost = "stay"`.
+A person's cancel of a rule's entry takes the pull request out, and that
+head does not enter by a rule again.
 
 ### Taking a pull request back out
 
@@ -415,16 +476,37 @@ taken out. A take-out recorded as being made, refused or lost is never
 asked again for that cancel; one that provably never left herald is.
 A queue that takes no step holds its take-outs back too.
 
-With `applied_by = "server"`, `herald server` takes those steps after
-each poll round and as each webhook of the queue's source arrives,
-exactly as `--apply` takes them: the same reads right before each step,
-the same records written first, and the queue's own write credential,
-held apart, which the server reads then alone. A webhook only wakes the
-queue; every step reads the forge first. The server says each step it
-took and what came of it, and withholds a private repository's entries.
-No host but `herald server` takes them, in a container, on a host of its
-own or as an Azure Functions custom handler: `herald doctor --layer`
-names each such queue on any other layer, where no step is ever taken.
+With `applied_by = "rounds"`, a merge round takes those steps, on any
+host: `herald merge` in a scheduled workflow, the platform's poll
+trigger (a Lambda schedule, a Worker, Deno Deploy, Vercel or Netlify
+cron), `herald server`'s `[schedule] poll`, or `POST
+/herald/round/merge` carrying `HERALD_ROUND_SECRET`. With `applied_by =
+"server"`, the host serving herald's endpoint takes them in its merge
+rounds and as each webhook of the queue's source wakes it:
+
+| Host | What a webhook wakes |
+|------|----------------------|
+| `herald server`, Azure Functions custom handler | The work left after the answer |
+| AWS Lambda | The event invocation the function hands itself |
+| Cloudflare Worker | A Durable Object's alarm, which runs one at a time |
+| Deno Deploy, Vercel, Netlify | Nothing: their merge rounds step the queue |
+| Fastly Compute | No step is taken there: it has no timer to pause between reads of a head it updated |
+
+Either way the steps are taken exactly as `--apply` takes them: the same
+reads right before each step, the same records written first, and the
+queue's own write credential, held apart, which that run reads then
+alone. A webhook only wakes the queue; every step reads the forge first.
+A branch's lease names the one pull request in flight there: written
+with compare-and-set before each call, renewed every 30 seconds while
+the step works and released once it settled, so a round and a webhook's
+wake never step two at once, and a run that stopped mid-step frees the
+branch two minutes after its last renewal. Each run says each step it took and what came
+of it, and withholds a private repository's entries. The config does
+not load where `update_wait` with the host's spare time does not fit
+one invocation, or where rounds alone step the queue and `wait` is no
+longer than their period. `herald doctor --layer` names, on each layer,
+what asks for the queue's rounds and what wakes it, and each layer
+where no step is ever taken.
 
 Run `--apply` on a schedule or in a CI job of the base repository's own,
 never in a job that runs a pull request's code; herald's Action refuses

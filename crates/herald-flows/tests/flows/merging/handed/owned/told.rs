@@ -42,6 +42,7 @@ fn a_pull_request_leaving_is_kept_for_its_rows_when_and_why_once() {
                 at: leaving.at,
                 reason: Dequeued::MergeRefused,
             },
+            entered_by: Some("label".to_owned()),
         }
     );
     assert_eq!(

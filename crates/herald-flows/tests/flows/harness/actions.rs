@@ -1,6 +1,6 @@
 use herald_core::merging::{
-    ChatKey, ChatMarks, GestureKey, GestureRecord, HandedOff, LeftKey, LeftRecord, Stepped,
-    TakenOut,
+    ChatKey, ChatMarks, Flight, FlightKey, GestureKey, GestureRecord, HandedOff, LeftKey,
+    LeftRecord, RuleMarks, Stepped, TakenOut,
 };
 use herald_core::{
     ApproveToken, ApproveTokenKey, Offer, OfferId, Reran, RerunRecord, RunKey, SnoozeKey, Snoozed,
@@ -88,6 +88,25 @@ impl Actions for Failing {
         }
     }
 
+    async fn flight(&self, key: &FlightKey) -> Result<Option<Versioned<Flight>>, StoreError> {
+        if matches!(self.fault, Fault::ReadsActions | Fault::ReadsFlight) {
+            return Err(broken());
+        }
+        self.inner.flight(key).await
+    }
+
+    async fn put_flight(
+        &self,
+        flight: &Flight,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self.fault {
+            Fault::WritesActions => Err(broken()),
+            Fault::ActionsConflict | Fault::FlightConflicts => Ok(Written::Conflict),
+            _ => self.inner.put_flight(flight, expected).await,
+        }
+    }
+
     async fn offer(&self, id: &OfferId) -> Result<Option<Versioned<Offer>>, StoreError> {
         if self.fault == Fault::ReadsActions {
             return Err(broken());
@@ -142,6 +161,25 @@ impl Actions for Failing {
             Fault::WritesActions | Fault::WritesChats => Err(broken()),
             Fault::ActionsConflict | Fault::ChatsConflict => Ok(Written::Conflict),
             _ => self.inner.put_chat_marks(marks, expected).await,
+        }
+    }
+
+    async fn rule_marks(&self, key: &ChatKey) -> Result<Option<Versioned<RuleMarks>>, StoreError> {
+        if matches!(self.fault, Fault::ReadsActions | Fault::ReadsRules) {
+            return Err(broken());
+        }
+        self.inner.rule_marks(key).await
+    }
+
+    async fn put_rule_marks(
+        &self,
+        marks: &RuleMarks,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        match self.fault {
+            Fault::WritesActions | Fault::WritesRules => Err(broken()),
+            Fault::ActionsConflict | Fault::RulesConflict => Ok(Written::Conflict),
+            _ => self.inner.put_rule_marks(marks, expected).await,
         }
     }
 
@@ -214,6 +252,14 @@ impl Actions for Refusing {
         Err(self.0.clone())
     }
 
+    async fn flight(&self, _: &FlightKey) -> Result<Option<Versioned<Flight>>, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn put_flight(&self, _: &Flight, _: Option<Version>) -> Result<Written, StoreError> {
+        Err(self.0.clone())
+    }
+
     async fn offer(&self, _: &OfferId) -> Result<Option<Versioned<Offer>>, StoreError> {
         Err(self.0.clone())
     }
@@ -237,6 +283,18 @@ impl Actions for Refusing {
     async fn put_chat_marks(
         &self,
         _: &ChatMarks,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn rule_marks(&self, _: &ChatKey) -> Result<Option<Versioned<RuleMarks>>, StoreError> {
+        Err(self.0.clone())
+    }
+
+    async fn put_rule_marks(
+        &self,
+        _: &RuleMarks,
         _: Option<Version>,
     ) -> Result<Written, StoreError> {
         Err(self.0.clone())

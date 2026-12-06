@@ -7,7 +7,9 @@ use std::fmt;
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use super::{Checks, Flip, MOST_FLIPS, Mergeable, Pull, QueueEntry, QueueState, Review, Turn};
+use super::{
+    Association, Checks, Flip, MOST_FLIPS, Mergeable, Pull, QueueEntry, QueueState, Review, Turn,
+};
 use crate::address::Address;
 use crate::members::Visibility;
 use crate::signal::Validators;
@@ -219,6 +221,9 @@ pub struct Described {
     pub url: String,
     /// Who opened it, and whether they are a bot.
     pub author: Option<(String, bool)>,
+    /// How its author is associated with its repository, where the
+    /// delivery names it.
+    pub association: Option<Association>,
     /// Whether it is a draft.
     pub draft: bool,
     /// Its labels.
@@ -609,6 +614,7 @@ impl KeptPull {
             areas: Vec::new(),
             head_branch: None,
             milestone: None,
+            association: None,
             flips: Vec::new(),
         };
         let mut kept = Self {
@@ -637,6 +643,9 @@ impl KeptPull {
         if let Some((author, bot)) = &described.author {
             pull.author = Some(author.clone());
             pull.bot = *bot;
+        }
+        if described.association.is_some() {
+            pull.association = described.association;
         }
         let parts = [
             (&described.labels, &mut pull.labels),

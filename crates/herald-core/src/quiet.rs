@@ -9,7 +9,9 @@ use jiff::tz::TimeZone;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::event::Event;
 use crate::kind::Kind;
+use crate::matching::Match;
 use crate::pending::LONGEST_HOLD;
 
 /// How many held events one announcement takes where `most` is absent.
@@ -106,6 +108,26 @@ impl QuietWindow {
     }
 }
 
+/// What a route's quiet hours never hold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Urgent {
+    /// Every event of a kind.
+    Kind(Kind),
+    /// Every event a match takes, as a route's `match` takes it.
+    Matching(Match),
+}
+
+impl Urgent {
+    /// Whether it keeps `event` from being held.
+    #[must_use]
+    pub fn takes(&self, event: &Event) -> bool {
+        match self {
+            Self::Kind(kind) => event.kind() == kind,
+            Self::Matching(matching) => matching.takes(event),
+        }
+    }
+}
+
 /// A route's quiet hours, and what becomes of what comes in them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Quiet {
@@ -113,8 +135,8 @@ pub struct Quiet {
     pub windows: Vec<QuietWindow>,
     /// How what was held is announced when they end.
     pub deliver: QuietDeliver,
-    /// The kinds never held.
-    pub urgent: Vec<Kind>,
+    /// What is never held: kinds, and the events matches take.
+    pub urgent: Vec<Urgent>,
     /// How many held events one announcement takes.
     pub most: usize,
     /// Whether an edit of a post the route made before is held.
@@ -122,16 +144,23 @@ pub struct Quiet {
 }
 
 impl Quiet {
-    /// The kinds never held where `urgent` is absent.
+    /// What is never held where `urgent` is absent.
     #[must_use]
-    pub fn urgent_default() -> Vec<Kind> {
-        vec![Kind::ALERT]
+    pub fn urgent_default() -> Vec<Urgent> {
+        vec![Urgent::Kind(Kind::ALERT)]
     }
 
-    /// Whether it holds an event of `kind`.
+    /// Whether it holds `event`: none of `urgent` takes it.
     #[must_use]
-    pub fn holds(&self, kind: &Kind) -> bool {
-        !self.urgent.contains(kind)
+    pub fn holds(&self, event: &Event) -> bool {
+        !self.urgent.iter().any(|urgent| urgent.takes(event))
+    }
+
+    /// Whether it may hold an event of `kind`: `urgent` names no such
+    /// kind, though a match of it may take some of its events.
+    #[must_use]
+    pub fn may_hold(&self, kind: &Kind) -> bool {
+        !self.urgent.contains(&Urgent::Kind(kind.clone()))
     }
 
     /// When the quiet time `now` is in ends, and the zone the end is told

@@ -66,7 +66,20 @@ pub struct Opener<H> {
     secrets: Read<H>,
     heard: Heard,
     deadlines: Option<Deadlines>,
+    front: Option<Front>,
 }
+
+/// Where the database a Worker keeps records in is reached from elsewhere:
+/// the Worker's store endpoint, and the secret holding the store token
+/// presented there (ADR-0119).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Front {
+    url: String,
+    token: String,
+}
+
+/// Why the CLI presents the token at a Worker's store endpoint.
+const PRESENTED: &str = "the CLI presents it at the Worker's store endpoint";
 
 /// A host's secrets, each one read known to `scrubber`.
 struct Read<H> {
@@ -107,6 +120,21 @@ impl<H: Host> Opener<H> {
             made,
             heard: Heard::DEAF,
             deadlines: None,
+            front: None,
+        }
+    }
+
+    /// The same, reaching a database a Worker keeps through the Worker's
+    /// store endpoint under `url`, `[server] url`, with the store token in
+    /// the secret `token` (ADR-0119).
+    #[must_use]
+    pub fn fronted(self, url: &str, token: &str) -> Self {
+        Self {
+            front: Some(Front {
+                url: format!("{}{}", url.trim_end_matches('/'), herald_records::STORE),
+                token: token.to_owned(),
+            }),
+            ..self
         }
     }
 
@@ -164,6 +192,12 @@ where
 
     fn sql<'a>(&'a self, at: SqlAt<'a>) -> Local<'a, Result<Owned<dyn DynSql>, String>> {
         Box::pin(async move {
+            if let (Some(front), SqlAt::D1(_) | SqlAt::DurableObject { .. }) = (&self.front, at) {
+                let http = self.connect(&front.url)?;
+                let token = self.secret(&front.token, PRESENTED).await?;
+                let behind = herald_records::Behind::new(http, front.url.clone(), token);
+                return Ok(Owned::new(Box::new(behind) as Box<dyn DynSql>));
+            }
             let sql = self.host.sql(at).await?;
             Ok(Owned::new(Box::new(sql) as Box<dyn DynSql>))
         })
@@ -177,22 +211,22 @@ where
     }
 }
 
-/// The store `store` names, opened through `opening`, where it is one of
-/// the kinds in `stores`, trying a write that lost a race or met an
-/// unreachable store `attempts` times and each read and write of its
-/// records heard by `heard`.
+/// The store `store`, written at `at`, names, opened through `opening`,
+/// where it is one of the kinds in `stores`, trying a write that lost a
+/// race or met an unreachable store `attempts` times and each read and
+/// write of its records heard by `heard`.
 ///
 /// # Errors
 ///
 /// Where the store is not one of `stores`, or cannot be reached, saying why.
 pub async fn reached<'o>(
     opening: Arc<dyn Opening + 'o>,
-    store: &ConfiguredStore,
+    (store, at): (&ConfiguredStore, &str),
     (attempts, heard): (Attempts, &Heard),
     stores: &[&str],
 ) -> Result<OpenedRecords<'o>, String> {
     if !stores.contains(&store.kind()) {
-        return Err(unserved(stores));
+        return Err(unserved(stores, at));
     }
     let seal = match store.key() {
         Some(key) => Some(

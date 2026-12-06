@@ -1,6 +1,8 @@
 use std::rc::Rc;
 
-use herald_compose::{Artefact, Composed, Hosting, SocketReach, asked_query, public_address, told};
+use herald_compose::{
+    Artefact, Composed, Host as _, Hosting, SocketReach, asked_query, public_address, told,
+};
 use herald_config::{Files, Reach, Server, UNCONTAINED, Unread, Uses, Within, load_with};
 use herald_flows::{Admission, Inbound};
 use js_sys::{Array, Function, Promise, Uint8Array};
@@ -94,6 +96,35 @@ impl Files for Given<'_> {
     }
 }
 
+/// The files `files` gives a config, on the host `host`, whose variables it
+/// reads.
+struct Hosted<'a> {
+    files: Given<'a>,
+    host: &'a JsHost,
+}
+
+impl Files for Hosted<'_> {
+    fn read(&self, name: &str, within: Within<'_>) -> Result<String, Unread> {
+        self.files.read(name, within)
+    }
+
+    fn read_inside(&self, name: &str) -> Result<String, String> {
+        self.files.read_inside(name)
+    }
+
+    fn reach(&self) -> Reach {
+        self.files.reach()
+    }
+
+    fn resolved(&self, directory: &str) -> Option<String> {
+        self.files.resolved(directory)
+    }
+
+    fn variable(&self, name: &str) -> Option<String> {
+        self.host.var(name).map(str::to_owned)
+    }
+}
+
 #[wasm_bindgen]
 impl Herald {
     /// herald composed on `host` from the config `config`, each file it
@@ -115,17 +146,16 @@ impl Herald {
     ) -> Result<Herald, JsError> {
         let hosting =
             Hosting::running(&hosting, Artefact::Module).map_err(|error| JsError::new(&error))?;
-        let loaded = load_with(CONFIG, &config, &Given(&files), &herald_compose::kinds())
+        let host = JsHost::new(host);
+        let given = Hosted {
+            files: Given(&files),
+            host: &host,
+        };
+        let loaded = load_with(CONFIG, &config, &given, &herald_compose::kinds())
             .map_err(|errors| JsError::new(&errors.to_string()))?;
-        let composed = Composed::new(
-            JsHost::new(host),
-            loaded,
-            hosting,
-            Uses::Serves,
-            hosting.name(),
-        )
-        .await
-        .map_err(|error| JsError::new(&error))?;
+        let composed = Composed::new(host, loaded, hosting, Uses::Serves, hosting.name())
+            .await
+            .map_err(|error| JsError::new(&error))?;
         Ok(Self {
             composed: Rc::new(composed),
         })
@@ -133,10 +163,11 @@ impl Herald {
 
     /// The answer to `request`, `{ method, path, query?, headers, body }`,
     /// its delivery admitted again where `again`: `{ status, kind, body,
-    /// retryAfter?, headers, work?, refused?, said }`, `headers` each other
-    /// header as a `[name, value]` pair, `work` settling to what the
-    /// work it leaves did, in words, and `said` what a round it asked for
-    /// did.
+    /// retryAfter?, headers, work?, refused?, said, wake }`, `headers` each
+    /// other header as a `[name, value]` pair, `work` settling to what the
+    /// work it leaves did, in words, `said` what a round it asked for did,
+    /// and `wake` whether the host's alarm is to take the steps of the
+    /// merge queues a webhook woke, by [`Herald::wake`] (ADR-0087).
     pub fn answer(&self, request: JsValue, again: bool) -> Promise {
         let composed = Rc::clone(&self.composed);
         future_to_promise(async move {
@@ -189,6 +220,7 @@ impl Herald {
                 ("work", work),
                 ("refused", refused),
                 ("said", strings(&composed.log().lines(answered.said)).into()),
+                ("wake", answered.wake.into()),
             ]))
         })
     }
@@ -264,12 +296,38 @@ impl Herald {
         })
     }
 
-    /// Every source polled, settling to what each poll did, in words.
+    /// Every source polled, and then a merge round, settling to what each
+    /// did, in words.
     pub fn poll(&self) -> Promise {
         let composed = Rc::clone(&self.composed);
         future_to_promise(async move {
             let swept = composed.poll().await;
-            let said = composed.log().lines(swept.iter().flat_map(told::polled));
+            let stepped = composed.merge().await;
+            let said = swept
+                .iter()
+                .flat_map(told::polled)
+                .chain(stepped.iter().flat_map(told::stepped));
+            Ok(strings(&composed.log().lines(said)).into())
+        })
+    }
+
+    /// A merge round, settling to what it did, in words (ADR-0087).
+    pub fn merge(&self) -> Promise {
+        let composed = Rc::clone(&self.composed);
+        future_to_promise(async move {
+            let stepped = composed.merge().await;
+            let said = composed.log().lines(stepped.iter().flat_map(told::stepped));
+            Ok(strings(&said).into())
+        })
+    }
+
+    /// The steps of the merge queues webhooks woke, as the host's alarm
+    /// takes them, settling to what it did, in words (ADR-0087).
+    pub fn wake(&self) -> Promise {
+        let composed = Rc::clone(&self.composed);
+        future_to_promise(async move {
+            let stepped = composed.wake().await;
+            let said = composed.log().lines(stepped.iter().flat_map(told::stepped));
             Ok(strings(&said).into())
         })
     }

@@ -1,11 +1,14 @@
 //! A forge's event file, read by the config's sources as their webhooks
-//! read a delivery, for `herald preview --event` (ADR-0095).
+//! read a delivery, or an app's, read as the HTTP API reads it, for
+//! `herald preview --event` (ADR-0095, ADR-0114).
 
 use std::io::Read;
 
 use herald_config::Config;
-use herald_core::{Printed, SourceName};
-use herald_flows::{Sourced, Unmapped, delivered};
+use herald_core::{Printed, RouteId, SourceName};
+use herald_environment::SystemClock;
+use herald_flows::{Previewed, Sourced, Unmapped, delivered};
+use herald_ports::Clock as _;
 use herald_sources_forge::Forge;
 
 /// The file `herald preview --event` names, and how it is read.
@@ -13,6 +16,9 @@ use herald_sources_forge::Forge;
 pub(crate) struct EventFile<'a> {
     /// The forge whose delivery it is.
     pub(crate) forge: Forge,
+    /// The app whose event it is, as herald's event JSON, in place of a
+    /// forge's delivery.
+    pub(crate) app: Option<&'a str>,
     /// Its path, `-` for standard input.
     pub(crate) path: &'a str,
     /// The event's name as the forge's header names it; its release
@@ -32,14 +38,34 @@ const UNREAD: &str =
 /// Why a source leaves the file to a poll.
 const POLLED: &str = "it reads it as a tag, a package or an owner's repositories, which a poll reads in full and preview does not";
 
+/// The events an event file is read as, and the routes alone that may
+/// show them, where only some may.
+pub(crate) struct ReadEvents {
+    /// The events, each with its source.
+    pub(crate) events: Vec<Sourced>,
+    /// The routes that take them, where they are an app's: those the app
+    /// may announce to that take its event.
+    routes: Option<Vec<RouteId>>,
+}
+
+impl ReadEvents {
+    /// Each of `shown` on a route that may show the events.
+    pub(crate) fn taken(&self, mut shown: Vec<Previewed>) -> Vec<Previewed> {
+        if let Some(routes) = &self.routes {
+            shown.retain(|shown| routes.contains(&shown.route));
+        }
+        shown
+    }
+}
+
 /// The events the sources of `config` map `file` to, each with its source,
-/// reading standard input from `input`; or why none does, naming neither
-/// the path nor what the file holds.
+/// or the app's event it holds, reading standard input from `input`; or
+/// why none does, naming neither the path nor what a forge's file holds.
 pub(crate) fn events(
     config: &Config,
     file: EventFile<'_>,
     input: &mut dyn Read,
-) -> Result<Vec<Sourced>, String> {
+) -> Result<ReadEvents, String> {
     let payload = if file.path == STANDARD_INPUT {
         let mut payload = Vec::new();
         input.read_to_end(&mut payload).map(|_| payload)
@@ -54,9 +80,21 @@ pub(crate) fn events(
             Some(error.column()),
         ));
     }
+    if let Some(app) = file.app {
+        let (_, event, routes) = crate::apps::checked(config, app, &payload, SystemClock.now())?;
+        return Ok(ReadEvents {
+            events: vec![(SourceName::new(app), event)],
+            routes: Some(routes),
+        });
+    }
     let header = file.forge.event_header();
     let name = file.name.unwrap_or_else(|| file.forge.release_event());
-    delivered(config, (&[(header, name)], &payload)).map_err(|unmapped| unread(&unmapped))
+    let events =
+        delivered(config, (&[(header, name)], &payload)).map_err(|unmapped| unread(&unmapped))?;
+    Ok(ReadEvents {
+        events,
+        routes: None,
+    })
 }
 
 /// Whether the output withholds any of `events`, as `printed` says.

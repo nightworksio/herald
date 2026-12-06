@@ -47,6 +47,13 @@ pub const NEVER: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// What the status and store tokens open (ADR-0099, ADR-0119).
+const TOKENS: &str = "\n## The status and store tokens\n\n\
+     | Token | Sent as | What it opens |\n\
+     |-------|---------|---------------|\n\
+     | each token whose SHA-256 `[status] tokens` holds, as `herald token status` prints it | `Authorization: Bearer <token>` | `/herald/status.json`, the status page's JSON, and nothing else (ADR-0099) |\n\
+     | each token whose SHA-256 `[store] tokens` holds, as `herald token store` prints it, on a `d1` or `durable-object` store | `Authorization: Bearer <token>` | the Worker's `/herald/store`, where it runs the statements herald keeps its records with: whoever holds one reads and writes every record above, sealed ones as sealed, as a run of herald does, and reaches what `herald queue`, `herald status`, `herald rerun --apply` and `herald peer log` reach; with none, the Worker serves no store endpoint (ADR-0119) |\n";
+
 /// The page.
 #[must_use]
 pub fn security() -> String {
@@ -69,6 +76,7 @@ pub fn security() -> String {
     for record in RECORDS {
         page.push_str(&kept(record));
     }
+    page.push_str(TOKENS);
     page.push_str("\n## What herald never does\n\nEach line is held by the named test.\n\n");
     for (claim, test, file) in NEVER {
         let _ = writeln!(page, "- {claim} (`{test}`, {file})");

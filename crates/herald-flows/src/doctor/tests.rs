@@ -11,6 +11,7 @@ const NONE: Features = Features {
     reads_back: false,
     edits: false,
     mentions: MentionStyle::None,
+    people: false,
     interactions: false,
 };
 
@@ -21,6 +22,7 @@ const ALL: Features = Features {
     reads_back: true,
     edits: true,
     mentions: MentionStyle::Roles,
+    people: true,
     interactions: true,
 };
 
@@ -161,12 +163,14 @@ mod merge_queues {
 
     use herald_core::merging::{Method, Runs};
     use herald_kinds::{
-        Branched, Entered, MergeReader, Methods, Polling, Proved, Queued, Unpolled,
+        Branched, Entered, MergeReader, Methods, Polling, Proved, Queued, Unpolled, WRITERS_UNSAID,
+        Writers, WritingApp,
     };
     use herald_ports::{Boxed, DynHttp};
     use herald_testing::ScriptedHttp;
 
-    use crate::prepare::{MergeReading, PreparedSource};
+    use crate::doctor::Workflow;
+    use crate::prepare::{MergeReading, PreparedSource, Signing};
 
     #[derive(Debug)]
     struct Said {
@@ -227,6 +231,15 @@ mod merge_queues {
             _: &'a Entered,
             _: &'a Branched,
         ) -> Boxed<'a, Result<Proved, Unpolled>> {
+            Box::pin(async { Err(Unpolled::Unreadable("unasked".to_owned())) })
+        }
+
+        fn candidates<'a>(
+            &'a self,
+            _: &'a dyn DynHttp,
+            _: &'a str,
+            _: herald_kinds::RuleAsked,
+        ) -> Boxed<'a, Result<Vec<herald_kinds::Candidate>, Unpolled>> {
             Box::pin(async { Err(Unpolled::Unreadable("unasked".to_owned())) })
         }
 
@@ -302,6 +315,7 @@ mod merge_queues {
             forge,
             queueless: forge == "forgejo",
             reader: Arc::new(said),
+            signing: None,
         }
     }
 
@@ -316,10 +330,10 @@ mod merge_queues {
             read: None,
         };
         let http = ScriptedHttp::new(Vec::new());
-        pollster::block_on(super::super::merging::forge_said(&[(
-            &source,
-            &http as &dyn DynHttp,
-        )]))
+        pollster::block_on(super::super::merging::forge_said(
+            &[(&source, &http as &dyn DynHttp)],
+            None,
+        ))
     }
 
     const FORGE: (Runs, &str) = (Runs::Forge, "github");
@@ -451,6 +465,164 @@ mod merge_queues {
                 .contains("does not allow a merge by \"squash\"")
         );
         assert_eq!(findings.notes.len(), 3, "{:?}", findings.notes);
+    }
+
+    #[test]
+    fn doctor_reads_who_else_writes_where_a_gesture_vouches_for_herald_s_update_by_the_forge_s_signature()
+     {
+        let signed = MergeReading {
+            signing: Some(signing(Some("Iv23own"), None)),
+            ..reading("signed", OWN, said(Some(true), queued(None, false, None)))
+        };
+        let findings = doctored(vec![signed]);
+        assert!(
+            findings.notes.iter().any(|note| note.starts_with(
+                "The merge queue signed: updated = \"signed\" lets a gesture vouch for a commit the forge signed"
+            ) && note.ends_with(&format!(
+                "could not tell them all, so it may vouch for more than herald's own update: {WRITERS_UNSAID}."
+            ))),
+            "{:?}",
+            findings.notes
+        );
+        let unsigned = doctored(vec![reading(
+            "unsigned",
+            OWN,
+            said(Some(true), queued(None, false, None)),
+        )]);
+        assert!(
+            !unsigned
+                .notes
+                .iter()
+                .any(|note| note.contains("updated = \"signed\"")),
+            "{:?}",
+            unsigned.notes
+        );
+    }
+
+    fn signing(app: Option<&str>, installation: Option<u64>) -> Signing {
+        Signing {
+            app: app.map(ToOwned::to_owned),
+            installation,
+            api: "https://api.github.com".to_owned(),
+            repository: "o/r".to_owned(),
+        }
+    }
+
+    #[test]
+    fn the_workflow_doctor_runs_from_is_herald_s_own_and_left_out() {
+        let writers = Writers {
+            workflows: vec![
+                ".github/workflows/herald.yml".to_owned(),
+                ".github/workflows/bump.yml".to_owned(),
+            ],
+            ..Writers::default()
+        };
+        let said = |api: &str, named: &str| {
+            let running = Workflow::running(api, named);
+            super::super::merging::others("q", (&signing(None, None), running.as_ref()), &writers)
+        };
+        let own = said(
+            "https://api.github.com/",
+            "O/R/.github/workflows/herald.yml@refs/heads/main",
+        );
+        assert!(
+            own.contains("; the workflow .github/workflows/bump.yml may write"),
+            "{own}"
+        );
+        for elsewhere in [
+            said(
+                "https://api.github.com",
+                "o/other/.github/workflows/herald.yml@refs/heads/main",
+            ),
+            said(
+                "https://ghe.example/api/v3",
+                "o/r/.github/workflows/herald.yml@refs/heads/main",
+            ),
+            said(
+                "https://api.github.com",
+                "o/r/.github/workflows/bump.yml@refs/pull/1/merge",
+            ),
+        ] {
+            assert!(
+                elsewhere.contains("the workflow .github/workflows/herald.yml"),
+                "{elsewhere}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_workflow_is_read_from_github_s_ref_of_it() {
+        assert!(
+            Workflow::running(
+                "https://api.github.com",
+                "o/r/.github/workflows/a@b.yml@refs/heads/x@y"
+            )
+            .is_some()
+        );
+        assert_eq!(
+            Workflow::running(
+                "https://api.github.com",
+                "o/r/.github/workflows/a@b.yml@refs/heads/x@y"
+            ),
+            Workflow::running(
+                "https://api.github.com/",
+                "o/r/.github/workflows/a@b.yml@refs/tags/v1"
+            )
+        );
+        for unnamed in [
+            "o/r/.github/workflows/a.yml",
+            "o/r@refs/heads/main",
+            "o//.github/workflows/a.yml@refs/heads/main",
+            "",
+        ] {
+            assert_eq!(
+                Workflow::running("https://api.github.com", unnamed),
+                None,
+                "{unnamed}"
+            );
+        }
+        assert!(Workflow::running("https://api.github.com", "o/r/a.yml@refs/heads/main").is_some());
+    }
+
+    #[test]
+    fn every_writer_but_herald_s_own_app_is_named() {
+        let app = |name: &str, (id, client): (u64, Option<&str>), installation: u64| WritingApp {
+            name: name.to_owned(),
+            id,
+            client_id: client.map(ToOwned::to_owned),
+            installation,
+            every: name != "picked",
+        };
+        let writers = Writers {
+            workflows: vec![".github/workflows/bump.yml".to_owned()],
+            apps: vec![
+                app("own", (1, Some("Iv23own")), 10),
+                app("by-id", (2, None), 20),
+                app("installed", (3, None), 30),
+                app("picked", (4, None), 40),
+            ],
+            unread: Vec::new(),
+        };
+        let said =
+            |signing: Signing| super::super::merging::others("q", (&signing, None), &writers);
+        let by_client = said(signing(Some("Iv23own"), Some(30)));
+        assert!(
+            by_client.contains(
+                "the workflow .github/workflows/bump.yml, the App by-id and the App picked where it is installed on this repository may write the repository's contents"
+            ),
+            "{by_client}"
+        );
+        let by_id = said(signing(Some("2"), None));
+        assert!(by_id.contains("the App own, the App installed"), "{by_id}");
+        assert!(!by_id.contains("by-id"), "{by_id}");
+        let alone =
+            super::super::merging::others("q", (&signing(None, None), None), &Writers::default());
+        assert!(
+            alone.ends_with(
+                "no workflow's token and no App but herald's own may write the repository's contents, so it vouches for herald's own update alone."
+            ),
+            "{alone}"
+        );
     }
 }
 

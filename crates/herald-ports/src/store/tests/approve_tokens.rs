@@ -26,6 +26,7 @@ fn an_approve_token_kept_somewhere_reads_writes_and_is_forgotten_as_its_keeper_d
         hand_off: None,
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: None,
     };
     let keeper = OneGesture(record);
     let kept = Some(&keeper);

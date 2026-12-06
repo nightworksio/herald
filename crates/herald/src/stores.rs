@@ -1,17 +1,21 @@
 //! The native binary as the host herald is composed on, its stores reached
-//! over the run's connections (ADR-0005, ADR-0017).
+//! over the run's connections (ADR-0005, ADR-0017), and the token a
+//! Worker's store endpoint takes (ADR-0119).
 
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
+use std::io::Write;
 
 use herald_compose::{Composed, Host, Hosting, KvAt, SqlAt, UNOFFERED, Unoffered};
 use herald_config::{Config, Uses};
+use herald_core::digest;
 use herald_crypto::{RingSigner, RingVerifier};
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_native::{NativePostgres, NativeSql, NativeSqlite, NativeStreams, Timeouts};
 use herald_ports::{Base, Outbound, Streams};
 
-use super::{Connect, Connection};
+use super::output::say;
+use super::{Connect, Connection, DONE, STOPPED};
 
 /// The native binary, as the host its stores are reached through.
 pub(crate) struct Native<'a> {
@@ -49,6 +53,10 @@ impl Host for Native<'_> {
         self.connect
             .is_paced()
             .then(|| std::sync::Arc::new(herald_native::TokioTimer) as _)
+    }
+
+    fn pauser(&self) -> Option<&dyn herald_ports::DynTimer> {
+        Some(&herald_native::TokioTimer)
     }
 
     type Http = Connection;
@@ -133,6 +141,30 @@ pub(crate) async fn composed<'a>(
         run,
     )
     .await
+}
+
+/// A new token for a Worker's store endpoint, `token`, printed to `out`
+/// once with the hash herald.toml keeps; said on `err` where the system's
+/// random generator made none (ADR-0119).
+pub(crate) fn token(token: Option<String>, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+    let Some(token) = token else {
+        say(
+            err,
+            "the system's random generator failed, so no token was made",
+        );
+        return STOPPED;
+    };
+    say(out, &format!("The store's token: {token}"));
+    say(
+        out,
+        "Set it as HERALD_STORE_TOKEN where the CLI runs, or in the secret [store] token names, and keep its hash in herald.toml under [store]:",
+    );
+    say(out, &format!("tokens = [\"sha256:{}\"]", digest(&token)));
+    say(
+        out,
+        "Whoever holds it reads and writes every record the Worker's store keeps, at its /herald/store. herald prints it only this once, and keeps nothing but its hash.",
+    );
+    DONE
 }
 
 #[cfg(test)]

@@ -103,8 +103,12 @@ pub enum Sweep {
     /// A report's window began, and its view was announced (ADR-0055); or
     /// a rule's, and its nudges were (ADR-0056).
     Reported {
+        /// The window it reported, or watched.
+        window: Identity,
         /// How many open pull requests its view's sources listed.
         pulls: usize,
+        /// How many of those its view shows.
+        shown: usize,
         /// The report as each route was shown it, and what every route did
         /// with it: every row to a private route, and where `[doctor]
         /// private_to_public` refuses, only the public repositories' rows to

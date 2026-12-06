@@ -40,12 +40,18 @@ mod interactions;
 #[cfg(test)]
 mod kinds;
 #[cfg(test)]
+mod layers;
+#[cfg(test)]
 mod load;
 #[cfg(test)]
 mod matching;
 #[cfg(test)]
+mod mentions_people;
+#[cfg(test)]
 mod models;
 mod needs;
+#[cfg(test)]
+mod off;
 #[cfg(test)]
 mod oidc;
 #[cfg(test)]
@@ -85,7 +91,11 @@ mod stores;
 #[cfg(test)]
 mod teams;
 #[cfg(test)]
+mod unfilled;
+#[cfg(test)]
 mod unknown;
+#[cfg(test)]
+mod variables;
 #[cfg(test)]
 mod views;
 #[cfg(test)]

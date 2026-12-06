@@ -110,6 +110,13 @@ pub trait Host: Sync {
         None
     }
 
+    /// What pauses a run there, where herald has a timer on it: a merge
+    /// queue's steps pause with it between reads of a head herald updated
+    /// (ADR-0087), and take none where there is none.
+    fn pauser(&self) -> Option<&dyn DynTimer> {
+        None
+    }
+
     /// The model it runs beside herald through `binding` (ADR-0059).
     ///
     /// # Errors

@@ -277,6 +277,7 @@ fn pull(repository: &str, visibility: Visibility) -> Pull {
         areas: Vec::new(),
         head_branch: None,
         milestone: None,
+        association: None,
         flips: Vec::new(),
     }
 }

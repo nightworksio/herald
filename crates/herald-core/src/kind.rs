@@ -272,6 +272,10 @@ pub const FAILURE: &str = "failure";
 /// When a pull request left its forge's merge queue (ADR-0078).
 pub const LEFT: &str = "left";
 
+/// What entered a pull request that left herald's own queue: `label`,
+/// `comment`, `chat` or `rule:<name>` (ADR-0078, ADR-0124).
+pub const ENTERED_BY: &str = "entered_by";
+
 /// The attribute naming a re-run plan's check (ADR-0065).
 pub const CHECK: &str = "check";
 
@@ -578,6 +582,7 @@ fn dequeued() -> BTreeMap<String, AttributeSpec> {
         (NUMBER, AttributeType::Number, true),
         (AUTHOR, AttributeType::Text, false),
         (BOT, AttributeType::Flag, true),
+        (ENTERED_BY, AttributeType::Text, false),
     ]
     .into_iter()
     .map(|(name, ty, required)| (name.to_owned(), AttributeSpec { ty, required }))

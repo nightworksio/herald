@@ -2,7 +2,7 @@
 
 use herald_core::Glob;
 use herald_core::merging::{Check, CheckState};
-use herald_kinds::{Branched, Entered, Holds, Proved, Queued, Unpolled};
+use herald_kinds::{Branched, Holds, Proved, Queued, Unpolled};
 use herald_ports::{DynHttp, Erased};
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -106,6 +106,8 @@ impl From<Pull> for Opened {
             draft: pull.draft,
             head: pull.head.sha,
             author: pull.user.map(|user| user.login),
+            bot: None,
+            forked: None,
             labels: pull.labels.into_iter().map(|label| label.name).collect(),
             head_repository: pull.head.repo.map(|repo| repo.full_name),
             head_branch: pull.head.branch,
@@ -348,15 +350,15 @@ pub(super) async fn branch(
     })
 }
 
-/// What proves `entered` green on `branched`: whether its merge base is the
-/// base's head, whether Forgejo says it merges, and its head's statuses.
+/// What proves the pull request `number`, its head `head`, green on
+/// `branched`: whether its merge base is the base's head, whether Forgejo
+/// says it merges, and its head's statuses.
 pub(super) async fn proved(
     reader: &ForgeMergeReader,
     http: &Erased<'_, dyn DynHttp + '_>,
-    entered: &Entered,
+    (number, head): (u64, &str),
     branched: &Branched,
 ) -> Result<Proved, Unpolled> {
-    let number = entered.number;
     let merging: Merging = reader
         .needed(
             http,
@@ -364,7 +366,7 @@ pub(super) async fn proved(
             "pull request",
         )
         .await?;
-    let head = whole(&entered.head, "head")?;
+    let head = whole(head, "head")?;
     let size = page(reader.forge());
     let combined: Combined = reader
         .needed(

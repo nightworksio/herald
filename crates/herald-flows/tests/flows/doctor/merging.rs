@@ -36,13 +36,14 @@ fn a_queue_that_can_start_is_said_and_has_no_gap() {
         ),
     );
     let serving = Layer {
+        endpoint: true,
         steps: true,
         ..layer(&STORES)
     };
     let findings = doctored(&served, &serving);
     assert_eq!(keys(&findings.gaps), Vec::<&str>::new());
     assert!(
-        findings.notes.contains(&"The merge queue main merges into main of acme/app on forgejo through herald's own queue, with method fast-forward, a gesture vouching for the head herald first reads with the gesture, once one holding its least role approved it, a push stamped up to 1m before it counted as after it, a branch brought up to date by merge, the write credential HERALD_MERGE, held apart, its steps taken by `herald server`, which then reads its write credential. It reads with its source's read credential: a token with read:repository and read:issue, of a user who administers the repository: Forgejo and Gitea say another person's role to an administrator alone.".to_owned()),
+        findings.notes.contains(&"The merge queue main merges into main of acme/app on forgejo through herald's own queue, with method fast-forward, a gesture vouching for the head herald first reads with the gesture, once one holding its least role approved it, a push stamped up to 1m before it counted as after it, a branch brought up to date by merge, the write credential HERALD_MERGE, held apart, its steps taken by the host serving herald's endpoint, which then reads its write credential. It reads with its source's read credential: a token with read:repository and read:issue, of a user who administers the repository: Forgejo and Gitea say another person's role to an administrator alone.".to_owned()),
         "{:?}",
         findings.notes
     );
@@ -136,4 +137,98 @@ fn a_signed_update_herald_cannot_prove_is_said_where_set_and_never_the_default()
             "{said}"
         );
     }
+}
+
+#[test]
+fn each_layer_says_what_asks_for_its_merge_rounds_and_what_wakes_a_queue_it_serves() {
+    let config = config(
+        r#"[merge_queues.served]
+source = "gate"
+branch = "main"
+method = "squash"
+applied_by = "server"
+write = { token = { secret = "HERALD_MERGE" } }
+[merge_queues.rounded]
+source = "gate"
+branch = "next"
+method = "squash"
+applied_by = "rounds"
+write = { token = { secret = "HERALD_MERGE" } }
+"#,
+    );
+    let said = |layer: &Layer| {
+        let found = doctor(
+            &config,
+            layer,
+            std::slice::from_ref(layer),
+            &Here::default(),
+        );
+        let notes: Vec<String> = found
+            .notes
+            .into_iter()
+            .filter(|note| note.starts_with("The merge queue") && note.contains(" layer: "))
+            .collect();
+        let gaps: Vec<String> = found
+            .gaps
+            .into_iter()
+            .filter(|gap| gap.key.ends_with(".applied_by"))
+            .map(|gap| gap.why)
+            .collect();
+        (notes, gaps)
+    };
+    let actions = layer(&STORES);
+    let lambda = Layer {
+        name: "lambda",
+        tier: Tier::Serverless,
+        endpoint: true,
+        steps: true,
+        rounds: Rounds::Platform(herald_flows::Cadence {
+            by: "the schedule".into(),
+            poll: herald_flows::Period::Every(jiff::SignedDuration::from_mins(5)),
+            housekeep: herald_flows::Period::Every(jiff::SignedDuration::from_hours(1)),
+        }),
+        wakes: Wake::Invoked,
+        ..actions.clone()
+    };
+    let (notes, gaps) = said(&lambda);
+    assert_eq!(gaps, Vec::<String>::new());
+    assert_eq!(
+        notes,
+        [
+            "The merge queue rounded on the lambda layer: its steps are taken in each merge round, after each poll the schedule asks for, every 5m.",
+            "The merge queue served on the lambda layer: its steps are taken in each merge round, after each poll the schedule asks for, every 5m, and as each webhook of its source wakes it, in the event invocation the function hands itself."
+        ]
+    );
+    let worker = Layer {
+        name: "worker",
+        rounds: Rounds::Asked,
+        wakes: Wake::Alarm,
+        ..lambda
+    };
+    let (notes, _) = said(&worker);
+    assert_eq!(
+        notes[1],
+        format!(
+            "The merge queue served on the worker layer: its steps are taken in each merge round, as POST /herald/round/poll or /herald/round/merge asks for one, carrying {}, and as each webhook of its source wakes it, in a Durable Object's alarm, which runs one at a time.",
+            herald_flows::ROUND_SECRET
+        )
+    );
+    let unserving = Layer {
+        name: "box",
+        steps: true,
+        ..actions.clone()
+    };
+    assert_eq!(
+        said(&unserving).1,
+        [
+            "applied_by = \"server\" leaves its steps to the host serving herald's endpoint, and the box layer serves none, so no step is ever taken here; give applied_by = \"command\" and run herald merge-queue --apply on a schedule"
+        ]
+    );
+    assert_eq!(
+        said(&actions).1,
+        [
+            "applied_by = \"rounds\" leaves its steps to merge rounds, and herald on the actions layer has no timer to pause between reads of a head it updated, so no step is ever taken here; give applied_by = \"command\" and run herald merge-queue --apply on a schedule",
+            "applied_by = \"server\" leaves its steps to the host serving herald's endpoint, and herald on the actions layer has no timer to pause between reads of a head it updated, so no step is ever taken here; give applied_by = \"command\" and run herald merge-queue --apply on a schedule"
+        ]
+    );
 }

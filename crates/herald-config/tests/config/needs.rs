@@ -333,3 +333,59 @@ fn a_destination_no_route_names_calls_the_hosts_its_own_table_asks_for() {
     };
     assert_eq!(chat.hosts, ["https://slack.com/api"]);
 }
+
+const BOARDS: &str = r#"version = 1
+[destinations.discord]
+kind = "discord"
+token = { secret = "HERALD_DISCORD_TOKEN" }
+
+[sources.app]
+kind = "github"
+repository = "nightworksio/app"
+
+[boards.pinned]
+destination = "discord"
+channel = "1566200000000000100"
+pin = true
+
+[boards.living]
+destination = "discord"
+channel = "1566200000000000101"
+
+[boards.unpinned]
+destination = "discord"
+channel = "1566200000000000102"
+pin = false
+
+[destinations.chat]
+kind = "slack"
+token = { secret = "BOT" }
+
+[boards.slacked]
+destination = "chat"
+channel = "C0123456789"
+
+[[routes]]
+id = "news"
+destination = "discord"
+sources = ["app"]
+channel = "1566200000000000103"
+"#;
+
+#[test]
+fn a_board_pins_as_its_living_route_does_and_needs_what_pinning_needs() {
+    let read = tables("herald.toml", BOARDS, &nothing).unwrap();
+    let ids: Vec<&str> = read
+        .routes
+        .iter()
+        .filter_map(|route| route.get("id").and_then(toml::Value::as_str))
+        .collect();
+    assert_eq!(ids, ["news", "living", "pinned", "slacked", "unpinned"]);
+    let found = needs(&read, &crate::common::kinds());
+    let said = features(&found, "discord");
+    let (_, by, _) = needed(&said, "pin each announcement").unwrap();
+    assert_eq!(by, &["route `living`", "route `pinned`"]);
+    let slack = features(&found, "chat");
+    let (_, by, _) = needed(&slack, "pin a route's post").unwrap();
+    assert_eq!(by, &["route `slacked`"]);
+}

@@ -51,6 +51,7 @@ pub(crate) const PROFILE: Profile = Profile {
         reads_back: false,
         edits: false,
         mentions: MentionStyle::None,
+        people: false,
         interactions: false,
     },
     symbols: Symbols::DEFAULT,

@@ -4,15 +4,18 @@
 use std::collections::BTreeSet;
 use std::ops::Range;
 
-use herald_core::{Kind, QUIET_MOST, QUIET_MOST_ALLOWED, Quiet, QuietDeliver, QuietWindow, zone};
+use herald_core::{
+    Kind, QUIET_MOST, QUIET_MOST_ALLOWED, Quiet, QuietDeliver, QuietWindow, Urgent, zone,
+};
 use jiff::civil::Time;
 use jiff::tz::TimeZone;
 use toml::Spanned;
 
 use herald_kinds::Placed;
 
+use super::route::Matchable;
 use super::{Loader, list};
-use crate::file::{QuietFile, QuietsFile, RouteQuietFile};
+use crate::file::{MatchFile, QuietFile, QuietsFile, RouteQuietFile, UrgentFile};
 
 /// Why a route to a herald feed keeps no quiet hours.
 const FED: &str = "a herald feed or push publishes each event as an envelope of its own, so it holds none for quiet hours; remove quiet, or say quiet = false on this route";
@@ -23,6 +26,16 @@ const ACTING: &str = "the route announces each project as an actor of its own, s
 
 /// Why a destination's `quiet` is no boolean.
 const UNKEPT: &str = "a destination's quiet hours are a table with between, or a list of them; say quiet = false on a route to keep none there";
+
+/// Why a match in `urgent` that narrows by nothing is refused.
+const UNNARROWED: &str = "a match in urgent narrows by nothing, so nothing would be held; name what is urgent, or give quiet = false";
+
+/// Why a match in `urgent` names no areas.
+const UNZONED: &str = "urgent takes what an event carries, and a pull request's areas are read for a route's match alone; remove areas";
+
+/// How a match in `urgent` names the kinds it may take, and what they
+/// carry.
+const URGENT_TAKES: (&str, &str) = ("of this config", "the kinds");
 
 /// Why `quiet = true` keeps no quiet hours.
 const UNNAMED: &str =
@@ -53,6 +66,15 @@ fn unzoned_in(name: &str, example: &str, bundled: bool) -> String {
             "this build bundles no time zone database (herald-core's tzdb feature), so it reads no zone \"{name}\"; give zone = \"UTC\", or use a build with the tzdb feature"
         )
     }
+}
+
+/// Whether `matching`, or what it never takes, names areas.
+fn zoned(matching: &MatchFile) -> bool {
+    !matching.areas.is_empty()
+        || matching
+            .not
+            .as_ref()
+            .is_some_and(|not| !not.get_ref().areas.is_empty())
 }
 
 impl Loader<'_> {
@@ -136,9 +158,9 @@ impl Loader<'_> {
     }
 
     /// Whether `quiet`, which a preset writes for a route at `at`, keeps
-    /// urgent each kind the route keeps urgent without it: those of its
-    /// destination's `inherited` quiet hours, or `alert` where it keeps
-    /// none. Each it takes out is told at `told`.
+    /// urgent each kind and match the route keeps urgent without it: those
+    /// of its destination's `inherited` quiet hours, or `alert` where it
+    /// keeps none. Each it takes out is told at `told`.
     fn urgent_kept(
         &mut self,
         quiet: &Quiet,
@@ -149,8 +171,11 @@ impl Loader<'_> {
             inherited.map_or_else(Quiet::urgent_default, |inherited| inherited.urgent.clone());
         let dropped: Vec<String> = kept
             .iter()
-            .filter(|kind| !quiet.urgent.contains(kind))
-            .map(ToString::to_string)
+            .filter(|urgent| !quiet.urgent.contains(urgent))
+            .map(|urgent| match urgent {
+                Urgent::Kind(kind) => kind.to_string(),
+                Urgent::Matching(_) => "a match".to_owned(),
+            })
             .collect();
         if dropped.is_empty() {
             return true;
@@ -161,7 +186,7 @@ impl Loader<'_> {
             told,
             &format!("{at}.urgent"),
             format!(
-                "a preset takes no kind out of urgent: it would hold {dropped}, which the route announces at once without the preset's quiet hours; keep {dropped} in urgent, or give quiet in the adopting table in herald.toml"
+                "a preset takes nothing out of urgent: it would hold {dropped}, which the route announces at once without the preset's quiet hours; keep {dropped} in urgent, or give quiet in the adopting table in herald.toml"
             ),
         );
         false
@@ -179,7 +204,7 @@ impl Loader<'_> {
         let Some(quiet) = quiet else {
             return true;
         };
-        if taken.is_empty() || taken.iter().any(|kind| quiet.holds(kind)) {
+        if taken.is_empty() || taken.iter().any(|kind| quiet.may_hold(kind)) {
             return true;
         }
         let kinds: Vec<String> = taken.iter().map(ToString::to_string).collect();
@@ -211,7 +236,7 @@ impl Loader<'_> {
         let errors = self.errors.len();
         let mut windows = Vec::new();
         let (mut deliver, mut urgent, mut most, mut edits) = (None, None, None, None);
-        for (index, file) in files.into_iter().enumerate() {
+        for (index, mut file) in files.into_iter().enumerate() {
             let at = if listed {
                 format!("{at}[{index}]")
             } else {
@@ -227,17 +252,14 @@ impl Loader<'_> {
                 self.quiet_most(given, &at);
                 self.agree(&mut most, given, &format!("{at}.most"));
             }
-            if let Some(given) = &file.urgent {
-                self.urgent_known(given, &at);
-                let kinds = Spanned::new(
-                    given.span(),
-                    given
-                        .get_ref()
-                        .iter()
-                        .map(|kind| kind.get_ref().clone())
-                        .collect::<Vec<_>>(),
+            if let Some(given) = file.urgent.take() {
+                let span = given.span();
+                let read = self.urgent(given.into_inner(), &at);
+                self.agree(
+                    &mut urgent,
+                    &Spanned::new(span, read),
+                    &format!("{at}.urgent"),
                 );
-                self.agree(&mut urgent, &kinds, &format!("{at}.urgent"));
             }
             windows.extend(self.quiet_window(&file, &at));
         }
@@ -285,29 +307,44 @@ impl Loader<'_> {
         );
     }
 
-    /// Each kind of `urgent`, written in the window at `at`, refused where
-    /// there is no such kind.
-    fn urgent_known(&mut self, urgent: &Spanned<Vec<Spanned<Kind>>>, at: &str) {
-        for (index, kind) in urgent.get_ref().iter().enumerate() {
-            if self.specs.get(kind.get_ref()).is_some() {
-                continue;
-            }
-            let names: Vec<String> = self
-                .specs
-                .iter()
-                .map(|spec| spec.kind.to_string())
-                .collect();
-            let names: Vec<&str> = names.iter().map(String::as_str).collect();
-            self.error(
-                &kind.span(),
-                &format!("{at}.urgent[{index}]"),
-                format!(
-                    "there is no kind \"{}\"; the kinds are {}",
-                    kind.get_ref(),
-                    list(&names)
-                ),
-            );
+    /// What `urgent`, written in the window at `at`, keeps from being
+    /// held: each kind it names that is one, and each match that is sound,
+    /// narrowing by something, naming no areas, and naming attributes some
+    /// kind carries; each that is not refused.
+    fn urgent(&mut self, urgent: Vec<Spanned<UrgentFile>>, at: &str) -> Vec<Urgent> {
+        let kinds: BTreeSet<Kind> = self.specs.iter().map(|spec| spec.kind.clone()).collect();
+        let mut read = Vec::with_capacity(urgent.len());
+        for (index, entry) in urgent.into_iter().enumerate() {
+            let (span, entry) = (entry.span(), entry.into_inner());
+            let at = format!("{at}.urgent[{index}]");
+            let refused = match entry {
+                UrgentFile::Kind(kind) if kinds.contains(&kind) => {
+                    read.push(Urgent::Kind(kind));
+                    continue;
+                }
+                UrgentFile::Kind(kind) => {
+                    let names: Vec<&str> =
+                        self.specs.iter().map(|spec| spec.kind.as_str()).collect();
+                    format!(
+                        "there is no kind \"{kind}\"; the kinds are {}",
+                        list(&names)
+                    )
+                }
+                UrgentFile::Matching(matching) if matching.is_empty() => UNNARROWED.to_owned(),
+                UrgentFile::Matching(matching) if zoned(&matching) => UNZONED.to_owned(),
+                UrgentFile::Matching(matching) => {
+                    let against = Matchable {
+                        kinds: &kinds,
+                        named: URGENT_TAKES,
+                        areas: None,
+                    };
+                    read.extend(self.matching(*matching, &at, against).map(Urgent::Matching));
+                    continue;
+                }
+            };
+            self.error(&span, &at, refused);
         }
+        read
     }
 
     /// The window `file` writes at `at`, where its ends and zone are sound.

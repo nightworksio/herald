@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use herald_config::{Config, Guard, KeyCache, RouteConfig, Server};
+use herald_config::{Config, Guard, KeyCache, RouteConfig, Server, Unfilled, Variable};
 use herald_core::{
     Edits, Features, Inbound, LateRelease, Pinning, Pins, RecordKind, Sandbox, Signal, Threads,
     Withdraw,
@@ -12,12 +12,15 @@ use herald_kinds::{Bound, Carried, Registering};
 
 use crate::acting::{Claimed, Projects};
 
+mod apps;
 mod areas;
 mod codeowners;
 mod federation;
 mod layer;
 mod mailing;
+mod markers;
 mod merging;
+mod off;
 mod online;
 mod peers;
 mod pressing;
@@ -27,20 +30,24 @@ mod standings;
 mod status;
 mod tasks;
 mod teams;
+mod unreached;
 mod views;
+mod wrangler;
 
 pub use codeowners::{MOST_SKIPPED_NAMED, codeowners};
 pub use federation::{
     Federation, FeedShown, GrantShown, OwnKey, PeerShown, Pulls, PushShown, Reached, RunShown,
     Shown, SourceShown, federation,
 };
-pub use layer::{Cadence, Egress, Here, Layer, Memory, Rounds, Smtp, Tier, Upgrade};
-pub use merging::unsigned;
+pub use layer::{Cadence, Egress, Here, Layer, Memory, Period, Rounds, Smtp, Tier, Upgrade, Wake};
+pub use merging::{Workflow, unsigned};
 pub use online::{kept_tokens, keys, online, secrets};
 pub use peers::{granted, handed_over, shared};
 pub use recalls::recalls;
 pub use standings::cut_short;
 pub use teams::forge_teams;
+pub use wrangler::Wrangler;
+use wrangler::deployed;
 
 /// A feature the config asks for that this herald cannot serve (ADR-0002).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +72,9 @@ pub struct Findings {
     pub notes: Vec<String>,
     /// What no run could get past.
     pub mistakes: Vec<String>,
+    /// Each value still to fill, as a placeholder holds its place, with
+    /// what no run reads until it is filled (ADR-0006).
+    pub unfilled: Vec<String>,
 }
 
 impl Findings {
@@ -73,6 +83,7 @@ impl Findings {
         self.gaps.extend(more.gaps);
         self.notes.extend(more.notes);
         self.mistakes.extend(more.mistakes);
+        self.unfilled.extend(more.unfilled);
     }
 
     /// `gap`, where `here` holds the config to what is set here, and else
@@ -89,8 +100,6 @@ impl Findings {
     }
 }
 
-/// What a derived marker key costs (ADR-0011).
-const DERIVED_KEY: &str = "Each post's markers are keyed by its destination's credential, as no [markers] key is set. Rotating that credential forgets every earlier marker, so an announcement made before the rotation can be posted again on a store that has only markers. Set [markers] key = { secret = \"HERALD_MARKER_SECRET\" } to keep them.";
 /// What the markers store cannot hold apart (ADR-0005).
 const UNGUARDED: &str = "The markers store has no compare-and-set, so two runs at once can both post an announcement; run one herald at a time, or choose a store that keeps records.";
 
@@ -291,9 +300,9 @@ fn undeleted(config: &Config, notes: &mut Vec<String>) {
 
 /// Why a store kind outside `stores` cannot be served.
 #[must_use]
-pub fn unserved(stores: &[&str]) -> String {
+pub fn unserved(stores: &[&str], at: &str) -> String {
     format!(
-        "this herald keeps records in {}; set [store] kind to one of them",
+        "this herald keeps records in {}; set [{at}] kind to one of them",
         listed(stores, "or")
     )
 }
@@ -480,7 +489,7 @@ fn scheduled(config: &Config, layer: &Layer, here: &Here, findings: &mut Finding
     let schedule = config.schedule;
     let set = schedule.poll.is_some() || schedule.housekeep.is_some();
     let name = layer.name;
-    match layer.rounds {
+    match &layer.rounds {
         Rounds::Scheduled => {}
         Rounds::Workflow => {
             if set {
@@ -488,22 +497,26 @@ fn scheduled(config: &Config, layer: &Layer, here: &Here, findings: &mut Finding
             }
         }
         Rounds::Platform(cadence) => {
-            let by = cadence.by;
+            let by = &cadence.by;
+            let shipped = here.wrangler.is_none();
+            let source = if shipped { " as shipped" } else { "" };
             findings.notes.push(format!(
-                "On the {name} layer, {by} asks for rounds: a poll every {:#} and housekeeping every {:#}, as shipped.",
-                cadence.poll, cadence.housekeep
+                "On the {name} layer, {by} asks for rounds: a poll {} and housekeeping {}{}.",
+                cadence.poll,
+                cadence.housekeep,
+                if shipped { ", as shipped" } else { "" }
             ));
-            for (key, asked, shipped, what) in [
-                ("schedule.poll", schedule.poll, cadence.poll, "a poll"),
+            for (key, asked, period, what) in [
+                ("schedule.poll", schedule.poll, &cadence.poll, "a poll"),
                 (
                     "schedule.housekeep",
                     schedule.housekeep,
-                    cadence.housekeep,
+                    &cadence.housekeep,
                     "housekeeping",
                 ),
             ] {
-                if let Some(asked) = asked.filter(|asked| *asked != shipped) {
-                    findings.notes.push(format!("{key} is {asked:#}, while on the {name} layer {by} asks for {what} every {shipped:#} as shipped; set the two alike."));
+                if let Some(asked) = asked.filter(|asked| *period != crate::Period::Every(*asked)) {
+                    findings.notes.push(format!("{key} is {asked:#}, while on the {name} layer {by} asks for {what} {period}{source}; set the two alike."));
                 }
             }
         }
@@ -631,25 +644,37 @@ fn lacked(reached: Features, bot: Features) -> Vec<&'static str> {
     .collect()
 }
 
-/// What `config`'s store asks that no run serves, and what serves the rest.
+/// What `config`'s store asks that no run on `layer` serves, and what
+/// serves the rest.
 fn stored(config: &Config, layer: &Layer, findings: &mut Findings) {
+    let at = config.store_key();
     let kind = config.store.kind();
     if !layer.stores.contains(&kind) {
         findings.gaps.push(gap(
             &format!("keeping records in {kind}"),
-            "store.kind".to_owned(),
-            unserved(&layer.stores),
+            format!("{at}.kind"),
+            unserved(&layer.stores, &at),
         ));
     }
     if let Some((key, why)) = config.store.withheld() {
         findings.gaps.push(gap(
             &format!("keeping records in {kind}"),
-            format!("store.{key}"),
+            format!("{at}.{key}"),
             why.to_owned(),
         ));
     }
     if let Some(note) = config.store.note() {
         findings.notes.push(note.to_owned());
+    }
+}
+
+/// What each other host's own store, of `config`'s, asks that no run on
+/// that host, among `layers`, serves.
+fn layered(config: &Config, layers: &[Layer], findings: &mut Findings) {
+    for (host, layered) in &config.layers.each {
+        if let Some(layer) = layers.iter().find(|layer| layer.name == host.as_str()) {
+            stored(layered, layer, findings);
+        }
     }
 }
 
@@ -860,7 +885,7 @@ fn moving(config: &Config, notes: &mut Vec<String>) {
 fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Findings {
     let mut findings = Findings::default();
     unanswered(config, layer, layers, &mut findings.gaps);
-    merging::unstepped(config, layer, layers, &mut findings.gaps);
+    merging::stepped_on(config, (layer, layers), &mut findings);
     pressing::unpressed(config, layer, &mut findings.gaps);
     pressing::writing(config, layer, &mut findings.notes);
     pressing::approving(config, &mut findings);
@@ -870,9 +895,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     } else {
         unhosted(config, &mut findings.gaps);
     }
-    if config.marker_key.is_none() {
-        findings.notes.push(DERIVED_KEY.to_owned());
-    }
+    markers::derived(config, &mut findings.notes);
     loosened(config, &mut findings.notes);
     stored(config, layer, &mut findings);
     mailing::mailed(config, layer, &mut findings);
@@ -891,6 +914,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     views::reported(config, &mut findings.notes);
     views::kept(config, &mut findings);
     views::stated(config, &mut findings.notes);
+    apps::unrouted(config, &mut findings.notes);
     areas::routed(config, &mut findings.notes);
     areas::codeowned(config, &mut findings.notes);
     tasks::decided(config, here, &mut findings.notes);
@@ -898,6 +922,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     peers::bound(config, &mut findings);
     merging::queued(config, &mut findings);
     scheduled(config, layer, here, &mut findings);
+    off::kept_off(config, &mut findings.notes);
     quiet::released(config, layer, &mut findings.notes);
     quiet::reported(config, &mut findings.notes);
     for (index, route) in config.routes.iter().enumerate() {
@@ -910,15 +935,34 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     findings
         .mistakes
         .extend(Claimed::of_config(config).collisions(false));
+    findings.unfilled = config.unfilled.iter().map(Unfilled::line).collect();
+    findings.notes.extend(
+        config
+            .variables
+            .iter()
+            .filter(|read| read.set)
+            .map(Variable::line),
+    );
     findings
 }
 
-/// What `config` asks for that `layer` cannot serve, each gap with the
-/// first of `layers`, in ADR-0002's order, that serves it, and what it
-/// leaves to chance, with `here`'s settings (ADR-0002).
+/// What `config`, as `layer`'s host reads it, asks for that `layer` cannot
+/// serve, each gap with the first of `layers`, in ADR-0002's order, that
+/// serves it, what each other host's own store asks that its host cannot
+/// serve, and what it leaves to chance, with `here`'s settings (ADR-0002).
 #[must_use]
 pub fn doctor(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Findings {
+    let config = &config.clone().on(layer.name);
+    let layer = &deployed(layer, here.wrangler.as_ref());
     let mut findings = served(config, layer, layers, here);
+    findings.notes.extend(
+        here.wrangler
+            .iter()
+            .flat_map(|wrangler| wrangler.unbound(config)),
+    );
+    findings
+        .notes
+        .extend(unreached::unreached(config, layer, layers));
     for found in &mut findings.gaps {
         found.first_layer = layers
             .iter()
@@ -930,6 +974,7 @@ pub fn doctor(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> 
             })
             .map(|candidate| candidate.tier);
     }
+    layered(config, layers, &mut findings);
     findings
 }
 

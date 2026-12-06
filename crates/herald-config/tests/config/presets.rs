@@ -92,8 +92,9 @@ fn announcing_releases_is_one_route_and_its_template_named_for_the_adopting_tabl
     assert_eq!(
         route
             .route
-            .template
+            .rendering
             .as_ref()
+            .and_then(herald_core::Rendering::template)
             .map(herald_core::TemplateName::as_str),
         Some("releases-release")
     );
@@ -229,8 +230,9 @@ fn a_local_preset_s_tables_are_named_for_the_adopting_table_and_so_are_its_refer
     assert_eq!(route.id.as_str(), "team-notes");
     assert_eq!(
         route
-            .template
+            .rendering
             .as_ref()
+            .and_then(herald_core::Rendering::template)
             .map(herald_core::TemplateName::as_str),
         Some("team-notes")
     );
@@ -485,7 +487,7 @@ fn a_key_a_preset_with_no_route_neither_takes_nor_writes_is_refused_with_those_i
     .unwrap_err();
     assert!(
         errors.contains(
-            "presets.team.colour: the preset takes no key \"colour\"; it takes \"body\", \"title\""
+            "presets.team.colour: the preset takes no key \"colour\"; it takes \"body\", \"file\", \"title\""
         ),
         "{errors}"
     );
@@ -724,8 +726,9 @@ fn review_reminders_are_a_rule_over_a_view_of_pulls_waiting_on_review_and_a_rout
     assert_eq!(
         route
             .route
-            .template
+            .rendering
             .as_ref()
+            .and_then(herald_core::Rendering::template)
             .map(herald_core::TemplateName::as_str),
         Some("herald:nudge")
     );
@@ -803,7 +806,9 @@ fn a_small_team_s_queue_is_herald_s_own_squashing_one_named_for_its_table_entere
     assert_eq!(queue.runs, herald_core::merging::Runs::Herald);
     assert_eq!(
         queue.enter,
-        herald_core::merging::Enter::Label(herald_core::merging::ENTER_LABEL.to_owned())
+        [herald_core::merging::Enter::Label(
+            herald_core::merging::ENTER_LABEL.to_owned()
+        )]
     );
     assert_eq!(
         queue
@@ -826,8 +831,21 @@ fn a_small_team_s_merge_queue_takes_who_runs_it_how_it_merges_and_its_gesture_fr
     assert_eq!(queue.method, Some(herald_core::merging::Method::Rebase));
     assert_eq!(
         queue.enter,
-        herald_core::merging::Enter::Comment("/merge".to_owned())
+        [herald_core::merging::Enter::Comment("/merge".to_owned())]
     );
+}
+
+#[test]
+fn a_small_team_s_merge_queue_takes_a_list_of_gestures_and_rules_from_the_table() {
+    let config = loaded(&with(&format!(
+        "{QUEUE}runs = \"forge\"\nenter = [{{ label = \"herald:merge\" }}, {{ rule = {{ name = \"upgrades\", bump = [\"patch\", \"minor\"], checks = \"green\" }} }}]\n"
+    )));
+    let queue = &config.merge_queues["queue-queue"];
+    assert_eq!(queue.enter.len(), 2);
+    assert!(matches!(
+        &queue.enter[1],
+        herald_core::merging::Enter::Rule(rule) if rule.name == "upgrades"
+    ));
 }
 
 #[test]
@@ -918,11 +936,13 @@ fn security_alerts_go_to_one_route_the_preset_states_is_private() {
     assert_eq!(
         route
             .route
-            .template
+            .rendering
             .as_ref()
+            .and_then(herald_core::Rendering::template)
             .map(herald_core::TemplateName::as_str),
         Some("security-alert")
     );
 }
 
 mod local_keys;
+mod passed;

@@ -340,11 +340,9 @@ package-version to mastodon, sample package-version (no-body):
 
 ```text
 feed-entry to mastodon, sample feed-entry (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample entry
   part 1:
-    Added
-    
-    - a sample change
+    The sample entry's text.
 ```
 
 ```text
@@ -356,7 +354,7 @@ feed-entry to mastodon, sample feed-entry (plain):
     Content-Type: application/json
     Idempotency-Key: 9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e
     
-    {"status":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: A sample entry\n\nThe sample entry's text.\n\nhttps://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### long
@@ -365,7 +363,7 @@ feed-entry to mastodon, sample feed-entry (plain):
 
 ```text
 feed-entry to mastodon, sample feed-entry (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample entry
   part 1:
     - a sample change
     - a sample change
@@ -416,7 +414,7 @@ feed-entry to mastodon, sample feed-entry (long):
     Content-Type: application/json
     Idempotency-Key: 9d6654370516ca94c232594d0c48085c74609bc8bfc761f3a938487eef7f963e
     
-    {"status":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000"…
+    {"status":"sample-project: A sample entry\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/entry#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","…
   chunk 1:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -459,11 +457,9 @@ feed-entry to mastodon, sample feed-entry (long):
 
 ```text
 message to mastodon, sample message (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample message
   part 1:
-    Added
-    
-    - a sample change
+    What the sample app says.
 ```
 
 ```text
@@ -475,7 +471,7 @@ message to mastodon, sample message (plain):
     Content-Type: application/json
     Idempotency-Key: c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552
     
-    {"status":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: A sample message\n\nWhat the sample app says.\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### long
@@ -484,7 +480,7 @@ message to mastodon, sample message (plain):
 
 ```text
 message to mastodon, sample message (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: A sample message
   part 1:
     - a sample change
     - a sample change
@@ -535,7 +531,7 @@ message to mastodon, sample message (long):
     Content-Type: application/json
     Idempotency-Key: c53f6820fd4b175013bad24c1257f124c5768ea2637b414204a38f5cc3123552
     
-    {"status":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"status":"sample-project: A sample message\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/release#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","…
   chunk 1:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -578,11 +574,9 @@ message to mastodon, sample message (long):
 
 ```text
 run to mastodon, sample run (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
-    Added
-    
-    - a sample change
+    Add a sample
 ```
 
 ```text
@@ -594,7 +588,7 @@ run to mastodon, sample run (plain):
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad
     
-    {"status":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: CI failed on main\n\nAdd a sample\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### long
@@ -603,7 +597,7 @@ run to mastodon, sample run (plain):
 
 ```text
 run to mastodon, sample run (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
     - a sample change
     - a sample change
@@ -654,7 +648,7 @@ run to mastodon, sample run (long):
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad
     
-    {"status":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","…
+    {"status":"sample-project: CI failed on main\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","…
   chunk 1:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -695,7 +689,7 @@ run to mastodon, sample run (long):
 
 ```text
 run to mastodon, sample run (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: CI failed on main
   part 1:
 ```
 
@@ -708,7 +702,7 @@ run to mastodon, sample run (no-body):
     Content-Type: application/json
     Idempotency-Key: 491e33daddfa07946894fdb400773b8af21b57296b820c5a2f4d82390d6fc2ad
     
-    {"status":"sample-project: Sample project 1.2.0\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: CI failed on main\n\nhttps://example.org/run#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ## alert
@@ -719,9 +713,9 @@ run to mastodon, sample run (no-body):
 
 ```text
 alert to mastodon, sample alert (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Code scanning alert #1 opened: A sample finding
   part 1:
-    Severity: sample severity.
+    Severity: high.
 ```
 
 ```text
@@ -733,7 +727,7 @@ alert to mastodon, sample alert (plain):
     Content-Type: application/json
     Idempotency-Key: d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c
     
-    {"status":"sample-project: Sample project 1.2.0\n\nSeverity: sample severity.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: Code scanning alert #​1 opened: A sample finding\n\nSeverity: high.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### long
@@ -742,9 +736,9 @@ alert to mastodon, sample alert (plain):
 
 ```text
 alert to mastodon, sample alert (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Code scanning alert #1 opened: A sample finding
   part 1:
-    Severity: sample severity.
+    Severity: high.
 ```
 
 ```text
@@ -756,30 +750,7 @@ alert to mastodon, sample alert (long):
     Content-Type: application/json
     Idempotency-Key: d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c
     
-    {"status":"sample-project: Sample project 1.2.0\n\nSeverity: sample severity.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
-```
-
-### no-body
-
-![alert (no-body) on mastodon](mastodon/alert-no-body.svg)
-
-```text
-alert to mastodon, sample alert (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    Severity: sample severity.
-```
-
-```text
-alert to mastodon, sample alert (no-body):
-  post:
-    POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
-    Content-Type: application/json
-    Idempotency-Key: d8c7dcac1b38f08fddda6166aa0e365de9bacf39805ec49971be4291f2c7cb1c
-    
-    {"status":"sample-project: Sample project 1.2.0\n\nSeverity: sample severity.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: Code scanning alert #​1 opened: A sample finding\n\nSeverity: high.\n\nhttps://example.org/alert#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ## pull-request
@@ -790,11 +761,11 @@ alert to mastodon, sample alert (no-body):
 
 ```text
 pull-request to mastodon, sample pull-request (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Pull request #1 merged: Add a sample
   part 1:
-    - by sample author
-    - sample head into sample base
-    - labels: sample labels
+    - by sample-author
+    - add-a-sample into main
+    - labels: enhancement
 ```
 
 ```text
@@ -806,7 +777,7 @@ pull-request to mastodon, sample pull-request (plain):
     Content-Type: application/json
     Idempotency-Key: b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5
     
-    {"status":"sample-project: Sample project 1.2.0\n\n- by sample author\n- sample head into sample base\n- labels: sample labels\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: Pull request #​1 merged: Add a sample\n\n- by sample-author\n- add-a-sample into main\n- labels: enhancement\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### long
@@ -815,11 +786,11 @@ pull-request to mastodon, sample pull-request (plain):
 
 ```text
 pull-request to mastodon, sample pull-request (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Pull request #1 merged: Add a sample
   part 1:
-    - by sample author
-    - sample head into sample base
-    - labels: sample labels
+    - by sample-author
+    - add-a-sample into main
+    - labels: enhancement
 ```
 
 ```text
@@ -831,32 +802,7 @@ pull-request to mastodon, sample pull-request (long):
     Content-Type: application/json
     Idempotency-Key: b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5
     
-    {"status":"sample-project: Sample project 1.2.0\n\n- by sample author\n- sample head into sample base\n- labels: sample labels\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
-```
-
-### no-body
-
-![pull-request (no-body) on mastodon](mastodon/pull-request-no-body.svg)
-
-```text
-pull-request to mastodon, sample pull-request (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    - by sample author
-    - sample head into sample base
-    - labels: sample labels
-```
-
-```text
-pull-request to mastodon, sample pull-request (no-body):
-  post:
-    POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
-    Content-Type: application/json
-    Idempotency-Key: b6b1ce85da2a71b3b71005b1cc1495c5a5488f8f17c8ec914c77e06d21b693e5
-    
-    {"status":"sample-project: Sample project 1.2.0\n\n- by sample author\n- sample head into sample base\n- labels: sample labels\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: Pull request #​1 merged: Add a sample\n\n- by sample-author\n- add-a-sample into main\n- labels: enhancement\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ## issue
@@ -867,10 +813,10 @@ pull-request to mastodon, sample pull-request (no-body):
 
 ```text
 issue to mastodon, sample issue (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Issue #3 closed: A sample issue
   part 1:
-    - by sample author
-    - labels: sample labels
+    - by sample-author
+    - labels: bug
 ```
 
 ```text
@@ -882,7 +828,7 @@ issue to mastodon, sample issue (plain):
     Content-Type: application/json
     Idempotency-Key: fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5
     
-    {"status":"sample-project: Sample project 1.2.0\n\n- by sample author\n- labels: sample labels\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: Issue #​3 closed: A sample issue\n\n- by sample-author\n- labels: bug\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### long
@@ -891,10 +837,10 @@ issue to mastodon, sample issue (plain):
 
 ```text
 issue to mastodon, sample issue (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Issue #3 closed: A sample issue
   part 1:
-    - by sample author
-    - labels: sample labels
+    - by sample-author
+    - labels: bug
 ```
 
 ```text
@@ -906,31 +852,7 @@ issue to mastodon, sample issue (long):
     Content-Type: application/json
     Idempotency-Key: fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5
     
-    {"status":"sample-project: Sample project 1.2.0\n\n- by sample author\n- labels: sample labels\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
-```
-
-### no-body
-
-![issue (no-body) on mastodon](mastodon/issue-no-body.svg)
-
-```text
-issue to mastodon, sample issue (no-body):
-  title: sample-project: Sample project 1.2.0
-  part 1:
-    - by sample author
-    - labels: sample labels
-```
-
-```text
-issue to mastodon, sample issue (no-body):
-  post:
-    POST https://mastodon.social/api/v1/statuses
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
-    Content-Type: application/json
-    Idempotency-Key: fdbd3d7f540a728cdbcf67780d7e1c64f24632104a3ade7d10e07cc5f066e5f5
-    
-    {"status":"sample-project: Sample project 1.2.0\n\n- by sample author\n- labels: sample labels\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: Issue #​3 closed: A sample issue\n\n- by sample-author\n- labels: bug\n\nhttps://example.org/issue#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ## milestone
@@ -941,11 +863,9 @@ issue to mastodon, sample issue (no-body):
 
 ```text
 milestone to mastodon, sample milestone (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
-    Added
-    
-    - a sample change
+    The sample milestone's description.
 ```
 
 ```text
@@ -957,7 +877,7 @@ milestone to mastodon, sample milestone (plain):
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
     
-    {"status":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nThe sample milestone's description.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### pre-release
@@ -966,11 +886,9 @@ milestone to mastodon, sample milestone (plain):
 
 ```text
 milestone to mastodon, sample milestone (pre-release):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
-    Added
-    
-    - a sample change
+    The sample milestone's description.
 ```
 
 ```text
@@ -982,7 +900,7 @@ milestone to mastodon, sample milestone (pre-release):
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
     
-    {"status":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nThe sample milestone's description.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### long
@@ -991,7 +909,7 @@ milestone to mastodon, sample milestone (pre-release):
 
 ```text
 milestone to mastodon, sample milestone (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
     - a sample change
     - a sample change
@@ -1042,7 +960,7 @@ milestone to mastodon, sample milestone (long):
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
     
-    {"status":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"status":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.…
   chunk 1:
     POST https://mastodon.social/api/v1/statuses
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -1083,7 +1001,7 @@ milestone to mastodon, sample milestone (long):
 
 ```text
 milestone to mastodon, sample milestone (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01
   part 1:
 ```
 
@@ -1096,7 +1014,7 @@ milestone to mastodon, sample milestone (no-body):
     Content-Type: application/json
     Idempotency-Key: 6edf9a4aecddff39bc7e599ee6159bebdfc710ced9981825e84352e8c451362a
     
-    {"status":"sample-project: Sample project 1.2.0\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-project: Milestone v1.2.0 closed: 3 of 3 closed, due 2026-12-01\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ## deployment
@@ -1304,9 +1222,9 @@ report to mastodon, report daily (sample view):
 
 ```text
 nudge to mastodon, sample nudge (plain):
-  title: sample repository#1 has waited sample waited
+  title: sample-owner/sample-project#1 has waited sample waited
   part 1:
-    Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.
+    Add a sample: sample turn (sample reason), waiting on sample waiting_on.
 ```
 
 ```text
@@ -1318,7 +1236,7 @@ nudge to mastodon, sample nudge (plain):
     Content-Type: application/json
     Idempotency-Key: 4e07ec5c32c533ecf5d9affd8cabc3c9f53881c8b9951c410b8c6187246d3efa
     
-    {"status":"sample repository#​1 has waited sample waited\n\nSample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-owner/sample-project#​1 has waited sample waited\n\nAdd a sample: sample turn (sample reason), waiting on sample waiting_on.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### long
@@ -1327,9 +1245,9 @@ nudge to mastodon, sample nudge (plain):
 
 ```text
 nudge to mastodon, sample nudge (long):
-  title: sample repository#1 has waited sample waited
+  title: sample-owner/sample-project#1 has waited sample waited
   part 1:
-    Sample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.
+    Add a sample: sample turn (sample reason), waiting on sample waiting_on.
 ```
 
 ```text
@@ -1341,7 +1259,7 @@ nudge to mastodon, sample nudge (long):
     Content-Type: application/json
     Idempotency-Key: 4e07ec5c32c533ecf5d9affd8cabc3c9f53881c8b9951c410b8c6187246d3efa
     
-    {"status":"sample repository#​1 has waited sample waited\n\nSample project 1.2.0: sample turn (sample reason), waiting on sample waiting_on.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-owner/sample-project#​1 has waited sample waited\n\nAdd a sample: sample turn (sample reason), waiting on sample waiting_on.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ## rerun
@@ -1352,7 +1270,7 @@ nudge to mastodon, sample nudge (long):
 
 ```text
 rerun to mastodon, sample rerun (plain):
-  title: sample repository#1: sample check looks flaky
+  title: sample-owner/sample-project#1: sample check looks flaky
   part 1:
     sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.
 ```
@@ -1366,7 +1284,7 @@ rerun to mastodon, sample rerun (plain):
     Content-Type: application/json
     Idempotency-Key: c77410e25da4e9ba707a9eace771799b6c879b4256dcab05d206645508e307aa
     
-    {"status":"sample repository#​1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-owner/sample-project#​1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### long
@@ -1375,7 +1293,7 @@ rerun to mastodon, sample rerun (plain):
 
 ```text
 rerun to mastodon, sample rerun (long):
-  title: sample repository#1: sample check looks flaky
+  title: sample-owner/sample-project#1: sample check looks flaky
   part 1:
     sample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.
 ```
@@ -1389,7 +1307,7 @@ rerun to mastodon, sample rerun (long):
     Content-Type: application/json
     Idempotency-Key: c77410e25da4e9ba707a9eace771799b6c879b4256dcab05d206645508e307aa
     
-    {"status":"sample repository#​1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-owner/sample-project#​1: sample check looks flaky\n\nsample check failed then passed on one head 1 times; it fails on sample head. A re-run of run sample run_id would call sample call.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ## dequeued
@@ -1400,9 +1318,9 @@ rerun to mastodon, sample rerun (long):
 
 ```text
 dequeued to mastodon, sample dequeued (plain):
-  title: sample repository#1 left the merge queue
+  title: sample-owner/sample-project#1 left the merge queue
   part 1:
-    Sample project 1.2.0 left the merge queue at sample left: sample reason.
+    Add a sample left the merge queue at sample left: sample reason.
 ```
 
 ```text
@@ -1414,7 +1332,7 @@ dequeued to mastodon, sample dequeued (plain):
     Content-Type: application/json
     Idempotency-Key: 7ab21de25db644d29142d5af5ca608cfe06e55a38ed3076464d2e5ec134c3194
     
-    {"status":"sample repository#​1 left the merge queue\n\nSample project 1.2.0 left the merge queue at sample left: sample reason.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-owner/sample-project#​1 left the merge queue\n\nAdd a sample left the merge queue at sample left: sample reason.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### long
@@ -1423,9 +1341,9 @@ dequeued to mastodon, sample dequeued (plain):
 
 ```text
 dequeued to mastodon, sample dequeued (long):
-  title: sample repository#1 left the merge queue
+  title: sample-owner/sample-project#1 left the merge queue
   part 1:
-    Sample project 1.2.0 left the merge queue at sample left: sample reason.
+    Add a sample left the merge queue at sample left: sample reason.
 ```
 
 ```text
@@ -1437,7 +1355,7 @@ dequeued to mastodon, sample dequeued (long):
     Content-Type: application/json
     Idempotency-Key: 7ab21de25db644d29142d5af5ca608cfe06e55a38ed3076464d2e5ec134c3194
     
-    {"status":"sample repository#​1 left the merge queue\n\nSample project 1.2.0 left the merge queue at sample left: sample reason.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"sample-owner/sample-project#​1 left the merge queue\n\nAdd a sample left the merge queue at sample left: sample reason.\n\nhttps://example.org/pull#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ## readiness
@@ -1448,9 +1366,9 @@ dequeued to mastodon, sample dequeued (long):
 
 ```text
 readiness to mastodon, sample readiness (plain):
-  title: sample view is not ready
+  title: queue is not ready
   part 1:
-    1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.
+    1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.
 ```
 
 ```text
@@ -1462,7 +1380,7 @@ readiness to mastodon, sample readiness (plain):
     Content-Type: application/json
     Idempotency-Key: 7c4c6665719fd508966375fc75eba8db29a7c72d9576c3133db891a378f7bb9e
     
-    {"status":"sample view is not ready\n\n1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"queue is not ready\n\n1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
 ### long
@@ -1471,9 +1389,9 @@ readiness to mastodon, sample readiness (plain):
 
 ```text
 readiness to mastodon, sample readiness (long):
-  title: sample view is not ready
+  title: queue is not ready
   part 1:
-    1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.
+    1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.
 ```
 
 ```text
@@ -1485,5 +1403,5 @@ readiness to mastodon, sample readiness (long):
     Content-Type: application/json
     Idempotency-Key: 7c4c6665719fd508966375fc75eba8db29a7c72d9576c3133db891a378f7bb9e
     
-    {"status":"sample view is not ready\n\n1 still hold the release of sample view back; sample milestone_title is due in 1 days, on sample due.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+    {"status":"queue is not ready\n\n1 still hold the release of queue back; sample milestone_title is due in 1 days, on sample due.\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```

@@ -87,6 +87,7 @@ pub(crate) async fn nudged<S: Store, C: Clock, G: Signer, H: Http>(
         Ok(verdicts) => verdicts,
         Err(stop) => return Some(Sweep::Stopped(stop)),
     };
+    let window = identity.clone();
     let cursor = settled(
         ports,
         (name, identity),
@@ -95,7 +96,9 @@ pub(crate) async fn nudged<S: Store, C: Clock, G: Signer, H: Http>(
     )
     .await;
     Some(Sweep::Reported {
+        window,
         pulls: read.pulls.len(),
+        shown: decided.len(),
         announced,
         cursor,
     })

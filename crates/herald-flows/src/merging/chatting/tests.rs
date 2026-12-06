@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use herald_core::merging::{ChatMarks, Runs};
+use herald_core::merging::{ChatMarks, RuleMarks, Runs};
 use herald_ports::{Unkept, Written};
 use herald_testing::{FakeStore, ScriptedHttp};
 
@@ -21,7 +21,10 @@ impl Seen {
         asked: Option<EnterAsked<'_>>,
     ) -> Boxed<'static, Result<T, Unpolled>> {
         if let Some(asked) = asked {
-            self.chats.lock().unwrap().push(asked.chat.len());
+            self.chats
+                .lock()
+                .unwrap()
+                .push(asked.chat.len() + asked.rules.len());
         }
         let refused = Unpolled::Unreadable(what.to_owned());
         Box::pin(async move { Err(refused) })
@@ -53,6 +56,15 @@ impl MergeReader for Seen {
         _: &'a Branched,
     ) -> Boxed<'a, Result<Proved, Unpolled>> {
         self.refused("proved", None)
+    }
+
+    fn candidates<'a>(
+        &'a self,
+        _: &'a dyn DynHttp,
+        _: &'a str,
+        _: RuleAsked,
+    ) -> Boxed<'a, Result<Vec<Candidate>, Unpolled>> {
+        self.refused("candidates", None)
     }
 
     fn entry<'a>(
@@ -129,7 +141,10 @@ fn mark() -> ChatMark {
 
 #[test]
 fn each_read_of_entries_takes_the_chat_gestures_kept_now_and_every_other_read_is_the_forge_s() {
-    let chatted = queue(Runs::Forge);
+    let chatted = MergeQueue {
+        enter: vec![Enter::Chat(true)],
+        ..queue(Runs::Forge)
+    };
     let key = chat_key(&chatted);
     let store = FakeStore::default();
     let mut marks = ChatMarks::new(key.clone());
@@ -175,6 +190,16 @@ fn each_read_of_entries_takes_the_chat_gestures_kept_now_and_every_other_read_is
             refusal(pollster::block_on(chatting.forge_made(&http, ("h1", None)))),
             refusal(pollster::block_on(chatting.methods(&http))),
             refusal(pollster::block_on(chatting.failed(&http, ("h1", "ci")))),
+            refusal(pollster::block_on(chatting.candidates(
+                &http,
+                "main",
+                RuleAsked {
+                    needs: herald_core::merging::Needs::default(),
+                    least: herald_core::Permission::Write,
+                    skew: herald_core::merging::SKEW,
+                    number: None,
+                }
+            ))),
         ],
         [
             "entered",
@@ -187,16 +212,75 @@ fn each_read_of_entries_takes_the_chat_gestures_kept_now_and_every_other_read_is
             "merged",
             "forge_made",
             "methods",
-            "failed"
+            "failed",
+            "candidates"
         ]
     );
     assert_eq!(*seen.chats.lock().unwrap(), [2, 2, 2, 2]);
-    assert_eq!(made(&chatted), Made::Forge);
+    assert!(kept(&chatted));
+    assert!(!kept(&queue(Runs::Forge)));
+}
+
+#[test]
+fn a_queue_entered_by_a_rule_reads_the_rule_entries_kept_now_and_no_chat_gestures() {
+    let rule: herald_core::merging::Rule = serde_json::from_value(serde_json::json!({
+        "name": "deps",
+        "labels": { "any": ["dependencies"] }
+    }))
+    .unwrap();
+    let ruled = MergeQueue {
+        enter: vec![Enter::Rule(Box::new(rule))],
+        ..queue(Runs::Forge)
+    };
+    let key = chat_key(&ruled);
+    let store = FakeStore::default();
+    let mut chats = ChatMarks::new(key.clone());
+    chats.mark(1, mark());
+    pollster::block_on(store.put_chat_marks(&chats, None)).unwrap();
+    let mut rule_marks = RuleMarks::new(key.clone());
+    rule_marks.mark(
+        3,
+        herald_core::merging::RuleMark {
+            id: 1,
+            rule: "deps".to_owned(),
+            head: "h3".to_owned(),
+            at: jiff::Timestamp::UNIX_EPOCH,
+            into: true,
+        },
+    );
+    pollster::block_on(store.put_rule_marks(&rule_marks, None)).unwrap();
+    let seen = Seen::default();
+    let chatting = Chatting {
+        inner: &seen,
+        store: Some(&store),
+        key,
+    };
+    let http = ScriptedHttp::new(Vec::new());
+    let asked = crate::merging::asked(&ruled);
+    assert_eq!(
+        refusal(pollster::block_on(chatting.entered(&http, "main", asked))),
+        "entered"
+    );
+    assert_eq!(*seen.chats.lock().unwrap(), [1]);
+    assert!(kept(&ruled));
+    let failing = Chatting {
+        inner: &seen,
+        store: Some(&Unkept),
+        key: chat_key(&ruled),
+    };
+    let unread = refusal(pollster::block_on(failing.entered(&http, "main", asked)));
+    assert!(
+        unread.starts_with("herald's record of the rule entries could not be read: "),
+        "{unread}"
+    );
 }
 
 #[test]
 fn a_store_keeping_no_records_holds_no_chat_gesture_and_one_that_cannot_be_read_reads_nothing() {
-    let chatted = queue(Runs::Forge);
+    let chatted = MergeQueue {
+        enter: vec![Enter::Chat(true)],
+        ..queue(Runs::Forge)
+    };
     let http = ScriptedHttp::new(Vec::new());
     let asked = crate::merging::asked(&chatted);
     let seen = Seen::default();
@@ -221,9 +305,4 @@ fn a_store_keeping_no_records_holds_no_chat_gesture_and_one_that_cannot_be_read_
         "{unread}"
     );
     assert_eq!(seen.chats.lock().unwrap().len(), 1);
-    let chat = MergeQueue {
-        enter: Enter::Chat(true),
-        ..chatted
-    };
-    assert_eq!(made(&chat), Made::Chat);
 }

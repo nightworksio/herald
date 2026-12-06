@@ -307,3 +307,123 @@ fn the_app_api_serves_no_board_or_report_so_its_surface_is_never_advised() {
         assert_eq!(world.answer(&asked).reply.status, 404, "{path}");
     }
 }
+
+#[test]
+fn an_app_s_event_no_route_takes_is_answered_unprocessable_each_route_passed_and_not_kept() {
+    let text = super::config_text()
+        .replace(
+            "id = \"deployed\"\nsources = [\"ci\"]\n",
+            "id = \"deployed\"\nsources = [\"ci\"]\nkinds = [\"deploy\"]\n",
+        )
+        .replace(
+            "[apps.ci]",
+            "[kinds.deploy]\ndescription = \"A deploy.\"\n[apps.ci]",
+        );
+    let config = herald_config::load(
+        "herald.toml",
+        &text,
+        &|_| Err(String::new()),
+        &crate::harness::kinds(),
+    )
+    .unwrap();
+    let world = World::with(config, Script::default());
+    let unrouted = world.answer(&posted("/api/projects/herald/events", BEARER, DEPLOYED));
+    assert_eq!(
+        said(&unrouted),
+        (
+            422,
+            "application/json",
+            r#"{"id":"7","project":"herald","routes":[{"route":"deployed","standing":"passed"}]}"#
+                .to_owned()
+        )
+    );
+    assert_eq!(unrouted.job, None);
+    assert_eq!(
+        unrouted.refused.as_deref(),
+        Some(
+            "no route the app \"ci\" announces to takes the event, by its kind, its attributes or who may see it, so nothing announces it; give a route that takes it"
+        )
+    );
+    assert_eq!(
+        world.admits(herald_sources_app::ADMITTED, "app/ci/7"),
+        Admitted::Fresh
+    );
+    let deployed = world.answer(&posted(
+        "/api/projects/herald/events",
+        BEARER,
+        br#"{"id": "8", "kind": "deploy", "project": "herald", "title": "Deployed"}"#,
+    ));
+    assert_eq!(deployed.reply.status, 202);
+    assert!(deployed.job.is_some());
+}
+
+#[test]
+fn an_app_s_event_naming_a_person_a_route_cannot_mention_is_answered_unprocessable_and_not_kept() {
+    let text = super::config_text()
+        .replace(
+            "[apps.ci]",
+            r#"[destinations.discord]
+kind = "discord"
+token = { secret = "HERALD_DISCORD_TOKEN" }
+[[routes]]
+id = "paged"
+sources = ["ci"]
+destination = "discord"
+channel = "1566200000000000200"
+template = "t"
+private = false
+kinds = ["incident"]
+mentions = { people = "on_call" }
+[kinds.incident]
+description = "An incident."
+attributes = { on_call = { type = "text" } }
+[people.ada]
+chat = { discord = "1423456789012345678" }
+[apps.ci]"#,
+        )
+        .replace(
+            "routes = [\"deployed\"]",
+            "routes = [\"deployed\", \"paged\"]",
+        );
+    let config = herald_config::load(
+        "herald.toml",
+        &text,
+        &|_| Err(String::new()),
+        &crate::harness::kinds(),
+    )
+    .unwrap();
+    let world = World::with(config, Script::default());
+    let unknown = world.answer(&posted(
+        "/api/projects/herald/events",
+        BEARER,
+        br#"{"id": "9", "kind": "incident", "project": "herald", "title": "Down", "attributes": {"on_call": "eve"}}"#,
+    ));
+    assert_eq!(
+        said(&unknown),
+        (422, TEXT, "herald does not take this request".to_owned())
+    );
+    assert_eq!(
+        unknown.refused.as_deref(),
+        Some(
+            "the route paged: the event names the person \"eve\", whom [people] does not name; name one of [people], or add [people.eve]"
+        )
+    );
+    assert_eq!(unknown.job, None);
+    assert_eq!(
+        world.admits(herald_sources_app::ADMITTED, "app/ci/9"),
+        Admitted::Fresh
+    );
+    let unnamed = world.answer(&posted(
+        "/api/projects/herald/events",
+        BEARER,
+        br#"{"id": "10", "kind": "incident", "project": "herald", "title": "Down"}"#,
+    ));
+    assert_eq!(unnamed.reply.status, 422);
+    let paged = world.answer(&posted(
+        "/api/projects/herald/events",
+        BEARER,
+        br#"{"id": "11", "kind": "incident", "project": "herald", "title": "Down", "attributes": {"on_call": "ada"}}"#,
+    ));
+    assert_eq!(paged.reply.status, 202);
+    assert!(paged.job.is_some());
+}

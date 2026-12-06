@@ -1,6 +1,6 @@
 # ADR-0002: Three layers of support, each a superset of the one before, and a doctor that names what a layer cannot serve
 
-**Status:** Accepted; the names `--layer` takes superseded by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md), which names each host; deployments, by webhook from layer two and by a workflow run's own event at layer one, extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md)
+**Status:** Accepted; the names `--layer` takes superseded by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md), which names each host; deployments, by webhook from layer two and by a workflow run's own event at layer one, extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); extended by [ADR-0116](0116-doctor-reads-the-worker-s-own-wrangler-toml-for-its-cron-triggers-and-the-bindings-the-config-reaches-through.md), under which doctor reads the Worker's own wrangler.toml on the worker layer; extended by [ADR-0119](0119-the-cli-reaches-a-store-a-worker-keeps-through-the-worker-s-store-endpoint-with-a-store-token.md), under which doctor says how the CLI reaches the store a Worker keeps and whether the Worker serves its store endpoint; decision 4's values still to fill and decision 5's store of each host amended in place on 2026-12-05
 **Date:** 2026-10-31
 
 ## Context
@@ -50,6 +50,7 @@ nothing happened.
    | Commands on Matrix | no | yes | yes |
    | herald's own ActivityPub actor | no | yes | yes |
    | Mentions of opt-in roles and subscribers | yes | yes | yes |
+   | herald's own merge queue's steps (ADR-0087) | `herald merge` or `herald merge-queue --apply` in a scheduled workflow | a merge round after each poll, and a webhook's wake where the host defers work past its answer | a merge round after each poll, and each webhook's wake |
 
    The stores each layer can use are listed in ADR-0005.
 
@@ -75,11 +76,21 @@ nothing happened.
    - a store whose credentials need more than the job's token, such as the
      repository-variables store, which `GITHUB_TOKEN` cannot write.
 
+   It lists each value still to fill, a placeholder written in its place,
+   by its key and its placeholder, with what no run reads until it is
+   filled
+   ([ADR-0006](0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md)),
+   so a config is checked before the accounts its values come from exist.
+
    It exits 0 when the layer serves everything, 1 when anything is
-   unservable, and 2 when the config is invalid. `--format json` prints the
+   unservable, or with `--strict` when a value is still to fill, and 2
+   when the config is invalid. `--format json` prints the
    same findings as JSON. `--online` also resolves every secret, asks each
    destination whether its credentials are accepted, and checks that the bot
-   holds the permissions each route needs.
+   holds the permissions each route needs. A Discord bot's are resolved in
+   each routed channel from its roles and the channel's overwrites, as
+   Discord resolves them, and each one a route's steps need and the channel
+   withholds is named (ADR-0004).
 
 5. **Every command runs doctor's checks first.** `announce`, `poll` and
    `housekeep` print the same gaps, as warnings on Actions, and then serve
@@ -87,6 +98,16 @@ nothing happened.
    and on a Worker for interactions, and each run says what it is leaving to
    the other. A config error is not a gap. It stops the command before
    anything posts (ADR-0006).
+
+   Each host may keep its records in a store of its own:
+   `[layers.<host>.store]`, written as `[store]` is and named by the host
+   `--layer` takes, such as `[layers.worker.store]`, takes `[store]`'s
+   place on that host. The config is read once more for each such host
+   with its store in `[store]`'s place, so every check that reads the store
+   judges that host's own, and a mistake either finds stops the load. Each
+   host's run reads its own, and doctor judges the layer it is given by
+   the store that layer's host reads, and each other host's own store by
+   what that host serves, at `layers.<host>.store`.
 
 ## Alternatives considered
 
@@ -114,3 +135,4 @@ run names it again.
 - [ADR-0004](0004-each-destination-gets-its-own-dialect-limits-and-features.md): webhook limits, interactions and the ActivityPub actor
 - [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md): the stores each layer can use
 - [ADR-0009](0009-herald-ships-as-binaries-an-action-an-image-and-a-wasm-build.md): the serverless drivers and the image
+- [ADR-0087](0087-a-pull-request-a-writer-queues-goes-to-its-forge-s-merge-queue-or-herald-s-own-proves-it-on-its-base-and-merges-it.md): what takes a merge queue's steps on each layer

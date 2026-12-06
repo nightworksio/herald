@@ -8,11 +8,12 @@ use herald_core::{Event, RouteId, SourceName, Visibility};
 use herald_ports::{Clock, Http, Signer, Store};
 
 use super::latest::landed;
+use super::reaching::reachable;
 use super::{
     Announced, Outcome, Ports, Run, Within, at_once, kept_latest, offers, routed, sealed, zoning,
 };
 use crate::acting::acting;
-use crate::prepare::{Connected, PreparedRoute};
+use crate::prepare::Connected;
 
 /// Why an event of a private kind reaches no route that says nothing of
 /// whether its place is private.
@@ -22,31 +23,6 @@ const UNPLACED: &str = "the event's kind belongs in private places, and the rout
 /// last announced the run keeps itself, once for them all: the event, and
 /// the routes it was sent on or had been.
 pub(crate) type Later = Vec<(Event, Vec<RouteId>)>;
-
-/// The routes of `connected` an event of `source` may reach: those
-/// `within` names and `bound` lets through, where either names any, that
-/// name `source` or the owner's member `within` names reaches.
-fn reachable<'c, H>(
-    connected: &'c Connected<H>,
-    (within, bound): (Within<'_>, Option<&[RouteId]>),
-    source: &SourceName,
-) -> Vec<&'c (PreparedRoute, H)> {
-    connected
-        .routes
-        .iter()
-        .filter(|(route, _)| {
-            let route = &route.config.route;
-            let sourced = route.filter.sources.contains(source);
-            within
-                .routes
-                .is_none_or(|routes| routes.contains(&route.id))
-                && bound.is_none_or(|routes| routes.contains(&route.id))
-                && within
-                    .reach
-                    .map_or(sourced, |reach| reach.reaches(&route.id, sourced))
-        })
-        .collect()
-}
 
 /// [`announce`](super::announce), to the routes `within` names alone where it names any: the
 /// routes an app may announce to (ADR-0007), or those an owner's member
@@ -61,7 +37,7 @@ fn reachable<'c, H>(
 /// file's order (ADR-0025). A route that groups gathers the event into the
 /// group of its key, and keeps what each member's project last announced
 /// as it announces the group (ADR-0045). A route in its quiet hours holds
-/// the event until they end, unless its kind is urgent, it edits a post and
+/// the event until they end, unless it is urgent, it edits a post and
 /// the route sends edits, or `within` releases it from them (ADR-0096).
 pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
     config: &Config,
@@ -120,6 +96,7 @@ pub(crate) async fn announced_within<S: Store, C: Clock, G: Signer, H: Http>(
                 ports,
                 route: &route,
                 kinds: &config.kinds,
+                people: &config.people,
                 http,
                 holder: run,
                 lease: config.announce.lease,
@@ -174,7 +151,7 @@ pub(crate) async fn announced_within<S: Store, C: Clock, G: Signer, H: Http>(
 
 /// Who may see `event`, reaching the routes `within` names: as it says, or
 /// private where an owner's member it is of says nothing of it.
-fn visible(event: &Event, within: &Within<'_>) -> Option<Visibility> {
+pub(super) fn visible(event: &Event, within: &Within<'_>) -> Option<Visibility> {
     match (event.bounded_by(), within.reach) {
         (Some(visibility), _) => Some(visibility),
         (None, Some(_)) => Some(Visibility::Private),

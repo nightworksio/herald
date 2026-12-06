@@ -24,18 +24,22 @@ use crate::{Connected, Ports, Stop};
 
 mod branch;
 mod chatting;
+mod flying;
 mod handing;
 mod left;
 mod owning;
+mod ruling;
 mod taking;
 
 pub(crate) use branch::unhanded;
 pub use branch::{BranchSaid, merge_branch};
+pub use flying::{FLOWN, UNCLAIMED};
 pub use handing::{
     DRAFTED, GONE, RACED, REGESTURED, UNNAMED, UNREAD_AGAIN, UNRECORDED_HEAD, UNROLED,
 };
 pub(crate) use left::with_left;
 pub use owning::{Acted, METHODS_UNREAD, OWN_DRAFTED, OWN_REGESTURED, OWN_UNSAID, UNDUE, allowed};
+pub use ruling::{RULES_RACED, Ruled, UNDRAWN};
 pub use taking::{
     RACED_OUT, RECANCELLED, UNHANDED, UNMATCHED_OUT, UNNAMED_CANCEL, UNREAD_CANCEL, UNROLED_CANCEL,
     UNSAID_ROLE, UNTAKEN,
@@ -50,13 +54,56 @@ pub(crate) const UNWRITTEN: &str = "a merge queue without a write credential doe
 /// Why a queue on a store that keeps no records does not start.
 pub(crate) const UNRECORDED: &str = "the markers store keeps no record to write before each step, so a merge queue on it does not start; choose a store that keeps records";
 
-/// Why `herald merge-queue --apply` takes no step in a queue the server
-/// runs.
-pub const SERVED: &str = "applied_by = \"server\": herald server takes its steps, and herald merge-queue --apply takes none";
+/// Why a run other than the host serving herald's endpoint takes no step
+/// in a queue that host steps.
+pub const SERVED: &str = "applied_by = \"server\": the host serving herald's endpoint takes its steps, in its rounds and as webhooks wake it, and no other run takes any";
 
-/// Why `herald server` takes no step in a queue `herald merge-queue
-/// --apply` runs.
-pub const COMMANDED: &str = "applied_by = \"command\": herald merge-queue --apply takes its steps, and herald server takes none";
+/// Why a run other than `herald merge-queue --apply` takes no step in a
+/// queue it steps.
+pub const COMMANDED: &str = "applied_by = \"command\": herald merge-queue --apply takes its steps, and no other run takes any";
+
+/// Why a run other than a merge round takes no step in a queue merge
+/// rounds step.
+pub const ROUNDED: &str = "applied_by = \"rounds\": a merge round takes its steps, on whichever host runs it, and no other run takes any";
+
+/// A run that takes merge queues' steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Applier {
+    /// `herald merge-queue --apply`.
+    Command,
+    /// The host serving herald's endpoint, woken by a webhook.
+    Woken,
+    /// A merge round, on the host serving herald's endpoint where
+    /// `serving` holds.
+    Round {
+        /// Whether the host runs herald's endpoint and takes its steps.
+        serving: bool,
+    },
+}
+
+impl Applier {
+    /// Whether it takes the steps of a queue applied by `by`.
+    #[must_use]
+    pub const fn takes(self, by: AppliedBy) -> bool {
+        match (self, by) {
+            (Self::Command, AppliedBy::Command)
+            | (Self::Woken, AppliedBy::Server)
+            | (Self::Round { .. }, AppliedBy::Rounds) => true,
+            (Self::Round { serving }, AppliedBy::Server) => serving,
+            _ => false,
+        }
+    }
+}
+
+/// Why a run takes no step in a queue applied by `by`, whose steps are
+/// another run's.
+const fn others(by: AppliedBy) -> &'static str {
+    match by {
+        AppliedBy::Command => COMMANDED,
+        AppliedBy::Server => SERVED,
+        AppliedBy::Rounds => ROUNDED,
+    }
+}
 
 /// Why an entry is not stepped where herald's record of its gesture's id
 /// names another maker or time than the forge does now.
@@ -134,9 +181,10 @@ pub enum Undo {
     /// take it out for, and why: it stays in the forge's queue.
     Uncarried(String),
     /// The person whose gesture herald handed over no longer holds the
-    /// queue's least role, and the queue's `role_lost = "stay"` leaves it
-    /// in the forge's queue.
-    Stays,
+    /// queue's least role, or the rule that entered it no longer holds for
+    /// its head, and the queue's setting of this name, `role_lost` or
+    /// `rule_lost`, says "stay": it stays in the forge's queue.
+    Stays(&'static str),
     /// herald recorded taking it out for this cancel at `at`, and it came
     /// to `outcome`; it is not asked again.
     Recorded {
@@ -235,11 +283,14 @@ pub struct MergeQueueRead {
     /// The pull requests in the forge's queue whose gesture was taken
     /// back.
     pub cancels: Cancels,
+    /// The marks its rules made on its pull requests, or a dry run would
+    /// (ADR-0124).
+    pub ruled: Vec<Ruled>,
 }
 
 /// What a run steps a queue through, where it steps any, and whose steps
 /// it takes.
-type Stepping<'a, 'h, H> = (Option<&'a Handing<'h, H>>, AppliedBy);
+type Stepping<'a, 'h, H> = (Option<&'a Handing<'h, H>>, Applier);
 
 /// A run's config, connections and ports.
 type Flow<'f, 'p, S, C, G, H> = (&'f Config, &'f Connected<H>, &'f Ports<'p, S, C, G>);
@@ -301,13 +352,13 @@ pub(crate) fn unstarted(queue: &MergeQueue, markers: bool) -> Vec<(&'static str,
 /// no queue of the forge's.
 const WRITERLESS: &str = "the forge says the branch has no merge queue or merge train, so with runs = \"forge\" the queue does not start; give runs = \"herald\" to run herald's own";
 
-/// Why a run of `by` takes no step in `queue`, on the base `branched` of a
+/// Why the run `by` takes no step in `queue`, on the base `branched` of a
 /// repository allowing `methods` where they were read, with `store`
 /// keeping records where it is some: each reason it does not start, or
 /// that its steps are another's to take.
 fn idle<A>(
     queue: &MergeQueue,
-    (branched, methods, by): (&Branched, Option<&Methods>, AppliedBy),
+    (branched, methods, by): (&Branched, Option<&Methods>, Applier),
     store: Option<&A>,
 ) -> Vec<String> {
     let mut idle: Vec<String> = unstarted(queue, store.is_none())
@@ -317,14 +368,8 @@ fn idle<A>(
     let asked = (queue.runs, queue.method, queue.forge.forge);
     let unhanded = branch::unhanded(asked, branched, methods);
     idle.extend(unhanded.into_iter().map(|(_, why)| why));
-    if queue.applied_by != by {
-        idle.push(
-            match by {
-                AppliedBy::Command => SERVED,
-                AppliedBy::Server => COMMANDED,
-            }
-            .to_owned(),
-        );
+    if !by.takes(queue.applied_by) {
+        idle.push(others(queue.applied_by).to_owned());
     }
     idle
 }
@@ -366,7 +411,7 @@ fn gesture_key(queue: &MergeQueue, entered: &Entered) -> Option<GestureKey> {
         repository: queue.forge.repository.clone(),
         number: entered.number,
         gesture: entered.gesture.id?,
-        made: chatting::made(queue),
+        made: entered.gesture.entered_by.made(),
     })
 }
 
@@ -494,7 +539,7 @@ pub async fn merge_queues<S: Store, C: Clock, G: Signer, H: Http>(
     (name, printed): (Option<&str>, Printed),
 ) -> Result<Vec<MergeQueueRead>, Stop> {
     let names = named(flow.0, name)?;
-    Ok(read_queues(flow, (None, AppliedBy::Command), (&names, printed)).await)
+    Ok(read_queues(flow, (None, Applier::Command), (&names, printed)).await)
 }
 
 /// The merge queue `name`, or every one, read now as
@@ -512,31 +557,53 @@ pub async fn merge_apply<S: Store, C: Clock, G: Signer, H: Http>(
     (name, printed): (Option<&str>, Printed),
 ) -> Result<Vec<MergeQueueRead>, Stop> {
     let names = named(flow.0, name)?;
-    let by = (Some(handing), AppliedBy::Command);
+    let by = (Some(handing), Applier::Command);
     Ok(read_queues(flow, by, (&names, printed)).await)
 }
 
-/// Every merge queue whose steps `herald server` takes (`applied_by =
-/// "server"`), of the source `source` where it is some, as a webhook of it
-/// wakes them, read now and stepped as [`merge_apply`] steps a queue, with
-/// the queue's own write credential read through `handing` alone; a
-/// private or internal repository's entries are stepped and withheld from
-/// what is said (ADR-0087). None where no such queue is configured.
+/// Every merge queue whose steps the host serving herald's endpoint takes
+/// (`applied_by = "server"`), of the source `source` where it is some, as a
+/// webhook of it wakes them, read now and stepped as [`merge_apply`] steps a
+/// queue, with the queue's own write credential read through `handing`
+/// alone; a private or internal repository's entries are stepped and
+/// withheld from what is said (ADR-0087). None where no such queue is
+/// configured, or the run holds no write side to step with.
 pub async fn merge_served<S: Store, C: Clock, G: Signer, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
-    handing: &Handing<'_, H>,
+    handing: Option<&Handing<'_, H>>,
     source: Option<&SourceName>,
 ) -> Vec<MergeQueueRead> {
     let names = served(flow.0, source);
-    if names.is_empty() {
+    if handing.is_none() || names.is_empty() {
         return Vec::new();
     }
-    let by = (Some(handing), AppliedBy::Server);
+    let by = (handing, Applier::Woken);
     read_queues(flow, by, (&names, Printed::Withheld)).await
 }
 
-/// The queues whose steps `herald server` takes, of `source` where it is
-/// some.
+/// A merge round: every merge queue whose steps it takes, read now and
+/// stepped as [`merge_apply`] steps a queue, with the queue's own write
+/// credential read through `handing` alone; a private or internal
+/// repository's entries are stepped and withheld from what is said
+/// (ADR-0087). Its queues are each with `applied_by = "rounds"`, and on the
+/// host serving herald's endpoint, where `serving` holds, each with
+/// `"server"`; none where no such queue is configured, or the run holds
+/// no write side to step with.
+pub async fn merge_round<S: Store, C: Clock, G: Signer, H: Http>(
+    flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
+    handing: Option<&Handing<'_, H>>,
+    serving: bool,
+) -> Vec<MergeQueueRead> {
+    let applier = Applier::Round { serving };
+    let names = applied(flow.0, applier);
+    if handing.is_none() || names.is_empty() {
+        return Vec::new();
+    }
+    read_queues(flow, (handing, applier), (&names, Printed::Withheld)).await
+}
+
+/// The queues whose steps the host serving herald's endpoint takes as a
+/// webhook wakes it, of `source` where it is some.
 #[must_use]
 pub fn served<'c>(config: &'c Config, source: Option<&SourceName>) -> Vec<&'c str> {
     config
@@ -550,11 +617,22 @@ pub fn served<'c>(config: &'c Config, source: Option<&SourceName>) -> Vec<&'c st
         .collect()
 }
 
+/// The queues whose steps `applier` takes.
+#[must_use]
+pub fn applied(config: &Config, applier: Applier) -> Vec<&str> {
+    config
+        .merge_queues
+        .iter()
+        .filter(|(_, queue)| applier.takes(queue.applied_by))
+        .map(|(name, _)| name.as_str())
+        .collect()
+}
+
 /// The queues `names` names read, and stepped through `handing` where it
 /// is some, as a run of `by`.
 async fn read_queues<S: Store, C: Clock, G: Signer, H: Http>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
-    (handing, by): (Option<&Handing<'_, H>>, AppliedBy),
+    (handing, by): (Option<&Handing<'_, H>>, Applier),
     (names, printed): (&[&str], Printed),
 ) -> Vec<MergeQueueRead> {
     let (config, connected, _) = flow;
@@ -569,18 +647,24 @@ async fn read_queues<S: Store, C: Clock, G: Signer, H: Http>(
             else {
                 continue;
             };
-            let (found, idle, cancels) = if let Some(stop) = stopped.get(&source.name) {
+            let (found, idle, cancels, ruled) = if let Some(stop) = stopped.get(&source.name) {
                 let why = printed.prints_failures().then(|| unminted(stop));
-                (Found::Unread(why), Vec::new(), Cancels::Read(Vec::new()))
+                (
+                    Found::Unread(why),
+                    Vec::new(),
+                    Cancels::Read(Vec::new()),
+                    Vec::new(),
+                )
             } else {
                 let chatting = chatting::Chatting {
                     inner: reading.reader.as_ref(),
                     store: flow.2.store.actions(),
                     key: chatting::chat_key(queue),
                 };
-                let through: &dyn MergeReader = match queue.enter {
-                    herald_core::merging::Enter::Chat(_) => &chatting,
-                    _ => reading.reader.as_ref(),
+                let through: &dyn MergeReader = if chatting::kept(queue) {
+                    &chatting
+                } else {
+                    reading.reader.as_ref()
                 };
                 let reader = (through, http as &dyn DynHttp);
                 let queued = (reading.name.as_str(), queue);
@@ -594,6 +678,7 @@ async fn read_queues<S: Store, C: Clock, G: Signer, H: Http>(
                 idle,
                 found,
                 cancels,
+                ruled,
             });
         }
     }
@@ -609,25 +694,41 @@ async fn queue_read<S: Store, C: Clock, G: Signer, H: Http>(
     reader: (&dyn MergeReader, &dyn DynHttp),
     queued: (&str, &MergeQueue),
     printed: Printed,
-) -> (Found, Vec<String>, Cancels) {
+) -> QueueRead {
     let ports = flow.2;
     let store = ports.store.actions();
     let asked = (queued, store, (handing.is_some(), by));
-    let due = match found(reader, asked, printed, ports.clock.now()).await {
-        Reading::Done(found) => return (found, Vec::new(), Cancels::Read(Vec::new())),
+    let now = ports.clock.now();
+    let unread = |found| (found, Vec::new(), Cancels::Read(Vec::new()), Vec::new());
+    let due = match found(reader, asked, printed, now).await {
+        Reading::Done(found) => return unread(found),
         Reading::Due(due) => due,
+    };
+    let applying = handing.is_some() && due.idle.is_empty();
+    let ruling = (store, ports.signer, applying);
+    let (due, ruled) = match ruling::queue_ruled(reader, queued.1, ruling, due, now).await {
+        Ok((Some(due), ruled)) => (due, ruled),
+        Ok((None, ruled)) => match found(reader, asked, printed, ports.clock.now()).await {
+            Reading::Done(found) => return unread(found),
+            Reading::Due(due) => (due, ruled),
+        },
+        Err(error) => {
+            return unread(Found::Unread(
+                printed.prints_failures().then(|| error.into_reason()),
+            ));
+        }
     };
     let withheld = due.withheld;
     let (found, idle, cancels) = stepped_queue((flow, handing), reader, queued, due).await;
     if let Some(withheld) = withheld {
-        return (
-            Found::Withheld(withheld),
-            Vec::new(),
-            Cancels::Read(Vec::new()),
-        );
+        return unread(Found::Withheld(withheld));
     }
-    (found, idle, read_cancels(cancels, printed))
+    (found, idle, read_cancels(cancels, printed), ruled)
 }
+
+/// What a queue's read comes to: what it found, why it takes no step, its
+/// cancels, and its rules' marks.
+type QueueRead = (Found, Vec<String>, Cancels, Vec<Ruled>);
 
 /// The queue `queued`, read as `due`, stepped through `handing` where it is
 /// some and the queue takes steps; with why it takes none, and its
@@ -766,11 +867,10 @@ enum Reading {
 
 /// What the queue `named`, `queue`, read through `reader` finds as of
 /// `now`, as `printed` prints it, each gesture's record read from `store`
-/// and, where `applies` and the queue takes steps in a run of `by`,
-/// written.
+/// and, where `applies` and `by` takes the queue's steps, written.
 async fn found<A: Actions>(
     (reader, http): (&dyn MergeReader, &dyn DynHttp),
-    ((named, queue), store, (applies, by)): ((&str, &MergeQueue), Option<&A>, (bool, AppliedBy)),
+    ((named, queue), store, (applies, by)): ((&str, &MergeQueue), Option<&A>, (bool, Applier)),
     printed: Printed,
     now: Timestamp,
 ) -> Reading {
@@ -843,18 +943,20 @@ fn first_record(key: GestureKey, named: &str, entered: &Entered, now: Timestamp)
         hand_off: None,
         taken_out: Vec::new(),
         own: herald_core::merging::Own::default(),
+        entered_by: Some(entered.gesture.entered_by.name()),
     }
 }
 
 /// What `queue` asks of the gestures that queue its pull requests.
 const fn asked(queue: &MergeQueue) -> EnterAsked<'_> {
     EnterAsked {
-        enter: &queue.enter,
+        enter: queue.enter.as_slice(),
         least: queue.least,
         vouches: queue.vouches,
         skew: queue.skew,
         updated: queue.updated,
         chat: &herald_kinds::UNCHATTED,
+        rules: &herald_kinds::UNRULED,
     }
 }
 

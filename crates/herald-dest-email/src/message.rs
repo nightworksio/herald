@@ -57,6 +57,9 @@ pub enum List {
     Cc,
     /// `bcc`.
     Bcc,
+    /// The person a route mentions by an attribute of its event, mailed
+    /// apart (ADR-0115).
+    Mentioned,
 }
 
 impl fmt::Display for List {
@@ -65,6 +68,7 @@ impl fmt::Display for List {
             Self::To => "to",
             Self::Cc => "cc",
             Self::Bcc => "bcc",
+            Self::Mentioned => "mentions.people",
         })
     }
 }
@@ -165,7 +169,7 @@ impl Recipients {
     pub fn alone(list: List, mailbox: &Mailbox) -> Self {
         let only = || vec![mailbox.clone()];
         let (to, cc, bcc) = match list {
-            List::To => (only(), Vec::new(), Vec::new()),
+            List::To | List::Mentioned => (only(), Vec::new(), Vec::new()),
             List::Cc => (Vec::new(), only(), Vec::new()),
             List::Bcc => (Vec::new(), Vec::new(), only()),
         };

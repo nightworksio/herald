@@ -139,6 +139,10 @@ impl Host for JsHost {
         &WebSigner
     }
 
+    fn pauser(&self) -> Option<&dyn DynTimer> {
+        Some(&JsTimer)
+    }
+
     fn verifier(&self) -> &WebVerifier {
         &WebVerifier
     }

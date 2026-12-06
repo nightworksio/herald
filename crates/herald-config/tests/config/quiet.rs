@@ -3,7 +3,7 @@
 
 use herald_config::load;
 use herald_core::{
-    GroupUntil, Kind, QUIET_MOST, Quiet, QuietDeliver, QuietEdits, RouteId, WEEKEND,
+    GroupUntil, Kind, Match, QUIET_MOST, Quiet, QuietDeliver, QuietEdits, RouteId, Urgent, WEEKEND,
 };
 use jiff::SignedDuration;
 use jiff::civil::{Time, Weekday};
@@ -73,7 +73,7 @@ fn a_destination_s_quiet_hours_reach_every_route_to_it_with_their_defaults() {
     assert!(!window.weekends);
     assert_eq!(window.zone, TimeZone::UTC);
     assert_eq!(quiet.deliver, QuietDeliver::One);
-    assert_eq!(quiet.urgent, vec![Kind::ALERT]);
+    assert_eq!(quiet.urgent, vec![Urgent::Kind(Kind::ALERT)]);
     assert_eq!(quiet.most, QUIET_MOST);
     assert_eq!(quiet.edits, QuietEdits::Send);
     assert!(with("", "").map(|config| kept(&config).is_none()).unwrap());
@@ -93,7 +93,10 @@ fn a_route_s_quiet_hours_win_and_false_keeps_none() {
     assert_eq!(window.days, vec![Weekday::Monday, Weekday::Friday]);
     assert!(window.weekends);
     assert_eq!(quiet.deliver, QuietDeliver::Each);
-    assert_eq!(quiet.urgent, vec![Kind::ALERT, Kind::RUN]);
+    assert_eq!(
+        quiet.urgent,
+        vec![Urgent::Kind(Kind::ALERT), Urgent::Kind(Kind::RUN)]
+    );
     assert_eq!(quiet.most, 100);
     assert_eq!(quiet.edits, QuietEdits::Hold);
     let off = with(destination, "quiet = false").unwrap();
@@ -188,6 +191,63 @@ fn each_mistake_in_a_window_is_named_by_its_key() {
         error.contains("destinations.team.quiet.between: a quiet window's ends differ"),
         "{error}"
     );
+}
+
+#[test]
+fn urgent_takes_a_match_written_as_a_route_s_match_is() {
+    let config = with(
+        "quiet = { between = [\"19:00\", \"08:00\"], urgent = [\"alert\", { attributes = { conclusion = [\"failure\"] }, not = { projects = [\"sandbox\"] } }] }",
+        "",
+    )
+    .unwrap();
+    let urgent = &kept(&config).unwrap().urgent;
+    assert_eq!(urgent[0], Urgent::Kind(Kind::ALERT));
+    let Urgent::Matching(matching) = &urgent[1] else {
+        panic!("{urgent:?}");
+    };
+    assert_eq!(
+        matching.attributes["conclusion"],
+        vec!["failure".to_owned()]
+    );
+    assert!(matching.not.is_some());
+    assert_ne!(*matching, Match::default());
+    for (written, said) in [
+        (
+            "{}",
+            "destinations.team.quiet.urgent[0]: a match in urgent narrows by nothing, so nothing would be held; name what is urgent, or give quiet = false",
+        ),
+        (
+            "{ areas = [\"docs\"] }",
+            "destinations.team.quiet.urgent[0]: urgent takes what an event carries, and a pull request's areas are read for a route's match alone; remove areas",
+        ),
+        (
+            "{ projects = [\"herald\"], not = { areas = [\"docs\"] } }",
+            "destinations.team.quiet.urgent[0]: urgent takes what an event carries",
+        ),
+        (
+            "{ attributes = { mood = [\"grim\"] } }",
+            "destinations.team.quiet.urgent[0].attributes.mood: no kind of this config carries an attribute \"mood\"; the kinds carry",
+        ),
+        (
+            "{ projects = [\"[\"] }",
+            "destinations.team.quiet.urgent[0].projects[0]:",
+        ),
+        (
+            "{ colour = \"red\" }",
+            "destinations.team.quiet.urgent[0].colour: unknown field `colour`",
+        ),
+        (
+            "3",
+            "destinations.team.quiet.urgent[0]: invalid type: integer `3`, expected a kind, or a table written as a route's match is",
+        ),
+    ] {
+        let error = with(
+            &format!("quiet = {{ between = [\"19:00\", \"08:00\"], urgent = [{written}] }}"),
+            "",
+        )
+        .unwrap_err();
+        assert!(error.contains(said), "{written}: {error}");
+    }
 }
 
 #[test]

@@ -1,9 +1,9 @@
-//! The record of each re-run, of each gesture and of each pull request's
-//! last leaving of herald's own queue, read and written through an erased
-//! store (ADR-0068, ADR-0087).
+//! The record of each re-run, of each gesture, of each pull request's last
+//! leaving of herald's own queue and of the pull request in flight on each
+//! branch, read and written through an erased store (ADR-0068, ADR-0087).
 
-use herald_core::merging::{ChatKey, ChatMarks};
-use herald_core::merging::{GestureKey, GestureRecord, LeftKey, LeftRecord};
+use herald_core::merging::{ChatKey, ChatMarks, RuleMarks};
+use herald_core::merging::{Flight, FlightKey, GestureKey, GestureRecord, LeftKey, LeftRecord};
 use herald_core::{
     ApproveToken, ApproveTokenKey, Offer, OfferId, RerunRecord, RunKey, SnoozeKey, Snoozed,
 };
@@ -53,6 +53,19 @@ pub trait DynActions: Sync {
         expected: Option<Version>,
     ) -> Boxed<'a, Result<Written, StoreError>>;
 
+    /// [`Actions::flight`].
+    fn flight_boxed<'a>(
+        &'a self,
+        key: &'a FlightKey,
+    ) -> Boxed<'a, Result<Option<Versioned<Flight>>, StoreError>>;
+
+    /// [`Actions::put_flight`].
+    fn put_flight_boxed<'a>(
+        &'a self,
+        flight: &'a Flight,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>>;
+
     /// [`Actions::offer`].
     fn offer_boxed<'a>(
         &'a self,
@@ -89,6 +102,19 @@ pub trait DynActions: Sync {
     fn put_chat_marks_boxed<'a>(
         &'a self,
         marks: &'a ChatMarks,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>>;
+
+    /// [`Actions::rule_marks`].
+    fn rule_marks_boxed<'a>(
+        &'a self,
+        key: &'a ChatKey,
+    ) -> Boxed<'a, Result<Option<Versioned<RuleMarks>>, StoreError>>;
+
+    /// [`Actions::put_rule_marks`].
+    fn put_rule_marks_boxed<'a>(
+        &'a self,
+        marks: &'a RuleMarks,
         expected: Option<Version>,
     ) -> Boxed<'a, Result<Written, StoreError>>;
 
@@ -158,6 +184,21 @@ impl<S: Store> DynActions for S {
         Box::pin(async move { self.actions().put_left_record(left, expected).await })
     }
 
+    fn flight_boxed<'a>(
+        &'a self,
+        key: &'a FlightKey,
+    ) -> Boxed<'a, Result<Option<Versioned<Flight>>, StoreError>> {
+        Box::pin(async move { self.actions().flight(key).await })
+    }
+
+    fn put_flight_boxed<'a>(
+        &'a self,
+        flight: &'a Flight,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>> {
+        Box::pin(async move { self.actions().put_flight(flight, expected).await })
+    }
+
     fn offer_boxed<'a>(
         &'a self,
         id: &'a OfferId,
@@ -201,6 +242,21 @@ impl<S: Store> DynActions for S {
         expected: Option<Version>,
     ) -> Boxed<'a, Result<Written, StoreError>> {
         Box::pin(async move { self.actions().put_chat_marks(marks, expected).await })
+    }
+
+    fn rule_marks_boxed<'a>(
+        &'a self,
+        key: &'a ChatKey,
+    ) -> Boxed<'a, Result<Option<Versioned<RuleMarks>>, StoreError>> {
+        Box::pin(async move { self.actions().rule_marks(key).await })
+    }
+
+    fn put_rule_marks_boxed<'a>(
+        &'a self,
+        marks: &'a RuleMarks,
+        expected: Option<Version>,
+    ) -> Boxed<'a, Result<Written, StoreError>> {
+        Box::pin(async move { self.actions().put_rule_marks(marks, expected).await })
     }
 
     fn approve_token_boxed<'a>(
@@ -269,6 +325,18 @@ impl Actions for Erased<'_, dyn DynStore + '_> {
         self.0.put_left_record_boxed(left, expected).await
     }
 
+    async fn flight(&self, key: &FlightKey) -> Result<Option<Versioned<Flight>>, StoreError> {
+        self.0.flight_boxed(key).await
+    }
+
+    async fn put_flight(
+        &self,
+        flight: &Flight,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.0.put_flight_boxed(flight, expected).await
+    }
+
     async fn offer(&self, id: &OfferId) -> Result<Option<Versioned<Offer>>, StoreError> {
         self.0.offer_boxed(id).await
     }
@@ -303,6 +371,18 @@ impl Actions for Erased<'_, dyn DynStore + '_> {
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
         self.0.put_chat_marks_boxed(marks, expected).await
+    }
+
+    async fn rule_marks(&self, key: &ChatKey) -> Result<Option<Versioned<RuleMarks>>, StoreError> {
+        self.0.rule_marks_boxed(key).await
+    }
+
+    async fn put_rule_marks(
+        &self,
+        marks: &RuleMarks,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.0.put_rule_marks_boxed(marks, expected).await
     }
 
     async fn approve_token(

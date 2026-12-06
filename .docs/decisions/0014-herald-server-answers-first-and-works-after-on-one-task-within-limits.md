@@ -48,6 +48,8 @@ does. Nothing herald keeps today holds its content.
      released the same way. Work that was running is finished first.
    - A process that dies mid-announcement leaves a ledger entry the next
      poll finishes (ADR-0005).
+   - A webhook of the source of a merge queue with `applied_by = "server"`
+     wakes its steps in the work it leaves (ADR-0087).
 3. **Everything runs on one task, within limits the config sets.**
    - `jobs` (8) pieces of work run at once, and as many again wait. A
      request's work takes its place in the queue once the request is read
@@ -125,3 +127,4 @@ server's output and in the ledger, not in the forge's delivery log.
 - [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md): the ledger that finishes interrupted work
 - [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md): every request verified before it is parsed
 - [ADR-0013](0013-a-webhook-delivery-is-admitted-once-released-when-it-fails-and-kept-for-a-week.md): admitting and releasing deliveries
+- [ADR-0087](0087-a-pull-request-a-writer-queues-goes-to-its-forge-s-merge-queue-or-herald-s-own-proves-it-on-its-base-and-merges-it.md): a merge queue's steps a webhook wakes

@@ -1,6 +1,6 @@
 # ADR-0096: A route holds what comes in its quiet hours and announces it as one when they end
 
-**Status:** Accepted
+**Status:** Accepted; decision 3's `urgent` taking matches amended in place on 2026-12-05
 **Date:** 2026-11-27
 
 ## Context
@@ -59,11 +59,19 @@ channel within five minutes
    group that falls due inside a window waits for its end, unless it holds
    an urgent member.
 3. **Security alerts are never held.** `urgent` is `["alert"]` where
-   absent; the operator may add kinds or remove `alert`. A `quiet` on a
-   route whose kinds are all urgent does not load. A preset takes no
-   kind out of `urgent`: quiet hours a preset writes keep urgent each kind
-   the destination's quiet hours keep, or `alert` where it keeps none, and
-   the table adopting it in `herald.toml` gives `quiet` to keep fewer.
+   absent; the operator may add kinds or remove `alert`. An entry of
+   `urgent` is a kind, every event of which is never held, or a match
+   written as a route's `match` is
+   ([ADR-0050](0050-a-forge-source-announces-its-ci-runs-and-a-route-matches-by-attributes.md)
+   decision 6), every event of which is never held, such as
+   `urgent = ["alert", { attributes = { severity = ["critical"] } }]`. A
+   match narrows by something and names no areas, which are read for a
+   route's match alone; an attribute no kind of the config carries is
+   refused. A `quiet` on a route whose kinds are all urgent kinds does
+   not load. A preset takes nothing out of `urgent`: quiet hours a preset
+   writes keep urgent each kind and match the destination's quiet hours
+   keep, or `alert` where it keeps none, and the table adopting it in
+   `herald.toml` gives `quiet` to keep fewer.
 4. **Edits, withdrawals, pins and housekeeping go through** where
    `edits = "send"` (the default); `"hold"` holds edits too, each sent
    alone when the window ends. A withdrawal of an event still held drops

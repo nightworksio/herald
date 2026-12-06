@@ -347,11 +347,18 @@ pub(crate) enum Fault {
     ReadsChats,
     WritesChats,
     ChatsConflict,
+    ReadsRules,
+    WritesRules,
+    RulesConflict,
     SettlesNoAction,
     /// Every read of a pull request's leaving of herald's queue fails.
     ReadsLeft,
     /// Every write of a pull request's leaving of herald's queue fails.
     WritesLeft,
+    /// Every read of the pull request in flight on a branch fails.
+    ReadsFlight,
+    /// Every write of the pull request in flight on a branch conflicts.
+    FlightConflicts,
     OneAtATime,
     /// Every read of a source's members after the first fails.
     ReadsMembersOnce,

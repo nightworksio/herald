@@ -152,3 +152,12 @@ fn what_it_says_is_worded_as_the_config_words_it_and_refused_where_it_cannot_be_
         )
     );
 }
+
+#[test]
+fn each_stand_in_is_an_id_or_a_key_as_discord_writes_one() {
+    for n in [0, 41, 99_999] {
+        assert!(snowflake(&snowflake_stand_in(n)));
+        assert!(public_key(&public_key_stand_in(n)));
+    }
+    assert_ne!(snowflake_stand_in(0), snowflake_stand_in(1));
+}

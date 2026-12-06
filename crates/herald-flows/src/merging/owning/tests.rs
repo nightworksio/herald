@@ -117,6 +117,24 @@ fn a_recorded_leaving_or_a_step_the_forge_may_have_taken_holds_the_entry() {
         next_of(&reader, &own, (&entered, Some(&sent))),
         (Next::Verdict(Verdict::Merge), true)
     );
+    let calling = kept(
+        vec![step(StepKind::Merge, "h1", (Stepped::Calling, 1))],
+        None,
+    );
+    let http = ScriptedHttp::new(Vec::new());
+    let mut flying = true;
+    let behind = pollster::block_on(next(
+        (&reader, &http),
+        &own,
+        (&entered, None, Some(&calling)),
+        &base(),
+        (now(), &mut flying),
+    ));
+    assert_eq!(
+        behind,
+        Ok(Next::Behind),
+        "one pull request is in flight already"
+    );
 }
 
 #[test]
@@ -249,6 +267,7 @@ fn marked(id: u64, by: &str, mins: i64) -> Marked {
         id: Some(id),
         by: by.to_owned(),
         at: now() - SignedDuration::from_mins(mins),
+        entered_by: herald_core::merging::EnteredBy::Label,
     }
 }
 

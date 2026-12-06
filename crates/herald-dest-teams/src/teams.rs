@@ -225,6 +225,7 @@ pub const fn profile() -> Profile {
             reads_back: false,
             edits: false,
             mentions: MentionStyle::None,
+            people: false,
             interactions: false,
         },
     )
@@ -271,6 +272,7 @@ pub const fn bot_profile(threads: bool) -> Profile {
             reads_back: false,
             edits: true,
             mentions: MentionStyle::Users(MENTION_ROOM),
+            people: true,
             interactions: true,
         },
     )

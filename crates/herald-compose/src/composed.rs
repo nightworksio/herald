@@ -8,7 +8,7 @@ use herald_core::{Board, Printed, RouteId, RunKind, status};
 use herald_flows::{
     Admission, Budget, Connected, Entries, Handing, Housekept, Inbound, Job, Keys, Missed,
     Orphaned, Place, Ports, Presses, Publishing, Recorded, RefusalCounts, Requests, Room, Round,
-    Running, Serving, Sessions, Stop, Swept, Taker, Worked, answer, entries_kept,
+    Running, Serving, Sessions, Stop, Swept, Taker, Wake, Worked, answer, entries_kept,
     housekeep_announcing, orphans, orphans_cleared, poll_heard, prepare, publish, queue, refusal,
     report, stood, unplaced, work,
 };
@@ -16,7 +16,7 @@ use herald_kinds::{GITHUB_REPOSITORY, Opened};
 use herald_ports::{
     Base, Clock as _, Heard, Kept, Keyring, Outbound, Scrubber, Sockets, Store, Streams, Timer,
 };
-use herald_records::{Memory, MemoryKeyring, RecordStore};
+use herald_records::{Dialect, Memory, MemoryKeyring, RecordStore};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::ASKS_MODELS;
@@ -30,6 +30,7 @@ use crate::records::{OpenedRecords, Opener, Served, reached};
 
 mod merging;
 mod rerunning;
+mod stepping;
 
 /// The variable that bounds a request's whole time, in milliseconds, in
 /// place of the config's `[http] total`.
@@ -42,6 +43,7 @@ pub struct Composed<'o, H: Host + 'o> {
     host: Arc<H>,
     config: Config,
     records: OpenedRecords<'o>,
+    served: Option<(H::Sql, Dialect)>,
     connected: Connected<Counted<H::Http>>,
     public: Capped<Counted<H::Http>>,
     streams: Box<dyn Streams + Send>,
@@ -54,7 +56,9 @@ pub struct Composed<'o, H: Host + 'o> {
     memory: MemoryKeyring,
     room: Room,
     polling: AtomicBool,
+    merging: AtomicBool,
     housekeeping: AtomicBool,
+    hosting: Option<Hosting>,
     run: String,
     kind: Option<RunKind>,
     missed: Missed,
@@ -62,6 +66,7 @@ pub struct Composed<'o, H: Host + 'o> {
 }
 
 /// Where a composed herald keeps its records.
+#[derive(Clone, Copy)]
 enum Keeping {
     /// In the store the config names, of a kind `hosting` keeps records in.
     Stored(Hosting),
@@ -72,7 +77,7 @@ enum Keeping {
 impl Keeping {
     /// The run that `uses` the config is kept as in the activity record:
     /// none where it keeps no record (ADR-0099).
-    const fn run(&self, uses: Uses) -> Option<RunKind> {
+    const fn run(self, uses: Uses) -> Option<RunKind> {
         match self {
             Self::Stored(_) => Some(match uses {
                 Uses::Announces => RunKind::Announce,
@@ -81,6 +86,36 @@ impl Keeping {
             }),
             Self::Remembered => None,
         }
+    }
+
+    /// The host it keeps records on, where it keeps them in a store.
+    const fn hosting(self) -> Option<Hosting> {
+        match self {
+            Self::Stored(hosting) => Some(hosting),
+            Self::Remembered => None,
+        }
+    }
+
+    /// How long the work `config` leaves may run after its answer, and how
+    /// many outbound requests a request may make, each where bounded.
+    ///
+    /// # Errors
+    ///
+    /// Where `[server.work]`'s spares leave no room within those bounds, or
+    /// a merge queue's waits do not fit the host it keeps records on.
+    fn bounds(
+        self,
+        config: &Config,
+    ) -> Result<(Option<SignedDuration>, Option<NonZeroUsize>), String> {
+        let work = &config.server.work;
+        let hosting = self.hosting();
+        let after = work.after.or(hosting.and_then(Hosting::after));
+        let requests = work.requests.or(hosting.and_then(Hosting::requests));
+        spared(work, after, requests)?;
+        if let Some(hosting) = hosting {
+            stepping::fits(config, hosting, after)?;
+        }
+        Ok((after, requests))
     }
 }
 
@@ -92,8 +127,9 @@ where
     H::Sql: 'static,
     H::Kv: 'static,
 {
-    /// `config` composed on `host`, as `hosting` describes it, keeping its
-    /// records in a store of a kind it keeps records in, reading the secrets
+    /// `config`, as the host `hosting` describes reads it, composed on
+    /// `host`, keeping its records in a store of a kind it keeps records in,
+    /// its own where `[layers.<host>]` names one, reading the secrets
     /// a run that `uses` the config reads, and taking leases under the run
     /// name `run`.
     ///
@@ -107,6 +143,7 @@ where
         uses: Uses,
         run: impl Into<String>,
     ) -> Result<Self, String> {
+        let config = config.on(hosting.name());
         Self::kept(host, config, uses, run.into(), Keeping::Stored(hosting)).await
     }
 
@@ -132,18 +169,11 @@ where
         run: String,
         keeping: Keeping,
     ) -> Result<Self, String> {
+        let (config, unfilled) = config.filled()?;
         let host = Arc::new(host);
         let made = Arc::new(AtomicUsize::new(0));
         let outbound = config.http.clone().timed(host.var(TIMEOUT_MS));
-        let work = config.server.work;
-        let (after, requests) = match keeping {
-            Keeping::Stored(hosting) => (
-                work.after.or(hosting.after()),
-                work.requests.or(hosting.requests()),
-            ),
-            Keeping::Remembered => (work.after, work.requests),
-        };
-        spared(&work, after, requests)?;
+        let (after, requests) = keeping.bounds(&config)?;
         let scrubber = host
             .scrubber()
             .unwrap_or_else(|| config.log.scrubber().timed(host.clock().clone()));
@@ -157,7 +187,7 @@ where
             .in_repository(host.var(GITHUB_REPOSITORY));
         let kind = keeping.run(uses);
         let missed = host.missed().unwrap_or_default();
-        let log = log.missing(missed.clone());
+        let log = log.missing(missed.clone()).unfilled(unfilled);
         let records = match keeping {
             Keeping::Stored(hosting) => {
                 let opener = Opener::new(
@@ -168,9 +198,20 @@ where
                 )
                 .hearing(traced.clone())
                 .bounded(deadlines.clone());
+                let opener = match config.store.fronted() {
+                    Some(fronted) if hosting.fronted() => opener.fronted(
+                        config
+                            .server
+                            .url
+                            .as_deref()
+                            .ok_or_else(|| unaddressed(config.store.kind()))?,
+                        fronted.token,
+                    ),
+                    _ => opener,
+                };
                 reached(
                     Arc::new(opener),
-                    &config.store,
+                    (&config.store, &config.store_key()),
                     (config.attempts, log.heard()),
                     &hosting.stores(),
                 )
@@ -180,6 +221,7 @@ where
                 OpenedRecords::new(Opened::Kept(Box::new(RecordStore::new(Memory::default()))))
             }
         };
+        let served = served_store(&*host, &config, keeping, uses).await?;
         let counted = |http, within: &Outbound| {
             Counted::scrubbed(http, Arc::clone(&made), scrubber.clone())
                 .hearing(traced.clone())
@@ -207,6 +249,7 @@ where
             host,
             config,
             records,
+            served,
             connected,
             public,
             streams,
@@ -219,7 +262,9 @@ where
             memory,
             room,
             polling: AtomicBool::new(false),
+            merging: AtomicBool::new(false),
             housekeeping: AtomicBool::new(false),
+            hosting: keeping.hosting(),
             run,
             kind,
             missed,
@@ -256,6 +301,34 @@ fn spared(
         ));
     }
     Ok(())
+}
+
+/// Why a run on a layer reaching a store a Worker keeps through its store
+/// endpoint cannot open the `kind` store (ADR-0119).
+fn unaddressed(kind: &str) -> String {
+    format!(
+        "the {kind} store a Worker keeps is reached at the Worker's store endpoint under [server] url, which is not set; set it to the Worker's address"
+    )
+}
+
+/// The database a Worker run that `uses` the config serves at its store
+/// endpoint, a D1 database or a Durable Object's storage, both speaking
+/// SQLite: the one `config`'s `[store]` names, where the Worker keeps it
+/// itself, as `keeping` says, and `[store] tokens` holds a token
+/// (ADR-0119).
+async fn served_store<H: Host>(
+    host: &H,
+    config: &Config,
+    keeping: Keeping,
+    uses: Uses,
+) -> Result<Option<(H::Sql, Dialect)>, String> {
+    let (Keeping::Stored(hosting), Some(fronted)) = (keeping, config.store.fronted()) else {
+        return Ok(None);
+    };
+    if uses != Uses::Serves || hosting.fronted() || fronted.tokens.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some((host.sql(fronted.at).await?, Dialect::Sqlite)))
 }
 
 /// The log `config` sets on `host`, each line scrubbed by `scrubber`, and
@@ -363,7 +436,10 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     /// The reply to `inbound`, and the work it leaves, its delivery admitted
     /// as `admission` says; a round it asks for with the round secret is
     /// run.
-    pub async fn answer(&self, inbound: &Inbound<'_>, admission: Admission) -> Answer {
+    pub async fn answer(&self, inbound: &Inbound<'_>, admission: Admission) -> Answer
+    where
+        H: Send,
+    {
         if let Some(round) = Round::named(inbound.method, inbound.path) {
             return self.round(round, inbound.header("authorization")).await;
         }
@@ -383,7 +459,14 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
             room: &self.room,
             from: started.from,
         };
-        self.through(admission, started, answering).await
+        let Some(timer) = self.woken() else {
+            return self.through(admission, started, answering).await;
+        };
+        let answer = self.handed((admission, started), timer, answering).await;
+        if self.hosting.map(Hosting::wakes) == Some(Wake::Alarm) {
+            return answer.alarmed();
+        }
+        answer
     }
 
     /// A place for one more piece of work, where `[server] jobs` leaves one.
@@ -395,7 +478,10 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     /// The work `left` done, its place given up after: no send starts once
     /// the host's limits leave less than their spare, and the next run
     /// sends what is left.
-    pub async fn work(&self, left: Left) -> Worked {
+    pub async fn work(&self, left: Left) -> Worked
+    where
+        H: Send,
+    {
         let Left { job, place, from } = left;
         let started = Started {
             from: from.unwrap_or_else(|| self.made.load(Ordering::Relaxed)),
@@ -409,7 +495,13 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
             kind: self.kind,
         };
         let held = self.deadlines.hold(started.until);
-        let worked = self.through(Admission::Once, started, Working(job)).await;
+        let worked = match self.woken() {
+            Some(timer) => {
+                self.handed((Admission::Once, started), timer, Working(job))
+                    .await
+            }
+            None => self.through(Admission::Once, started, Working(job)).await,
+        };
         drop(held);
         drop(place);
         worked
@@ -693,6 +785,13 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
             admission: self.admission,
             merging: self.merging,
             pressing: self.pressing,
+            served: composed
+                .served
+                .as_ref()
+                .map(|(sql, dialect)| herald_records::Served {
+                    sql,
+                    dialect: *dialect,
+                }),
         };
         let run = format!("{}/{}", composed.run, host.nonce());
         let done = self.work.through(&serving, &run).await;

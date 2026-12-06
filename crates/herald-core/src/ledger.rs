@@ -135,6 +135,9 @@ pub enum Standing {
         /// The steps still to land.
         remaining: Vec<Step>,
     },
+    /// The route passes over the event, so nothing of it is announced
+    /// there; no ledger entry stands so, as herald keeps none for it.
+    Passed,
 }
 
 /// The ledger's entry for one announcement.
@@ -573,6 +576,7 @@ mod tests {
             reads_back: true,
             edits: true,
             mentions: MentionStyle::Roles,
+            people: false,
             interactions: true,
         }
     }
@@ -893,6 +897,10 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&Standing::Pending).unwrap(),
             r#"{"standing":"pending"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&Standing::Passed).unwrap(),
+            r#"{"standing":"passed"}"#
         );
     }
 

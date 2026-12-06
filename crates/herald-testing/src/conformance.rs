@@ -99,9 +99,11 @@ pub async fn store_conformance<S: Store>(store: &S) -> Result<(), Failure> {
         actions::actions(kept, &mut checks).await?;
         actions::gestures(kept, &mut checks).await?;
         actions::lefts(kept, &mut checks).await?;
+        actions::flights(kept, &mut checks).await?;
         actions::offers(kept, &mut checks).await?;
         actions::snoozes(kept, &mut checks).await?;
         actions::chats(kept, &mut checks).await?;
+        actions::rules(kept, &mut checks).await?;
         actions::approve_tokens(kept, &mut checks).await?;
         checks.done()?;
     }

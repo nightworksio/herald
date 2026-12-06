@@ -327,6 +327,24 @@ test("an answer hands the work it leaves to the host, which logs a failure where
   assert.match(String(logged.mock.calls[0].arguments[0]), /lost/);
 });
 
+test("an answer that wakes the merge queues hands the wake to the host, and none is asked where it does not", async () => {
+  const herald = (wake) => ({
+    limits: () => ({ body: 16 }),
+    answer: async () => ({ status: 202, kind: "text/plain", body: new Uint8Array(), wake }),
+  });
+  const request = () => new Request("https://herald.example/inbox", { method: "POST", body: "hi" });
+  const waited = [];
+  const woken = [];
+  const wake = async () => woken.push("merge");
+  await answered(herald(true), request(), (work) => waited.push(work), wake);
+  await Promise.all(waited);
+  assert.deepEqual(woken, ["merge"]);
+  await answered(herald(false), request(), (work) => waited.push(work), wake);
+  await answered(herald(true), request(), (work) => waited.push(work));
+  assert.equal(waited.length, 1);
+  assert.deepEqual(woken, ["merge"]);
+});
+
 test("both rounds run where none is named", async (t) => {
   t.mock.method(console, "log", () => {});
   const ran = [];

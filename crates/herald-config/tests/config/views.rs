@@ -3,7 +3,9 @@
 //! every mistake in them named by key.
 
 use herald_config::{BUILT_IN_VIEW, Config, QUEUE_TEMPLATE, load};
-use herald_core::{Bots, Deciding, Glob, GroupBy, Kind, Rules, SourceName, Turn, View};
+use herald_core::{
+    Association, Bots, Deciding, Glob, GroupBy, Kind, Rules, SourceName, Turn, View,
+};
 use herald_kinds::Most;
 use jiff::SignedDuration;
 use jiff::civil::{Time, Weekday};
@@ -83,8 +85,9 @@ fn the_built_in_view_reads_every_source_naming_a_repository_or_an_owner() {
     assert_eq!(route.filter.sources, [SourceName::new("daily")]);
     assert_eq!(
         route
-            .template
+            .rendering
             .as_ref()
+            .and_then(herald_core::Rendering::template)
             .map(herald_core::TemplateName::as_str),
         Some(QUEUE_TEMPLATE)
     );
@@ -455,4 +458,34 @@ fn a_view_reading_a_codeowners_source_takes_any_area_as_written() {
         .map(Glob::as_str)
         .collect();
     assert_eq!(areas, ["@org/web", "Docs"]);
+}
+
+#[test]
+fn a_view_selects_by_its_authors_association_and_leaves_out_what_its_not_names() {
+    let config = loaded(&with(
+        "[views.newcomers]\nsources = [\"gate\", \"org\"]\nauthor_association = [\"first-time-contributor\", \"none\"]\nnot = { authors = [\"renovate*\"], author_association = [\"owner\"] }\n\n[reports.daily]\nview = \"newcomers\"\n",
+    ));
+    let view = &config.views["newcomers"].view;
+    assert_eq!(
+        view.associations,
+        [Association::FirstTimeContributor, Association::None]
+    );
+    assert_eq!(view.not.associations, [Association::Owner]);
+    let left: Vec<&str> = view.not.authors.iter().map(Glob::as_str).collect();
+    assert_eq!(left, ["renovate*"]);
+    assert_eq!(config.views[BUILT_IN_VIEW].view.associations.len(), 0);
+}
+
+#[test]
+fn a_view_selecting_by_its_authors_association_reads_github_s_sources_alone() {
+    let error = errors(&with(
+        "[views.newcomers]\nauthor_association = [\"none\"]\n\n[views.strangers]\nsources = [\"herald\"]\nnot = { author_association = [\"member\"] }\n\n[views.odd]\nsources = [\"gate\"]\nauthor_association = [\"maintainer\"]\n\n[reports.daily]\nview = \"newcomers\"\n",
+    ));
+    for wanted in [
+        "views.newcomers.author_association: the sources \"herald\" read a forge that names no author's association, which GitHub alone names; read GitHub's sources alone, or remove author_association",
+        "views.strangers.not.author_association: the sources \"herald\" read a forge",
+        "views.odd.author_association",
+    ] {
+        assert!(error.contains(wanted), "{wanted}\n{error}");
+    }
 }

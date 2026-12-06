@@ -23,10 +23,11 @@ impl Loader<'_> {
         value: Option<Value<'_>>,
     ) -> Option<(ConfiguredStore, (Retention, Attempts))> {
         let kinds = self.kinds;
+        let at = self.store_at.clone();
         let Some(value) = value else {
             self.error(
                 &(0..0),
-                "store",
+                &at,
                 format!(
                     "choose a store: [store] with kind = one of {}, such as \"{}\" on GitHub Actions",
                     list(&kinds.store_kinds()),
@@ -35,7 +36,7 @@ impl Loader<'_> {
             );
             return None;
         };
-        let (kind, span, table) = self.kinded_table(value, "store", &kinds.store_kinds())?;
+        let (kind, span, table) = self.kinded_table(value, &at, &kinds.store_kinds())?;
         let kind = kinds.store_named(&kind)?;
         if !kind.retained() {
             let store = kind.parse(self, Spanned::new(span, DeValue::Table(table)))?;
@@ -48,14 +49,15 @@ impl Loader<'_> {
     }
 
     fn records(&mut self, records: Value<'_>) -> Option<(Retention, Attempts)> {
-        let file = self.typed::<RecordsFile>(records, "store")?;
+        let at = self.store_at.clone();
+        let file = self.typed::<RecordsFile>(records, &at)?;
         let defaults = Retention::default();
         let activity = self.activity(&file);
         let deliveries = file.deliveries.map_or(defaults.deliveries, |kept| {
             if kept.get_ref().0 < Retention::LONGEST_RETRY {
                 self.error(
                     &kept.span(),
-                    "store.keep_deliveries",
+                    &format!("{at}.keep_deliveries"),
                     format!(
                         "keep a delivery's id at least \"{}d\", longer than any sender goes on retrying it",
                         Retention::LONGEST_RETRY.as_hours() / 24
@@ -85,7 +87,7 @@ impl Loader<'_> {
                 if kept.get_ref().0 > ActivityBounds::KEPT_ALLOWED {
                     self.error(
                         &kept.span(),
-                        "store.keep_activity",
+                        &format!("{}.keep_activity", self.store_at),
                         format!(
                             "keep_activity is at most \"{}d\"; shorten it",
                             ActivityBounds::KEPT_ALLOWED.as_hours() / 24
@@ -112,7 +114,7 @@ impl Loader<'_> {
         if !(1..=ActivityBounds::MOST_ALLOWED).contains(&most) {
             self.error(
                 &span,
-                "store.activity.most",
+                &format!("{}.activity.most", self.store_at),
                 format!(
                     "a day keeps from 1 to {} entries; give most within them",
                     ActivityBounds::MOST_ALLOWED
@@ -126,7 +128,7 @@ impl Loader<'_> {
         if !allowed.contains(&refusals_every) {
             self.error(
                 &span,
-                "store.activity.refusals_every",
+                &format!("{}.activity.refusals_every", self.store_at),
                 format!(
                     "refused requests are written from once every \"{}m\" to once every \"{}h\"; give refusals_every within them",
                     ActivityBounds::REFUSALS_EVERY.as_mins(),

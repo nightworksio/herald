@@ -455,7 +455,8 @@ const UNTEMPLATED: &str = "the route names no template to answer with";
 const UNREAD: &str = "herald could not read what your press names; try again later";
 
 /// What `latest` or `changelog` shows of `latest`, rendered with the
-/// template `answering` names, or else `route`'s.
+/// template `answering` names, or else the one `route` renders its kind
+/// with.
 fn latest_reply(
     config: &Config,
     answering: &Answering,
@@ -477,11 +478,14 @@ fn latest_reply(
         Ok(event) => event,
         Err(problem) => return Reply::unavailable(problem.to_string()),
     };
-    let Some(template) = answering
-        .template
-        .clone()
-        .or_else(|| route.route.template.clone())
-    else {
+    let Some(template) = answering.template.clone().or_else(|| {
+        route
+            .route
+            .rendering
+            .as_ref()
+            .and_then(|rendering| rendering.of(event.kind()))
+            .cloned()
+    }) else {
         return Reply::unavailable(UNTEMPLATED);
     };
     let context = Context {

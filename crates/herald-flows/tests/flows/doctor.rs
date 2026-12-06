@@ -1,6 +1,6 @@
 use herald_config::load;
 use herald_flows::{
-    Egress, Findings, Gap, Here, Layer, Memory, Rounds, Smtp, Tier, Upgrade, doctor, unserved,
+    Egress, Findings, Gap, Here, Layer, Memory, Rounds, Smtp, Tier, Upgrade, Wake, doctor, unserved,
 };
 
 use crate::harness::*;
@@ -17,7 +17,9 @@ fn layer(stores: &[&'static str]) -> Layer {
         rounds: Rounds::Workflow,
         round_secrets: &[],
         keyring: Memory::PerRequest,
+        peers: false,
         steps: false,
+        wakes: Wake::Rounds,
         smtp: Smtp::Open,
         upgrade: Upgrade::Known,
     }
@@ -66,25 +68,6 @@ fn keys(gaps: &[Gap]) -> Vec<&str> {
 }
 
 #[test]
-fn a_config_on_a_store_that_keeps_records_has_no_gaps_and_notes_a_derived_marker_key() {
-    let branch = on("git-branch", "");
-    let noted = doctor(&branch, &layer(&STORES), &[], &Here::default()).notes;
-    assert!(noted[1].starts_with(LISTED), "{noted:?}");
-    let findings = doctored(&branch, &layer(&STORES));
-    assert_eq!(findings.gaps, []);
-    assert_eq!(findings.notes.len(), 1);
-    assert!(findings.notes[0].contains("Rotating that credential forgets every earlier marker"));
-    let keyed = on(
-        "git-branch",
-        "[markers]\nkey = { secret = \"HERALD_MARKER_SECRET\" }\n",
-    );
-    assert_eq!(
-        doctored(&keyed, &layer(&STORES)).notes,
-        Vec::<String>::new()
-    );
-}
-
-#[test]
 fn the_actions_cache_and_repository_variables_note_what_they_cannot_hold() {
     const ALL: [&str; 4] = ["git-branch", "markers", "actions-cache", "repo-variables"];
     let cache = doctored(&on("actions-cache", ""), &layer(&ALL));
@@ -115,20 +98,20 @@ fn a_store_this_herald_does_not_serve_is_a_gap() {
         [Gap {
             feature: "keeping records in sqlite".to_owned(),
             key: "store.kind".to_owned(),
-            why: unserved(&STORES),
+            why: unserved(&STORES, "store"),
             first_layer: None,
         }]
     );
     assert_eq!(
-        unserved(&STORES),
+        unserved(&STORES, "store"),
         "this herald keeps records in git-branch or markers; set [store] kind to one of them"
     );
     assert_eq!(
-        unserved(&["a", "b", "c"]),
+        unserved(&["a", "b", "c"], "store"),
         "this herald keeps records in a, b or c; set [store] kind to one of them"
     );
     assert_eq!(
-        unserved(&["a"]),
+        unserved(&["a"], "store"),
         "this herald keeps records in a; set [store] kind to one of them"
     );
 }
@@ -361,7 +344,9 @@ fn ranked(stores: &[&'static str]) -> [Layer; 4] {
         sessions: true,
         rounds: Rounds::Scheduled,
         keyring: Memory::Lasting,
+        peers: true,
         steps: true,
+        wakes: Wake::Work,
         ..actions.clone()
     };
     [actions, lambda, worker, server]
@@ -449,11 +434,11 @@ write = { token = { secret = "HERALD_MERGE" } }
     assert_eq!(gaps[0].feature, "the merge queue \"served\"");
     assert_eq!(
         gaps[0].why,
-        "applied_by = \"server\" leaves its steps to herald server, which does not run on the lambda layer, so no step is ever taken here; run herald on the server layer, or give applied_by = \"command\" and run herald merge-queue --apply on a schedule"
+        "applied_by = \"server\" leaves its steps to the host serving herald's endpoint, and herald on the lambda layer has no timer to pause between reads of a head it updated, so no step is ever taken here; run herald on the server layer, or give applied_by = \"command\" and run herald merge-queue --apply on a schedule"
     );
     assert_eq!(
         steps(&actions, std::slice::from_ref(&actions))[0].why,
-        "applied_by = \"server\" leaves its steps to herald server, which does not run on the actions layer, so no step is ever taken here; give applied_by = \"command\" and run herald merge-queue --apply on a schedule"
+        "applied_by = \"server\" leaves its steps to the host serving herald's endpoint, and herald on the actions layer has no timer to pause between reads of a head it updated, so no step is ever taken here; give applied_by = \"command\" and run herald merge-queue --apply on a schedule"
     );
     assert_eq!(keys(&steps(&server, &layers)), Vec::<&str>::new());
 }
@@ -775,10 +760,13 @@ fn a_herald_source_fitted_to_the_store_names_what_was_lowered_with_its_pages() {
     );
 }
 
+mod markers;
 mod merging;
+mod off;
 mod oidc;
 mod quiet;
 mod standings;
+mod unfilled;
 
 #[test]
 fn doctor_says_what_each_destination_notes_of_itself() {

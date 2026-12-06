@@ -6,6 +6,7 @@ use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer};
 use toml::Spanned;
 
+use crate::file::MatchFile;
 use crate::views::DayFile;
 
 /// A window of quiet hours, in which a route holds what comes and announces
@@ -35,12 +36,14 @@ pub(crate) struct QuietFile {
     /// give it alike.
     #[schemars(with = "Option<QuietDeliver>")]
     pub(crate) deliver: Option<Spanned<QuietDeliver>>,
-    /// The kinds never held: `["alert"]` where absent; the windows of a
-    /// list that give it give it alike. Quiet hours a preset writes keep
-    /// urgent each kind its route's destination keeps urgent, or `alert`
-    /// where the destination keeps no quiet hours.
-    #[schemars(with = "Option<Vec<Kind>>")]
-    pub(crate) urgent: Option<Spanned<Vec<Spanned<Kind>>>>,
+    /// What is never held, each a kind, or a match written as a route's
+    /// `match` is, such as `{ attributes = { severity = ["critical"] } }`,
+    /// which keeps every event it takes from being held: `["alert"]` where
+    /// absent; the windows of a list that give it give it alike. Quiet
+    /// hours a preset writes keep urgent each kind its route's destination
+    /// keeps urgent, or `alert` where the destination keeps no quiet hours.
+    #[schemars(with = "Option<Vec<UrgentFile>>")]
+    pub(crate) urgent: Option<Spanned<Vec<Spanned<UrgentFile>>>>,
     /// How many held events one announcement takes, the rest in the next:
     /// 50 where absent, from 1 to 100; the windows of a list that give it
     /// give it alike.
@@ -58,6 +61,46 @@ impl QuietFile {
     pub(crate) const BETWEEN: [&str; 2] = ["19:00", "08:00"];
     /// The zone the schema and the loader's errors show as an example.
     pub(crate) const ZONE: &str = "Europe/Amsterdam";
+}
+
+/// What quiet hours never hold: every event of a kind, or every event a
+/// match takes.
+#[derive(Debug, JsonSchema)]
+#[serde(untagged)]
+#[serde(rename = "Urgent")]
+pub(crate) enum UrgentFile {
+    /// A kind, such as `"alert"`.
+    Kind(Kind),
+    /// A match, written as a route's `match` is.
+    Matching(Box<MatchFile>),
+}
+
+/// What reads an entry of `urgent` as it is written: a kind's name, or a
+/// table read straight from the file, so every key keeps where it is
+/// written.
+struct Urging;
+
+impl<'de> Visitor<'de> for Urging {
+    type Value = UrgentFile;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a kind, or a table written as a route's match is")
+    }
+
+    fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+        Kind::new(value).map(UrgentFile::Kind).map_err(E::custom)
+    }
+
+    fn visit_map<A: de::MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+        MatchFile::deserialize(de::value::MapAccessDeserializer::new(map))
+            .map(|matching| UrgentFile::Matching(Box::new(matching)))
+    }
+}
+
+impl<'de> Deserialize<'de> for UrgentFile {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(Urging)
+    }
 }
 
 /// A destination's quiet hours, for every route to it: one window, or
