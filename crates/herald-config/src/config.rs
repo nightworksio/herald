@@ -63,8 +63,9 @@ pub struct Config {
     pub schedule: Schedule,
     /// How a run holds and keeps an announcement.
     pub announce: Announce,
-    /// How many routes and sources a run goes through at once, and how many
-    /// polls of a source in a row may fail before one fails the run.
+    /// How many routes and sources a run goes through at once, how many
+    /// polls of a source in a row may fail before one fails the run, and
+    /// how long a poll takes work.
     pub run: Run,
     /// How doctor judges the config.
     pub doctor: Doctor,
