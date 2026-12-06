@@ -17,6 +17,11 @@ pub const GHCR: &str = "ghcr.io";
 /// Where GitHub's container registry redirects a blob to.
 pub const GHCR_BLOBS: [&str; 1] = ["https://pkg-containers.githubusercontent.com"];
 
+/// The tags never announced where a source names none: `latest`, which
+/// moves from one image to the next, and the `sha256-<digest>` tags a
+/// signature or attestation is pushed under, which name no version.
+pub const MOVING: [&str; 2] = ["latest", "sha256-*"];
+
 /// How many tags or repositories one page of a listing asks for, where a
 /// source names no other.
 pub const LISTED_PAGE: usize = 1_000;

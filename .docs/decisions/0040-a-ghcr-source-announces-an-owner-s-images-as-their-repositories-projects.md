@@ -1,6 +1,6 @@
 # ADR-0040: A ghcr source announces an owner's images as their repositories' projects
 
-**Status:** Accepted; decision 3's template reading the image's name amended in place on 2026-12-05
+**Status:** Accepted; decision 3's template reading the image's name amended in place on 2026-12-05; decision 2's default `moving` amended in place on 2026-12-06
 **Date:** 2026-11-16
 
 ## Context
@@ -22,7 +22,7 @@ with the forge's, so a route announcing both announces each tag once.
    defaults to the host beside it (ghcr.io, `containers.<host>`).
 2. **Its settings are a forge owner's and the `package` signal's:**
    `include` and `exclude` globs on image names, `visibility` (`["public"]`),
-   `moving` (`["latest"]`, never announced), `most_packages` (1000, at most
+   `moving` (`["latest", "sha256-*"]`, never announced), `most_packages` (1000, at most
    100000, refusing the round over it), `keep_members` ("30d"), and the
    reading settings.
 3. **An image linked to a repository announces as that repository's

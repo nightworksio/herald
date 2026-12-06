@@ -643,7 +643,7 @@ packages = ["herald*"]
 `package_types` narrows the types (every type where absent; GitHub lists
 npm, maven, rubygems, docker, nuget and container) and `packages` the
 names, as globs. A container image announces each of its tags but those
-`moving` names (`["latest"]` where absent), each under the registry's
+`moving` names (`["latest", "sha256-*"]` where absent), each under the registry's
 identity `<registry>/<owner>/<image>/<tag>`, so a registry source of the
 same image shares it and a route announces it once. `registry` names the
 registry's host where it is not the default: ghcr.io beside GitHub,

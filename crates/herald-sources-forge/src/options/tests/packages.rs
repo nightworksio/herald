@@ -264,6 +264,9 @@ fn package_types_globs_a_registry_and_the_most_listed_are_each_sound() {
     );
     let defaults = SourceOptions::default();
     assert_eq!(defaults.most_packages(), MOST_PACKAGES);
-    assert_eq!(defaults.moving().unwrap(), [Glob::new("latest").unwrap()]);
+    assert_eq!(
+        defaults.moving().unwrap(),
+        [Glob::new("latest").unwrap(), Glob::new("sha256-*").unwrap()]
+    );
     assert_eq!(defaults.packages(), Ok(Vec::new()));
 }

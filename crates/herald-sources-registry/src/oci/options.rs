@@ -7,7 +7,7 @@ use herald_core::{
 use herald_ports::Secret;
 use herald_wire::Reading;
 use herald_wire::oci::{
-    GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS, Reach, Reached, names_repository, origin_of,
+    GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS, MOVING, Reach, Reached, names_repository, origin_of,
 };
 use jiff::SignedDuration;
 
@@ -36,9 +36,6 @@ const DOCKER_HUB_BLOBS: [&str; 2] = [
     "https://production.cloudfront.docker.com",
     "https://production.cloudflare.docker.com",
 ];
-
-/// The tags that move where `moving` is absent.
-const MOVING: [&str; 1] = ["latest"];
 
 /// The keys only a catalog source may give.
 const CATALOGUED: [&str; 5] = [
@@ -118,8 +115,10 @@ pub struct OciOptions {
     /// absent, and the registry's host otherwise.
     #[schemars(example = "docker.io")]
     pub registry_name: Option<String>,
-    /// Globs of the tags that move, such as `latest`, which are never
-    /// announced; `["latest"]` where absent.
+    /// Globs of the tags that move, such as `latest`, or that name no
+    /// version, which are never announced; `["latest", "sha256-*"]` where
+    /// absent, as a `sha256-<digest>` tag holds a signature or
+    /// attestation.
     pub moving: Option<Vec<String>>,
     /// The account `token` belongs to, sent with it as HTTP Basic to the
     /// registry's token service, or to the registry where it asks for

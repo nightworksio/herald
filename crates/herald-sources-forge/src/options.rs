@@ -33,7 +33,7 @@ pub use owner::{
     KEEP_MEMBERS, KEY, MOST_LISTED, MOST_MEMBERS, MOST_MEMBERS_ALLOWED, Members, Values,
 };
 pub(crate) use packages::{
-    CONTAINER, GITHUB_PACKAGE_TYPES, MOST_PACKAGES, MOST_PACKAGES_ALLOWED, MOVING, image_name,
+    CONTAINER, GITHUB_PACKAGE_TYPES, MOST_PACKAGES, MOST_PACKAGES_ALLOWED, image_name,
     registry_host,
 };
 pub use packages::{PackageVisibility, PackagesThrough};
@@ -334,8 +334,9 @@ pub struct SourceOptions {
     #[serde(default)]
     pub packages: Vec<String>,
     /// The container tags that move from one image to the next, which are
-    /// never announced, as globs as `include` writes them; `["latest"]`
-    /// where absent.
+    /// never announced, as globs as `include` writes them; `["latest",
+    /// "sha256-*"]` where absent, as a `sha256-<digest>` tag holds a
+    /// signature or attestation and names no version.
     pub moving: Option<Vec<String>>,
     /// The host of the container registry an image is named on, as in
     /// `registry.example:5000`: where absent, ghcr.io beside GitHub's API,
