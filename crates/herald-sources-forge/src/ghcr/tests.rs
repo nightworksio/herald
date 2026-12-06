@@ -673,6 +673,66 @@ fn a_ghcr_source_s_settings_and_answers_reach_what_it_announces() {
 }
 
 #[test]
+fn an_image_s_newest_tags_within_its_page_are_read_whatever_order_github_answers_them_in() {
+    let source = images(&GhcrOptions {
+        page: NonZeroUsize::new(2),
+        ..options()
+    });
+    let lone = json!([image(2, "lone", "public", None)]);
+    let taken = listed(&source, &ScriptedHttp::new(vec![answer(200, &lone)]))
+        .unwrap()
+        .members();
+    let poll = source.member(&taken[0]);
+    let http = ScriptedHttp::new(vec![Response {
+        headers: vec![
+            ("ETag".to_owned(), "\"v\"".to_owned()),
+            (
+                "Last-Modified".to_owned(),
+                "Tue, 29 Sep 2026 19:21:45 GMT".to_owned(),
+            ),
+        ],
+        ..answer(
+            200,
+            &json!([
+                {"created_at": "2026-01-01T00:00:00Z",
+                 "metadata": {"container": {"tags": ["v1.0.0"]}}},
+                {"created_at": "2026-03-01T00:00:00Z",
+                 "metadata": {"container": {"tags": ["v3.0.0", "sha256-c0ffee"]}}},
+                {"created_at": "2026-02-01T00:00:00Z",
+                 "metadata": {"container": {"tags": ["v2.0.0"]}}}
+            ]),
+        )
+    }]);
+    let found = polled(&poll, &http, None).unwrap().unwrap();
+    let identities: Vec<&str> = found
+        .events
+        .iter()
+        .map(|event| event.identity().as_str())
+        .collect();
+    assert_eq!(
+        identities,
+        [
+            "ghcr.io/nightworksio/lone/v3.0.0",
+            "ghcr.io/nightworksio/lone/v2.0.0"
+        ]
+    );
+    assert_eq!(
+        found.events[0].occurred(),
+        "2026-03-01T00:00:00Z".parse::<jiff::Timestamp>().unwrap()
+    );
+    assert_eq!(found.events[1].link("release"), None);
+    assert_eq!(found.etag.as_deref(), Some("\"v\""));
+    assert_eq!(
+        found.last_modified.as_deref(),
+        Some("Tue, 29 Sep 2026 19:21:45 GMT")
+    );
+    let failing = ScriptedHttp::new(vec![answer(500, &json!({"message": "down"}))]);
+    assert!(polled(&poll, &failing, None).is_err());
+    let unchanged = ScriptedHttp::new(vec![answer(304, &json!(null))]);
+    assert!(matches!(polled(&poll, &unchanged, None), Ok(None)));
+}
+
+#[test]
 fn an_owner_or_image_named_by_a_dot_segment_is_never_asked_for() {
     let dotted = images(&GhcrOptions {
         owner: "..".to_owned(),
