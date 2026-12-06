@@ -72,11 +72,7 @@ fn a_config_holding_a_rule_polls_hourly_and_reads_pull_requests() {
         directory.path(),
         &[
             "--chat",
-            "discord",
-            "--variant",
-            "bot",
-            "--with",
-            "channel=1566184281406177531",
+            "slack",
             "--announce",
             "herald:review-reminders",
             "--action",
@@ -86,7 +82,7 @@ fn a_config_holding_a_rule_polls_hourly_and_reads_pull_requests() {
             "--yes",
         ],
         "",
-        None,
+        Some(key()),
     );
     assert_eq!(done, Ok(crate::DONE));
     let text = workflow(directory.path(), GITHUB).unwrap();
@@ -98,7 +94,7 @@ fn a_config_holding_a_rule_polls_hourly_and_reads_pull_requests() {
         assert!(text.contains(written));
     }
     assert!(
-        text.ends_with("        with:\n          command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}\n        env:\n          HERALD_DISCORD_TOKEN: ${{ secrets.HERALD_DISCORD_TOKEN }}\n"));
+        text.ends_with("        with:\n          command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}\n        env:\n          HERALD_SLACK_WEBHOOK: ${{ secrets.HERALD_SLACK_WEBHOOK }}\n          HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}\n"));
 }
 
 #[test]

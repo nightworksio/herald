@@ -155,7 +155,10 @@ every record a real announcement reads.
 ## The store
 
 - A way in that reads its posts back, such as a bot, keeps "sent once" in
-  the posts themselves: the `markers` store, which needs nothing.
+  the posts themselves: the `markers` store, which needs nothing. It keeps
+  no cursors, so a preset holding a rule or a report
+  (`herald:review-reminders`), which `herald poll` runs from cursors, is
+  refused with it; the refusal names the store that keeps them here.
 - A webhook cannot read its posts back. On GitHub herald keeps its records
   in the Actions cache (`actions-cache`), on Forgejo on the repository's
   `herald-state` branch (`forgejo-branch`), and on GitLab on the project's

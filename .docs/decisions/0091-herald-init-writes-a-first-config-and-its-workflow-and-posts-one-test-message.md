@@ -91,7 +91,12 @@ herald's posts back, so the markers store cannot keep "sent once" for them
    every file and writes none; three refused answers or Ctrl-C write
    nothing, as in the merge-queue wizard.
 4. **The wizard picks the store.**
-   - A bot variant: `markers`, which needs nothing.
+   - A bot variant: `markers`, which needs nothing. A preset holding a
+     rule or a report (`herald:review-reminders`) is refused there, as
+     `--trigger schedule` is: `herald poll` runs them from cursors, which
+     the markers store does not keep, and the refusal names the store the
+     forge's webhook variant is given (`actions-cache` on GitHub), which
+     keeps them.
    - A webhook or email variant on GitHub: `actions-cache`, sealed with a
      key the wizard makes from the system's random generator and prints
      once, for the adopter to store as `HERALD_STORE_KEY`.

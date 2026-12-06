@@ -263,6 +263,33 @@ fn schedule_polls_alone_and_is_refused_on_the_markers_store() {
 }
 
 #[test]
+fn a_preset_holding_a_rule_is_refused_on_the_markers_store() {
+    let directory = tempfile::tempdir().unwrap();
+    git(directory.path(), "git@github.com:owner/app.git");
+    let (done, _) = init(
+        directory.path(),
+        &[
+            "--chat",
+            "discord",
+            "--variant",
+            "bot",
+            "--with",
+            "channel=1566184281406177531",
+            "--announce",
+            "herald:review-reminders",
+            "--yes",
+        ],
+        "",
+        None,
+    );
+    assert_eq!(
+        done,
+        Err("--announce: herald:review-reminders holds a rule or a report, which herald poll runs from cursors, and the markers store keeps none; leave it out, or answer a way in whose store keeps cursors, as actions-cache does".to_owned())
+    );
+    assert_eq!(written(directory.path()), None);
+}
+
+#[test]
 fn forgejo_offers_no_dispatch_and_doubts_any_release_its_workflows_make() {
     let directory = tempfile::tempdir().unwrap();
     git(directory.path(), "https://codeberg.org/owner/app.git");
