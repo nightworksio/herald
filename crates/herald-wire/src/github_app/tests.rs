@@ -406,7 +406,7 @@ fn the_variables_store_s_token_holds_variables_write_on_the_one_repository_alone
         )]);
         pollster::block_on(minted_narrowed(
             &scripted,
-            (API, Installation::Repository("o/r"), Some(9)),
+            (API, Installation::Fixed(9), None),
             ("herald", &jwt_of()),
             &narrowed,
         ))

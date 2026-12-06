@@ -41,18 +41,18 @@ impl Loader<'_> {
         if !kind.retained() {
             let store = kind.parse(self, Spanned::new(span.clone(), DeValue::Table(table)))?;
             return self
-                .held(store, &span)
+                .coherent(store, &span)
                 .map(|store| (store, Default::default()));
         }
         let (rest, records) = kept(span.clone(), table);
         let kept = self.records(records);
         let store = kind.parse(self, rest)?;
-        Some((self.held(store, &span)?, kept?))
+        Some((self.coherent(store, &span)?, kept?))
     }
 
     /// `store`, where its options hold together; refused at `span`
     /// otherwise.
-    fn held(&mut self, store: ConfiguredStore, span: &Range<usize>) -> Option<ConfiguredStore> {
+    fn coherent(&mut self, store: ConfiguredStore, span: &Range<usize>) -> Option<ConfiguredStore> {
         match store.checked() {
             Ok(()) => Some(store),
             Err((key, why)) => {
