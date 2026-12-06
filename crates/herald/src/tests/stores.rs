@@ -105,6 +105,20 @@ fn a_release_is_announced_once_through_the_actions_cache() {
     setup
         .vars
         .insert("GITHUB_REF".to_owned(), "refs/heads/main".to_owned());
+    setup
+        .vars
+        .insert("ACTIONS_CACHE_MODE".to_owned(), "read".to_owned());
+    let read_only = herald(&setup, &world, &ANNOUNCE);
+    let said = format!("{}{}", read_only.out, read_only.err);
+    assert_ne!(read_only.code, DONE, "{said}");
+    assert!(
+        said.contains("the store takes no write from this run: GitHub gives this run's job read-only access to the Actions cache"),
+        "{said}"
+    );
+    assert!(world.state.lock().unwrap().cache.is_empty());
+    setup
+        .vars
+        .insert("ACTIONS_CACHE_MODE".to_owned(), "write".to_owned());
     let first = herald(&setup, &world, &ANNOUNCE);
     assert_eq!(
         (first.code, first.out.as_str(), first.err.as_str()),

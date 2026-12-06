@@ -175,6 +175,8 @@ a run on the default branch saved, and nothing a run on a release's tag saved,
 so herald saves its records only from a run on the default branch; a run on a
 tag reads them and refuses to write, saying why
 ([ADR-0005](.docs/decisions/0005-an-announcement-is-sent-once-and-finished-if-interrupted.md)).
+So does a run whose job GitHub gives read-only access to the cache, as
+`ACTIONS_CACHE_MODE` names it.
 The release's workflow announces it by dispatching herald's on the default
 branch, from a job granted `actions: write`:
 

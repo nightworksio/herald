@@ -7,6 +7,7 @@ use herald_kinds::{
 };
 use herald_ports::{Method, RecordOptions};
 
+use crate::mode::{MODE, limited};
 use crate::{ActionsCache, Saves, StoreOptions};
 
 /// The Actions cache's results service, as herald's Action hands it on.
@@ -28,7 +29,10 @@ const SCOPED: &str = "The Actions cache keeps what a run saves for runs on its r
 
 /// What the Actions cache keeps apart and drops, where a run on any ref
 /// saves (ADR-0005).
-const EACH_REF: &str = "The Actions cache keeps what a run saves for runs on its ref, every run restoring what a run on the default branch saved, and drops what no run reads for a week: with saves = \"each-ref\", what a run on a tag, a pull request or another branch saves is not seen by a run on the default branch, which announces again what that run announced.";
+const EACH_REF: &str = "The Actions cache keeps what a run saves for runs on its ref, every run restoring what a run on the default branch saved, and drops what no run reads for a week: with saves = \"each-ref\", a run on any ref saves.";
+
+/// What `saves = "each-ref"` costs (ADR-0005).
+const SPLIT: &str = "the records split per ref: what a run on a tag, a pull request or another branch saves is not seen by a run on the default branch, which announces again what that run announced";
 
 /// Why a run on the ref `at`, in a repository whose default branch is
 /// `default`, saves no generation where a run on the default branch alone
@@ -123,6 +127,13 @@ impl StoreConfig for StoreOptions {
         })
     }
 
+    fn loosened(&self) -> Vec<(&'static str, &'static str)> {
+        match self.saves {
+            Saves::DefaultBranch => Vec::new(),
+            Saves::EachRef => vec![("saves", SPLIT)],
+        }
+    }
+
     fn open<'s, 'o: 's>(
         &'s self,
         opening: Arc<dyn Opening + 'o>,
@@ -138,10 +149,10 @@ impl StoreConfig for StoreOptions {
                     "the actions-cache store runs through herald's Action",
                 )
                 .await?;
-            let refused = match self.saves {
+            let refused = limited(opening.var(MODE))?.or_else(|| match self.saves {
                 Saves::DefaultBranch => unsaved(opening.var(REF), opening.var(DEFAULT_BRANCH)),
                 Saves::EachRef => None,
-            };
+            });
             let cache = ActionsCache::new(results, token, self.prefix.as_deref())
                 .keeping(&self.keeps)
                 .refusing(refused);
@@ -186,11 +197,13 @@ mod tests {
             Some("add \"notes\" to its keeps")
         );
         assert!(!options.reads_posts());
+        assert_eq!(options.loosened(), vec![]);
         let each_ref = StoreOptions {
             saves: Saves::EachRef,
             ..options
         };
         assert_eq!(each_ref.note(), Some(EACH_REF));
+        assert_eq!(each_ref.loosened(), vec![("saves", SPLIT)]);
     }
 
     #[test]
