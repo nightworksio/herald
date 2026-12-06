@@ -1,6 +1,7 @@
 //! GitLab.com, or a self-managed GitLab: herald's records kept on a branch
 //! of a project, a release of the test project announced once and a second
-//! run sending nothing, in a project that holds history and in an empty one.
+//! run sending nothing, in a project that holds history and in an empty one,
+//! and a directory of more records than one page lists read whole.
 
 use serde_json::{Value, json};
 
@@ -9,6 +10,7 @@ use crate::env::{Env, Secret};
 use crate::events::{STORE_KEY, Stamp, notes};
 use crate::herald::{Given, Herald, Place};
 use crate::http::{Api, Body};
+use crate::records::{self, LEDGER};
 use crate::services::discord::{self, Bot, CHANNEL, TOKEN as DISCORD_TOKEN};
 
 /// A project access token of the test project, role Maintainer, scope
@@ -27,6 +29,9 @@ pub(crate) const GROUP: &str = "HERALD_LIVE_GITLAB_GROUP";
 pub(crate) const URL: &str = "HERALD_LIVE_GITLAB_URL";
 
 const GITLAB: &str = "https://gitlab.com";
+/// How many entries of a tree one page lists: the most GitLab answers a
+/// page, as herald's store asks for.
+const PAGE: usize = 100;
 
 pub(crate) const CHECKS: &[Check] = &[
     Check {
@@ -38,6 +43,11 @@ pub(crate) const CHECKS: &[Check] = &[
         name: "gitlab::a_branch_store_starts_in_an_empty_project",
         needs: &[TOKEN, PROJECT, GROUP_TOKEN, GROUP, DISCORD_TOKEN, CHANNEL],
         run: empty_project,
+    },
+    Check {
+        name: "gitlab::a_branch_store_reads_a_directory_past_its_first_page",
+        needs: &[TOKEN, PROJECT, DISCORD_TOKEN, CHANNEL],
+        run: paged,
     },
 ];
 
@@ -289,6 +299,143 @@ fn empty_project(env: &Env) -> Result<(), Failure> {
     .and_then(|()| twice(env, (&gitlab, &source), (&keeper, &empty)));
     cleaned(checked, || {
         keeper.delete(&format!("/projects/{}", empty.id))
+    })
+}
+
+/// The names of the first page of the tree `path` on `branch` of
+/// `project`, listed as herald's store lists it.
+fn first_page(
+    gitlab: &Gitlab,
+    project: &Project,
+    (branch, path): (&str, &str),
+) -> Result<Vec<String>, Failure> {
+    let per_page = PAGE.to_string();
+    let listed = gitlab
+        .api
+        .get(
+            &format!("/projects/{}/repository/tree", project.id),
+            &[
+                ("path", path),
+                ("ref", branch),
+                ("per_page", &per_page),
+                ("pagination", "keyset"),
+            ],
+        )?
+        .ok()?
+        .json()?;
+    Ok(listed
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.get("name").and_then(Value::as_str))
+        .map(|name| format!("{path}/{name}"))
+        .collect())
+}
+
+/// A commit of `actions` on `branch` of `project`, made from `start` where
+/// the branch is new.
+fn committed(
+    gitlab: &Gitlab,
+    project: &Project,
+    (branch, start): (&str, Option<&str>),
+    actions: Vec<Value>,
+) -> Result<(), Failure> {
+    let mut body = json!({
+        "branch": branch,
+        "commit_message": "herald-live: seeded records",
+        "actions": actions,
+    });
+    if let Some(start) = start {
+        body["start_branch"] = json!(start);
+    }
+    gitlab
+        .send(
+            "POST",
+            &format!("/projects/{}/repository/commits", project.id),
+            &body,
+        )
+        .map(|_| ())
+}
+
+/// One record more than a page lists, seeded on a new branch in herald's
+/// record format and sealed with the store's key, the one the first page
+/// does not list then sealed with another key: `herald housekeep` reads
+/// every entry of the ledger, so it names that one alone as unreadable.
+fn paged(env: &Env) -> Result<(), Failure> {
+    let gitlab = Gitlab::of(env, TOKEN)?;
+    let project = gitlab.project(env.var(PROJECT)?)?;
+    let herald = Herald::of(env)?;
+    let (bot, discord) = Bot::of(env)?;
+    let word = Stamp::new().word();
+    let reference = project
+        .default_branch
+        .clone()
+        .ok_or_else(|| Failure::new(format!("{} has no default branch", project.path)))?;
+    let branch = format!("herald-state-{word}");
+    let key = Secret::made(STORE_KEY, format!("{word}-store"));
+    let seeds: Vec<(String, Vec<u8>)> = (0..=PAGE)
+        .map(|at| {
+            let made = records::key(&format!("{word}-{at}"));
+            (records::entry_path(&made), records::entry(&made))
+        })
+        .collect();
+    let seeded = seeds
+        .iter()
+        .flat_map(|(path, entry)| {
+            records::written(path, 1, &records::sealed(key.expose(), path, entry))
+        })
+        .collect();
+    committed(&gitlab, &project, (&branch, Some(&reference)), seeded)?;
+    let checked = first_page(&gitlab, &project, (&branch, LEDGER)).and_then(|listed| {
+        let unlisted: Vec<&(String, Vec<u8>)> = seeds
+            .iter()
+            .filter(|(path, _)| !listed.contains(path))
+            .collect();
+        let [(last, entry)] = unlisted.as_slice() else {
+            return Err(Failure::new(format!(
+                "GitLab's first page of {LEDGER} on {branch} left {} of the {} records unlisted, not one",
+                unlisted.len(),
+                seeds.len()
+            )));
+        };
+        let foreign = records::sealed(&format!("{word}-other"), last, entry);
+        committed(&gitlab, &project, (&branch, None), records::written(last, 2, &foreign))?;
+        let place = Place::new(&config(
+            ((&gitlab, &project), &branch),
+            (&gitlab, &project),
+            &word,
+            &bot.channel,
+        ))?;
+        let ran = herald
+            .run(
+                &place,
+                &["housekeep"],
+                &[
+                    Given::secret(&gitlab.token),
+                    Given::secret(&discord),
+                    Given::secret(&key),
+                ],
+            )?
+            .succeeded("housekeep")?;
+        let said = format!("{}{}", ran.out, ran.err);
+        let skipped = |path: &str| said.contains(&format!("the record {path} could not be read"));
+        ensure(skipped(last), || {
+            format!("housekeep did not name {last}, the record past the first page:\n{said}")
+        })?;
+        let read_as_unreadable: Vec<&String> = seeds
+            .iter()
+            .map(|(path, _)| path)
+            .filter(|path| *path != last && skipped(path))
+            .collect();
+        ensure(read_as_unreadable.is_empty(), || {
+            format!("housekeep could not read records seeded in herald's format: {read_as_unreadable:?}")
+        })
+    });
+    cleaned(checked, || {
+        gitlab.delete(&format!(
+            "/projects/{}/repository/branches/{branch}",
+            project.id
+        ))
     })
 }
 
