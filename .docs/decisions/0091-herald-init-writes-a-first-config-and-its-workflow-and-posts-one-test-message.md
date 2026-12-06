@@ -1,6 +1,6 @@
 # ADR-0091: `herald init` writes a first config and its workflow, and posts one test message
 
-**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05; decision 5 extended by [ADR-0117](0117-init-and-doctor-read-whether-the-repository-s-actions-settings-allow-herald-s-action-and-say-unknown-where-they-cannot-tell.md), which reads whether the repository's Actions settings allow the workflow's actions
+**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05; decision 5 extended by [ADR-0117](0117-init-and-doctor-read-whether-the-repository-s-actions-settings-allow-herald-s-action-and-say-unknown-where-they-cannot-tell.md), which reads whether the repository's Actions settings allow the workflow's actions; decision 7's line naming the post amended in place on 2026-12-06
 **Date:** 2026-11-27
 
 ## Context
@@ -168,7 +168,10 @@ herald's posts back, so the markers store cannot keep "sent once" for them
    prompt is shown and nothing is posted, even where the environment holds
    the credential: it prints the command to run later. A refused
    credential leaves the files written and names the secret to fix and the
-   command to retry. The exit code is the doctor's.
+   command to retry. The exit code is the doctor's. The line saying a test
+   message was posted names its link as the destination answered it, or
+   its id where the destination answered no link, so the person running it
+   can open it; doctor's own `--post` says the same.
 8. **The native CLI alone runs it**, since it writes files. `--runs none`
    prints the `herald doctor --layer <host>` line for a host chosen by
    `--host`, `server` where absent. `--host` with a workflow, and

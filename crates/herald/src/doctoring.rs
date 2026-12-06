@@ -11,12 +11,13 @@ use std::io::Write;
 use clap::{Args, ValueEnum};
 use herald_compose::{Composed, Host, Hosting, ServingOn, Through, told};
 use herald_config::{Config, Rotation, Uses};
+use herald_core::{Facts, web_url};
 use herald_crypto::RingSigner;
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{
-    Announced, EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier,
-    approve_bot_doctored, approve_tokens_doctored, doctor, egress_guarded, handed_over,
-    kept_tokens, keys, online, opened_sessions, recalls, shared, trial,
+    EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier, Tried, approve_bot_doctored,
+    approve_tokens_doctored, doctor, egress_guarded, handed_over, kept_tokens, keys, online,
+    opened_sessions, recalls, shared, trial,
 };
 use herald_native::{NativeSockets, TokioTimer};
 use herald_ports::{Clock as _, Keyring, Secrets as _, Store};
@@ -71,13 +72,13 @@ pub(crate) struct DoctorArgs {
 pub(crate) struct Posting;
 
 impl<H: Host> Through<H> for Posting {
-    type Done = Vec<Announced>;
+    type Done = Vec<Tried>;
 
     async fn through<S: Store, K: Keyring>(
         self,
         serving: &ServingOn<'_, H, S, K>,
         run: &str,
-    ) -> Vec<Announced> {
+    ) -> Vec<Tried> {
         trial(serving.config, serving.connected, serving.ports, run).await
     }
 }
@@ -137,10 +138,11 @@ impl<H: Host> Through<H> for Rotating {
 }
 
 /// What each route's test message did, as findings: a note where it was
-/// posted, and a gap where it was not.
-pub(crate) fn posted(config: &Config, tried: &[Announced]) -> Findings {
+/// posted, naming the post's link or its id as its destination answered
+/// them, and a gap where it was not.
+pub(crate) fn posted(config: &Config, tried: &[Tried]) -> Findings {
     let mut findings = Findings::default();
-    for announced in tried {
+    for Tried { announced, posted } in tried {
         let id = announced.route.as_str();
         let index = config
             .routes
@@ -149,8 +151,9 @@ pub(crate) fn posted(config: &Config, tried: &[Announced]) -> Findings {
             .unwrap_or_default();
         if let Outcome::Sent { steps } = &announced.outcome {
             findings.notes.push(format!(
-                "A test message was posted on the route {id} ({}).",
-                told::steps(steps)
+                "A test message was posted on the route {id} ({}){}.",
+                told::steps(steps),
+                at(posted.as_ref())
             ));
         } else {
             findings.gaps.push(Gap {
@@ -162,6 +165,21 @@ pub(crate) fn posted(config: &Config, tried: &[Announced]) -> Findings {
         }
     }
     findings
+}
+
+/// Where a test message landed, as its destination answered: its link, or
+/// its id where it gave no link.
+fn at(posted: Option<&Facts>) -> String {
+    let link = posted
+        .and_then(|facts| facts.permalink.as_deref())
+        .filter(|link| web_url(link));
+    match (link, posted.and_then(|facts| facts.message.as_deref())) {
+        (Some(link), _) => format!(": {link}"),
+        (None, Some(message)) => {
+            format!(" as message {message}, its destination answering no link")
+        }
+        (None, None) => ", its destination answering no link or id".to_owned(),
+    }
 }
 
 /// The first layer that serves a gap, as the JSON names it.
@@ -570,6 +588,32 @@ pub(crate) fn unread(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_test_message_is_named_by_its_link_else_by_its_id() {
+        let facts = |message: Option<&str>, permalink: Option<&str>| Facts {
+            message: message.map(ToOwned::to_owned),
+            thread: None,
+            permalink: permalink.map(ToOwned::to_owned),
+        };
+        assert_eq!(
+            at(Some(&facts(Some("1"), Some("https://chat.example/p/1")))),
+            ": https://chat.example/p/1"
+        );
+        assert_eq!(
+            at(Some(&facts(Some("1"), Some("javascript:alert(1)")))),
+            " as message 1, its destination answering no link"
+        );
+        assert_eq!(
+            at(Some(&facts(Some("1"), None))),
+            " as message 1, its destination answering no link"
+        );
+        assert_eq!(
+            at(Some(&facts(None, None))),
+            ", its destination answering no link or id"
+        );
+        assert_eq!(at(None), ", its destination answering no link or id");
+    }
 
     #[test]
     fn each_first_layer_is_named_in_json_as_its_tier_is() {

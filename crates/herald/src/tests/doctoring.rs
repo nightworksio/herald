@@ -424,7 +424,7 @@ fn post_sends_one_test_message_per_route_and_keeps_no_record() {
     assert_eq!(run.code, DONE, "{}", run.out);
     assert!(
         run.out
-            .contains("A test message was posted on the route releases (post)."),
+            .contains("A test message was posted on the route releases (post) as message 1, its destination answering no link."),
         "{}",
         run.out
     );
@@ -481,7 +481,7 @@ fn a_test_message_that_did_not_land_is_named_at_its_own_route() {
     );
     assert!(
         run.out
-            .contains("A test message was posted on the route releases (post)."),
+            .contains("A test message was posted on the route releases (post) as message 1, its destination answering no link."),
         "{}",
         run.out
     );

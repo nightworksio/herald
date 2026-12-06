@@ -74,7 +74,8 @@ with the app-level token, Discord's gateway and a Matrix sync, and leaves it as
 soon as the platform takes it up, so a wrong or scope-less `xapp-` token shows
 before `herald server` starts. `--online --post` also posts one test message
 to each route's destination, a plain post with no crosspost, thread, pin or
-mention, kept in memory so no real announcement is held back by it. A
+mention, kept in memory so no real announcement is held back by it, and names
+the post's link, or its id where the destination answers no link. A
 destination's interactions word it with `test_title` and `test_body`, which
 `{{ route }}` names the route in.
 
