@@ -90,12 +90,12 @@ impl RepoVariables {
     /// `writer` gives, taking its lock as `holder`, a value no other run
     /// takes it as.
     #[must_use]
-    pub fn store<'a, H: Http>(
+    pub fn store<H: Http>(
         self,
         http: H,
         holder: impl Into<String>,
-        writer: Writer<'a>,
-    ) -> RepoVariablesStore<'a, H> {
+        writer: Writer<'_>,
+    ) -> RepoVariablesStore<'_, H> {
         RecordStore::new(VariableRecords {
             variables: self,
             http,
