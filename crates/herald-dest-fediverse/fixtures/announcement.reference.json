@@ -6,7 +6,7 @@
         "url": "https://mastodon.example/api/v1/statuses",
         "headers": {
           "Authorization": "Bearer «secret:HERALD_MASTODON_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json",
           "Idempotency-Key": "da765393824b2f92d4e0df694048a62b994615c2ca027d5a69263e41b6828159"
         },
@@ -39,7 +39,7 @@
         "url": "https://mastodon.example/api/v1/statuses",
         "headers": {
           "Authorization": "Bearer «secret:HERALD_MASTODON_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json",
           "Idempotency-Key": "da765393824b2f92d4e0df694048a62b994615c2ca027d5a69263e41b6828159.1"
         },

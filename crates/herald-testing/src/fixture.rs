@@ -5,13 +5,15 @@ use herald_ports::{Http, HttpError, Request, Response};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use herald_ports::Segment;
+use herald_core::itself::unversioned;
+use herald_ports::{SecretText, Segment};
 
 use crate::audit::{credentials, secret_header};
 use crate::lock;
 use crate::scrub::Scrub;
 
-/// A request as a fixture holds it: its secrets redacted, a JSON body as JSON.
+/// A request as a fixture holds it: its secrets redacted, herald's version in
+/// its `User-Agent` shown as `«version»`, a JSON body as JSON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Recorded {
     /// The method.
@@ -37,13 +39,21 @@ impl Recorded {
             headers: request
                 .headers
                 .iter()
-                .map(|(name, value)| (name.clone(), value.redacted()))
+                .map(|(name, value)| (name.clone(), shown_header(name, value)))
                 .collect(),
             body: match request.shown_body() {
                 Some(shown) if request.sealed => Some(Value::String(shown)),
                 _ => body(&request.body),
             },
         }
+    }
+}
+
+fn shown_header(name: &str, value: &SecretText) -> String {
+    if name.eq_ignore_ascii_case("User-Agent") {
+        unversioned(&value.redacted())
+    } else {
+        value.redacted()
     }
 }
 

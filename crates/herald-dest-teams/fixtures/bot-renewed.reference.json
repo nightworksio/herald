@@ -7,7 +7,7 @@
         "headers": {
           "Accept": "application/json",
           "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "body": "«sealed: 157 bytes»"
       },
@@ -30,7 +30,7 @@
         "url": "https://smba.example/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
         "headers": {
           "Authorization": "Bearer «secret:the Microsoft Teams bot's token»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json; charset=utf-8"
         },
         "body": {
@@ -90,7 +90,7 @@
         "url": "https://smba.example/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
         "headers": {
           "Authorization": "Bearer «secret:the Microsoft Teams bot's token»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json; charset=utf-8"
         },
         "body": {
@@ -151,7 +151,7 @@
         "headers": {
           "Accept": "application/json",
           "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "body": "«sealed: 157 bytes»"
       },
@@ -174,7 +174,7 @@
         "url": "https://smba.example/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
         "headers": {
           "Authorization": "Bearer «secret:the Microsoft Teams bot's token»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json; charset=utf-8"
         },
         "body": {
@@ -235,7 +235,7 @@
         "headers": {
           "Accept": "application/json",
           "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "body": "«sealed: 157 bytes»"
       },
@@ -258,7 +258,7 @@
         "url": "https://smba.example/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
         "headers": {
           "Authorization": "Bearer «secret:the Microsoft Teams bot's token»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json; charset=utf-8"
         },
         "body": {
@@ -318,7 +318,7 @@
         "url": "https://smba.example/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
         "headers": {
           "Authorization": "Bearer «secret:the Microsoft Teams bot's token»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json; charset=utf-8"
         },
         "body": {
@@ -379,7 +379,7 @@
         "headers": {
           "Accept": "application/json",
           "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "body": "«sealed: 157 bytes»"
       },
@@ -402,7 +402,7 @@
         "url": "https://smba.example/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
         "headers": {
           "Authorization": "Bearer «secret:the Microsoft Teams bot's token»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json; charset=utf-8"
         },
         "body": {

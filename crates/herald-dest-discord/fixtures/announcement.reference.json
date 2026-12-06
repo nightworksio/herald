@@ -7,7 +7,7 @@
         "headers": {
           "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
           "Content-Type": "application/json",
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         },
         "body": {
           "content": "<@&1566190000000000001>",
@@ -82,7 +82,7 @@
         "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/1566200000000000001/crosspost",
         "headers": {
           "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },
       "response": {
@@ -119,7 +119,7 @@
         "headers": {
           "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
           "Content-Type": "application/json",
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         },
         "body": {
           "name": "php-mutation-gate v0.1.0",
@@ -143,7 +143,7 @@
         "headers": {
           "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
           "Content-Type": "application/json",
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         },
         "body": {
           "content": "- the gate",
@@ -179,7 +179,7 @@
         "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/pins/1566200000000000001",
         "headers": {
           "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },
       "response": {
@@ -192,7 +192,7 @@
         "url": "https://discord.com/api/v10/users/@me",
         "headers": {
           "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },
       "response": {
@@ -210,7 +210,7 @@
         "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/pins?limit=50",
         "headers": {
           "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },
       "response": {
@@ -331,7 +331,7 @@
         "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/pins/1566200000000000008",
         "headers": {
           "Authorization": "Bot «secret:HERALD_DISCORD_TOKEN»",
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         }
       },
       "response": {

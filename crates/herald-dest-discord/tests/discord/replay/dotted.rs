@@ -13,7 +13,7 @@ const DOTTED: &str = "the Discord id in the request's path is empty or a dot seg
 fn named_bot() -> Replay {
     Replay::of(
         Fixture::from_json(
-            r#"{"exchanges":[{"request":{"method":"GET","url":"https://discord.com/api/v10/users/@me","headers":{"Authorization":"Bot «secret:HERALD_DISCORD_TOKEN»","User-Agent":"DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"}},"response":{"status":200,"body":{"id":"1566190000000000009"}}}]}"#,
+            r#"{"exchanges":[{"request":{"method":"GET","url":"https://discord.com/api/v10/users/@me","headers":{"Authorization":"Bot «secret:HERALD_DISCORD_TOKEN»","User-Agent":"DiscordBot (https://github.com/nightworksio/herald, «version»)"}},"response":{"status":200,"body":{"id":"1566190000000000009"}}}]}"#,
         )
         .unwrap(),
     )

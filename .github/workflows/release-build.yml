@@ -5,7 +5,8 @@ name: release-build
 # the wasi:http component and its Spin build, the wasm module's archive per
 # platform, and SHA256SUMS over them all. With `publish`, each file is
 # attested here, the bundles are laid beside the files, and the image, the
-# components and the chart are pushed to GHCR, signed and attested. The
+# components and the chart are pushed to GHCR, signed and attested, once
+# each binary a runner runs and each file's SBOM name the tag's version. The
 # release workflow calls it for a verified tag; no later job reaches the
 # signing, so every verification names this workflow as the signer (SLSA
 # Build Level 3). Without `publish`, everything is built and checked and
@@ -41,16 +42,22 @@ jobs:
         include:
           - target: x86_64-unknown-linux-musl
             runner: ubuntu-24.04
+            runs: true
           - target: aarch64-unknown-linux-musl
             runner: ubuntu-24.04-arm
+            runs: true
           - target: x86_64-apple-darwin
             runner: macos-15
+            runs: false
           - target: aarch64-apple-darwin
             runner: macos-15
+            runs: true
           - target: x86_64-pc-windows-msvc
             runner: windows-2025
+            runs: false
           - target: aarch64-pc-windows-msvc
             runner: windows-11-arm
+            runs: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,6 +92,14 @@ jobs:
           fi
           rustup target add "${TARGET}"
           cargo auditable build --locked --release --package herald --target "${TARGET}"
+      # A release's binary names its tag's version (ADR-0113), checked where
+      # the runner runs it; every file's SBOM is checked for it too.
+      - name: Check the binary names the tag's version
+        if: inputs.publish && matrix.runs
+        env:
+          TAG: ${{ github.ref_name }}
+          HERALD: target/${{ matrix.target }}/release/herald
+        run: python3 .github/scripts/release.py check-version
       - name: Archive
         shell: bash
         env:
@@ -232,6 +247,7 @@ jobs:
           MEMBER: ${{ matrix.member }}
           CRATE: ${{ matrix.crate }}
           SBOMS: sboms
+          TAG: ${{ inputs.publish && github.ref_name || '' }}
         run: .github/scripts/sbom.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -400,7 +416,7 @@ jobs:
   oci:
     name: oci
     if: inputs.publish
-    needs: [binary, wasm]
+    needs: [binary, wasm, sbom]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

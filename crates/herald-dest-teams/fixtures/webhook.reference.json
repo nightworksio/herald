@@ -44,7 +44,7 @@
         },
         "headers": {
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "«secret:HERALD_TEAMS_WEBHOOK»"
@@ -78,7 +78,7 @@
         },
         "headers": {
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "«secret:HERALD_TEAMS_WEBHOOK»"
@@ -131,7 +131,7 @@
         },
         "headers": {
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "«secret:HERALD_TEAMS_WEBHOOK»"
@@ -193,7 +193,7 @@
         },
         "headers": {
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "«secret:HERALD_TEAMS_WEBHOOK»"
@@ -247,7 +247,7 @@
         },
         "headers": {
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "«secret:HERALD_TEAMS_WEBHOOK»"
@@ -303,7 +303,7 @@
         },
         "headers": {
           "Content-Type": "application/json; charset=utf-8",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "«secret:HERALD_TEAMS_WEBHOOK»"

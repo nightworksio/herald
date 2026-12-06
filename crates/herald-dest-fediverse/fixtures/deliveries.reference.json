@@ -36,7 +36,7 @@
           "Date": "Tue, 03 Nov 2026 08:00:00 GMT",
           "Digest": "SHA-256=bxY9zY2jTFijA170JEbdu5K7jqQ0yhBRNvl1hQnDQ00=",
           "Signature": "keyId=\"https://herald.example/users/php-mutation-gate#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date digest content-type\",signature=\"UnNhU2hhMjU2fHRoZS1rZXl8KHJlcXVlc3QtdGFyZ2V0KTogcG9zdCAvaW5ib3gKaG9zdDogc29jaWFsLmV4YW1wbGUKZGF0ZTogVHVlLCAwMyBOb3YgMjAyNiAwODowMDowMCBHTVQKZGlnZXN0OiBTSEEtMjU2PWJ4WTl6WTJqVEZpakExNzBKRWJkdTVLN2pxUTB5aEJSTnZsMWhRbkRRMDA9CmNvbnRlbnQtdHlwZTogYXBwbGljYXRpb24vYWN0aXZpdHkranNvbg==\"",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://social.example/inbox"
@@ -81,7 +81,7 @@
           "Date": "Tue, 03 Nov 2026 08:00:00 GMT",
           "Digest": "SHA-256=bxY9zY2jTFijA170JEbdu5K7jqQ0yhBRNvl1hQnDQ00=",
           "Signature": "keyId=\"https://herald.example/users/php-mutation-gate#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date digest content-type\",signature=\"UnNhU2hhMjU2fHRoZS1rZXl8KHJlcXVlc3QtdGFyZ2V0KTogcG9zdCAvaW5ib3gKaG9zdDogZ29uZS5leGFtcGxlCmRhdGU6IFR1ZSwgMDMgTm92IDIwMjYgMDg6MDA6MDAgR01UCmRpZ2VzdDogU0hBLTI1Nj1ieFk5elkyalRGaWpBMTcwSkViZHU1SzdqcVEweWhCUk52bDFoUW5EUTAwPQpjb250ZW50LXR5cGU6IGFwcGxpY2F0aW9uL2FjdGl2aXR5K2pzb24=\"",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://gone.example/inbox"
@@ -127,7 +127,7 @@
           "Date": "Tue, 03 Nov 2026 08:00:00 GMT",
           "Digest": "SHA-256=bxY9zY2jTFijA170JEbdu5K7jqQ0yhBRNvl1hQnDQ00=",
           "Signature": "keyId=\"https://herald.example/users/php-mutation-gate#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date digest content-type\",signature=\"UnNhU2hhMjU2fHRoZS1rZXl8KHJlcXVlc3QtdGFyZ2V0KTogcG9zdCAvaW5ib3gKaG9zdDogYnVzeS5leGFtcGxlCmRhdGU6IFR1ZSwgMDMgTm92IDIwMjYgMDg6MDA6MDAgR01UCmRpZ2VzdDogU0hBLTI1Nj1ieFk5elkyalRGaWpBMTcwSkViZHU1SzdqcVEweWhCUk52bDFoUW5EUTAwPQpjb250ZW50LXR5cGU6IGFwcGxpY2F0aW9uL2FjdGl2aXR5K2pzb24=\"",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://busy.example/inbox"
@@ -175,7 +175,7 @@
           "Date": "Tue, 03 Nov 2026 08:00:00 GMT",
           "Digest": "SHA-256=bxY9zY2jTFijA170JEbdu5K7jqQ0yhBRNvl1hQnDQ00=",
           "Signature": "keyId=\"https://herald.example/users/php-mutation-gate#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date digest content-type\",signature=\"UnNhU2hhMjU2fHRoZS1rZXl8KHJlcXVlc3QtdGFyZ2V0KTogcG9zdCAvaW5ib3gKaG9zdDogZG93bi5leGFtcGxlCmRhdGU6IFR1ZSwgMDMgTm92IDIwMjYgMDg6MDA6MDAgR01UCmRpZ2VzdDogU0hBLTI1Nj1ieFk5elkyalRGaWpBMTcwSkViZHU1SzdqcVEweWhCUk52bDFoUW5EUTAwPQpjb250ZW50LXR5cGU6IGFwcGxpY2F0aW9uL2FjdGl2aXR5K2pzb24=\"",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://down.example/inbox"
@@ -220,7 +220,7 @@
           "Date": "Tue, 03 Nov 2026 08:00:00 GMT",
           "Digest": "SHA-256=bxY9zY2jTFijA170JEbdu5K7jqQ0yhBRNvl1hQnDQ00=",
           "Signature": "keyId=\"https://herald.example/users/php-mutation-gate#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date digest content-type\",signature=\"UnNhU2hhMjU2fHRoZS1rZXl8KHJlcXVlc3QtdGFyZ2V0KTogcG9zdCAvdXNlcnMvYW5hL2luYm94Cmhvc3Q6IHN0cmljdC5leGFtcGxlCmRhdGU6IFR1ZSwgMDMgTm92IDIwMjYgMDg6MDA6MDAgR01UCmRpZ2VzdDogU0hBLTI1Nj1ieFk5elkyalRGaWpBMTcwSkViZHU1SzdqcVEweWhCUk52bDFoUW5EUTAwPQpjb250ZW50LXR5cGU6IGFwcGxpY2F0aW9uL2FjdGl2aXR5K2pzb24=\"",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://strict.example/users/ana/inbox"
@@ -268,7 +268,7 @@
           "Date": "Tue, 03 Nov 2026 08:00:00 GMT",
           "Digest": "SHA-256=bxY9zY2jTFijA170JEbdu5K7jqQ0yhBRNvl1hQnDQ00=",
           "Signature": "keyId=\"https://herald.example/users/php-mutation-gate#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date digest content-type\",signature=\"UnNhU2hhMjU2fHRoZS1rZXl8KHJlcXVlc3QtdGFyZ2V0KTogcG9zdCAvaW5ib3g/c2hhcmVkPTEKaG9zdDogb2RkLmV4YW1wbGU6ODQ0MwpkYXRlOiBUdWUsIDAzIE5vdiAyMDI2IDA4OjAwOjAwIEdNVApkaWdlc3Q6IFNIQS0yNTY9YnhZOXpZMmpURmlqQTE3MEpFYmR1NUs3anFRMHloQlJOdmwxaFFuRFEwMD0KY29udGVudC10eXBlOiBhcHBsaWNhdGlvbi9hY3Rpdml0eStqc29u\"",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         },
         "method": "POST",
         "url": "https://odd.example:8443/inbox?shared=1"

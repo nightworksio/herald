@@ -6,7 +6,7 @@
         "url": "«secret:HERALD_DISCORD_WEBHOOK»?wait=true&with_components=true",
         "headers": {
           "Content-Type": "application/json",
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         },
         "body": {
           "content": "<@&1566190000000000001>",
@@ -80,7 +80,7 @@
         "url": "«secret:HERALD_DISCORD_WEBHOOK»?wait=true",
         "headers": {
           "Content-Type": "application/json",
-          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, 0.0.0)"
+          "User-Agent": "DiscordBot (https://github.com/nightworksio/herald, «version»)"
         },
         "body": {
           "content": "- the gate",

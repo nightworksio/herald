@@ -156,6 +156,26 @@ class Check(unittest.TestCase):
         with self.assertRaisesRegex(sbom.Refused, "nothing it is built from"):
             sbom.check({"spdxVersion": "SPDX-2.3", "packages": [{"name": "herald"}]}, "herald")
 
+    def test_the_root_at_the_given_version_passes(self):
+        spdx = {
+            "spdxVersion": "SPDX-2.3",
+            "packages": [
+                {"name": "herald", "versionInfo": "sha256:ab"},
+                {"name": "herald", "versionInfo": "0.1.1"},
+                {"name": "itoa", "versionInfo": "1.0.0"},
+            ],
+        }
+        self.assertEqual(sbom.check(spdx, "herald", "0.1.1"), 3)
+        self.assertEqual(sbom.check(sbom.cyclonedx(AUDIT, "ab", "x"), "herald-wasi", "0.1.0"), 3)
+
+    def test_the_root_at_another_version_is_refused(self):
+        spdx = {
+            "spdxVersion": "SPDX-2.3",
+            "packages": [{"name": "herald", "versionInfo": "0.0.0"}, {"name": "itoa", "versionInfo": "0.1.1"}],
+        }
+        with self.assertRaisesRegex(sbom.Refused, "lists herald at 0.0.0, not 0.1.1"):
+            sbom.check(spdx, "herald", "0.1.1")
+
     def test_another_document_is_refused(self):
         with self.assertRaisesRegex(sbom.Refused, "neither an SPDX"):
             sbom.check({"packages": []}, "herald")

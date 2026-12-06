@@ -6,7 +6,7 @@
         "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/state/m.room.pinned_events",
         "headers": {
           "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },
       "response": {
@@ -23,7 +23,7 @@
         "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/state/m.room.pinned_events",
         "headers": {
           "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json"
         },
         "body": {
@@ -45,7 +45,7 @@
         "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/state/m.room.pinned_events",
         "headers": {
           "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },
       "response": {
@@ -63,7 +63,7 @@
         "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/state/m.room.pinned_events",
         "headers": {
           "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },
       "response": {
@@ -81,7 +81,7 @@
         "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/state/m.room.pinned_events",
         "headers": {
           "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },
       "response": {
@@ -98,7 +98,7 @@
         "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/state/m.room.pinned_events",
         "headers": {
           "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },
       "response": {
@@ -114,7 +114,7 @@
         "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/state/m.room.pinned_events",
         "headers": {
           "Authorization": "Bearer «secret:HERALD_MATRIX_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)",
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)",
           "Content-Type": "application/json"
         },
         "body": {

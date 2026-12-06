@@ -1,6 +1,7 @@
 //! GitHub's release event and releases API, read from what GitHub sends.
 
 use herald_core::PrereleaseRule;
+use herald_core::itself::unversioned;
 use herald_core::{Cursor, Kind, Polled, Problem, prerelease_version};
 use herald_ports::{Response, Secret};
 use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
@@ -597,12 +598,12 @@ fn the_requests_ask_conditionally_with_herald_s_user_agent() {
         .releases_request(Some(&cursor), Some(&token))
         .unwrap();
     assert_eq!(
-        request.to_string(),
+        unversioned(&request.to_string()),
         [
             "GET https://api.github.com/repos/neovim/neovim/releases?per_page=30",
             "Accept: application/vnd.github+json",
             "X-GitHub-Api-Version: 2022-11-28",
-            "User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)",
+            "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
             "Authorization: Bearer «secret:GITHUB_TOKEN»",
             "If-None-Match: W/\"abc\"",
             "If-Modified-Since: Sat, 31 Oct 2026 05:17:30 GMT",

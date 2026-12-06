@@ -328,7 +328,7 @@ fn an_account_that_cannot_be_read_says_why() {
     replay.finish().unwrap();
     let limited = Replay::of(
             Fixture::from_json(
-                r#"{"exchanges":[{"request":{"method":"GET","url":"https://mastodon.example/api/v1/accounts/verify_credentials","headers":{"Authorization":"Bearer «secret:HERALD_MASTODON_TOKEN»","User-Agent":"herald/0.0.0 (+https://github.com/nightworksio/herald)"}},"response":{"status":429}}]}"#,
+                r#"{"exchanges":[{"request":{"method":"GET","url":"https://mastodon.example/api/v1/accounts/verify_credentials","headers":{"Authorization":"Bearer «secret:HERALD_MASTODON_TOKEN»","User-Agent":"herald/«version» (+https://github.com/nightworksio/herald)"}},"response":{"status":429}}]}"#,
             )
             .unwrap(),
         );

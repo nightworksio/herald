@@ -38,6 +38,19 @@ fn the_index_names_each_destination_s_page() {
 }
 
 #[test]
+fn a_user_agent_shows_herald_s_version_by_its_placeholder_and_no_other_line_changes() {
+    let version = herald_core::itself::VERSION;
+    assert_eq!(
+        super::unversioned_line(format!("    User-Agent: herald/{version} (+x)")),
+        "    User-Agent: herald/«version» (+x)"
+    );
+    assert_eq!(
+        super::unversioned_line(format!("    {{\"version\":\"{version}\"}}")),
+        format!("    {{\"version\":\"{version}\"}}")
+    );
+}
+
+#[test]
 fn a_block_is_cut_at_its_line_and_character_caps_naming_what_prints_it_all() {
     let lines = |count: usize, wide: usize| vec!["x".repeat(wide); count];
     assert_eq!(clipped(lines(2, 3), "it"), "xxx\nxxx");

@@ -5,7 +5,7 @@
 # in FILE itself where MEMBER is empty.
 # syft reads a binary's; sbom.py reads a wasm module's or component's, and
 # syft converts its CycloneDX to SPDX. Each SBOM must list the crate CRATE and
-# what it is built from.
+# what it is built from, and, given the release TAG, CRATE at TAG's version.
 set -euo pipefail
 
 : "${DIST:?DIST holds the release files}"

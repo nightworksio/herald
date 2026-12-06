@@ -6,7 +6,7 @@
         "url": "https://mastodon.example/api/v1/accounts/verify_credentials",
         "headers": {
           "Authorization": "Bearer «secret:HERALD_MASTODON_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },
       "response": {
@@ -24,7 +24,7 @@
         "url": "https://mastodon.example/api/v1/accounts/109000000000000001/statuses?limit=40&exclude_reblogs=true",
         "headers": {
           "Authorization": "Bearer «secret:HERALD_MASTODON_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },
       "response": {
@@ -95,7 +95,7 @@
         "url": "https://mastodon.example/api/v1/accounts/109000000000000001/statuses?limit=40&exclude_reblogs=true",
         "headers": {
           "Authorization": "Bearer «secret:HERALD_MASTODON_TOKEN»",
-          "User-Agent": "herald/0.0.0 (+https://github.com/nightworksio/herald)"
+          "User-Agent": "herald/«version» (+https://github.com/nightworksio/herald)"
         }
       },
       "response": {

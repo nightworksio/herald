@@ -2,6 +2,7 @@
 
 use herald_core::Kind;
 use herald_core::PrereleaseRule;
+use herald_core::itself::unversioned;
 use herald_ports::{Response, Secret};
 use herald_sources_forge::{Forge, Hooked, Origin, Repository, Signals, SourceOptions, Token};
 use herald_wire::SourceError;
@@ -219,14 +220,16 @@ fn a_poll_finds_the_published_releases_newest_first() {
 fn the_requests_carry_a_forgejo_token_and_ask_codeberg_where_no_api_is_named() {
     let named = Token::Named(Secret::new("CODEBERG_TOKEN", "hunter2"));
     assert_eq!(
-        source(None)
-            .releases_request(None, Some(&named))
-            .unwrap()
-            .to_string(),
+        unversioned(
+            &source(None)
+                .releases_request(None, Some(&named))
+                .unwrap()
+                .to_string()
+        ),
         [
             "GET https://codeberg.org/api/v1/repos/forgejo/forgejo/releases?limit=30",
             "Accept: application/json",
-            "User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)",
+            "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
             "Authorization: token «secret:CODEBERG_TOKEN»",
         ]
         .join("\n")
@@ -234,13 +237,15 @@ fn the_requests_carry_a_forgejo_token_and_ask_codeberg_where_no_api_is_named() {
     let run = Token::Run(Secret::new("GITHUB_TOKEN", "hunter2"));
     let own = source(Some("https://forge.example/api/v1"));
     assert_eq!(
-        own.release_request("v17.0.1", Some(&run))
-            .unwrap()
-            .to_string(),
+        unversioned(
+            &own.release_request("v17.0.1", Some(&run))
+                .unwrap()
+                .to_string()
+        ),
         [
             "GET https://forge.example/api/v1/repos/forgejo/forgejo/releases/tags/v17.0.1",
             "Accept: application/json",
-            "User-Agent: herald/0.0.0 (+https://github.com/nightworksio/herald)",
+            "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
             "Authorization: token «secret:GITHUB_TOKEN»",
         ]
         .join("\n")

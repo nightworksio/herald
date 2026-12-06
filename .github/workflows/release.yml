@@ -4,8 +4,10 @@ name: release
 #
 # - Drafting, on workflow_dispatch: the next version from the commits since the
 #   last tag, its CHANGELOG.md section from git-cliff, and the pull request
-#   `release/vX.Y.Z`, opened as the App. A dispatch for a version whose branch
-#   exists is refused, so it never discards edits made there. Until the App's
+#   `release/vX.Y.Z`, opened as the App, which also sets the version in
+#   Cargo.toml, both Cargo.lock files, the Helm chart and spin.toml, so the
+#   tagged commit builds a herald that names its version (ADR-0113). A
+#   dispatch for a version whose branch exists is refused, so it never discards edits made there. Until the App's
 #   client id and key are set, drafting says so and skips.
 # - Signing: the maintainer edits and merges that pull request, runs
 #   `git tag -s vX.Y.Z` on the squash commit and pushes the tag.
@@ -86,6 +88,11 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: python3 .github/scripts/release.py next
+      - name: Set the version in the workspace, its lockfiles, the chart and the Spin application
+        if: steps.app-key.outputs.set == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 .github/scripts/release.py stamp
       - name: Install git-cliff
         if: steps.app-key.outputs.set == 'true'
         env:
@@ -157,7 +164,7 @@ jobs:
             moves="moves no release line, as a pre-release"
           fi
           cat > "${RUNNER_TEMP}/body.md" <<BODY
-          The CHANGELOG.md section of v${VERSION}, from the commits since the last tag.
+          The CHANGELOG.md section of v${VERSION}, from the commits since the last tag, and ${VERSION} as the version of the workspace, its crates in each Cargo.lock, the Helm chart and the Spin application.
 
           - Edit the section: it becomes the release's notes.
           - Merge, then tag the squash commit on ${DEFAULT_BRANCH} and push the tag:

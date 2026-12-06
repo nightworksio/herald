@@ -1,6 +1,6 @@
 # ADR-0012: A release is drafted by the bot, signed by the maintainer, and published after the full gate
 
-**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md)
+**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md)
 **Date:** 2026-11-01
 
 ## Context
@@ -123,3 +123,4 @@ secrets, and the tag ruleset.
 - [ADR-0009](0009-herald-ships-as-binaries-an-action-an-image-and-a-wasm-build.md): what a release holds; decision 2 is superseded in part
 - [ADR-0010](0010-herald-announces-itself-with-itself.md): the release announcing itself
 - [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md): what the gate mutates
+- [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md): the version in the tree and in every release file

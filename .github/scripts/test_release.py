@@ -125,6 +125,133 @@ class Outputs(unittest.TestCase):
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+MANIFEST = """[workspace]
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.95"
+
+version = "0.1.0"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1" }
+"""
+
+LOCK = """version = 4
+
+[[package]]
+name = "herald"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "herald-fuzz"
+version = "0.0.0"
+
+[[package]]
+name = "serde"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "herald-core"
+version = "9.9.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+"""
+
+CHART = """apiVersion: v2
+name: herald
+version: 0.1.0
+appVersion: "0.1.0"
+"""
+
+SPIN = """spin_manifest_version = 2
+
+[application]
+name = "herald"
+version = "0.1.0"
+
+[component.herald]
+version = "unrelated"
+"""
+
+FILES = {
+    release.MANIFEST: MANIFEST,
+    "Cargo.lock": LOCK,
+    "fuzz/Cargo.lock": LOCK,
+    release.CHART: CHART,
+    release.SPIN: SPIN,
+}
+
+
+class Stamp(unittest.TestCase):
+    def test_the_version_goes_into_the_workspace_its_locked_crates_the_chart_and_spin(self):
+        written = release.stamped(FILES, {"herald", "herald-core"}, "v0.1.1-rc.1")
+        self.assertEqual(written[release.MANIFEST], MANIFEST.replace('version = "0.1.0"', 'version = "0.1.1-rc.1"'))
+        for lock in release.LOCKS:
+            self.assertEqual(written[lock], LOCK.replace('"herald"\nversion = "0.1.0"', '"herald"\nversion = "0.1.1-rc.1"'))
+        self.assertEqual(written[release.CHART], CHART.replace("0.1.0", "0.1.1-rc.1"))
+        self.assertEqual(written[release.SPIN], SPIN.replace('"0.1.0"', '"0.1.1-rc.1"'))
+
+    def test_the_same_version_changes_nothing(self):
+        self.assertEqual(release.stamped(FILES, {"herald"}, "0.1.0"), FILES)
+
+    def test_a_file_without_its_version_or_a_lock_without_the_crates_is_refused(self):
+        for path, text in (
+            (release.MANIFEST, "[workspace]\n"),
+            (release.CHART, "name: herald\nversion: 1\nversion: 2\nappVersion: \"1\"\n"),
+            (release.SPIN, '[application]\nname = "herald"\n'),
+            ("fuzz/Cargo.lock", "version = 4\n"),
+        ):
+            with self.subTest(path=path), self.assertRaises(release.Refused):
+                release.stamped({**FILES, path: text}, {"herald"}, "0.2.0")
+        without_spin = {path: text for path, text in FILES.items() if path != release.SPIN}
+        with self.assertRaises(release.Refused):
+            release.stamped(without_spin, {"herald"}, "0.2.0")
+        with self.assertRaises(release.Refused):
+            release.stamped(FILES, {"herald"}, "0.2")
+
+    def test_the_crates_are_those_taking_the_workspace_version(self):
+        self.assertEqual(
+            release.members(
+                [
+                    '[package]\nname = "herald"\nversion.workspace = true\n',
+                    '[package]\nname = "herald-fuzz"\nversion = "0.0.0"\n',
+                    "[workspace]\n",
+                ]
+            ),
+            {"herald"},
+        )
+
+    def test_the_repository_holds_one_version_in_every_place_it_is_stamped(self):
+        files = {path: (ROOT / path).read_text(encoding="utf-8") for path in FILES}
+        crates = release.members([path.read_text(encoding="utf-8") for path in ROOT.glob(release.MEMBERS)])
+        self.assertIn(release.BINARY, crates)
+        version = release.workspace_version(files[release.MANIFEST])
+        self.assertEqual(release.stamped(files, crates, version), files)
+        moved = release.stamped(files, crates, "1000.0.0")
+        for path in FILES:
+            with self.subTest(path=path):
+                self.assertNotEqual(moved[path], files[path])
+        self.assertEqual(release.stamped(moved, crates, version), files)
+
+
+class CheckPrinted(unittest.TestCase):
+    def test_the_binary_names_the_tags_version(self):
+        release.check_printed("herald 0.1.1\n", "v0.1.1")
+        release.check_printed("herald 0.2.0-rc.1", "v0.2.0-rc.1")
+
+    def test_another_version_is_refused(self):
+        for printed in ("herald 0.0.0\n", "herald 0.1.1-rc.1", "heraldx 0.1.1", ""):
+            with self.subTest(printed=printed), self.assertRaises(release.Refused):
+                release.check_printed(printed, "v0.1.1")
+
+
 SHIM = {
     "vercel/vercel.json": "",
     "vercel/api/herald.mjs": 'import { a } from "../../host.mjs";\nimport { b } from "../../databases.mjs";\nimport { waitUntil } from "@vercel/functions";',
