@@ -863,13 +863,12 @@ milestone to matrix, sample milestone (no-body):
 
 ```text
 deployment to matrix, sample deployment (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
-    Added
+    Deployment finished successfully.
     
-    - a sample change
-    - commit sample commit
-    - by sample creator
+    - commit 0123456789abcdef0123456789abcdef01234567
+    - by sample-author
 ```
 
 ```text
@@ -880,7 +879,7 @@ deployment to matrix, sample deployment (plain):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n- commit sample commit\n- by sample creator\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<h2>Added</h2>\n<ul>\n<li>\n<p>a sample change</p>\n</li>\n<li>\n<p>commit sample commit</p>\n</li>\n<li>\n<p>by sample creator</p>\n</li>\n</ul>\n<p><a href=\"https://example.org/environment#herald-…
+    {"body":"sample-project: Deployment of v1.2.0 to production succeeded\n\nDeployment finished successfully.\n\n- commit 0123456789abcdef0123456789abcdef01234567\n- by sample-author\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Deployment of v1.2.0 to production succeeded</h4>\n<p>Deployment finished successfully.</p>\n<ul>\n<li>commit 0123456789abcdef0123456789abcdef01234567</li>\n<li>by sample-…
 … cut here; `herald preview --destination matrix --kind deployment --sample plain --format wire` prints it all
 ```
 
@@ -890,7 +889,7 @@ deployment to matrix, sample deployment (plain):
 
 ```text
 deployment to matrix, sample deployment (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
     - a sample change
     - a sample change
@@ -940,7 +939,7 @@ deployment to matrix, sample deployment (long):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+    {"body":"sample-project: Deployment of v1.2.0 to production succeeded\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
   chunk 1: no request
   chunk 2: no request
   chunk 3: no request
@@ -955,10 +954,10 @@ deployment to matrix, sample deployment (long):
 
 ```text
 deployment to matrix, sample deployment (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
-    - commit sample commit
-    - by sample creator
+    - commit 0123456789abcdef0123456789abcdef01234567
+    - by sample-author
 ```
 
 ```text
@@ -969,7 +968,7 @@ deployment to matrix, sample deployment (no-body):
     Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
     Content-Type: application/json
     
-    {"body":"sample-project: Sample project 1.2.0\n\n- commit sample commit\n- by sample creator\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<ul>\n<li>commit sample commit</li>\n<li>by sample creator</li>\n</ul>\n<p><a href=\"https://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+    {"body":"sample-project: Deployment of v1.2.0 to production succeeded\n\n- commit 0123456789abcdef0123456789abcdef01234567\n- by sample-author\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Deployment of v1.2.0 to production succeeded</h4>\n<ul>\n<li>commit 0123456789abcdef0123456789abcdef01234567</li>\n<li>by sample-author</li>\n</ul>\n<p><a href=\"https://example.org/environment#herald-…
 … cut here; `herald preview --destination matrix --kind deployment --sample no-body --format wire` prints it all
 ```
 

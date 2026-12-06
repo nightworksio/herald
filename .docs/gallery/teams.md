@@ -936,13 +936,12 @@ milestone to teams, sample milestone (no-body):
 
 ```text
 deployment to teams, sample deployment (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
-    **Added**
+    Deployment finished successfully\.
     
-    - a sample change
-    - commit sample commit
-    - by sample creator
+    - commit 0123456789abcdef0123456789abcdef01234567
+    - by sample\-author
 ```
 
 ```text
@@ -952,7 +951,7 @@ deployment to teams, sample deployment (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"environment","type":"Action.OpenUrl","url":"https://example.org/environment"},{"title":"log","type":"Action.OpenUrl","url":"https://example.org/log"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change\n- commit sample commit\n- by sample creator","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.…
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"environment","type":"Action.OpenUrl","url":"https://example.org/environment"},{"title":"log","type":"Action.OpenUrl","url":"https://example.org/log"}],"body":[{"size":"Large","text":"sample\\-project\\: Deployment of v1\\.2\\.0 to production succeeded","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"Deployment finished successfully\\.\n\n- commit 0123456789abcdef0123456789abcdef01234567\n- by sample\\-author","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","…
 … cut here; `herald preview --destination teams --kind deployment --sample plain --format wire` prints it all
 ```
 
@@ -962,7 +961,7 @@ deployment to teams, sample deployment (plain):
 
 ```text
 deployment to teams, sample deployment (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
     - a sample change
     - a sample change
@@ -1011,7 +1010,7 @@ deployment to teams, sample deployment (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"environment","type":"Action.OpenUrl","url":"https://example.org/environment"},{"title":"log","type":"Action.OpenUrl","url":"https://example.org/log"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"environment","type":"Action.OpenUrl","url":"https://example.org/environment"},{"title":"log","type":"Action.OpenUrl","url":"https://example.org/log"}],"body":[{"size":"Large","text":"sample\\-project\\: Deployment of v1\\.2\\.0 to production succeeded","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n-…
   chunk 1:
     POST «secret:HERALD_TEAMS_WEBHOOK»
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -1045,10 +1044,10 @@ deployment to teams, sample deployment (long):
 
 ```text
 deployment to teams, sample deployment (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
-    - commit sample commit
-    - by sample creator
+    - commit 0123456789abcdef0123456789abcdef01234567
+    - by sample\-author
 ```
 
 ```text
@@ -1058,7 +1057,7 @@ deployment to teams, sample deployment (no-body):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"environment","type":"Action.OpenUrl","url":"https://example.org/environment"},{"title":"log","type":"Action.OpenUrl","url":"https://example.org/log"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- commit sample commit\n- by sample creator","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"…
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"environment","type":"Action.OpenUrl","url":"https://example.org/environment"},{"title":"log","type":"Action.OpenUrl","url":"https://example.org/log"}],"body":[{"size":"Large","text":"sample\\-project\\: Deployment of v1\\.2\\.0 to production succeeded","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- commit 0123456789abcdef0123456789abcdef01234567\n- by sample\\-author","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/…
 … cut here; `herald preview --destination teams --kind deployment --sample no-body --format wire` prints it all
 ```
 

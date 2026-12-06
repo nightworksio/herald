@@ -987,13 +987,12 @@ milestone to slack, sample milestone (no-body):
 
 ```text
 deployment to slack, sample deployment (plain):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
-    *Added*
+    Deployment finished successfully.
     
-    • a sample change
-    • commit sample commit
-    • by sample creator
+    • commit 0123456789abcdef0123456789abcdef01234567
+    • by sample-author
 ```
 
 ```text
@@ -1003,7 +1002,8 @@ deployment to slack, sample deployment (plain):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"*Added*\n\n• a sample change\n• commit sample commit\n• by sample creator","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/environment>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n*Added*\n\n• a sample change\n• commit sample commit\n• by sample creator\n\n<https://example.org/environment>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Deployment of v1.2.0 to production succeeded","type":"plain_text"},"type":"header"},{"text":{"text":"Deployment finished successfully.\n\n• commit 0123456789abcdef0123456789abcdef01234567\n• by sample-author","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/environment>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Deployment of v1.2.0 to production succeeded\n\nDeployment finished successfully.\n\n• commit 0123456789abcdef0123456789abcdef01234567\n• by sample-author\n\n<https://example.org/…
+… cut here; `herald preview --destination slack --kind deployment --sample plain --format wire` prints it all
 ```
 
 ### long
@@ -1012,7 +1012,7 @@ deployment to slack, sample deployment (plain):
 
 ```text
 deployment to slack, sample deployment (long):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
     • a sample change
     • a sample change
@@ -1061,7 +1061,7 @@ deployment to slack, sample deployment (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a …
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Deployment of v1.2.0 to production succeeded","type":"plain_text"},"type":"header"},{"text":{"text":"• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n• a sample change\n•…
   chunk 1:
     POST «secret:HERALD_SLACK_WEBHOOK»
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
@@ -1104,10 +1104,10 @@ deployment to slack, sample deployment (long):
 
 ```text
 deployment to slack, sample deployment (no-body):
-  title: sample-project: Sample project 1.2.0
+  title: sample-project: Deployment of v1.2.0 to production succeeded
   part 1:
-    • commit sample commit
-    • by sample creator
+    • commit 0123456789abcdef0123456789abcdef01234567
+    • by sample-author
 ```
 
 ```text
@@ -1117,7 +1117,7 @@ deployment to slack, sample deployment (no-body):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json; charset=utf-8
     
-    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Sample project 1.2.0","type":"plain_text"},"type":"header"},{"text":{"text":"• commit sample commit\n• by sample creator","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/environment>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Sample project 1.2.0\n\n• commit sample commit\n• by sample creator\n\n<https://example.org/environment>","unfurl_links":false,"unfurl_media":false}
+    {"blocks":[{"text":{"emoji":true,"text":"sample-project: Deployment of v1.2.0 to production succeeded","type":"plain_text"},"type":"header"},{"text":{"text":"• commit 0123456789abcdef0123456789abcdef01234567\n• by sample-author","type":"mrkdwn"},"type":"section"},{"text":{"text":"<https://example.org/environment>","type":"mrkdwn"},"type":"section"}],"text":"sample-project: Deployment of v1.2.0 to production succeeded\n\n• commit 0123456789abcdef0123456789abcdef01234567\n• by sample-author\n\n<https://example.org/environment>","unfurl_links":false,"unfurl_media":false}
 ```
 
 ## report

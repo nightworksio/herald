@@ -10,7 +10,7 @@
   <text x="16" y="36" class="destination">discord</text>
   <rect x="16" y="44" width="688" height="468" rx="6" fill="#ffffff" stroke="#d0d7de"/>
   <rect x="16" y="44" width="4" height="468" fill="#e39a26"/>
-  <text x="32" y="80" class="title">sample-project: Sample project 1.2.0</text>
+  <text x="32" y="80" class="title">sample-project: Deployment of v1.2.0 to production succeeded</text>
   <text x="32" y="100" xml:space="preserve">- a sample change</text>
   <text x="32" y="120" xml:space="preserve">- a sample change</text>
   <text x="32" y="140" xml:space="preserve">- a sample change</text>
