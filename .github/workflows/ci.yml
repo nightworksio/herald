@@ -178,7 +178,7 @@ jobs:
         with:
           node-version: 24
       - run: npm audit --prefix deploy/tests
-      - run: npm audit --prefix crates/herald-live/tools
+      - run: npm audit --prefix deploy/tools
 
   # The oldest toolchain the workspace promises, `rust-version` in Cargo.toml.
   # RUSTUP_TOOLCHAIN takes precedence over rust-toolchain.toml, which would

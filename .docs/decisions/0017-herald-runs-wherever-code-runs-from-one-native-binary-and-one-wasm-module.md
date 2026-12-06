@@ -1,6 +1,6 @@
 # ADR-0017: herald runs wherever code runs, from one native binary and one wasm module
 
-**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; Vercel and Netlify dropped from the hosts of decision 2 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md)
+**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; Vercel and Netlify dropped from the hosts of decision 2 by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's AWS Lambda extended to read its secrets from Secrets Manager by [ADR-0135](0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md)
 **Date:** 2026-11-06
 
 ## Context
@@ -149,3 +149,4 @@ session, and SQLite on a file system that does not outlive the function.
 - [ADR-0016](0016-commands-are-carried-every-way-a-destination-offers-and-answered-from-what-herald-keeps.md): the sessions the Durable Object holds
 - [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md): every host described once, and every driver composed through `Composed`
 - [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md): no Vercel or Netlify function
+- [ADR-0135](0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md): the Lambda's secrets, read from the one Secrets Manager secret its template names

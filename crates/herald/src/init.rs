@@ -58,6 +58,15 @@ const HOSTED: &str = "--host names the host herald runs on where no workflow run
 /// The host a first run that writes no workflow names where none is given.
 const HOST: Hosting = Hosting::Server;
 
+/// The hosts herald's Action deploys from a release's archive (ADR-0136).
+const DEPLOYED: [Hosting; 2] = [Hosting::Worker, Hosting::Deno];
+
+/// herald's page on deploying a host from its Action.
+const DEPLOYING: &str = concat!(
+    herald_core::repository!(),
+    "/blob/main/deploy/README.md#from-the-action"
+);
+
 /// The answers given as flags; each question none answers is asked.
 #[derive(Debug, clap::Args)]
 pub(crate) struct Answers {
@@ -884,11 +893,20 @@ async fn finish(
             ));
             trigger::said(added, asking);
         }
-        Ran::Elsewhere(host) => asking.say(&format!(
-            "herald --config {path} doctor --layer {} names what the {} host serves and anything it still lacks there.",
-            host.name(),
-            host.name()
-        )),
+        Ran::Elsewhere(host) => {
+            asking.say(&format!(
+                "herald --config {path} doctor --layer {} names what the {} host serves and anything it still lacks there.",
+                host.name(),
+                host.name()
+            ));
+            if DEPLOYED.contains(host) && Ci::of(first.forge).is_some() {
+                asking.say(&format!(
+                    "herald's Action deploys the {} host from a release's attested archive with command: deploy and host: {}; {DEPLOYING} says how.",
+                    host.name(),
+                    host.name()
+                ));
+            }
+        }
     }
     Ok(DONE)
 }

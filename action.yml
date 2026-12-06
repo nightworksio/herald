@@ -3,7 +3,9 @@
 # release's binary, checks it against the release's SHA256SUMS and verifies
 # its provenance was attested by herald's reusable build workflow for that
 # release's tag (ADR-0101); at any other ref, such as a commit SHA, it builds
-# the CLI from its own checkout.
+# the CLI from its own checkout. The binary's directory is put on the job's
+# PATH. Its deploy command deploys a Worker or a Deno Deploy app from the
+# release's attested archive (ADR-0136).
 name: herald
 description: Announce every release to Discord, Matrix, Slack, Microsoft Teams, email and the Fediverse, from one herald.toml.
 author: NightWorksIO
@@ -13,7 +15,7 @@ branding:
 
 inputs:
   command:
-    description: What to run, announce (the run's release), poll (every source for what it has not seen), housekeep (archive and lock threads that fell due), merge-queue (each merge queue's entries and next steps, taken where apply says) or doctor (check the config for the actions layer, and with online each secret and destination); announce where neither it nor args is given.
+    description: What to run, announce (the run's release), poll (every source for what it has not seen), housekeep (archive and lock threads that fell due), merge-queue (each merge queue's entries and next steps, taken where apply says), doctor (check the config for the actions layer, and with online each secret and destination) or deploy (the release's archive for host, with the config, once doctor finds nothing it lacks there; refused in a job a pull_request or pull_request_target event starts); announce where neither it nor args is given.
     default: ""
   args:
     description: herald's arguments in place of command, one to a line, each passed as it is after --config and never read by a shell, such as the lines merge-queue, app-main and --apply. A line --apply is refused in a job a pull_request or pull_request_target event starts.
@@ -48,11 +50,38 @@ inputs:
   log-format:
     description: How the log writes each line, text or json; HERALD_LOG_FORMAT, then the config's [log] format, where not given.
     default: ""
+  host:
+    description: Where deploy deploys, worker (a Cloudflare Worker, by wrangler) or deno (a Deno Deploy app); deploy's alone.
+    default: ""
+  models:
+    description: true for deploy to deploy the Worker built with the models feature, herald-wasm-worker-models.tar.gz; the Worker's alone.
+    default: "false"
+  tree:
+    description: A directory of the repository deploy lays over the release's archive, laid out as herald's deploy/ is, such as worker/wrangler.toml and the templates the config names; it replaces none of the archive's files but worker/wrangler.toml and worker/files.mjs. deploy's alone.
+    default: ""
+  cloudflare-api-token:
+    description: A Cloudflare API token that may edit the account's Workers scripts, handed to wrangler alone as CLOUDFLARE_API_TOKEN, such as secrets.CLOUDFLARE_API_TOKEN; the Worker's deploy's alone.
+    default: ""
+  cloudflare-account-id:
+    description: The Cloudflare account the Worker is deployed to, handed to wrangler alone as CLOUDFLARE_ACCOUNT_ID; the Worker's deploy's alone.
+    default: ""
+  deno-token:
+    description: A Deno Deploy organization access token that may deploy deno-app, sent to api.deno.com alone, such as secrets.DENO_DEPLOY_TOKEN; the Deno deploy's alone.
+    default: ""
+  deno-app:
+    description: The Deno Deploy app the Deno deploy makes a new revision of, by its slug; the Deno deploy's alone.
+    default: ""
 
 outputs:
   refused:
     description: Why the Action refused its inputs, before it fetched or built herald; empty where it did not.
     value: ${{ steps.inputs.outputs.refused }}
+  binary:
+    description: The path of the herald binary the Action fetched or built, whose directory it put on the job's PATH.
+    value: ${{ steps.herald.outputs.binary }}
+  version:
+    description: The version of that binary, as herald --version says it, such as 0.2.0.
+    value: ${{ steps.herald.outputs.version }}
 
 runs:
   using: composite
@@ -68,6 +97,13 @@ runs:
         APPLY: ${{ inputs.apply }}
         PRIVATE: ${{ inputs.private }}
         ONLINE: ${{ inputs.online }}
+        HOST: ${{ inputs.host }}
+        MODELS: ${{ inputs.models }}
+        TREE: ${{ inputs.tree }}
+        GIVEN_CLOUDFLARE_TOKEN: ${{ inputs.cloudflare-api-token != '' }}
+        GIVEN_CLOUDFLARE_ACCOUNT: ${{ inputs.cloudflare-account-id != '' }}
+        GIVEN_DENO_TOKEN: ${{ inputs.deno-token != '' }}
+        GIVEN_DENO_APP: ${{ inputs.deno-app != '' }}
       run: bash "$GITHUB_ACTION_PATH/.github/action/run.sh" check
 
     - name: Choose a release or a build
@@ -77,6 +113,7 @@ runs:
         ACTION_REF: ${{ github.action_ref }}
         ACTION_REPOSITORY: ${{ github.action_repository || github.repository }}
         RELEASE: ${{ inputs.release }}
+        COMMAND: ${{ inputs.command }}
         GH_TOKEN: ${{ inputs.token }}
       run: bash "$GITHUB_ACTION_PATH/.github/action/release.sh"
 
@@ -132,11 +169,19 @@ runs:
         [[ "$RUNNER_OS" == Windows ]] && binary="$binary.exe"
         echo "binary=$binary" >> "$GITHUB_OUTPUT"
 
-    - name: Name the config's store
-      id: store
+    - name: Put herald on the PATH
+      id: herald
       shell: bash
       env:
         HERALD: ${{ steps.download.outputs.binary || steps.build.outputs.binary }}
+      run: bash "$GITHUB_ACTION_PATH/.github/action/path.sh"
+
+    - name: Name the config's store
+      id: store
+      if: inputs.command != 'deploy'
+      shell: bash
+      env:
+        HERALD: ${{ steps.herald.outputs.binary }}
         CONFIG: ${{ inputs.config }}
       run: |
         kind=$("$HERALD" --config "$CONFIG" store | tail -n 1)
@@ -159,11 +204,12 @@ runs:
           core.setOutput("results", process.env.ACTIONS_RESULTS_URL ?? "");
 
     - name: Run herald
+      if: inputs.command != 'deploy'
       shell: bash
       env:
         ACTIONS_RESULTS_URL: ${{ steps.runtime.outputs.results }}
         ACTIONS_RUNTIME_TOKEN: ${{ steps.runtime.outputs.token }}
-        HERALD: ${{ steps.download.outputs.binary || steps.build.outputs.binary }}
+        HERALD: ${{ steps.herald.outputs.binary }}
         GITHUB_TOKEN: ${{ inputs.token }}
         COMMAND: ${{ inputs.command }}
         ARGS: ${{ inputs.args }}
@@ -176,3 +222,29 @@ runs:
         LOG_LEVEL: ${{ inputs.log-level }}
         LOG_FORMAT: ${{ inputs.log-format }}
       run: bash "$GITHUB_ACTION_PATH/.github/action/run.sh" run
+
+    # wrangler runs on Node 24, as herald's own checks deploy with it.
+    - name: Set up Node for wrangler
+      if: inputs.command == 'deploy' && inputs.host == 'worker'
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24
+
+    - name: Deploy the release's archive
+      if: inputs.command == 'deploy'
+      shell: bash
+      env:
+        HERALD: ${{ steps.herald.outputs.binary }}
+        CONFIG: ${{ inputs.config }}
+        HOST: ${{ inputs.host }}
+        MODELS: ${{ inputs.models }}
+        TREE: ${{ inputs.tree }}
+        RELEASE: ${{ steps.source.outputs.release }}
+        COMMIT: ${{ steps.source.outputs.commit }}
+        ACTION_REPOSITORY: ${{ github.action_repository || github.repository }}
+        GH_TOKEN: ${{ inputs.token }}
+        CLOUDFLARE_TOKEN_INPUT: ${{ inputs.cloudflare-api-token }}
+        CLOUDFLARE_ACCOUNT_INPUT: ${{ inputs.cloudflare-account-id }}
+        DENO_TOKEN_INPUT: ${{ inputs.deno-token }}
+        DENO_APP_INPUT: ${{ inputs.deno-app }}
+      run: bash "$GITHUB_ACTION_PATH/.github/action/deploy.sh"

@@ -46,14 +46,16 @@ fn the_supply_chain_bans_every_telemetry_crate() {
     reason = "the page's claims name tests in files across the workspace"
 )]
 #[test]
-fn each_thing_herald_never_does_is_held_by_the_test_it_names() {
+fn each_claim_is_held_by_the_test_it_names() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    for (claim, test, file) in NEVER {
+    for (claim, test, file) in SECRETS.iter().chain(NEVER) {
         let text = std::fs::read_to_string(root.join(file)).unwrap();
-        assert!(
-            text.contains(&format!("fn {test}(")),
-            "{claim}: {test} is not in {file}"
-        );
+        let defined = if file.ends_with(".py") {
+            format!("def {test}(")
+        } else {
+            format!("fn {test}(")
+        };
+        assert!(text.contains(&defined), "{claim}: {test} is not in {file}");
     }
 }
 

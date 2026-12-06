@@ -28,6 +28,8 @@ pub(super) struct State {
     pub(super) invoked: u32,
     pub(super) given: Vec<(String, Value)>,
     pub(super) handing: Option<u16>,
+    pub(super) managed: Option<(u16, Value)>,
+    pub(super) asked_for: Vec<(String, Value)>,
     pub(super) runtime: Option<u16>,
     pub(super) unheard: bool,
     pub(super) unanswered: Vec<String>,
@@ -302,6 +304,17 @@ impl Http for World {
             }
             state.invocations.push_back(body);
             return Ok(answer(202, &Value::Null));
+        }
+        if url == "https://secretsmanager.eu-west-1.amazonaws.com/" {
+            let target = request
+                .headers
+                .iter()
+                .find(|(name, _)| name == "X-Amz-Target")
+                .map(|(_, value)| value.expose().to_owned())
+                .unwrap_or_default();
+            state.asked_for.push((target, body));
+            let (status, held) = state.managed.clone().unwrap_or((404, json!({})));
+            return Ok(answer(status, &held));
         }
         if url == "https://dynamodb.example/" {
             let target = request
