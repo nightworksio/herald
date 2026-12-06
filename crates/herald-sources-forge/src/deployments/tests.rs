@@ -233,7 +233,7 @@ fn a_gitlab_deployment_hook_is_announced_with_its_tier_and_no_reference() {
     let event = found.event.unwrap();
     assert_eq!(
         event.identity().as_str(),
-        "10.126.0.2:3000/30/deployment/15/success"
+        "10.126.0.2/30/deployment/15/success"
     );
     assert_eq!(event.title(), "Deployment to staging succeeded");
     assert_eq!(event.body(), "Add new file");
@@ -272,10 +272,7 @@ fn a_gitlab_approval_is_a_state_of_a_production_deployment() {
         event.attributes().get(PRODUCTION),
         Some(&Attribute::Flag(true))
     );
-    assert_eq!(
-        event.identity().as_str(),
-        "10.126.0.2:3000/30/deployment/15"
-    );
+    assert_eq!(event.identity().as_str(), "10.126.0.2/30/deployment/15");
 }
 
 #[test]

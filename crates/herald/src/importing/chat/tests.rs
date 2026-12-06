@@ -152,7 +152,7 @@ fn a_label_is_dropped_by_its_unsubscribe_and_workflows_unfiltered_take_runs_of_p
     assert_eq!(imported.feeds[0].wants.labels, Vec::<String>::new());
     let commits = pasted(&[
         "/github subscribe o/r +label:\"bug\"",
-        "/github unsubscribe o/r issues pulls releases workflows",
+        "/github unsubscribe o/r issues pulls releases workflows deployments",
     ])
     .unwrap();
     assert_eq!(commits.feeds, Vec::new());

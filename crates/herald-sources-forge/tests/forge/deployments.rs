@@ -112,7 +112,7 @@ fn a_gitlab_deployment_hook_is_announced_as_its_deployment() {
     let event = announced(&source, ("X-Gitlab-Event", "Deployment Hook"), GITLAB);
     assert_eq!(
         event.identity().as_str(),
-        "10.126.0.2:3000/30/deployment/15/success"
+        "10.126.0.2/30/deployment/15/success"
     );
     assert_eq!(event.origin().unwrap().visibility, Visibility::Private);
     assert_eq!(event.title(), "Deployment to staging succeeded");
