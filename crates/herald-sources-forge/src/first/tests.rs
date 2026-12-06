@@ -148,3 +148,29 @@ fn what_a_poll_keeps_of_each_signal_tells_a_cursor_naming_none_that_it_polled_it
         assert!(!kept(&Cursor::default(), signal), "{signal:?}");
     }
 }
+
+#[test]
+fn a_member_polled_together_with_a_cursor_naming_no_signal_has_polled_its_releases() {
+    let signals = taking(&[Signal::Release, Signal::Tag]);
+    let unseen = || found(vec![of(Signal::Release, "a/v2"), of(Signal::Tag, "a/t2")]);
+    let before = Cursor::default();
+    let together = signalled_together(unseen(), Some(&before), &signals);
+    assert_eq!(together.begun, BTreeSet::from([Signal::Tag]));
+    assert_eq!(together.asked, signals.taken);
+    assert_eq!(
+        signalled(unseen(), Some(&before), &signals).begun,
+        signals.taken
+    );
+    let named = Cursor {
+        polled: BTreeSet::from([Signal::Tag]),
+        ..Cursor::default()
+    };
+    assert_eq!(
+        signalled_together(unseen(), Some(&named), &signals).begun,
+        BTreeSet::from([Signal::Release])
+    );
+    assert_eq!(
+        signalled_together(unseen(), None, &signals).begun,
+        signals.taken
+    );
+}
