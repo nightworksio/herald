@@ -2,7 +2,7 @@
 
 A GitHub or GitLab source whose `signals` include `"deployment"` announces
 the repository's deployments as `deployment` events, each in the state it
-reached (ADR-0113). An owner source announces its members', and a member
+reached (ADR-0122). An owner source announces its members', and a member
 override's `signals` chooses them per repository. GitHub Enterprise Server,
 GHE.com and GitLab self-managed take them as the public instances do.
 

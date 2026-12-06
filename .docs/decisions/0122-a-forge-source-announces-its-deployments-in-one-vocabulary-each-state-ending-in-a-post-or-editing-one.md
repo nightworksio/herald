@@ -1,4 +1,4 @@
-# ADR-0113: A forge source announces its deployments in one vocabulary, each state ending in a post or editing one
+# ADR-0122: A forge source announces its deployments in one vocabulary, each state ending in a post or editing one
 
 **Status:** Accepted
 **Date:** 2026-12-05

@@ -30,7 +30,7 @@ impl Kind {
     pub const ISSUE: Self = Self(Cow::Borrowed("issue"));
     /// A milestone on a forge (ADR-0079).
     pub const MILESTONE: Self = Self(Cow::Borrowed("milestone"));
-    /// A deployment on a forge (ADR-0113).
+    /// A deployment on a forge (ADR-0122).
     pub const DEPLOYMENT: Self = Self(Cow::Borrowed("deployment"));
     /// A report of a view's open pull requests, for one window.
     pub const REPORT: Self = Self(Cow::Borrowed("report"));
@@ -323,7 +323,7 @@ pub const LOG_LINK: &str = "log";
 /// What state a deployment reached, in GitHub's words where GitHub has
 /// one: `queued`, `pending`, `waiting`, `in_progress`, `success`,
 /// `failure`, `error`, `inactive`, and GitLab's `cancelled`, `skipped`,
-/// `approved` and `rejected` (ADR-0113).
+/// `approved` and `rejected` (ADR-0122).
 pub const STATE: &str = "state";
 /// Whether a deployment went to a production environment.
 pub const PRODUCTION: &str = "production";

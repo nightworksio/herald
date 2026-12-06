@@ -122,7 +122,7 @@ pub trait SourceConfig: fmt::Debug + Send + Sync + Itself {
     }
 
     /// Whether its deployments are each announced as one post edited to
-    /// each state it reaches (ADR-0113).
+    /// each state it reaches (ADR-0122).
     fn deployments_edited(&self) -> bool {
         false
     }

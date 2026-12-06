@@ -1,6 +1,6 @@
 # ADR-0034: A post is edited to a late or edited release
 
-**Status:** Accepted; a deployment's post edited to each state it reaches extended by [ADR-0113](0113-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md)
+**Status:** Accepted; a deployment's post edited to each state it reaches extended by [ADR-0122](0122-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md)
 **Date:** 2026-11-15
 
 ## Context

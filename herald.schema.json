@@ -8718,7 +8718,7 @@
               "$ref": "#/$defs/CodeownersRef"
             },
             "deployments": {
-              "description": "Which deployments are announced where the signals take\n\"deployment\": their environments and states, whether they went to\nproduction, and whether each state ends in a post of its own or\nedits one; each state a deployment ends in, to any environment, where absent (ADR-0113).",
+              "description": "Which deployments are announced where the signals take\n\"deployment\": their environments and states, whether they went to\nproduction, and whether each state ends in a post of its own or\nedits one; each state a deployment ends in, to any environment, where absent (ADR-0122).",
               "$ref": "#/$defs/Deployments"
             },
             "discovery": {
@@ -9095,7 +9095,7 @@
               "$ref": "#/$defs/CodeownersRef"
             },
             "deployments": {
-              "description": "Which deployments are announced where the signals take\n\"deployment\": their environments and states, whether they went to\nproduction, and whether each state ends in a post of its own or\nedits one; each state a deployment ends in, to any environment, where absent (ADR-0113).",
+              "description": "Which deployments are announced where the signals take\n\"deployment\": their environments and states, whether they went to\nproduction, and whether each state ends in a post of its own or\nedits one; each state a deployment ends in, to any environment, where absent (ADR-0122).",
               "$ref": "#/$defs/Deployments"
             },
             "discovery": {
@@ -9472,7 +9472,7 @@
               "$ref": "#/$defs/CodeownersRef"
             },
             "deployments": {
-              "description": "Which deployments are announced where the signals take\n\"deployment\": their environments and states, whether they went to\nproduction, and whether each state ends in a post of its own or\nedits one; each state a deployment ends in, to any environment, where absent (ADR-0113).",
+              "description": "Which deployments are announced where the signals take\n\"deployment\": their environments and states, whether they went to\nproduction, and whether each state ends in a post of its own or\nedits one; each state a deployment ends in, to any environment, where absent (ADR-0122).",
               "$ref": "#/$defs/Deployments"
             },
             "discovery": {

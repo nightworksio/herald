@@ -162,7 +162,7 @@ pub enum Change {
     Released,
     /// A member's Release is edited.
     Edited,
-    /// A member's deployment reaches a later state (ADR-0113).
+    /// A member's deployment reaches a later state (ADR-0122).
     Reached,
 }
 

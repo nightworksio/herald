@@ -1,6 +1,6 @@
 //! A repository's deployments, each announced as the `deployment` signal
 //! in the state it reached: GitHub's deployments and their statuses, and
-//! GitLab's deployments (ADR-0113).
+//! GitLab's deployments (ADR-0122).
 
 use std::collections::BTreeMap;
 
