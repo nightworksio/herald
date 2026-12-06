@@ -39,6 +39,16 @@ fn the_host_passes_the_host_suite() {
 }
 
 #[test]
+fn the_host_waits_with_its_own_timer() {
+    let host = hosted();
+    wstd::runtime::block_on(
+        host.timer()
+            .unwrap()
+            .sleep_boxed(std::time::Duration::from_millis(1)),
+    );
+}
+
+#[test]
 fn each_nonce_the_host_gives_is_new() {
     let host = hosted();
     assert_ne!(host.nonce(), host.nonce());

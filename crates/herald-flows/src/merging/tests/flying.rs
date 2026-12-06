@@ -68,6 +68,20 @@ fn kept(store: &FakeStore) -> Flight {
         .value
 }
 
+/// A step's work in `store`: the branch taken over by `taken` where that
+/// is some, six yields, and the end of the lease the branch's record then
+/// holds.
+async fn working(store: &FakeStore, taken: Option<&Flight>) -> Timestamp {
+    if let Some(taken) = taken {
+        let at = store.flight(&branch()).await.unwrap().unwrap().version;
+        store.put_flight(taken, Some(at)).await.unwrap();
+    }
+    for _ in 0..6 {
+        Yield(false).await;
+    }
+    store.flight(&branch()).await.unwrap().unwrap().value.until
+}
+
 #[test]
 fn another_gesture_s_lease_keeps_the_branch_until_it_ends_and_is_then_taken_over() {
     let store = FakeStore::default();
@@ -94,13 +108,12 @@ fn a_step_renews_its_lease_while_it_works_and_releases_it_once_done() {
     let timer = Ticking(&clock);
     let lease =
         pollster::block_on(claimed(&store, &queue(Runs::Herald), &gesture(7), START)).unwrap();
-    let work = async {
-        for _ in 0..6 {
-            Yield(false).await;
-        }
-        store.flight(&branch()).await.unwrap().unwrap().value.until
-    };
-    let renewed = pollster::block_on(leased(&store, (&timer, &clock), lease, work));
+    let renewed = pollster::block_on(leased(
+        &store,
+        (&timer, &clock),
+        lease,
+        working(&store, None),
+    ));
     assert!(
         renewed > START.checked_add(FLIGHT_LEASE).unwrap(),
         "{renewed}"
@@ -130,13 +143,14 @@ fn a_lease_another_run_took_over_is_neither_renewed_nor_released() {
     let lease =
         pollster::block_on(claimed(&store, &queue(Runs::Herald), &gesture(7), START)).unwrap();
     let taken = Flight::leased(branch(), gesture(8), START);
-    let work = async {
-        let at = store.flight(&branch()).await.unwrap().unwrap().version;
-        store.put_flight(&taken, Some(at)).await.unwrap();
-        for _ in 0..6 {
-            Yield(false).await;
-        }
-    };
-    pollster::block_on(leased(&store, (&timer, &clock), lease, work));
-    assert_eq!(kept(&store), taken);
+    let until = pollster::block_on(leased(
+        &store,
+        (&timer, &clock),
+        lease,
+        working(&store, Some(&taken)),
+    ));
+    assert_eq!(
+        (kept(&store), until),
+        (taken, START.checked_add(FLIGHT_LEASE).unwrap())
+    );
 }

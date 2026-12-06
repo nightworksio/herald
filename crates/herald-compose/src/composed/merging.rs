@@ -265,7 +265,9 @@ impl<'o, H: Host + Send + 'o> Composed<'o, H> {
     /// when the time a round may run here ends, where the platform bounds
     /// it.
     fn lasting(&self) -> Started {
+        let Started { from, kind, .. } = self.round_started();
         Started {
+            from,
             until: self.hosting.and_then(Hosting::lasts).map(|lasts| {
                 self.host
                     .clock()
@@ -273,7 +275,7 @@ impl<'o, H: Host + Send + 'o> Composed<'o, H> {
                     .checked_add(lasts)
                     .unwrap_or(Timestamp::MAX)
             }),
-            ..self.round_started()
+            kind,
         }
     }
 
@@ -292,7 +294,6 @@ impl<'o, H: Host + Send + 'o> Composed<'o, H> {
             connect: &connect,
             timer,
         };
-        self.stepping(admission, started, work, Some(&handing))
-            .await
+        Box::pin(self.stepping(admission, started, work, Some(&handing))).await
     }
 }
