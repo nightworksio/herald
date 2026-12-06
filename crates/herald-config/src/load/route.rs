@@ -716,6 +716,20 @@ impl Loader<'_> {
         sound
     }
 
+    /// Whether the kinds `taken` by the route at `at` fit its `delivery`:
+    /// its quiet holds one of them, and the attribute it mentions a person
+    /// by is a text attribute of each.
+    fn taken_fit(
+        &mut self,
+        delivery: &Delivery,
+        taken: &BTreeSet<Kind>,
+        at: (&str, &Range<usize>),
+    ) -> bool {
+        let quiet = self.quiet_holds(delivery.quiet.as_ref(), taken, at);
+        let people = self.people_mentioned(delivery.mentions.people.as_deref(), taken, at);
+        quiet && people
+    }
+
     fn route(
         &mut self,
         path: String,
@@ -782,15 +796,8 @@ impl Loader<'_> {
             versions: route.versions.as_ref(),
         };
         let sample_kinds = self.sample_kinds(taken, &path, sources, others)?;
-        let quiet = delivery.quiet.as_ref();
-        self.quiet_holds(quiet, &sample_kinds, (&path, &span))
+        self.taken_fit(&delivery, &sample_kinds, (&path, &span))
             .then_some(())?;
-        self.people_mentioned(
-            route.mentions.people.as_deref(),
-            &sample_kinds,
-            (&path, &span),
-        )
-        .then_some(())?;
         let filter_sources = named_sources(&route.sources);
         let known = area_names(&filter_sources, sources);
         let known = (!codeowned(&filter_sources, sources)).then_some(&known);
