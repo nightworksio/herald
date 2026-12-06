@@ -211,6 +211,82 @@ every record a real announcement reads.
   and GitLab, `--store-token` names the secret holding the branch's token,
   `HERALD_STORE_TOKEN` where absent.
 
+The `markers` store reads its posts back. Each destination reads back up to
+`read_back` pages of its own posts, 5 by default and at most 20, and stops at
+the page holding the post it looks for. A rerun that finds a post an earlier
+run attempted but cannot read the channel back stops rather than post it twice.
+Discord, Slack and Matrix look up at most `pin_lookups` pins, 25 by default and
+at most 100, as they find a route's earlier pins, and say so where more are
+pinned. A route's `thread` takes `archive_after`, how long after the
+announcement housekeeping archives the thread, and `lock_after`, how long after
+the announcement housekeeping locks and archives it.
+
+The Actions cache lets every run restore what a run on the default branch
+saved, and nothing a run on a release's tag saved, so herald saves its records
+only from a run on the default branch; a run on a tag reads them and refuses to
+write, saying why
+([ADR-0005](decisions/0005-an-announcement-is-sent-once-and-finished-if-interrupted.md)).
+So does a run whose job GitHub gives read-only access to the cache, as
+`ACTIONS_CACHE_MODE` names it.
+The release's workflow announces it by dispatching herald's on the default
+branch, from a job granted `actions: write`:
+
+```yaml
+      - run: gh workflow run herald.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f tag="$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TAG: ${{ github.ref_name }}
+```
+
+and `.github/workflows/herald.yml` runs on that dispatch, and polls on its
+schedule:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to announce, by its tag.
+        required: true
+  schedule:
+    - cron: "17 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: herald-${{ inputs.tag || github.ref_name }}
+
+jobs:
+  herald:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nightworksio/herald@<commit-sha>
+        with:
+          command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}
+          tag: ${{ inputs.tag }}
+        env:
+          HERALD_SLACK_WEBHOOK: ${{ secrets.HERALD_SLACK_WEBHOOK }}
+          HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}
+```
+
+A `workflow_dispatch` run starts even where the run's own token dispatches
+it, unlike most events that token makes
+([GitHub](https://docs.github.com/en/actions/concepts/security/github_token)).
+Each announcement runs in its release's own `concurrency` group, and the polls
+in the default branch's, so no poll cancels an announcement waiting for its
+turn.
+GitHub cancels a run waiting in a `concurrency` group when another run of
+that group queues, whatever `cancel-in-progress` says
+([GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency)),
+so a group every release shared could drop a release's announcement: each
+announcement's group is its release's own, which the `markers` store's
+workflow keeps too.
+
 ## Making each credential
 
 ### `discord-webhook`

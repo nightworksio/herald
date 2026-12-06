@@ -155,80 +155,17 @@ jobs:
 
 The Action's `command` is `announce` where neither it nor `args` is given; `poll`, `housekeep`, `merge-queue` and `doctor` (with `online: true`, `--online`) run those commands, and `args` runs any of herald's, one argument to a line (inputs in [`action.yml`](action.yml)). The Action puts the binary's directory on the job's `PATH`, so a later step runs `herald`, and names it and its version as the outputs `binary` and `version`. `command: deploy` deploys a Cloudflare Worker or a Deno Deploy app from the release's attested archive, with the config, once `herald doctor` finds nothing it lacks on that host ([deploy](deploy/README.md#from-the-action)).
 
-The `markers` store keeps herald's never-twice ledger in the posts herald makes, so the run writes nothing to the repository. It has no compare-and-set, so the release's own `concurrency` group keeps to one herald run at a time.
-`[markers] key` names the secret every route's markers are keyed with; where
-it is absent, a route's key is derived from its destination's credential, so
-a new credential gives the route new markers. `herald token marker` prints a new
-`HERALD_MARKER_SECRET`, once. Each destination reads back up to
-`read_back` pages of its own posts, 5 by default and at most 20, and stops at
-the page holding the post it looks for. A rerun that finds a post an earlier
-run attempted but cannot read the channel back stops rather than post it
-twice. Discord, Slack and Matrix look up at most `pin_lookups` pins, 25 by
-default and at most 100, as they find a route's earlier pins, and say so
-where more are pinned. A route's `thread` takes `archive_after`, how long
-after the announcement housekeeping archives the thread, and `lock_after`,
-how long after the announcement housekeeping locks and archives it.
-
-A webhook, which cannot read its posts back, keeps the ledger in the
-`actions-cache` store instead. The Actions cache lets every run restore what
-a run on the default branch saved, and nothing a run on a release's tag saved,
-so herald saves its records only from a run on the default branch; a run on a
-tag reads them and refuses to write, saying why
-([ADR-0005](.docs/decisions/0005-an-announcement-is-sent-once-and-finished-if-interrupted.md)).
-So does a run whose job GitHub gives read-only access to the cache, as
-`ACTIONS_CACHE_MODE` names it.
-The release's workflow announces it by dispatching herald's on the default
-branch, from a job granted `actions: write`:
-
-```yaml
-      - run: gh workflow run herald.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f tag="$TAG"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          TAG: ${{ github.ref_name }}
-```
-
-and `.github/workflows/herald.yml` runs on that dispatch, and polls on its
-schedule:
-
-```yaml
-on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: The release to announce, by its tag.
-        required: true
-  schedule:
-    - cron: "17 * * * *"
-
-permissions:
-  contents: read
-
-concurrency:
-  group: herald-${{ inputs.tag || github.ref_name }}
-
-jobs:
-  herald:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: nightworksio/herald@<commit-sha>
-        with:
-          command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}
-          tag: ${{ inputs.tag }}
-        env:
-          HERALD_SLACK_WEBHOOK: ${{ secrets.HERALD_SLACK_WEBHOOK }}
-          HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}
-```
-
-A `workflow_dispatch` run starts even where the run's own token dispatches
-it, unlike most events that token makes
-([GitHub](https://docs.github.com/en/actions/concepts/security/github_token)).
-Each announcement runs in its release's own `concurrency` group, and the polls
-in the default branch's, so no poll cancels an announcement waiting for its
-turn.
+The `markers` store keeps herald's never-twice ledger in the posts herald
+makes, so the run writes nothing to the repository. It has no compare-and-set,
+so the release's own `concurrency` group keeps to one herald run at a time.
+`[markers] key` names the secret every route's markers are keyed with; where it
+is absent, a route's key is derived from its destination's credential, so a new
+credential gives the route new markers. `herald token marker` prints a new
+`HERALD_MARKER_SECRET`, once. A webhook, which cannot read its posts back,
+keeps the ledger in the `actions-cache` store instead, saved from a run on the
+default branch alone. [The first run](.docs/first-run.md#the-store) says how
+far the `markers` store reads back, and shows the workflows the `actions-cache`
+store runs in.
 
 ### herald's own ActivityPub actor
 
@@ -882,9 +819,8 @@ Secrets are named in the config and never written in it, redacted in every
 log, error and dry run, and every inbound request is verified before it is
 parsed ([ADR-0007](.docs/decisions/0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md)).
 [`.docs/security.md`](.docs/security.md) names every permission, host and
-record herald uses, `herald doctor --permissions` those a config needs, and
-`herald doctor --permissions --for actions` the `permissions:` block a GitHub
-Actions job grants its own `GITHUB_TOKEN` for it.
+record herald uses, and `herald doctor --permissions` those a config needs,
+with `--for actions` as a GitHub Actions job's `permissions:` block.
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Contributing
