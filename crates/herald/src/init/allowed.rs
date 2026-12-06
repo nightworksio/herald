@@ -1,7 +1,9 @@
 //! What the repository's Actions settings say of the actions the GitHub
-//! workflow a first run writes names (ADR-0117).
+//! workflow a first run writes names (ADR-0117), and each request of a
+//! source its job's own token cannot make (ADR-0100).
 
 use herald_compose::GITHUB_TOKEN;
+use herald_config::Granted;
 use herald_core::Address;
 use herald_ports::Secret;
 use herald_sources_forge::Forge;
@@ -15,10 +17,11 @@ use crate::actions_policy::{Run, herald_action, judged, unknown};
 /// with the token in `trying`'s `GITHUB_TOKEN`: a line each (ADR-0117).
 /// The token goes to GitHub's own API, a GHE.com tenant's, or an `api` the
 /// operator `vouched` for by `--api` or by answering its question; any
-/// other `api` is left unread.
+/// other `api` is left unread. Then a line for each request of a source
+/// that no entry `granted` holds can let the job's own token make.
 pub(super) async fn allowed(
     (forge, api, repository): (Forge, Option<&str>, &str),
-    (ran, vouched): (&Ran, bool),
+    (ran, vouched, granted): (&Ran, bool, &Granted),
     trying: &Trying<'_>,
 ) -> Vec<String> {
     let Ran::Workflow {
@@ -70,5 +73,6 @@ pub(super) async fn allowed(
         .notes
         .into_iter()
         .chain(findings.mistakes)
+        .chain(crate::permissions::beyond(granted))
         .collect()
 }

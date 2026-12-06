@@ -177,7 +177,7 @@ pub(crate) struct Workflow<'a> {
     pub(crate) polls: bool,
     /// The entries of its job's `permissions:`, as the config needs them
     /// granted to the job's own token.
-    pub(crate) permissions: &'a [Entry],
+    pub(crate) permissions: Vec<Entry>,
     /// Whether its store keeps the records in the Actions cache, which a
     /// run saves only on the default branch, so it runs on no release.
     pub(crate) cached: bool,
@@ -202,7 +202,7 @@ impl Workflow<'_> {
     /// Its `permissions:` entries, each on a line under `indent`.
     fn granted(&self, indent: &str) -> String {
         let mut text = String::new();
-        for entry in self.permissions {
+        for entry in &self.permissions {
             let _ = writeln!(text, "{indent}{entry}");
         }
         text
@@ -371,7 +371,7 @@ mod tests {
             config: Some("announce.toml"),
             secrets: &["HERALD_SLACK_WEBHOOK"],
             polls: false,
-            permissions: READ,
+            permissions: READ.to_vec(),
             cached: false,
             trigger: Trigger::Release,
             hosted: true,
@@ -399,7 +399,7 @@ mod tests {
             config: None,
             secrets: &["HERALD_SLACK_WEBHOOK"],
             polls: false,
-            permissions: READ,
+            permissions: READ.to_vec(),
             cached: false,
             trigger: Trigger::Release,
             hosted: true,
@@ -422,7 +422,7 @@ mod tests {
             config: None,
             secrets: &[],
             polls: false,
-            permissions: READ,
+            permissions: READ.to_vec(),
             cached: false,
             trigger: Trigger::Release,
             hosted: true,
@@ -477,7 +477,7 @@ mod tests {
                 config: None,
                 secrets: &[],
                 polls: false,
-                permissions: READ,
+                permissions: READ.to_vec(),
                 cached: false,
                 trigger,
                 hosted,

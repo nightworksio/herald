@@ -180,7 +180,7 @@ fn in_doubt_the_operator_is_asked_and_a_job_is_printed_and_no_workflow_written()
     let config = directory.path().join("herald.toml").display().to_string();
     for said in [
         "  release: herald.yml runs on each published release\n",
-        "  dispatch: herald.yml also runs when the job that makes a release starts it with the release's tag\n",
+        "  dispatch: herald.yml runs when the job that makes a release starts it with the release's tag\n",
         "What starts herald [release]: ",
         "answer one of release, dispatch, job, schedule\n",
         &format!("Commit {config}.\n"),

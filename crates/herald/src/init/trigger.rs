@@ -61,7 +61,7 @@ impl Trigger {
         match self {
             Self::Release => "herald.yml runs on each published release",
             Self::Dispatch => {
-                "herald.yml also runs when the job that makes a release starts it with the release's tag"
+                "herald.yml runs when the job that makes a release starts it with the release's tag"
             }
             Self::Job => {
                 "an announce job init prints runs in the release's workflow, after the job that makes the release"

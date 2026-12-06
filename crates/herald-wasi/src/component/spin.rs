@@ -1,5 +1,5 @@
 //! The databases Spin offers, the models it runs and the application
-//! variables it holds, through its own stable interfaces: PostgreSQL and the
+//! variables it holds, through its own stable interfaces: Postgres and the
 //! variables in every Spin build, SQLite and the models in one with the
 //! `spin` feature.
 

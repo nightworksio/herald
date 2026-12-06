@@ -10,8 +10,8 @@ use std::io::Write;
 use std::path::Path;
 
 use herald_compose::Hosting;
-use herald_config::{Config, Preset, SHIPPED};
-use herald_kinds::{Answer, Entry, FirstRun, Variant, Written};
+use herald_config::{Config, Granted, Preset, SHIPPED};
+use herald_kinds::{Answer, FirstRun, Variant, Written};
 use herald_sources_forge::Forge;
 use tokio::io::AsyncBufRead;
 
@@ -104,10 +104,11 @@ pub(crate) struct Answers {
     /// The runner label the workflow's job runs on.
     #[arg(long)]
     pub(crate) runs_on: Option<String>,
-    /// What starts herald: release, each published release; dispatch,
-    /// that and a start from the job that makes the release; job, an
-    /// announce job printed for the release's workflow; or schedule, an
-    /// hourly poll. Read from the repository's workflows where not given.
+    /// What starts herald: release, each published release; dispatch, a
+    /// start from the job that makes the release, and each published
+    /// release on a store a run on a tag saves to; job, an announce job
+    /// printed for the release's workflow; or schedule, an hourly poll.
+    /// Read from the repository's workflows where not given.
     #[arg(long)]
     pub(crate) trigger: Option<String>,
     /// The host herald runs on where no workflow runs it, as herald doctor
@@ -177,19 +178,14 @@ pub(crate) async fn initialising(
         store: &store,
     };
     let text = first.text();
-    let config = crate::loaded(path, &text, trying.vars)
-        .map_err(|why| format!("{why}\nNothing was written."))?;
-    let granted = crate::needs(path, &text, trying.vars)
-        .map(|needs| herald_config::granted(&config, &needs))
-        .map_err(|why| format!("{why}\nNothing was written."))?;
-    let permissions: Vec<Entry> = granted.entries.iter().map(|(entry, _)| *entry).collect();
+    let (config, granted) = first_config(path, &text, trying.vars)?;
     let secrets = first.secrets();
     let trigger = triggered.as_ref().map(|(trigger, _)| *trigger);
     let hosted = forge == Forge::GitHub
         && herald_wire::github::hosted(&herald_wire::github::api(api.as_deref()));
     let workflow = workflow(
         &ran,
-        (path, &config, &permissions, &store),
+        (path, &config, &granted, &store),
         (&secrets, trigger, hosted),
     );
     let mut files = vec![(path.to_owned(), text)];
@@ -213,21 +209,12 @@ pub(crate) async fn initialising(
         return Ok(DONE);
     }
     let vouched = asked.api.is_some() || !asking.yes;
-    let mut allowed = allowed(
+    let allowed = allowed(
         (forge, api.as_deref(), &repository),
-        (&ran, vouched),
+        (&ran, vouched, &granted),
         trying,
     )
     .await;
-    if matches!(
-        ran,
-        Ran::Workflow {
-            ci: Ci::Actions,
-            ..
-        }
-    ) {
-        allowed.extend(crate::permissions::beyond(&granted));
-    }
     let written = finish(
         &files,
         (&first, variant, &ran, &allowed),
@@ -240,6 +227,21 @@ pub(crate) async fn initialising(
         return Ok(written);
     }
     Ok(tested::tried(&config, path, trying, &mut asking).await)
+}
+
+/// The config `text` writes at `path`, as read on a host whose environment
+/// is `vars`, and what it needs a GitHub Actions job's `permissions:` to
+/// grant the job's own token.
+fn first_config(
+    path: &str,
+    text: &str,
+    vars: &BTreeMap<String, String>,
+) -> Result<(Config, Granted), String> {
+    let refused = |why: String| format!("{why}\nNothing was written.");
+    let config = crate::loaded(path, text, vars).map_err(refused)?;
+    let needs = crate::needs(path, text, vars).map_err(refused)?;
+    let granted = herald_config::granted(&config, &needs);
+    Ok((config, granted))
 }
 
 /// One of `offered`, each said on its own line where the operator is
@@ -746,12 +748,12 @@ async fn pinned(
 
 /// The workflow `ran` runs for the config at `path`, started as `trigger`
 /// says, on a forge GitHub itself runs where `hosted`: it polls where
-/// `config` holds a rule or a report, grants its job's own token
-/// `permissions`, runs on no release where `store` keeps the records in
+/// `config` holds a rule or a report, grants its job's own token each entry
+/// `granted` holds, runs on no release where `store` keeps the records in
 /// the Actions cache, and passes each of `secrets`.
 fn workflow<'a>(
     ran: &'a Ran,
-    (path, config, permissions, store): (&'a str, &Config, &'a [Entry], &Kept),
+    (path, config, granted, store): (&'a str, &Config, &Granted, &Kept),
     (secrets, trigger, hosted): (&'a [&'a str], Option<Trigger>, bool),
 ) -> Option<Workflow<'a>> {
     let (
@@ -778,7 +780,7 @@ fn workflow<'a>(
         config: name,
         secrets,
         polls: !config.rules.is_empty() || !config.reports.is_empty(),
-        permissions,
+        permissions: granted.entries.iter().map(|(entry, _)| *entry).collect(),
         cached: *store == Kept::ActionsCache,
         trigger,
         hosted,
