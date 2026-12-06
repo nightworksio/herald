@@ -1,6 +1,6 @@
 //! What a config needs at each platform (ADR-0100): each permission its
-//! destinations and sources use, the routes that need it, and each host
-//! they call.
+//! destinations, sources and store use, the routes that need it, and each
+//! host they call.
 
 use herald_config::{Role, needs, tables};
 
@@ -332,4 +332,47 @@ fn a_destination_no_route_names_calls_the_hosts_its_own_table_asks_for() {
         panic!("{found:?}");
     };
     assert_eq!(chat.hosts, ["https://slack.com/api"]);
+}
+
+#[test]
+fn the_store_needs_what_its_kind_declares_and_calls_the_api_its_table_names() {
+    let read = tables(
+        "herald.toml",
+        "version = 1\n[store]\nkind = \"repo-variables\"\ntoken = { secret = \"VARS\" }\nkey = { secret = \"KEY\" }\napi = \"https://ghe.example/api/v3\"\n",
+        &nothing,
+    )
+    .unwrap();
+    let found = needs(&read, &crate::common::kinds());
+    let [store] = found.as_slice() else {
+        panic!("{found:?}");
+    };
+    assert_eq!(
+        (store.role, store.name.as_str(), store.kind),
+        (Role::Store, "store", "repo-variables")
+    );
+    let permissions: Vec<&[&str]> = store
+        .needs
+        .iter()
+        .map(|need| need.permit.platform_permission)
+        .collect();
+    assert_eq!(
+        permissions,
+        [&["Variables: write", "a classic token's `repo`"][..]]
+    );
+    assert_eq!(store.hosts, ["https://ghe.example/api/v3"]);
+    let mut credentials = store.credentials.clone();
+    credentials.sort();
+    assert_eq!(credentials, ["key", "token"]);
+}
+
+#[test]
+fn a_store_of_no_kind_herald_declares_needs_nothing() {
+    for store in [
+        "",
+        "[store]\nkind = \"carrier-pigeon\"\n",
+        "[store]\npath = \"x\"\n",
+    ] {
+        let read = tables("herald.toml", &format!("version = 1\n{store}"), &nothing).unwrap();
+        assert_eq!(needs(&read, &crate::common::kinds()), Vec::new(), "{store}");
+    }
 }

@@ -109,33 +109,9 @@ release to email, sample release (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=09c9e48c1efe785d3b9f00211e3813f0953d89c677323ce75b7f38a8956a9f13
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=28a821d80bf9e5e76420c19f888d7bc22974024d3cb9a14db24d09848e583821
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
-  chunk 1:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=de89bec9b3cdfdb6f9ea12ba900929352dc3f1e02b6b9d7a4a82358689566239
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3QgdjEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjFAZXhhbXBsZS5vcmc+…
-  chunk 2:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=293dc6518b9f004c4d84f4f67dd31577b496461807731e53886c725e80871a49
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3QgdjEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjJAZXhhbXBsZS5vcmc+…
-  chunk 3:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=259b6f61feb0bc94168f00aa74b9d24f11b77c06fac6c1dfec189dcd3a92882f
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3QgdjEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjNAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind release --sample long --format wire` prints it all
 ```
 
@@ -271,33 +247,9 @@ package-version to email, sample package-version (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=e54d03304e8b2d66f941c56dcb9cfe00c1a478e59b554a027881c69444c547ba
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=f56ebaebbd5d015e88b097ce56e59f0c855b4c067f44dec9fb250a60a24e2f45
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
-  chunk 1:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=58437626eb71238a5723ac8ced1f693feb5ca397048b38d73deed1475398d075
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Qgc2FtcGxlIHBhY2thZ2UgdjEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjFAZXhhbXBsZS5vcmc+…
-  chunk 2:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=64d3945feb50f1103a3210bb9a80d7256a0a6b589effd6646e0c08301fad7fbd
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Qgc2FtcGxlIHBhY2thZ2UgdjEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjJAZXhhbXBsZS5vcmc+…
-  chunk 3:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=7c1aa23d8ecdec7c8a336db7cd6213520249b1a40f510cdce06b1a2329148898
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Qgc2FtcGxlIHBhY2thZ2UgdjEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjNAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind package-version --sample long --format wire` prints it all
 ```
 
@@ -407,33 +359,9 @@ feed-entry to email, sample feed-entry (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=149499e19b13db4895a0e3014dc0c4d28979d3281615b0d2f3cd103f63cd9662
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=c75f6c11422fb21c9b627ecb4f21572aa166844061a3cc1c4f80e8da9dad1dbf
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
-  chunk 1:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=d42fe4ae3bbc0d671ba3cafb25ad93d503b9ca1c3b0369e1fac1957a1b5a063a
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IFNhbXBsZSBwcm9qZWN0IDEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjFAZXhhbXBsZS5vcmc+…
-  chunk 2:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=99d857e1e10c9447080f7d3d1fd12bc1f3aa32b7ec7e0910d27bf0aea4d4cbdb
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IFNhbXBsZSBwcm9qZWN0IDEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjJAZXhhbXBsZS5vcmc+…
-  chunk 3:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=b9e7095000d7c94c58be2f7bd0b3cb448f64ae50d37f39b5a58229cd38b0729f
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IFNhbXBsZSBwcm9qZWN0IDEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjNAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind feed-entry --sample long --format wire` prints it all
 ```
 
@@ -520,33 +448,9 @@ message to email, sample message (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=36fd104e85cf3c3c1a7bdfe1f82a0c69457527599cb03860cc014a3db8a10d84
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=dfcd4e28a7c1ac2171bb5665abbf50a886c3a61c4f3f0581bc3914a58ba8f165
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
-  chunk 1:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=d42fe4ae3bbc0d671ba3cafb25ad93d503b9ca1c3b0369e1fac1957a1b5a063a
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IFNhbXBsZSBwcm9qZWN0IDEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjFAZXhhbXBsZS5vcmc+…
-  chunk 2:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=99d857e1e10c9447080f7d3d1fd12bc1f3aa32b7ec7e0910d27bf0aea4d4cbdb
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IFNhbXBsZSBwcm9qZWN0IDEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjJAZXhhbXBsZS5vcmc+…
-  chunk 3:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=b9e7095000d7c94c58be2f7bd0b3cb448f64ae50d37f39b5a58229cd38b0729f
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IFNhbXBsZSBwcm9qZWN0IDEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjNAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind message --sample long --format wire` prints it all
 ```
 
@@ -633,33 +537,9 @@ run to email, sample run (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=4b29237a4e7aaa2f098929ad689055aa5d9173051ae549fea2d808684a95efa5
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=9bc70a12d91e1927131794032f7c07b3d7359deb327cac5670062d1ab52095c2
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
-  chunk 1:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=d42fe4ae3bbc0d671ba3cafb25ad93d503b9ca1c3b0369e1fac1957a1b5a063a
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IFNhbXBsZSBwcm9qZWN0IDEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjFAZXhhbXBsZS5vcmc+…
-  chunk 2:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=99d857e1e10c9447080f7d3d1fd12bc1f3aa32b7ec7e0910d27bf0aea4d4cbdb
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IFNhbXBsZSBwcm9qZWN0IDEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjJAZXhhbXBsZS5vcmc+…
-  chunk 3:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=b9e7095000d7c94c58be2f7bd0b3cb448f64ae50d37f39b5a58229cd38b0729f
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IFNhbXBsZSBwcm9qZWN0IDEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjNAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind run --sample long --format wire` prints it all
 ```
 
@@ -1026,33 +906,9 @@ milestone to email, sample milestone (long):
     User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
     Content-Type: application/json
     X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=5b73ab9a44dbb9403af37af0b57a13c7d4e626f6ce0d7170215b6ea397a83143
+    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=7b44197fff27f2242bf5611bbbf80a3c6c05b348ab0719467d556d3f478c64be
     
     {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"…
-  chunk 1:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=d42fe4ae3bbc0d671ba3cafb25ad93d503b9ca1c3b0369e1fac1957a1b5a063a
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IFNhbXBsZSBwcm9qZWN0IDEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjFAZXhhbXBsZS5vcmc+…
-  chunk 2:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=99d857e1e10c9447080f7d3d1fd12bc1f3aa32b7ec7e0910d27bf0aea4d4cbdb
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IFNhbXBsZSBwcm9qZWN0IDEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjJAZXhhbXBsZS5vcmc+…
-  chunk 3:
-    POST https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails
-    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
-    Content-Type: application/json
-    X-Amz-Date: 20261031T120000Z
-    Authorization: AWS4-HMAC-SHA256 Credential=«secret:AWS_ACCESS_KEY_ID»/20261031/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=b9e7095000d7c94c58be2f7bd0b3cb448f64ae50d37f39b5a58229cd38b0729f
-    
-    {"ConfigurationOverrides":{"Tracking":{"ClickTrackingEnabled":"DISABLED","OpenTrackingEnabled":"DISABLED"}},"Content":{"Raw":{"Data":"RGF0ZTogU2F0LCAzMSBPY3QgMjAyNiAxMjowMDowMCArMDAwMA0KRnJvbTogImhlcmFsZCIgPHJlbGVhc2VzQGV4YW1wbGUub3JnPg0KVG86IDx0ZWFtQGV4YW1wbGUub3JnPg0KU3ViamVjdDogc2FtcGxlLXByb2plY3Q6IFNhbXBsZSBwcm9qZWN0IDEuMi4wDQpNZXNzYWdlLUlEOg0KIDwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLjNAZXhhbXBsZS5vcmc+…
 … cut here; `herald preview --destination email --kind milestone --sample long --format wire` prints it all
 ```
 

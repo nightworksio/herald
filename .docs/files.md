@@ -38,8 +38,8 @@ took that from: the directories `HERALD_FILES_ALLOWED` lists, or the config's
 own directory where it is not set.
 
 The native binary, the image, the Action, `herald server` and Lambda read
-`HERALD_FILES_ALLOWED` from their environment. The Node, Bun, Deno, Vercel and
-Netlify shims pass it from theirs (`deploy/files.mjs`).
+`HERALD_FILES_ALLOWED` from their environment. The Node, Bun and Deno shims
+pass it from theirs (`deploy/files.mjs`).
 
 ## Where a pull request cannot set it
 

@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 use crate::namespace::Page;
 use crate::package::{Api, RegistryVersion};
-use herald_kinds::{Call, Host, Permit, UNDOCUMENTED, When};
+use herald_kinds::{Call, Host, Job, Permit, UNDOCUMENTED, When};
 use herald_ports::Method;
 
 /// Where Packagist lists a vendor's packages where `listing_api` is absent.
@@ -170,6 +170,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "packagist.org serves a package's metadata with no credential",
         documented: &["https://packagist.org/apidoc#get-package-data"],
         when: When::Set("package"),
+        job: Job::Apart,
         calls: &[METADATA],
     },
     Permit {
@@ -181,6 +182,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://packagist.com/docs/composer-authentication#organization-authentication-tokens",
         ],
         when: When::All(&[When::Set("package"), When::Set("token")]),
+        job: Job::Apart,
         calls: &[METADATA, ORGANIZATION_METADATA],
     },
     Permit {
@@ -189,6 +191,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "packagist.org lists a vendor's packages with no credential",
         documented: &["https://packagist.org/apidoc"],
         when: When::Set("vendor"),
+        job: Job::Apart,
         calls: &[Call {
             method: Method::Get,
             path: "/packages/list.json",
@@ -204,6 +207,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://packagist.com/docs/composer-repository",
         ],
         when: When::Is("listing", "composer"),
+        job: Job::Apart,
         calls: &[
             Call {
                 method: Method::Get,

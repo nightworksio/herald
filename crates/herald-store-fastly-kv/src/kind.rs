@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{KvAt, Local, Offer, Opened, Opening, StoreConfig, StoreKind, unopened};
+use herald_kinds::{
+    Host, KvAt, Local, Offer, Opened, Opening, Permit, StoreConfig, StoreKind, unopened,
+};
 use herald_ports::RecordOptions;
 use herald_records::KvRecords;
 
@@ -15,6 +17,9 @@ impl StoreKind for FastlyKvKind {
     const NAME: &str = "fastly-kv";
     const DESCRIPTION: &str = "A Fastly KV Store, on Fastly Compute.";
     const NEEDS: Offer = Offer::FastlyKv;
+    const PERMITS: &[Permit] = &[];
+    const HOSTS: &[Host] = &[];
+    const CARRIES: &[&str] = &[];
 
     type Options = StoreOptions;
 }

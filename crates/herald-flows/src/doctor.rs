@@ -23,6 +23,7 @@ mod peers;
 mod pressing;
 mod quiet;
 mod recalls;
+mod sessions;
 mod status;
 mod tasks;
 mod teams;
@@ -38,6 +39,7 @@ pub use merging::unsigned;
 pub use online::{kept_tokens, keys, online, secrets};
 pub use peers::{granted, handed_over, shared};
 pub use recalls::recalls;
+pub use sessions::opened_sessions;
 pub use teams::forge_teams;
 
 /// A feature the config asks for that this herald cannot serve (ADR-0002).
@@ -640,6 +642,7 @@ fn stored(config: &Config, layer: &Layer, findings: &mut Findings) {
     if let Some(note) = config.store.note() {
         findings.notes.push(note.to_owned());
     }
+    findings.notes.extend(config.store.writes_with());
 }
 
 /// What the markers store, reading the routes' own posts, cannot serve.

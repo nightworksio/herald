@@ -336,11 +336,11 @@ const PAGES: &str = "[federation]\ndomain = \"owner.example\"\nkeys = [{ secret 
 #[test]
 fn every_use_a_run_may_have_is_listed_once() {
     let listed = |uses: Uses| match uses {
-        Uses::Announces | Uses::Polls | Uses::Serves => uses,
+        Uses::Announces | Uses::Polls | Uses::Serves | Uses::Merges => uses,
     };
     assert_eq!(
         Uses::ALL.map(listed),
-        [Uses::Announces, Uses::Polls, Uses::Serves]
+        [Uses::Announces, Uses::Polls, Uses::Serves, Uses::Merges]
     );
     let config = loaded(&format!(
         "{REPO}token = {{ secret = \"HERALD_READ\" }}\n{PAGES}"
@@ -386,4 +386,30 @@ fn a_source_reading_as_one_app_writes_as_another_of_its_own() {
     );
     assert!(config.secrets_read().contains("HERALD_APP_KEY"));
     assert!(!config.secrets_read().contains("HERALD_RERUN_KEY"));
+}
+
+#[test]
+fn a_merge_run_reads_the_token_of_each_source_a_queue_merges_in_alone() {
+    let config = loaded(&format!(
+        "{REPO}token = {{ secret = \"HERALD_READ\" }}\n{OTHER}token = {{ secret = \"HERALD_OTHER\" }}\n[merge_queues.main]\nsource = \"org\"\nbranch = \"main\"\n"
+    ))
+    .unwrap();
+    assert_eq!(
+        config
+            .secrets_used(Uses::Merges)
+            .into_iter()
+            .collect::<Vec<_>>(),
+        ["HERALD_READ"]
+    );
+    let polled = config.secrets_used(Uses::Polls);
+    assert!(polled.contains("HERALD_DISCORD_TOKEN") && polled.contains("HERALD_OTHER"));
+    let merged: Vec<&str> = config
+        .sources_used(Uses::Merges)
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(merged, ["org"]);
+    assert_eq!(config.sources_used(Uses::Announces).count(), 0);
+    assert_eq!(config.sources_used(Uses::Polls).count(), 2);
+    assert!(!Uses::Merges.announces() && !Uses::Merges.asks());
+    assert!(Uses::Polls.asks() && Uses::Serves.announces() && !Uses::Announces.asks());
 }

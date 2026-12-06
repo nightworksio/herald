@@ -9,12 +9,18 @@ use crate::lock::{LockLease, LockPatience};
 #[serde(deny_unknown_fields)]
 pub struct StoreOptions {
     /// The secret holding a token with the repository's Variables
-    /// permission; the job's own token cannot write variables.
-    pub token: SecretRef,
+    /// permission, in place of `app`; the job's own token cannot write
+    /// variables.
+    pub token: Option<SecretRef>,
+    /// The GitHub App the store writes as, by the name of its
+    /// `[github_apps.<name>]` table, in place of `token`: herald mints its
+    /// installation tokens itself, each holding Variables: write on the
+    /// repository alone (ADR-0118).
+    pub app: Option<String>,
     /// The repository, as `owner/name`; the run's own where absent.
     pub repository: Option<String>,
-    /// The API's base URL, for a GitHub Enterprise Server; GitHub's own API
-    /// where absent.
+    /// The API's base URL, for a GitHub Enterprise Server or a GHE.com
+    /// tenant; GitHub's own API where absent.
     pub api: Option<String>,
     /// The secret holding the key every record is sealed with, such as
     /// `HERALD_STORE_KEY`: whoever can write the repository could otherwise

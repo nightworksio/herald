@@ -52,13 +52,13 @@ enough to start.
 | Layer | Runs as | Adds |
 |-------|---------|------|
 | Actions-only | the CLI in GitHub Actions | announcements from forge events, scheduled polling and thread housekeeping |
-| Serverless | Cloudflare Workers, AWS Lambda, Vercel, Netlify or Deno Deploy | the HTTP API, verified webhooks, slash commands and buttons, Matrix commands, the ActivityPub actor |
+| Serverless | Cloudflare Workers or AWS Lambda | the HTTP API, verified webhooks, slash commands and buttons, Matrix commands, the ActivityPub actor |
 | Container | a signed multi-arch image on GHCR, under Compose, Kubernetes or Helm | the same endpoint, with SQLite on a volume or Postgres |
 
 `herald doctor` names every feature a config asks for that the layer it runs in
 cannot serve, before anything posts, with the first layer that serves it.
 `--layer` names the host to check for: `actions`, `server`, `lambda`, `azure`,
-`worker`, `deno`, `node`, `vercel`, `netlify`, `wasi`, `spin` or `fastly`. It
+`worker`, `deno`, `node`, `wasi`, `spin`, `spin-postgres` or `fastly`. It
 says what asks each host for rounds, and where `[schedule]` disagrees with the
 cron its deploy files ship. `--format json` prints the same findings as one
 JSON document, which [`herald-doctor.schema.json`](herald-doctor.schema.json)
@@ -69,10 +69,15 @@ grants what each route needs: a Discord bot's permissions for the route's
 features, a Slack bot token's scopes, a Matrix bot's power level in its room, a
 Mastodon server's own character limit against the route's `limit`, and a Slack
 incoming webhook by an empty post Slack refuses before anything reaches the
-channel. `--online --post` also posts one test message to each route's
-destination, a plain post with no crosspost, thread, pin or mention, kept in
-memory so no real announcement is held back by it. A destination's interactions
-word it with `test_title` and `test_body`, which `{{ route }}` names the route in.
+channel. It opens each session a destination holds once, Slack's Socket Mode
+with the app-level token, Discord's gateway and a Matrix sync, and leaves it as
+soon as the platform takes it up, so a wrong or scope-less `xapp-` token shows
+before `herald server` starts. `--online --post` also posts one test message
+to each route's destination, a plain post with no crosspost, thread, pin or
+mention, kept in memory so no real announcement is held back by it, and names
+the post's link, or its id where the destination answers no link. A
+destination's interactions word it with `test_title` and `test_body`, which
+`{{ route }}` names the route in.
 
 **Never twice, never half-posted.** Each announcement has a deterministic
 key, and every step that lands is recorded: the post, the crosspost, the
@@ -132,7 +137,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: herald
+  group: herald-${{ github.ref_name }}
 
 jobs:
   announce:
@@ -148,21 +153,19 @@ jobs:
           HERALD_MARKER_SECRET: ${{ secrets.HERALD_MARKER_SECRET }}
 ```
 
-The Action's `command` is `announce` where neither it nor `args` is given; `poll`, `housekeep`, `merge-queue` and `doctor` (with `online: true`, `--online`) run those commands, and `args` runs any of herald's, one argument to a line (inputs in [`action.yml`](action.yml)).
+The Action's `command` is `announce` where neither it nor `args` is given; `poll`, `housekeep`, `merge-queue` and `doctor` (with `online: true`, `--online`) run those commands, and `args` runs any of herald's, one argument to a line (inputs in [`action.yml`](action.yml)). The Action puts the binary's directory on the job's `PATH`, so a later step runs `herald`, and names it and its version as the outputs `binary` and `version`. `command: deploy` deploys a Cloudflare Worker or a Deno Deploy app from the release's attested archive, with the config, once `herald doctor` finds nothing it lacks on that host ([deploy](deploy/README.md#from-the-action)); Deno's documentation says Deno Deploy will be sunset in April 2027.
 
-The `markers` store keeps herald's never-twice ledger in the posts herald makes, so the run writes nothing to the repository. It has no compare-and-set, so the `concurrency` group keeps to one herald run at a time.
-`[markers] key` names the secret every route's markers are keyed with; where
-it is absent, a route's key is derived from its destination's credential, so
-a new credential gives the route new markers. `herald token marker` prints a new
-`HERALD_MARKER_SECRET`, once. Each destination reads back up to
-`read_back` pages of its own posts, 5 by default and at most 20, and stops at
-the page holding the post it looks for. A rerun that finds a post an earlier
-run attempted but cannot read the channel back stops rather than post it
-twice. Discord, Slack and Matrix look up at most `pin_lookups` pins, 25 by
-default and at most 100, as they find a route's earlier pins, and say so
-where more are pinned. A route's `thread` takes `archive_after`, how long
-after the announcement housekeeping archives the thread, and `lock_after`,
-how long after the announcement housekeeping locks and archives it.
+The `markers` store keeps herald's never-twice ledger in the posts herald
+makes, so the run writes nothing to the repository. It has no compare-and-set,
+so the release's own `concurrency` group keeps to one herald run at a time.
+`[markers] key` names the secret every route's markers are keyed with; where it
+is absent, a route's key is derived from its destination's credential, so a new
+credential gives the route new markers. `herald token marker` prints a new
+`HERALD_MARKER_SECRET`, once. A webhook, which cannot read its posts back,
+keeps the ledger in the `actions-cache` store instead, saved from a run on the
+default branch alone. [The first run](.docs/first-run.md#the-store) says how
+far the `markers` store reads back, and shows the workflows the `actions-cache`
+store runs in.
 
 ### herald's own ActivityPub actor
 
@@ -326,168 +329,9 @@ expires it. `herald doctor` names each of `attempts`, `lock_lease` and
 
 A forge source can name an `owner`, an organization, GitLab group or user,
 in place of a `repository`. Each round lists the owner's repositories and
-polls each one it takes on its own, with its own cursor:
-
-```toml
-[sources.plugins]
-kind = "github"
-owner = "lemonfiber"
-include = ["plugin-*"]
-exclude = ["plugin-template"]
-token = { secret = "GITHUB_TOKEN" }
-```
-
-`include` and `exclude` are case-insensitive name globs (`*`, `?`, `[...]`),
-and `exclude` wins. `topics` and `language` take any of their values, and
-`properties` (GitHub's custom properties) needs every named property to hold
-one of its values. Archived repositories, forks and templates are left out
-unless `archived`, `fork` or `template` is true, and only public
-repositories are taken unless `visibility` names `private` or `internal`. A
-GitLab group's subgroups are included unless `subgroups = false`. A user's
-listing on GitHub holds the repositories anyone may see. The listing is
-asked at the same `api` as everything else, so GitHub Enterprise Server,
-GHE.com and self-managed GitLab work alike.
-
-A repository found after the first listing announces only what it publishes
-after it was found; the members of the first listing announce their newest
-`backfill`. A repository that leaves the selection stops being polled at
-once, and its cursor is kept for `keep_members` ("30d") in case it comes
-back. Each page of the listing is asked with its `ETag`, so an unchanged
-owner costs one request per page and one for the page after the last. A
-listing that fails keeps the members the last one found. A listing over
-`most_listed` (10000 repositories before the filters) or a selection over
-`most_members` (1000, at most 100000) refuses the source for the round and
-names the setting.
-
-A route that takes private or internal repositories must say its place is
-private with `private = true`; otherwise the config does not load, and an
-event whose `event.origin` says not everyone may see its repository reaches
-only `private` routes, from an owner's member and a single repository alike.
-A repository whose visibility the forge does not name counts as private.
-`[doctor] private_to_public = "warn"` loads such a config and doctor names
-the route, and `"allow"` says nothing. Each member is checked against the
-current filters every round, and a listing kept for other filters, another
-owner or another `api` is read whole. `herald doctor --online` lists each owner and
-names any two repositories, of one owner or of two, that would announce as
-the same project.
-
-A member file names the repositories an owner source takes, and the filters
-narrow it. It is a TOML or JSON file beside the config, read once as the
-config loads, or a file in a repository on the same forge, read through its
-API with the source's token each round and asked with its `ETag`. `tables`
-names the arrays that list repositories and `key` the field naming each one
-("name" where absent); an entry matches a repository's name or full path,
-ignoring case. `herald doctor --online` names the entries the owner does
-not hold.
-
-```toml
-[sources.org]
-kind = "github"
-owner = "lemonfiber"
-members = { repository = "lemonfiber/spec", path = "30-repos/repos.toml", ref = "main" }
-tables = ["repo", "ungoverned"]
-project = "{{ repository.owner }}/{{ repository.name }}"
-webhook = { secret = "HERALD_WEBHOOK" }
-```
-
-`project` names the project a member's events are announced as, from
-`repository.name`, `path`, `owner`, `id`, `topics`, `properties` and
-`visibility`; a template that reads anything else does not load. An owner
-source takes webhooks from each repository and from the organization. A
-delivery is announced only where the repository is one the owner holds and
-the filters take by what the payload names, and only where the owner's last
-membership record holds it when the work runs, so poll the source as well. A delivery
-reaches a public route only where both it and the record say the
-repository is public.
-
-A GitHub owner with a `token` polls its members through GraphQL, 50 to a
-request (`graphql_batch`, at most 100): one request asks each member's
-newest releases by tag, and a second asks in full only those holding one
-not yet seen. `transport = "rest"` polls each member with its own request,
-as an owner without a token does, and `transport = "graphql"` insists on
-GraphQL. The endpoint sits beside `api` (`/api/graphql` on a GitHub
-Enterprise Server, `/graphql` on GitHub and GHE.com); `graphql` names
-another on the same host.
-`transport = "events"` reads the owner's events once a round, with its
-`ETag`, and polls only the members a published release names (or a new
-tag, where a member takes tags), and those never polled; where the events do not reach back to the last read, every
-member is polled.
-
-A GitLab owner with a `token` polls its members through GitLab's GraphQL
-API the same way, asking each batch's projects by id; `transport =
-"graphql"` asks it without a token too, as public projects need none. The
-endpoint sits beside `api` (`/api/graphql` beside `/api/v4`, under any
-relative root). GitLab's GraphQL API lists no tags or packages, so an owner
-whose members take tags or packages polls each over REST, and does not
-load with `transport = "graphql"`. A Forgejo owner polls each member over
-REST; `transport = "feed"` reads the organization's or user's activity
-feed once a round instead and polls only the members it names publishing a
-Release (or pushing a tag, where a member takes tags), as GitHub's events
-do: `feed_page` activities to a page (50, at most 200) and `feed_pages`
-pages back (3, at most 12).
-
-`[sources.<owner>.repositories."<glob>"]` overrides `project`, `signals`,
-`prerelease`, `routes` and `routes_only` for the repositories a glob names, each key settled by the narrowest glob setting
-it: one without wildcards before one with, and otherwise the one naming
-more characters. Two equally narrow globs that set one key and could name
-one repository do not load. A repository's admin controls its
-name, topics and properties, so no member announces as a project another
-member, source or app announces as: such a member is withheld and
-reported until the two differ.
-
-`discovery = "push"` lists the owner only where the source holds no
-listing, its filters changed, or a delivery said the owner's repositories
-changed (ADR-0041); `"list"`, the default, lists it each round. GitHub's
-`repository` and `installation_repositories` events and Forgejo's
-`repository` event, from a repository the owner holds, have herald list
-the owner again and poll it at once, under either setting. herald reads no
-GitLab event of a project joining a group, so doctor names a GitLab source
-discovering by push, one that names no webhook, and one on a layer with
-no endpoint.
-
-A GitHub source can read as a GitHub App in place of a `token`. herald
-mints an installation token before each round, keeps it in memory, and
-mints the next one five minutes before it expires:
-
-```toml
-[github_apps.herald]
-client_id = "Iv23liABCDEF"
-private_key = { secret = "HERALD_APP_KEY" }
-webhook = { secret = "HERALD_APP_WEBHOOK" }
-
-[sources.org]
-kind = "github"
-owner = "lemonfiber"
-app = "herald"
-```
-
-`store_token = true` keeps each token in the store as well, so a later run
-reads it in place of minting one. The token, good for an hour at most, is
-then a credential at rest: herald encrypts it with AES-256-GCM under a key
-derived from the App's private key, bound to its record and its expiry so
-it opens nowhere else and never later, and a store that keeps no records
-refuses the setting. A token the store does not keep is still read with:
-the round notes it for each source, naming the store, and
-`herald doctor --online` names a store that refuses it. `app_id` may stand in for `client_id`. The private key is read as GitHub
-hands it out (PKCS#1) or as PKCS#8. `api` names GitHub Enterprise Server's
-or GHE.com's REST API, and every source naming the App reads the same host.
-The owner's installation is looked up as an organization's, then a
-user's, and a repository's at the repository; `installation` fixes its id.
-A source whose token could not be minted is not polled that round, and
-says why. The App's webhooks arrive at `/hooks/app/<name>`, and each
-delivery goes to every source reading as the App that takes it: an owner
-source whose owner holds the repository, or the source of that repository.
-
-GitLab sends a group's own webhooks only on Premium or Ultimate. On Free,
-`member_hooks` gives each member a project webhook of its own, pointing at
-`<[server] url>/hooks/<source>` and signed with the source's `webhook`:
-`"setup"` registers them when you run `herald hooks <source>` (`--url`
-names herald's address in place of `[server] url`), and `"round"` has each
-poll round register one on a member that has none, which needs a token with
-the `api` scope that may maintain each project. `"off"`, the default,
-leaves the group to its own webhook or to polling. `herald doctor --online`
-names each member with no webhook to herald, and under `"round"` a token
-without the `api` scope.
+polls each one it takes on its own, with its own cursor. Which repositories
+it takes, how it reads them as a GitHub App, and how a GitLab group's
+members get webhooks are in [`.docs/owners.md`](.docs/owners.md).
 
 ### Where each event goes
 
@@ -953,8 +797,8 @@ What is built on `main`, and the decision each part follows:
 | Destinations: Matrix, Slack, Microsoft Teams, email, Fediverse | [ADR-0004](.docs/decisions/0004-each-destination-gets-its-own-dialect-limits-and-features.md), [ADR-0036](.docs/decisions/0036-a-route-announces-each-project-as-an-actor-of-its-own.md), [ADR-0093](.docs/decisions/0093-a-teams-destination-posts-by-workflow-webhook-or-as-a-bot-in-every-cloud-and-the-bot-takes-commands.md), [ADR-0094](.docs/decisions/0094-an-email-destination-writes-one-mime-message-and-sends-it-by-smtp-or-a-provider-s-api.md) | the Fediverse through the Mastodon client API, Matrix through the client-server API, Slack by bot token or incoming webhook, with subscribers mentioned, and Microsoft Teams by Workflows webhook or as a bot in the public, GCC High and DoD clouds, and email through an SMTP server over TLS or required STARTTLS, signed in with a password or an XOAUTH2 token, on every host that opens connections, Amazon SES's API in every region AWS lists, FIPS and dual-stack endpoints included, Mailgun, Gmail and Microsoft Graph, and Postmark and Resend, each against reference fixtures; the ActivityPub actor's signed deliveries of each Note to its followers' shared inboxes, each follow kept and answered with a signed `Accept` and each undo forgetting its follower, and its key loaded by every run and by `herald doctor`; `herald server` serving its inbox, its Notes and the actor and WebFinger documents ([ADR-0014](.docs/decisions/0014-herald-server-answers-first-and-works-after-on-one-task-within-limits.md)); a route announcing each project as an actor of its own, a departed repository's actor kept while followed and gone after |
 | Commands: `subscribe`, `unsubscribe`, `latest` and `changelog`, the subscribe button, and the buttons that act on the forge: re-run, queue, dequeue, snooze and Review | [ADR-0004](.docs/decisions/0004-each-destination-gets-its-own-dialect-limits-and-features.md), [ADR-0016](.docs/decisions/0016-commands-are-carried-every-way-a-destination-offers-and-answered-from-what-herald-keeps.md), [ADR-0093](.docs/decisions/0093-a-teams-destination-posts-by-workflow-webhook-or-as-a-bot-in-every-cloud-and-the-bot-takes-commands.md), [ADR-0098](.docs/decisions/0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md), [ADR-0105](.docs/decisions/0105-a-route-sets-how-a-press-is-confirmed-where-its-platform-has-no-confirm-dialog-and-the-lengths-a-snooze-offers.md) to [ADR-0111](.docs/decisions/0111-a-gitlab-source-approves-as-herald-s-bot-by-default-for-a-confirmed-press-by-a-person-holding-the-role.md) | on Discord over HTTP interactions and the gateway, on Slack over HTTP and Socket Mode, on Matrix through an application service and a sync, and on Microsoft Teams as a bot; each project's latest announcement kept by every store but markers; each press acting only as the person the operator names for the presser, signed in at the forge or, for Review on GitLab, through a stored token of theirs or as herald's bot |
 | Stores: SQLite, Postgres, D1, a Durable Object, DynamoDB, Deno KV, Fastly KV, markers, git branch, Actions cache, repository variables | [ADR-0005](.docs/decisions/0005-an-announcement-is-sent-once-and-finished-if-interrupted.md), [ADR-0026](.docs/decisions/0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md) | yes |
-| The CLI, `herald doctor` and the Action | [ADR-0002](.docs/decisions/0002-three-layers-of-support-and-a-doctor-that-names-the-gaps.md), [ADR-0009](.docs/decisions/0009-herald-ships-as-binaries-an-action-an-image-and-a-wasm-build.md) | `announce`, `poll`, `housekeep`, `server`, `lambda`, `health`, `doctor`, `status`, `store`, `preview`, `init`, `queue`, `rerun`, `merge-queue`, `setup`, `orphans`, `preset`, `peer`, `followers`, `withdraw`, `approve-token`, `activitypub`, `token`, `discord`, `slack`, `matrix`, `hooks` and `import`, and the Action |
-| Serverless drivers and the container | [ADR-0002](.docs/decisions/0002-three-layers-of-support-and-a-doctor-that-names-the-gaps.md), [ADR-0009](.docs/decisions/0009-herald-ships-as-binaries-an-action-an-image-and-a-wasm-build.md), [ADR-0014](.docs/decisions/0014-herald-server-answers-first-and-works-after-on-one-task-within-limits.md) | `herald server`, the container's command, `herald lambda`, Azure Functions' custom handler, the wasm module on Cloudflare Workers, Deno, Node, Bun, Vercel and Netlify, the `wasi:http` component on wasmtime, Spin and Fastly, and the image with its Compose, Kubernetes and Helm templates, each run in CI ([deploy](deploy/README.md)) |
+| The CLI, `herald doctor` and the Action | [ADR-0002](.docs/decisions/0002-three-layers-of-support-and-a-doctor-that-names-the-gaps.md), [ADR-0009](.docs/decisions/0009-herald-ships-as-binaries-an-action-an-image-and-a-wasm-build.md), [ADR-0136](.docs/decisions/0136-the-action-deploys-a-worker-or-a-deno-deploy-app-from-the-release-s-attested-archive-and-puts-herald-on-the-path.md) | `announce`, `poll`, `housekeep`, `server`, `lambda`, `health`, `doctor`, `status`, `store`, `preview`, `init`, `queue`, `rerun`, `merge-queue`, `setup`, `orphans`, `preset`, `peer`, `followers`, `withdraw`, `approve-token`, `activitypub`, `token`, `discord`, `slack`, `matrix`, `hooks` and `import`, and the Action, with its deploy of a Worker or a Deno Deploy app |
+| Serverless drivers and the container | [ADR-0002](.docs/decisions/0002-three-layers-of-support-and-a-doctor-that-names-the-gaps.md), [ADR-0009](.docs/decisions/0009-herald-ships-as-binaries-an-action-an-image-and-a-wasm-build.md), [ADR-0014](.docs/decisions/0014-herald-server-answers-first-and-works-after-on-one-task-within-limits.md), [ADR-0135](.docs/decisions/0135-herald-lambda-reads-its-secrets-from-the-one-secrets-manager-secret-its-template-names.md) | `herald server`, the container's command, `herald lambda`, Azure Functions' custom handler, the wasm module on Cloudflare Workers, Deno, Node and Bun, the `wasi:http` component on wasmtime, Spin and Fastly, and the image with its Compose, Kubernetes and Helm templates, each run in CI ([deploy](deploy/README.md)) |
 | herald announcing its own releases | [ADR-0010](.docs/decisions/0010-herald-announces-itself-with-itself.md) | its own `herald.toml`, checked by `herald doctor` in CI, the release workflow's `announce` job, which runs herald's Action at the release's tag, the scheduled `housekeep` workflow, the hourly `herald-ci` workflow watching the repository with `.github/herald/ci.toml` and writing its static signed log to `nightworksio/herald-log`, and CI's job running the Action from each pull request's commit |
 
 ## How it is designed
@@ -975,7 +819,8 @@ Secrets are named in the config and never written in it, redacted in every
 log, error and dry run, and every inbound request is verified before it is
 parsed ([ADR-0007](.docs/decisions/0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md)).
 [`.docs/security.md`](.docs/security.md) names every permission, host and
-record herald uses, and `herald doctor --permissions` those a config needs.
+record herald uses, and `herald doctor --permissions` those a config needs,
+with `--for actions` as a GitHub Actions job's `permissions:` block.
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Contributing

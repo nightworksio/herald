@@ -1,19 +1,28 @@
-//! The databases Spin offers and the models it runs, through its own
-//! stable interfaces.
+//! The databases Spin offers, the models it runs, the application
+//! variables it holds and the secrets its key-value store keeps in pieces,
+//! through its own stable interfaces: Postgres, the variables and the
+//! key-value store in every Spin build, SQLite and the models in one with
+//! the `spin` feature.
 
 use std::future::{Future, ready};
 
-use herald_ports::{
-    Answers, Changed, Infer, InferError, Inference, Secret, Sql, SqlError, Statement, Value,
-};
+use herald_ports::{Answers, Changed, Secret, Sql, SqlError, Statement, Value};
+#[cfg(feature = "spin")]
+use herald_ports::{Infer, InferError, Inference};
+#[cfg(feature = "spin")]
 use jiff::SignedDuration;
 
+use herald_pieces::{STORE, joined, spin_name};
+#[cfg(feature = "spin")]
 use herald_spin::llm;
 use herald_spin::postgres as pg;
+#[cfg(feature = "spin")]
 use herald_spin::sqlite;
+use herald_spin::{key_value, variables};
 
 const UNKEPT: &str = "a column of a type herald keeps no records in";
 
+#[cfg(feature = "spin")]
 fn lite(value: Value) -> sqlite::Value {
     match value {
         Value::Null => sqlite::Value::Null,
@@ -22,6 +31,7 @@ fn lite(value: Value) -> sqlite::Value {
     }
 }
 
+#[cfg(feature = "spin")]
 fn from_lite(value: sqlite::Value) -> Result<Value, SqlError> {
     match value {
         sqlite::Value::Null => Ok(Value::Null),
@@ -70,6 +80,7 @@ fn finished(
     }
 }
 
+#[cfg(feature = "spin")]
 fn counted(connection: &sqlite::Connection, sql: &str) -> Result<u64, SqlError> {
     let counted = connection
         .execute(sql, &[])
@@ -82,6 +93,7 @@ fn counted(connection: &sqlite::Connection, sql: &str) -> Result<u64, SqlError> 
     )
 }
 
+#[cfg(feature = "spin")]
 fn sqlite_ran(connection: &sqlite::Connection, statement: Statement) -> Result<Changed, SqlError> {
     let parameters = statement.params.into_iter().map(lite).collect::<Vec<_>>();
     let before = counted(connection, "SELECT total_changes()")?;
@@ -138,13 +150,18 @@ fn postgres_ran(connection: &pg::Connection, statement: Statement) -> Result<Cha
 /// A database Spin offers. A connection lasts one transaction.
 #[derive(Debug)]
 pub(super) enum SpinSql {
-    Sqlite { label: String, busy: SignedDuration },
+    #[cfg(feature = "spin")]
+    Sqlite {
+        label: String,
+        busy: SignedDuration,
+    },
     Postgres(Secret),
 }
 
 impl SpinSql {
     fn ran(&self, statements: Vec<Statement>) -> Result<Vec<Changed>, SqlError> {
         match self {
+            #[cfg(feature = "spin")]
             Self::Sqlite { label, busy } => {
                 let connection = sqlite::Connection::open(label)
                     .map_err(|error| SqlError::unavailable(format_args!("{error:?}")))?;
@@ -196,6 +213,7 @@ impl Sql for SpinSql {
 
 /// What Spin's `llm` interface is asked with but the most tokens: Spin's
 /// own defaults.
+#[cfg(feature = "spin")]
 const PARAMS: llm::InferencingParams = llm::InferencingParams {
     max_tokens: 100,
     repeat_penalty: 1.1,
@@ -207,9 +225,11 @@ const PARAMS: llm::InferencingParams = llm::InferencingParams {
 
 /// The models Spin runs beside herald, through its `llm` interface
 /// (ADR-0059).
+#[cfg(feature = "spin")]
 #[derive(Debug)]
 pub(super) struct SpinLlm;
 
+#[cfg(feature = "spin")]
 impl Infer for SpinLlm {
     fn infer(
         &self,
@@ -228,4 +248,30 @@ impl Infer for SpinLlm {
             Err(error) => Err(InferError::failed(format!("{error:?}"))),
         })
     }
+}
+
+/// The Spin application variable herald's variable or secret `name` is
+/// read from (ADR-0017): its value, `None` where the component is given no
+/// variable by that name or the name is not one Spin takes, or why Spin
+/// could not read it.
+pub(super) fn variable(name: &str) -> Result<Option<String>, String> {
+    match variables::get(&spin_name(name)) {
+        Ok(value) => Ok(Some(value)),
+        Err(variables::Error::InvalidName(_) | variables::Error::Undefined(_)) => Ok(None),
+        Err(variables::Error::Provider(reason) | variables::Error::Other(reason)) => Err(reason),
+    }
+}
+
+/// The secret `name` kept in pieces in Spin's key-value store `default`
+/// (ADR-0017): `None` where the component may open no such store or no
+/// first piece is kept, or why the store could not be read.
+pub(super) fn pieces(name: &str) -> Result<Option<String>, String> {
+    let store = match key_value::Store::open(STORE) {
+        Ok(store) => store,
+        Err(key_value::Error::NoSuchStore | key_value::Error::AccessDenied) => return Ok(None),
+        Err(error) => return Err(format!("{error:?}")),
+    };
+    joined(name, |key| {
+        store.get(key).map_err(|error| format!("{error:?}"))
+    })
 }

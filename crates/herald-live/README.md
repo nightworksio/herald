@@ -43,7 +43,7 @@ HERALD_LIVE_BIN=/path/to/herald HERALD_DISCORD_TOKEN=... HERALD_LIVE_DISCORD_CHA
 
 The Workers checks also need `HERALD_LIVE_DEPLOY`, a `deploy/` directory whose
 `pkg/` holds the wasm module, and `wrangler` on the `PATH`
-(`npm ci --ignore-scripts --prefix crates/herald-live/tools` installs the
+(`npm ci --ignore-scripts --prefix deploy/tools` installs the
 pinned one). The Lambda and Spin checks need that tree too, and the Deno,
 Lambda and Spin checks the release's file their row of
 [the binary under test](#the-binary-under-test) names. The Lambda checks run
@@ -80,11 +80,12 @@ Lambda and Spin checks the release's file their row of
 | `workers::a_deployed_worker_announces_an_app_event` | the deployed Worker takes an app event and posts it to Discord | Cloudflare, Discord |
 | `deno::a_deployed_app_answers` | the release's Deno archive, deployed through Deno Deploy's API as an app of its own with a `dynamodb` store in a table the check makes, answers `/healthz`; the app and the table are deleted after | Deno Deploy, AWS |
 | `deno::a_deployed_app_announces_an_app_event` | the deployed app takes an app event and posts it to Discord | Deno Deploy, AWS, Discord |
-| `lambda::a_deployed_function_answers` | the release's `aarch64` binary, deployed by SAM with the tag's `template.yaml` as a stack of its own, its package in an S3 bucket and its records in a table the check makes, answers `/healthz` at its function URL; the stack, the bucket and the table are deleted after | AWS |
-| `lambda::a_deployed_function_announces_an_app_event` | the deployed function, given Discord's token in its environment, takes an app event and posts it to Discord | AWS, Discord |
+| `lambda::a_deployed_function_answers` | the release's `aarch64` binary, deployed by SAM with the tag's `template.yaml` as a stack of its own, its package in an S3 bucket, its records in a table and its secrets in a Secrets Manager secret the check makes, answers `/healthz` at its function URL; the stack, the bucket, the secret and the table are deleted after | AWS |
+| `lambda::a_deployed_function_announces_an_app_event` | the deployed function, given Discord's token in its Secrets Manager secret, takes an app event and posts it to Discord | AWS, Discord |
 | `spin::a_deployed_app_answers` | the release's Spin component, deployed by `spin cloud deploy` with the tag's `spin.toml` as an app of its own on Fermyon Cloud with a `sqlite` store in a database linked to it, answers `/healthz`; the app and the database are deleted after | Fermyon Cloud |
 | `gitlab::a_branch_store_announces_a_release_once` | `announce --from gitlab` with the `gitlab-branch` store posts a release once, keeps its records on the branch, and a second run sends nothing | GitLab, Discord |
 | `gitlab::a_branch_store_starts_in_an_empty_project` | the same, the store in a new empty project | GitLab, Discord |
+| `gitlab::a_branch_store_reads_a_directory_past_its_first_page` | 101 ledger entries seeded on a new branch in herald's record format, the one GitLab's first page of 100 leaves out sealed with another key: `housekeep` names that one alone as unreadable | GitLab, Discord |
 | `forgejo::a_branch_store_starts_in_an_empty_repository_and_announces_a_release_once` | `announce --from forgejo` with the `forgejo-branch` store, in a new empty repository, posts a release of a second new repository once, its first write making the store's branch, and a second run sends nothing | Forgejo, Discord |
 
 ## What each needs
@@ -247,6 +248,8 @@ The checks run the AWS CLI and SAM as that user. It is allowed, each on
 resources named `herald-live-*` alone where the action takes a resource:
 
 - `dynamodb:CreateTable`, `DescribeTable` and `DeleteTable`;
+- `secretsmanager:CreateSecret`, `DescribeSecret` and `DeleteSecret`, for
+  the function's secret;
 - `s3:CreateBucket`, `ListBucket`, `DeleteBucket`, `PutObject`, `GetObject`
   and `DeleteObject`, where SAM puts the function's package;
 - `cloudformation:CreateChangeSet` (also on
@@ -267,7 +270,8 @@ resources named `herald-live-*` alone where the action takes a resource:
 
 AWS documents no least set of permissions for SAM; this list is what SAM
 CLI calls and what the template makes. The function's own role is
-the template's: `DynamoDBCrudPolicy` on the check's table alone.
+the template's: `DynamoDBCrudPolicy` on the check's table, and
+`secretsmanager:GetSecretValue` on the check's secret, alone.
 
 ### Deno Deploy
 
@@ -301,12 +305,6 @@ Spin check announces.
 
 ### Hosts without a check
 
-- **Vercel:** `herald-wasm-vercel.tar.gz`'s function imports
-  `@vercel/functions`, which Vercel installs only where a `package.json`
-  names it, and the archive holds none.
-- **Netlify:** `netlify.toml`'s `included_files` are relative to the base
-  directory it sits in, `netlify/`, while `herald-wasm-netlify.tar.gz` keeps
-  `pkg/` and the modules the functions import beside that directory.
 - **Fastly Compute:** the release ships no Fastly package; the service is
   built with `fastly compute build`.
 
@@ -325,7 +323,10 @@ branches the checks make there, and herald's store and source use it. The
 empty-project check creates a private project in the group with the group's
 token, keeps herald's records there with it, and deletes the project after;
 GitLab.com keeps a deleted project for its retention period before it is
-gone.
+gone. The paging check seeds its records in one commit on a branch of its
+own made from the default branch, and deletes the branch after;
+`housekeep` there reads each of the 101 records with two requests, more
+than the 100 a minute GitLab.com's Free plan lets one user make.
 
 ### Forgejo
 

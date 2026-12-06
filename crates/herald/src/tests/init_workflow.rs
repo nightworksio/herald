@@ -1,18 +1,36 @@
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::path::Path;
 
 use super::init::{asked_where, git, init, key, untried, written};
 
 /// The workflow a first run writes on GitHub.
-const GITHUB: &str = ".github/workflows/herald.yml";
+pub(super) const GITHUB: &str = ".github/workflows/herald.yml";
 
 /// A commit of herald's Action, built at run time.
-fn commit() -> String {
+pub(super) fn commit() -> String {
     "0a".repeat(20)
 }
 
 /// The workflow written in `directory` at `file`, where one was.
-fn workflow(directory: &Path, file: &str) -> Option<String> {
+pub(super) fn workflow(directory: &Path, file: &str) -> Option<String> {
     std::fs::read_to_string(directory.join(file)).ok()
+}
+
+/// The `permissions:` entries the config written in `directory` needs a
+/// GitHub Actions job to grant its own token, as `herald doctor
+/// --permissions --for actions` reads them, each on its line.
+fn granted(directory: &Path) -> String {
+    let path = directory.join("herald.toml").display().to_string();
+    let text = written(directory).unwrap();
+    let vars = BTreeMap::new();
+    let config = crate::loaded(&path, &text, &vars).unwrap();
+    let needs = crate::needs(&path, &text, &vars).unwrap();
+    let mut lines = String::new();
+    for (entry, _) in herald_config::granted(&config, &needs).entries {
+        let _ = writeln!(lines, "  {entry}");
+    }
+    lines
 }
 
 /// The checkout step every workflow a first run writes begins with, as
@@ -41,8 +59,10 @@ fn a_github_first_run_writes_a_workflow_pinned_to_the_commit_given_passing_each_
         Some(key()),
     );
     assert_eq!(done, Ok(crate::DONE));
+    let permissions = granted(directory.path());
+    assert!(permissions.contains("  contents: read\n"), "{permissions}");
     let expected = format!(
-        "name: herald\n\non:\n  release:\n    types: [published]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: herald\n\njobs:\n  herald:\n    runs-on: ubuntu-latest\n    steps:\n{}      - uses: nightworksio/herald@{commit}\n        env:\n          HERALD_SLACK_WEBHOOK: ${{{{ secrets.HERALD_SLACK_WEBHOOK }}}}\n          HERALD_STORE_KEY: ${{{{ secrets.HERALD_STORE_KEY }}}}\n",
+        "name: herald\n\non:\n  schedule:\n    - cron: \"17 * * * *\"\n\npermissions:\n{permissions}\nconcurrency:\n  group: herald\n  queue: max\n\njobs:\n  herald:\n    runs-on: ubuntu-latest\n    steps:\n{}      - uses: nightworksio/herald@{commit}\n        with:\n          command: poll\n        env:\n          HERALD_SLACK_WEBHOOK: ${{{{ secrets.HERALD_SLACK_WEBHOOK }}}}\n          HERALD_STORE_KEY: ${{{{ secrets.HERALD_STORE_KEY }}}}\n",
         checkout(false)
     );
     assert_eq!(
@@ -54,7 +74,9 @@ fn a_github_first_run_writes_a_workflow_pinned_to_the_commit_given_passing_each_
     let file = directory.path().join(GITHUB).display().to_string();
     for said in [
         format!("Wrote {config}.\nWrote {file}.\n"),
-        format!("Commit {config} and {file}: each published release then runs herald."),
+        format!(
+            "Commit {config} and {file}: herald then polls hourly and announces each release it has not."
+        ),
         format!("herald --config {config} doctor names anything it still lacks."),
     ] {
         assert!(out.contains(&said));
@@ -64,7 +86,36 @@ fn a_github_first_run_writes_a_workflow_pinned_to_the_commit_given_passing_each_
 }
 
 #[test]
-fn a_config_holding_a_rule_polls_hourly_and_reads_pull_requests() {
+fn a_ghe_com_tenant_queues_each_run_and_a_server_runs_each_release_in_its_own_group() {
+    let commit = commit();
+    for (origin, forge, group) in [
+        (
+            "https://acme.ghe.com/owner/app.git",
+            &[][..],
+            "  group: herald\n  queue: max\n",
+        ),
+        (
+            "https://ghe.example/owner/app.git",
+            &["--forge", "github"][..],
+            "  group: herald-${{ github.ref_name }}\n",
+        ),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        git(directory.path(), origin);
+        let mut flags = forge.to_vec();
+        flags.extend(["--chat", "slack", "--action", commit.as_str(), "--yes"]);
+        let (done, out) = init(directory.path(), &flags, "", Some(key()));
+        assert_eq!(done, Ok(crate::DONE), "{out}");
+        let text = workflow(directory.path(), GITHUB).unwrap();
+        assert!(
+            text.contains(&format!("\nconcurrency:\n{group}\njobs:\n")),
+            "{origin}\n{text}"
+        );
+    }
+}
+
+#[test]
+fn a_config_holding_a_rule_polls_hourly_and_grants_what_its_config_needs() {
     let directory = tempfile::tempdir().unwrap();
     git(directory.path(), "git@github.com:owner/app.git");
     let commit = commit();
@@ -72,11 +123,7 @@ fn a_config_holding_a_rule_polls_hourly_and_reads_pull_requests() {
         directory.path(),
         &[
             "--chat",
-            "discord",
-            "--variant",
-            "bot",
-            "--with",
-            "channel=1566184281406177531",
+            "slack",
             "--announce",
             "herald:review-reminders",
             "--action",
@@ -86,19 +133,27 @@ fn a_config_holding_a_rule_polls_hourly_and_reads_pull_requests() {
             "--yes",
         ],
         "",
-        None,
+        Some(key()),
     );
     assert_eq!(done, Ok(crate::DONE));
     let text = workflow(directory.path(), GITHUB).unwrap();
     for written in [
-        "on:\n  release:\n    types: [published]\n  schedule:\n    - cron: \"17 * * * *\"\n",
-        "permissions:\n  contents: read\n  pull-requests: read\n",
+        "on:\n  schedule:\n    - cron: \"17 * * * *\"\n\n",
+        "  contents: read\n",
+        "  pull-requests: read\n",
         "    runs-on: self-hosted\n",
     ] {
         assert!(text.contains(written));
     }
+    assert!(text.contains(&format!("permissions:\n{}\n", granted(directory.path()))));
     assert!(
-        text.ends_with("        with:\n          command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}\n        env:\n          HERALD_DISCORD_TOKEN: ${{ secrets.HERALD_DISCORD_TOKEN }}\n"));
+        written(directory.path())
+            .unwrap()
+            .contains("[sources.app]\nkind = \"github\"\nrepository = \"owner/app\"\ntoken = { secret = \"GITHUB_TOKEN\" }\n")
+    );
+    assert!(!text.contains("  release:\n"));
+    assert!(
+        text.ends_with("        with:\n          command: poll\n        env:\n          HERALD_SLACK_WEBHOOK: ${{ secrets.HERALD_SLACK_WEBHOOK }}\n          HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}\n"));
 }
 
 #[test]
@@ -150,12 +205,12 @@ fn without_a_release_s_commit_the_action_has_no_default_and_a_bad_one_is_asked_a
         "--announce",
         "none",
     ];
-    let answers = format!("github\n\n\n\n\n\nv1\n{}\nmy runner\n\ny\n", commit());
+    let answers = format!("github\n\n\n\n\n\nv1\n{}\nmy runner\n\n\ny\n", commit());
     let (done, out) =
         untried(|trying| asked_where(directory.path(), &asked, &answers, (Some(key()), trying)));
     assert_eq!(done, Ok(crate::DONE));
     for said in [
-        "  actions: a GitHub Actions workflow, run on each published release\n",
+        "  actions: a GitHub Actions workflow, started as --trigger says\n",
         "  none: no workflow; herald runs on a host of its own\n",
         "Where herald runs [actions]: ",
         "give the commit by its full 40-character lowercase id",
@@ -284,6 +339,32 @@ fn on_gitlab_the_operator_is_told_why_no_job_is_written_and_picks_a_host() {
     ] {
         assert!(out.contains(said));
     }
+    assert!(!out.contains("command: deploy"), "{out}");
+}
+
+#[test]
+fn a_host_the_action_deploys_is_said_so_on_a_forge_whose_ci_runs_it() {
+    let directory = tempfile::tempdir().unwrap();
+    git(directory.path(), "git@github.com:owner/app.git");
+    let asked = ["--chat", "slack", "--runs", "none", "--yes", "--host"];
+    let deployed = "herald's Action deploys the worker host from a release's attested archive with command: deploy and host: worker; https://github.com/nightworksio/herald/blob/main/deploy/README.md#from-the-action says how.";
+    let (done, out) = init(
+        directory.path(),
+        &[&asked[..], &["worker"]].concat(),
+        "",
+        Some(key()),
+    );
+    assert_eq!(done, Ok(crate::DONE));
+    assert!(out.contains(deployed), "{out}");
+    std::fs::remove_file(directory.path().join("herald.toml")).unwrap();
+    let (done, out) = init(
+        directory.path(),
+        &[&asked[..], &["lambda"]].concat(),
+        "",
+        Some(key()),
+    );
+    assert_eq!(done, Ok(crate::DONE));
+    assert!(!out.contains("command: deploy"), "{out}");
 }
 
 #[test]
@@ -294,11 +375,15 @@ fn a_host_or_a_pin_given_for_the_other_way_of_running_is_refused() {
     for (asked, why) in [
         (
             vec!["--runs", "none", "--action", &commit],
-            "--action and --runs-on hold for the workflow init writes; leave them out with --runs none",
+            "--action, --runs-on and --trigger hold for the workflow init writes; leave them out with --runs none",
         ),
         (
             vec!["--runs", "none", "--runs-on", "docker"],
-            "--action and --runs-on hold for the workflow init writes; leave them out with --runs none",
+            "--action, --runs-on and --trigger hold for the workflow init writes; leave them out with --runs none",
+        ),
+        (
+            vec!["--runs", "none", "--trigger", "job"],
+            "--action, --runs-on and --trigger hold for the workflow init writes; leave them out with --runs none",
         ),
         (
             vec!["--host", "server", "--action", &commit],

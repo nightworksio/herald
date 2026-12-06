@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{Local, Offer, Opened, Opening, SqlAt, StoreConfig, StoreKind, unopened};
+use herald_kinds::{
+    Host, Job, Local, Offer, Opened, Opening, Permit, SqlAt, StoreConfig, StoreKind, When, unopened,
+};
 use herald_ports::RecordOptions;
 use herald_records::{Dialect, SqlRecords};
 
@@ -15,6 +17,25 @@ impl StoreKind for PostgresKind {
     const NAME: &str = "postgres";
     const DESCRIPTION: &str = "A Postgres database.";
     const NEEDS: Offer = Offer::Postgres;
+    const PERMITS: &[Permit] = &[Permit {
+        feature: "make its tables where they are missing, and read and write their rows",
+        platform_permission: &[
+            "`CREATE` on the schema, and `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `herald_records` and `herald_meta`",
+        ],
+        why: "Postgres checks each statement against the role's privileges: a table is made with `CREATE` on its schema, and each row read or written with the table's privilege of that name",
+        documented: &["https://www.postgresql.org/docs/current/ddl-priv.html"],
+        when: When::Always,
+        job: Job::Apart,
+        calls: &[],
+    }];
+    const HOSTS: &[Host] = &[Host {
+        origin: "the database the secret `url` names",
+        when: When::Always,
+    }];
+    const CARRIES: &[&str] = &[
+        "the role and password the connection URL names",
+        "each record, sealed with the store's key where it names one, and its path",
+    ];
 
     type Options = StoreOptions;
 }

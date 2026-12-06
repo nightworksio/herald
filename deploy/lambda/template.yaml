@@ -3,6 +3,10 @@ Transform: AWS::Serverless-2016-10-31
 Description: herald as an AWS Lambda function on its own runtime
 
 Parameters:
+  Secrets:
+    Type: String
+    AllowedPattern: "^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:.+$"
+    Description: The ARN of the Secrets Manager secret holding herald's secrets, one JSON object of each secret's name and its value.
   Rounds:
     Type: String
     Default: rate(5 minutes)
@@ -48,6 +52,9 @@ Resources:
       MemorySize: !Ref Memory
       Timeout: !Ref Timeout
       ReservedConcurrentExecutions: !If [Reserved, !Ref Concurrency, !Ref AWS::NoValue]
+      Environment:
+        Variables:
+          HERALD_SECRETS_ARN: !Ref Secrets
       FunctionUrlConfig:
         AuthType: NONE
         InvokeMode: BUFFERED
@@ -55,6 +62,9 @@ Resources:
         - DynamoDBCrudPolicy:
             TableName: !Ref Table
         - Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref Secrets
             - Effect: Allow
               Action: lambda:InvokeFunction
               Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${AWS::StackName}

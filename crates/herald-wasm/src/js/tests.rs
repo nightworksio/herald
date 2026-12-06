@@ -321,9 +321,9 @@ async fn an_rsa_key_publishes_its_spki_and_verifies_through_its_pkcs1() {
 #[wasm_bindgen_test]
 async fn the_host_gives_its_variables_secrets_and_time() {
     let hosted = hosted();
-    assert_eq!(hosted.var("GITHUB_REPOSITORY"), Some("cli/cli"));
-    assert_eq!(hosted.var("EMPTY"), None);
-    assert_eq!(hosted.var("UNSET"), None);
+    assert_eq!(hosted.var("GITHUB_REPOSITORY").as_deref(), Some("cli/cli"));
+    assert_eq!(hosted.var("EMPTY").as_deref(), None);
+    assert_eq!(hosted.var("UNSET").as_deref(), None);
     let secrets = hosted.secrets();
     assert_eq!(secrets.secret("NOW").await.unwrap().expose(), "now");
     assert_eq!(secrets.secret("LATER").await.unwrap().expose(), "later");

@@ -76,6 +76,7 @@ impl Keeping {
                 Uses::Announces => RunKind::Announce,
                 Uses::Polls => RunKind::Poll,
                 Uses::Serves => RunKind::Server,
+                Uses::Merges => RunKind::Merge,
             }),
             Self::Remembered => None,
         }
@@ -132,7 +133,7 @@ where
     ) -> Result<Self, String> {
         let host = Arc::new(host);
         let made = Arc::new(AtomicUsize::new(0));
-        let outbound = config.http.clone().timed(host.var(TIMEOUT_MS));
+        let outbound = config.http.clone().timed(host.var(TIMEOUT_MS).as_deref());
         let work = config.server.work;
         let (after, requests) = match keeping {
             Keeping::Stored(hosting) => (
@@ -166,7 +167,7 @@ where
             .await
             .map_err(|error| error.to_string())?
             .asking(ASKS_MODELS)
-            .in_repository(host.var(GITHUB_REPOSITORY));
+            .in_repository(host.var(GITHUB_REPOSITORY).as_deref());
         let kind = keeping.run(uses);
         let missed = host.missed().unwrap_or_default();
         let log = log.missing(missed.clone());
@@ -178,7 +179,8 @@ where
                     Arc::clone(&made),
                     scrubber.clone(),
                 )
-                .hearing(traced.clone());
+                .hearing(traced.clone())
+                .minting(config.github_apps.clone());
                 reached(
                     Arc::new(opener),
                     &config.store,
@@ -280,7 +282,11 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     /// What makes a connection reaching one base alone, counted with the
     /// run's other requests.
     pub(crate) fn connecting(&self) -> impl Fn(Base<'_>) -> Result<Counted<H::Http>, String> + '_ {
-        let outbound = self.config.http.clone().timed(self.host.var(TIMEOUT_MS));
+        let outbound = self
+            .config
+            .http
+            .clone()
+            .timed(self.host.var(TIMEOUT_MS).as_deref());
         move |base: Base<'_>| {
             self.host
                 .connect(base, &outbound)

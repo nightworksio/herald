@@ -35,13 +35,14 @@ pub use conformance::{
 pub use counted::Counted;
 
 /// Whether this build asks the models a config's tasks name, as its
-/// `models` feature says; release artefacts are built without it, and
-/// then every task answers unknown (ADR-0057).
+/// `models` feature says; without it every task answers unknown. Of the
+/// release artefacts, the Worker's models archive alone is built with it
+/// (ADR-0057, ADR-0131).
 pub const ASKS_MODELS: bool = cfg!(feature = "models");
 pub use herald_kinds::{KvAt, SqlAt};
 pub use host::{Host, UNOFFERED, Unoffered, plain, unbound};
 pub use host_request::HostRequest;
-pub use hosting::{Artefact, CRON_SECRET, HOUSEKEPT, Hosting, POLLED};
+pub use hosting::{Artefact, HOUSEKEPT, Hosting, POLLED};
 pub use kinds::kinds;
 pub use log::{LOG_FORMAT, LOG_LEVEL, Log, Told, format as log_format, level as log_level};
 pub use public::{public, reachable};

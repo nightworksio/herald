@@ -63,7 +63,7 @@ class Release(unittest.TestCase):
     def answer(self, answers: dict):
         self.answers.write_text(json.dumps(answers))
 
-    def chosen(self, release: str = "", ref: str = "") -> subprocess.CompletedProcess:
+    def chosen(self, release: str = "", ref: str = "", command: str = "") -> subprocess.CompletedProcess:
         self.output.write_text("")
         self.asked.write_text("")
         env = {
@@ -72,6 +72,7 @@ class Release(unittest.TestCase):
             "ACTION_REPOSITORY": REPOSITORY,
             "RELEASE": release,
             "ACTION_REF": ref,
+            "COMMAND": command,
         }
         return subprocess.run(["bash", str(RELEASE)], env=env, capture_output=True, text=True, check=False)
 
@@ -88,8 +89,8 @@ class Release(unittest.TestCase):
         self.assertEqual(written["commit"], ref if from_pin else "", written)
         return written["release"]
 
-    def refused(self, said: str, release: str = "", ref: str = ""):
-        chose = self.chosen(release, ref)
+    def refused(self, said: str, release: str = "", ref: str = "", command: str = ""):
+        chose = self.chosen(release, ref, command)
         self.assertEqual(chose.returncode, 1, chose.stdout + chose.stderr)
         self.assertIn(f"::error::{said}", chose.stdout)
         self.assertEqual(self.output.read_text(), "")
@@ -184,6 +185,14 @@ class Commit(Release):
 
     def test_a_commit_no_release_is_on_is_built_from_source(self):
         self.assertEqual(self.runs(ref="c" * 40), "")
+
+    def test_a_deploy_where_no_release_is_chosen_is_refused_before_a_build(self):
+        said = "herald's deploy command deploys a release's archive: call the Action at a release's tag or commit, or name one with the release input"
+        self.refused(said, ref="c" * 40, command="deploy")
+        self.refused(said, ref="main", command="deploy")
+        chose = self.chosen(ref=PINNED, command="deploy")
+        self.assertEqual(chose.returncode, 0, chose.stdout + chose.stderr)
+        self.assertIn("release=v0.1.10", self.output.read_text())
 
     def test_the_release_input_wins_over_the_commit(self):
         self.assertEqual(self.runs("v0.1.9", ref=PINNED), "v0.1.9")

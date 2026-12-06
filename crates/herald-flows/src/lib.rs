@@ -85,14 +85,14 @@ pub use doctor::{
     Cadence, EGRESS_GUARDED, Egress, Federation, FeedShown, Findings, Gap, GrantShown, Here, Layer,
     MOST_SKIPPED_NAMED, Memory, OwnKey, PeerShown, Pulls, PushShown, Reached, Rounds, RunShown,
     Shown, Smtp, SourceShown, Tier, Upgrade, codeowners, doctor, egress_guarded, federation,
-    forge_teams, granted, handed_over, kept_tokens, keys, online, recalls, secrets, shared,
-    unserved, unsigned,
+    forge_teams, granted, handed_over, kept_tokens, keys, online, opened_sessions, recalls,
+    secrets, shared, unserved, unsigned,
 };
 pub use follows::{FollowError, Followed, followed};
 pub use halted::UNSAID_FAILURE;
 pub use herald_kinds::Replying;
 pub use housekeep::{Chored, Housekept, HousekeptSchedule, housekeep, housekeep_announcing};
-pub use installations::AHEAD as MINTED_AHEAD;
+pub use installations::{AHEAD as MINTED_AHEAD, variables_token};
 pub use merging::{
     Acted, BranchSaid, COMMANDED, Cancel, Cancels, DRAFTED, Found, GONE, Handing, Judged,
     METHODS_UNREAD, MergeQueueRead, Next, OWN_DRAFTED, OWN_REGESTURED, OWN_UNSAID, RACED,
@@ -126,7 +126,7 @@ pub use serving::{
 };
 pub use sessions::{Sessions, Taker};
 pub use status_link::{kept_key, opens, replaced_key, signed_link};
-pub use trial::{trial, trial_previewed};
+pub use trial::{Tried, trial, trial_previewed};
 pub use verification::{
     Admission, Checking, Keys, Rejected, Verified, activity_verified, admitted, released, verified,
 };

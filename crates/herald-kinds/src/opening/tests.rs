@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::ready;
 
@@ -18,8 +19,10 @@ impl Opening for Bare {
         Err(format!("{base} is out of reach"))
     }
 
-    fn var(&self, name: &str) -> Option<&str> {
-        self.vars.get(name).map(String::as_str)
+    fn var(&self, name: &str) -> Option<Cow<'_, str>> {
+        self.vars
+            .get(name)
+            .map(|value| Cow::Borrowed(value.as_str()))
     }
 
     fn secrets(&self) -> &dyn DynSecrets {
@@ -71,10 +74,21 @@ fn a_secret_the_platform_does_not_set_says_what_needs_it() {
 }
 
 #[test]
+fn a_host_that_mints_nothing_refuses_a_store_s_app_token() {
+    assert_eq!(
+        pollster::block_on(bare(&[]).variables_token("variables", "cli/cli")),
+        Err(UNMINTED.to_owned())
+    );
+}
+
+#[test]
 fn a_store_s_repository_is_its_own_else_the_run_s() {
     let run = bare(&[(GITHUB_REPOSITORY, "cli/cli")]);
-    assert_eq!(run.repository(Some("own/repo")), Ok("own/repo"));
-    assert_eq!(run.repository(None), Ok("cli/cli"));
+    assert_eq!(
+        run.repository(Some("own/repo")),
+        Ok(Cow::Borrowed("own/repo"))
+    );
+    assert_eq!(run.repository(None), Ok(Cow::Borrowed("cli/cli")));
     assert_eq!(
         bare(&[]).repository(None),
         Err("GITHUB_REPOSITORY is not set; name the store's repository, or run herald in the repository's CI".to_owned())

@@ -20,20 +20,23 @@ pub(crate) const SECRETS_DIR: &str = "HERALD_SECRETS_DIR";
 /// What a variable naming the file one secret is in ends with.
 pub(crate) const FILE_SUFFIX: &str = "_FILE";
 
-/// Secrets from the environment, read once when it is made, and from the
-/// files it names, read each time one is asked for (ADR-0007): a secret is a
-/// variable, a file `<NAME>_FILE` names, or a file named as it is in
-/// [`SECRETS_DIR`]. Its `Debug` names the variables it holds, and shows none
-/// of their values.
+/// Secrets from the environment, read once when it is made, from the files
+/// it names, read each time one is asked for (ADR-0007), and from a secret
+/// store read before it is used (ADR-0135): a secret is a variable, a file
+/// `<NAME>_FILE` names, a file named as it is in [`SECRETS_DIR`], or a value
+/// the store holds under its name. Its `Debug` names the secrets it holds,
+/// and shows none of their values.
 #[derive(Clone, Default)]
 pub struct EnvSecrets {
     values: BTreeMap<String, String>,
+    held: BTreeMap<String, String>,
 }
 
 impl fmt::Debug for EnvSecrets {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("EnvSecrets")
             .field("names", &self.values.keys().collect::<Vec<_>>())
+            .field("held", &self.held.keys().collect::<Vec<_>>())
             .finish()
     }
 }
@@ -44,6 +47,17 @@ impl EnvSecrets {
     pub fn from_vars(vars: impl IntoIterator<Item = (String, String)>) -> Self {
         Self {
             values: vars.into_iter().collect(),
+            held: BTreeMap::new(),
+        }
+    }
+
+    /// These secrets, and those a secret store holds, `held` as
+    /// `(name, value)` (ADR-0135).
+    #[must_use]
+    pub fn holding(self, held: impl IntoIterator<Item = (String, String)>) -> Self {
+        Self {
+            held: held.into_iter().collect(),
+            ..self
         }
     }
 }
@@ -61,13 +75,19 @@ impl EnvSecrets {
             .filter(|_| filed(name))
             .map(|dir| Path::new(dir).join(name))
             .filter(|path| path.is_file());
-        let ways = [given.is_some(), named.is_some(), held.is_some()];
+        let stored = self.held.get(name).filter(|value| !value.is_empty());
+        let ways = [
+            given.is_some(),
+            named.is_some(),
+            held.is_some(),
+            stored.is_some(),
+        ];
         if ways.into_iter().filter(|way| *way).count() > 1 {
             return Err(SecretError::Clashing {
                 name: name.to_owned(),
             });
         }
-        let value = match (given, named.or(held)) {
+        let value = match (given.or(stored), named.or(held)) {
             (Some(value), _) => Some(value.clone()),
             (None, Some(path)) => file(name, &path)?,
             (None, None) => None,
@@ -144,7 +164,39 @@ mod tests {
     #[test]
     fn debug_names_the_variables_and_shows_no_value() {
         let secrets = EnvSecrets::from_vars([("TOKEN".to_owned(), "hunter2".to_owned())]);
-        assert_eq!(format!("{secrets:?}"), "EnvSecrets { names: [\"TOKEN\"] }");
+        assert_eq!(
+            format!("{secrets:?}"),
+            "EnvSecrets { names: [\"TOKEN\"], held: [] }"
+        );
+        let held = secrets.holding([("STORED".to_owned(), "hunter3".to_owned())]);
+        assert_eq!(
+            format!("{held:?}"),
+            "EnvSecrets { names: [\"TOKEN\"], held: [\"STORED\"] }"
+        );
+    }
+
+    #[test]
+    fn a_secret_a_store_holds_is_read_and_one_also_given_another_way_clashes() {
+        let secrets =
+            EnvSecrets::from_vars([("TOKEN".to_owned(), "hunter2".to_owned())]).holding([
+                ("STORED".to_owned(), "hunter3".to_owned()),
+                ("TOKEN".to_owned(), "hunter4".to_owned()),
+                ("BLANK".to_owned(), String::new()),
+            ]);
+        let stored = pollster::block_on(secrets.secret("STORED")).unwrap();
+        assert_eq!(stored.expose(), "hunter3");
+        assert_eq!(
+            pollster::block_on(secrets.secret("TOKEN")).unwrap_err(),
+            SecretError::Clashing {
+                name: "TOKEN".to_owned()
+            }
+        );
+        assert_eq!(
+            pollster::block_on(secrets.secret("BLANK")).unwrap_err(),
+            SecretError::Missing {
+                name: "BLANK".to_owned()
+            }
+        );
     }
 
     #[test]

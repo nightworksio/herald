@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::future::{Future, ready};
 use std::sync::Arc;
 
@@ -36,7 +37,7 @@ pub trait Host: Sync {
     fn connect(&self, base: Base<'_>, outbound: &Outbound) -> Result<Self::Http, String>;
 
     /// The variable `name`, where the platform sets it and it is not empty.
-    fn var(&self, name: &str) -> Option<&str>;
+    fn var(&self, name: &str) -> Option<Cow<'_, str>>;
 
     /// Where secrets are read.
     fn secrets(&self) -> &Self::Secrets;

@@ -16,9 +16,11 @@ Usage:
                         refuses the binary HERALD where its --version does
                         not name TAG's version
   release.py wasm-archives
-                        writes herald-wasm-<platform>.tar.gz into DIST for
-                        Deno, Vercel and Netlify: deploy/pkg, the platform's
-                        entry point and every module it imports (ADR-0009)
+                        writes herald-wasm-<name>.tar.gz into DIST for Deno
+                        and Cloudflare Workers: the bindings as pkg/, the
+                        platform's entry point and every module it imports
+                        (ADR-0009), and herald-wasm-worker-models
+                        with deploy/pkg-models as its bindings (ADR-0131)
   release.py verify     runs each command SECURITY.md documents for verifying
                         a release against TAG's files in DIST (ADR-0101)
 
@@ -57,13 +59,26 @@ Every release of nightworksio/herald. The layout is
 LEVELS = ("patch", "minor", "major")
 DEPLOY = "deploy"
 BINDINGS = "pkg"
-PLATFORMS = ("deno", "vercel", "netlify")
+MODEL_BINDINGS = "pkg-models"
+ARCHIVES = {
+    "deno": ("deno", BINDINGS),
+    "worker": ("worker", BINDINGS),
+    "worker-models": ("worker", MODEL_BINDINGS),
+}
+CONFIG = "herald.toml"
 IMPORTED = re.compile(r"""\b(?:from|import)[\s(]*["'](\.\.?/[^"']+)["']""")
 SECURITY = "SECURITY.md"
 VERIFYING = "## Verifying a release"
 BLOCK = re.compile(r"```sh\n(.*?)```", re.S)
 PLACEHOLDER = re.compile(r"<([a-z]+)>")
-PACKAGES = ("herald", "herald-component", "herald-component-spin", "charts/herald")
+PACKAGES = (
+    "herald",
+    "herald-component",
+    "herald-component-spin",
+    "herald-component-spin-postgres",
+    "herald-pieces-writer",
+    "charts/herald",
+)
 SCRIPTS = (".mjs", ".js", ".ts")
 SUMS = "SHA256SUMS"
 UNSHIPPED = (".sigstore.json", ".spdx.json", ".cdx.json")
@@ -184,7 +199,8 @@ def outputs(values: dict[str, str]) -> str:
 
 def archived(platform: str, files: dict[str, str]) -> list[str]:
     """What a platform's wasm archive holds, as paths under deploy/: the
-    platform's directory, the bindings, and every module they import."""
+    platform's directory, the bindings, and every module they import but the
+    operator's own herald.toml."""
     wanted = sorted(path for path in files if path.startswith((f"{platform}/", f"{BINDINGS}/")))
     if not any(path.startswith(f"{platform}/") for path in wanted):
         raise Refused(f"{DEPLOY}/{platform} holds no file.")
@@ -194,6 +210,8 @@ def archived(platform: str, files: dict[str, str]) -> list[str]:
     while queue:
         path = queue.pop()
         for specifier in IMPORTED.findall(files[path]):
+            if os.path.basename(specifier) == CONFIG:
+                continue
             target = os.path.normpath(os.path.join(os.path.dirname(path), specifier))
             if target not in files:
                 raise Refused(f"{DEPLOY}/{path} imports {specifier}, which {DEPLOY} does not hold.")
@@ -201,6 +219,21 @@ def archived(platform: str, files: dict[str, str]) -> list[str]:
                 wanted.append(target)
                 queue.append(target)
     return sorted(wanted)
+
+
+def sources(archive: str, files: dict[str, str]) -> dict[str, str]:
+    """What the archive `archive` holds, each path under deploy/ it holds
+    mapped to the file under deploy/ it is read from: its bindings
+    directory is held as pkg/, where its platform's modules import it."""
+    if archive not in ARCHIVES:
+        raise Refused(f"no wasm archive is named {archive}.")
+    platform, bindings = ARCHIVES[archive]
+    built = (f"{BINDINGS}/", f"{MODEL_BINDINGS}/")
+    read = {path: path for path in files if not path.startswith(built)}
+    read.update({BINDINGS + path[len(bindings) :]: path for path in files if path.startswith(f"{bindings}/")})
+    if not any(path.startswith(f"{bindings}/") for path in files):
+        raise Refused(f"{DEPLOY}/{bindings} holds no file: run deploy/build.sh first.")
+    return {path: read[path] for path in archived(platform, {path: files[source] for path, source in read.items()})}
 
 
 def documented(security: str) -> list[str]:
@@ -393,11 +426,11 @@ def _wasm_archives() -> None:
     }
     dist = pathlib.Path(os.environ["DIST"])
     dist.mkdir(parents=True, exist_ok=True)
-    for platform in PLATFORMS:
-        name = f"herald-wasm-{platform}"
+    for suffix in ARCHIVES:
+        name = f"herald-wasm-{suffix}"
         with tarfile.open(dist / f"{name}.tar.gz", "w:gz", format=tarfile.PAX_FORMAT) as archive:
-            for path in archived(platform, files):
-                data = (root / path).read_bytes()
+            for path, source in sources(suffix, files).items():
+                data = (root / source).read_bytes()
                 member = tarfile.TarInfo(f"{name}/{path}")
                 member.size, member.mode = len(data), 0o644
                 archive.addfile(member, io.BytesIO(data))

@@ -1,0 +1,5 @@
+version = 1
+
+[store]
+kind = "postgres"
+url = { secret = "HERALD_POSTGRES_URL" }

@@ -39,6 +39,7 @@ herald-native = { path = "crates/herald-native" }
 herald-oauth = { path = "crates/herald-oauth" }
 herald-pages = { path = "crates/herald-pages" }
 herald-peers = { path = "crates/herald-peers" }
+herald-pieces = { path = "crates/herald-pieces" }
 herald-ports = { path = "crates/herald-ports" }
 herald-records = { path = "crates/herald-records" }
 herald-server = { path = "crates/herald-server" }
@@ -77,7 +78,7 @@ pollster = "1"
 ring = "0.17"
 crypto_box = { version = "0.9.1", default-features = false, features = ["getrandom", "salsa20", "seal"] }
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
-rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rpassword = "7"
 same-file = "1"

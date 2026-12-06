@@ -1,6 +1,6 @@
 # ADR-0002: Three layers of support, each a superset of the one before, and a doctor that names what a layer cannot serve
 
-**Status:** Accepted; the names `--layer` takes superseded by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md), which names each host
+**Status:** Accepted; the names `--layer` takes superseded by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md), which names each host; `doctor --online` reading the repository's Actions settings extended by [ADR-0117](0117-init-and-doctor-read-whether-the-repository-s-actions-settings-allow-herald-s-action-and-say-unknown-where-they-cannot-tell.md)
 **Date:** 2026-10-31
 
 ## Context

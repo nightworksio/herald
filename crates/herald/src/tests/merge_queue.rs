@@ -85,6 +85,22 @@ fn answered(world: &World, private: bool) {
 }
 
 #[test]
+fn a_merge_queue_run_reads_no_destination_s_secret() {
+    let mut setup = setup(&format!("{CONFIG}{QUEUE}"));
+    setup.vars.remove("HERALD_DISCORD_TOKEN");
+    let world = World::default();
+    answered(&world, false);
+    let read = herald(&setup, &world, &["merge-queue", "app"]);
+    assert_eq!(read.code, DONE, "{}", read.err);
+    assert!(
+        read.out
+            .starts_with("app: cli/cli into main, run by herald\n"),
+        "{}",
+        read.out
+    );
+}
+
+#[test]
 fn a_dry_run_reads_each_entry_from_the_forge_and_says_what_comes_next() {
     let setup = setup(&format!(
         "{CONFIG}[merge_queues.dev]\nsource = \"cli\"\nbranch = \"dev\"\n{QUEUE}"

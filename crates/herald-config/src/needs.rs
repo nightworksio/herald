@@ -1,24 +1,29 @@
-//! What a config needs at each platform: each permission its destinations
-//! and sources use, the routes, views, rules and merge queues that need
-//! it, and each host they call (ADR-0100).
+//! What a config needs at each platform: each permission its destinations,
+//! sources and store use, the routes, views, rules and merge queues that
+//! need it, and each host they call (ADR-0100).
 
 use std::fmt;
 
 use herald_core::Address;
-use herald_kinds::{Decision, Declared, Permit, Setting};
+use herald_kinds::{Decision, Declared, GITHUB_TOKEN, Job, Permit, Setting};
 
 use crate::kinds::Kinds;
 use crate::load::Tables;
 use crate::views::BUILT_IN_VIEW;
 
-/// Whether a table is a destination's or a source's.
+/// Whether a table is a destination's, a source's or the store's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     /// A destination.
     Destination,
     /// A source.
     Source,
+    /// The store.
+    Store,
 }
+
+/// The name the store's needs go by, as its table is named.
+const STORE: &str = "store";
 
 /// A table of the config that has a destination or source need a
 /// permission beyond its own table.
@@ -45,12 +50,16 @@ pub struct Need {
     /// What it depends on, which no config decides; none where the config
     /// decides it.
     pub depends: Vec<&'static str>,
+    /// Whether a GitHub Actions job's own token makes its requests: the
+    /// job itself, or a credential naming the secret `GITHUB_TOKEN`.
+    pub job: bool,
 }
 
-/// What one destination or source of a config needs at its platform.
+/// What one destination, source or the store of a config needs at its
+/// platform.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Needs {
-    /// Whether it is a destination or a source.
+    /// Whether it is a destination, a source or the store.
     pub role: Role,
     /// Its name, as its table is named.
     pub name: String,
@@ -77,9 +86,9 @@ struct Reach<'a> {
 /// How a condition reads a dotted key's setting.
 type Reader<'a> = Box<dyn Fn(&str) -> Option<Setting> + 'a>;
 
-/// What each destination and then each source of the config `tables`
-/// needs at its platform, read through the kinds `kinds` declares; a table
-/// of a kind none declares names nothing.
+/// What each destination, then each source and then the store of the
+/// config `tables` needs at its platform, read through the kinds `kinds`
+/// declares; a table of a kind none declares names nothing.
 #[must_use]
 pub fn needs(tables: &Tables, kinds: &Kinds) -> Vec<Needs> {
     let destinations = kinds.destinations_declared();
@@ -109,6 +118,13 @@ pub fn needs(tables: &Tables, kinds: &Kinds) -> Vec<Needs> {
         reaches.extend(merged(tables, name, table));
         all.extend(needed(Role::Source, name, table, &reaches, &sources));
     }
+    all.extend(needed(
+        Role::Store,
+        STORE,
+        &tables.store,
+        &[],
+        &kinds.stores_declared(),
+    ));
     all
 }
 
@@ -241,6 +257,10 @@ fn needed(
         .permits
         .iter()
         .filter_map(|permit| need(*permit, table, reaches))
+        .map(|need| Need {
+            job: by_job(&need, table, reaches),
+            ..need
+        })
         .collect();
     let hosts = declared
         .hosts
@@ -259,6 +279,24 @@ fn needed(
         hosts,
         credentials: credentials(table, ""),
     })
+}
+
+/// Whether a GitHub Actions job's own token makes the requests of `need`
+/// of `table`, reached by `reaches`: the job itself, the source's `token`
+/// where it reads as no App, or the `write` of the source or of each merge
+/// queue needing it, where that credential names the secret `GITHUB_TOKEN`.
+fn by_job(need: &Need, table: &toml::Table, reaches: &[Reach<'_>]) -> bool {
+    let held = |setting: Option<Setting>| setting == Some(Setting::Text(GITHUB_TOKEN.to_owned()));
+    match need.permit.job {
+        Job::Apart => false,
+        Job::Itself(_) => true,
+        Job::Token(_) => read(table, "app").is_none() && held(read(table, "token.secret")),
+        Job::Write(_) if need.by.is_empty() => held(read(table, "write.token.secret")),
+        Job::Write(_) => reaches
+            .iter()
+            .filter(|reach| need.by.contains(&reach.by))
+            .any(|reach| held((reach.read)("merge_queue.write.token.secret"))),
+    }
 }
 
 /// Each key under `table`, written after `prefix`, whose value names a
@@ -290,6 +328,7 @@ fn need(permit: Permit, table: &toml::Table, reaches: &[Reach<'_>]) -> Option<Ne
             permit,
             by: Vec::new(),
             depends: Vec::new(),
+            job: false,
         });
     }
     let decided: Vec<(&By, Decision)> = reaches
@@ -323,6 +362,7 @@ fn need(permit: Permit, table: &toml::Table, reaches: &[Reach<'_>]) -> Option<Ne
             permit,
             by: sure,
             depends: Vec::new(),
+            job: false,
         });
     }
     let mut by = Vec::new();
@@ -345,6 +385,7 @@ fn need(permit: Permit, table: &toml::Table, reaches: &[Reach<'_>]) -> Option<Ne
         permit,
         by,
         depends,
+        job: false,
     })
 }
 

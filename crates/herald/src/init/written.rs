@@ -99,6 +99,9 @@ pub(crate) struct First<'a> {
     pub(crate) presets: &'a [&'static Preset],
     /// Where the records are kept.
     pub(crate) store: &'a Kept,
+    /// The secret the source reads with, where the workflow's job gives
+    /// one: `GITHUB_TOKEN` in a GitHub Actions workflow.
+    pub(crate) token: Option<&'a str>,
 }
 
 impl First<'_> {
@@ -156,6 +159,9 @@ impl First<'_> {
         sourced.insert("repository", value(self.repository));
         if let Some(api) = self.api {
             sourced.insert("api", value(api));
+        }
+        if let Some(token) = self.token {
+            sourced.insert("token", value(secret(token)));
         }
         let signals = self.signals();
         if !signals.is_empty() && signals != Signal::DEFAULT.map(Signal::name) {
@@ -273,6 +279,7 @@ mod tests {
             keys: &[],
             presets: &[],
             store: &Kept::Markers,
+            token: None,
         }
         .source()
     }

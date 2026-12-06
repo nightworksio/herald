@@ -835,7 +835,7 @@ fn workflow_files_are_read_from_the_directory_for_the_repository_asked() {
 fn a_first_letter_is_capitalised_and_nothing_stays_nothing() {
     assert_eq!(capitalised("your setup"), "Your setup");
     assert_eq!(capitalised(""), "");
-    assert_eq!(file_name(Path::new("/")), "");
+    assert_eq!(workflows::file_name(Path::new("/")), "");
 }
 
 #[test]

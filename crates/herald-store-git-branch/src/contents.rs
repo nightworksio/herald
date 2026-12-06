@@ -1,3 +1,5 @@
+use std::sync::atomic::Ordering;
+
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_core::status;
@@ -76,8 +78,26 @@ impl GitBranch {
         Ok(made.sha)
     }
 
-    /// Makes the branch, from a commit of its own with no parent.
+    /// Whether the branch is there, as GitHub's Git references API reads
+    /// it.
+    async fn branched<H: Http>(&self, http: &H) -> Result<bool, StoreError> {
+        let request = self.request(Method::Get, &format!("/git/ref/heads/{}", self.branch));
+        let response = self.send(http, request).await?;
+        match response.status {
+            status::OK => Ok(true),
+            status::NOT_FOUND => Ok(false),
+            _ => Err(StoreError::answered(GITHUB, response.status)),
+        }
+    }
+
+    /// Makes the branch where it is not there, from a commit of its own
+    /// with no parent, so none of the repository's files or workflows ride
+    /// on it. GitHub refuses a reference that exists, so of two runs making
+    /// it one names it and the other writes on that one's branch.
     async fn branch_made<H: Http>(&self, http: &H) -> Result<(), StoreError> {
+        if self.branched(http).await? {
+            return Ok(());
+        }
         let tree = json!({
             "tree": [{ "path": "README.md", "mode": "100644", "type": "blob", "content": README }]
         });
@@ -86,7 +106,9 @@ impl GitBranch {
         let commit = self.sha(http, "/git/commits", &commit).await?;
         let reference = json!({ "ref": format!("refs/heads/{}", self.branch), "sha": commit });
         let response = self.made(http, "/git/refs", &reference).await?;
-        if response.succeeded() || response.status == status::UNPROCESSABLE {
+        if response.succeeded()
+            || (response.status == status::UNPROCESSABLE && self.branched(http).await?)
+        {
             Ok(())
         } else {
             Err(StoreError::answered(GITHUB, response.status))
@@ -163,12 +185,12 @@ impl<H: Http> RecordBackend for BranchRecords<H> {
         if let (Some(sha), Value::Object(fields)) = (replacing, &mut body) {
             fields.insert("sha".to_owned(), json!(sha));
         }
-        let put = || branch.contents(Method::Put, path).body(body.to_string());
-        let mut response = branch.send(&self.http, put()).await?;
-        if response.status == status::NOT_FOUND {
+        if !self.branched.load(Ordering::Relaxed) {
             branch.branch_made(&self.http).await?;
-            response = branch.send(&self.http, put()).await?;
+            self.branched.store(true, Ordering::Relaxed);
         }
+        let put = branch.contents(Method::Put, path).body(body.to_string());
+        let response = branch.send(&self.http, put).await?;
         match response.status {
             _ if response.succeeded() => Ok(Wrote::Written),
             status::CONFLICT | status::UNPROCESSABLE => Ok(Wrote::Conflict),

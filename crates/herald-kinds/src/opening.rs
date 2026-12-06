@@ -1,10 +1,11 @@
+use std::borrow::Cow;
 use std::fmt;
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
 
 use herald_core::SecretRef;
-use herald_ports::{Clock, DynHttp, DynKv, DynSecrets, DynSql, DynStore, Owned, Secret};
+use herald_ports::{Boxed, Clock, DynHttp, DynKv, DynSecrets, DynSql, DynStore, Owned, Secret};
 use jiff::SignedDuration;
 
 /// The token a store reaching GitHub falls back on, as GitHub Actions sets it.
@@ -17,6 +18,10 @@ pub const GITHUB_REPOSITORY: &str = "GITHUB_REPOSITORY";
 /// The variable naming the base URL of the API of the forge a run is on,
 /// as GitHub Actions and Forgejo Actions set it.
 pub const GITHUB_API_URL: &str = "GITHUB_API_URL";
+
+/// Why a host mints no GitHub App token for a store.
+pub const UNMINTED: &str =
+    "this host mints no GitHub App token for a store; give the store a token";
 
 /// A future a store opens through: it may hold what only the host's own
 /// thread may, as a WebAssembly host's databases do.
@@ -33,7 +38,7 @@ pub trait Opening: Send + Sync {
     fn connect(&self, base: &str) -> Result<Owned<dyn DynHttp + Send>, String>;
 
     /// The variable `name`, where the platform sets it and it is not empty.
-    fn var(&self, name: &str) -> Option<&str>;
+    fn var(&self, name: &str) -> Option<Cow<'_, str>>;
 
     /// Where secrets are read.
     fn secrets(&self) -> &dyn DynSecrets;
@@ -71,13 +76,25 @@ pub trait Opening: Send + Sync {
         self.secret(name, why)
     }
 
+    /// A token of the GitHub App `app` that may write the Actions variables
+    /// of `repository` (`owner/name`) and nothing else, good for minutes
+    /// yet: the one minted before while it is, else one minted now
+    /// (ADR-0118).
+    fn variables_token<'a>(
+        &'a self,
+        _app: &'a str,
+        _repository: &'a str,
+    ) -> Boxed<'a, Result<Secret, String>> {
+        Box::pin(std::future::ready(Err(UNMINTED.to_owned())))
+    }
+
     /// The repository a store names, or else the one the run is for.
     ///
     /// # Errors
     ///
     /// Where the store names none and the platform says none.
-    fn repository<'a>(&'a self, named: Option<&'a str>) -> Result<&'a str, String> {
-        named.or_else(|| self.var(GITHUB_REPOSITORY)).ok_or_else(|| {
+    fn repository<'a>(&'a self, named: Option<&'a str>) -> Result<Cow<'a, str>, String> {
+        named.map(Cow::Borrowed).or_else(|| self.var(GITHUB_REPOSITORY)).ok_or_else(|| {
             format!("{GITHUB_REPOSITORY} is not set; name the store's repository, or run herald in the repository's CI")
         })
     }

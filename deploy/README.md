@@ -13,14 +13,13 @@ minutes on Lambda), and where the config's `[schedule]` disagrees with it.
 | Host | Shim | Stores | Rounds |
 |------|------|--------|--------|
 | Cloudflare Workers | `worker/` | `d1`, `durable-object`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | cron triggers |
-| Deno and Deno Deploy | `deno/` | `deno-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `Deno.cron` |
+| Deno | `deno/` | `deno-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `Deno.cron` |
 | Node and Bun | `node/` | `sqlite`, `postgres`, `deno-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | the config's `[schedule]` |
-| Vercel | `vercel/` | `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | Vercel cron |
-| Netlify | `netlify/` | `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | scheduled functions |
 | AWS Lambda | `lambda/` | `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | an EventBridge schedule |
 | Azure Functions | `azure/` | `sqlite`, `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | timer triggers |
 | `wasmtime serve`, wasmCloud and other `wasi:http` hosts | `component/` | `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
 | Spin | `spin/` | `sqlite`, `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
+| Spin with neither SQLite nor models, as Akamai Functions | `spin/spin-postgres.toml` | `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
 | Fastly Compute | `fastly/` | `fastly-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
 | A container, Compose, Kubernetes and Helm | `compose/`, `kubernetes/`, `helm/herald/` | `sqlite`, `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | the config's `[schedule]` |
 
@@ -102,41 +101,97 @@ helm install herald oci://ghcr.io/nightworksio/charts/herald --version 0.1.0 \
 `deploy/build.sh` builds `herald-wasm` for `wasm32-unknown-unknown` and
 writes its bindings to `deploy/pkg`, which every JavaScript shim imports. It
 needs `wasm-bindgen` at the version `Cargo.lock` pins.
+`deploy/build.sh <directory> models` writes a build with the `models` feature
+to `<directory>` instead.
 
-Each release attaches the module built, one archive per platform:
-`herald-wasm-deno.tar.gz`, `herald-wasm-vercel.tar.gz` and
-`herald-wasm-netlify.tar.gz`. Each holds `pkg/`, the platform's directory and
-every module they import, laid out as `deploy/` is, and carries its
-provenance attestation and SBOMs as every release file does
+Each release attaches the module built, one archive per platform,
+`herald-wasm-deno.tar.gz` and `herald-wasm-worker.tar.gz`, and
+`herald-wasm-worker-models.tar.gz`, the Worker with a build that has the
+`models` feature (ADR-0131). Each holds `pkg/`, the platform's directory and
+every module they import but your `herald.toml`, laid out as `deploy/` is,
+and carries its provenance attestation and SBOMs as every release file does
 ([SECURITY.md](../SECURITY.md#verifying-a-release)).
 
 ## Secrets
 
 Every shim reads the secrets `herald.toml` names from the host's own
-environment or secret store: `wrangler secret put` on a Worker, the
-project's environment variables on Deno Deploy, Vercel and Netlify, and the
-process environment on Node and Bun.
+environment or secret store: `wrangler secret put` on a Worker, and the
+process environment on Deno, Node and Bun.
 
 A process reads a secret from its environment, from the file its
 `<NAME>_FILE` variable names, or from the file named as it is in the directory
 `HERALD_SECRETS_DIR` names. Each file is read when the secret is asked for,
-less one line ending. A secret given more than one way is refused, naming the
-clash.
+less one line ending. `herald lambda` also reads the AWS Secrets Manager
+secret `HERALD_SECRETS_ARN` names ([below](#aws-lambda)). A secret given more
+than one way is refused, naming the clash.
 
 ## Requests herald makes on others' behalf
 
 herald fetches ActivityPub actors' keys and delivers to their inboxes only on
-public HTTPS origins. The Node, Bun, Deno, Vercel and Netlify shims resolve
-each such host themselves, and connect only where every address it resolves
-to is public. A Worker's `fetch` reaches no private network. The component and
-the Fastly service resolve nothing themselves, so they fetch nothing of this
-until told their host's egress is guarded, as
+public HTTPS origins. The Node, Bun and Deno shims resolve each such host
+themselves, and connect only where every address it resolves to is public. A
+Worker's `fetch` reaches no private network. The component and the Fastly
+service resolve nothing themselves, so they fetch nothing of this until told
+their host's egress is guarded, as
 [below](#fetching-on-others-behalf-where-herald-cannot-resolve-names) says.
+
+## From the Action
+
+`command: deploy` of herald's Action deploys a release's archive from your
+repository (ADR-0136). It runs `herald doctor --layer <host>` on the config
+and stops at anything it lacks there; downloads the release's archive for
+`host`, checks it against the release's `SHA256SUMS` and verifies its
+attestation as it does the binary's; lays `tree`, a directory of your
+repository laid out as `deploy/` is, over the archive; and puts the config
+where the entry point reads it. `tree` replaces none of the archive's files
+but `worker/wrangler.toml` and `worker/files.mjs`. A job a `pull_request` or
+`pull_request_target` event starts deploys nothing.
+
+- `host: worker` sets up Node 24 and runs `wrangler deploy` from `worker/`,
+  at the version `deploy/tools` locks, with `cloudflare-api-token` and
+  `cloudflare-account-id`, which reach wrangler alone. `models: true` deploys
+  `herald-wasm-worker-models.tar.gz`. Give your `wrangler.toml`, with your D1
+  database's id where the store is `d1`, as `tree`'s `worker/wrangler.toml`.
+- `host: deno` makes a new revision of the Deno Deploy app `deno-app` with
+  `deno-token`, an organization access token sent to `api.deno.com` alone,
+  and waits until it starts. The config is laid at the archive's root, so
+  create the app once with the entrypoint `deno/main.ts` and `HERALD_CONFIG`
+  set to `/app/src/herald.toml`, beside the secrets in its environment
+  variables.
+
+```yaml
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: herald-deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: deploy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nightworksio/herald@<commit-sha>
+        with:
+          command: deploy
+          host: worker
+          tree: deploy
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+```
 
 ## Cloudflare Workers
 
 Put `herald.toml` beside `worker/wrangler.toml`, list any template files it
-names in `worker/files.mjs`, and run `wrangler deploy` from `worker/`.
+names in `worker/files.mjs`, and run `wrangler deploy` from `worker/`, or
+deploy it [from the Action](#from-the-action).
 
 - `[store] kind = "d1"` reads the `HERALD_DB` binding: create the database
   with `wrangler d1 create herald` and set its id in `wrangler.toml`.
@@ -151,18 +206,26 @@ names in `worker/files.mjs`, and run `wrangler deploy` from `worker/`.
   Without the binding, no session is held.
 - A model with `kind = "workers-ai"` and `binding = "AI"` is asked through
   the Workers AI binding `wrangler.toml` names as `[ai] binding = "AI"`, in a
-  build with the `models` feature
+  build with the `models` feature: `herald-wasm-worker-models.tar.gz`, or
+  `deploy/build.sh deploy/pkg models`
   ([`.docs/deciders.md`](../.docs/deciders.md)).
 
 ## Deno
 
 Run `deno run --allow-read --allow-net --allow-env --allow-sys
---unstable-cron --unstable-kv deploy/deno/main.ts` beside `herald.toml`, or
-deploy it to Deno Deploy. `HERALD_CONFIG` names another config file. It
-listens on `HERALD_LISTEN`, or where unset on the config's `[server]
-listen`; Deno Deploy chooses its own. `HERALD_POLL_CRON` and
+--unstable-cron --unstable-kv deploy/deno/main.ts` beside `herald.toml`.
+`HERALD_CONFIG` names another config file. It listens on `HERALD_LISTEN`, or
+where unset on the config's `[server] listen`. `HERALD_POLL_CRON` and
 `HERALD_HOUSEKEEP_CRON` set the rounds' crons, every five minutes and hourly
 where unset.
+
+Deno's documentation says Deno Deploy will be sunset in April 2027, and
+[Deno's post of 2026-10-09](https://deno.com/blog/cloudflare) offers its
+paying customers help moving to Cloudflare Workers. Until then the shim
+runs on Deno Deploy too, on the port Deno Deploy gives it: the Action
+deploys it there ([from the Action](#from-the-action)), as herald's live
+checks do, and a Worker serves the same module
+([above](#cloudflare-workers)).
 
 ## Node and Bun
 
@@ -181,33 +244,25 @@ directory its `[files] allowed` names inside one `HERALD_FILES_ALLOWED` lists
 - `HERALD_TIMEOUT_MS` bounds each request herald sends in place of the
   config's `[http] total`.
 
-## Vercel
-
-Deploy `vercel/` with `herald.toml` and `pkg/` included; add any template
-file the config names to `includeFiles` in `vercel.json`, which herald reads
-beside the config. `vercel.json` sends every path to the function and
-schedules both rounds at `/herald/round/*`.
-Vercel calls them with the project's `CRON_SECRET`, which herald takes as
-`HERALD_ROUND_SECRET` where that is unset; a round asked for without it is
-refused.
-
-## Netlify
-
-Deploy `netlify/` with `herald.toml` and `pkg/` included; add any template
-file the config names to `included_files` in `netlify.toml`, which herald
-reads beside the config. The `poll` and `housekeep` scheduled functions run
-the rounds.
-
 ## AWS Lambda
 
-Put the `herald` binary for `aarch64-unknown-linux-gnu` and `herald.toml`
-beside `lambda/bootstrap`, and deploy `lambda/template.yaml` with SAM.
+Put the `herald` binary from the release's
+`herald-aarch64-unknown-linux-musl.tar.gz` and `herald.toml` beside
+`lambda/bootstrap`, and deploy `lambda/template.yaml` with SAM.
 
 - The function answers its URL at once and hands the work a request leaves
   to itself as an event invocation.
 - The `Rounds` schedule polls, keeps house and forgets the keys read longest
   ago.
 - `Table` names the DynamoDB table the function may read and write.
+- `Secrets` names, by its ARN, the Secrets Manager secret holding herald's
+  secrets: one JSON object of each secret's name and its value, such as
+  `{"HERALD_WEBHOOK": "..."}`. The function reads it once, before its first
+  invocation, from `HERALD_SECRETS_ARN`, with its own role, which may read
+  that secret and no other (ADR-0135). A secret also set in the function's
+  environment is refused as given twice. `herald doctor --online` reads the
+  same secret, where `HERALD_SECRETS_ARN` names it, with the AWS credentials
+  where it runs.
 - `Memory`, `Timeout` and `LogRetention` size the function and its logs: 256
   MB, 900 seconds and 30 days where not given.
 - `Concurrency` reserves how many invocations may run at once; none is
@@ -228,15 +283,18 @@ call them this way from any scheduler.
 ## `wasi:http` hosts
 
 Each release pushes the component as an OCI artifact,
-`ghcr.io/nightworksio/herald-component`, and its Spin build as
-`ghcr.io/nightworksio/herald-component-spin`, each signed and attested as the
-image is. Fetch one with `wkg oci pull`, or build it with `cargo build --release --target wasm32-wasip2 -p herald-wasi`, which
+`ghcr.io/nightworksio/herald-component`, its Spin build as
+`ghcr.io/nightworksio/herald-component-spin`, and its build for a Spin host
+with neither SQLite nor models as
+`ghcr.io/nightworksio/herald-component-spin-postgres`, each signed and
+attested as the image is. Fetch one with `wkg oci pull`, or build it with `cargo build --release --target wasm32-wasip2 -p herald-wasi`, which
 needs a clang that targets wasm. Run `wasmtime serve -Scli --dir=. herald_wasi.wasm`
 beside `herald.toml`, passing secrets with `--env`. `HERALD_CONFIG` names another
 config file, and `HERALD_TIMEOUT_MS` bounds each request herald sends in place
 of the config's `[http] total`. `HERALD_HOST` names the host the component runs
 on, which decides the stores it opens and what it serves: `wasi` where unset,
-and `spin` in `spin/spin.toml`. A component refuses a name that is not a host
+`spin` in `spin/spin.toml`, and `spin-postgres` in `spin/spin-postgres.toml`.
+A component refuses a name that is not a host
 it runs on.
 
 ## Fetching on others' behalf where herald cannot resolve names
@@ -254,7 +312,113 @@ loopback and link-local addresses. Routes to configured origins are unaffected.
 Build with `--features spin` as well, and run `spin up` from `spin/`. `sqlite`
 keeps records in Spin's database `default`, or the one `HERALD_SPIN_DATABASE`
 names, and `postgres` connects to the store's URL. A component built with this
-feature runs on Spin alone.
+feature runs on Spin alone. Built with `--features spin-postgres` in its place,
+it reads Spin's variables and keeps records in `postgres` or a store that needs
+only HTTP, and imports neither Spin's SQLite nor its models interface, for a
+Spin host that offers neither: the host `spin-postgres`, which
+`herald doctor --layer spin-postgres` checks a config against. Run it with
+`spin up -f spin-postgres.toml` from `spin/`, which names the host and the
+config as variables rather than in `environment`, admits any Postgres server
+in `allowed_outbound_hosts` beside any HTTPS origin, and gives the component
+the key-value store `default`.
+
+The Spin build reads each variable and secret first from the Spin application
+variables the component is given, named in lower case: `HERALD_DISCORD_TOKEN`
+is `herald_discord_token`. Where the component is given none by that name, or
+an empty one, it reads its environment: `environment` in `spin.toml`, or
+`spin up --env`. Declare each secret the config names in `spin.toml`, as
+`spin/spin.toml` declares `HERALD_ROUND_SECRET`:
+
+```toml
+[variables]
+herald_discord_token = { required = true, secret = true }
+
+[component.herald.variables]
+herald_discord_token = "{{ herald_discord_token }}"
+```
+
+and give its value with `spin up --variable herald_discord_token=…`,
+`SPIN_VARIABLE_HERALD_DISCORD_TOKEN`, or a Vault or Azure Key Vault provider
+in the runtime config
+([application variables](https://spinframework.dev/v3/variables),
+[providers](https://spinframework.dev/v3/dynamic-configuration)). A secret
+whose variable the provider cannot read is not read from the environment
+instead. Settings such as `HERALD_LOG_LEVEL` and `HERALD_SPIN_DATABASE` are
+read the same way, a variable first.
+
+- **Fermyon Cloud** takes a variable's value from `spin deploy --variable`
+  and `spin cloud variables set`, and keeps it encrypted
+  ([variables](https://developer.fermyon.com/cloud/variables)). `spin deploy`
+  uploads `spin.toml` with the app, its `environment` included, so give every
+  secret as a variable there.
+- **Akamai Functions** runs Spin 4.0 or newer, and takes a variable's value
+  from `spin aka deploy --variable`, encrypted at rest and in transit
+  ([variables](https://techdocs.akamai.com/akamai-functions/docs/deploy-app-variables),
+  [secrets](https://techdocs.akamai.com/akamai-functions/docs/secure-an-akamai-function)).
+  A variable holds at most 1024 bytes, and all of an app's at most 4096
+  together, so a PEM private key, such as a GitHub App's, does not fit in
+  one. Its docs name no component environment, so give every other secret
+  as a variable. It offers no SQLite, so build with `--features spin-postgres` and
+  keep records in `postgres` or a store that needs only HTTP
+  ([quotas and limits](https://techdocs.akamai.com/akamai-functions/docs/quotas-and-limits)).
+
+A secret too long for a variable is kept in pieces in the key-value store
+`default`, the one store Akamai Functions offers
+([key-value store](https://techdocs.akamai.com/akamai-functions/docs/use-the-key-value-store)).
+Where the component is given no variable by a secret's name, or an empty one,
+the Spin build reads the keys `<spin name>.1`, `<spin name>.2` and on, and
+joins their values in order up to the first missing key: `HERALD_APP_KEY`'s
+PEM, split into values of at most 1024 bytes, is kept as `herald_app_key.1`,
+`herald_app_key.2` and on. A secret is kept in at most 16 pieces; a 17th is
+refused, and so are pieces that do not join into UTF-8 text. List the store in
+the component, as `spin/spin-postgres.toml` does:
+
+```toml
+[component.herald]
+key_value_stores = ["default"]
+```
+
+A component not given the store reads no pieces.
+
+The pieces writer writes them. It is a component of its own,
+`herald-pieces-writer.wasm` in each release and
+`ghcr.io/nightworksio/herald-pieces-writer` (build it with
+`cargo build --release --target wasm32-wasip2 -p herald-pieces-writer`).
+Akamai Functions keeps a key-value store to one application, so the writer
+runs in herald's: `spin/spin-postgres-pieces.toml` is `spin-postgres.toml`
+with the writer added at `/herald/pieces/...`. herald itself writes no piece.
+Deploy the writer only while the pieces are set up:
+
+1. Deploy herald with the writer, its own secret a fresh random value of at
+   least 32 characters, used for this setup alone
+   ([deploy](https://techdocs.akamai.com/akamai-functions/docs/aka-command-reference#spin-aka-deploy)):
+
+   ```sh
+   writer="$(openssl rand -hex 32)"
+   spin aka deploy --file spin-postgres-pieces.toml --variable "herald_pieces_secret=${writer}"
+   ```
+
+2. Write each secret by its herald name, its value the request's body:
+
+   ```sh
+   curl --fail-with-body -X PUT -H "Authorization: Bearer ${writer}" \
+     --data-binary @app-key.pem https://<app>/herald/pieces/HERALD_APP_KEY
+   ```
+
+   The writer answers `HERALD_APP_KEY is kept in 2 pieces`. It sets each
+   piece in order, then deletes every later key up to `herald_app_key.17`, so
+   nothing of a longer value written before is joined. `DELETE` on the same
+   path removes every piece of the secret.
+
+3. Deploy herald again without the writer, with `--file spin-postgres.toml`.
+   The store keeps its values across an application's updates, and the
+   writer, its route and its secret are gone.
+
+The writer answers nothing while its secret is unset or shorter than 32
+characters, and refuses a request that does not hold it as
+`Authorization: Bearer`, compared in constant time. It answers `PUT` and
+`DELETE` on `/herald/pieces/<NAME>` alone, `NAME` in letters, digits and `_`,
+and refuses a value that is empty or longer than 16 pieces hold.
 
 A model with `kind = "spin"` is asked through Spin's `llm` interface, in a
 build with the `models` feature as well; list it in the component's
@@ -276,7 +440,10 @@ Build with `fastly compute build` from `fastly/`, which needs a clang that
 targets wasm, and enable dynamic backends on the service.
 
 - The Config Store `herald` holds `herald.toml`, each template file by its name,
-  and `GITHUB_REPOSITORY`. An item holds at most 8,000 characters.
+  and each setting herald reads from the environment on other hosts, such as
+  `GITHUB_REPOSITORY`, `HERALD_LOG_LEVEL` or `HERALD_EGRESS_GUARDED`, as an
+  item of that name; an empty item is read as unset. An item holds at most
+  8,000 characters.
 - The Secret Store `herald` holds every secret `herald.toml` names.
 - `[store] kind = "fastly-kv"` needs the service linked to the KV Store it names.
   A delete first claims the item at its generation, as Fastly's delete takes
@@ -305,12 +472,6 @@ limits, from its documentation:
   minutes
   ([limits](https://developers.cloudflare.com/workers/platform/limits/)).
   `[server.work] after` is 30 seconds there where absent.
-- **Vercel** takes a request body of up to 4.5 MB, and a function runs 300
-  seconds by default, up to 800 on Pro and Enterprise
-  ([limits](https://vercel.com/docs/functions/limitations)).
-- **Netlify** runs a synchronous function for 60 seconds and a scheduled one
-  for 30, and buffers at most 6 MB of a request or a response
-  ([configuration](https://docs.netlify.com/build/functions/configuration/)).
 - **AWS Lambda** runs a function for at most 900 seconds, takes 6 MB of a
   synchronous invocation's payload, and 1 MB of an event invocation's
   ([quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)).
@@ -332,8 +493,10 @@ limits, from its documentation:
   body of up to 10 MB
   ([quotas](https://developer.fermyon.com/cloud/faq)). `spin up` on your own
   host sets neither.
-- **Deno Deploy** gives an application at most 512 MB of memory
-  ([limits](https://docs.deno.com/deploy/pricing_and_limits/)).
+- **Akamai Functions** runs a request for at most 15 seconds of wall time and
+  500 ms of CPU time in 20 MiB of memory, or 30 seconds, 1000 ms and 128 MiB
+  on its extended tier, and takes a body of up to 10 MiB
+  ([quotas and limits](https://techdocs.akamai.com/akamai-functions/docs/quotas-and-limits)).
 - **Spin** keeps `sqlite` records in its own database, so `[store] path` is
   not read there. Its refusal of private addresses is set in a runtime config,
   passed with `--runtime-config-file`.
@@ -343,8 +506,9 @@ limits, from its documentation:
 
 ## Azure Functions
 
-Put the `herald` binary for `x86_64-unknown-linux-gnu` and `herald.toml`
-beside `azure/host.json`, and publish `azure/` as a custom-handler function
+Put the `herald` binary from the release's
+`herald-x86_64-unknown-linux-musl.tar.gz` and `herald.toml` beside
+`azure/host.json`, and publish `azure/` as a custom-handler function
 app. `herald server` listens on Azure's port and answers every path through
 the `herald` function.
 

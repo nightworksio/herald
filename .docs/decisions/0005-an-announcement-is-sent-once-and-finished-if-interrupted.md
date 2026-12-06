@@ -1,6 +1,6 @@
 # ADR-0005: An announcement is sent once, finished if interrupted, and kept in any of nine stores
 
-**Status:** Accepted; decisions 5 and 7 superseded in part by [ADR-0011](0011-markers-count-only-on-herald-s-own-posts-a-route-keeps-one-pin-and-a-lock-archives.md); the stores extended by [ADR-0017](0017-herald-runs-wherever-code-runs-from-one-native-binary-and-one-wasm-module.md); a read-back that fails extended by [ADR-0022](0022-a-read-back-that-fails-stops-the-step-and-pin-lookups-are-bounded.md); routes at once and session positions extended by [ADR-0025](0025-routes-and-sources-go-at-once-within-limits-and-a-session-keeps-where-it-stands.md); write attempts, the repo-variables lock and the fastly-kv tombstone made settings by [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md); the git-branch store's Forgejo counterpart, `forgejo-branch`, added by [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md); its GitLab counterpart, `gitlab-branch`, added by [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md)
+**Status:** Accepted; decisions 5 and 7 superseded in part by [ADR-0011](0011-markers-count-only-on-herald-s-own-posts-a-route-keeps-one-pin-and-a-lock-archives.md); the stores extended by [ADR-0017](0017-herald-runs-wherever-code-runs-from-one-native-binary-and-one-wasm-module.md); a read-back that fails extended by [ADR-0022](0022-a-read-back-that-fails-stops-the-step-and-pin-lookups-are-bounded.md); routes at once and session positions extended by [ADR-0025](0025-routes-and-sources-go-at-once-within-limits-and-a-session-keeps-where-it-stands.md); write attempts, the repo-variables lock and the fastly-kv tombstone made settings by [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md); the git-branch store's Forgejo counterpart, `forgejo-branch`, added by [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md); its GitLab counterpart, `gitlab-branch`, added by [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md); the `repo-variables` store's GitHub App tokens added by [ADR-0118](0118-a-repo-variables-store-writes-with-a-token-herald-mints-as-a-github-app-holding-variables-write-on-the-repository-alone.md)
 **Date:** 2026-10-31
 
 ## Context
@@ -98,17 +98,55 @@ all still has the destination, and the destination holds the posts.
    | `markers` | the destination's own posts | every layer | the destination's own idempotency |
    | `git-branch` | one file per record on a `herald-state` branch | Actions, and the CLI anywhere with a token that may push | a write naming the blob it replaces, which the contents API refuses once the file has changed |
    | `actions-cache` | generations of the Actions cache | Actions | creating the next generation, which the cache service refuses if it exists |
-   | `repo-variables` | repository variables | Actions, with a token that may write variables | a lock variable, whose creation the API refuses if it exists |
+   | `repo-variables` | repository variables | Actions, with a token that may write variables or one herald mints as a GitHub App (ADR-0118) | a lock variable, whose creation the API refuses if it exists |
 
    SQLite, Postgres and D1 stores are written over the `Sql` port, Deno KV over
    `Kv`, and the rest over `Http`. The driver supplies the connection
    (ADR-0001).
+
+   The `git-branch` store makes its branch. Before its first write a run
+   reads the branch's reference through GitHub's Git references API. Where
+   there is none, it makes one commit with no parent, holding only a
+   `README.md`, and names it by creating the reference. GitHub refuses a
+   reference that exists, so of two runs making the branch at once one
+   names it and the other writes on that one's branch. GitHub makes no
+   reference in an empty repository, so there a first commit on any branch
+   comes before herald's first write.
 
    Every write to `actions-cache` uploads every record it keeps, and each
    generation counts against the cache's quota. So by default it keeps only
    the ledger, cursors, schedules and deliveries. Its `keeps` setting adds any
    of subscriptions, pins, notes, latest and keys. The config refuses, and
    doctor names, a feature that needs a kind the store does not keep.
+
+   The Actions cache keeps what a run saves for runs on its ref, and every
+   run restores what a run on the default branch saved; a run on one tag
+   never restores what a run on another saved
+   ([GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)).
+   A generation a release's run saved on its tag would be lost to every
+   later run, and the default branch's polls would announce that release
+   again. So `actions-cache` saves a generation only from a run on the
+   repository's default branch (`saves = "default-branch"`, where absent):
+   herald's Action hands on the default branch, which the event's
+   repository names or, for a scheduled run, the API answers, and a run on
+   a tag, a pull request or another branch reads the records and refuses
+   every write, saying the ref it is on and to announce from the default
+   branch. A release's workflow announces it by dispatching herald's
+   workflow on the default branch (`gh workflow run <workflow> --ref
+   <default branch>`), a `workflow_dispatch` run GitHub starts even where
+   the run's own token dispatches it. `saves = "each-ref"` lets a run on
+   any ref save, for a job that reads back only what runs on its own ref
+   saved, as CI's dogfood job does; doctor warns that records then split
+   per ref.
+
+   GitHub gives a job read-only access to the cache for a trigger someone
+   outside the repository can fire, or where the workflow sets
+   `cache-mode: read`, and names the access in `ACTIONS_CACHE_MODE`
+   ([GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)),
+   which herald's Action hands on. Where it is `read`, the store reads its
+   records and refuses every write, saying why, rather than losing the save
+   it was given. Where it is `write-only` or `none`, which restore nothing,
+   the store does not open, as it reads its records before each write.
 
 7. **The `markers` store reads the destination's own posts.**
    - **Where the key goes.** Each announcement carries its key in the most

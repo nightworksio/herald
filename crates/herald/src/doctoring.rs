@@ -1,6 +1,9 @@
 //! `herald doctor`: what a config asks for that a layer cannot serve, read
-//! offline or, with `--online`, against every secret and each destination
-//! (ADR-0002), printed as lines or as JSON.
+//! offline or, with `--online`, against every secret, each destination and
+//! the Actions settings of the repository holding the config (ADR-0002,
+//! ADR-0117), printed as lines or as JSON. Online, it also reads the
+//! secrets the Secrets Manager secret `HERALD_SECRETS_ARN` names holds, as
+//! `herald lambda` does (ADR-0135).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -8,22 +11,25 @@ use std::io::Write;
 use clap::{Args, ValueEnum};
 use herald_compose::{Composed, Host, Hosting, ServingOn, Through, told};
 use herald_config::{Config, Rotation, Uses};
+use herald_core::{Facts, web_url};
 use herald_crypto::RingSigner;
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{
-    Announced, EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier,
-    approve_bot_doctored, approve_tokens_doctored, doctor, egress_guarded, handed_over,
-    kept_tokens, keys, online, recalls, shared, trial,
+    EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier, Tried, approve_bot_doctored,
+    approve_tokens_doctored, doctor, egress_guarded, handed_over, kept_tokens, keys, online,
+    opened_sessions, recalls, shared, trial,
 };
+use herald_native::{NativeSockets, TokioTimer};
 use herald_ports::{Clock as _, Keyring, Secrets as _, Store};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::cli::{Layer, Running};
+use super::lambda::{SECRETS_ARN, managed};
 use super::output::{say, say_json};
 use super::serving::hosting;
-use super::stores::{Native, composed};
-use super::{Connect, DONE, MISTAKEN, STOPPED, place};
+use super::stores::Native;
+use super::{Connect, DONE, MISTAKEN, STOPPED, place, worded};
 
 mod federation;
 
@@ -45,8 +51,9 @@ pub(crate) struct DoctorArgs {
     /// How to print what it finds.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     pub(crate) format: Format,
-    /// Also read every secret, and ask each destination whether it takes
-    /// its credential and grants what each route needs, posting nothing.
+    /// Also read every secret, ask each destination whether it takes its
+    /// credential and grants what each route needs, and open each session a
+    /// destination holds until its platform takes it up, posting nothing.
     #[arg(long)]
     pub(crate) online: bool,
     /// Also post one test message to each route's destination, kept apart
@@ -58,6 +65,17 @@ pub(crate) struct DoctorArgs {
     /// queues that need it, and each host it calls, as lines (ADR-0100).
     #[arg(long, conflicts_with_all = ["online", "post"])]
     pub(crate) permissions: bool,
+    /// With `--permissions`, print instead the `permissions:` a job of this
+    /// CI grants its own token for the config (ADR-0100).
+    #[arg(long = "for", value_enum, requires = "permissions")]
+    pub(crate) job: Option<TokenOf>,
+}
+
+/// The CI whose job's own token `--for` prints the `permissions:` for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum TokenOf {
+    /// GitHub Actions, whose job's own token is `GITHUB_TOKEN`.
+    Actions,
 }
 
 /// The test messages `herald doctor --post` posts, kept in a store of their
@@ -65,13 +83,13 @@ pub(crate) struct DoctorArgs {
 pub(crate) struct Posting;
 
 impl<H: Host> Through<H> for Posting {
-    type Done = Vec<Announced>;
+    type Done = Vec<Tried>;
 
     async fn through<S: Store, K: Keyring>(
         self,
         serving: &ServingOn<'_, H, S, K>,
         run: &str,
-    ) -> Vec<Announced> {
+    ) -> Vec<Tried> {
         trial(serving.config, serving.connected, serving.ports, run).await
     }
 }
@@ -131,10 +149,11 @@ impl<H: Host> Through<H> for Rotating {
 }
 
 /// What each route's test message did, as findings: a note where it was
-/// posted, and a gap where it was not.
-pub(crate) fn posted(config: &Config, tried: &[Announced]) -> Findings {
+/// posted, naming the post's link or its id as its destination answered
+/// them, and a gap where it was not.
+pub(crate) fn posted(config: &Config, tried: &[Tried]) -> Findings {
     let mut findings = Findings::default();
-    for announced in tried {
+    for Tried { announced, posted } in tried {
         let id = announced.route.as_str();
         let index = config
             .routes
@@ -143,8 +162,9 @@ pub(crate) fn posted(config: &Config, tried: &[Announced]) -> Findings {
             .unwrap_or_default();
         if let Outcome::Sent { steps } = &announced.outcome {
             findings.notes.push(format!(
-                "A test message was posted on the route {id} ({}).",
-                told::steps(steps)
+                "A test message was posted on the route {id} ({}){}.",
+                told::steps(steps),
+                at(posted.as_ref())
             ));
         } else {
             findings.gaps.push(Gap {
@@ -156,6 +176,21 @@ pub(crate) fn posted(config: &Config, tried: &[Announced]) -> Findings {
         }
     }
     findings
+}
+
+/// Where a test message landed, as its destination answered: its link, or
+/// its id where it gave no link.
+fn at(posted: Option<&Facts>) -> String {
+    let link = posted
+        .and_then(|facts| facts.permalink.as_deref())
+        .filter(|link| web_url(link));
+    match (link, posted.and_then(|facts| facts.message.as_deref())) {
+        (Some(link), _) => format!(": {link}"),
+        (None, Some(message)) => {
+            format!(" as message {message}, its destination answering no link")
+        }
+        (None, None) => ", its destination answering no link or id".to_owned(),
+    }
 }
 
 /// The first layer that serves a gap, as the JSON names it.
@@ -286,21 +321,51 @@ pub(crate) async fn gaps(
     doctor(config, &hosting.layer(), &Hosting::layers(), &here).gaps
 }
 
-/// What doctor finds in `config` for `asked`.
+/// The secrets the Secrets Manager secret [`SECRETS_ARN`] names holds,
+/// read with the AWS credentials in `vars` where `online` asks, as
+/// `herald lambda` reads them (ADR-0135): none offline or where it names
+/// none, and the gap saying why where it cannot be read.
+async fn stored(
+    online: bool,
+    vars: &BTreeMap<String, String>,
+    connect: Connect<'_>,
+) -> (BTreeMap<String, String>, Option<Gap>) {
+    let Some(arn) = vars
+        .get(SECRETS_ARN)
+        .filter(|arn| online && !arn.is_empty())
+    else {
+        return (BTreeMap::new(), None);
+    };
+    match managed(arn, vars, connect).await {
+        Ok(held) => (held, None),
+        Err(why) => (
+            BTreeMap::new(),
+            Some(Gap {
+                feature: "reading the secrets Secrets Manager holds".to_owned(),
+                key: SECRETS_ARN.to_owned(),
+                why,
+                first_layer: None,
+            }),
+        ),
+    }
+}
+
+/// What doctor finds in `config` for `asked`, with the secrets `vars`
+/// names and those a secret store `held`.
 async fn findings(
     config: &Config,
     asked: DoctorArgs,
-    vars: &BTreeMap<String, String>,
+    (vars, held): (&BTreeMap<String, String>, &BTreeMap<String, String>),
     connect: Connect<'_>,
 ) -> Findings {
-    let secrets = EnvSecrets::from_vars(vars.clone());
+    let secrets = EnvSecrets::from_vars(vars.clone()).holding(held.clone());
     let here = here(vars, &secrets, asked.online).await;
     let mut findings = doctor(config, &asked.layer.0.layer(), &Hosting::layers(), &here);
     findings.extend(herald_flows::secrets(config, &secrets, &here).await);
     findings.extend(keys(config, &secrets, &RingSigner::default()).await);
     findings.extend(herald_flows::granted(config, SystemClock.now()));
     if asked.online {
-        let native = Native::new(vars, connect);
+        let native = Native::new(vars, connect).holding(held.clone());
         match Composed::dry(native, config.clone(), Uses::Announces, place(vars)).await {
             Ok(composed) => {
                 findings.extend(
@@ -324,18 +389,63 @@ async fn findings(
                 .notes
                 .push(format!("No destination is asked, as {why}.")),
         }
+        if config
+            .destinations
+            .values()
+            .any(|destination| destination.carried().is_some_and(|carried| !carried.posted))
+        {
+            findings.extend(sessions(config, (vars, held), connect).await);
+        }
         if config.github_apps.values().any(|app| app.store_token) {
-            findings.extend(keeping(config, asked.layer.0, vars, connect).await);
+            findings.extend(keeping(config, asked.layer.0, (vars, held), connect).await);
         }
         if config
             .peers
             .values()
             .any(|peer| peer.rotation == Rotation::Signed)
         {
-            findings.extend(rotating(config, asked.layer.0, vars, connect).await);
+            findings.extend(rotating(config, asked.layer.0, (vars, held), connect).await);
         }
     }
     findings
+}
+
+/// Whether each session a destination of `config` holds is taken up,
+/// opened once through the sockets `herald server` opens, each waited on
+/// for at most `[server] silence`, with the secrets `vars` names and those
+/// a secret store `held`.
+async fn sessions(
+    config: &Config,
+    (vars, held): (&BTreeMap<String, String>, &BTreeMap<String, String>),
+    connect: Connect<'_>,
+) -> Findings {
+    async {
+        let silence = std::time::Duration::try_from(config.server.silence).unwrap_or_default();
+        let sockets = worded(NativeSockets::under(config.session_domains(), silence))?;
+        let native = Native::new(vars, connect).holding(held.clone());
+        let composed = Composed::dry(native, config.clone(), Uses::Serves, place(vars)).await?;
+        Ok::<_, String>(
+            opened_sessions(composed.connected(), &sockets, (&TokioTimer, silence)).await,
+        )
+    }
+    .await
+    .unwrap_or_else(|why| Findings {
+        notes: vec![format!("No session is opened, as {why}.")],
+        ..Findings::default()
+    })
+}
+
+/// herald composed on the native binary as `hosting` describes it, as a
+/// poll uses the config, with the secrets `vars` names and those a secret
+/// store `held`.
+async fn polling<'a>(
+    config: &Config,
+    (vars, held): (&'a BTreeMap<String, String>, &BTreeMap<String, String>),
+    connect: Connect<'a>,
+    hosting: Hosting,
+) -> Result<Composed<'a, Native<'a>>, String> {
+    let native = Native::new(vars, connect).holding(held.clone());
+    Composed::new(native, config.clone(), hosting, Uses::Polls, place(vars)).await
 }
 
 /// Whether the store `config` keeps records in on `hosting` keeps the
@@ -343,10 +453,10 @@ async fn findings(
 async fn keeping(
     config: &Config,
     hosting: Hosting,
-    vars: &BTreeMap<String, String>,
+    (vars, held): (&BTreeMap<String, String>, &BTreeMap<String, String>),
     connect: Connect<'_>,
 ) -> Findings {
-    match composed(config, vars, connect, hosting, Uses::Polls, place(vars)).await {
+    match polling(config, (vars, held), connect, hosting).await {
         Ok(composed) => composed.run(Keeping).await,
         Err(why) => Findings {
             notes: vec![format!("No installation token is kept, as {why}.")],
@@ -361,10 +471,10 @@ async fn keeping(
 async fn rotating(
     config: &Config,
     hosting: Hosting,
-    vars: &BTreeMap<String, String>,
+    (vars, held): (&BTreeMap<String, String>, &BTreeMap<String, String>),
     connect: Connect<'_>,
 ) -> Findings {
-    match composed(config, vars, connect, hosting, Uses::Polls, place(vars)).await {
+    match polling(config, (vars, held), connect, hosting).await {
         Ok(composed) => composed.run(Rotating).await,
         Err(why) => Findings {
             notes: vec![format!("No peer's key set is read, as {why}.")],
@@ -443,9 +553,18 @@ pub(crate) async fn doctoring(
     connect: Connect<'_>,
     out: &mut dyn Write,
 ) -> u8 {
-    let mut findings = findings(config, asked, vars, connect).await;
+    let (held, unread) = stored(asked.online, vars, connect).await;
+    let mut findings = findings(config, asked, (vars, &held), connect).await;
+    findings.gaps.extend(unread);
+    if asked.online {
+        findings.extend(crate::actions_policy::doctored(config, path, vars, connect).await);
+    }
     findings.notes.extend(crate::reach(path, vars));
-    let secrets = EnvSecrets::from_vars(vars.clone());
+    if let Ok(needs) = crate::text(path).and_then(|text| crate::needs(path, &text, vars)) {
+        let granted = herald_config::granted(config, &needs);
+        findings.notes.extend(crate::permissions::beyond(&granted));
+    }
+    let secrets = EnvSecrets::from_vars(vars.clone()).holding(held);
     let mut shown = herald_flows::federation(
         config,
         &asked.layer.0.layer(),
@@ -484,6 +603,32 @@ pub(crate) fn unread(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_test_message_is_named_by_its_link_else_by_its_id() {
+        let facts = |message: Option<&str>, permalink: Option<&str>| Facts {
+            message: message.map(ToOwned::to_owned),
+            thread: None,
+            permalink: permalink.map(ToOwned::to_owned),
+        };
+        assert_eq!(
+            at(Some(&facts(Some("1"), Some("https://chat.example/p/1")))),
+            ": https://chat.example/p/1"
+        );
+        assert_eq!(
+            at(Some(&facts(Some("1"), Some("javascript:alert(1)")))),
+            " as message 1, its destination answering no link"
+        );
+        assert_eq!(
+            at(Some(&facts(Some("1"), None))),
+            " as message 1, its destination answering no link"
+        );
+        assert_eq!(
+            at(Some(&facts(None, None))),
+            ", its destination answering no link or id"
+        );
+        assert_eq!(at(None), ", its destination answering no link or id");
+    }
 
     #[test]
     fn each_first_layer_is_named_in_json_as_its_tier_is() {

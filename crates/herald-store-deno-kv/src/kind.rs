@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{KvAt, Local, Offer, Opened, Opening, StoreConfig, StoreKind, unopened};
+use herald_kinds::{
+    Host, KvAt, Local, Offer, Opened, Opening, Permit, StoreConfig, StoreKind, When, unopened,
+};
 use herald_ports::RecordOptions;
 use herald_records::KvRecords;
 
@@ -15,6 +17,12 @@ impl StoreKind for DenoKvKind {
     const NAME: &str = "deno-kv";
     const DESCRIPTION: &str = "Deno KV, on Deno Deploy or wherever a database is opened.";
     const NEEDS: Offer = Offer::DenoKv;
+    const PERMITS: &[Permit] = &[];
+    const HOSTS: &[Host] = &[Host {
+        origin: "the database `path` names, where it is a URL, which the Deno runtime calls",
+        when: When::Set("path"),
+    }];
+    const CARRIES: &[&str] = &[];
 
     type Options = StoreOptions;
 }

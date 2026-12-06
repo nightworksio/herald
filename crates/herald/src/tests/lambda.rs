@@ -397,3 +397,88 @@ fn a_refused_request_is_answered_without_its_reason_and_the_reason_is_said() {
     );
     assert!(run.out.contains("a request was refused: "), "{}", run.out);
 }
+
+const ARN: &str = "arn:aws:secretsmanager:eu-west-1:111122223333:secret:herald";
+
+fn managed(config: &str, handing: bool) -> Setup {
+    let mut setup = function(config, handing);
+    setup.vars.remove("HERALD_WEBHOOK");
+    setup
+        .vars
+        .insert("HERALD_SECRETS_ARN".to_owned(), ARN.to_owned());
+    setup
+}
+
+#[test]
+fn a_secret_held_in_secrets_manager_is_read_once_with_the_role_and_verifies_a_webhook() {
+    let world = World::default();
+    world.state.lock().unwrap().managed = Some((
+        200,
+        json!({ "ARN": ARN, "SecretString": r#"{"HERALD_WEBHOOK":"hook-secret"}"# }),
+    ));
+    discord(
+        &world,
+        &[(
+            "/channels/1566200000000000100/messages",
+            200,
+            r#"{"id":"1"}"#,
+        )],
+    );
+    invoked(&world, vec![webhook()]);
+    let run = herald(&managed(&hooked(), true), &world, &LAMBDA);
+    assert_eq!(given(&world)[0].1["statusCode"], json!(202), "{}", run.out);
+    assert!(
+        run.out.contains("releases: announced (post)"),
+        "{}",
+        run.out
+    );
+    assert!(!run.out.contains("hook-secret"), "{}", run.out);
+    assert_eq!(
+        world.state.lock().unwrap().asked_for,
+        [(
+            "secretsmanager.GetSecretValue".to_owned(),
+            json!({ "SecretId": ARN })
+        )]
+    );
+}
+
+#[test]
+fn a_secret_secrets_manager_does_not_give_stops_the_function_before_it_takes_an_invocation() {
+    let world = World::default();
+    world.state.lock().unwrap().managed = Some((
+        400,
+        json!({ "__type": "ResourceNotFoundException", "message": "not found" }),
+    ));
+    invoked(&world, vec![webhook()]);
+    let run = herald(&managed(&hooked(), true), &world, &LAMBDA);
+    assert_eq!(run.code, STOPPED);
+    assert!(
+        format!("{}{}", run.out, run.err).contains(&format!(
+            "the secret {ARN} could not be read: Secrets Manager answered 400, ResourceNotFoundException"
+        )),
+        "{}{}",
+        run.out,
+        run.err
+    );
+    assert_eq!(given(&world), Vec::new());
+    let unset = herald(&managed(&hooked(), false), &world, &LAMBDA);
+    assert_eq!(unset.code, STOPPED);
+    assert!(
+        format!("{}{}", unset.out, unset.err).contains(
+            "HERALD_SECRETS_ARN names a secret, and AWS_REGION is not set to read it with"
+        ),
+        "{}{}",
+        unset.out,
+        unset.err
+    );
+}
+
+#[test]
+fn the_shipped_function_may_read_the_one_secret_its_stack_names() {
+    let template = include_str!("../../../../deploy/lambda/template.yaml");
+    assert!(template.contains("          HERALD_SECRETS_ARN: !Ref Secrets\n"));
+    assert!(template.contains(
+        "            - Effect: Allow\n              Action: secretsmanager:GetSecretValue\n              Resource: !Ref Secrets\n"
+    ));
+    assert_eq!(template.matches("secretsmanager:GetSecretValue").count(), 1);
+}

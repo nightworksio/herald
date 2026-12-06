@@ -128,6 +128,13 @@ impl Kinds {
         self.sources.iter().map(|kind| kind.declared()).collect()
     }
 
+    /// What each store kind declares it may do at its platform, in the
+    /// order they are given.
+    #[must_use]
+    pub fn stores_declared(&self) -> Vec<Declared> {
+        self.stores.iter().map(|kind| kind.declared()).collect()
+    }
+
     pub(crate) fn destinations(&self) -> impl Iterator<Item = &dyn Kinded> {
         self.destinations.iter().map(AsRef::as_ref)
     }
@@ -510,6 +517,8 @@ where
 pub(crate) trait StoreKinded: Send + Sync {
     fn name(&self) -> &'static str;
 
+    fn declared(&self) -> Declared;
+
     fn needs(&self) -> Offer;
 
     fn retained(&self) -> bool;
@@ -526,6 +535,15 @@ where
 {
     fn name(&self) -> &'static str {
         K::NAME
+    }
+
+    fn declared(&self) -> Declared {
+        Declared {
+            kind: K::NAME,
+            permits: K::PERMITS,
+            hosts: K::HOSTS,
+            carries: K::CARRIES,
+        }
     }
 
     fn needs(&self) -> Offer {
@@ -569,6 +587,7 @@ mod tests {
         assert_eq!(none.destination_kinds(), Vec::<&str>::new());
         assert_eq!(none.source_kinds(), Vec::<&str>::new());
         assert_eq!(none.store_kinds(), Vec::<&str>::new());
+        assert_eq!(none.stores_declared(), Vec::new());
         assert_eq!(
             format!("{none:?}"),
             "Kinds { destinations: [], sources: [], stores: [] }"

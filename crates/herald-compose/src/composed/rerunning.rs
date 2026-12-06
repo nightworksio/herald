@@ -85,7 +85,11 @@ where
         timer: &T,
         told: &dyn Fn(SigningIn<'_>),
     ) -> Result<RerunApplied, Stop> {
-        let outbound = self.config.http.clone().timed(self.host.var(TIMEOUT_MS));
+        let outbound = self
+            .config
+            .http
+            .clone()
+            .timed(self.host.var(TIMEOUT_MS).as_deref());
         let connect = |base: Base<'_>| {
             self.host
                 .connect(base, &outbound)

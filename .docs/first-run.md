@@ -7,7 +7,7 @@ questions, the presets to announce with, and where herald runs. Each
 question is also a flag: `--forge`, `--repository`, `--api`, `--chat`,
 `--variant`, `--with <key>=<value>` for each of the chat's own questions,
 `--announce` once per preset, `--store-token`, `--runs`, `--action`,
-`--runs-on` and `--host`. `--yes` takes the default of every question no
+`--runs-on`, `--trigger` and `--host`. `--yes` takes the default of every question no
 flag answers and writes without asking; `--print` prints every file and
 writes none, each under a line naming it where there are two. It never
 writes over a config or a workflow that exists: `herald setup …` adds to a
@@ -20,13 +20,30 @@ config, and `herald doctor` judges it.
 
 - `actions` (GitHub) writes `.github/workflows/herald.yml`, and
   `forgejo-actions` (Forgejo) writes `.forgejo/workflows/herald.yml`,
-  naming each Action by its full URL. Each runs herald's Action on every
-  published release, with `permissions: contents: read`, one run at a time
-  (`concurrency: herald`), the checkout keeping no credential, and each
-  secret the config names passed from the forge's own secret of that name.
-  Where the config holds a rule or a report, such as
-  `herald:review-reminders`, it also polls hourly at 17 minutes past
-  (`schedule`), reading pull requests (`pull-requests: read`).
+  naming each Action by its full URL. Each runs herald's Action as
+  `--trigger` says, with the `permissions:` the config needs granted to
+  the job's own token, a concurrency group (below), the checkout keeping
+  no credential, and each secret the config names passed from the forge's
+  own secret of that name. Where the config holds a rule or a report, such
+  as `herald:review-reminders`, it also polls hourly at 17 minutes past
+  (`schedule`). On GitHub the config's source reads with the job's own
+  token, `token = { secret = "GITHUB_TOKEN" }`, which the Action passes.
+  The `permissions:` are those
+  `herald doctor --permissions --for actions` prints: `contents: read`
+  for the checkout, and each entry a request needs once the job's own
+  `GITHUB_TOKEN` makes it, as a source's `token`, a `write` credential or
+  a git-branch store's. Each request a source makes with that token that
+  no entry can grant is said before the files are written, with a GitHub
+  App to read as in its place.
+- The concurrency group is `herald` with `queue: max` where GitHub itself
+  runs the forge (github.com, or a GHE.com tenant's `api.<tenant>.ghe.com`),
+  so one run goes at a time and every pending run waits its turn. A GitHub
+  Enterprise Server takes no `queue`, and a group's pending run is
+  cancelled when a later one arrives, so there each release runs in a
+  group of its own, `herald-${{ github.ref_name }}`, or
+  `herald-${{ inputs.tag || github.ref_name }}` where a dispatch names the
+  release by its `tag` input, and the hourly polls share the default
+  branch's. Forgejo's is `herald`.
 - `--action` is the commit of `nightworksio/herald` the Action is pinned
   to, by its full 40-character id. A release build of herald pins its own
   commit where `--action` is absent, and the workflow then runs that
@@ -38,16 +55,139 @@ config, and `herald doctor` judges it.
   builds herald from that commit on each run.
 - `--runs-on` is the runner label of the job: `ubuntu-latest` on GitHub
   and `docker` on Forgejo where absent.
+- `--trigger` is what starts herald; [What starts herald](#what-starts-herald)
+  below says how its default is read.
 - GitLab runs herald's release container image pinned by digest, which no
   build of herald knows, so `herald init` writes no GitLab job: on GitLab
   `--runs` is `none` where absent, and `gitlab-ci` is refused.
 - `none` writes the config alone and prints the
   `herald doctor --layer <host>` line for the host `--host` names,
-  `server` where absent; `herald doctor --layer` lists every host.
+  `server` where absent; `herald doctor --layer` lists every host. For
+  `worker` and `deno` on GitHub or Forgejo it also names the Action's
+  `command: deploy`, which deploys that host from a release's attested
+  archive ([deploy](../deploy/README.md#from-the-action)). `--action`,
+  `--runs-on` and `--trigger` are refused with it.
 
 It names each secret and writes no secret's value. After writing it says,
 for each secret, where the forge keeps it and the section below on making
 it.
+
+## What starts herald
+
+On GitHub a release made with the run's own token (`github.token`, or
+`secrets.GITHUB_TOKEN`) starts no workflow: GitHub's
+[Triggering a workflow from a workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow)
+says so, and that `workflow_dispatch` always starts one. A workflow on
+`release: published` then never runs for it. `--trigger` picks one of:
+
+- `release`: `herald.yml` runs on each published release.
+- `dispatch` (GitHub alone): `herald.yml` runs on each published release
+  and on `workflow_dispatch` with a `tag` input, which it announces; on
+  the `actions-cache` store, on `workflow_dispatch` alone.
+  `herald init` prints the step to add at the end of the job that makes
+  the release:
+
+  ```yaml
+        - name: Start herald for the release
+          env:
+            GH_TOKEN: ${{ github.token }}
+            TAG: ${{ github.ref_name }}
+          run: gh workflow run herald.yml --repo "${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}" --field tag="${TAG}"
+  ```
+
+  That job's `permissions` then need `actions: write`. On a GitHub
+  Enterprise Server the GitHub CLI reads `GH_ENTERPRISE_TOKEN` in place
+  of `GH_TOKEN`, and init names that one.
+- `job`: `herald init` prints an announce job for the workflow that makes
+  the release, `needs:` the job that makes it, running herald's Action
+  with `tag: ${{ github.ref_name }}`, as herald's own release workflow
+  announces itself, with the `permissions:` and the concurrency group
+  `herald.yml` would have. It never writes into that workflow; it writes
+  `herald.yml` only where the config polls.
+- `schedule`: `herald.yml` polls hourly (`17 * * * *`) and announces each
+  release it has not, which needs a store that keeps cursors: it is
+  refused on the `markers` store, as `herald doctor` says `herald poll`
+  stops there.
+
+`dispatch` and `job` name the release by `github.ref_name`, the tag a
+tag's push runs on; where the release's workflow runs on anything else,
+give the release's tag there.
+
+The `actions-cache` store saves records only from a run on the default
+branch ([The store](#the-store)), and a run on a published release, or in
+the release's workflow, is on the release's tag. On that store `release`
+and `job` are refused, saying why. The default is `dispatch` where a step
+making a release is read, as `gh workflow run` starts `herald.yml` on the
+default branch where it names no `--ref`, and `schedule`, which polls
+there, where none is.
+
+Where `--trigger` is not given, `herald init` reads the workflow files of
+the repository (`.github/workflows`, or `.forgejo/workflows` on Forgejo;
+each `*.yml` and `*.yaml`) as files, with no shell and no network, and
+looks for a step that makes a release:
+
+| Step | Makes a release where | Token it reads |
+|------|-----------------------|----------------|
+| `softprops/action-gh-release` | always | its `token`, the run's own where absent |
+| `ncipollo/release-action` | always | its `token`, the run's own where absent |
+| `googleapis/release-please-action` | always | its `token`, the run's own where absent |
+| `actions/github-script` | its `script` calls `createRelease` | its `github-token`, the run's own where absent |
+| `actions/create-release` | always | `GITHUB_TOKEN` in `env` |
+| `goreleaser/goreleaser-action` | its `args` hold `release` | `GITHUB_TOKEN` in `env` |
+| `actions/forgejo-release` | its `direction` is `upload` | its `token`, Forgejo's own where absent |
+| `gh release create` in `run` | always | `GH_TOKEN`, then `GITHUB_TOKEN`, in `env` |
+| `semantic-release` in `run` | always | `GH_TOKEN`, then `GITHUB_TOKEN`, in `env` |
+| `gh api` in `run` | it writes to a `/releases` endpoint | `GH_TOKEN`, then `GITHUB_TOKEN`, in `env` |
+| `curl` in `run` | it writes to a `/releases` endpoint | the token its command names |
+
+`env` is the step's, then its job's, then its workflow's.
+
+- A step that makes a release with the run's own token makes `dispatch`
+  the default, and init says which file and line.
+- No such step makes `release` the default.
+- Where it cannot tell, the default is `release` and init says why: a
+  release made with a token it cannot classify, such as a secret of
+  another name or an App's token; a workflow file it cannot read; or, on
+  Forgejo, any release a workflow makes, since Forgejo's documentation
+  says neither whether a release its automatic token makes starts a
+  workflow nor which token may start one through its API. A token
+  written as a value in a workflow is never printed.
+
+The operator is asked with that default, or the `actions-cache` store's;
+`--yes` takes it.
+
+On GitLab `herald init` writes no job, so `--trigger` does not apply.
+GitLab's documentation says a tag that a CI job's release creates starts
+a tag pipeline
+([Skip multiple pipelines when creating a release](https://docs.gitlab.com/user/project/releases/release_cicd_examples/#skip-multiple-pipelines-when-creating-a-release)).
+
+## The repository's Actions settings
+
+Before it asks to write a GitHub workflow, `herald init` reads whether the
+repository's Actions settings let the workflow run `nightworksio/herald`
+at its pinned commit and the checkout at its pin, with the token in
+`GITHUB_TOKEN` (a classic token reads them with the `repo` scope).
+`herald doctor --online`, run beside a config whose repository's `origin`
+is on GitHub, a GHE.com tenant or a GitHub Enterprise Server a GitHub
+source reads, reads the same for `nightworksio/herald` at each ref a step
+of the repository's `.github/workflows` names it at, or at any ref where
+none does. On a GitHub Enterprise Server, `herald init --yes` sends the
+token only to an API `--api` names. Each says (ADR-0117):
+
+- that the settings allow it;
+- a mistake where they plainly refuse it: Actions turned off, only the
+  owner's own actions allowed on GitHub.com, or a list of allowed actions
+  that names it in no pattern or blocks it with a `!` pattern; allowing
+  the pattern `nightworksio/herald@*` mends it;
+- unknown, and why, where herald cannot tell: a pattern naming it at some
+  refs or in some letter cases alone, verified creators allowed, only the
+  enterprise's own actions allowed on GitHub Enterprise Server or GHE.com,
+  or settings the token may not read. Where the repository's cannot be
+  read, its organization's are said beside, as the organization's;
+- that every action must be pinned by its full commit id, where the
+  settings say so.
+
+Neither reads anything in a GitHub Actions run, nor `herald init --print`.
 
 ## The test message
 
@@ -74,7 +214,10 @@ every record a real announcement reads.
 ## The store
 
 - A way in that reads its posts back, such as a bot, keeps "sent once" in
-  the posts themselves: the `markers` store, which needs nothing.
+  the posts themselves: the `markers` store, which needs nothing. It keeps
+  no cursors, so a preset holding a rule or a report
+  (`herald:review-reminders`), which `herald poll` runs from cursors, is
+  refused with it; the refusal names the store that keeps them here.
 - A webhook cannot read its posts back. On GitHub herald keeps its records
   in the Actions cache (`actions-cache`), on Forgejo on the repository's
   `herald-state` branch (`forgejo-branch`), and on GitLab on the project's
@@ -82,6 +225,86 @@ every record a real announcement reads.
   `HERALD_STORE_KEY`, a key `herald init` makes and prints once. On Forgejo
   and GitLab, `--store-token` names the secret holding the branch's token,
   `HERALD_STORE_TOKEN` where absent.
+
+The `markers` store reads its posts back. Each destination reads back up to
+`read_back` pages of its own posts, 5 by default and at most 20, and stops at
+the page holding the post it looks for. A rerun that finds a post an earlier
+run attempted but cannot read the channel back stops rather than post it twice.
+Discord, Slack and Matrix look up at most `pin_lookups` pins, 25 by default and
+at most 100, as they find a route's earlier pins, and say so where more are
+pinned. A route's `thread` takes `archive_after`, how long after the
+announcement housekeeping archives the thread, and `lock_after`, how long after
+the announcement housekeeping locks and archives it.
+
+The Actions cache lets every run restore what a run on the default branch
+saved, and nothing a run on a release's tag saved, so herald saves its records
+only from a run on the default branch; a run on a tag reads them and refuses to
+write, saying why
+([ADR-0005](decisions/0005-an-announcement-is-sent-once-and-finished-if-interrupted.md)).
+So does a run whose job GitHub gives read-only access to the cache, as
+`ACTIONS_CACHE_MODE` names it.
+The release's workflow announces it by dispatching herald's on the default
+branch, from a job granted `actions: write`:
+
+```yaml
+      - run: gh workflow run herald.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f tag="$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TAG: ${{ github.ref_name }}
+```
+
+and `.github/workflows/herald.yml` runs on that dispatch, and polls on its
+schedule:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to announce, by its tag.
+        required: true
+        type: string
+  schedule:
+    - cron: "17 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: herald
+  queue: max
+
+jobs:
+  herald:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nightworksio/herald@<commit-sha>
+        with:
+          command: ${{ github.event_name == 'schedule' && 'poll' || 'announce' }}
+          tag: ${{ inputs.tag }}
+        env:
+          HERALD_SLACK_WEBHOOK: ${{ secrets.HERALD_SLACK_WEBHOOK }}
+          HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}
+```
+
+A `workflow_dispatch` run starts even where the run's own token dispatches
+it, unlike most events that token makes
+([GitHub](https://docs.github.com/en/actions/concepts/security/github_token)).
+This is the workflow `herald init` writes for the `actions-cache` store
+([What starts herald](#what-starts-herald)). The group `herald` with
+`queue: max` runs one run at a time and keeps every pending run waiting
+its turn, where GitHub itself runs the forge. A GitHub Enterprise Server
+takes no `queue`, and GitHub cancels a run waiting in a `concurrency`
+group when another run of that group queues, whatever
+`cancel-in-progress` says
+([GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency)),
+so there each announcement runs in its release's own group,
+`herald-${{ inputs.tag || github.ref_name }}`, and the polls in the
+default branch's, so no poll cancels an announcement waiting for its turn.
 
 ## Making each credential
 
@@ -419,8 +642,8 @@ and its service principal the mailbox,
 or with `oauth = "google"` with a refresh token or a Workspace service
 account, as Gmail's way in takes them. The host herald runs on opens the
 connection: `herald doctor --layer` names those that open none and the
-ports their providers block, port 25 among them on Workers, Lambda, Azure
-and Vercel. `herald doctor --online` connects, signs in and quits before
+ports their providers block, port 25 among them on Workers, Lambda and
+Azure. `herald doctor --online` connects, signs in and quits before
 `MAIL FROM`, which sends nothing.
 
 On every transport, a step sending several messages, as `separately` and
@@ -429,6 +652,25 @@ sends nothing more; its refusal names by place, such as `to[1]` or
 `bcc[0]`, which recipients received it and which missed it, and no
 address.
 
+### `git-branch`
+
+A token that may push to the repository's `herald-state` branch
+(`branch`): a fine-grained token or GitHub App limited to the one
+repository with Contents: read and write, a classic token's `repo`, or a
+workflow's own `GITHUB_TOKEN` with `contents: write`
+(<https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps#repository-permissions-for-contents>,
+<https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents>).
+`token` is the secret `GITHUB_TOKEN` where absent, and `repository` the
+run's own (`GITHUB_REPOSITORY`); a run outside the repository's own
+Actions names `repository`. Before its first write a run reads the
+branch's reference; where there is none it makes the branch from a commit
+of its own with no parent, holding one `README.md`, so none of the
+repository's files or workflows ride on it. GitHub refuses a reference
+that exists, so of two runs making it at once one names it and the other
+writes on it. GitHub makes no reference in an empty repository
+(<https://docs.github.com/en/rest/git/refs#create-a-reference>), so one
+first commit on any branch comes before herald's first write (ADR-0005).
+
 ### `forgejo-branch`
 
 A token that may push to the repository's `herald-state` branch: an
@@ -436,8 +678,10 @@ access token limited to the one repository, with `write:repository`
 (<https://forgejo.org/docs/latest/user/token-scope/>). herald's first
 write makes the branch in an empty repository; in one that holds other
 branches it is made once, with no history, such as with
-`git switch --orphan herald-state`, an empty commit and a push
-(ADR-0090).
+`git switch --orphan herald-state`, an empty commit and a push, as
+Forgejo's API makes a new branch only from an existing one (`new_branch`
+of `POST /repos/{owner}/{repo}/contents`) and makes no tree, commit or
+reference of its own (ADR-0090).
 
 ### `gitlab-branch`
 
@@ -451,6 +695,33 @@ project, so the fine-grained token reaches the least. A CI/CD job token
 cannot create commits through the API. herald's first write makes the
 branch in an empty project; in one that holds other branches it is made
 once, with no history, such as with `git switch --orphan herald-state`, an
-empty commit and a push. On GitLab Self-Managed and GitLab Dedicated, a
+empty commit and a push, as GitLab's commits API starts a new branch
+from `start_branch` or `start_sha` alone
+(<https://docs.gitlab.com/api/commits/#create-a-commit-with-multiple-files-and-actions>).
+On GitLab Self-Managed and GitLab Dedicated, a
 run in the project's CI/CD reaches its own instance; elsewhere the store's
 `api` names it (ADR-0103).
+
+### `repo-variables`
+
+The store writes the repository's Actions variables with `token`, a
+secret holding a token with the repository's Variables permission, which
+no workflow's `GITHUB_TOKEN` can be given, or with `app`, a
+`[github_apps.<name>]` table. With `app`, herald mints the App's
+installation token itself, holding `variables: write` on the store's
+repository alone, keeps it in memory and mints the next one five minutes
+before it expires; a token GitHub answers holding more is revoked unused.
+The App is installed on the repository with the Variables repository
+permission set to Read and write, and mints at the store's `api`.
+`herald doctor` says which of the two the store writes with (ADR-0118).
+
+```toml
+[store]
+kind = "repo-variables"
+app = "variables"
+key = { secret = "HERALD_STORE_KEY" }
+
+[github_apps.variables]
+client_id = "Iv23liABCDEF"
+private_key = { secret = "HERALD_VARIABLES_KEY" }
+```

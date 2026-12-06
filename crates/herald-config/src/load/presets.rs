@@ -908,12 +908,13 @@ pub struct Tables {
     pub rules: toml::Table,
     /// Each merge queue's table, by name.
     pub merge_queues: toml::Table,
+    /// The `[store]` table.
+    pub store: toml::Table,
 }
 
 /// The tables the config `text`, read from the file named `file`, names its
-/// destinations, sources, routes, views, reports, rules and merge queues
-/// with, a local preset read through
-/// `files`.
+/// destinations, sources, routes, views, reports, rules, merge queues and
+/// store with, a local preset read through `files`.
 ///
 /// # Errors
 ///
@@ -964,6 +965,7 @@ pub fn tables(file: &str, text: &str, files: &dyn Files) -> Result<Tables, Error
         reports: section(sections.reports, expanded.reports),
         rules: section(sections.rules, expanded.rules),
         merge_queues: section(sections.merge_queues, expanded.merge_queues),
+        store: table(sections.store),
     })
 }
 

@@ -1,4 +1,6 @@
-use herald_compose::{Artefact, Composed, HostRequest, Hosting, Left, Log, Told, told};
+use std::borrow::Cow;
+
+use herald_compose::{Artefact, Composed, Host as _, HostRequest, Hosting, Left, Log, Told, told};
 use herald_config::{Config, Uses, load};
 use herald_core::status;
 use herald_environment::SystemClock;
@@ -9,12 +11,10 @@ use super::host::WasiHost;
 use herald_config::CONFIG;
 /// The host named where `HERALD_HOST` is unset.
 const HOST: &str = "wasi";
-
-fn named(vars: &[(String, String)], name: &str) -> Option<String> {
-    vars.iter()
-        .find(|(key, value)| key == name && !value.is_empty())
-        .map(|(_, value)| value.clone())
-}
+/// The variable naming the config file, where it is not [`CONFIG`].
+const CONFIG_VAR: &str = "HERALD_CONFIG";
+/// The variable naming the host the component runs on.
+const HOST_VAR: &str = "HERALD_HOST";
 
 /// The config at `path`, and the files it names.
 fn configured(path: &str) -> Result<Config, String> {
@@ -24,30 +24,28 @@ fn configured(path: &str) -> Result<Config, String> {
     load(path, &text, &read, &herald_compose::kinds()).map_err(|errors| errors.to_string())
 }
 
-/// herald composed from the host's environment and files, or the reply to
+/// herald composed on `host` from its variables and files, or the reply to
 /// `method` on `target` once its config loads where that needs no composed
 /// herald.
 async fn composed(
-    vars: Vec<(String, String)>,
+    host: WasiHost,
     method: &str,
     target: &str,
 ) -> Result<Result<Composed<'static, WasiHost>, Reply>, String> {
-    let path = named(&vars, "HERALD_CONFIG").unwrap_or_else(|| CONFIG.to_owned());
-    let hosting = named(&vars, "HERALD_HOST").unwrap_or_else(|| HOST.to_owned());
-    let hosting = Hosting::running(&hosting, Artefact::Component)?;
+    let path = host
+        .var(CONFIG_VAR)
+        .map_or_else(|| CONFIG.to_owned(), Cow::into_owned);
+    let hosting = Hosting::running(
+        host.var(HOST_VAR).as_deref().unwrap_or(HOST),
+        Artefact::Component,
+    )?;
     let config = configured(&path)?;
     if let Some(reply) = uncomposed(method, target, &config.server.base) {
         return Ok(Err(reply));
     }
-    Composed::new(
-        WasiHost::new(vars),
-        config,
-        hosting,
-        Uses::Serves,
-        hosting.name(),
-    )
-    .await
-    .map(Ok)
+    Composed::new(host, config, hosting, Uses::Serves, hosting.name())
+        .await
+        .map(Ok)
 }
 
 #[expect(
@@ -66,23 +64,12 @@ pub(super) struct Started {
 }
 
 impl Started {
-    /// herald composed over `vars`, the environment, for `method` on
-    /// `target`, or the reply given without composing it: whether it is up,
-    /// or the refusal that says it could not start, the reason logged.
-    pub(super) async fn new(
-        vars: Vec<(String, String)>,
-        method: &str,
-        target: &str,
-    ) -> Result<Self, Reply> {
-        let unconfigured = Log::unconfigured(
-            |name| {
-                vars.iter()
-                    .find(|(key, value)| key == name && !value.is_empty())
-                    .map(|(_, value)| value.as_str())
-            },
-            SystemClock,
-        );
-        match composed(vars.clone(), method, target).await {
+    /// herald composed on `host` for `method` on `target`, or the reply
+    /// given without composing it: whether it is up, or the refusal that
+    /// says it could not start, the reason logged.
+    pub(super) async fn new(host: WasiHost, method: &str, target: &str) -> Result<Self, Reply> {
+        let unconfigured = Log::unconfigured(|name| host.var(name), SystemClock);
+        match composed(host, method, target).await {
             Ok(Ok(composed)) => Ok(Self { composed }),
             Ok(Err(reply)) => Err(reply),
             Err(error) => {

@@ -178,7 +178,7 @@ jobs:
         with:
           node-version: 24
       - run: npm audit --prefix deploy/tests
-      - run: npm audit --prefix crates/herald-live/tools
+      - run: npm audit --prefix deploy/tools
 
   # The oldest toolchain the workspace promises, `rust-version` in Cargo.toml.
   # RUSTUP_TOOLCHAIN takes precedence over rust-toolchain.toml, which would
@@ -227,10 +227,10 @@ jobs:
   # warning, and its JavaScript glue passes its tests under Node. Every
   # JavaScript host in deploy/ answers, runs its rounds and keeps its records
   # on its own runtime: the Worker under Miniflare, over D1 and a Durable
-  # Object's SQLite storage, with its crons and held sessions; Vercel and
-  # Netlify over Postgres; Node and Bun over SQLite; Deno over Deno KV. Each
-  # of their databases and key-value stores passes the conformance suite of
-  # its port, and the SQLite and Postgres databases keep their waits.
+  # Object's SQLite storage, with its crons and held sessions; Node and Bun
+  # over SQLite; Deno over Deno KV. Each of their databases and key-value
+  # stores passes the conformance suite of its port, and the SQLite and
+  # Postgres databases keep their waits.
   wasm:
     if: *whole-run
     runs-on: ubuntu-latest
@@ -249,7 +249,11 @@ jobs:
       - run: .github/scripts/install-tool.sh wasm-bindgen-test-runner
       - run: cargo clippy --locked --target wasm32-unknown-unknown -p herald-wasm --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-unknown-unknown -p herald-wasm --features conformance --all-targets -- -D warnings
+      - run: cargo clippy --locked --target wasm32-unknown-unknown -p herald-wasm --features models --all-targets -- -D warnings
       - run: cargo test --locked --target wasm32-unknown-unknown -p herald-wasm
+        env:
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner
+      - run: cargo test --locked --target wasm32-unknown-unknown -p herald-wasm --features models
         env:
           CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner
       - run: .github/scripts/install-tool.sh wasm-bindgen
@@ -262,7 +266,6 @@ jobs:
       - run: npm ci --ignore-scripts --prefix deploy/tests
       - run: node --test deploy/tests/worker.test.mjs
       - run: node --test deploy/tests/databases.test.mjs
-      - run: node --test deploy/tests/serverless.test.mjs
       - run: .github/scripts/install-tool.sh deno
       - run: deno test --allow-read --allow-net --allow-sys deploy/tests/vetted.deno.test.ts
       - run: deno test --unstable-kv --allow-read --allow-write --allow-net --allow-env --allow-sys --allow-run deploy/tests/entry.deno.test.ts
@@ -272,7 +275,8 @@ jobs:
 
   # The WASI component and the Fastly service build without a warning, their
   # ports pass under wasmtime and Viceroy, and each answers real requests on
-  # its host, Spin's databases included, which pass the store conformance.
+  # its host, Spin's databases included, which pass the store conformance;
+  # the spin-postgres build joins the pieces the pieces writer keeps.
   compute:
     if: *whole-run
     runs-on: ubuntu-latest
@@ -292,7 +296,9 @@ jobs:
       - run: .github/scripts/install-tool.sh viceroy
       - run: .github/scripts/install-tool.sh spin
       - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --all-targets -- -D warnings
+      - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --features spin-postgres --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --features spin --all-targets -- -D warnings
+      - run: cargo clippy --locked --target wasm32-wasip2 -p herald-pieces-writer --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --features conformance --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-wasip1 -p herald-fastly --all-targets -- -D warnings
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -320,6 +326,18 @@ jobs:
       - run: cp target/wasm32-wasip2/release/herald_wasi.wasm deploy/component/herald_wasi.wasm
       - run: cargo build --locked --release --target wasm32-wasip2 -p herald-wasi --features conformance
       - run: cp target/wasm32-wasip2/release/herald_wasi.wasm deploy/tests/spin-conformance/herald_wasi.wasm
+      - run: cargo build --locked --release --target wasm32-wasip2 -p herald-wasi --features spin-postgres
+      - name: The component built with spin-postgres imports Spin's PostgreSQL and key-value store and neither its SQLite nor its models
+        run: |
+          component=target/wasm32-wasip2/release/herald_wasi.wasm
+          grep -aq 'spin:postgres/postgres@' "$component"
+          grep -aq 'fermyon:spin/key-value@' "$component"
+          if grep -aq -e 'spin:sqlite/sqlite@' -e 'fermyon:spin/llm@' "$component"; then
+            echo "::error::$component, built with spin-postgres, imports spin:sqlite or fermyon:spin/llm."
+            exit 1
+          fi
+      - run: cp target/wasm32-wasip2/release/herald_wasi.wasm deploy/tests/spin-postgres/herald_wasi.wasm
+      - run: cargo build --locked --release --target wasm32-wasip2 -p herald-pieces-writer
       - run: cargo build --locked --release --target wasm32-wasip2 -p herald-wasi --features spin
       - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443
       - run: node --test deploy/tests/compute.test.mjs

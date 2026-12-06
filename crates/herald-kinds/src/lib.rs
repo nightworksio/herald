@@ -11,6 +11,7 @@ mod feeding;
 mod first_run;
 mod interacts;
 mod itself;
+mod job;
 mod kind;
 mod merging;
 mod opening;
@@ -38,6 +39,7 @@ pub use interacts::{
     Endpoint, Interacted, Interacts, Post, Read, Replying, Said, Vouched, Vouching, optional,
 };
 pub use itself::Itself;
+pub use job::{Access, Entry, Grant, JOB_TOKEN_DOCS, Job, JobPermission, PERMISSIONS_DOCS};
 pub use kind::{DestinationKind, Fault, Inherited, Placing};
 pub use merging::{
     Answered, Branched, Done, EnterAsked, Entered, Gesture, Holds, Marked, Merge, MergeAsked,
@@ -45,7 +47,8 @@ pub use merging::{
     WriteWith,
 };
 pub use opening::{
-    GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN, KvAt, Local, Opened, Opening, SqlAt, unopened,
+    GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN, KvAt, Local, Opened, Opening, SqlAt, UNMINTED,
+    unopened,
 };
 pub use permit::{
     Call, Decision, Declared, Host, Permit, SECRET_URL, Setting, UNDOCUMENTED, When, call, declares,
@@ -72,5 +75,5 @@ pub use source::{
     Registered, Registering, Remembers, Rounded, Source, SourceConfig, SourceKind, Standing,
     Unlisted, Unpolled, each_polled,
 };
-pub use store::{ConfiguredStore, Offer, StoreConfig, StoreKind};
+pub use store::{ConfiguredStore, Offer, StoreApp, StoreConfig, StoreKind};
 pub use viewing::{Authorizing, Exchanging, UNVIEWED, Viewer, Viewing};

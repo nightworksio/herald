@@ -1,15 +1,18 @@
+use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::future::Future;
-use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
+use std::sync::{Arc, Mutex, PoisonError};
 
-use herald_config::ConfiguredStore;
+use herald_config::{ConfiguredStore, GithubApp};
 use herald_core::Attempts;
-use herald_flows::{Connected, unserved};
+use herald_flows::{Connected, MINTED_AHEAD, unserved, variables_token};
 use herald_kinds::{KvAt, Local, Opened, Opening, SqlAt};
 use herald_ports::{
-    Base, Clock, DynHttp, DynKv, DynSecrets, DynSql, DynStore, Erased, Heard, Http, Keyring,
+    Base, Boxed, Clock, DynHttp, DynKv, DynSecrets, DynSql, DynStore, Erased, Heard, Http, Keyring,
     Outbound, Owned, RecordOptions, Scrubber, Secret, SecretError, Secrets, Signer, Store,
 };
+use jiff::Timestamp;
 
 use crate::counted::Counted;
 use crate::host::Host;
@@ -58,13 +61,16 @@ pub trait Served {
 
 /// A host, as the stores it opens see it: its connections bound by
 /// `outbound`, each request they send counted on `made` and each secret
-/// it carries known to `scrubber`.
+/// it carries known to `scrubber`; the GitHub Apps a store may write as,
+/// with each token minted for one while it is good.
 pub struct Opener<H> {
     host: Arc<H>,
     outbound: Outbound,
     made: Arc<AtomicUsize>,
     secrets: Read<H>,
     heard: Heard,
+    apps: BTreeMap<String, GithubApp>,
+    minted: Mutex<BTreeMap<(String, String), (Secret, Timestamp)>>,
 }
 
 /// A host's secrets, each one read known to `scrubber`.
@@ -105,7 +111,26 @@ impl<H: Host> Opener<H> {
             outbound,
             made,
             heard: Heard::DEAF,
+            apps: BTreeMap::new(),
+            minted: Mutex::default(),
         }
+    }
+
+    /// The same, a store writing as one of `apps` (ADR-0118).
+    #[must_use]
+    pub fn minting(self, apps: BTreeMap<String, GithubApp>) -> Self {
+        Self { apps, ..self }
+    }
+
+    /// The token minted for `app` and `repository`, where it is good at
+    /// `now` for longer than [`MINTED_AHEAD`].
+    fn held(&self, key: &(String, String), now: Timestamp) -> Option<Secret> {
+        self.minted
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(key)
+            .filter(|(_, expires)| now < *expires - MINTED_AHEAD)
+            .map(|(token, _)| token.clone())
     }
 
     /// The same, each request its stores' connections send heard by
@@ -132,7 +157,7 @@ where
         )))
     }
 
-    fn var(&self, name: &str) -> Option<&str> {
+    fn var(&self, name: &str) -> Option<Cow<'_, str>> {
         self.host.var(name)
     }
 
@@ -159,6 +184,40 @@ where
         Box::pin(async move {
             let kv = self.host.kv(at).await?;
             Ok(Owned::new(Box::new(kv) as Box<dyn DynKv>))
+        })
+    }
+
+    fn variables_token<'a>(
+        &'a self,
+        app: &'a str,
+        repository: &'a str,
+    ) -> Boxed<'a, Result<Secret, String>> {
+        Box::pin(async move {
+            let now = self.host.clock().now();
+            let key = (app.to_owned(), repository.to_owned());
+            if let Some(token) = self.held(&key, now) {
+                return Ok(token);
+            }
+            let configured = self.apps.get(app).ok_or_else(|| {
+                format!("no [github_apps.{app}] is given; name one the config gives")
+            })?;
+            let name = configured.private_key.secret.as_str();
+            let private = self.secrets.secret(name).await.map_err(|_| {
+                format!("{name} is not set; the GitHub App {app} signs the store's tokens with it")
+            })?;
+            let http = self.connect(&configured.api)?;
+            let (token, expires) = variables_token(
+                (app, configured, private),
+                repository,
+                (self.host.signer(), &http),
+                now,
+            )
+            .await?;
+            self.minted
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(key, (token.clone(), expires));
+            Ok(token)
         })
     }
 }
