@@ -35,7 +35,8 @@ impl Loader<'_> {
         &mut self,
         value: Option<Value<'_>>,
         (apps, sources): (&BTreeMap<String, App>, &BTreeMap<SourceName, Source>),
-        (server, store): (&Server, Option<&ConfiguredStore>),
+        server: &Server,
+        store: Option<&ConfiguredStore>,
     ) -> Status {
         let value = value.map(|value| self.stood_in(value, super::unfilled::STATUS));
         let Some(file) = value.and_then(|value| self.typed::<StatusFile>(value, "status")) else {

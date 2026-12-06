@@ -634,6 +634,20 @@ impl Loader<'_> {
         Some((filter, origins))
     }
 
+    /// Whether the kinds `taken` by the route at `at` fit its `delivery`:
+    /// its quiet holds one of them, and the attribute it mentions a person
+    /// by is a text attribute of each.
+    fn taken_fit(
+        &mut self,
+        delivery: &Delivery,
+        taken: &BTreeSet<Kind>,
+        at: (&str, &Range<usize>),
+    ) -> bool {
+        let quiet = self.quiet_holds(delivery.quiet.as_ref(), taken, at);
+        let people = self.people_mentioned(delivery.mentions.people.as_deref(), taken, at);
+        quiet && people
+    }
+
     fn route(
         &mut self,
         path: String,
@@ -703,14 +717,8 @@ impl Loader<'_> {
         let rendered = self
             .renders(rendered, &sample_kinds, (&path, &span), templates)
             .ok()?;
-        self.quiet_holds(delivery.quiet.as_ref(), &sample_kinds, (&path, &span))
+        self.taken_fit(&delivery, &sample_kinds, (&path, &span))
             .then_some(())?;
-        self.people_mentioned(
-            route.mentions.people.as_deref(),
-            &sample_kinds,
-            (&path, &span),
-        )
-        .then_some(())?;
         let (filter, origins) = self.route_filter(
             (&path, &route.sources, &sample_kinds),
             sources,

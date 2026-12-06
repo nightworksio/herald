@@ -3,7 +3,7 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use herald_config::{Config, Uses};
+use herald_config::{Config, Uses, Work};
 use herald_core::{Board, Printed, RouteId, RunKind, status};
 use herald_flows::{
     Admission, Budget, Connected, Handing, Housekept, Inbound, Job, Keys, Missed, Orphaned, Place,
@@ -81,6 +81,36 @@ impl Keeping {
             Self::Remembered => None,
         }
     }
+
+    /// How long `work` may run after its answer and how many outbound
+    /// requests it may make, the config's bounds or else the host's; or why
+    /// `work`'s spares leave no time or room for a send within them.
+    fn bounds(&self, work: Work) -> Result<(Option<SignedDuration>, Option<NonZeroUsize>), String> {
+        let (after, requests) = match self {
+            Self::Stored(hosting) => (
+                work.after.or(hosting.after()),
+                work.requests.or(hosting.requests()),
+            ),
+            Self::Remembered => (work.after, work.requests),
+        };
+        if let Some(after) = after
+            && after <= work.spare
+        {
+            return Err(format!(
+                "[server.work] spare, {:#}, leaves no time for a send in the {after:#} the work may run after its answer; make it shorter",
+                work.spare
+            ));
+        }
+        if let Some(most) = requests
+            && most.get() <= work.spare_requests
+        {
+            return Err(format!(
+                "[server.work] spare_requests, {}, leaves no room for a send in the {most} outbound requests a request may make; make it fewer",
+                work.spare_requests
+            ));
+        }
+        Ok((after, requests))
+    }
 }
 
 impl<'o, H: Host + 'o> Composed<'o, H>
@@ -137,30 +167,7 @@ where
         let host = Arc::new(host);
         let made = Arc::new(AtomicUsize::new(0));
         let outbound = config.http.clone().timed(host.var(TIMEOUT_MS));
-        let work = config.server.work;
-        let (after, requests) = match keeping {
-            Keeping::Stored(hosting) => (
-                work.after.or(hosting.after()),
-                work.requests.or(hosting.requests()),
-            ),
-            Keeping::Remembered => (work.after, work.requests),
-        };
-        if let Some(after) = after
-            && after <= work.spare
-        {
-            return Err(format!(
-                "[server.work] spare, {:#}, leaves no time for a send in the {after:#} the work may run after its answer; make it shorter",
-                work.spare
-            ));
-        }
-        if let Some(most) = requests
-            && most.get() <= work.spare_requests
-        {
-            return Err(format!(
-                "[server.work] spare_requests, {}, leaves no room for a send in the {most} outbound requests a request may make; make it fewer",
-                work.spare_requests
-            ));
-        }
+        let (after, requests) = keeping.bounds(config.server.work)?;
         let scrubber = host
             .scrubber()
             .unwrap_or_else(|| config.log.scrubber().timed(host.clock().clone()));
@@ -206,14 +213,7 @@ where
                 OpenedRecords::new(Opened::Kept(Box::new(RecordStore::new(Memory::default()))))
             }
         };
-        let served = match (&keeping, config.store.fronted()) {
-            (Keeping::Stored(hosting), Some(fronted))
-                if uses == Uses::Serves && !hosting.fronted() && !fronted.tokens.is_empty() =>
-            {
-                Some((host.sql(fronted.at).await?, dialect(fronted.at)))
-            }
-            _ => None,
-        };
+        let served = served_store(&*host, &config, &keeping, uses).await?;
         let counted = |http| {
             Counted::scrubbed(http, Arc::clone(&made), scrubber.clone()).hearing(traced.clone())
         };
@@ -259,6 +259,25 @@ fn unaddressed(kind: &str) -> String {
     format!(
         "the {kind} store a Worker keeps is reached at the Worker's store endpoint under [server] url, which is not set; set it to the Worker's address"
     )
+}
+
+/// The database a Worker run that `uses` the config serves at its store
+/// endpoint, and the SQL it speaks: the one `config`'s `[store]` names,
+/// where the Worker keeps it itself, as `keeping` says, and `[store] tokens`
+/// holds a token (ADR-0119).
+async fn served_store<H: Host>(
+    host: &H,
+    config: &Config,
+    keeping: &Keeping,
+    uses: Uses,
+) -> Result<Option<(H::Sql, Dialect)>, String> {
+    let (Keeping::Stored(hosting), Some(fronted)) = (keeping, config.store.fronted()) else {
+        return Ok(None);
+    };
+    if uses != Uses::Serves || hosting.fronted() || fronted.tokens.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some((host.sql(fronted.at).await?, dialect(fronted.at))))
 }
 
 /// The SQL the database at `at` speaks.
