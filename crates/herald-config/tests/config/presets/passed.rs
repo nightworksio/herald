@@ -20,9 +20,9 @@ fn a_merge_queue_preset_takes_every_key_a_merge_queue_takes() {
 
 #[test]
 fn a_key_no_table_of_a_preset_without_routes_takes_is_refused_with_every_one_they_do() {
-    let errors = errors(&with(&format!("{QUEUE}udpated = \"never\"\n")));
+    let errors = errors(&with(&format!("{QUEUE}stamped = \"never\"\n")));
     assert!(
-        errors.contains("presets.queue.udpated: the preset takes no key \"udpated\"; it takes "),
+        errors.contains("presets.queue.stamped: the preset takes no key \"stamped\"; it takes "),
         "{errors}"
     );
     for taken in [

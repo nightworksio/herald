@@ -604,21 +604,21 @@ impl Loader<'_> {
                 }
             };
             if !tables.write(name, section, value) {
-                let mut takes: Vec<&str> =
+                let mut accepted: Vec<&str> =
                     parameters.iter().map(|parameter| parameter.key).collect();
-                takes.extend(tables.written());
-                takes.extend(taken.values().flatten().map(String::as_str));
-                takes.sort_unstable();
-                takes.dedup();
-                let takes = if takes.is_empty() {
+                accepted.extend(tables.written());
+                accepted.extend(taken.values().flatten().map(String::as_str));
+                accepted.sort_unstable();
+                accepted.dedup();
+                let accepted = if accepted.is_empty() {
                     "none".to_owned()
                 } else {
-                    list(&takes)
+                    list(&accepted)
                 };
                 self.error(
                     &key.span(),
                     &at,
-                    format!("the preset takes no key \"{name}\"; it takes {takes}"),
+                    format!("the preset takes no key \"{name}\"; it takes {accepted}"),
                 );
             }
         }
