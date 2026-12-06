@@ -1,6 +1,6 @@
 # ADR-0133: A run writes its activity once, a poll keeps what each project last announced once, stops at its deadline, and tells each source as it finishes
 
-**Status:** Accepted; extends [ADR-0099](0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md) decision 1, [ADR-0025](0025-routes-and-sources-go-at-once-within-limits-and-a-session-keeps-where-it-stands.md) decision 3 and [ADR-0028](0028-work-keeps-within-its-host-s-limits-and-starts-no-send-it-cannot-finish.md) decision 4
+**Status:** Accepted; extends [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md) decisions 1 and 4, [ADR-0099](0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md) decision 1, [ADR-0025](0025-routes-and-sources-go-at-once-within-limits-and-a-session-keeps-where-it-stands.md) decision 3 and [ADR-0028](0028-work-keeps-within-its-host-s-limits-and-starts-no-send-it-cannot-finish.md) decision 4
 **Date:** 2026-12-06
 
 ## Context
@@ -58,10 +58,16 @@ timeout; GitLab CI names it in `CI_JOB_TIMEOUT`.
    stopped by the limit stops the poll's other events too. A step already
    sent finishes. The source's cursor stays where it was, its activity is
    written, and the next poll takes the rest. The ledger keeps every
-   landed step, so nothing is sent twice.
+   landed step, so nothing is sent twice. The deadline is the `until`
+   that bounds a wait before a read is sent again
+   ([ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md)
+   decision 1).
 5. **A poll stopped by its limit is a warning, not a failure.** A stop at
    the run's limit, of a source, of a route or of a cursor, is told as a
-   warning, and the CLI exits 0 unless another stop failed. Where the
+   warning, and the CLI exits 0 unless another stop failed. It is no
+   failed poll (ADR-0125 decision 4): a source the limit stopped before
+   it was read stands as it did, its count of failed polls neither
+   raised nor cleared. Where the
    deadline was reached, the CLI also says "The poll stopped at its
    deadline, <deadline> after it began; the rest waits for the next
    poll.", as a `::warning` annotation on GitHub Actions. `herald doctor`
@@ -69,7 +75,9 @@ timeout; GitLab CI names it in `CI_JOB_TIMEOUT`.
 6. **A poll tells each source as it finishes.** The CLI prints a source's
    lines, and an owner member's, as soon as that source or member is
    done, not at the run's exit. A cancelled poll has told everything it
-   finished.
+   finished. A sweep that failed is told once the round is over and how
+   its source stands is kept, so its line names how many of its polls in
+   a row failed and whether that fails the run (ADR-0125).
 7. **Each other write stays where it is.** The ledger's claim, attempt
    and landing are written around each step, in ADR-0005's order, which
    makes a send happen once. A cursor is written as its source or member
@@ -108,4 +116,5 @@ timeout; GitLab CI names it in `CI_JOB_TIMEOUT`.
 - [ADR-0025](0025-routes-and-sources-go-at-once-within-limits-and-a-session-keeps-where-it-stands.md): what a project last announced kept route by route, extended here for a poll
 - [ADR-0028](0028-work-keeps-within-its-host-s-limits-and-starts-no-send-it-cannot-finish.md): the run's budget, extended here with a poll's deadline
 - [ADR-0099](0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md): the activity record, extended here
+- [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md): a wait before a read is sent again, and the count of failed polls, extended here
 - [ADR-0104](0104-refused-inbound-requests-are-counted-for-each-place-and-reason-apart-from-the-day-s-entries.md): refused requests, unchanged

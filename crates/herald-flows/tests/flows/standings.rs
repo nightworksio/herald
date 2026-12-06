@@ -161,6 +161,22 @@ fn a_failed_poll_fails_the_run_where_how_its_source_stood_cannot_be_kept() {
     );
 }
 
+#[test]
+fn a_source_the_run_s_limit_stopped_before_it_was_read_stands_as_it_did() {
+    let store = healthy();
+    round(&store, vec![swept("gate", stopped())]);
+    let limited = Sweep::Stopped(Stop::Limit("the poll reached its deadline".to_owned()));
+    assert_eq!(
+        round(&store, vec![swept("gate", limited.clone())]),
+        [limited]
+    );
+    assert_eq!(standings(&store).of("gate").failed, 1);
+    assert_eq!(
+        round(&store, vec![swept("gate", stopped())]),
+        [failed(Ok(2))]
+    );
+}
+
 fn polled(cut: bool) -> Sweep {
     Sweep::Polled {
         first: false,

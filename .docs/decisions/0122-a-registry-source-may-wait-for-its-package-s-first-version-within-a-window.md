@@ -29,7 +29,10 @@ different case: it was removed or renamed, and the operator needs the red.
 3. **The wait is bounded.** `unpublished_window` ("30d" where absent, at
    most "365d", only beside `wait`) runs from the mark; a poll past it
    that still finds the package missing fails, naming the window, so a
-   package that never comes turns red.
+   package that never comes turns red. It fails as a poll refused with
+   404 does, which fails the run at once
+   ([ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md)
+   decision 4), as does a 404 for a package seen before.
 4. **A package seen before fails on 404 either way.** The wait is for a
    first version only; a cursor that has seen a version fails as before.
 5. **Each run says what it holds.** A poll that finds the package missing

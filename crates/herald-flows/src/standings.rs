@@ -1,7 +1,8 @@
 //! How each source stood after a round, kept, so a failed poll fails the
 //! run only once as many polls of its source in a row failed as `[run]
 //! failing_polls` lets (ADR-0125), and whether its last poll stopped at
-//! the most pages one poll reads (ADR-0128).
+//! the most pages one poll reads (ADR-0128). A source the run's limit
+//! stopped before it was read stands as it did (ADR-0133).
 
 use std::collections::BTreeMap;
 
@@ -9,7 +10,7 @@ use herald_config::Config;
 use herald_core::{Standings, Went};
 use herald_ports::{Clock, Cursors as _, Store, Written};
 
-use crate::announce::Ports;
+use crate::announce::{Ports, Stop};
 use crate::poll::{Sweep, Swept};
 
 /// `swept`, the sweeps of a poll or a report round, once how each source
@@ -21,7 +22,10 @@ pub async fn stood<S: Store, C: Clock, G>(
     swept: Vec<Swept>,
 ) -> Vec<Swept> {
     let mut went: BTreeMap<&str, Went> = BTreeMap::new();
-    for one in &swept {
+    for one in swept
+        .iter()
+        .filter(|one| !matches!(one.outcome, Sweep::Stopped(Stop::Limit(_))))
+    {
         let source = went.entry(one.source.as_str()).or_default();
         source.failed |= one.outcome.failed();
         source.refused = source.refused.or(one.outcome.refused());

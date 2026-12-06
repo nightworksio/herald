@@ -44,12 +44,14 @@ from one the token does not reach.
    finds, so a repository not yet created is no member and fails no
    poll, and doctor names a member file's names its owner does not hold.
 6. **A registry source takes no `missing`**: a `packagist`,
-   `crates-io`, `npm`, `docker-hub`, `ghcr` or `oci` source's config
-   refuses it. A package or image is answered as not found until its
-   first publish or push, which is a registry's own matter, not a
-   repository's; a `ghcr` source polls the images its owner's package
-   listing names, so an image not pushed yet is no image of it and fails
-   no poll.
+   `crates-io`, `npm`, `pypi`, `docker-hub`, `ghcr` or `oci` source's
+   config refuses it. `missing` names a repository; a package or image is
+   answered as not found until its first publish or push, which is a
+   registry's own matter, and a registry source naming one package or
+   repository waits for it by `unpublished` instead
+   ([ADR-0122](0122-a-registry-source-may-wait-for-its-package-s-first-version-within-a-window.md)).
+   A `ghcr` source polls the images its owner's package listing names, so
+   an image not pushed yet is no image of it and fails no poll.
 
 ## Alternatives
 
