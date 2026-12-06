@@ -25,6 +25,9 @@ impl StoreKind for GitBranchKind {
 /// The most bytes of a file GitHub's Contents API answers as JSON: 1 MB.
 const MOST_RECORD: usize = 1_000_000;
 
+/// What a job's own token needs to push the branch.
+const PUSHES: &[Entry] = &[Entry::write(JobPermission::Contents)];
+
 impl StoreConfig for StoreOptions {
     fn kind(&self) -> &'static str {
         GitBranchKind::NAME
@@ -54,11 +57,7 @@ impl StoreConfig for StoreOptions {
             .token
             .as_ref()
             .map_or(GITHUB_TOKEN, |token| token.secret.as_str());
-        if token == GITHUB_TOKEN {
-            &[Entry::write(JobPermission::Contents)]
-        } else {
-            &[]
-        }
+        if token == GITHUB_TOKEN { PUSHES } else { &[] }
     }
 
     fn open<'s, 'o: 's>(
