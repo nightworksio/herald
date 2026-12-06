@@ -55,5 +55,21 @@ pub(crate) fn signalled(mut polled: Polled, cursor: Option<&Cursor>, signals: &S
     polled
 }
 
+/// [`signalled`], for an owner's member polled together with the others
+/// over GraphQL, whose cursor keeps no validators of its releases: one
+/// naming no signal, written before cursors kept them, has polled the
+/// releases (ADR-0127).
+pub(crate) fn signalled_together(
+    polled: Polled,
+    cursor: Option<&Cursor>,
+    signals: &Signals,
+) -> Polled {
+    let mut polled = signalled(polled, cursor, signals);
+    if cursor.is_some_and(|cursor| cursor.polled.is_empty()) {
+        polled.begun.remove(&Signal::Release);
+    }
+    polled
+}
+
 #[cfg(test)]
 mod tests;

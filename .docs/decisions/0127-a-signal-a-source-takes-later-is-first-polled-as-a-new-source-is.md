@@ -43,7 +43,10 @@ issues and milestones keep their validators under their own names.
    milestones. It also reads it so where the poll found nothing of the
    signal, or where the cursor has seen something of it the poll found.
    Otherwise the signal is begun. So a cursor kept before this decision
-   announces as before, and from its next poll on names the signals.
+   announces as before, and from its next poll on names the signals. A
+   member an owner polls together with the others through GraphQL keeps
+   no validators of its releases, so one whose cursor names no signal is
+   read as having polled the releases.
 4. **A member that joins an owner after its first listing** announces
    what it published since it joined, as before
    ([ADR-0029](0029-an-owner-source-polls-each-repository-it-takes-on-its-own.md));
@@ -78,10 +81,8 @@ issues and milestones keep their validators under their own names.
   reads no more than its newest `backfill`.
 - A cursor kept before this decision whose poll finds only events of a
   signal it has not seen, and that keeps no validators of it, begins that
-  signal once: an owner member read through GraphQL keeps no release
-  validators, so a member every one of whose listed releases is new on
-  its first poll after this decision announces only its newest `backfill`
-  of them.
+  signal once. The releases of an owner's member read through GraphQL
+  are not begun so: each new one is announced.
 - The cursor holds the names of the signals its source asks, a few bytes.
 
 ## Related

@@ -853,7 +853,7 @@ impl Expand for Owned {
                     found
                         .map(|found| {
                             projected(
-                                crate::first::signalled(found, *cursor, signals),
+                                crate::first::signalled_together(found, *cursor, signals),
                                 self.named_project(repository),
                             )
                         })
