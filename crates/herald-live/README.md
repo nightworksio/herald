@@ -57,6 +57,7 @@ Lambda and Spin checks the release's file their row of
 | `discord::doctor_posts_a_test_message` | `herald doctor --online --post` posts its test message, read back by its embed's title and its route | Discord |
 | `discord::an_announcement_is_threaded_pinned_edited_and_withdrawn` | a long release is posted with its first part, pinned, its further parts in a thread; the release edited edits the post; the release deleted deletes the post and its parts | Discord |
 | `discord::a_bot_edits_its_message_in_an_archived_thread` | Discord takes an edit of the bot's message in a thread the bot archived, and the message reads as edited, as herald edits a long announcement's further parts in its archived threads | Discord |
+| `discord::a_signed_press_is_answered_as_discord_expects` | `herald server`, its Discord destination's `interactions.key` the public key of an Ed25519 pair the check makes, answers a Review press of a made-up post, signed over its timestamp and body as Discord signs one and posted to `/interactions/<destination>`, at once as deferred and seen by the presser alone | the binary alone |
 | `slack::doctor_posts_a_test_message` | `herald doctor --online --post` posts its test message, read back by its route | Slack |
 | `slack::an_announcement_is_threaded_pinned_edited_and_withdrawn` | a long release is posted with its first part, pinned, its further parts as thread replies; the release edited edits the post; the release deleted deletes the post and its replies | Slack |
 | `teams::a_bot_announcement_replies_in_its_thread_and_is_edited_and_withdrawn` | a release over the bot's 10000 characters is posted by the bot, its further parts replies in the post's thread through `replyChains`; the release edited edits the post; the release deleted deletes the post and its replies | Teams |
@@ -338,8 +339,10 @@ with a first commit and one empty, and deletes both after.
 
 ## Left to a person
 
-These are judged by eye or need a person's press, which a check cannot make:
-a press reaches herald signed by the platform, from the presser's own client.
+These are judged by eye or need a person's press: a press reaches herald
+signed by the platform, from the presser's own client. The one check that
+signs a press stands in for Discord with a key of its own, and judges
+herald's answer to it alone.
 
 - **Rendering:** a Teams card on desktop and mobile, its backslash escapes and
   its buttons; Element's thread fallback; an email thread in a mail client.

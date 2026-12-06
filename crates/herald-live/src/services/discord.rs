@@ -1,15 +1,22 @@
 //! Discord: a test message by `herald doctor --online --post`, and an
 //! announcement threaded, pinned, edited and withdrawn, each read back
-//! through the bot's own API.
+//! through the bot's own API; and the interactions an application of a
+//! check's own signs as Discord signs those it posts to an endpoint.
 
+use std::fmt::Write as _;
+
+use ring::rand::SystemRandom;
+use ring::signature::{Ed25519KeyPair, KeyPair as _};
 use serde_json::{Value, json};
 
 use crate::check::{Check, Failure, cleaned, ensure};
 use crate::env::{Env, Secret};
 use crate::events::{self, Action, Stamp, announce, marker, notes};
-use crate::herald::{Given, Herald, Place};
-use crate::http::{Api, Body};
+use crate::herald::{BINARY, Given, Herald, Place};
+use crate::http::{Answer, Api, Body};
 use crate::wait::{SETTLE, eventually};
+
+mod pressed;
 
 /// The bot's token, as herald.toml names it.
 pub(crate) const TOKEN: &str = "HERALD_DISCORD_TOKEN";
@@ -24,6 +31,22 @@ const EPOCH: u64 = 1_420_070_400_000;
 /// How many paragraphs the notes hold: more than one message takes, so the
 /// rest go to the thread.
 const PARAGRAPHS: usize = 40;
+/// The type of an interaction pressing a message component.
+const MESSAGE_COMPONENT: u64 = 3;
+/// The type of a button among message components.
+const BUTTON: u64 = 2;
+/// The version every interaction carries.
+const VERSION: u64 = 1;
+/// The type of an endpoint's answer saying it works on an interaction and
+/// answers it after.
+const DEFERRED: u64 = 5;
+/// The flag of a message the asker alone sees.
+const EPHEMERAL: u64 = 64;
+/// What a made-up interaction's token starts with: no webhook of Discord's
+/// answers to it, so each follow-up herald sends with it is refused.
+const UNANSWERABLE: &str = "herald-live-unanswerable-";
+/// Why no application of the check's own could be made.
+const UNKEYED: &str = "no Ed25519 key could be made";
 
 pub(crate) const CHECKS: &[Check] = &[
     Check {
@@ -40,6 +63,11 @@ pub(crate) const CHECKS: &[Check] = &[
         name: "discord::a_bot_edits_its_message_in_an_archived_thread",
         needs: &[TOKEN, CHANNEL],
         run: archived_edit,
+    },
+    Check {
+        name: "discord::a_signed_press_is_answered_as_discord_expects",
+        needs: &[BINARY],
+        run: pressed::answered,
     },
 ];
 
@@ -194,6 +222,104 @@ pub(crate) fn snowflake(millis: u64) -> u64 {
     millis.saturating_sub(EPOCH) << 22
 }
 
+/// An application of the check's own, standing for Discord: its id, and
+/// the Ed25519 key it signs each interaction with as Discord signs those it
+/// posts to an endpoint.
+pub(crate) struct Application {
+    id: String,
+    pair: Ed25519KeyPair,
+}
+
+/// Where a press is made: the server, the channel and its type, the post
+/// its button is on, and the member pressing it, each by id.
+pub(crate) struct Pressing<'a> {
+    pub(crate) guild: &'a str,
+    pub(crate) channel: (&'a str, u64),
+    pub(crate) message: &'a str,
+    pub(crate) user: &'a str,
+}
+
+impl Application {
+    /// The application `id`, with a new key of its own.
+    pub(crate) fn new(id: String) -> Result<Self, Failure> {
+        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new())
+            .map_err(|_| Failure::new(UNKEYED))?;
+        let pair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).map_err(|_| Failure::new(UNKEYED))?;
+        Ok(Self { id, pair })
+    }
+
+    pub(crate) fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// Its public key, in hex, as a destination's `interactions.key` takes
+    /// it.
+    pub(crate) fn key(&self) -> String {
+        hex(self.pair.public_key().as_ref())
+    }
+
+    /// The interaction `id` Discord posts for a press of the button
+    /// `custom` at `at`, its token one no webhook answers.
+    pub(crate) fn press(&self, at: &Pressing<'_>, custom: &str, id: &str) -> Value {
+        let (channel, kind) = at.channel;
+        json!({
+            "id": id,
+            "application_id": self.id,
+            "type": MESSAGE_COMPONENT,
+            "data": { "custom_id": custom, "component_type": BUTTON },
+            "guild_id": at.guild,
+            "channel_id": channel,
+            "channel": { "id": channel, "type": kind },
+            "member": { "user": { "id": at.user }, "roles": [] },
+            "token": format!("{UNANSWERABLE}{id}"),
+            "version": VERSION,
+            "message": { "id": at.message, "channel_id": channel },
+        })
+    }
+
+    /// `interaction` posted to `path` under `base`, signed as Discord signs
+    /// one: `X-Signature-Ed25519`, in hex, over `X-Signature-Timestamp`, in
+    /// Unix seconds, and the body as it is sent.
+    pub(crate) fn post(
+        &self,
+        base: &str,
+        path: &str,
+        interaction: &Value,
+    ) -> Result<Answer, Failure> {
+        let timestamp = jiff::Timestamp::now().as_second().to_string();
+        Api::new(base)?
+            .header(
+                "x-signature-ed25519",
+                &self.signature(&timestamp, interaction),
+            )?
+            .header("x-signature-timestamp", &timestamp)?
+            .send("POST", path, &[], Body::Json(interaction))
+    }
+
+    /// Its signature, in hex, of `timestamp` and `interaction` as
+    /// [`Body::Json`] sends it.
+    fn signature(&self, timestamp: &str, interaction: &Value) -> String {
+        hex(self
+            .pair
+            .sign(format!("{timestamp}{interaction}").as_bytes())
+            .as_ref())
+    }
+}
+
+/// What an endpoint answers a press with at once: it works on the press
+/// and answers it after, the answer seen by the presser alone.
+pub(crate) fn deferred() -> Value {
+    json!({ "type": DEFERRED, "data": { "flags": EPHEMERAL } })
+}
+
+/// `bytes` in lowercase hex.
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().fold(String::new(), |mut text, byte| {
+        let _ = write!(text, "{byte:02x}");
+        text
+    })
+}
+
 fn id(message: &Value) -> Result<String, Failure> {
     message
         .pointer("/id")
@@ -226,10 +352,15 @@ pub(crate) fn config(route: &str, channel: &str, extra: &str) -> String {
 pub(crate) fn config_over(head: &str, route: &str, channel: &str, extra: &str) -> String {
     events::config(
         head,
-        &format!("kind = \"discord\"\ntoken = {{ secret = \"{TOKEN}\" }}\n"),
+        &posting(""),
         route,
         &format!("channel = \"{channel}\"\n{extra}"),
     )
+}
+
+/// The keys of a destination posting by the bot, with its own keys `extra`.
+pub(crate) fn posting(extra: &str) -> String {
+    format!("kind = \"discord\"\ntoken = {{ secret = \"{TOKEN}\" }}\n{extra}")
 }
 
 fn doctor_posts(env: &Env) -> Result<(), Failure> {
@@ -442,6 +573,49 @@ mod tests {
         assert_eq!(snowflake(EPOCH), 0);
         assert_eq!(snowflake(EPOCH + 1), 1 << 22);
         assert_eq!(snowflake(0), 0);
+    }
+
+    #[test]
+    fn an_interaction_is_signed_over_its_timestamp_and_body() {
+        let application = Application::new("1500000000000000001".to_owned()).unwrap();
+        let interaction = json!({ "type": 3 });
+        let signature = application.signature("1700000000", &interaction);
+        let bytes = |hex: &str| {
+            (0..hex.len())
+                .step_by(2)
+                .map(|at| u8::from_str_radix(hex.get(at..at + 2).unwrap(), 16).unwrap())
+                .collect::<Vec<u8>>()
+        };
+        let key = bytes(&application.key());
+        assert_eq!(key.len(), 32);
+        ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, key)
+            .verify(b"1700000000{\"type\":3}", &bytes(&signature))
+            .unwrap();
+    }
+
+    #[test]
+    fn a_press_names_its_post_its_presser_and_its_button() {
+        let application = Application::new("1500000000000000001".to_owned()).unwrap();
+        let at = Pressing {
+            guild: "1500000000000000002",
+            channel: ("1500000000000000003", 0),
+            message: "1500000000000000004",
+            user: "1500000000000000005",
+        };
+        let press = application.press(&at, "herald:review:abc", "1500000000000000006");
+        assert_eq!(press["type"], 3);
+        assert_eq!(press["application_id"], "1500000000000000001");
+        assert_eq!(press["data"]["custom_id"], "herald:review:abc");
+        assert_eq!(press["guild_id"], "1500000000000000002");
+        assert_eq!(press["channel_id"], "1500000000000000003");
+        assert_eq!(press["message"]["id"], "1500000000000000004");
+        assert_eq!(press["member"]["user"]["id"], "1500000000000000005");
+        assert_eq!(press["id"], "1500000000000000006");
+    }
+
+    #[test]
+    fn hex_is_lowercase_and_padded() {
+        assert_eq!(hex(&[0, 10, 255]), "000aff");
     }
 
     #[test]

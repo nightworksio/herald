@@ -34,15 +34,18 @@ pub(crate) fn records() -> String {
     format!("{SQLITE}{SOURCE}")
 }
 
+/// The destination every check's config posts through, by its name.
+pub(crate) const DESTINATION: &str = "live";
+
 /// A config below `head` (a store and the source `live`) announcing each
-/// release on the route `route` through the destination `live`, whose keys
-/// are `destination`, with the route's own keys `placed`.
+/// release on the route `route` through the destination [`DESTINATION`],
+/// whose keys are `destination`, with the route's own keys `placed`.
 pub(crate) fn config(head: &str, destination: &str, route: &str, placed: &str) -> String {
     format!(
         r#"version = 1
 
 {head}
-[destinations.live]
+[destinations.{DESTINATION}]
 {destination}
 [templates.live]
 title = "{{{{ event.title }}}}"
@@ -52,7 +55,7 @@ body = "{{{{ event.body }}}}"
 id = "{route}"
 sources = ["live"]
 kinds = ["release"]
-destination = "live"
+destination = "{DESTINATION}"
 template = "live"
 {placed}"#
     )

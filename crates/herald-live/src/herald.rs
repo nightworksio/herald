@@ -1,6 +1,7 @@
 use std::ffi::OsStr;
+use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
 
 use tempfile::TempDir;
 
@@ -24,6 +25,20 @@ pub(crate) struct Program {
 
 /// The herald binary under test.
 pub(crate) struct Herald(Program);
+
+/// A program left running, what it prints kept in files of its own, and
+/// stopped when it is dropped.
+pub(crate) struct Running {
+    name: String,
+    child: Child,
+    kept: TempDir,
+    secrets: Vec<Secret>,
+}
+
+/// The file a running program's standard output is kept in.
+const OUT: &str = "stdout";
+/// The file its standard error is kept in.
+const ERR: &str = "stderr";
 
 /// A variable a herald run is given.
 #[derive(Clone, Copy)]
@@ -93,21 +108,7 @@ impl Program {
         args: &[&OsStr],
         given: &[Given<'_>],
     ) -> Result<Ran, Failure> {
-        let mut command = Command::new(&self.path);
-        command.env_clear().current_dir(directory).args(args);
-        for (name, value) in &self.passed_on {
-            command.env(name, value);
-        }
-        let mut secrets = Vec::new();
-        for given in given {
-            match given {
-                Given::Var(name, value) => command.env(name, value),
-                Given::Secret(name, secret) => {
-                    secrets.push(*secret);
-                    command.env(name, secret.expose())
-                }
-            };
-        }
+        let (mut command, secrets) = self.command(directory, args, given);
         let output = command.output().map_err(|error| {
             Failure::new(format!("{} could not be run: {error}", self.path.display()))
         })?;
@@ -116,6 +117,95 @@ impl Program {
             err: scrubbed(&String::from_utf8_lossy(&output.stderr), &secrets),
             code: output.status.code(),
         })
+    }
+
+    /// The program started in `directory` with `args`, given `given`, and
+    /// left running until the [`Running`] is dropped.
+    pub(crate) fn start_in(
+        &self,
+        directory: &Path,
+        args: &[&OsStr],
+        given: &[Given<'_>],
+    ) -> Result<Running, Failure> {
+        let (mut command, secrets) = self.command(directory, args, given);
+        let kept = tempfile::tempdir()
+            .map_err(|error| Failure::new(format!("no directory could be made: {error}")))?;
+        let file = |name: &str| {
+            File::create(kept.path().join(name))
+                .map_err(|error| Failure::new(format!("no file {name} could be made: {error}")))
+        };
+        command
+            .stdin(Stdio::null())
+            .stdout(file(OUT)?)
+            .stderr(file(ERR)?);
+        let name = self.path.display().to_string();
+        let child = command
+            .spawn()
+            .map_err(|error| Failure::new(format!("{name} could not be started: {error}")))?;
+        Ok(Running {
+            name,
+            child,
+            kept,
+            secrets: secrets.into_iter().cloned().collect(),
+        })
+    }
+
+    /// The command running the program in `directory` with `args`, given
+    /// only [`PASSED_ON`] and `given`, and the secrets among them.
+    fn command<'g>(
+        &self,
+        directory: &Path,
+        args: &[&OsStr],
+        given: &[Given<'g>],
+    ) -> (Command, Vec<&'g Secret>) {
+        let mut command = Command::new(&self.path);
+        command.env_clear().current_dir(directory).args(args);
+        for (name, value) in &self.passed_on {
+            command.env(name, value);
+        }
+        let mut secrets = Vec::new();
+        for given in given {
+            match *given {
+                Given::Var(name, value) => command.env(name, value),
+                Given::Secret(name, secret) => {
+                    secrets.push(secret);
+                    command.env(name, secret.expose())
+                }
+            };
+        }
+        (command, secrets)
+    }
+}
+
+impl Running {
+    /// `Ok` while it runs; else a failure saying how it stopped.
+    pub(crate) fn alive(&mut self) -> Result<(), Failure> {
+        match self.child.try_wait() {
+            Ok(None) => Ok(()),
+            Ok(Some(status)) => Err(Failure::new(format!("{} stopped with {status}", self.name))),
+            Err(error) => Err(Failure::new(format!(
+                "whether {} still runs could not be read: {error}",
+                self.name
+            ))),
+        }
+    }
+
+    /// What it printed so far, each secret it was given scrubbed.
+    pub(crate) fn printed(&self) -> String {
+        let read =
+            |name: &str| std::fs::read_to_string(self.kept.path().join(name)).unwrap_or_default();
+        let secrets: Vec<&Secret> = self.secrets.iter().collect();
+        scrubbed(
+            &format!("--- stdout\n{}\n--- stderr\n{}", read(OUT), read(ERR)),
+            &secrets,
+        )
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 
@@ -138,10 +228,29 @@ impl Herald {
         given: &[Given<'_>],
     ) -> Result<Ran, Failure> {
         let config = place.config();
-        let mut all: Vec<&OsStr> = vec![OsStr::new("--config"), config.as_os_str()];
-        all.extend(args.iter().map(OsStr::new));
-        self.0.run_in(place.path(), &all, given)
+        self.0
+            .run_in(place.path(), &configured(&config, args), given)
     }
+
+    /// herald started in `place` with its config and `args`, given `given`,
+    /// and left running until the [`Running`] is dropped.
+    pub(crate) fn start(
+        &self,
+        place: &Place,
+        args: &[&str],
+        given: &[Given<'_>],
+    ) -> Result<Running, Failure> {
+        let config = place.config();
+        self.0
+            .start_in(place.path(), &configured(&config, args), given)
+    }
+}
+
+/// `args` after `--config` naming `config`.
+fn configured<'a>(config: &'a Path, args: &[&'a str]) -> Vec<&'a OsStr> {
+    let mut all = vec![OsStr::new("--config"), config.as_os_str()];
+    all.extend(args.iter().map(|&arg| OsStr::new(arg)));
+    all
 }
 
 /// A directory of its own for one check's herald runs: its config, its
@@ -207,6 +316,45 @@ mod tests {
             std::fs::read_to_string(place.config()).unwrap(),
             "version = 1\n"
         );
+    }
+
+    fn shell() -> Program {
+        Program::named(&Env::from_process(), "sh")
+    }
+
+    #[test]
+    fn a_started_program_runs_until_it_is_dropped() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut running = shell()
+            .start_in(
+                directory.path(),
+                &[OsStr::new("-c"), OsStr::new("sleep 30")],
+                &[],
+            )
+            .unwrap();
+        assert_eq!(running.alive(), Ok(()));
+        drop(running);
+    }
+
+    #[test]
+    fn a_stopped_program_shows_what_it_printed_scrubbed() {
+        let directory = tempfile::tempdir().unwrap();
+        let secret = Secret::made("S", "hunter2".to_owned());
+        let mut running = shell()
+            .start_in(
+                directory.path(),
+                &[OsStr::new("-c"), OsStr::new("echo \"said $S\"; exit 3")],
+                &[Given::secret(&secret)],
+            )
+            .unwrap();
+        let mut looks = 0;
+        while running.alive().is_ok() && looks < 100 {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            looks += 1;
+        }
+        let stopped = running.alive().unwrap_err().to_string();
+        assert!(stopped.contains("stopped with exit status: 3"), "{stopped}");
+        assert_eq!(running.printed(), "--- stdout\nsaid «S»\n\n--- stderr\n");
     }
 
     #[test]

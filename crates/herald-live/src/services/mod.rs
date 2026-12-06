@@ -49,6 +49,9 @@ mod tests {
     /// The settings a check reads where they are set and goes without where
     /// they are not.
     const OPTIONAL: &[&str] = &[gitlab::URL, forgejo::URL];
+    /// The names live.yml sets itself, from the release under test, in
+    /// the job's environment.
+    const SET_BY_THE_RUN: &[&str] = &[crate::herald::BINARY];
 
     fn workflow() -> String {
         let path = concat!(
@@ -67,6 +70,13 @@ mod tests {
             .flat_map(|check| check.needs.iter())
             .chain(OPTIONAL);
         for name in names {
+            if SET_BY_THE_RUN.contains(name) {
+                assert!(
+                    workflow.contains(&format!("echo \"{name}=")),
+                    "live.yml does not set {name}"
+                );
+                continue;
+            }
             let kept = if SECRET_ENDINGS.iter().any(|ending| name.ends_with(ending)) {
                 "secrets"
             } else {
