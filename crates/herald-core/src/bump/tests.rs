@@ -200,7 +200,7 @@ fn a_title_naming_where_a_bump_goes_from_gives_its_size() {
     assert_eq!(moved.from.as_deref(), Some("1.0.1"));
     assert_eq!(moved.size(), Some(BumpSize::Minor));
     let renovate = read("chore(deps): update dependency left-pad to v2.0.1").unwrap();
-    assert_eq!((renovate.from, renovate.size()), (None, None));
+    assert_eq!((renovate.size(), renovate.from), (None, None));
     let own = [BumpPattern::new("deps: {package} {from} -> {to}").unwrap()];
     let moved = read_moved(&own, "deps: a 1.0 -> 1.0.1").unwrap();
     assert_eq!(moved.size(), Some(BumpSize::Patch));

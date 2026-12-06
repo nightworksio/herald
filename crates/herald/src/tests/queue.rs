@@ -487,6 +487,7 @@ fn secret_kept(world: &World) {
             title: format!("Merger plan, part {number}"),
             url: format!("https://github.com/acme/secret-plans/pull/{number}"),
             author: Some("ana".to_owned()),
+            association: None,
             bot: false,
             draft: false,
             labels: Vec::new(),

@@ -257,10 +257,7 @@ fn the_last_gesture_stands_unless_a_later_mark_counted_it_out() {
     assert_eq!(stood(marks), Some((actor("a"), at(3))));
     let marks = vec![mark("b", 2, true), mark("a", 1, true)];
     assert_eq!(stood(marks), Some((actor("b"), at(2))));
-    assert_eq!(
-        standing(vec![mark("a", 1, true), mark("x", 2, false)]),
-        None
-    );
+    assert_eq!(stood(vec![mark("a", 1, true), mark("x", 2, false)]), None);
     assert_eq!(stood(Vec::new()), None);
 }
 
@@ -405,7 +402,11 @@ fn more_pull_requests_that_may_hold_a_gesture_than_herald_reads_stop_the_read() 
 }
 
 fn stood(marks: Vec<Mark>) -> Option<(Actor, Timestamp)> {
-    standing(marks).map(|mark| (mark.by, mark.at))
+    let made = marks
+        .into_iter()
+        .map(|mark| (mark, Made::Comment))
+        .collect();
+    standing(made).map(|(mark, _)| (mark.by, mark.at))
 }
 
 fn review(login: &str, commit: &str, approves: Option<bool>) -> Review {

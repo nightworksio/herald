@@ -289,7 +289,7 @@ impl Asks {
                 .filter(|_| gated)
                 .map(|Checks::Green| facts.green),
             Some(Some(labelled(&self.labels, &facts.labels))),
-            self.within(facts),
+            Some(self.within(facts)),
             self.approved
                 .map(|approved| facts.approved.map(|held| held == approved)),
             self.after.filter(|_| gated).map(|after| {
@@ -308,19 +308,20 @@ impl Asks {
         (!unread).then_some(true)
     }
 
-    /// Whether every path `facts` read falls where it asks: none where they
-    /// were not read whole, or none were read.
-    fn within(&self, facts: &Facts) -> Option<Option<bool>> {
+    /// Whether every path `facts` read falls where it asks: always where it
+    /// asks for anywhere, and none where they were not read whole, or none
+    /// were read.
+    fn within(&self, facts: &Facts) -> Option<bool> {
         let globs = match &self.within {
-            Within::Anywhere => return None,
+            Within::Anywhere => return Some(true),
             Within::Paths(globs) | Within::Areas(_, globs) => globs,
         };
-        let paths = facts.paths.as_deref().filter(|paths| !paths.is_empty());
-        Some(paths.map(|paths| {
+        let paths = facts.paths.as_deref().filter(|paths| !paths.is_empty())?;
+        Some(
             paths
                 .iter()
-                .all(|path| globs.iter().any(|glob| glob.matches(path)))
-        }))
+                .all(|path| globs.iter().any(|glob| glob.matches(path))),
+        )
     }
 }
 

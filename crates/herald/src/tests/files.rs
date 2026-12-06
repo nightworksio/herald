@@ -332,7 +332,8 @@ fn a_read_outside_the_host_s_list_is_refused_whatever_directory_it_is_asked_with
     fs::create_dir(&work).unwrap();
     fs::create_dir(&outside).unwrap();
     fs::write(outside.join("secret.md"), &secret).unwrap();
-    let beside = crate::Beside::new(&work, &listing(&[work.to_str().unwrap()])).unwrap();
+    let listed = listing(&[work.to_str().unwrap()]);
+    let beside = crate::Beside::new(&work, &listed).unwrap();
     let file = outside.join("secret.md");
     assert_eq!(
         beside.read(
@@ -365,7 +366,8 @@ fn a_link_re_pointed_after_the_load_reads_nothing_outside_the_directory_vouched_
     assert!(hosted(&config, body.to_str().unwrap(), &[&linked], &host).is_ok());
     fs::remove_file(&linked).unwrap();
     symlink(&outside, &linked).unwrap();
-    let beside = crate::Beside::new(&config, &listing(&host)).unwrap();
+    let listed = listing(&host);
+    let beside = crate::Beside::new(&config, &listed).unwrap();
     assert_eq!(
         beside.read(
             body.to_str().unwrap(),

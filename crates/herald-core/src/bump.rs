@@ -390,15 +390,15 @@ pub fn dependabot(message: &str) -> Option<Vec<Bumped>> {
                 package: package.trim().to_owned(),
                 size: None,
             });
-        } else if let Some(kind) = line.strip_prefix("update-type: version-update:semver-") {
-            if let Some(last) = bumped.last_mut() {
-                last.size = match kind.trim() {
-                    "major" => Some(BumpSize::Major),
-                    "minor" => Some(BumpSize::Minor),
-                    "patch" => Some(BumpSize::Patch),
-                    _ => None,
-                };
-            }
+        } else if let Some(kind) = line.strip_prefix("update-type: version-update:semver-")
+            && let Some(last) = bumped.last_mut()
+        {
+            last.size = match kind.trim() {
+                "major" => Some(BumpSize::Major),
+                "minor" => Some(BumpSize::Minor),
+                "patch" => Some(BumpSize::Patch),
+                _ => None,
+            };
         }
     }
     (!bumped.is_empty()).then_some(bumped)

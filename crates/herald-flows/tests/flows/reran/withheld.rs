@@ -178,6 +178,7 @@ fn kept_secret(store: &Failing) {
             title: format!("Merger plan, part {number}"),
             url: format!("https://github.com/{SECRET}/pull/{number}"),
             author: Some("ana".to_owned()),
+            association: None,
             bot: false,
             draft: false,
             labels: Vec::new(),

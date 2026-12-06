@@ -218,7 +218,7 @@ fn kept(host: &Arc<Hosting>, store: &str) -> Result<&'static str, String> {
     let config = config(store);
     let records = pollster::block_on(reached(
         opener(host),
-        &config.store,
+        (&config.store, "store"),
         (config.attempts, &Heard::DEAF),
         &every(),
     ))?;
@@ -384,7 +384,7 @@ fn a_kind_the_host_does_not_keep_records_in_is_refused_by_name() {
     let d1 = config("kind = \"d1\"");
     let refused = pollster::block_on(reached(
         opener(&host),
-        &d1.store,
+        (&d1.store, "store"),
         (d1.attempts, &Heard::DEAF),
         &[herald_store_markers::MarkersKind::NAME],
     ));
@@ -395,7 +395,7 @@ fn a_kind_the_host_does_not_keep_records_in_is_refused_by_name() {
     let cached = config("kind = \"actions-cache\"");
     let unkept = pollster::block_on(reached(
         opener(&host),
-        &cached.store,
+        (&cached.store, "store"),
         (cached.attempts, &Heard::DEAF),
         &every(),
     ));

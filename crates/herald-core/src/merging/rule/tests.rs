@@ -102,7 +102,7 @@ fn euclid_s_rule_leaves_a_major_a_red_head_a_stray_path_another_package_or_a_vet
 
 #[test]
 fn a_fact_not_read_never_holds_a_rule_whether_it_asks_it_or_its_not_does() {
-    let rule = euclid();
+    let upgrades = euclid();
     let unread: [fn(&mut Facts); 9] = [
         |facts| facts.author = None,
         |facts| facts.bot = None,
@@ -117,7 +117,7 @@ fn a_fact_not_read_never_holds_a_rule_whether_it_asks_it_or_its_not_does() {
     for change in unread {
         let mut facts = upgrade();
         change(&mut facts);
-        assert!(!rule.holds(&facts, NOW), "{facts:?}");
+        assert!(!upgrades.holds(&facts, NOW), "{facts:?}");
     }
     let approving = rule(json!({
         "name": "approved",

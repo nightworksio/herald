@@ -56,7 +56,7 @@ fn an_opener_reaches_a_worker_s_database_at_its_store_endpoint_with_the_store_to
         let config = config(store);
         let opened = pollster::block_on(reached(
             fronted(),
-            &config.store,
+            (&config.store, "store"),
             (config.attempts, &Heard::DEAF),
             &every(),
         ))
@@ -66,7 +66,7 @@ fn an_opener_reaches_a_worker_s_database_at_its_store_endpoint_with_the_store_to
     let sqlite = config("kind = \"sqlite\"");
     let opened = pollster::block_on(reached(
         fronted(),
-        &sqlite.store,
+        (&sqlite.store, "store"),
         (sqlite.attempts, &Heard::DEAF),
         &every(),
     ));
@@ -87,7 +87,7 @@ fn an_opener_reaches_a_worker_s_database_at_its_store_endpoint_with_the_store_to
     let d1 = config("kind = \"d1\"");
     let refused = pollster::block_on(reached(
         untokened,
-        &d1.store,
+        (&d1.store, "store"),
         (d1.attempts, &Heard::DEAF),
         &every(),
     ))
