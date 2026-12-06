@@ -108,7 +108,8 @@ pub(crate) fn checked<'c>(
     }
     let taking: Vec<RouteId> = routes
         .into_iter()
-        .filter_map(|(route, takes)| takes.then(|| route.clone()))
+        .filter(|(_, takes)| *takes)
+        .map(|(route, _)| route.clone())
         .collect();
     if taking.is_empty() {
         return Err(herald_flows::unrouted_reason(app));
