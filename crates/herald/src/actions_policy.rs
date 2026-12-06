@@ -132,12 +132,12 @@ struct OwnerPermissions {
 /// The actions a `selected` policy allows, as GitHub answers them.
 #[derive(Debug, Deserialize)]
 struct Selected {
-    #[serde(default)]
-    github_owned_allowed: bool,
-    #[serde(default)]
-    verified_allowed: bool,
-    #[serde(default)]
-    patterns_allowed: Vec<String>,
+    #[serde(default, rename = "github_owned_allowed")]
+    github_owned: bool,
+    #[serde(default, rename = "verified_allowed")]
+    verified: bool,
+    #[serde(default, rename = "patterns_allowed")]
+    patterns: Vec<String>,
 }
 
 /// `pattern`'s bytes, each as the state before it, and none for the state
@@ -196,7 +196,7 @@ fn globbed(pattern: &[u8], text: &[u8]) -> bool {
 /// What `selected` says of `run`.
 fn verdict(selected: &Selected, run: Run<'_>) -> Verdict {
     let patterns = selected
-        .patterns_allowed
+        .patterns
         .iter()
         .map(|pattern| pattern.trim())
         .filter(|pattern| !pattern.is_empty());
@@ -226,7 +226,7 @@ fn verdict(selected: &Selected, run: Run<'_>) -> Verdict {
             quoted(doubted, "!")
         ));
     }
-    if (run.github_owned() && selected.github_owned_allowed)
+    if (run.github_owned() && selected.github_owned)
         || allows.iter().any(|allow| run.matched_by(allow))
     {
         return Verdict::Allowed;
@@ -241,7 +241,7 @@ fn verdict(selected: &Selected, run: Run<'_>) -> Verdict {
             quoted(doubted, "")
         ));
     }
-    if selected.verified_allowed && !run.github_owned() {
+    if selected.verified && !run.github_owned() {
         return Verdict::Unknown(format!(
             "their list allows the actions of the Marketplace's verified creators, and whether {} is one is not read",
             run.owner()
@@ -459,10 +459,10 @@ pub(crate) async fn judged(
     {
         Ok(permissions) => permissions,
         Err(why) => {
-            let owned = owner_said(&reader, owner, runs).await;
-            return unknown(&match owned {
-                Some(owned) => format!(
-                    "they could not be read, as {why}; {owned}, and the repository's own settings decide"
+            let organization = owner_said(&reader, owner, runs).await;
+            return unknown(&match organization {
+                Some(organization) => format!(
+                    "they could not be read, as {why}; {organization}, and the repository's own settings decide"
                 ),
                 None => format!("they could not be read, as {why}"),
             });
