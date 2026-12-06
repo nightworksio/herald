@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{Local, Offer, Opened, Opening, SqlAt, StoreConfig, StoreKind, unopened};
+use herald_kinds::{
+    Binding, Fronted, Local, Offer, Opened, Opening, SqlAt, StoreConfig, StoreKind, unopened,
+};
 use herald_ports::RecordOptions;
 use herald_records::{Dialect, SqlRecords};
 
@@ -29,6 +31,18 @@ impl StoreConfig for StoreOptions {
 
     fn key(&self) -> Option<&SecretRef> {
         self.key.as_ref()
+    }
+
+    fn bound(&self) -> Option<Binding<'_>> {
+        Some(Binding::D1(self.binding()))
+    }
+
+    fn fronted(&self) -> Option<Fronted<'_>> {
+        Some(Fronted {
+            at: SqlAt::D1(self.binding()),
+            tokens: &self.tokens,
+            token: self.token(),
+        })
     }
 
     fn most_record(&self) -> Option<usize> {
@@ -81,5 +95,14 @@ mod tests {
         assert_eq!(options.kept_by(RecordKind::Notes), None);
         assert!(!options.reads_posts());
         assert_eq!(options.most_record(), Some(MOST_RECORD));
+        assert_eq!(options.bound(), Some(Binding::D1("HERALD_DB")));
+        assert_eq!(
+            options.fronted(),
+            Some(Fronted {
+                at: SqlAt::D1("HERALD_DB"),
+                tokens: &[],
+                token: "HERALD_STORE_TOKEN",
+            })
+        );
     }
 }

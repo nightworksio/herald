@@ -5,12 +5,12 @@ use std::collections::BTreeMap;
 use std::net::IpAddr;
 
 use herald_core::SourceName;
-use herald_kinds::{Source, Viewing};
+use herald_kinds::{ConfiguredStore, Source, Viewing};
 use toml::Spanned;
 
 use super::{Loader, Value};
 use crate::config::{App, Server};
-use crate::file::{AccessFile, AppFile, FlowFile, ProxyFile, SignInFile, StatusFile};
+use crate::file::{AccessFile, FlowFile, ProxyFile, SignInFile, StatusFile};
 use crate::status::{Status, StatusAccess, StatusProxy, StatusSignIn};
 
 /// Why a page read by sign-in that names none is refused.
@@ -29,18 +29,19 @@ fn header_name(name: &str) -> bool {
 }
 
 impl Loader<'_> {
-    /// `[status]` as `value` gives it, its tokens none of `apps`' own.
+    /// `[status]` as `value` gives it, its tokens none of `apps`' own and
+    /// none of `store`'s.
     pub(super) fn status(
         &mut self,
         value: Option<Value<'_>>,
         (apps, sources): (&BTreeMap<String, App>, &BTreeMap<SourceName, Source>),
-        server: &Server,
+        (server, store): (&Server, Option<&ConfiguredStore>),
     ) -> Status {
         let value = value.map(|value| self.stood_in(value, super::unfilled::STATUS));
         let Some(file) = value.and_then(|value| self.typed::<StatusFile>(value, "status")) else {
             return Status::default();
         };
-        let tokens = self.status_tokens(&file, apps);
+        let tokens = self.status_tokens(&file, apps, store);
         let most = file.most.map_or(Status::MOST, |most| {
             if most.get_ref().get() > Status::MOST_ALLOWED {
                 self.error(
@@ -200,10 +201,18 @@ impl Loader<'_> {
     }
 
     /// The SHA-256 of each token `file` names, in lowercase hex.
-    fn status_tokens(&mut self, file: &StatusFile, apps: &BTreeMap<String, App>) -> Vec<String> {
+    fn status_tokens(
+        &mut self,
+        file: &StatusFile,
+        apps: &BTreeMap<String, App>,
+        store: Option<&ConfiguredStore>,
+    ) -> Vec<String> {
+        let served = store
+            .and_then(|store| store.fronted())
+            .map_or(&[][..], |fronted| fronted.tokens);
         let mut tokens: Vec<String> = Vec::new();
         for token in &file.tokens {
-            let Some(hash) = AppFile::hash(token.get_ref()) else {
+            let Some(hash) = herald_core::token_hash(token.get_ref()) else {
                 self.error(
                     &token.span(),
                     "status.tokens",
@@ -221,6 +230,13 @@ impl Loader<'_> {
                     format!(
                         "apps.{app}.tokens lists this token too; give the status page a token of its own, as herald token status prints it"
                     ),
+                );
+            }
+            if served.iter().any(|held| held.hex() == hash) {
+                self.error(
+                    &token.span(),
+                    "status.tokens",
+                    "store.tokens lists this token too; give the status page a token of its own, as herald token status prints it",
                 );
             }
             if tokens.iter().any(|held| held == hash) {

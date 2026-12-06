@@ -448,7 +448,11 @@ fn loaded(
     let http = loader.http_section(sections.http, &destinations, read);
     let (announce, run) = (loader.announce(sections.announce), loader.run(sections.run));
     let doctor = loader.doctor(sections.doctor);
-    let status = loader.status(sections.status, (&apps, &sources), &server);
+    let status = loader.status(
+        sections.status,
+        (&apps, &sources),
+        (&server, store.as_ref()),
+    );
     let (cli, log) = (loader.cli(sections.cli), loader.log(sections.log));
     loader.guarded((&sources, &source_spans), &destinations, &routes, doctor);
     let (true, Some(store), Some(templates)) = (loader.errors.is_empty(), store, compiled) else {

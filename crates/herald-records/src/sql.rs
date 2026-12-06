@@ -6,6 +6,12 @@ use crate::records::{Blob, RecordBackend, Wrote};
 /// The layout of the tables this herald keeps records in.
 pub const LAYOUT: i64 = 2;
 
+/// The statement that lays out the table naming the layout.
+const META: &str = "CREATE TABLE IF NOT EXISTS herald_meta (id INTEGER PRIMARY KEY CHECK (id = 1), layout BIGINT NOT NULL)";
+
+/// The statement that reads the layout.
+const LAID_OUT: &str = "SELECT layout FROM herald_meta";
+
 /// The SQL a database speaks: SQLite's, as Cloudflare D1 speaks it too, or
 /// Postgres's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,7 +39,7 @@ impl Dialect {
 
     /// The table records are kept in, its paths ordered byte by byte so a
     /// directory is one range of them.
-    const fn records(self) -> &'static str {
+    pub(crate) const fn records(self) -> &'static str {
         match self {
             Self::Sqlite => {
                 "CREATE TABLE IF NOT EXISTS herald_records (path TEXT PRIMARY KEY, body TEXT NOT NULL, epoch TEXT NOT NULL, version BIGINT NOT NULL)"
@@ -51,6 +57,88 @@ impl Dialect {
             Self::Sqlite => "lower(hex(randomblob(16)))",
             Self::Postgres => "replace(gen_random_uuid()::text, '-', '')",
         }
+    }
+
+    /// The statement that names the layout where nothing names one yet.
+    pub(crate) fn laid(self) -> String {
+        format!(
+            "INSERT INTO herald_meta (id, layout) SELECT 1, {} WHERE NOT EXISTS (SELECT 1 FROM herald_meta) ON CONFLICT (id) DO NOTHING",
+            self.at(1)
+        )
+    }
+
+    /// The statement that reads the record at a path.
+    pub(crate) fn read(self) -> String {
+        format!(
+            "SELECT body, epoch, version FROM herald_records WHERE path = {}",
+            self.at(1)
+        )
+    }
+
+    /// The statement that lists the paths within a range.
+    pub(crate) fn listed(self) -> String {
+        format!(
+            "SELECT path FROM herald_records WHERE path >= {} AND path < {} ORDER BY path",
+            self.at(1),
+            self.at(2)
+        )
+    }
+
+    /// The statement that writes a record where its path holds none.
+    pub(crate) fn made(self) -> String {
+        format!(
+            "INSERT INTO herald_records (path, body, epoch, version) VALUES ({}, {}, {}, 1) ON CONFLICT (path) DO NOTHING",
+            self.at(1),
+            self.at(2),
+            self.epoch()
+        )
+    }
+
+    /// The statement that replaces a record where it is still the one read.
+    pub(crate) fn replaced(self) -> String {
+        format!(
+            "UPDATE herald_records SET body = {}, version = version + 1 WHERE path = {} AND epoch = {} AND version = {}",
+            self.at(2),
+            self.at(1),
+            self.at(3),
+            self.at(4)
+        )
+    }
+
+    /// The statement that removes a record where it is still the one read.
+    pub(crate) fn removed(self) -> String {
+        format!(
+            "DELETE FROM herald_records WHERE path = {} AND epoch = {} AND version = {}",
+            self.at(1),
+            self.at(2),
+            self.at(3)
+        )
+    }
+
+    /// The statement that reads the version a path holds.
+    pub(crate) fn versioned(self) -> String {
+        format!(
+            "SELECT version FROM herald_records WHERE path = {}",
+            self.at(1)
+        )
+    }
+
+    /// Every statement [`SqlRecords`] runs in it: the only ones a store
+    /// endpoint takes (ADR-0119).
+    #[must_use]
+    pub fn statements(self) -> Vec<String> {
+        vec![
+            META.to_owned(),
+            self.laid(),
+            self.records().to_owned(),
+            LAID_OUT.to_owned(),
+            self.read(),
+            self.listed(),
+            self.made(),
+            self.replaced(),
+            self.removed(),
+            self.versioned(),
+        ]
     }
 }
 
@@ -131,10 +219,10 @@ impl<S: Sql> SqlRecords<S> {
         let records = Self { sql, dialect };
         let answers = records
             .run(vec![
-                Statement::change("CREATE TABLE IF NOT EXISTS herald_meta (id INTEGER PRIMARY KEY CHECK (id = 1), layout BIGINT NOT NULL)", vec![]),
-                Statement::change(format!("INSERT INTO herald_meta (id, layout) SELECT 1, {} WHERE NOT EXISTS (SELECT 1 FROM herald_meta) ON CONFLICT (id) DO NOTHING", dialect.at(1)), vec![Value::Integer(LAYOUT)]),
+                Statement::change(META, vec![]),
+                Statement::change(dialect.laid(), vec![Value::Integer(LAYOUT)]),
                 Statement::change(dialect.records(), vec![]),
-                Statement::query("SELECT layout FROM herald_meta", vec![]),
+                Statement::query(LAID_OUT, vec![]),
             ])
             .await?;
         match rows(answers, 3).as_slice() {
@@ -155,10 +243,6 @@ impl<S: Sql> SqlRecords<S> {
         }
     }
 
-    fn at(&self, place: u8) -> String {
-        self.dialect.at(place)
-    }
-
     async fn run(&self, statements: Vec<Statement>) -> Result<Vec<Changed>, StoreError> {
         self.sql
             .transaction(statements)
@@ -171,10 +255,7 @@ impl<S: Sql> RecordBackend for SqlRecords<S> {
     async fn read(&self, path: &str) -> Result<Option<Blob>, StoreError> {
         let answers = self
             .run(vec![Statement::query(
-                format!(
-                    "SELECT body, epoch, version FROM herald_records WHERE path = {}",
-                    self.at(1)
-                ),
+                self.dialect.read(),
                 vec![text(path)],
             )])
             .await?;
@@ -200,11 +281,7 @@ impl<S: Sql> RecordBackend for SqlRecords<S> {
     async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {
         let answers = self
             .run(vec![Statement::query(
-                format!(
-                    "SELECT path FROM herald_records WHERE path >= {} AND path < {} ORDER BY path",
-                    self.at(1),
-                    self.at(2)
-                ),
+                self.dialect.listed(),
                 vec![
                     text(&format!("{directory}/")),
                     text(&format!("{directory}0")),
@@ -229,27 +306,13 @@ impl<S: Sql> RecordBackend for SqlRecords<S> {
         let body = std::str::from_utf8(bytes)
             .map_err(|_| StoreError::corrupt("a record is not UTF-8 text"))?;
         let statement = match replacing {
-            None => Statement::change(
-                format!(
-                    "INSERT INTO herald_records (path, body, epoch, version) VALUES ({}, {}, {}, 1) ON CONFLICT (path) DO NOTHING",
-                    self.at(1),
-                    self.at(2),
-                    self.dialect.epoch()
-                ),
-                vec![text(path), text(body)],
-            ),
+            None => Statement::change(self.dialect.made(), vec![text(path), text(body)]),
             Some(replaced) => {
                 let Some((epoch, version)) = parsed(replaced) else {
                     return Ok(Wrote::Conflict);
                 };
                 Statement::change(
-                    format!(
-                        "UPDATE herald_records SET body = {}, version = version + 1 WHERE path = {} AND epoch = {} AND version = {}",
-                        self.at(2),
-                        self.at(1),
-                        self.at(3),
-                        self.at(4)
-                    ),
+                    self.dialect.replaced(),
                     vec![
                         text(path),
                         text(body),
@@ -270,21 +333,10 @@ impl<S: Sql> RecordBackend for SqlRecords<S> {
         let answers = self
             .run(vec![
                 Statement::change(
-                    format!(
-                        "DELETE FROM herald_records WHERE path = {} AND epoch = {} AND version = {}",
-                        self.at(1),
-                        self.at(2),
-                        self.at(3)
-                    ),
+                    self.dialect.removed(),
                     vec![text(path), text(&epoch), Value::Integer(version)],
                 ),
-                Statement::query(
-                    format!(
-                        "SELECT version FROM herald_records WHERE path = {}",
-                        self.at(1)
-                    ),
-                    vec![text(path)],
-                ),
+                Statement::query(self.dialect.versioned(), vec![text(path)]),
             ])
             .await?;
         Ok(written(

@@ -667,6 +667,12 @@ impl DestinationConfig for DestinationOptions {
         KIND
     }
 
+    fn person(&self, id: &str) -> Result<(), String> {
+        crate::address::AddrSpec::parse(id)
+            .map(|_| ())
+            .map_err(|unparsed| format!("a person is mailed at their address: {unparsed}"))
+    }
+
     fn symbols_written(&self) -> Option<Symbols> {
         self.symbols
     }

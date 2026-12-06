@@ -210,6 +210,7 @@ pub fn profile(bot: bool, forum: bool) -> Profile {
             reads_back: bot && !forum,
             edits: true,
             mentions: MentionStyle::Roles,
+            people: true,
             interactions: bot,
         },
         symbols: herald_core::Symbols::DEFAULT,

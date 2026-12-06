@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 use std::io::Write;
 
-use herald_config::Config;
-use herald_core::{Printed, SourceName, digest};
+use herald_config::{App, Config};
+use herald_core::{Event, Printed, RouteId, SourceName, digest};
 use herald_environment::SystemClock;
 use herald_ports::Clock as _;
 use tokio::io::{AsyncRead, AsyncReadExt as _};
@@ -57,7 +57,7 @@ pub(crate) fn token(
 }
 
 /// The event `written` names announced to every route its app may announce
-/// to that takes it.
+/// to that takes it, or refused where no such route takes it.
 pub(crate) async fn announcing_event(
     config: &Config,
     vars: &BTreeMap<String, String>,
@@ -66,20 +66,8 @@ pub(crate) async fn announcing_event(
     out: &mut Logged<'_>,
 ) -> Result<u8, String> {
     let app = written.app;
-    let Some(named) = config.apps.get(app) else {
-        return Err(format!(
-            "no app in the config is named \"{app}\"; add [apps.{app}]"
-        ));
-    };
     let bytes = read(written.event, &mut tokio::io::stdin()).await?;
-    let event = herald_sources_app::event(app, &bytes, SystemClock.now(), &config.kinds)
-        .map_err(|unread| unread.to_string())?;
-    if !named.announces(event.project()) {
-        return Err(format!(
-            "the app \"{app}\" may not announce the project \"{}\"; add it to [apps.{app}] projects",
-            event.project()
-        ));
-    }
+    let (named, event, _) = checked(config, app, &bytes, SystemClock.now())?;
     let source = SourceName::new(app);
     let routed = Routed {
         sources: &[&source],
@@ -88,6 +76,44 @@ pub(crate) async fn announcing_event(
     };
     let said = (written.dry_run, written.printed);
     announcing(config, vars, connect, routed, said, out).await
+}
+
+/// The event of the app `app` that `bytes` hold, read at `now`, with the
+/// app and the routes it may announce to that take it, checked as the HTTP
+/// API checks it: against its kind, the app's projects and those routes,
+/// one of which must take it, each naming a person it mentions that it can
+/// (ADR-0015, ADR-0121, ADR-0115); or why not.
+pub(crate) fn checked<'c>(
+    config: &'c Config,
+    app: &str,
+    bytes: &[u8],
+    now: jiff::Timestamp,
+) -> Result<(&'c App, Event, Vec<RouteId>), String> {
+    let Some(named) = config.apps.get(app) else {
+        return Err(format!(
+            "no app in the config is named \"{app}\"; add [apps.{app}]"
+        ));
+    };
+    let event = herald_sources_app::event(app, bytes, now, &config.kinds)
+        .map_err(|unread| unread.to_string())?;
+    if !named.announces(event.project()) {
+        return Err(format!(
+            "the app \"{app}\" may not announce the project \"{}\"; add it to [apps.{app}] projects",
+            event.project()
+        ));
+    }
+    let routes = herald_flows::app_routes(config, (app, named), &event);
+    if let Some(why) = herald_flows::unmentioned(config, &routes, &event) {
+        return Err(why);
+    }
+    let taking: Vec<RouteId> = routes
+        .into_iter()
+        .filter_map(|(route, takes)| takes.then(|| route.clone()))
+        .collect();
+    if taking.is_empty() {
+        return Err(herald_flows::unrouted_reason(app));
+    }
+    Ok((named, event, taking))
 }
 
 /// The bytes of the event file `event` names, or of `stdin` when it is `-`.

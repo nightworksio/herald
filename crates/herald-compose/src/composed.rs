@@ -11,11 +11,11 @@ use herald_flows::{
     Sessions, Stop, Swept, Taker, Worked, answer, housekeep_announcing, orphans, orphans_cleared,
     poll, prepare, publish, queue, refusal, report, unplaced, work,
 };
-use herald_kinds::{GITHUB_REPOSITORY, Opened};
+use herald_kinds::{GITHUB_REPOSITORY, Opened, SqlAt};
 use herald_ports::{
     Base, Clock as _, Heard, Kept, Keyring, Scrubber, Sockets, Store, Streams, Timer,
 };
-use herald_records::{Memory, MemoryKeyring, RecordStore};
+use herald_records::{Dialect, Memory, MemoryKeyring, RecordStore};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::ASKS_MODELS;
@@ -41,6 +41,7 @@ pub struct Composed<'o, H: Host + 'o> {
     host: Arc<H>,
     config: Config,
     records: OpenedRecords<'o>,
+    served: Option<(H::Sql, Dialect)>,
     connected: Connected<Counted<H::Http>>,
     public: Capped<Counted<H::Http>>,
     streams: Box<dyn Streams + Send>,
@@ -182,6 +183,17 @@ where
                     scrubber.clone(),
                 )
                 .hearing(traced.clone());
+                let opener = match config.store.fronted() {
+                    Some(fronted) if hosting.fronted() => opener.fronted(
+                        config
+                            .server
+                            .url
+                            .as_deref()
+                            .ok_or_else(|| unaddressed(config.store.kind()))?,
+                        fronted.token,
+                    ),
+                    _ => opener,
+                };
                 reached(
                     Arc::new(opener),
                     (&config.store, &config.store_key()),
@@ -193,6 +205,14 @@ where
             Keeping::Remembered => {
                 OpenedRecords::new(Opened::Kept(Box::new(RecordStore::new(Memory::default()))))
             }
+        };
+        let served = match (&keeping, config.store.fronted()) {
+            (Keeping::Stored(hosting), Some(fronted))
+                if uses == Uses::Serves && !hosting.fronted() && !fronted.tokens.is_empty() =>
+            {
+                Some((host.sql(fronted.at).await?, dialect(fronted.at)))
+            }
+            _ => None,
         };
         let counted = |http| {
             Counted::scrubbed(http, Arc::clone(&made), scrubber.clone()).hearing(traced.clone())
@@ -212,6 +232,7 @@ where
             host,
             config,
             records,
+            served,
             connected,
             public,
             streams,
@@ -229,6 +250,22 @@ where
             missed,
             refusing: RefusalCounts::default(),
         })
+    }
+}
+
+/// Why a run on a layer reaching a store a Worker keeps through its store
+/// endpoint cannot open the `kind` store (ADR-0119).
+fn unaddressed(kind: &str) -> String {
+    format!(
+        "the {kind} store a Worker keeps is reached at the Worker's store endpoint under [server] url, which is not set; set it to the Worker's address"
+    )
+}
+
+/// The SQL the database at `at` speaks.
+const fn dialect(at: SqlAt<'_>) -> Dialect {
+    match at {
+        SqlAt::Postgres { .. } => Dialect::Postgres,
+        SqlAt::Sqlite { .. } | SqlAt::D1(_) | SqlAt::DurableObject { .. } => Dialect::Sqlite,
     }
 }
 
@@ -639,6 +676,13 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
             admission: self.admission,
             merging: self.merging,
             pressing: self.pressing,
+            served: composed
+                .served
+                .as_ref()
+                .map(|(sql, dialect)| herald_records::Served {
+                    sql,
+                    dialect: *dialect,
+                }),
         };
         let run = format!("{}/{}", composed.run, host.nonce());
         self.work.through(&serving, &run).await

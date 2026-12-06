@@ -6,7 +6,7 @@ use herald_config::Config;
 use herald_core::{Kind, ReportSchedule, SourceName, told_until};
 use jiff::civil::Date;
 
-use super::layer::{Layer, Rounds};
+use super::layer::{Layer, Period, Rounds};
 
 /// The first day of the week a schedule's windows are read in: a Monday
 /// no zone changes its offset in.
@@ -26,17 +26,23 @@ pub(super) fn released(config: &Config, layer: &Layer, notes: &mut Vec<String>) 
         return;
     }
     let name = layer.name;
-    notes.push(match layer.rounds {
+    notes.push(match &layer.rounds {
         Rounds::Scheduled => format!(
             "On the {name} layer, herald server wakes when a route's quiet hours end and announces what they held then."
         ),
         Rounds::Workflow => format!(
             "On the {name} layer, what a route's quiet hours held is announced by the first scheduled herald poll or herald housekeep run after they end, or the first run for an event: as late as the workflow's cron leaves it."
         ),
-        Rounds::Platform(cadence) => format!(
-            "On the {name} layer, what a route's quiet hours held is announced at the first poll {} asks for after they end: up to {:#} late.",
-            cadence.by, cadence.poll
-        ),
+        Rounds::Platform(cadence) => match cadence.poll {
+            Period::Every(poll) => format!(
+                "On the {name} layer, what a route's quiet hours held is announced at the first poll {} asks for after they end: up to {poll:#} late.",
+                cadence.by
+            ),
+            Period::As(_) | Period::Never => format!(
+                "On the {name} layer, what a route's quiet hours held is announced at the first poll {} asks for after they end, which polls {}.",
+                cadence.by, cadence.poll
+            ),
+        },
         Rounds::Asked => format!(
             "On the {name} layer, what a route's quiet hours held is announced at the first POST /herald/round/poll, /herald/round/report or /herald/round/housekeep after they end."
         ),

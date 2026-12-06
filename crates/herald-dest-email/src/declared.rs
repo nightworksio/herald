@@ -211,7 +211,7 @@ pub(crate) const HOSTS: &[Host] = &[
 
 /// What an email destination's requests carry.
 pub(crate) const CARRIES: &[&str] = &[
-    "each announcement as one MIME message: its sender, its recipients, its subject, its text and HTML parts, and the headers that thread its later parts",
+    "each announcement as one MIME message: its sender, its recipients or the address of the person its event names that the route mentions, its subject, its text and HTML parts, and the headers that thread its later parts",
     "the transport's credential, to its own host alone: a request signed by AWS Signature Version 4, a Basic or bearer API key, a server token, a client secret or service account assertion to the sign-in service, or an SMTP password or XOAUTH2 token",
     "herald's `User-Agent`, on each HTTP request",
 ];

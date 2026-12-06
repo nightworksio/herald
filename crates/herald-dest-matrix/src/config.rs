@@ -83,6 +83,12 @@ impl DestinationConfig for DestinationOptions {
         self.interactions.as_ref().map(Interactions::answering)
     }
 
+    fn person(&self, id: &str) -> Result<(), String> {
+        crate::request::user_id(id).then_some(()).ok_or_else(|| {
+            "a Matrix user id is written with its server, such as @ada:example.org".to_owned()
+        })
+    }
+
     fn workspace(&self) -> Result<String, String> {
         self.interactions
             .as_ref()

@@ -12,6 +12,7 @@ use herald_kinds::{Bound, Carried, Registering};
 
 use crate::acting::{Claimed, Projects};
 
+mod apps;
 mod areas;
 mod codeowners;
 mod federation;
@@ -27,19 +28,23 @@ mod recalls;
 mod status;
 mod tasks;
 mod teams;
+mod unreached;
 mod views;
+mod wrangler;
 
 pub use codeowners::{MOST_SKIPPED_NAMED, codeowners};
 pub use federation::{
     Federation, FeedShown, GrantShown, OwnKey, PeerShown, Pulls, PushShown, Reached, RunShown,
     Shown, SourceShown, federation,
 };
-pub use layer::{Cadence, Egress, Here, Layer, Memory, Rounds, Smtp, Tier, Upgrade};
+pub use layer::{Cadence, Egress, Here, Layer, Memory, Period, Rounds, Smtp, Tier, Upgrade};
 pub use merging::unsigned;
 pub use online::{kept_tokens, keys, online, secrets};
 pub use peers::{granted, handed_over, shared};
 pub use recalls::recalls;
 pub use teams::forge_teams;
+pub use wrangler::Wrangler;
+use wrangler::deployed;
 
 /// A feature the config asks for that this herald cannot serve (ADR-0002).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -483,7 +488,7 @@ fn scheduled(config: &Config, layer: &Layer, here: &Here, findings: &mut Finding
     let schedule = config.schedule;
     let set = schedule.poll.is_some() || schedule.housekeep.is_some();
     let name = layer.name;
-    match layer.rounds {
+    match &layer.rounds {
         Rounds::Scheduled => {}
         Rounds::Workflow => {
             if set {
@@ -491,22 +496,26 @@ fn scheduled(config: &Config, layer: &Layer, here: &Here, findings: &mut Finding
             }
         }
         Rounds::Platform(cadence) => {
-            let by = cadence.by;
+            let by = &cadence.by;
+            let shipped = here.wrangler.is_none();
+            let source = if shipped { " as shipped" } else { "" };
             findings.notes.push(format!(
-                "On the {name} layer, {by} asks for rounds: a poll every {:#} and housekeeping every {:#}, as shipped.",
-                cadence.poll, cadence.housekeep
+                "On the {name} layer, {by} asks for rounds: a poll {} and housekeeping {}{}.",
+                cadence.poll,
+                cadence.housekeep,
+                if shipped { ", as shipped" } else { "" }
             ));
-            for (key, asked, shipped, what) in [
-                ("schedule.poll", schedule.poll, cadence.poll, "a poll"),
+            for (key, asked, period, what) in [
+                ("schedule.poll", schedule.poll, &cadence.poll, "a poll"),
                 (
                     "schedule.housekeep",
                     schedule.housekeep,
-                    cadence.housekeep,
+                    &cadence.housekeep,
                     "housekeeping",
                 ),
             ] {
-                if let Some(asked) = asked.filter(|asked| *asked != shipped) {
-                    findings.notes.push(format!("{key} is {asked:#}, while on the {name} layer {by} asks for {what} every {shipped:#} as shipped; set the two alike."));
+                if let Some(asked) = asked.filter(|asked| *period != crate::Period::Every(*asked)) {
+                    findings.notes.push(format!("{key} is {asked:#}, while on the {name} layer {by} asks for {what} {period}{source}; set the two alike."));
                 }
             }
         }
@@ -897,6 +906,7 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
     views::reported(config, &mut findings.notes);
     views::kept(config, &mut findings);
     views::stated(config, &mut findings.notes);
+    apps::unrouted(config, &mut findings.notes);
     areas::routed(config, &mut findings.notes);
     areas::codeowned(config, &mut findings.notes);
     tasks::decided(config, here, &mut findings.notes);
@@ -935,7 +945,16 @@ fn served(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Find
 #[must_use]
 pub fn doctor(config: &Config, layer: &Layer, layers: &[Layer], here: &Here) -> Findings {
     let config = &config.clone().on(layer.name);
+    let layer = &deployed(layer, here.wrangler.as_ref());
     let mut findings = served(config, layer, layers, here);
+    findings.notes.extend(
+        here.wrangler
+            .iter()
+            .flat_map(|wrangler| wrangler.unbound(config)),
+    );
+    findings
+        .notes
+        .extend(unreached::unreached(config, layer, layers));
     for found in &mut findings.gaps {
         found.first_layer = layers
             .iter()

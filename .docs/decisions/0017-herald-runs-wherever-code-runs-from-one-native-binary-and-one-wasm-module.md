@@ -1,6 +1,6 @@
 # ADR-0017: herald runs wherever code runs, from one native binary and one wasm module
 
-**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`
+**Status:** Accepted; `Hosting` extended to every host, its stores derived from what it offers, by [ADR-0024](0024-a-host-is-described-once-and-every-driver-composes-through-one-composition.md); the `Limits::asked` it names is `Limits::timers`; decision 5's `d1` and `durable-object` stores extended by [ADR-0119](0119-the-cli-reaches-a-store-a-worker-keeps-through-the-worker-s-store-endpoint-with-a-store-token.md), under which the CLI reaches them at the Worker's store endpoint
 **Date:** 2026-11-06
 
 ## Context

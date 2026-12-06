@@ -298,6 +298,7 @@ impl Bot {
             admission: herald_flows::Admission::Once,
             merging: None,
             pressing: None,
+            served: None,
         };
         serve(&serving)
     }

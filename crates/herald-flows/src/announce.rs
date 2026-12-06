@@ -5,7 +5,7 @@ use std::convert::Infallible;
 use std::num::NonZeroUsize;
 
 use futures_util::stream::{self, StreamExt};
-use herald_config::Config;
+use herald_config::{Config, People};
 use herald_core::{
     Announcement, Entry, Event, Facts, Identity, Key, KindSpecs, Marker, Marks, MentionStyle,
     Pinning, Plan, Planned, Profile, Reach, Revise, Revision, RouteId, Sent, Showing, SourceName,
@@ -30,6 +30,7 @@ mod heard;
 mod latest;
 mod offers;
 mod pushing;
+mod reaching;
 mod replacing;
 mod routed;
 mod sealing;
@@ -41,6 +42,8 @@ pub(crate) use feeding::PRIVATE;
 use heard::Heard;
 pub(crate) use latest::kept_latest;
 pub(crate) use pushing::{ASKED, UNSHARED};
+use reaching::reachable;
+pub use reaching::{app_routes, unmentioned, unrouted_reason};
 pub(crate) use sealing::sealed;
 pub(crate) use withdrawing::{Asked, undeletable};
 
@@ -165,6 +168,8 @@ pub(crate) struct Run<'a, S, C, G, H> {
     pub(crate) ports: &'a Ports<'a, S, C, G>,
     pub(crate) route: &'a PreparedRoute,
     pub(crate) kinds: &'a KindSpecs,
+    /// The people a route mentioning one by an attribute names (ADR-0115).
+    pub(crate) people: &'a People,
     pub(crate) http: &'a H,
     pub(crate) holder: &'a str,
     pub(crate) lease: SignedDuration,
@@ -193,6 +198,7 @@ impl<S, C, G, H> Clone for Run<'_, S, C, G, H> {
             ports: self.ports,
             route: self.route,
             kinds: self.kinds,
+            people: self.people,
             http: self.http,
             holder: self.holder,
             lease: self.lease,
@@ -445,10 +451,18 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
             self.kinds.links(event.kind()),
         )
         .map_err(|error| Stop::Template(error.to_string()))?;
+        let mut mentioned: Vec<String> = Vec::new();
+        if let Some(attribute) = &route.delivery.mentions.people {
+            let (name, id) = self
+                .people
+                .mentioned(&route.destination, (event, attribute))
+                .map_err(|why| Stop::Template(why.to_string()))?;
+            announcement.named = Some(name.to_owned());
+            mentioned.push(id.to_owned());
+        }
         if route.delivery.mentions.subscribers
-            && let MentionStyle::Users(room) = profile.features.mentions
+            && let MentionStyle::Users(_) = profile.features.mentions
         {
-            let mut subscribers: Vec<String> = Vec::new();
             for project in projects(subject) {
                 let kept = self
                     .ports
@@ -458,14 +472,18 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
                     .await
                     .map_err(stored)?;
                 for subscription in kept {
-                    if !subscribers.contains(&subscription.subscriber) {
-                        subscribers.push(subscription.subscriber);
+                    if !mentioned.contains(&subscription.subscriber) {
+                        mentioned.push(subscription.subscriber);
                     }
                 }
             }
-            let mut messages = room.spread(subscribers).into_iter();
+        }
+        if let MentionStyle::Users(room) = profile.features.mentions {
+            let mut messages = room.spread(mentioned).into_iter();
             announcement.mentioned = messages.next().unwrap_or_default();
             announcement.mentioned_after = messages.collect();
+        } else {
+            announcement.mentioned = mentioned;
         }
         announcement.acts = self.acts(event).await?;
         Ok(announcement)
@@ -850,31 +868,6 @@ impl<'a> Within<'a> {
     }
 }
 
-/// The routes of `connected` an event of `source` may reach: those
-/// `within` names and `bound` lets through, where either names any, that
-/// name `source` or the owner's member `within` names reaches.
-fn reachable<'c, H>(
-    connected: &'c Connected<H>,
-    (within, bound): (Within<'_>, Option<&[RouteId]>),
-    source: &SourceName,
-) -> Vec<&'c (PreparedRoute, H)> {
-    connected
-        .routes
-        .iter()
-        .filter(|(route, _)| {
-            let route = &route.config.route;
-            let sourced = route.filter.sources.contains(source);
-            within
-                .routes
-                .is_none_or(|routes| routes.contains(&route.id))
-                && bound.is_none_or(|routes| routes.contains(&route.id))
-                && within
-                    .reach
-                    .map_or(sourced, |reach| reach.reaches(&route.id, sourced))
-        })
-        .collect()
-}
-
 /// [`announce`], to the routes `within` names alone where it names any: the
 /// routes an app may announce to (ADR-0007), or those an owner's member
 /// names beside or in place of its source's; and to the `private` routes
@@ -930,6 +923,7 @@ pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
                 ports,
                 route: &route,
                 kinds: &config.kinds,
+                people: &config.people,
                 http,
                 holder: run,
                 lease: config.announce.lease,

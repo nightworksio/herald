@@ -212,6 +212,9 @@ pub struct Features {
     pub edits: bool,
     /// How it mentions.
     pub mentions: MentionStyle,
+    /// Whether it names one person in a post by their id on it: a mention
+    /// of the user, or, where it mails, a recipient.
+    pub people: bool,
     /// Whether it sends interactions to an endpoint.
     pub interactions: bool,
 }
@@ -261,6 +264,10 @@ impl Features {
             (
                 delivery.mentions.subscribers && !matches!(self.mentions, MentionStyle::Users(_)),
                 "mentions.subscribers",
+            ),
+            (
+                delivery.mentions.people.is_some() && !self.people,
+                "mentions.people",
             ),
             (
                 delivery
@@ -325,6 +332,7 @@ mod tests {
             reads_back: false,
             edits: false,
             mentions,
+            people: false,
             interactions: false,
         }
     }
@@ -334,6 +342,7 @@ mod tests {
             mentions: Mentions {
                 roles: roles.iter().map(|role| RoleId::new(*role)).collect(),
                 subscribers,
+                people: None,
             },
             ..Delivery::default()
         }

@@ -96,6 +96,28 @@ fn body(discord: &Discord, step: &Step, shown: &Announcement, entry: &Entry) -> 
 }
 
 #[test]
+fn a_mentioned_person_is_pinged_after_the_roles_and_allowed_alone_beside_them() {
+    let fresh = Entry::new(announcement().key);
+    let person = "423456789012345678";
+    let shown = Announcement {
+        mentioned: vec![person.to_owned()],
+        ..announcement()
+    };
+    let posted = body(&bot(CHANNEL, false), &Step::Post, &shown, &fresh);
+    assert_eq!(posted["content"], format!("<@&{ROLE}> <@{person}>"));
+    assert_eq!(
+        posted["allowed_mentions"],
+        serde_json::json!({ "parse": [], "roles": [ROLE], "users": [person] })
+    );
+    let unmentioned = body(&bot(CHANNEL, false), &Step::Post, &announcement(), &fresh);
+    assert_eq!(unmentioned["content"], format!("<@&{ROLE}>"));
+    assert_eq!(
+        unmentioned["allowed_mentions"],
+        serde_json::json!({ "parse": [], "roles": [ROLE] })
+    );
+}
+
+#[test]
 fn a_look_sets_the_embed_s_colour_and_how_long_a_thread_stays_open() {
     let look = Look {
         release: Colour(0x0011_2233),

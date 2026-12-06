@@ -82,6 +82,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `boards.<name>.match.topics` | array of string | The topics, any one of which a repository holds. |
 | `boards.<name>.mentions` | table | Who it mentions. |
+| `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -151,6 +152,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `boards.<name>.match.topics` | array of string | The topics, any one of which a repository holds. |
 | `boards.<name>.mentions` | table | Who it mentions. |
+| `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -214,6 +216,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `boards.<name>.match.topics` | array of string | The topics, any one of which a repository holds. |
 | `boards.<name>.mentions` | table | Who it mentions. |
+| `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -277,6 +280,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `boards.<name>.match.topics` | array of string | The topics, any one of which a repository holds. |
 | `boards.<name>.mentions` | table | Who it mentions. |
+| `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -341,6 +345,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `boards.<name>.match.topics` | array of string | The topics, any one of which a repository holds. |
 | `boards.<name>.mentions` | table | Who it mentions. |
+| `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -407,6 +412,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `boards.<name>.match.topics` | array of string | The topics, any one of which a repository holds. |
 | `boards.<name>.mentions` | table | Who it mentions. |
+| `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -473,6 +479,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `boards.<name>.match.topics` | array of string | The topics, any one of which a repository holds. |
 | `boards.<name>.mentions` | table | Who it mentions. |
+| `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -535,6 +542,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `boards.<name>.match.topics` | array of string | The topics, any one of which a repository holds. |
 | `boards.<name>.mentions` | table | Who it mentions. |
+| `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -596,6 +604,7 @@ The living boards, by name: each a report and a route that keeps one post of it,
 | `boards.<name>.match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `boards.<name>.match.topics` | array of string | The topics, any one of which a repository holds. |
 | `boards.<name>.mentions` | table | Who it mentions. |
+| `boards.<name>.mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `boards.<name>.mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `boards.<name>.mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `boards.<name>.offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -1454,7 +1463,7 @@ The people a press on a post is tied to, by name: each by their id on each desti
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `people.<name>.chat` | table | Their id on each destination, by the destination's name, exactly as the platform names them: a Slack member id such as `U0123456789` in the destination's team, a Discord user id, a Matrix id with its server such as `@ada:example.org`, or a Teams member's Microsoft Entra object id. |
+| `people.<name>.chat` | table | Their id on each destination, by the destination's name, exactly as the platform names them: a Slack member id such as `U0123456789` in the destination's team, a Discord user id, a Matrix id with its server such as `@ada:example.org`, or a Teams member's Microsoft Entra object id; on an email destination, the address a route mentioning them mails. |
 | `people.<name>.chat.<name>` | string |  |
 | `people.<name>.forge` | table | Their login on each forge, by the forge's host, such as `{ "github.com" = "ada" }`. |
 | `people.<name>.forge.<name>` | string |  |
@@ -1612,6 +1621,7 @@ Which events go where, rendered how.
 | `routes[].match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `routes[].match.topics` | array of string | The topics, any one of which a repository holds. |
 | `routes[].mentions` | table | Who it mentions. |
+| `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -1678,6 +1688,7 @@ Which events go where, rendered how.
 | `routes[].match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `routes[].match.topics` | array of string | The topics, any one of which a repository holds. |
 | `routes[].mentions` | table | Who it mentions. |
+| `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -1738,6 +1749,7 @@ Which events go where, rendered how.
 | `routes[].match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `routes[].match.topics` | array of string | The topics, any one of which a repository holds. |
 | `routes[].mentions` | table | Who it mentions. |
+| `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -1798,6 +1810,7 @@ Which events go where, rendered how.
 | `routes[].match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `routes[].match.topics` | array of string | The topics, any one of which a repository holds. |
 | `routes[].mentions` | table | Who it mentions. |
+| `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -1859,6 +1872,7 @@ Which events go where, rendered how.
 | `routes[].match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `routes[].match.topics` | array of string | The topics, any one of which a repository holds. |
 | `routes[].mentions` | table | Who it mentions. |
+| `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -1922,6 +1936,7 @@ Which events go where, rendered how.
 | `routes[].match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `routes[].match.topics` | array of string | The topics, any one of which a repository holds. |
 | `routes[].mentions` | table | Who it mentions. |
+| `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -1985,6 +2000,7 @@ Which events go where, rendered how.
 | `routes[].match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `routes[].match.topics` | array of string | The topics, any one of which a repository holds. |
 | `routes[].mentions` | table | Who it mentions. |
+| `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -2044,6 +2060,7 @@ Which events go where, rendered how.
 | `routes[].match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `routes[].match.topics` | array of string | The topics, any one of which a repository holds. |
 | `routes[].mentions` | table | Who it mentions. |
+| `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -2102,6 +2119,7 @@ Which events go where, rendered how.
 | `routes[].match.repositories` | array of string | The repositories or packages taken by their full path, as globs, ignoring case, such as `"*/plugin-*"`. |
 | `routes[].match.topics` | array of string | The topics, any one of which a repository holds. |
 | `routes[].mentions` | table | Who it mentions. |
+| `routes[].mentions.people` | string | The text attribute, which every kind it takes carries, whose value names the one person of `[people]` it mentions: by their id on its destination, as `people.<name>.chat` gives it, or, where it mails, as a recipient. An event naming a person `[people]` does not, or one with no id on the destination, is refused. |
 | `routes[].mentions.roles` | array of string | The roles it pings, by the destination's ids for them. |
 | `routes[].mentions.subscribers` | boolean | Whether it mentions the subscribers herald keeps. |
 | `routes[].offer_lasts` | [Duration](#duration) | How long each post's offer lasts once posted, "7d" where absent, at most "30d"; a press after it is refused. |
@@ -3002,6 +3020,9 @@ Cloudflare D1, through the Worker's binding.
 | `store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
 | `store.key.secret` | string | The secret's name. |
 | `store.kind` | string |  |
+| `store.token` | table | The secret holding a token of `tokens`, which the CLI presents at the Worker's store endpoint to reach the store from anywhere but the Worker (ADR-0119); `HERALD_STORE_TOKEN` where absent. |
+| `store.token.secret` | string | The secret's name. |
+| `store.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token the Worker's store endpoint, `/herald/store`, takes, written `sha256:` and 64 lowercase hex digits, as `herald token store` prints it, each sent as `Authorization: Bearer <token>`: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record the store keeps, sealed ones as sealed (ADR-0119). A token is rotated by adding the new one before the old one is removed. With none, the Worker serves no store endpoint. |
 
 ### `store` of kind `durable-object`
 
@@ -3035,6 +3056,9 @@ The storage of herald's Cloudflare Durable Object, through the Worker's binding.
 | `store.key.secret` | string | The secret's name. |
 | `store.kind` | string |  |
 | `store.object` | string | The name of the object that keeps the records; `herald` where absent. |
+| `store.token` | table | The secret holding a token of `tokens`, which the CLI presents at the Worker's store endpoint to reach the store from anywhere but the Worker (ADR-0119); `HERALD_STORE_TOKEN` where absent. |
+| `store.token.secret` | string | The secret's name. |
+| `store.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token the Worker's store endpoint, `/herald/store`, takes, written `sha256:` and 64 lowercase hex digits, as `herald token store` prints it, each sent as `Authorization: Bearer <token>`: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record the store keeps, sealed ones as sealed (ADR-0119). A token is rotated by adding the new one before the old one is removed. With none, the Worker serves no store endpoint. |
 
 ### `store` of kind `deno-kv`
 

@@ -220,6 +220,7 @@ impl World {
             admission: herald_flows::Admission::Once,
             merging: self.stepping.then_some(&handing),
             pressing: None,
+            served: None,
         };
         let stop: Pin<Box<dyn Future<Output = ()> + '_>> = Box::pin(stop);
         tokio::time::timeout(

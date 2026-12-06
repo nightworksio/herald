@@ -318,6 +318,7 @@ async fn recalled_one<S: Store, C: Clock, G: Signer, H: Http>(
         ports,
         route: &route,
         kinds: &config.kinds,
+        people: &config.people,
         http,
         holder: run,
         lease: config.announce.lease,

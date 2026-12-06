@@ -1,4 +1,8 @@
-use herald_flows::{Cadence, Egress, Layer, Memory, ROUND_SECRET, Rounds, Smtp, Tier, Upgrade};
+use std::borrow::Cow;
+
+use herald_flows::{
+    Cadence, Egress, Layer, Memory, Period, ROUND_SECRET, Rounds, Smtp, Tier, Upgrade,
+};
 use herald_kinds::Offer;
 use herald_models::Speaks;
 use std::num::NonZeroUsize;
@@ -107,9 +111,9 @@ pub const CRON_SECRET: &str = "CRON_SECRET";
 /// housekeeping every `housekeep`.
 const fn platform(by: &'static str, poll: SignedDuration, housekeep: SignedDuration) -> Rounds {
     Rounds::Platform(Cadence {
-        by,
-        poll,
-        housekeep,
+        by: Cow::Borrowed(by),
+        poll: Period::Every(poll),
+        housekeep: Period::Every(housekeep),
     })
 }
 
@@ -216,6 +220,8 @@ impl Hosting {
             Self::Actions => &[
                 Offer::Sqlite,
                 Offer::Postgres,
+                Offer::D1,
+                Offer::DurableObject,
                 Offer::WorkflowCache,
                 Offer::Streams,
             ],
@@ -279,6 +285,14 @@ impl Hosting {
     #[must_use]
     pub fn offers(self, offer: Offer) -> bool {
         offer == Offer::Http || self.offered().contains(&offer)
+    }
+
+    /// Whether it reaches the database a Worker keeps records in through
+    /// the Worker's store endpoint, as the CLI does, rather than through a
+    /// binding of its own (ADR-0119).
+    #[must_use]
+    pub const fn fronted(self) -> bool {
+        matches!(self, Self::Actions)
     }
 
     /// The store kinds it keeps records in: every kind whose needs it
@@ -687,6 +701,8 @@ mod tests {
                 vec![
                     "sqlite",
                     "postgres",
+                    "d1",
+                    "durable-object",
                     "dynamodb",
                     "git-branch",
                     "forgejo-branch",
@@ -713,6 +729,11 @@ mod tests {
         }
         assert!(!Hosting::Server.offers(Offer::WorkflowCache));
         assert!(Hosting::Actions.offers(Offer::WorkflowCache));
+        let fronted: Vec<Hosting> = Hosting::ALL
+            .into_iter()
+            .filter(|hosting| hosting.fronted())
+            .collect();
+        assert_eq!(fronted, [Hosting::Actions]);
     }
 
     #[test]
@@ -775,9 +796,9 @@ mod tests {
         assert_eq!(
             Hosting::Lambda.rounds(),
             Rounds::Platform(Cadence {
-                by: "the Rounds schedule in deploy/lambda/template.yaml",
-                poll: POLLED,
-                housekeep: POLLED,
+                by: Cow::Borrowed("the Rounds schedule in deploy/lambda/template.yaml"),
+                poll: Period::Every(POLLED),
+                housekeep: Period::Every(POLLED),
             })
         );
         assert_eq!(POLLED, SignedDuration::from_mins(5));
@@ -823,7 +844,8 @@ mod tests {
             let asked = matches!(
                 hosting.rounds(),
                 Rounds::Platform(cadence) if cadence.by.contains(path)
-                    && (cadence.poll, cadence.housekeep) == (POLLED, HOUSEKEPT)
+                    && (&cadence.poll, &cadence.housekeep)
+                        == (&Period::Every(POLLED), &Period::Every(HOUSEKEPT))
             );
             assert!(asked, "{}", hosting.name());
             let text = files.concat();

@@ -148,6 +148,7 @@ fn everything() -> Delivery {
         mentions: Mentions {
             roles: vec![RoleId::new(NEWS), RoleId::new(QUIET), RoleId::new(OTHER)],
             subscribers: false,
+            people: None,
         },
         edits: Edits::Release,
         ..Delivery::default()
@@ -325,6 +326,7 @@ fn a_role_is_pinged_where_the_bot_may_mention_every_role_and_send_there() {
         mentions: Mentions {
             roles: vec![RoleId::new(QUIET)],
             subscribers: false,
+            people: None,
         },
         ..Delivery::default()
     };

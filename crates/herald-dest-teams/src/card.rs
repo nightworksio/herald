@@ -1,7 +1,7 @@
 //! The Adaptive Cards herald posts, in the message activity both a
 //! Workflows webhook and the Bot Framework take.
 
-use herald_core::{Announcement, AnswerButton, Wording, safe_url};
+use herald_core::{Announcement, AnswerButton, Wording, mention_label, safe_url};
 use serde_json::{Map, Value, json};
 
 use crate::interact::{EXECUTE, SUBSCRIBE};
@@ -77,15 +77,26 @@ fn text(text: &str) -> Value {
     json!({ "type": "TextBlock", "text": text, "wrap": true })
 }
 
-/// The mentions of `users` as card text and its entities, each labelled
-/// `label` and numbered, where any is a Microsoft Entra object id.
-fn mentioning(users: &[String], label: &str) -> Option<(Value, Vec<Value>)> {
+/// The mentions of `users` as card text and its entities, where any is a
+/// Microsoft Entra object id: the first labelled `named`, the `[people]`
+/// name of the person the event names, where it is given and a mention
+/// may hold it, and each other labelled `label` and numbered (ADR-0115).
+fn mentioning(
+    users: &[String],
+    (label, named): (&str, Option<&str>),
+) -> Option<(Value, Vec<Value>)> {
+    let mut numbers = 1..;
     let (written, entities): (Vec<String>, Vec<Value>) = users
         .iter()
         .filter(|user| guid(user))
-        .zip(1..)
-        .map(|(user, number)| {
-            let name = format!("{label} {number}");
+        .enumerate()
+        .map(|(at, user)| {
+            let name = named
+                .filter(|named| at == 0 && mention_label(named))
+                .map_or_else(
+                    || format!("{label} {}", numbers.next().unwrap_or_default()),
+                    ToOwned::to_owned,
+                );
             let text = format!("<at>{name}</at>");
             let entity = json!({
                 "type": "mention",
@@ -176,10 +187,12 @@ pub(crate) fn announced(announcement: &Announcement, offers: Offers<'_>) -> Valu
         }));
     }
     let mut entities = Vec::new();
-    if let Some((mentions, mentioned)) = offers
-        .mentioned
-        .and_then(|label| mentioning(&announcement.mentioned, label))
-    {
+    if let Some((mentions, mentioned)) = offers.mentioned.and_then(|label| {
+        mentioning(
+            &announcement.mentioned,
+            (label, announcement.named.as_deref()),
+        )
+    }) {
         body.push(mentions);
         entities = mentioned;
     }
@@ -225,7 +238,7 @@ pub(crate) fn chunk(announcement: &Announcement, index: u32, offers: Offers<'_>)
     if let Some(users) = after {
         let (body, entities) = offers
             .mentioned
-            .and_then(|label| mentioning(users, label))
+            .and_then(|label| mentioning(users, (label, None)))
             .unwrap_or_else(|| (text(""), Vec::new()));
         return card(&[body], Vec::new(), entities);
     }

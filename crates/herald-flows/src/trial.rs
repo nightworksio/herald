@@ -105,6 +105,7 @@ pub async fn trial<S: Store, C: Clock, G: Signer, H: Http>(
                     ports,
                     route: &tested,
                     kinds: &config.kinds,
+                    people: &config.people,
                     http,
                     holder: run,
                     lease: config.announce.lease,

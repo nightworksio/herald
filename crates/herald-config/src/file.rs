@@ -136,6 +136,13 @@ pub(crate) struct MentionsFile {
     /// Whether it mentions the subscribers herald keeps.
     #[serde(default)]
     pub(crate) subscribers: bool,
+    /// The text attribute, which every kind it takes carries, whose value
+    /// names the one person of `[people]` it mentions: by their id on its
+    /// destination, as `people.<name>.chat` gives it, or, where it mails, as
+    /// a recipient. An event naming a person `[people]` does not, or one
+    /// with no id on the destination, is refused.
+    #[serde(default)]
+    pub(crate) people: Option<String>,
 }
 
 /// A link a declared kind's events carry: its name, or its name and its

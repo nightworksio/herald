@@ -20,6 +20,7 @@ mod replies;
 mod router;
 mod status_page;
 mod status_sign_in;
+mod store;
 mod webhooks;
 
 pub use jobs::{
@@ -90,4 +91,9 @@ pub struct Serving<'a, S, C, G, V, H, P, K> {
     /// reads write credentials for presses: none on a host that does not,
     /// which then refuses such a press (ADR-0098).
     pub pressing: Option<&'a crate::Presses<'a, H>>,
+    /// The database of the store a Worker keeps, served at `/herald/store`
+    /// to a token `[store] tokens` holds so the CLI reaches the store
+    /// through it, where this run serves it: none on every other run
+    /// (ADR-0119).
+    pub served: Option<herald_records::Served<'a>>,
 }

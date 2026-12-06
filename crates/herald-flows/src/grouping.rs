@@ -624,6 +624,7 @@ pub(crate) async fn round<S: Store, C: Clock, G: Signer, H: Http>(
         ports,
         route: prepared,
         kinds: &config.kinds,
+        people: &config.people,
         http,
         holder: &holder,
         lease: config.announce.lease,

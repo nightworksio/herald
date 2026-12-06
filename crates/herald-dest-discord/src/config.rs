@@ -61,6 +61,12 @@ impl DestinationConfig for DestinationOptions {
         &[ActLine::Thread, ActLine::Reply, ActLine::None]
     }
 
+    fn person(&self, id: &str) -> Result<(), String> {
+        crate::interactions::snowflake(id)
+            .then_some(())
+            .ok_or_else(|| "a Discord user id is digits alone, as Discord copies it".to_owned())
+    }
+
     fn workspace(&self) -> Result<String, String> {
         if self.token.is_none() {
             return Err(

@@ -1,6 +1,6 @@
 # ADR-0095: Preview renders every kind as its destination sends it, reading nothing, and a gallery is generated from it
 
-**Status:** Accepted; how the gallery shows herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's shipped templates rendering a route that names none amended in place on 2026-12-05
+**Status:** Accepted; how the gallery shows herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); extended by [ADR-0114](0114-preview-checks-an-app-s-event-as-the-http-api-does-and-renders-it-on-each-of-the-app-s-routes-that-takes-it.md), under which `--app` reads an app's event; decision 3's shipped templates rendering a route that names none amended in place on 2026-12-05
 **Date:** 2026-11-27
 
 ## Context

@@ -74,5 +74,5 @@ pub use source::{
     Unlisted, Unpolled, each_polled,
 };
 pub use stand_in::{StandIn, address, digits, domain, hex, named};
-pub use store::{ConfiguredStore, Offer, StoreConfig, StoreKind};
+pub use store::{Binding, ConfiguredStore, Fronted, Offer, STORE_TOKEN, StoreConfig, StoreKind};
 pub use viewing::{Authorizing, Exchanging, UNVIEWED, Viewer, Viewing};

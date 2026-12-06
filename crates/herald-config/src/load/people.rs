@@ -1,6 +1,6 @@
 //! `[people]`: each person the operator names, by their id on each
-//! destination that takes presses and their login on each forge
-//! (ADR-0098).
+//! destination that takes presses or names a person in a post, and their
+//! login on each forge (ADR-0098, ADR-0115).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -53,7 +53,11 @@ impl Loader<'_> {
                 let destination = DestinationName::new(destination);
                 let why = match destinations.get(&destination) {
                     None => Some("no destination of that name is configured".to_owned()),
-                    Some((configured, _)) => configured.workspace().err(),
+                    Some((configured, _)) => match (configured.workspace(), configured.person(&id))
+                    {
+                        (Ok(_), _) | (_, Ok(())) => None,
+                        (Err(pressed), Err(named)) => Some(format!("{pressed}; and {named}")),
+                    },
                 };
                 if let Some(why) = why {
                     self.error(&span, &at, why);

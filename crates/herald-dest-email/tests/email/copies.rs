@@ -282,3 +282,70 @@ fn an_oversized_message_of_any_copy_sends_none() {
     assert!(matches!(sent(&email, &http, &Step::Post), Sent::Refused(_)));
     assert_eq!(http.requests().len(), 0);
 }
+
+fn sent_mentioning(email: &Email, http: &ScriptedHttp, mentioned: &[&str]) -> Sent {
+    let announcement = herald_core::Announcement {
+        mentioned: mentioned.iter().map(|&person| person.to_owned()).collect(),
+        ..crate::common::announced()
+    };
+    let entry = herald_core::Entry::new(announcement.key);
+    pollster::block_on(herald_kinds::Reach::send(
+        email,
+        http,
+        herald_kinds::Signing {
+            streams: &herald_ports::Unstreamed,
+            signer: &herald_testing::FakeSigner,
+            now: crate::common::now(),
+        },
+        &Step::Post,
+        &announcement,
+        &herald_core::Delivery::default(),
+        &entry,
+    ))
+    .unwrap()
+}
+
+#[test]
+fn a_mentioned_person_is_mailed_a_message_naming_them_alone_after_the_route_s_recipients() {
+    let email = Email::new(addressed(crate::common::named()), mailgun());
+    let http = ScriptedHttp::new(vec![landed(), landed()]);
+    assert!(matches!(
+        sent_mentioning(&email, &http, &["dev@example.org"]),
+        Sent::Landed(_)
+    ));
+    let requests = http.requests();
+    assert_eq!(requests.len(), 2);
+    assert!(!body(&requests[0]).contains("dev@example.org"));
+    let mentioned = body(&requests[1]);
+    assert_eq!(
+        mentioned.matches("\r\n\r\ndev@example.org\r\n").count(),
+        1,
+        "{mentioned}"
+    );
+    for other in ["team@", "ops@", "lead@"] {
+        assert!(!mentioned.contains(other), "{other} in {mentioned}");
+    }
+    let refused = answer(
+        400,
+        &[("Content-Type", "application/json")],
+        r#"{"message":"no"}"#,
+    );
+    let failing = ScriptedHttp::new(vec![landed(), refused]);
+    let Sent::Refused(why) = sent_mentioning(&email, &failing, &["dev@example.org"]) else {
+        panic!("not refused");
+    };
+    assert!(
+        why.contains("to[0], to[1], cc[0] received it, mentions.people[0] missed it"),
+        "{why}"
+    );
+    assert!(!why.contains("dev@"), "{why}");
+    let unmailed = ScriptedHttp::new(Vec::new());
+    let Sent::Refused(why) = sent_mentioning(&email, &unmailed, &["not an address"]) else {
+        panic!("not refused");
+    };
+    assert!(
+        why.starts_with("the person mentions.people names cannot be mailed"),
+        "{why}"
+    );
+    assert_eq!(unmailed.requests().len(), 0);
+}

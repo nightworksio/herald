@@ -231,6 +231,7 @@ impl World {
                 admission: herald_flows::Admission::Once,
                 merging: None,
                 pressing: None,
+                served: None,
             })
         })
     }

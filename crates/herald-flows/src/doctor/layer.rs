@@ -1,6 +1,8 @@
 //! The layers of support and what each host offers (ADR-0002).
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::fmt;
 
 use herald_models::Speaks;
 use jiff::SignedDuration;
@@ -41,19 +43,40 @@ pub enum Egress {
 }
 
 /// How often a platform's own scheduler asks for each round, as its deploy
-/// files ship.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// files ship or as the operator's own say (ADR-0116).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cadence {
     /// What asks, as a sentence names it.
-    pub by: &'static str,
+    pub by: Cow<'static, str>,
     /// How often it asks for a poll.
-    pub poll: SignedDuration,
+    pub poll: Period,
     /// How often it asks for housekeeping.
-    pub housekeep: SignedDuration,
+    pub housekeep: Period,
+}
+
+/// How often a scheduler asks for one round.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Period {
+    /// Once every so long.
+    Every(SignedDuration),
+    /// As the cron expression says, which doctor reads no period from.
+    As(String),
+    /// Never.
+    Never,
+}
+
+impl fmt::Display for Period {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Every(period) => write!(f, "every {period:#}"),
+            Self::As(cron) => write!(f, "as \"{cron}\" says"),
+            Self::Never => f.write_str("never"),
+        }
+    }
 }
 
 /// What asks a layer for its rounds of polling and housekeeping.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Rounds {
     /// A scheduled workflow, running `herald poll` and `herald housekeep`.
     Workflow,
@@ -156,4 +179,6 @@ pub struct Here {
     /// Whether this build asks models, as its `models` feature says
     /// (ADR-0057).
     pub models: bool,
+    /// The Worker's own `wrangler.toml`, where doctor read one (ADR-0116).
+    pub wrangler: Option<crate::Wrangler>,
 }

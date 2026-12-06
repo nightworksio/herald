@@ -35,7 +35,7 @@ It calls:
 Its requests carry:
 
 - the bot token as `Authorization: Bot`, and herald's `User-Agent`; a webhook's or an interaction's own token in its URL
-- each post's embed: its title, its first part, its colour, its time and a link holding its marker; its link and subscribe buttons and its role mentions
+- each post's embed: its title, its first part, its colour, its time and a link holding its marker; its link and subscribe buttons, its role mentions and the user id of the person its event names that it mentions
 - a subscriber's user id in the path, and `X-Audit-Log-Reason`, where it gives or takes the opt-in role
 - the bot token, intents 0 and the operating system in the gateway's IDENTIFY, where interactions come by gateway
 
@@ -75,7 +75,7 @@ It calls:
 Its requests carry:
 
 - the token, or the application service's token for its answers, as `Authorization: Bearer`, and herald's `User-Agent`
-- each post's text and HTML, the user ids of the route's subscribers it mentions, and its route and marker
+- each post's text and HTML, the user ids of the route's subscribers and of the person its event names that it mentions, and its route and marker
 
 ### `slack`
 
@@ -103,7 +103,7 @@ It calls:
 Its requests carry:
 
 - the bot token as `Authorization: Bearer`; a webhook's or a response URL's own secret in its URL
-- each post's blocks: its title, its text, its links, its buttons and the `<@user>` mentions of the route's subscribers
+- each post's blocks: its title, its text, its links, its buttons and the `<@user>` mentions of the route's subscribers and of the person its event names
 - with a bot token, each post's route and marker as its `metadata`
 - `team_id` on every call where `team` is set
 
@@ -134,7 +134,7 @@ Its requests carry:
 
 - the webhook's URL, which is its credential, and each post's Adaptive Card
 - the bot's app id and client secret, to the sign-in service alone; the token it answers as `Authorization: Bearer`, to the service URL's origin alone; and herald's `User-Agent`
-- each post's Adaptive Card, the Microsoft Entra object ids of the route's subscribers it mentions, and its conversation id
+- each post's Adaptive Card, the Microsoft Entra object ids of the route's subscribers and of the person its event names that it mentions, the person's `[people]` name as their mention's label, and its conversation id
 
 ### `email`
 
@@ -167,7 +167,7 @@ It calls:
 
 Its requests carry:
 
-- each announcement as one MIME message: its sender, its recipients, its subject, its text and HTML parts, and the headers that thread its later parts
+- each announcement as one MIME message: its sender, its recipients or the address of the person its event names that the route mentions, its subject, its text and HTML parts, and the headers that thread its later parts
 - the transport's credential, to its own host alone: a request signed by AWS Signature Version 4, a Basic or bearer API key, a server token, a client secret or service account assertion to the sign-in service, or an SMTP password or XOAUTH2 token
 - herald's `User-Agent`, on each HTTP request
 
@@ -665,6 +665,13 @@ An event's entry names, in its `OfRepository`, the host and the full path of the
 Kept by every store that keeps records.
 No setting bounds how long it is kept.
 Not encrypted beyond the seal: `key`, what the status page's links are signed under: whoever reads the store can sign a link, and can already read everything the page shows; `herald status --new-key` replaces it.
+
+## The status and store tokens
+
+| Token | Sent as | What it opens |
+|-------|---------|---------------|
+| each token whose SHA-256 `[status] tokens` holds, as `herald token status` prints it | `Authorization: Bearer <token>` | `/herald/status.json`, the status page's JSON, and nothing else (ADR-0099) |
+| each token whose SHA-256 `[store] tokens` holds, as `herald token store` prints it, on a `d1` or `durable-object` store | `Authorization: Bearer <token>` | the Worker's `/herald/store`, where it runs the statements herald keeps its records with: whoever holds one reads and writes every record above, sealed ones as sealed, as a run of herald does, and reaches what `herald queue`, `herald status`, `herald rerun --apply` and `herald peer log` reach; with none, the Worker serves no store endpoint (ADR-0119) |
 
 ## What herald never does
 

@@ -74,6 +74,12 @@ impl DestinationConfig for DestinationOptions {
         self.interactions.as_ref().map(Interactions::answering)
     }
 
+    fn person(&self, id: &str) -> Result<(), String> {
+        crate::request::user_id(id)
+            .then_some(())
+            .ok_or_else(|| "a Slack member id is written such as U0123456789".to_owned())
+    }
+
     fn workspace(&self) -> Result<String, String> {
         if self.token.is_none() {
             return Err(

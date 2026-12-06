@@ -311,6 +311,10 @@ pub struct Mentions {
     /// Whether it mentions the subscribers herald keeps, where the destination
     /// keeps none of its own.
     pub subscribers: bool,
+    /// The text attribute whose value names the one person of `[people]`
+    /// it mentions, where it mentions one: by their id on its destination,
+    /// or, where it mails, as a recipient.
+    pub people: Option<String>,
 }
 
 /// How a route keeps its newest announcement pinned: each pin unpins the

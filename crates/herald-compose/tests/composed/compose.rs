@@ -4,6 +4,7 @@
 mod activity;
 mod answering;
 mod forgejo;
+mod fronted;
 mod gitlab;
 mod logged;
 mod merging;

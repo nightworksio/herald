@@ -16,6 +16,7 @@ use super::boards::BoardRoute;
 use crate::views::{Report, Rule};
 
 mod acting;
+mod mentioned;
 mod rendering;
 
 /// What a route may name among its sources beside `[sources]`: the apps,
@@ -673,6 +674,7 @@ impl Loader<'_> {
             mentions: Mentions {
                 roles: mentioned(route.mentions.roles, options.opt_in_role()),
                 subscribers: route.mentions.subscribers,
+                people: route.mentions.people.clone(),
             },
             late_release: route.late_release,
             edits: route.edits,
@@ -703,6 +705,12 @@ impl Loader<'_> {
             .ok()?;
         self.quiet_holds(delivery.quiet.as_ref(), &sample_kinds, (&path, &span))
             .then_some(())?;
+        self.people_mentioned(
+            route.mentions.people.as_deref(),
+            &sample_kinds,
+            (&path, &span),
+        )
+        .then_some(())?;
         let (filter, origins) = self.route_filter(
             (&path, &route.sources, &sample_kinds),
             sources,
