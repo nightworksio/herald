@@ -15,7 +15,9 @@ pub(super) struct WasiTimer;
 
 impl Timer for WasiTimer {
     fn sleep(&self, duration: std::time::Duration) -> impl Future<Output = ()> + Send {
-        SendWrapper::new(wstd::task::sleep(duration.into()))
+        SendWrapper::new(async move {
+            wstd::task::sleep(duration.into()).await;
+        })
     }
 }
 
