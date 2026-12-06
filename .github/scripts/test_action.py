@@ -106,7 +106,7 @@ class Command(Run):
         )
 
     def test_an_unknown_command_is_refused(self):
-        self.refused("herald's command input is announce, poll, housekeep, merge-queue or doctor", command="rerun")
+        self.refused("herald's command input is announce, poll, housekeep, merge-queue, doctor or deploy", command="rerun")
 
     def test_an_input_another_command_takes_is_refused(self):
         self.refused("herald's tag input is announce's alone", command="poll", tag="v1.2.3")
@@ -165,6 +165,59 @@ class Args(Run):
 
     def test_args_of_blank_lines_alone_is_refused(self):
         self.refused("herald's args input names no argument", args=" \n\n")
+
+
+WORKER = {"host": "worker", "given_cloudflare_token": "true", "given_cloudflare_account": "true"}
+DENO = {"host": "deno", "given_deno_token": "true", "given_deno_app": "true"}
+
+
+class Deploy(Run):
+    def checked(self, event: str = "push", **inputs: str):
+        checked = self.run_sh("check", event, command="deploy", **inputs)
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        self.assertEqual(self.output.read_text(), "")
+
+    def test_a_worker_or_deno_is_deployed_with_its_own_credentials_alone(self):
+        self.checked(**WORKER)
+        self.checked(**WORKER, models="true", tree="deploy")
+        self.checked("release", **DENO, tree="deploy")
+        self.refused(
+            "herald deploys a Worker with the cloudflare-api-token and cloudflare-account-id inputs: give both",
+            "push", command="deploy", host="worker", given_cloudflare_token="true",
+        )
+        self.refused(
+            "herald deploys to Deno Deploy with the deno-token and deno-app inputs: give both",
+            "push", command="deploy", host="deno", given_deno_app="true",
+        )
+        self.refused("herald's deno-token and deno-app inputs deploy to Deno Deploy alone", "push", command="deploy", **WORKER, given_deno_token="true")
+        said = "herald's cloudflare-api-token, cloudflare-account-id and models inputs deploy a Worker alone"
+        self.refused(said, "push", command="deploy", **DENO, given_cloudflare_account="true")
+        self.refused(said, "push", command="deploy", **DENO, models="true")
+
+    def test_a_host_is_a_worker_or_deno(self):
+        for host in ("", "lambda", "Worker"):
+            self.refused("herald's host input is worker or deno", "push", command="deploy", host=host, given_deno_token="true", given_deno_app="true")
+
+    def test_a_deploy_s_inputs_are_refused_on_every_other_command(self):
+        said = "herald's host, models, tree, cloudflare-api-token, cloudflare-account-id, deno-token and deno-app inputs are deploy's alone"
+        for inputs in (WORKER, {"models": "true"}, {"tree": "deploy"}, {"given_deno_app": "true"}, {"given_cloudflare_token": "true"}):
+            self.refused(said, command="poll", **inputs)
+            self.refused(said, args="poll", **inputs)
+        self.refused("herald's private input is announce's, poll's and merge-queue's alone", command="deploy", private="true", **WORKER)
+        self.refused("herald's models input is true or false", command="deploy", models="yes", **WORKER)
+
+    def test_a_deploy_is_refused_in_a_job_a_pull_request_event_starts(self):
+        for event in PULL_REQUEST_EVENTS:
+            self.refused(
+                f"herald deploys nothing in a job a {event} event starts, which may run a pull request's code: deploy on a push, a release or a schedule of the base repository's own (ADR-0087)",
+                event, command="deploy", **WORKER,
+            )
+
+    def test_run_sh_leaves_a_deploy_to_deploy_sh(self):
+        ran = self.run_sh("run", "push", command="deploy", **WORKER)
+        self.assertEqual(ran.returncode, 1)
+        self.assertIn("::error::run.sh runs no deploy: deploy.sh does", ran.stdout)
+        self.assertFalse(self.ran.exists())
 
 
 class Mode(Run):

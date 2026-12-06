@@ -1,6 +1,7 @@
 //! The security page `.docs/security.md`: each permission, host and
-//! payload each kind declares, each record a store keeps, and what herald
-//! never does, each line held by a named test (ADR-0100).
+//! payload each kind declares, each record a store keeps, where secrets are
+//! read and the Action's deploy sends its credentials, and what herald never
+//! does, each such line held by a named test (ADR-0100).
 
 use std::fmt::Write as _;
 
@@ -47,6 +48,57 @@ pub const NEVER: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// Where a secret is read, and where each credential the Action's deploy
+/// takes goes: each claim, the test that holds it and the file the test is
+/// in.
+pub const SECRETS: &[(&str, &str, &str)] = &[
+    (
+        "`herald lambda` reads its secrets from the one AWS Secrets Manager secret `HERALD_SECRETS_ARN` names, once, before its first invocation, with the function's own role (ADR-0135).",
+        "a_secret_held_in_secrets_manager_is_read_once_with_the_role_and_verifies_a_webhook",
+        "crates/herald/src/tests/lambda.rs",
+    ),
+    (
+        "The shipped Lambda template lets the function's role read that one secret and no other.",
+        "the_shipped_function_may_read_the_one_secret_its_stack_names",
+        "crates/herald/src/tests/lambda.rs",
+    ),
+    (
+        "A secret that secret holds and that is also given another way is refused as given twice, naming it alone.",
+        "a_secret_a_store_holds_is_read_and_one_also_given_another_way_clashes",
+        "crates/herald-environment/src/lib.rs",
+    ),
+    (
+        "The Action's deploy hands `cloudflare-api-token` and `cloudflare-account-id` to wrangler alone, as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and its `token` to `gh` alone; herald and npm hold none of them (ADR-0136).",
+        "test_a_worker_is_deployed_by_wrangler_with_the_cloudflare_credentials_alone",
+        ".github/scripts/test_action_deploy.py",
+    ),
+    (
+        "The Action's deploy hands `deno-token` and `deno-app` to its Deno Deploy client alone.",
+        "test_the_deno_token_is_sent_to_deno_deploy_alone",
+        ".github/scripts/test_action_deploy.py",
+    ),
+    (
+        "That client sends `deno-token` to `api.deno.com` alone, as the bearer of each request.",
+        "test_each_file_is_deployed_to_api_deno_com_alone_with_the_token_as_bearer",
+        ".github/scripts/test_action_deno.py",
+    ),
+    (
+        "The Action deploys an archive only once it matches the release's `SHA256SUMS` and its attestation names herald's release-build workflow at the release's tag.",
+        "test_an_archive_whose_attestation_fails_is_not_deployed",
+        ".github/scripts/test_action_deploy.py",
+    ),
+    (
+        "The Action's deploy replaces none of the archive's files with the operator's but `worker/wrangler.toml` and `worker/files.mjs`.",
+        "test_a_tree_replaces_none_of_the_archive_s_files_but_the_operator_s_own",
+        ".github/scripts/test_action_deploy.py",
+    ),
+    (
+        "The Action deploys nothing in a job a `pull_request` or `pull_request_target` event starts.",
+        "test_a_deploy_is_refused_in_a_job_a_pull_request_event_starts",
+        ".github/scripts/test_action.py",
+    ),
+];
+
 /// The page.
 #[must_use]
 pub fn security() -> String {
@@ -69,11 +121,19 @@ pub fn security() -> String {
     for record in RECORDS {
         page.push_str(&kept(record));
     }
+    page.push_str("\n## Secrets and the Action's deploy\n\nWhere a secret is read, and where each credential the Action's deploy takes goes. Each line is held by the named test.\n\n");
+    page.push_str(&held(SECRETS));
     page.push_str("\n## What herald never does\n\nEach line is held by the named test.\n\n");
-    for (claim, test, file) in NEVER {
-        let _ = writeln!(page, "- {claim} (`{test}`, {file})");
-    }
+    page.push_str(&held(NEVER));
     page
+}
+
+/// `claims`, each a line naming the test that holds it and its file.
+fn held(claims: &[(&str, &str, &str)]) -> String {
+    claims
+        .iter()
+        .map(|(claim, test, file)| format!("- {claim} (`{test}`, {file})\n"))
+        .collect()
 }
 
 /// The section of the kind `declared` names.

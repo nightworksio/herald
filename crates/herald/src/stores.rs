@@ -30,6 +30,15 @@ impl<'a> Native<'a> {
             connect,
         }
     }
+
+    /// The native binary, holding the secrets a secret store gave as `held`
+    /// besides those its environment names (ADR-0135).
+    pub(crate) fn holding(self, held: BTreeMap<String, String>) -> Self {
+        Self {
+            secrets: self.secrets.holding(held),
+            ..self
+        }
+    }
 }
 
 impl Host for Native<'_> {

@@ -284,6 +284,32 @@ fn on_gitlab_the_operator_is_told_why_no_job_is_written_and_picks_a_host() {
     ] {
         assert!(out.contains(said));
     }
+    assert!(!out.contains("command: deploy"), "{out}");
+}
+
+#[test]
+fn a_host_the_action_deploys_is_said_so_on_a_forge_whose_ci_runs_it() {
+    let directory = tempfile::tempdir().unwrap();
+    git(directory.path(), "git@github.com:owner/app.git");
+    let asked = ["--chat", "slack", "--runs", "none", "--yes", "--host"];
+    let deployed = "herald's Action deploys the worker host from a release's attested archive with command: deploy and host: worker; https://github.com/nightworksio/herald/blob/main/deploy/README.md#from-the-action says how.";
+    let (done, out) = init(
+        directory.path(),
+        &[&asked[..], &["worker"]].concat(),
+        "",
+        Some(key()),
+    );
+    assert_eq!(done, Ok(crate::DONE));
+    assert!(out.contains(deployed), "{out}");
+    std::fs::remove_file(directory.path().join("herald.toml")).unwrap();
+    let (done, out) = init(
+        directory.path(),
+        &[&asked[..], &["lambda"]].concat(),
+        "",
+        Some(key()),
+    );
+    assert_eq!(done, Ok(crate::DONE));
+    assert!(!out.contains("command: deploy"), "{out}");
 }
 
 #[test]

@@ -43,7 +43,10 @@ config, and `herald doctor` judges it.
   `--runs` is `none` where absent, and `gitlab-ci` is refused.
 - `none` writes the config alone and prints the
   `herald doctor --layer <host>` line for the host `--host` names,
-  `server` where absent; `herald doctor --layer` lists every host.
+  `server` where absent; `herald doctor --layer` lists every host. For
+  `worker` and `deno` on GitHub or Forgejo it also names the Action's
+  `command: deploy`, which deploys that host from a release's attested
+  archive ([deploy](../deploy/README.md#from-the-action)).
 
 It names each secret and writes no secret's value. After writing it says,
 for each secret, where the forge keeps it and the section below on making

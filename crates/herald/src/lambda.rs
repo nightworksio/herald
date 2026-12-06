@@ -6,6 +6,9 @@
 //! - work handed in so is done over the request, answered again;
 //! - a scheduled event polls the sources, keeps house and forgets the keys
 //!   read longest ago.
+//!
+//! Before it takes the first, it reads herald's secrets from the AWS Secrets
+//! Manager secret [`SECRETS_ARN`] names, where it names one (ADR-0135).
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -18,7 +21,7 @@ use herald_aws::{
 use herald_compose::{Composed, Host as _, Hosting, Left, Told};
 use herald_config::{Config, Uses};
 use herald_core::media;
-use herald_environment::EnvSecrets;
+use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{Admission, Inbound, Reply};
 use herald_ports::{Clock as _, Http, Method, Request, Secret, SecretText, Secrets as _};
 use herald_server::Heard;
@@ -40,6 +43,18 @@ pub(crate) const CREDENTIALS: [&str; 3] = [ACCESS_KEY_ID, SECRET_ACCESS_KEY, SES
 const SERVICE: &str = "lambda";
 /// The version of the runtime API every path names.
 const VERSION: &str = "2018-06-01";
+/// The variable naming the AWS Secrets Manager secret herald's secrets are
+/// read from (ADR-0135).
+pub(crate) const SECRETS_ARN: &str = "HERALD_SECRETS_ARN";
+/// The service herald's secrets are read from, as its endpoint names it.
+const SECRETS_SERVICE: &str = "secretsmanager";
+/// Secrets Manager's identifier, as the variable naming its endpoint,
+/// `AWS_ENDPOINT_URL_SECRETS_MANAGER`, writes it.
+const SECRETS_ENDPOINT: &str = "secrets_manager";
+/// What a request to Secrets Manager's JSON API carries.
+const SECRETS_JSON: &str = "application/x-amz-json-1.1";
+/// The action reading a secret's value.
+const GET_SECRET_VALUE: &str = "secretsmanager.GetSecretValue";
 /// What an event handing the function its own work says it is.
 const WORK: &str = "work";
 /// The variable setting the most an event invocation may carry, in bytes.
@@ -49,15 +64,76 @@ pub(crate) const EVENT_MOST: &str = "HERALD_LAMBDA_EVENT_MOST";
 /// <https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html>.
 pub(crate) const EVENT_LIMIT: usize = 1024 * 1024;
 
-/// How the function hands itself work: its name, its region, where Lambda
-/// is reached, and its role's credentials.
-struct Handing {
-    function: String,
+/// The function's region and its role's credentials, as Lambda sets them.
+struct Role {
     region: String,
-    endpoint: Endpoint,
     access_key_id: Secret,
     secret_access_key: Secret,
     session_token: Option<Secret>,
+}
+
+impl Role {
+    /// The function's region and its role's credentials.
+    ///
+    /// # Errors
+    ///
+    /// The variable Lambda left unset.
+    async fn read(vars: &BTreeMap<String, String>) -> Result<Self, &'static str> {
+        let secrets = EnvSecrets::from_vars(vars.clone());
+        let [id, key, token] = CREDENTIALS;
+        Ok(Self {
+            region: vars.get(REGION).ok_or(REGION)?.clone(),
+            access_key_id: secrets.secret(id).await.map_err(|_| id)?,
+            secret_access_key: secrets.secret(key).await.map_err(|_| key)?,
+            session_token: secrets.secret(token).await.ok(),
+        })
+    }
+
+    /// Where `service` is reached in the function's region, or where the
+    /// variable naming its endpoint, after `variable`, names.
+    fn endpoint(&self, service: &str, variable: &str, vars: &BTreeMap<String, String>) -> Endpoint {
+        Endpoint::new(
+            service,
+            &self.region,
+            configured(variable, |name| vars.get(name).map(String::as_str)),
+        )
+    }
+
+    /// `request` to `service` at `endpoint`'s `path`, of the media `kind`,
+    /// with the `x-amz-` headers `amz`, signed with the role's credentials
+    /// at `now`.
+    fn signed(
+        &self,
+        request: Request,
+        (endpoint, path): (&Endpoint, &str),
+        service: &str,
+        (kind, amz): (&str, &[(&str, &str)]),
+        now: Timestamp,
+    ) -> Request {
+        signed(
+            request,
+            &endpoint.canonical(path),
+            Some(kind),
+            amz,
+            &Signing {
+                access_key_id: &self.access_key_id,
+                secret_access_key: &self.secret_access_key,
+                session_token: self.session_token.as_ref(),
+                region: &self.region,
+                service,
+                host: endpoint.host(),
+            },
+            now,
+        )
+    }
+}
+
+/// How the function hands itself work: its name, where Lambda is reached,
+/// and its role.
+struct Handing {
+    function: String,
+    endpoint: Endpoint,
+    role: Role,
     most: usize,
 }
 
@@ -68,20 +144,11 @@ impl Handing {
     ///
     /// The variable Lambda left unset.
     async fn read(vars: &BTreeMap<String, String>) -> Result<Self, &'static str> {
-        let secrets = EnvSecrets::from_vars(vars.clone());
-        let [id, key, token] = CREDENTIALS;
-        let region = vars.get(REGION).ok_or(REGION)?.clone();
+        let role = Role::read(vars).await?;
         Ok(Self {
             function: vars.get(FUNCTION).ok_or(FUNCTION)?.clone(),
-            endpoint: Endpoint::new(
-                SERVICE,
-                &region,
-                configured(SERVICE, |name| vars.get(name).map(String::as_str)),
-            ),
-            region,
-            access_key_id: secrets.secret(id).await.map_err(|_| id)?,
-            secret_access_key: secrets.secret(key).await.map_err(|_| key)?,
-            session_token: secrets.secret(token).await.ok(),
+            endpoint: role.endpoint(SERVICE, SERVICE, vars),
+            role,
             most: vars
                 .get(EVENT_MOST)
                 .and_then(|most| most.parse().ok())
@@ -96,22 +163,98 @@ impl Handing {
         let path = format!("/2015-03-31/functions/{}/invocations", self.function);
         let request =
             Request::new(Method::Post, SecretText::plain(self.endpoint.at(&path))).body(event);
-        signed(
+        self.role.signed(
             request,
-            &self.endpoint.canonical(&path),
-            Some(media::JSON),
-            &[("Invocation-Type", "Event")],
-            &Signing {
-                access_key_id: &self.access_key_id,
-                secret_access_key: &self.secret_access_key,
-                session_token: self.session_token.as_ref(),
-                region: &self.region,
-                service: SERVICE,
-                host: self.endpoint.host(),
-            },
+            (&self.endpoint, &path),
+            SERVICE,
+            (media::JSON, &[("Invocation-Type", "Event")]),
             now,
         )
     }
+}
+
+/// herald's secrets as the Secrets Manager secret `arn` holds them, read
+/// with the function's role (ADR-0135).
+///
+/// # Errors
+///
+/// Where the role is not set, or the secret cannot be read or holds no JSON
+/// object of each secret's name and its text. No error names a value.
+async fn managed(
+    arn: &str,
+    vars: &BTreeMap<String, String>,
+    connect: Connect<'_>,
+) -> Result<BTreeMap<String, String>, String> {
+    let role = Role::read(vars).await.map_err(|unset| {
+        format!("{SECRETS_ARN} names a secret, and {unset} is not set to read it with")
+    })?;
+    let endpoint = role.endpoint(SECRETS_SERVICE, SECRETS_ENDPOINT, vars);
+    let http = connect.reach(endpoint.url())?;
+    let body = json!({ "SecretId": arn }).to_string().into_bytes();
+    let request = Request::new(Method::Post, SecretText::plain(endpoint.at("/"))).body(body);
+    let request = role.signed(
+        request,
+        (&endpoint, "/"),
+        SECRETS_SERVICE,
+        (SECRETS_JSON, &[("Target", GET_SECRET_VALUE)]),
+        SystemClock.now(),
+    );
+    let unread = |why: String| format!("the secret {arn} could not be read: {why}");
+    let response = http
+        .send(request)
+        .await
+        .map_err(|error| unread(error.to_string()))?;
+    if !response.succeeded() {
+        return Err(unread(format!(
+            "Secrets Manager answered {}{}",
+            response.status,
+            refusal(&response.body)
+        )));
+    }
+    held(arn, &response.body)
+}
+
+/// The kind of error Secrets Manager's answer `body` names, after a colon,
+/// where it names one.
+fn refusal(body: &[u8]) -> String {
+    serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|answer| {
+            let kind = answer.get("__type")?.as_str()?;
+            Some(format!(
+                ", {}",
+                kind.rsplit_once('#').map_or(kind, |(_, kind)| kind)
+            ))
+        })
+        .unwrap_or_default()
+}
+
+/// The secrets the answer `body` to `GetSecretValue` for `arn` holds: its
+/// `SecretString`, one JSON object of each secret's name and its text.
+///
+/// # Errors
+///
+/// Where it holds no such object, naming the first name whose value is not
+/// text, and never a value.
+fn held(arn: &str, body: &[u8]) -> Result<BTreeMap<String, String>, String> {
+    let unheld =
+        || format!("the secret {arn} holds no JSON object of each secret's name and its text");
+    let answer: Value = serde_json::from_slice(body).map_err(|_| unheld())?;
+    let text = answer
+        .get("SecretString")
+        .and_then(Value::as_str)
+        .ok_or_else(unheld)?;
+    let object: serde_json::Map<String, Value> =
+        serde_json::from_str(text).map_err(|_| unheld())?;
+    object
+        .into_iter()
+        .map(|(name, value)| match value {
+            Value::String(text) => Ok((name, text)),
+            _ => Err(format!(
+                "the secret {arn} holds {name} as something other than text"
+            )),
+        })
+        .collect()
 }
 
 /// A request a function URL or an HTTP API carried, as herald reads it.
@@ -364,7 +507,11 @@ pub(crate) async fn lambda(
         })?;
     let runtime = connect.wait(&api)?;
     let lambda = Hosting::Lambda;
-    let native = Native::new(vars, connect);
+    let held = match vars.get(SECRETS_ARN).filter(|arn| !arn.is_empty()) {
+        Some(arn) => managed(arn, vars, connect).await?,
+        None => BTreeMap::new(),
+    };
+    let native = Native::new(vars, connect).holding(held);
     let composed = Composed::new(native, config, lambda, Uses::Serves, lambda.name()).await?;
     let (handing, unhanded) = match Handing::read(vars).await {
         Ok(handing) => {
@@ -393,6 +540,41 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_secret_holds_an_object_of_texts_and_its_refusal_names_no_value() {
+        let arn = "arn:aws:secretsmanager:eu-west-1:1:secret:herald";
+        let answer = |secret: &str| json!({ "SecretString": secret }).to_string();
+        assert_eq!(
+            held(arn, answer(r#"{"TOKEN":"hunter2"}"#).as_bytes()),
+            Ok(BTreeMap::from([("TOKEN".to_owned(), "hunter2".to_owned())]))
+        );
+        let unheld =
+            format!("the secret {arn} holds no JSON object of each secret's name and its text");
+        for body in [
+            answer("hunter2"),
+            answer("[]"),
+            json!({ "SecretBinary": "aHVudGVyMg==" }).to_string(),
+            "not json".to_owned(),
+        ] {
+            assert_eq!(held(arn, body.as_bytes()), Err(unheld.clone()), "{body}");
+        }
+        assert_eq!(
+            held(arn, answer(r#"{"TOKEN":7}"#).as_bytes()),
+            Err(format!(
+                "the secret {arn} holds TOKEN as something other than text"
+            ))
+        );
+        assert_eq!(
+            refusal(br#"{"__type":"com.amazonaws#ResourceNotFoundException","message":"m"}"#),
+            ", ResourceNotFoundException"
+        );
+        assert_eq!(
+            refusal(br#"{"__type":"AccessDeniedException"}"#),
+            ", AccessDeniedException"
+        );
+        assert_eq!(refusal(b"<html>"), "");
+    }
 
     #[test]
     fn a_request_carries_its_query_only_where_it_has_one() {

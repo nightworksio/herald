@@ -121,8 +121,9 @@ on Node and Bun.
 A process reads a secret from its environment, from the file its
 `<NAME>_FILE` variable names, or from the file named as it is in the directory
 `HERALD_SECRETS_DIR` names. Each file is read when the secret is asked for,
-less one line ending. A secret given more than one way is refused, naming the
-clash.
+less one line ending. `herald lambda` also reads the AWS Secrets Manager
+secret `HERALD_SECRETS_ARN` names ([below](#aws-lambda)). A secret given more
+than one way is refused, naming the clash.
 
 ## Requests herald makes on others' behalf
 
@@ -134,10 +135,63 @@ service resolve nothing themselves, so they fetch nothing of this until told
 their host's egress is guarded, as
 [below](#fetching-on-others-behalf-where-herald-cannot-resolve-names) says.
 
+## From the Action
+
+`command: deploy` of herald's Action deploys a release's archive from your
+repository (ADR-0136). It runs `herald doctor --layer <host>` on the config
+and stops at anything it lacks there; downloads the release's archive for
+`host`, checks it against the release's `SHA256SUMS` and verifies its
+attestation as it does the binary's; lays `tree`, a directory of your
+repository laid out as `deploy/` is, over the archive; and puts the config
+where the entry point reads it. `tree` replaces none of the archive's files
+but `worker/wrangler.toml` and `worker/files.mjs`. A job a `pull_request` or
+`pull_request_target` event starts deploys nothing.
+
+- `host: worker` sets up Node 24 and runs `wrangler deploy` from `worker/`,
+  at the version `deploy/tools` locks, with `cloudflare-api-token` and
+  `cloudflare-account-id`, which reach wrangler alone. `models: true` deploys
+  `herald-wasm-worker-models.tar.gz`. Give your `wrangler.toml`, with your D1
+  database's id where the store is `d1`, as `tree`'s `worker/wrangler.toml`.
+- `host: deno` makes a new revision of the Deno Deploy app `deno-app` with
+  `deno-token`, an organization access token sent to `api.deno.com` alone,
+  and waits until it starts. The config is laid at the archive's root, so
+  create the app once with the entrypoint `deno/main.ts` and `HERALD_CONFIG`
+  set to `/app/src/herald.toml`, beside the secrets in its environment
+  variables.
+
+```yaml
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: herald-deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: deploy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nightworksio/herald@<commit-sha>
+        with:
+          command: deploy
+          host: worker
+          tree: deploy
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+```
+
 ## Cloudflare Workers
 
 Put `herald.toml` beside `worker/wrangler.toml`, list any template files it
-names in `worker/files.mjs`, and run `wrangler deploy` from `worker/`.
+names in `worker/files.mjs`, and run `wrangler deploy` from `worker/`, or
+deploy it [from the Action](#from-the-action).
 
 - `[store] kind = "d1"` reads the `HERALD_DB` binding: create the database
   with `wrangler d1 create herald` and set its id in `wrangler.toml`.
@@ -160,7 +214,8 @@ names in `worker/files.mjs`, and run `wrangler deploy` from `worker/`.
 
 Run `deno run --allow-read --allow-net --allow-env --allow-sys
 --unstable-cron --unstable-kv deploy/deno/main.ts` beside `herald.toml`, or
-deploy it to Deno Deploy. `HERALD_CONFIG` names another config file. It
+deploy it to Deno Deploy, [from the Action](#from-the-action) or by hand.
+`HERALD_CONFIG` names another config file. It
 listens on `HERALD_LISTEN`, or where unset on the config's `[server]
 listen`; Deno Deploy chooses its own. `HERALD_POLL_CRON` and
 `HERALD_HOUSEKEEP_CRON` set the rounds' crons, every five minutes and hourly
@@ -194,6 +249,12 @@ Put the `herald` binary from the release's
 - The `Rounds` schedule polls, keeps house and forgets the keys read longest
   ago.
 - `Table` names the DynamoDB table the function may read and write.
+- `Secrets` names, by its ARN, the Secrets Manager secret holding herald's
+  secrets: one JSON object of each secret's name and its value, such as
+  `{"HERALD_WEBHOOK": "..."}`. The function reads it once, before its first
+  invocation, from `HERALD_SECRETS_ARN`, with its own role, which may read
+  that secret and no other (ADR-0135). A secret also set in the function's
+  environment is refused as given twice.
 - `Memory`, `Timeout` and `LogRetention` size the function and its logs: 256
   MB, 900 seconds and 30 days where not given.
 - `Concurrency` reserves how many invocations may run at once; none is
