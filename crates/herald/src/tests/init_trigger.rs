@@ -102,6 +102,26 @@ fn a_token_it_cannot_classify_is_a_doubt_said_and_release_unasked() {
 }
 
 #[test]
+fn a_workflow_directory_init_cannot_read_through_is_a_doubt() {
+    let directory = tempfile::tempdir().unwrap();
+    git(directory.path(), "git@github.com:owner/app.git");
+    std::fs::create_dir_all(directory.path().join(".github/workflows/release.yml")).unwrap();
+    let commit = commit();
+    let (done, out) = init(
+        directory.path(),
+        &slack(&commit, &["--print", "--yes"]),
+        "",
+        None,
+    );
+    assert_eq!(done, Ok(crate::DONE));
+    assert!(
+        out.contains("/.github/workflows/release.yml could not be read: "),
+        "{out}"
+    );
+    assert!(out.contains(", so it is not known whether a workflow makes a release; whether herald.yml runs on that release is not known, so the default is release: answer dispatch or job where it does not.\n"), "{out}");
+}
+
+#[test]
 fn in_doubt_the_operator_is_asked_and_a_job_is_printed_and_no_workflow_written() {
     let directory = tempfile::tempdir().unwrap();
     git(directory.path(), "git@github.com:owner/app.git");
@@ -247,5 +267,5 @@ fn forgejo_offers_no_dispatch_and_doubts_any_release_its_workflows_make() {
         Some(key()),
     );
     assert_eq!(done, Ok(crate::DONE));
-    assert!(out.contains(".forgejo/workflows/release.yaml:5 makes a release (actions/forgejo-release), and Forgejo documents no rule on whether a release a workflow makes starts another; whether herald.yml runs on that release is not known, so the default is release"));
+    assert!(out.contains(".forgejo/workflows/release.yaml:5 makes a release (actions/forgejo-release) with the run's own token, and Forgejo documents no rule on whether a release a workflow makes starts another; whether herald.yml runs on that release is not known, so the default is release"));
 }

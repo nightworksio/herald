@@ -8,7 +8,7 @@ use std::path::Path;
 use herald_sources_forge::Forge;
 
 use super::made::{Detected, Making, detected};
-use super::workflow::{Ci, Workflow, dispatching};
+use super::workflow::{Ci, FILE, Workflow, dispatching};
 use crate::asking::{Asking, Question};
 
 /// Why `--trigger schedule` is refused on the markers store.
@@ -159,19 +159,15 @@ pub(crate) fn added(
     match workflow.trigger {
         Trigger::Release | Trigger::Schedule => None,
         Trigger::Dispatch => {
-            let file = Path::new(ci.file())
-                .file_name()
-                .and_then(std::ffi::OsStr::to_str)
-                .unwrap_or_default();
             let after = making.map_or_else(
                 || "the job that makes the release".to_owned(),
                 |making| format!("the job {}", making.job),
             );
             Some((
                 format!(
-                    "Add this step to the end of {after} in {into}, and give that job actions: write in its permissions, so it starts {file} for the release it made. {UNTAGGED}"
+                    "Add this step to the end of {after} in {into}, and give that job actions: write in its permissions, so it starts {FILE} for the release it made. {UNTAGGED}"
                 ),
-                dispatching(file, enterprise),
+                dispatching(enterprise),
             ))
         }
         Trigger::Job => {

@@ -274,6 +274,37 @@ fn the_run_s_own_token_wins_over_a_doubt_and_an_unread_file_is_a_doubt() {
         judged(Ci::Actions, dir, &files("on: push\n", "")),
         Detected::Unmade
     );
+    let refused = vec![("a.yml".to_owned(), Ok("jobs: [\n".to_owned()))];
+    let Detected::Unsure { making: None, why } = judged(Ci::Actions, dir, &refused) else {
+        panic!("not a doubt");
+    };
+    assert!(
+        why.starts_with(".github/workflows/a.yml is not read, which is not YAML ("),
+        "{why}"
+    );
+}
+
+#[test]
+fn a_workflow_shaped_otherwise_than_one_is_read_as_making_none() {
+    for text in [
+        "on: push\njobs: [publish]\n",
+        "on: push\njobs:\n  publish:\n    steps: none\n",
+        "on: push\njobs:\n  publish:\n    steps:\n      - uses:\n          name: softprops/action-gh-release\n",
+    ] {
+        assert_eq!(judged_one(Ci::Actions, text), Detected::Unmade, "{text}");
+    }
+}
+
+#[test]
+fn a_command_continued_past_the_run_s_end_is_read_to_it() {
+    let text = one_job(
+        "publish",
+        "      - env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          gh release create v1 \\\n",
+    );
+    assert_eq!(
+        judged_one(Ci::Actions, &text),
+        Detected::Own(making("publish", 12, "gh release create", Token::Own))
+    );
 }
 
 #[test]
@@ -288,7 +319,7 @@ fn on_forgejo_any_release_a_workflow_makes_is_a_doubt() {
     assert_eq!(making.map(|making| making.line), Some(9));
     assert_eq!(
         why,
-        ".forgejo/workflows/release.yml:9 makes a release (actions/forgejo-release), and Forgejo documents no rule on whether a release a workflow makes starts another"
+        ".forgejo/workflows/release.yml:9 makes a release (actions/forgejo-release) with the run's own token, and Forgejo documents no rule on whether a release a workflow makes starts another"
     );
     assert!(matches!(judged_one(Ci::Actions, &text), Detected::Own(_)));
 }
