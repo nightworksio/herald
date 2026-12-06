@@ -950,7 +950,7 @@ fn first_record(key: GestureKey, named: &str, entered: &Entered, now: Timestamp)
 /// What `queue` asks of the gestures that queue its pull requests.
 const fn asked(queue: &MergeQueue) -> EnterAsked<'_> {
     EnterAsked {
-        enter: &queue.enter,
+        enter: queue.enter.as_slice(),
         least: queue.least,
         vouches: queue.vouches,
         skew: queue.skew,

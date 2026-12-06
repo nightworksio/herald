@@ -11,7 +11,7 @@ use herald_core::merging::{AppliedBy, RoleLost, Runs, Updated, Vouches};
 use herald_kinds::{Branched, Merging, Writers, WritingApp};
 use herald_ports::DynHttp;
 
-use super::{Findings, Gap, Layer, Period, Rounds, Wake, gap, listed};
+use super::{Findings, Layer, Period, Rounds, Wake, gap, listed};
 use crate::prepare::{MergeReading, PreparedSource, Signing};
 use crate::{Applier, ROUND_SECRET};
 
