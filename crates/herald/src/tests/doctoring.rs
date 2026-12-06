@@ -167,6 +167,71 @@ fn each_layer_is_its_own_and_the_hosts_settings_are_read_here() {
     );
 }
 
+const ARN: &str = "arn:aws:secretsmanager:eu-west-1:111122223333:secret:herald";
+
+#[test]
+fn online_doctor_reads_the_secrets_the_secret_herald_secrets_arn_names_holds() {
+    let world = World::default();
+    {
+        let mut state = world.state.lock().unwrap();
+        state.discord = vec![
+            ("/users/@me".to_owned(), 200, "{}".to_owned()),
+            (
+                "/channels/1566200000000000100".to_owned(),
+                200,
+                "{}".to_owned(),
+            ),
+        ];
+        state.managed = Some((
+            200,
+            json!({ "ARN": ARN, "SecretString": json!({ "HERALD_DISCORD_TOKEN": "bot-token" }).to_string() }),
+        ));
+    }
+    let mut stored = setup(CONFIG);
+    stored.vars.remove("HERALD_DISCORD_TOKEN");
+    for (name, value) in [
+        ("HERALD_SECRETS_ARN", ARN),
+        ("AWS_REGION", "eu-west-1"),
+        ("AWS_ACCESS_KEY_ID", "AKID"),
+        ("AWS_SECRET_ACCESS_KEY", "secret-key"),
+    ] {
+        stored.vars.insert(name.to_owned(), value.to_owned());
+    }
+    let offline = herald(&stored, &world, &["doctor"]);
+    assert!(
+        offline.out.contains("HERALD_DISCORD_TOKEN"),
+        "{}",
+        offline.out
+    );
+    assert!(world.state.lock().unwrap().asked_for.is_empty());
+    let run = herald(&stored, &world, &["doctor", "--online"]);
+    assert_eq!(run.code, DONE, "{}", run.out);
+    assert!(
+        run.out
+            .contains("The destination \"discord\" takes its credential."),
+        "{}",
+        run.out
+    );
+    assert!(!run.out.contains("bot-token"), "{}", run.out);
+    assert_eq!(
+        world.state.lock().unwrap().asked_for,
+        [(
+            "secretsmanager.GetSecretValue".to_owned(),
+            json!({ "SecretId": ARN })
+        )]
+    );
+    world.state.lock().unwrap().managed = Some((400, json!({ "__type": "AccessDeniedException" })));
+    let refused = herald(&stored, &world, &["doctor", "--online"]);
+    assert_eq!(refused.code, STOPPED, "{}", refused.out);
+    assert!(
+        refused.out.contains(&format!(
+            "HERALD_SECRETS_ARN: reading the secrets Secrets Manager holds cannot be served: the secret {ARN} could not be read: Secrets Manager answered 400, AccessDeniedException."
+        )),
+        "{}",
+        refused.out
+    );
+}
+
 #[test]
 fn online_doctor_asks_each_destination_and_reads_every_secret() {
     let world = World::default();

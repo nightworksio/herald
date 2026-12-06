@@ -34,8 +34,14 @@ read with the function's role.
 4. **It is one more way a secret is given.** A secret it holds is read as
    one in the environment is; a secret it holds that is also given another
    way is refused as given twice, as ADR-0009 refuses any such secret.
-5. **Where it is set, it is the one secret read.** Without
-   `HERALD_SECRETS_ARN` the function reads its secrets as before.
+5. **Without it, nothing changes.** Without `HERALD_SECRETS_ARN` the
+   function reads its secrets as before.
+6. **doctor reads it online.** `herald doctor --online`, where
+   `HERALD_SECRETS_ARN` names a secret, reads it as the function does, with
+   the AWS credentials and region in doctor's own environment, and checks
+   the secrets it holds as it checks those in the environment; where it
+   cannot be read, that is a gap naming why. Offline, doctor does not
+   read it.
 
 ## Alternatives considered
 
@@ -52,6 +58,8 @@ read with the function's role.
   reads the one secret the stack names.
 - A secret changed in Secrets Manager reaches a function when it next
   starts.
+- `herald doctor --online` checks a Lambda's secrets from wherever the
+  operator holds AWS credentials that may read the secret.
 - The live check of the Lambda deploys the template with a secret of its
   own (ADR-0120).
 

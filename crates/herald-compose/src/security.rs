@@ -58,6 +58,11 @@ pub const SECRETS: &[(&str, &str, &str)] = &[
         "crates/herald/src/tests/lambda.rs",
     ),
     (
+        "`herald doctor --online` reads that secret where `HERALD_SECRETS_ARN` names one, with the AWS credentials in its own environment; offline, it does not read it.",
+        "online_doctor_reads_the_secrets_the_secret_herald_secrets_arn_names_holds",
+        "crates/herald/src/tests/doctoring.rs",
+    ),
+    (
         "The shipped Lambda template lets the function's role read that one secret and no other.",
         "the_shipped_function_may_read_the_one_secret_its_stack_names",
         "crates/herald/src/tests/lambda.rs",

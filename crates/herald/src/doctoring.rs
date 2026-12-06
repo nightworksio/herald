@@ -1,6 +1,8 @@
 //! `herald doctor`: what a config asks for that a layer cannot serve, read
 //! offline or, with `--online`, against every secret and each destination
-//! (ADR-0002), printed as lines or as JSON.
+//! (ADR-0002), printed as lines or as JSON. Online, it also reads the
+//! secrets the Secrets Manager secret `HERALD_SECRETS_ARN` names holds, as
+//! `herald lambda` does (ADR-0135).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -20,9 +22,10 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::cli::{Layer, Running};
+use super::lambda::{SECRETS_ARN, managed};
 use super::output::{say, say_json};
 use super::serving::hosting;
-use super::stores::{Native, composed};
+use super::stores::Native;
 use super::{Connect, DONE, MISTAKEN, STOPPED, place};
 
 mod federation;
@@ -286,21 +289,51 @@ pub(crate) async fn gaps(
     doctor(config, &hosting.layer(), &Hosting::layers(), &here).gaps
 }
 
-/// What doctor finds in `config` for `asked`.
+/// The secrets the Secrets Manager secret [`SECRETS_ARN`] names holds,
+/// read with the AWS credentials in `vars` where `online` asks, as
+/// `herald lambda` reads them (ADR-0135): none offline or where it names
+/// none, and the gap saying why where it cannot be read.
+async fn stored(
+    online: bool,
+    vars: &BTreeMap<String, String>,
+    connect: Connect<'_>,
+) -> (BTreeMap<String, String>, Option<Gap>) {
+    let Some(arn) = vars
+        .get(SECRETS_ARN)
+        .filter(|arn| online && !arn.is_empty())
+    else {
+        return (BTreeMap::new(), None);
+    };
+    match managed(arn, vars, connect).await {
+        Ok(held) => (held, None),
+        Err(why) => (
+            BTreeMap::new(),
+            Some(Gap {
+                feature: "reading the secrets Secrets Manager holds".to_owned(),
+                key: SECRETS_ARN.to_owned(),
+                why,
+                first_layer: None,
+            }),
+        ),
+    }
+}
+
+/// What doctor finds in `config` for `asked`, with the secrets `vars`
+/// names and those a secret store `held`.
 async fn findings(
     config: &Config,
     asked: DoctorArgs,
-    vars: &BTreeMap<String, String>,
+    (vars, held): (&BTreeMap<String, String>, &BTreeMap<String, String>),
     connect: Connect<'_>,
 ) -> Findings {
-    let secrets = EnvSecrets::from_vars(vars.clone());
+    let secrets = EnvSecrets::from_vars(vars.clone()).holding(held.clone());
     let here = here(vars, &secrets, asked.online).await;
     let mut findings = doctor(config, &asked.layer.0.layer(), &Hosting::layers(), &here);
     findings.extend(herald_flows::secrets(config, &secrets, &here).await);
     findings.extend(keys(config, &secrets, &RingSigner::default()).await);
     findings.extend(herald_flows::granted(config, SystemClock.now()));
     if asked.online {
-        let native = Native::new(vars, connect);
+        let native = Native::new(vars, connect).holding(held.clone());
         match Composed::dry(native, config.clone(), Uses::Announces, place(vars)).await {
             Ok(composed) => {
                 findings.extend(
@@ -325,17 +358,30 @@ async fn findings(
                 .push(format!("No destination is asked, as {why}.")),
         }
         if config.github_apps.values().any(|app| app.store_token) {
-            findings.extend(keeping(config, asked.layer.0, vars, connect).await);
+            findings.extend(keeping(config, asked.layer.0, (vars, held), connect).await);
         }
         if config
             .peers
             .values()
             .any(|peer| peer.rotation == Rotation::Signed)
         {
-            findings.extend(rotating(config, asked.layer.0, vars, connect).await);
+            findings.extend(rotating(config, asked.layer.0, (vars, held), connect).await);
         }
     }
     findings
+}
+
+/// herald composed on the native binary as `hosting` describes it, as a
+/// poll uses the config, with the secrets `vars` names and those a secret
+/// store `held`.
+async fn polling<'a>(
+    config: &Config,
+    (vars, held): (&'a BTreeMap<String, String>, &BTreeMap<String, String>),
+    connect: Connect<'a>,
+    hosting: Hosting,
+) -> Result<Composed<'a, Native<'a>>, String> {
+    let native = Native::new(vars, connect).holding(held.clone());
+    Composed::new(native, config.clone(), hosting, Uses::Polls, place(vars)).await
 }
 
 /// Whether the store `config` keeps records in on `hosting` keeps the
@@ -343,10 +389,10 @@ async fn findings(
 async fn keeping(
     config: &Config,
     hosting: Hosting,
-    vars: &BTreeMap<String, String>,
+    (vars, held): (&BTreeMap<String, String>, &BTreeMap<String, String>),
     connect: Connect<'_>,
 ) -> Findings {
-    match composed(config, vars, connect, hosting, Uses::Polls, place(vars)).await {
+    match polling(config, (vars, held), connect, hosting).await {
         Ok(composed) => composed.run(Keeping).await,
         Err(why) => Findings {
             notes: vec![format!("No installation token is kept, as {why}.")],
@@ -361,10 +407,10 @@ async fn keeping(
 async fn rotating(
     config: &Config,
     hosting: Hosting,
-    vars: &BTreeMap<String, String>,
+    (vars, held): (&BTreeMap<String, String>, &BTreeMap<String, String>),
     connect: Connect<'_>,
 ) -> Findings {
-    match composed(config, vars, connect, hosting, Uses::Polls, place(vars)).await {
+    match polling(config, (vars, held), connect, hosting).await {
         Ok(composed) => composed.run(Rotating).await,
         Err(why) => Findings {
             notes: vec![format!("No peer's key set is read, as {why}.")],
@@ -443,9 +489,11 @@ pub(crate) async fn doctoring(
     connect: Connect<'_>,
     out: &mut dyn Write,
 ) -> u8 {
-    let mut findings = findings(config, asked, vars, connect).await;
+    let (held, unread) = stored(asked.online, vars, connect).await;
+    let mut findings = findings(config, asked, (vars, &held), connect).await;
+    findings.gaps.extend(unread);
     findings.notes.extend(crate::reach(path, vars));
-    let secrets = EnvSecrets::from_vars(vars.clone());
+    let secrets = EnvSecrets::from_vars(vars.clone()).holding(held);
     let mut shown = herald_flows::federation(
         config,
         &asked.layer.0.layer(),
