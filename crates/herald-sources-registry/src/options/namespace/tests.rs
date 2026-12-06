@@ -185,7 +185,7 @@ fn a_namespace_is_written_as_its_registry_writes_one() {
 
 #[test]
 fn a_source_of_one_package_gives_no_key_that_chooses_among_a_namespace_s() {
-    let keyed: [(&str, RegistryOptions); 8] = [
+    let keyed: [(&str, RegistryOptions); 7] = [
         (
             "include",
             RegistryOptions {

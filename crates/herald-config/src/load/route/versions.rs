@@ -9,26 +9,25 @@ use crate::load::Loader;
 
 impl Loader<'_> {
     /// The versions `versions`, given by the route at `path`, takes, where
-    /// it gives them; none where one of its keys is not written as it must
-    /// be, which is named.
+    /// it gives them.
+    ///
+    /// # Errors
+    ///
+    /// When one of its keys is not written as it must be, which is named.
     pub(super) fn versions(
         &mut self,
         versions: Option<Spanned<VersionsFile>>,
         path: &str,
-    ) -> Option<Option<Versions>> {
+    ) -> Result<Option<Versions>, ()> {
         let Some(versions) = versions else {
-            return Some(None);
+            return Ok(None);
         };
         let (span, versions) = (versions.span(), versions.into_inner());
         let at = format!("{path}.versions");
-        match read(versions, false) {
-            Ok(versions) => Some(Some(versions)),
-            Err((key, why)) => {
-                let key = key.map_or_else(|| at.clone(), |key| format!("{at}.{key}"));
-                self.error(&span, &key, why);
-                None
-            }
-        }
+        read(versions, false).map(Some).map_err(|(key, why)| {
+            let key = key.map_or_else(|| at.clone(), |key| format!("{at}.{key}"));
+            self.error(&span, &key, why);
+        })
     }
 }
 

@@ -398,7 +398,7 @@ impl Loader<'_> {
         }
     }
 
-    pub(super) fn announce(&mut self, value: Option<Value<'_>>) -> Announce {
+    fn announce(&mut self, value: Option<Value<'_>>) -> Announce {
         value
             .and_then(|value| self.typed::<AnnounceFile>(value, "announce"))
             .map_or_else(Announce::default, |file| Announce {
@@ -437,7 +437,17 @@ impl Loader<'_> {
             })
     }
 
-    pub(super) fn run(&mut self, value: Option<Value<'_>>, spare: SignedDuration) -> Run {
+    /// `[announce]`, and `[run]`, whose deadline must be longer than
+    /// `[server.work]`'s `spare`.
+    pub(super) fn announcing(
+        &mut self,
+        (announce, run): (Option<Value<'_>>, Option<Value<'_>>),
+        spare: SignedDuration,
+    ) -> (Announce, Run) {
+        (self.announce(announce), self.run(run, spare))
+    }
+
+    fn run(&mut self, value: Option<Value<'_>>, spare: SignedDuration) -> Run {
         value
             .and_then(|value| self.typed::<RunFile>(value, "run"))
             .map_or_else(Run::default, |file| Run {

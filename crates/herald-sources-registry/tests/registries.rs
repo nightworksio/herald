@@ -592,7 +592,9 @@ mod registries {
             {"filename": "python-dateutil-2.8.2.tar.gz", "url": "u", "hashes": {}, "upload-time": "2021-07-08T10:00:00Z"},
             {"filename": "python_dateutil-2.9.0rc1-py3-none-any.whl", "url": "u", "hashes": {}, "upload-time": "2024-02-29T10:00:00Z"},
         ]);
-        let polled = dateutil.versions(&answer(200, &simple(&files))).unwrap();
+        let polled = dateutil
+            .versions(&Back::alone(answer(200, &simple(&files))), None)
+            .unwrap();
         let found: Vec<(&str, bool)> = polled
             .events
             .iter()
@@ -632,7 +634,9 @@ mod registries {
                 .any(|(name, value)| name == "Authorization"
                     && value.redacted() == "Basic «secret:PYPI_TOKEN»")
         );
-        let polled = private.versions(&answer(200, &simple(&files))).unwrap();
+        let polled = private
+            .versions(&Back::alone(answer(200, &simple(&files))), None)
+            .unwrap();
         assert_eq!(polled.events[0].link("release"), None);
     }
 

@@ -793,7 +793,7 @@ impl Loader<'_> {
         let origins = filter_sources
             .iter()
             .all(|name| sources.get(name).is_some_and(|source| source.origins()));
-        let versions = self.versions(route.versions, &path)?;
+        let versions = self.versions(route.versions, &path).ok()?;
         let taking = (route.kinds, route.prereleases, versions);
         let filter = filtered(filter_sources, taking, (matching, area_paths));
         let config = RouteConfig {

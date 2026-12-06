@@ -14,7 +14,7 @@ use herald_ports::{
 use jiff::Timestamp;
 
 use crate::announce::{
-    Announced, Later, Outcome, Ports, Stop, Within, announced_within, at_once, latests_kept,
+    Announced, Later, Outcome, Ports, Stop, Within, announced_within, at_once, later_kept,
 };
 use crate::installations;
 use crate::prepare::{Connected, PreparedSource};
@@ -362,7 +362,7 @@ pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer, H: Http>(
             break;
         }
     }
-    let kept = latests_kept(ports.store, &later, config.announce.latest_attempts).await;
+    let kept = later_kept(ports.store, &later, config.announce.latest_attempts).await;
     let advanced = match (kept, limited) {
         (Err(stop), _) => Err(Remembered::Failed(stop)),
         (Ok(()), Some(stop)) => Err(Remembered::Limited(stop)),

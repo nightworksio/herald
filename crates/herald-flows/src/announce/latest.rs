@@ -67,7 +67,7 @@ pub(crate) async fn kept_latest<S: Store>(
 /// # Errors
 ///
 /// Where a project's record could not be read or written, saying why.
-pub(crate) async fn latests_kept<S: Store>(
+pub(crate) async fn later_kept<S: Store>(
     store: &S,
     announced: &[(Event, Vec<RouteId>)],
     attempts: usize,
