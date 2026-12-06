@@ -1,6 +1,6 @@
 # ADR-0091: `herald init` writes a first config and its workflow, and posts one test message
 
-**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05; decision 5 extended by [ADR-0117](0117-init-and-doctor-read-whether-the-repository-s-actions-settings-allow-herald-s-action-and-say-unknown-where-they-cannot-tell.md), which reads whether the repository's Actions settings allow the workflow's actions; decision 7's line naming the post amended in place on 2026-12-06
+**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05; decision 5 extended by [ADR-0117](0117-init-and-doctor-read-whether-the-repository-s-actions-settings-allow-herald-s-action-and-say-unknown-where-they-cannot-tell.md), which reads whether the repository's Actions settings allow the workflow's actions; decision 7's line naming the post, and decision 5's concurrency group by host, amended in place on 2026-12-06
 **Date:** 2026-11-27
 
 ## Context
@@ -109,7 +109,15 @@ herald's posts back, so the markers store cannot keep "sent once" for them
    workflow file, never over an existing one (refused, with `--print`
    offered):
    - GitHub: `.github/workflows/herald.yml` with
-     `permissions: contents: read`, `concurrency: herald`,
+     `permissions: contents: read`, a concurrency group (`herald` with
+     `queue: max` where the source's API is github.com's or a GHE.com
+     tenant's, as GitHub runs those and queues each pending run in FIFO
+     order, <https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency>;
+     on a GitHub Enterprise Server, whose workflow syntax names no `queue`
+     and whose group cancels a pending run when a later one arrives, one per
+     release, `herald-${{ github.ref_name }}`, or
+     `herald-${{ inputs.tag || github.ref_name }}` where a dispatch names the
+     release by its `tag` input),
      `persist-credentials: false` on a checkout pinned as herald's own CI
      pins it, `nightworksio/herald@<commit>` with the secrets as `env` and,
      where the commit is the release build's own, the release's tag as a
@@ -141,10 +149,10 @@ herald's posts back, so the markers store cannot keep "sent once" for them
      full URL pinned by commit
      (<https://forgejo.org/docs/latest/user/actions/reference/>), with the
      release's tag as the Action's `release` where the commit is the
-     release build's own, started as on GitHub but for `dispatch`, which
-     is not offered: Forgejo documents neither whether a release its
-     automatic token makes starts a workflow nor which token may start one
-     through its API;
+     release build's own, and the concurrency group `herald`, started as
+     on GitHub but for `dispatch`, which is not offered: Forgejo documents
+     neither whether a release its automatic token makes starts a workflow
+     nor which token may start one through its API;
    - GitLab: a job in `.gitlab/herald.yml` included from `.gitlab-ci.yml`,
      running the release container image pinned by digest. No release
      exists, so `--runs gitlab-ci` is refused and says so; `--runs none`

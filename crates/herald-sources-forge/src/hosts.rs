@@ -1,9 +1,8 @@
 //! Which forge serves a web host, and where its REST API is.
 
-use crate::forge::Forge;
+use herald_wire::github::GHE_COM;
 
-/// The suffix of a GHE.com tenant's web host, such as `acme.ghe.com`.
-const GHE_COM: &str = ".ghe.com";
+use crate::forge::Forge;
 
 impl Forge {
     /// The web host of the forge's public instance: github.com, gitlab.com

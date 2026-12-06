@@ -184,7 +184,9 @@ pub(crate) async fn initialising(
         .map_err(|why| format!("{why}\nNothing was written."))?;
     let secrets = first.secrets();
     let trigger = triggered.as_ref().map(|(trigger, _)| *trigger);
-    let workflow = workflow(&ran, (path, &config), (&secrets, trigger));
+    let hosted = forge == Forge::GitHub
+        && herald_wire::github::hosted(&herald_wire::github::api(api.as_deref()));
+    let workflow = workflow(&ran, (path, &config), (&secrets, trigger, hosted));
     let mut files = vec![(path.to_owned(), text)];
     files.extend(
         workflow
@@ -729,12 +731,12 @@ async fn pinned(
 }
 
 /// The workflow `ran` runs for the config at `path`, started as `trigger`
-/// says: it polls where `config` holds a rule or a report, and passes each
-/// of `secrets`.
+/// says, on a forge GitHub itself runs where `hosted`: it polls where
+/// `config` holds a rule or a report, and passes each of `secrets`.
 fn workflow<'a>(
     ran: &'a Ran,
     (path, config): (&'a str, &Config),
-    (secrets, trigger): (&'a [&'a str], Option<Trigger>),
+    (secrets, trigger, hosted): (&'a [&'a str], Option<Trigger>, bool),
 ) -> Option<Workflow<'a>> {
     let (
         Ran::Workflow {
@@ -761,6 +763,7 @@ fn workflow<'a>(
         secrets,
         polls: !config.rules.is_empty() || !config.reports.is_empty(),
         trigger,
+        hosted,
     })
 }
 

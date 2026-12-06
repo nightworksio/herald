@@ -176,6 +176,9 @@ pub(crate) struct Workflow<'a> {
     pub(crate) polls: bool,
     /// What starts it.
     pub(crate) trigger: Trigger,
+    /// Whether GitHub itself runs the forge: github.com or a GHE.com
+    /// tenant, whose concurrency group queues every pending run.
+    pub(crate) hosted: bool,
 }
 
 impl Workflow<'_> {
@@ -188,6 +191,22 @@ impl Workflow<'_> {
     /// runs its announce job and nothing is polled.
     pub(crate) fn written(&self) -> bool {
         self.trigger != Trigger::Job || self.polls
+    }
+
+    /// Its concurrency group: one that queues every pending run where
+    /// GitHub itself runs the forge; one per release on a GitHub Enterprise
+    /// Server, which takes no `queue` and cancels a group's pending run when
+    /// a later one arrives, the release a dispatch names by its `tag` input;
+    /// and one on Forgejo.
+    const fn concurrency(&self) -> &'static str {
+        match (self.ci, self.hosted, self.trigger) {
+            (Ci::Actions, true, _) => "  group: herald\n  queue: max\n",
+            (Ci::Actions, false, Trigger::Dispatch) => {
+                "  group: herald-${{ inputs.tag || github.ref_name }}\n"
+            }
+            (Ci::Actions, false, _) => "  group: herald-${{ github.ref_name }}\n",
+            (Ci::ForgejoActions, _, _) => "  group: herald\n",
+        }
     }
 
     /// Its text.
@@ -207,7 +226,11 @@ impl Workflow<'_> {
         if self.polls {
             text.push_str("  pull-requests: read\n");
         }
-        text.push_str("\nconcurrency:\n  group: herald\n\njobs:\n  herald:\n");
+        let _ = write!(
+            text,
+            "\nconcurrency:\n{}\njobs:\n  herald:\n",
+            self.concurrency()
+        );
         let _ = writeln!(text, "    runs-on: {}\n    steps:", self.runner);
         let mut with = Vec::new();
         match (self.scheduled(), announces) {
@@ -319,6 +342,7 @@ mod tests {
             secrets: &["HERALD_SLACK_WEBHOOK"],
             polls: false,
             trigger: Trigger::Release,
+            hosted: true,
         };
         let text = workflow.text();
         let commit = "c".repeat(40);
@@ -344,6 +368,7 @@ mod tests {
             secrets: &["HERALD_SLACK_WEBHOOK"],
             polls: false,
             trigger: Trigger::Release,
+            hosted: true,
         };
         let text = workflow.text();
         assert!(text.contains(&format!(
@@ -364,6 +389,7 @@ mod tests {
             secrets: &[],
             polls: false,
             trigger: Trigger::Release,
+            hosted: true,
         };
         let text = workflow.text();
         assert!(!text.contains("env:"));
@@ -371,6 +397,50 @@ mod tests {
             "      - uses: nightworksio/herald@{}\n",
             "c".repeat(40)
         )));
+    }
+
+    #[test]
+    fn github_itself_queues_each_run_and_a_server_runs_each_release_in_its_own_group() {
+        for (ci, hosted, trigger, group) in [
+            (
+                Ci::Actions,
+                true,
+                Trigger::Dispatch,
+                "  group: herald\n  queue: max\n",
+            ),
+            (
+                Ci::Actions,
+                false,
+                Trigger::Release,
+                "  group: herald-${{ github.ref_name }}\n",
+            ),
+            (
+                Ci::Actions,
+                false,
+                Trigger::Dispatch,
+                "  group: herald-${{ inputs.tag || github.ref_name }}\n",
+            ),
+            (Ci::ForgejoActions, true, Trigger::Release, "  group: herald\n"),
+            (Ci::ForgejoActions, false, Trigger::Release, "  group: herald\n"),
+        ] {
+            let workflow = Workflow {
+                ci,
+                commit: &"c".repeat(40),
+                release: None,
+                runner: ci.runner(),
+                config: None,
+                secrets: &[],
+                polls: false,
+                trigger,
+                hosted,
+            };
+            assert!(
+                workflow
+                    .text()
+                    .contains(&format!("\nconcurrency:\n{group}\njobs:\n")),
+                "{ci:?} {hosted} {trigger:?}"
+            );
+        }
     }
 
     #[test]
