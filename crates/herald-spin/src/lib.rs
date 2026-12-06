@@ -34,10 +34,10 @@ mod bindings {
     });
 }
 
-#[cfg(all(target_arch = "wasm32", target_os = "wasi", feature = "llm"))]
-pub use bindings::fermyon::spin::llm;
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 pub use bindings::fermyon::spin::key_value;
+#[cfg(all(target_arch = "wasm32", target_os = "wasi", feature = "llm"))]
+pub use bindings::fermyon::spin::llm;
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 pub use bindings::fermyon::spin::variables;
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]

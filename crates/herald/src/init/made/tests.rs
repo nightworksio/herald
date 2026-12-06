@@ -387,5 +387,8 @@ fn each_ref_a_step_names_the_action_at_is_read_once_in_order() {
         pins(&files, "nightworksio/herald"),
         ["0123456789abcdef0123456789abcdef01234567", "v0.1.0"]
     );
-    assert!(pins(&files[1..2], "nightworksio/herald").is_empty());
+    assert_eq!(
+        pins(&files[1..2], "nightworksio/herald"),
+        Vec::<String>::new()
+    );
 }

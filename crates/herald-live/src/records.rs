@@ -3,6 +3,8 @@
 //! version 1, sealed with a store's key, and the files a GitLab branch keeps
 //! it in (ADR-0005, ADR-0103).
 
+use std::fmt::Write as _;
+
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use ring::digest::{SHA256, digest};
@@ -17,11 +19,15 @@ const BORN: &str = "born";
 /// A key of the check's own: the SHA-256 of `seed`, in lowercase hex, as
 /// herald writes a key.
 pub(crate) fn key(seed: &str) -> String {
-    digest(&SHA256, seed.as_bytes())
-        .as_ref()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    hex(digest(&SHA256, seed.as_bytes()).as_ref())
+}
+
+/// `bytes` in lowercase hex.
+pub(crate) fn hex(bytes: &[u8]) -> String {
+    bytes.iter().fold(String::new(), |mut text, byte| {
+        let _ = write!(text, "{byte:02x}");
+        text
+    })
 }
 
 /// Where the ledger entry of `key` is kept.
@@ -73,6 +79,11 @@ pub(crate) fn written(path: &str, version: u64, bytes: &[u8]) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hex_is_lowercase_and_padded() {
+        assert_eq!(hex(&[0, 10, 255]), "000aff");
+    }
 
     #[test]
     fn a_key_is_sixty_four_hex_digits() {

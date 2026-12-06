@@ -338,15 +338,15 @@ fn committed(
     gitlab: &Gitlab,
     project: &Project,
     (branch, start): (&str, Option<&str>),
-    actions: Vec<Value>,
+    actions: &[Value],
 ) -> Result<(), Failure> {
     let mut body = json!({
         "branch": branch,
         "commit_message": "herald-live: seeded records",
         "actions": actions,
     });
-    if let Some(start) = start {
-        body["start_branch"] = json!(start);
+    if let (Some(start), Some(fields)) = (start, body.as_object_mut()) {
+        fields.insert("start_branch".to_owned(), json!(start));
     }
     gitlab
         .send(
@@ -379,13 +379,13 @@ fn paged(env: &Env) -> Result<(), Failure> {
             (records::entry_path(&made), records::entry(&made))
         })
         .collect();
-    let seeded = seeds
+    let seeded: Vec<Value> = seeds
         .iter()
         .flat_map(|(path, entry)| {
             records::written(path, 1, &records::sealed(key.expose(), path, entry))
         })
         .collect();
-    committed(&gitlab, &project, (&branch, Some(&reference)), seeded)?;
+    committed(&gitlab, &project, (&branch, Some(&reference)), &seeded)?;
     let checked = first_page(&gitlab, &project, (&branch, LEDGER)).and_then(|listed| {
         let unlisted: Vec<&(String, Vec<u8>)> = seeds
             .iter()
@@ -399,7 +399,7 @@ fn paged(env: &Env) -> Result<(), Failure> {
             )));
         };
         let foreign = records::sealed(&format!("{word}-other"), last, entry);
-        committed(&gitlab, &project, (&branch, None), records::written(last, 2, &foreign))?;
+        committed(&gitlab, &project, (&branch, None), &records::written(last, 2, &foreign))?;
         let place = Place::new(&config(
             ((&gitlab, &project), &branch),
             (&gitlab, &project),

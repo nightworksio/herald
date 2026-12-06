@@ -460,7 +460,7 @@ fn a_secret_secrets_manager_does_not_give_stops_the_function_before_it_takes_an_
         run.out,
         run.err
     );
-    assert!(given(&world).is_empty());
+    assert_eq!(given(&world), Vec::new());
     let unset = herald(&managed(&hooked(), false), &world, &LAMBDA);
     assert_eq!(unset.code, STOPPED);
     assert!(

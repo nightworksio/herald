@@ -203,7 +203,7 @@ fn online_doctor_reads_the_secrets_the_secret_herald_secrets_arn_names_holds() {
         "{}",
         offline.out
     );
-    assert!(world.state.lock().unwrap().asked_for.is_empty());
+    assert_eq!(world.state.lock().unwrap().asked_for, Vec::new());
     let run = herald(&stored, &world, &["doctor", "--online"]);
     assert_eq!(run.code, DONE, "{}", run.out);
     assert!(

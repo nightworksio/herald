@@ -210,7 +210,8 @@ async fn stopping(
         let out = &mut Logged::new(out, &log);
         out.told(&herald_compose::told::configured(&config));
         if let Some(layer) = doctoring::warning(&run, vars) {
-            warned(&doctoring::gaps(&config, layer, vars).await, vars, out);
+            let gaps = Box::pin(doctoring::gaps(&config, layer, vars)).await;
+            warned(&gaps, vars, out);
         }
         let done = Box::pin(ran(run, config, vars, connect, out, stop)).await;
         out.ended();
@@ -238,7 +239,12 @@ async fn initialised(
             .is_terminal()
             .then_some(&rpassword::read_password),
     };
-    let done = init::initialising(path, asked, (answers, out), (random_secret, &trying));
+    let done = Box::pin(init::initialising(
+        path,
+        asked,
+        (answers, out),
+        (random_secret, &trying),
+    ));
     finished(done.await, err)
 }
 
@@ -419,7 +425,10 @@ async fn answered(
 ) -> ControlFlow<u8, Running> {
     ControlFlow::Break(match reading {
         Reading::Doctor(asked) => {
-            doctoring::doctoring(config, path, asked, vars, connect, out).await
+            Box::pin(doctoring::doctoring(
+                config, path, asked, vars, connect, out,
+            ))
+            .await
         }
         Reading::Store => {
             say(out, config.store.kind());

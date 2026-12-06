@@ -300,12 +300,12 @@ fn each_layer_says_what_asks_it_for_rounds_and_where_the_schedule_disagrees() {
         round_secrets: &["HERALD_ROUND_SECRET", "SCHEDULER_SECRET"],
         ..worker()
     };
-    let scheduler = Here {
+    let asking = Here {
         round_secrets: BTreeSet::from(["SCHEDULER_SECRET".to_owned()]),
         ..Here::default()
     };
     assert!(
-        !on(&config(""), &scheduled, &scheduler)
+        !on(&config(""), &scheduled, &asking)
             .notes
             .iter()
             .any(|note| note.starts_with("HERALD_ROUND_SECRET"))

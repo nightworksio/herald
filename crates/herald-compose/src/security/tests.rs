@@ -54,7 +54,10 @@ fn each_claim_is_held_by_the_test_it_names() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for (claim, test, file) in SECRETS.iter().chain(NEVER) {
         let text = std::fs::read_to_string(root.join(file)).unwrap();
-        let defined = if file.ends_with(".py") {
+        let python = std::path::Path::new(file)
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("py"));
+        let defined = if python {
             format!("def {test}(")
         } else {
             format!("fn {test}(")

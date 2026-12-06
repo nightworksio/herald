@@ -248,6 +248,16 @@ impl State {
     }
 }
 
+/// The AWS operation `request` names in its `X-Amz-Target` header.
+fn amz_target(request: &Request) -> String {
+    request
+        .headers
+        .iter()
+        .find(|(name, _)| name == "X-Amz-Target")
+        .map(|(_, value)| value.expose())
+        .unwrap_or_default()
+}
+
 impl Http for World {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let mut state = self.state.lock().unwrap();
@@ -313,24 +323,12 @@ impl Http for World {
             return Ok(answer(202, &Value::Null));
         }
         if url == "https://secretsmanager.eu-west-1.amazonaws.com/" {
-            let target = request
-                .headers
-                .iter()
-                .find(|(name, _)| name == "X-Amz-Target")
-                .map(|(_, value)| value.expose().to_owned())
-                .unwrap_or_default();
-            state.asked_for.push((target, body));
+            state.asked_for.push((amz_target(&request), body));
             let (status, held) = state.managed.clone().unwrap_or((404, json!({})));
             return Ok(answer(status, &held));
         }
         if url == "https://dynamodb.example/" {
-            let target = request
-                .headers
-                .iter()
-                .find(|(name, _)| name == "X-Amz-Target")
-                .map(|(_, value)| value.expose())
-                .unwrap_or_default();
-            return Ok(state.dynamodb(&target, &body));
+            return Ok(state.dynamodb(&amz_target(&request), &body));
         }
         if let Some(name) =
             url.strip_prefix("https://api.github.com/repos/cli/cli/actions/variables")

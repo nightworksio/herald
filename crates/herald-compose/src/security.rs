@@ -142,8 +142,10 @@ pub fn security() -> String {
 fn held(claims: &[(&str, &str, &str)]) -> String {
     claims
         .iter()
-        .map(|(claim, test, file)| format!("- {claim} (`{test}`, {file})\n"))
-        .collect()
+        .fold(String::new(), |mut lines, (claim, test, file)| {
+            let _ = writeln!(lines, "- {claim} (`{test}`, {file})");
+            lines
+        })
 }
 
 /// The section of the kind `declared` names.

@@ -150,7 +150,7 @@ mod tests {
         assert_eq!(options.kept_by(RecordKind::Notes), None);
         assert!(!options.reads_posts());
         assert_eq!(options.most_record(), Some(MOST_RECORD));
-        assert!(options.job().is_empty());
+        assert_eq!(options.job(), &[] as &[Entry]);
     }
 
     #[test]

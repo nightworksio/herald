@@ -800,7 +800,7 @@ mod tests {
         assert!(!postgres.contains("sqlite_databases") && !postgres.contains("ai_models"));
         assert!(!postgres.contains("environment"));
         assert!(!Hosting::SpinPostgres.offers(Offer::Sqlite));
-        assert!(Hosting::SpinPostgres.runs().is_empty());
+        assert_eq!(Hosting::SpinPostgres.runs(), Vec::new());
     }
 
     #[test]
