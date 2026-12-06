@@ -3,7 +3,7 @@ use jiff::Timestamp;
 
 use crate::oci::wire::{
     Challenge, Manifested, catalog, challenge, created, issued, manifested, names_digest,
-    names_tag, next, tags,
+    names_tag, tags,
 };
 
 const LIMIT: usize = 65_536;
@@ -115,21 +115,6 @@ fn a_catalog_names_repositories_as_registries_give_them() {
         "it names \"acme/../x\", which is not a repository: names of letters, digits, '.', '_' and '-' joined by '/'"
     );
     assert!(catalog(LIMIT, b"[]").is_err());
-}
-
-#[test]
-fn a_link_names_a_next_page_by_its_rel() {
-    assert!(next(Some(
-        r#"</v2/library/caddy/tags/list?last=2-builder&n=3>; rel="next""#
-    )));
-    assert!(next(Some(
-        r#"<a>; rel="prev", <b>; title="x"; REL = "first next""#
-    )));
-    assert!(next(Some("<b>; rel=next")));
-    assert!(!next(Some(r#"<a>; rel="prev""#)));
-    assert!(!next(Some(r#"<a>; title="next""#)));
-    assert!(!next(Some("next")));
-    assert!(!next(None));
 }
 
 #[test]

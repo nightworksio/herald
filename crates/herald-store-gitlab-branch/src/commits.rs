@@ -151,7 +151,7 @@ impl GitLabBranch {
                     "{path} holds more than the {MOST_LISTED} entries herald lists on GitLab"
                 )));
             }
-            next = gitlab::next_page(response.header("link")).map_err(StoreError::unavailable)?;
+            next = gitlab::next_page(&response).map_err(StoreError::unavailable)?;
             if next.is_none() {
                 break;
             }

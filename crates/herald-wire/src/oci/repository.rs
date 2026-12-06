@@ -117,8 +117,8 @@ impl<'a> Repository<'a> {
                     ),
                 ));
             }
-            let more =
-                !listed.is_empty() && (wire::next(answer.header("link")) || listed.len() >= page);
+            let more = !listed.is_empty()
+                && (crate::link::next(&answer).is_some() || listed.len() >= page);
             known.extend(listed.iter().cloned());
             tags.extend(listed);
             if tags.len() > self.reached.most_tags {

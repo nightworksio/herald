@@ -1,6 +1,6 @@
 # ADR-0128: A poll reads a listing back until it reaches what the poll before read
 
-**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short
+**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06
 **Date:** 2026-12-06
 
 ## Context
@@ -37,10 +37,18 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    read holds nothing the poll before had read**: no item made or
    changed no later than the listing's mark, or, for tags, which GitHub
    lists with no time, no tag the cursor has seen. The next page is the
-   one the forge names: its `Link` header's `rel="next"`, GitLab's
-   GraphQL `pageInfo`, crates.io's `meta.next_page` or Docker Hub's
-   `next`. Where a REST forge names no link at all and the page is full,
-   the next is asked by its number.
+   one the forge names: in its `Link` header, the target of the first
+   link whose `rel` lists `next`, GitLab's GraphQL `pageInfo`,
+   crates.io's `meta.next_page` or Docker Hub's `next`. A `Link` header
+   is read as RFC 8288 writes links, here and wherever herald pages by
+   one, a GitLab store's listing and an OCI registry's among them: links
+   are split at the commas outside a target's `<…>` and outside a quoted
+   string, a parameter's name and a relation type are read in any case,
+   a `rel` is a list of relation types split at spaces, quoted or a bare
+   token, and only a link's first `rel` counts. A link not written as
+   `<target>` and its parameters is no link, so a header naming `next`
+   only in one names no next page. Where a REST forge names no link at
+   all and the page is full, the next is asked by its number.
 3. **It reads at most `pages` pages of a listing**, 4 where absent, at
    least 1 and at most 16, set as `sources.<name>.pages`. The default
    costs nothing in the steady state, where the first page holds what

@@ -1,6 +1,6 @@
 //! The requests GitLab's REST API takes, which its sources and stores share.
 
-use herald_ports::{Method, Request, Secret, SecretText};
+use herald_ports::{Method, Request, Response, Secret, SecretText};
 
 /// GitLab.com's REST API.
 pub const API: &str = "https://gitlab.com/api/v4";
@@ -29,31 +29,20 @@ pub fn request(method: Method, url: String, token: Secret) -> Request {
         .bearer(token)
 }
 
-/// The `page_token` a keyset-paginated answer's `link` header names for
-/// its next page: none where it names no next page, and an error where
-/// the next page names no `page_token`, or one carrying more than a URL's
+/// The `page_token` the next page a keyset-paginated `answer` links to
+/// names: none where it links to no next page, and an error where the
+/// next page names no `page_token`, or one carrying more than a URL's
 /// unreserved bytes and percent-escapes.
 ///
 /// # Errors
 ///
 /// Where the next page's link names no `page_token` herald may send on.
-pub fn next_page(link: Option<&str>) -> Result<Option<String>, String> {
-    let Some(next) = link
-        .into_iter()
-        .flat_map(|link| link.split(','))
-        .find(|link| {
-            link.split(';')
-                .skip(1)
-                .any(|param| param.trim() == "rel=\"next\"")
-        })
-    else {
+pub fn next_page(answer: &Response) -> Result<Option<String>, String> {
+    let Some(next) = crate::link::next(answer) else {
         return Ok(None);
     };
     let token = next
-        .split(';')
-        .next()
-        .and_then(|url| url.trim().strip_prefix('<')?.strip_suffix('>'))
-        .and_then(|url| url.split_once('?'))
+        .split_once('?')
         .and_then(|(_, query)| {
             query
                 .split('&')
@@ -90,14 +79,22 @@ mod tests {
         );
     }
 
+    fn linked(link: &str) -> Response {
+        Response {
+            status: 200,
+            headers: vec![("Link".to_owned(), link.to_owned())],
+            body: Vec::new(),
+        }
+    }
+
     #[test]
     fn the_next_page_is_the_page_token_its_link_names() {
         let link = "<https://gitlab.example/api/v4/projects/1/repository/tree?id=1&page_token=abc123&pagination=keyset&per_page=100>; rel=\"next\"";
-        assert_eq!(next_page(Some(link)), Ok(Some("abc123".to_owned())));
+        assert_eq!(next_page(&linked(link)), Ok(Some("abc123".to_owned())));
         let among = format!("<https://gitlab.example/x?page=1>; rel=\"first\", {link}");
-        assert_eq!(next_page(Some(&among)), Ok(Some("abc123".to_owned())));
+        assert_eq!(next_page(&linked(&among)), Ok(Some("abc123".to_owned())));
         assert_eq!(
-            next_page(Some(
+            next_page(&linked(
                 "<https://gitlab.example/x?page_token=a%2Fb~c.d-e_f>; rel=\"next\""
             )),
             Ok(Some("a%2Fb~c.d-e_f".to_owned()))
@@ -106,17 +103,19 @@ mod tests {
 
     #[test]
     fn no_next_link_is_the_last_page() {
-        assert_eq!(next_page(None), Ok(None));
-        assert_eq!(
-            next_page(Some(
-                "<https://gitlab.example/x?page_token=a>; rel=\"prev\""
-            )),
-            Ok(None)
-        );
-        assert_eq!(
-            next_page(Some("<https://gitlab.example/x?page_token=a>")),
-            Ok(None)
-        );
+        let unlinked = Response {
+            status: 200,
+            headers: Vec::new(),
+            body: Vec::new(),
+        };
+        assert_eq!(next_page(&unlinked), Ok(None));
+        for link in [
+            "<https://gitlab.example/x?page_token=a>; rel=\"prev\"",
+            "<https://gitlab.example/x?page_token=a>",
+            "https://gitlab.example/x?page_token=a; rel=\"next\"",
+        ] {
+            assert_eq!(next_page(&linked(link)), Ok(None), "{link}");
+        }
     }
 
     #[test]
@@ -124,13 +123,12 @@ mod tests {
         for link in [
             "<https://gitlab.example/x?page=2>; rel=\"next\"",
             "<https://gitlab.example/x>; rel=\"next\"",
-            "https://gitlab.example/x?page_token=a; rel=\"next\"",
             "<https://gitlab.example/x?page_token=>; rel=\"next\"",
             "<https://gitlab.example/x?page_token=a#b>; rel=\"next\"",
             "<https://gitlab.example/x?page_token=a b>; rel=\"next\"",
         ] {
             assert_eq!(
-                next_page(Some(link)),
+                next_page(&linked(link)),
                 Err("GitLab's next page names no page_token herald may send on".to_owned()),
                 "{link}"
             );

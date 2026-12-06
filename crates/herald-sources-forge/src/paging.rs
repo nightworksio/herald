@@ -84,19 +84,7 @@ pub(crate) async fn paged<T: DeserializeOwned>(
 /// The URL of the next page `answer`'s `Link` header names, where it names
 /// one.
 pub(crate) fn next_page(answer: &Response) -> Option<String> {
-    let link = answer.header("link")?;
-    link.split(',').find_map(|part| {
-        let (url, params) = part.split_once(';')?;
-        params
-            .split(';')
-            .any(|param| param.trim() == "rel=\"next\"")
-            .then(|| {
-                url.trim()
-                    .trim_start_matches('<')
-                    .trim_end_matches('>')
-                    .to_owned()
-            })
-    })
+    herald_wire::link::next(answer).map(str::to_owned)
 }
 
 /// The field GitHub, GitLab and Forgejo write when an item they list was
@@ -145,7 +133,7 @@ impl<'a> Further<'a> {
                 Request::new(Method::Get, SecretText::plain(url)).at_most(self.reading.parse);
             return Ok(Next::Asked(authorized(self.forge, request, self.token)));
         }
-        if page.header("link").is_none() && held.items >= self.reading.page {
+        if page.header(herald_wire::link::LINK).is_none() && held.items >= self.reading.page {
             return numbered(number).map(Next::Asked);
         }
         Ok(Next::Ended)

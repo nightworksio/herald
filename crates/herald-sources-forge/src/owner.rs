@@ -604,13 +604,7 @@ fn failed(error: SourceError) -> Unlisted {
 
 /// Whether the forge's answer names a next page.
 pub(crate) fn next(response: &Response) -> bool {
-    response.header("link").is_some_and(|link| {
-        link.split(',').any(|part| {
-            part.split(';')
-                .skip(1)
-                .any(|param| param.trim() == "rel=\"next\"")
-        })
-    })
+    herald_wire::link::next(response).is_some()
 }
 
 impl Expand for Owned {
