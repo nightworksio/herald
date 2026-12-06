@@ -3,21 +3,39 @@ version = 1
 
 [store]
 kind = "repo-variables"
+repository = "nightworksio/herald-log"
 key = { secret = "HERALD_STORE_KEY" }
-token = { secret = "HERALD_VARIABLES_TOKEN" }
+token = { secret = "HERALD_LOG_TOKEN" }
+
+[federation]
+domain = "nightworksio.github.io"
+keys = [{ secret = "HERALD_FEDERATION_KEY" }]
+
+[federation.pages]
+url = "https://nightworksio.github.io/herald-log"
+repository = "nightworksio/herald-log"
+token = { secret = "HERALD_LOG_TOKEN" }
 
 [destinations.maintainers]
 kind = "discord"
 webhook = { secret = "HERALD_MAINTAINERS_WEBHOOK" }
 
+[destinations.releases]
+kind = "herald"
+
 [sources.herald]
 kind = "github"
 repository = "nightworksio/herald"
 token = { secret = "GITHUB_TOKEN" }
-signals = ["run", "alert", "pull-request"]
+signals = ["release", "run", "alert", "pull-request"]
 runs = { from = ["actions", "checks"], branches = ["main"], conclusions = ["failure", "timed_out", "startup_failure"] }
 alerts = { tools = ["code-scanning", "dependency-scanning"], severities = ["critical", "high", "medium"] }
 pulls = { actions = ["merged"], authors = ["dependabot[bot]"] }
+
+[sources.mirror]
+kind = "gitlab"
+repository = "NightWorksIO/herald"
+signals = ["tag"]
 
 [sources.component]
 kind = "oci"
@@ -49,6 +67,19 @@ destination = "maintainers"
 sources = ["herald"]
 
 [[routes]]
+id = "releases"
+sources = ["herald"]
+kinds = ["release"]
+destination = "releases"
+
+[[routes]]
+id = "mirrored-tags"
+sources = ["mirror"]
+destination = "maintainers"
+template = "mirrored-tag"
+private = true
+
+[[routes]]
 id = "red-main"
 sources = ["herald"]
 kinds = ["run"]
@@ -77,3 +108,7 @@ sources = ["morning"]
 destination = "maintainers"
 template = "herald:report"
 private = true
+
+[templates.mirrored-tag]
+title = "{{ event.project }} {{ event.attributes.version }} reached the GitLab.com mirror"
+body = "Pushed from GitHub by the mirror workflow."

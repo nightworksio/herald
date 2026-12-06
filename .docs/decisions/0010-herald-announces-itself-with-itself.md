@@ -68,17 +68,29 @@ this repository. The release's own announcement goes to a private channel.
    - **What it announces.** Failed runs on `main`, of its own workflows and
      of the check suites and statuses other services report; code scanning
      and Dependabot alerts; Dependabot's merged pull requests; new tags of
-     `ghcr.io/nightworksio/herald-component` and `charts/herald`; new
-     versions of `wasm-bindgen`; and each weekday morning a report of the
-     bots' open pull requests. Each goes to the maintainers' private channel
-     through that channel's webhook, which posts there alone.
-   - **Where it keeps its records.** In the repository's variables
-     (`repo-variables`), sealed with `HERALD_STORE_KEY` and written with a
-     token minted for each run by an App that holds Variables: write alone.
+     `ghcr.io/nightworksio/herald-component` and `charts/herald`; version
+     tags reaching the GitLab.com mirror (decision 6); new versions of
+     `wasm-bindgen`; and each weekday morning a report of the bots' open
+     pull requests. Each goes to the maintainers' private channel through
+     that channel's webhook, which posts there alone.
+   - **The static signed log.** Each release of herald goes into the feed
+     `releases`, which herald writes as a static signed log (ADR-0060) to the
+     `herald-pages` branch of the public repository
+     `nightworksio/herald-log`, served by GitHub Pages at
+     `https://nightworksio.github.io/herald-log` and signed with
+     `HERALD_FEDERATION_KEY`. The gallery holds this repository's own Pages
+     site, so the log has a repository of its own.
+   - **Where it keeps its records.** In `nightworksio/herald-log`'s
+     variables (`repo-variables`), sealed with `HERALD_STORE_KEY`.
+   - **Its one write credential.** A token minted for each run by an App
+     installed on `nightworksio/herald-log` alone, holding Variables: write
+     and Contents: write there. herald's own repository is given no write
+     credential: the App's permissions would reach every repository it is
+     installed on.
    - **Until it is set up.** A scheduled run is skipped until the repository
      variable naming the App's client id is set, and polls nothing until the
-     `herald-ci` environment holds the App's key, the store key and the
-     webhook; neither is a failed run.
+     `herald-ci` environment holds the App's key, the store key, the
+     federation key and the webhook; neither is a failed run.
    - **Checked in CI.** The config holds to the schema and passes
      `herald doctor --layer actions`, as `herald.toml` does.
 
@@ -123,3 +135,4 @@ release workflow is red.
 - [ADR-0006](0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md): the first user's config
 - [ADR-0009](0009-herald-ships-as-binaries-an-action-an-image-and-a-wasm-build.md): the Action's download and build paths
 - [ADR-0012](0012-a-release-is-drafted-by-the-bot-signed-by-the-maintainer-and-published-after-the-full-gate.md): the release workflow that announces itself
+- [ADR-0060](0060-a-static-host-serves-the-feeds-as-a-signed-log.md): the static signed log
