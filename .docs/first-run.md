@@ -95,6 +95,7 @@ as a secret, refuse it.
 `off = true` keeps a route, a board or a merge queue off: it is loaded and
 checked as though it were on, `herald doctor` names it, and nothing
 announces, posts or steps for it.
+
 ## What starts herald
 
 On GitHub a release made with the run's own token (`github.token`, or
