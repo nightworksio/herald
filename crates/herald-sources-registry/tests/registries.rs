@@ -437,16 +437,13 @@ mod registries {
     }
 
     #[test]
-    fn a_namespace_source_takes_no_missing() {
-        let scoped = RegistryOptions {
-            scope: Some("@acme".to_owned()),
-            missing: Some(herald_core::Missing::Wait),
-            ..RegistryOptions::default()
-        };
-        assert_eq!(
-            scoped.check(Registry::Npm),
-            Err("missing chooses what a poll makes of a package answered as not found, and a namespace source polls the packages its scope lists; remove missing".to_owned())
-        );
+    fn a_registry_source_takes_no_missing() {
+        let refused = serde_json::from_value::<RegistryOptions>(
+            json!({"package": "jiff", "missing": "wait"}),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(refused.starts_with("unknown field `missing`"), "{refused}");
     }
 
     #[test]

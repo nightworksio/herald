@@ -284,7 +284,6 @@ fn versions_of(registry: Registry, name: &str, pages: Option<usize>) -> Versions
     Versions {
         package: Package::new(registry, name, &options),
         token: None,
-        missing: Missing::Fail,
     }
 }
 
@@ -432,41 +431,6 @@ fn docker_hub_s_tags_follow_a_next_page_under_its_api_and_are_cut_at_one_elsewhe
 }
 
 #[test]
-fn a_package_answered_as_not_found_is_nothing_yet_where_its_source_waits_for_it() {
-    let waiting = RegistryOptions {
-        missing: Some(Missing::Wait),
-        ..options(None)
-    };
-    let gone = || {
-        ScriptedHttp::new(vec![herald_ports::Response {
-            status: 404,
-            headers: Vec::new(),
-            body: b"{\"errors\":[]}".to_vec(),
-        }])
-    };
-    let polled = |file: RegistryOptions| {
-        let herald_kinds::Polling::One(poll) =
-            CratesIoKind::checked(file).unwrap().poller(None, false)
-        else {
-            panic!("a package is polled as one");
-        };
-        let read = pollster::block_on(poll.polled(&gone(), None, jiff::Timestamp::UNIX_EPOCH));
-        let awaited = pollster::block_on(poll.awaited(&gone()));
-        (read, awaited)
-    };
-    let (read, awaited) = polled(waiting);
-    let not_found = "the package was not found".to_owned();
-    assert_eq!(read, Err(Unpolled::Missing(not_found.clone())));
-    assert_eq!(awaited, Some(not_found));
-    let (read, awaited) = polled(options(None));
-    assert!(
-        matches!(read, Err(Unpolled::Answered { status: 404, .. })),
-        "{read:?}"
-    );
-    assert_eq!(awaited, None);
-}
-
-#[test]
 fn a_registry_that_lists_no_dates_in_order_is_never_read_back() {
     let options = RegistryOptions::default();
     let page = crate_page("0.3.0", "2026-01-04T00:00:00Z", "a");
@@ -513,5 +477,20 @@ fn a_package_answered_as_unchanged_polls_nothing() {
     assert_eq!(
         pollster::block_on(versions.polled(&http, Some(&marked()), jiff::Timestamp::UNIX_EPOCH)),
         Ok(None)
+    );
+}
+
+#[test]
+fn a_package_answered_as_not_found_fails_the_poll_with_its_status() {
+    let http = ScriptedHttp::new(vec![Response {
+        status: 404,
+        headers: Vec::new(),
+        body: b"{\"errors\":[]}".to_vec(),
+    }]);
+    let versions = versions_of(Registry::CratesIo, "jiff", None);
+    let read = pollster::block_on(versions.polled(&http, None, jiff::Timestamp::UNIX_EPOCH));
+    assert!(
+        matches!(read, Err(Unpolled::Answered { status: 404, .. })),
+        "{read:?}"
     );
 }

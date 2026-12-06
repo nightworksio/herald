@@ -1,6 +1,6 @@
 use std::num::NonZeroUsize;
 
-use herald_core::{Duration, Missing, SecretRef, Size, web_url};
+use herald_core::{Duration, SecretRef, Size, web_url};
 use herald_wire::Reading;
 
 use crate::Registry;
@@ -118,12 +118,6 @@ pub struct RegistryOptions {
     /// absent (ADR-0003).
     #[serde(default)]
     pub backfill: usize,
-    /// What a poll makes of its package answered as not found (404): a
-    /// failed poll ("fail"), counted towards `[run] failing_polls`; or
-    /// nothing yet ("wait"), read again at the next poll and never a failed
-    /// poll, which `herald doctor --online` names. A namespace source takes
-    /// none. "fail" where absent (ADR-0129).
-    pub missing: Option<Missing>,
     /// How many of the newest versions one page a poll reads asks for; 30
     /// where absent.
     #[schemars(with = "Option<NonZeroUsize>")]
@@ -150,16 +144,10 @@ impl RegistryOptions {
     ///
     /// # Errors
     ///
-    /// When `package` is not a name the registry gives a package, a
-    /// namespace source gives `missing`, or `api` is not a web address.
+    /// When `package` is not a name the registry gives a package, or `api`
+    /// is not a web address.
     pub fn check(&self, registry: Registry) -> Result<(), String> {
         self.namespace_check(registry)?;
-        if self.missing.is_some() && self.package.is_none() {
-            return Err(format!(
-                "missing chooses what a poll makes of a package answered as not found, and a namespace source polls the packages its {} lists; remove missing",
-                registry.namespace_key()
-            ));
-        }
         if let Some(package) = self
             .package
             .as_ref()
@@ -196,12 +184,6 @@ impl RegistryOptions {
             )),
             _ => self.reading(registry).check(registry.api().limit),
         }
-    }
-
-    /// What a poll makes of its package answered as not found.
-    #[must_use]
-    pub fn missing(&self) -> Missing {
-        self.missing.unwrap_or_default()
     }
 
     /// How a poll of the package on `registry` reads.
