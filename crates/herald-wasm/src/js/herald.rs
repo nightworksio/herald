@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::rc::Rc;
 
 use herald_compose::{
@@ -121,7 +122,7 @@ impl Files for Hosted<'_> {
     }
 
     fn variable(&self, name: &str) -> Option<String> {
-        self.host.var(name).map(str::to_owned)
+        self.host.var(name).map(Cow::into_owned)
     }
 }
 
