@@ -155,6 +155,49 @@ fn a_label_taken_off_by_a_deleted_account_asks_no_role() {
 }
 
 #[test]
+fn a_rule_s_marks_are_taken_back_its_maker_holding_the_queue_s_least_role_unasked() {
+    let rule: herald_core::merging::Rule = serde_json::from_value(json!({
+        "name": "deps",
+        "labels": { "any": ["dependencies"] }
+    }))
+    .unwrap();
+    let enter = Enter::Rule(Box::new(rule));
+    let mark = |id: u64, minute: u32, into: bool| RuleMark {
+        id,
+        rule: "deps".to_owned(),
+        head: "h7".to_owned(),
+        at: at(minute),
+        into,
+    };
+    let rules = BTreeMap::from([(7, vec![mark(10, 10, true), mark(12, 12, false)])]);
+    let ruling = EnterAsked {
+        rules: &rules,
+        ..asked(&enter)
+    };
+    let http = ScriptedHttp::new(vec![ok(&github_pull("open", "main", &[]))]);
+    let read = pollster::block_on(reader(Forge::GitHub).took_back(&http, ("main", 7), ruling));
+    let ruled = |id: u64, minute: u32| Marked {
+        id: Some(id),
+        by: "rule:deps".to_owned(),
+        at: at(minute),
+        entered_by: herald_core::merging::EnteredBy::Rule("deps".to_owned()),
+    };
+    assert_eq!(
+        read.unwrap(),
+        Some(TakenBack {
+            number: 7,
+            url: "https://github.com/o/r/pull/7".to_owned(),
+            id: Some("PR_7".to_owned()),
+            gestures: vec![ruled(10, 10)],
+            cancels: vec![ruled(12, 12)],
+            makers: BTreeMap::from([("rule:deps".to_owned(), Holds::Role(Permission::Write))]),
+            whole: true,
+        })
+    );
+    assert_eq!(http.requests().len(), 1);
+}
+
+#[test]
 fn a_pull_request_no_longer_open_into_the_branch_is_not_taken_back() {
     let label = Enter::Label(LABEL.to_owned());
     let (http, gone) = took(Forge::GitHub, vec![refused(404)], &label);

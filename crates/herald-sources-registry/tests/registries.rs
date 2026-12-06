@@ -438,6 +438,28 @@ mod registries {
     }
 
     #[test]
+    fn a_private_python_index_takes_its_token_and_username_together() {
+        let options = |token: bool, username: bool| RegistryOptions {
+            package: Some("python-dateutil".to_owned()),
+            token: token.then(|| herald_core::SecretRef {
+                secret: "T".to_owned(),
+            }),
+            username: username.then(|| "wessel".to_owned()),
+            ..RegistryOptions::default()
+        };
+        let both = "a private Python index takes its token as HTTP Basic with the account's username; give both token and username";
+        assert_eq!(options(true, true).check(Registry::PyPi), Ok(()));
+        assert_eq!(
+            options(true, false).check(Registry::PyPi),
+            Err(both.to_owned())
+        );
+        assert_eq!(
+            options(false, true).check(Registry::PyPi),
+            Err(both.to_owned())
+        );
+    }
+
+    #[test]
     fn a_registry_source_takes_no_missing() {
         let refused = serde_json::from_value::<RegistryOptions>(
             json!({"package": "jiff", "missing": "wait"}),
