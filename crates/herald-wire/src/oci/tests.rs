@@ -171,7 +171,7 @@ fn a_public_pull_names_no_tag_moving() {
     let http = ScriptedHttp::new(vec![tags(&["latest", "1.0"])]);
     let found = pulled(&reached, &http, &|_| false, 30).unwrap();
     assert_eq!(found.tags, ["latest", "1.0"]);
-    assert!(found.dated.is_empty());
+    assert_eq!(found.dated, Vec::new());
 }
 
 #[test]

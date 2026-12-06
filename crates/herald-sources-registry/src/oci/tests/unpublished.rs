@@ -52,7 +52,7 @@ fn a_repository_the_registry_has_none_of_is_waited_for_from_the_poll_that_first_
     let found = polled(&poll, vec![answer(404, MISSING)], None, first)
         .unwrap()
         .unwrap();
-    assert!(found.events.is_empty());
+    assert_eq!(found.events, Vec::new());
     assert_eq!(found.unpublished, Some(first));
     let cursor = Cursor {
         unpublished: Some(first),

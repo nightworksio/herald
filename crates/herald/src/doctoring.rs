@@ -469,7 +469,7 @@ pub(crate) async fn doctoring(
     connect: Connect<'_>,
     out: &mut dyn Write,
 ) -> u8 {
-    let mut findings = findings(config, asked, vars, connect).await;
+    let mut findings = Box::pin(findings(config, asked, vars, connect)).await;
     findings.notes.extend(crate::reach(path, vars));
     let secrets = EnvSecrets::from_vars(vars.clone());
     let mut shown = herald_flows::federation(

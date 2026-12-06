@@ -39,6 +39,14 @@ fn a_poll_remembers_what_it_first_finds_and_announces_what_is_new() {
     assert_eq!(unchanged.out, "cli: unchanged since the last poll\n");
 }
 
+/// The line of `herald status`'s `out` that says how the source `cli`
+/// stands; empty where it names none.
+fn standing(out: &str) -> &str {
+    out.lines()
+        .find(|line| line.starts_with("sources.cli: "))
+        .unwrap_or_default()
+}
+
 #[test]
 fn a_poll_that_stops_says_what_the_next_poll_does() {
     let setup = setup(CONFIG);
@@ -104,11 +112,7 @@ fn a_poll_that_stops_says_what_the_next_poll_does() {
         )
     );
     let shown = herald(&setup, &world, &["status"]);
-    let failing = shown
-        .out
-        .lines()
-        .find(|line| line.starts_with("sources.cli: "))
-        .unwrap_or_default();
+    let failing = standing(&shown.out);
     assert!(
         failing.starts_with("sources.cli: 3 of its polls in a row failed, the first at ")
             && failing.ends_with("; as many as [run] failing_polls lets, so its runs fail."),
@@ -130,11 +134,7 @@ fn a_poll_that_stops_says_what_the_next_poll_does() {
         )
     );
     let shown = herald(&setup, &world, &["status"]);
-    let refused = shown
-        .out
-        .lines()
-        .find(|line| line.starts_with("sources.cli: "))
-        .unwrap_or_default();
+    let refused = standing(&shown.out);
     assert!(
         refused.starts_with("sources.cli: 4 of its polls in a row failed, the first at ")
             && refused.ends_with("; its forge refused the last with 401, as it refuses each later poll until the config or its token changes, so its runs fail at once."),
@@ -237,15 +237,11 @@ fn a_poll_at_the_error_level_writes_nothing_where_nothing_failed() {
     assert_eq!((quiet.code, quiet.out.as_str()), (DONE, ""));
 }
 
-#[test]
-fn a_round_stops_where_it_or_a_route_it_released_or_withdrew_through_stopped() {
-    use herald_core::{Draft, Event, Identity, Kind, RouteId};
-    use herald_flows::{Announced, Fresh, Outcome, Remembered, Stop, Sweep, Swept};
-    use jiff::SignedDuration;
-
-    let event = Event::normalise(Draft {
+/// The release a round in these tests announced.
+fn release() -> herald_core::Event {
+    herald_core::Event::normalise(herald_core::Draft {
         identity: "github.com/1/v1.0.0".to_owned(),
-        kind: Kind::RELEASE,
+        kind: herald_core::Kind::RELEASE,
         project: "cli".to_owned(),
         title: "cli v1.0.0".to_owned(),
         body: String::new(),
@@ -253,7 +249,16 @@ fn a_round_stops_where_it_or_a_route_it_released_or_withdrew_through_stopped() {
         attributes: herald_core::versioned("v1.0.0".to_owned(), false),
         occurred: jiff::Timestamp::UNIX_EPOCH,
     })
-    .unwrap();
+    .unwrap()
+}
+
+#[test]
+fn a_round_stops_where_it_or_a_route_it_released_or_withdrew_through_stopped() {
+    use herald_core::{Identity, RouteId};
+    use herald_flows::{Announced, Fresh, Outcome, Remembered, Stop, Sweep, Swept};
+    use jiff::SignedDuration;
+
+    let event = release();
     let routed = |outcome: Outcome| {
         vec![Announced {
             route: RouteId::new("releases"),

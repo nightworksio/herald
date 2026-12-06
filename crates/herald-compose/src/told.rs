@@ -14,6 +14,7 @@ use herald_flows::{
     Job, Outcome, Pressing, Remembered, Stop, Sweep, Swept, Withheld, Worked,
 };
 use herald_ports::{Noted, Stored};
+use jiff::Timestamp;
 
 use crate::Told;
 
@@ -199,6 +200,29 @@ fn polled_tail(cursor: &Remembered) -> String {
     }
 }
 
+/// The line of `source`, a package not published yet, which waits for its
+/// first version until `until`, its cursor as `cursor` says (ADR-0122).
+fn unpublished(source: &str, until: Timestamp, cursor: &Remembered) -> Told {
+    let tail = match cursor {
+        Remembered::Failed(stop) => format!("; the cursor stays where it was: {}", why(stop)),
+        Remembered::Advanced | Remembered::Kept | Remembered::Limited(_) => String::new(),
+    };
+    Told::at(
+        standing(cursor),
+        format!(
+            "{source}: its package is not published yet; it waits for the first version until {until}, as unpublished = \"wait\" asks{tail}"
+        ),
+    )
+}
+
+/// The warning that a listing of `source` stopped at the most pages one
+/// poll reads before it reached what the poll before read (ADR-0128).
+fn cut_short(source: &str) -> Told {
+    Told::warn(format!(
+        "{source}: a listing stopped at the most pages one poll reads before it reached what the poll before had read; raise the source's pages, or poll it more often"
+    ))
+}
+
 /// What `outcome`, a sweep of `source`, says, its events named as `printed`
 /// says.
 fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
@@ -208,20 +232,7 @@ fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
         Sweep::Unchanged => vec![Told::info(format!(
             "{source}: unchanged since the last poll"
         ))],
-        Sweep::Unpublished { until, cursor } => {
-            let tail = match cursor {
-                Remembered::Failed(stop) => {
-                    format!("; the cursor stays where it was: {}", why(stop))
-                }
-                Remembered::Advanced | Remembered::Kept | Remembered::Limited(_) => String::new(),
-            };
-            vec![Told::at(
-                standing(cursor),
-                format!(
-                    "{source}: its package is not published yet; it waits for the first version until {until}, as unpublished = \"wait\" asks{tail}"
-                ),
-            )]
-        }
+        Sweep::Unpublished { until, cursor } => vec![unpublished(&source, *until, cursor)],
         Sweep::Unkept(why) => vec![Told::warn(format!(
             "{source}: the installation token it reads with was minted but not kept, as {why}. This run reads with it; the next mints it again."
         ))],
@@ -273,11 +284,7 @@ fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
                 standing(cursor),
                 format!("{head}{}", polled_tail(cursor)),
             )];
-            if *cut {
-                lines.push(Told::warn(format!(
-                    "{source}: a listing stopped at the most pages one poll reads before it reached what the poll before had read; raise the source's pages, or poll it more often"
-                )));
-            }
+            lines.extend(cut.then(|| cut_short(&source)));
             lines.push(remembering(&source, *remembers));
             lines.extend(freshly((&source, printed), announced));
             lines

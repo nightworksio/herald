@@ -611,6 +611,47 @@ async fn hooked<S: Store, C: Clock, G: Signer, H: Http>(
     takers
 }
 
+/// Each of `held` whose membership changed written, and every one sorted:
+/// whether each write landed, the members to take, and a sweep for each
+/// member withheld as it collides. A membership not written is told in
+/// `swept` and its member is not taken.
+async fn sorted<S: Store>(
+    store: &S,
+    source: &SourceName,
+    held: impl IntoIterator<Item = Held>,
+    swept: &mut Vec<Swept>,
+) -> (bool, Vec<Held>, Vec<Swept>) {
+    let cursors = store.cursors();
+    let (mut whole, mut takers, mut withheld) = (true, Vec::new(), Vec::new());
+    for mut held in held {
+        if held.changed {
+            match cursors
+                .put_member(source, &held.membership, held.version)
+                .await
+            {
+                Ok(Written::Written(version)) => held.version = Some(version),
+                written => {
+                    whole = false;
+                    if let Remembered::Failed(stop) = remembered(written, "the membership") {
+                        swept.push(told(source, None, Sweep::Stopped(stop)));
+                    }
+                    continue;
+                }
+            }
+        }
+        match (&held.membership.left, &held.membership.collides) {
+            (Some(_), _) => {}
+            (None, Some(reason)) => withheld.push(told(
+                source,
+                Some(&held.membership.repository.path),
+                Sweep::Stopped(Stop::Source(reason.clone())),
+            )),
+            (None, None) => takers.push(held),
+        }
+    }
+    (whole, takers, withheld)
+}
+
 /// What the owner source `source`, or its member at `member`, did.
 fn told(source: &SourceName, member: Option<&str>, outcome: Sweep) -> Swept {
     Swept {
@@ -647,36 +688,15 @@ pub(super) async fn finished<S: Store, C: Clock, G: Signer, H: Http, F: Fn(&Swep
     }
     let told = |outcome| told(&source.name, None, outcome);
     reconciled.withhold((&source.name, expand), claims);
-    let cursors = ports.store.cursors();
-    let mut whole = forgot(ports.store, &source.name, &reconciled.forgotten, &mut swept).await;
-    let mut takers = Vec::new();
-    let mut withheld = Vec::new();
-    for mut held in reconciled.held.into_values() {
-        if held.changed {
-            match cursors
-                .put_member(&source.name, &held.membership, held.version)
-                .await
-            {
-                Ok(Written::Written(version)) => held.version = Some(version),
-                written => {
-                    whole = false;
-                    if let Remembered::Failed(stop) = remembered(written, "the membership") {
-                        swept.push(told(Sweep::Stopped(stop)));
-                    }
-                    continue;
-                }
-            }
-        }
-        match (&held.membership.left, &held.membership.collides) {
-            (Some(_), _) => {}
-            (None, Some(reason)) => withheld.push(self::told(
-                &source.name,
-                Some(&held.membership.repository.path),
-                Sweep::Stopped(Stop::Source(reason.clone())),
-            )),
-            (None, None) => takers.push(held),
-        }
-    }
+    let forgotten = forgot(ports.store, &source.name, &reconciled.forgotten, &mut swept).await;
+    let (written, takers, withheld) = sorted(
+        ports.store,
+        &source.name,
+        reconciled.held.into_values(),
+        &mut swept,
+    )
+    .await;
+    let whole = forgotten && written;
     let (named, followed) = followed(
         (flow.2, expand, http),
         (
@@ -694,7 +714,11 @@ pub(super) async fn finished<S: Store, C: Clock, G: Signer, H: Http, F: Fn(&Swep
     if let Some(listing) = followed.or(listing).filter(|_| whole) {
         let expected = record.as_ref().map(|record| record.version);
         if let Remembered::Failed(stop) = remembered(
-            cursors.put_listing(&source.name, &listing, expected).await,
+            ports
+                .store
+                .cursors()
+                .put_listing(&source.name, &listing, expected)
+                .await,
             "the owner's listing",
         ) {
             swept.push(told(Sweep::Stopped(stop)));

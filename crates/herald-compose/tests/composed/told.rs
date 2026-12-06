@@ -162,6 +162,25 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
             "gate: seen and remembered: 0"
         ]
     );
+    assert_eq!(
+        swept(Sweep::Polled {
+            first: false,
+            begun: BTreeSet::new(),
+            cut: false,
+            found: 3,
+            announced: Vec::new(),
+            cursor: Remembered::Limited(limit()),
+            remembers: 2,
+        }),
+        [
+            "gate: 3 found, 0 new; the run's limit came before every one was taken: the run's time ran out. The next poll offers the rest again",
+            "gate: seen and remembered: 2"
+        ]
+    );
+}
+
+#[test]
+fn a_package_not_published_yet_says_until_when_it_waits() {
     let until: jiff::Timestamp = "2026-12-06T09:00:00Z".parse().unwrap();
     assert_eq!(
         swept(Sweep::Unpublished {
@@ -179,21 +198,6 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
         }),
         [
             "gate: its package is not published yet; it waits for the first version until 2026-12-06T09:00:00Z, as unpublished = \"wait\" asks; the cursor stays where it was: no"
-        ]
-    );
-    assert_eq!(
-        swept(Sweep::Polled {
-            first: false,
-            begun: BTreeSet::new(),
-            cut: false,
-            found: 3,
-            announced: Vec::new(),
-            cursor: Remembered::Limited(limit()),
-            remembers: 2,
-        }),
-        [
-            "gate: 3 found, 0 new; the run's limit came before every one was taken: the run's time ran out. The next poll offers the rest again",
-            "gate: seen and remembered: 2"
         ]
     );
 }

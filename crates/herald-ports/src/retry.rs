@@ -92,15 +92,15 @@ impl Retry {
 mod tests {
     use super::*;
 
-    fn answered(status: u16, headers: &[(&str, &str)]) -> Result<Response, HttpError> {
-        Ok(Response {
+    fn answered(status: u16, headers: &[(&str, &str)]) -> Response {
+        Response {
             status,
             headers: headers
                 .iter()
                 .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
                 .collect(),
             body: Vec::new(),
-        })
+        }
     }
 
     #[test]
@@ -110,7 +110,7 @@ mod tests {
             ..Retry::STANDARD
         };
         for answer in [
-            answered(502, &[]),
+            Ok(answered(502, &[])),
             Err(HttpError::TimedOut),
             Err(HttpError::Unconnected {
                 reason: "refused".to_owned(),
@@ -127,12 +127,12 @@ mod tests {
     #[test]
     fn a_success_or_a_lasting_failure_is_not_sent_again() {
         for answer in [
-            answered(200, &[]),
-            answered(304, &[]),
-            answered(403, &[]),
-            answered(429, &[("x-ratelimit-remaining", "0")]),
-            answered(404, &[("Retry-After", "1")]),
-            answered(501, &[]),
+            Ok(answered(200, &[])),
+            Ok(answered(304, &[])),
+            Ok(answered(403, &[])),
+            Ok(answered(429, &[("x-ratelimit-remaining", "0")])),
+            Ok(answered(404, &[("Retry-After", "1")])),
+            Ok(answered(501, &[])),
             Err(HttpError::Refused {
                 url: "https://elsewhere.example".to_owned(),
             }),
@@ -140,18 +140,18 @@ mod tests {
         ] {
             assert_eq!(Retry::STANDARD.wait(0, &answer), None, "{answer:?}");
         }
-        assert_eq!(Retry::NEVER.wait(0, &answered(503, &[])), None);
+        assert_eq!(Retry::NEVER.wait(0, &Ok(answered(503, &[]))), None);
     }
 
     #[test]
     fn a_retry_after_is_waited_out_up_to_its_longest() {
         for limited in [403, 429] {
             assert_eq!(
-                Retry::STANDARD.wait(0, &answered(limited, &[("Retry-After", "30")])),
+                Retry::STANDARD.wait(0, &Ok(answered(limited, &[("Retry-After", "30")]))),
                 Some(SignedDuration::from_secs(30))
             );
         }
-        let asked = |after| answered(503, &[("Retry-After", after)]);
+        let asked = |after| Ok(answered(503, &[("Retry-After", after)]));
         assert_eq!(
             Retry::STANDARD.wait(0, &asked("7")),
             Some(SignedDuration::from_secs(7))
@@ -170,7 +170,7 @@ mod tests {
             wait: Retry::WAIT_MOST,
             after: SignedDuration::from_secs(10),
         };
-        let failed = answered(500, &[]);
+        let failed = Ok(answered(500, &[]));
         assert_eq!(retry.wait(1, &failed), Some(SignedDuration::from_secs(8)));
         assert_eq!(retry.wait(2, &failed), Some(SignedDuration::from_secs(10)));
         assert_eq!(retry.wait(7, &failed), Some(SignedDuration::from_secs(10)));

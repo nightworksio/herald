@@ -272,5 +272,5 @@ fn a_source_reading_through_the_registry_reaches_its_hosts_beside_the_api() {
         ]
     );
     let listing = releases(Forge::GitHub, SourceOptions::default());
-    assert!(herald_kinds::Poll::bases(&listing).is_empty());
+    assert_eq!(herald_kinds::Poll::bases(&listing), [] as [String; 0]);
 }

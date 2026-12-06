@@ -151,7 +151,7 @@ fn a_waiting_source_finds_nothing_while_its_package_is_missing_then_announces_it
         .unwrap()
         .unwrap();
     assert_eq!(first.unpublished, Some(at(0)));
-    assert!(first.events.is_empty());
+    assert_eq!(first.events, Vec::new());
     let cursor = Cursor::default().advanced(&first, 500);
     let later = poll_at(&poll, vec![reply(404, "{}")], Some(&cursor), at(86_400))
         .unwrap()
@@ -296,23 +296,19 @@ fn a_namespace_source_is_polled_as_its_packages_and_names_no_project() {
     assert!(
         docker_hub::ANONYMOUS_NOTE.contains(&format!("at most {} ", docker_hub::ANONYMOUS_LISTED))
     );
-    assert!(
-        DockerHubKind::checked(hub(Some("HUB")))
-            .unwrap()
-            .notes()
-            .is_empty()
+    assert_eq!(
+        DockerHubKind::checked(hub(Some("HUB"))).unwrap().notes(),
+        Vec::<&str>::new()
     );
-    assert!(
-        NpmKind::checked(scope(None, None))
-            .unwrap()
-            .notes()
-            .is_empty()
+    assert_eq!(
+        NpmKind::checked(scope(None, None)).unwrap().notes(),
+        Vec::<&str>::new()
     );
-    assert!(
+    assert_eq!(
         DockerHubKind::checked(named("library/caddy", None))
             .unwrap()
-            .notes()
-            .is_empty()
+            .notes(),
+        Vec::<&str>::new()
     );
     assert!(
         NpmKind::checked(options(Some("NPM_TOKEN")))
