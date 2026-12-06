@@ -1,6 +1,6 @@
 # ADR-0040: A ghcr source announces an owner's images as their repositories' projects
 
-**Status:** Accepted
+**Status:** Accepted; decision 3's template reading the image's name amended in place on 2026-12-05; decision 2's default `moving` amended in place on 2026-12-06
 **Date:** 2026-11-16
 
 ## Context
@@ -22,14 +22,18 @@ with the forge's, so a route announcing both announces each tag once.
    defaults to the host beside it (ghcr.io, `containers.<host>`).
 2. **Its settings are a forge owner's and the `package` signal's:**
    `include` and `exclude` globs on image names, `visibility` (`["public"]`),
-   `moving` (`["latest"]`, never announced), `most_packages` (1000, at most
+   `moving` (`["latest", "sha256-*"]`, never announced), `most_packages` (1000, at most
    100000, refusing the round over it), `keep_members` ("30d"), and the
    reading settings.
 3. **An image linked to a repository announces as that repository's
    project:** `project`, a template over its `repository.*` as an owner
-   source renders it, or the repository's name. An image linked to none
-   announces as its own name. `herald_core::Listed` carries the repository
-   an image is linked to (`linked`).
+   source renders it and over the image's name as `image`, or the
+   repository's name. Two images linked to one repository announce as two
+   projects where the template reads `image`, such as
+   `"{{ repository.name }}-{{ image }}"`. A template reading anything else
+   does not load. An image linked to none announces as its own name.
+   `herald_core::Listed` carries the repository an image is linked to
+   (`linked`).
 4. **An image is seen as the stricter of its own visibility and its
    repository's,** as the `package` signal sees one (ADR-0035);
    `package_visibility = "package"` lets the image's own decide. The

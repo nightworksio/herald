@@ -238,7 +238,7 @@ fn a_rate_limit_or_a_failed_answer_stops_the_read() {
         let http = ScriptedHttp::new(vec![answer(500, &json!({}))]);
         let stopped = read(forge, &http, ("main", None)).unwrap_err();
         assert!(
-            matches!(stopped, Unpolled::Unreadable(_)),
+            matches!(stopped, Unpolled::Answered { status: 500, .. }),
             "{forge:?} {stopped:?}"
         );
         let http = ScriptedHttp::new(vec![answer(200, &json!("no state"))]);

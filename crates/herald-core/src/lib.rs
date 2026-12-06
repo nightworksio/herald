@@ -13,6 +13,7 @@ mod approve_token;
 mod audit;
 mod bounds;
 mod bump;
+mod chosen;
 mod chunk;
 mod claim_pattern;
 mod credentials;
@@ -47,6 +48,7 @@ mod matching;
 pub mod media;
 mod members;
 pub mod merging;
+mod missing;
 mod nudge;
 mod offer;
 mod origin;
@@ -68,11 +70,13 @@ mod revision;
 mod route;
 mod signal;
 mod size;
+mod standings;
 pub mod status;
 mod subscription;
 mod symbols;
 mod token;
 mod version;
+mod versions;
 mod waits;
 mod withdrawal;
 mod wording;
@@ -96,6 +100,7 @@ pub use bounds::{
     WriteAttempts,
 };
 pub use bump::{Bump, BumpPattern, Bumper, NotABumpPattern, bumped, read_bump};
+pub use chosen::{Chosen, Matches};
 pub use chunk::{Room, chunk, size};
 pub use claim_pattern::ClaimPattern;
 pub use credentials::{base64_of, basic, bot_or_webhook};
@@ -132,16 +137,17 @@ pub use kept::RecordKind;
 pub use key::{Identity, Key, NotAKey, RouteId, SHA256_HEX_DIGITS, challenge, digest, hex, unhex};
 pub use kind::{
     ACTION, ACTOR, ALERT_LINK, ATTEMPT, AUTHOR, Attribute, AttributeSpec, AttributeType, BASE, BOT,
-    BRANCH, CHANGELOG_LINK, COMMIT, CONCLUSION, DRAFT, DUE, ECOSYSTEM, ENTRY_LINK, FROM, HEAD,
-    ISSUE_LINK, ISSUES_CLOSED, ISSUES_OPEN, Kind, KindSpec, KindSpecs, LABELS, LinkSpec, MERGED_BY,
-    MILESTONE_LINK, NUMBER, PACKAGE, PACKAGE_TYPE, PATH, PRERELEASE, PULL_LINK, PULLS,
-    RELEASE_LINK, RESOLUTION, RULE, RUN_LINK, SEVERITY, STALE, STATE_REASON, TOOL, TRIGGER,
-    VERSION, VIEW, WORKFLOW, readable, versioned,
+    BRANCH, CHANGELOG_LINK, COMMIT, CONCLUSION, CREATOR, DRAFT, DUE, ECOSYSTEM, ENTRY_LINK,
+    ENVIRONMENT, FROM, HEAD, ID, ISSUE_LINK, ISSUES_CLOSED, ISSUES_OPEN, Kind, KindSpec, KindSpecs,
+    LABELS, LinkSpec, MERGED_BY, MILESTONE_LINK, NUMBER, PACKAGE, PACKAGE_TYPE, PATH, PRERELEASE,
+    PULL_LINK, PULLS, RELEASE_LINK, RESOLUTION, RULE, RUN_LINK, SEVERITY, STALE, STATE_REASON,
+    TOOL, TRIGGER, VERSION, VIEW, WORKFLOW, readable, versioned,
 };
 pub use kind::{
     CALL, CHECK, DAYS, FAILURE, FLIPS, HOLDS, JOB_ID, LEFT, MILESTONE_TITLE, REASON, REPOSITORY,
     RUN_ID, SPELL, STAGE, TURN, VERDICT, WAITED, WAITING_ON,
 };
+pub use kind::{LOG_LINK, PRODUCTION, REF, STATE, TASK, TIER};
 pub use latest::{Latest, Shown};
 pub use ledger::{
     Entry, Facts, Lease, Plan, Planned, Record, Sent, Standing, State, Step, plan, steps,
@@ -155,6 +161,7 @@ pub use members::{
     Delivered, EventsRead, KEEP_MEMBERS, Listed, Listing, MOST_LISTED, MOST_MEMBERS,
     MOST_MEMBERS_ALLOWED, Membership, Owner, Selection, Visibility,
 };
+pub use missing::Missing;
 pub use nudge::{
     MOST_NUDGES, MOST_STAGES, NUDGE_PREFIX, Nudge, Stages, nudge_event, nudge_identity, nudges,
     pull_identity, stage_name,
@@ -207,7 +214,7 @@ pub use readied::{
     readied_event, readied_identity, told_of,
 };
 pub use render::{
-    ACTOR_FIELDS, ActorName, Context, Form, ProjectName, REPOSITORY_FIELDS, TemplateError,
+    ACTOR_FIELDS, ActorName, Context, Form, IMAGE, ProjectName, REPOSITORY_FIELDS, TemplateError,
     Templates, view_json, waited,
 };
 pub use report::{
@@ -226,10 +233,12 @@ pub use route::{
 };
 pub use signal::{EDITED, Prefer, PrereleaseRule, SIGNAL, Signal, Validators, WITHDRAWN};
 pub use size::Size;
+pub use standings::{Standings, Stood, Went};
 pub use subscription::Subscription;
 pub use symbols::Symbols;
 pub use token::KeptToken;
-pub use version::prerelease_version;
+pub use version::{pep440_prerelease, prerelease_version, version_named};
+pub use versions::{MOST_VERSIONS_COMPILED, VersionPattern, Versions};
 pub use waits::{WaitOptions, Waits};
 pub use withdrawal::{reissued, withdrawal};
 pub use wording::{Phrase, Wording};

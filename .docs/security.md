@@ -220,7 +220,9 @@ Its requests carry:
 | read the repository, each member's, and its tags | Metadata: read | always | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/repos/repos#get-a-repository--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/repos/repos#list-repository-tags--fine-grained-access-tokens) |
 | read its releases, by tag for `herald release` | Contents: read | (`signals` unset or `signals` has "release" or `repositories.*.signals` has "release") | GitHub's release boxes name Contents: read for a private repository; drafts are listed only to a token that may push [1](https://docs.github.com/en/rest/releases/releases#list-releases--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/releases/releases#get-a-release-by-tag-name--fine-grained-access-tokens) |
 | read each new tag's reference, its annotation and the commit it names | Contents: read | (`signals` has "tag" or `repositories.*.signals` has "tag") | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/git/refs#get-a-reference--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/git/tags#get-a-tag--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/git/commits#get-a-commit-object--fine-grained-access-tokens) |
-| list the owner's packages of each type and each one's versions | a classic token's `read:packages` | (`signals` has "package" or `repositories.*.signals` has "package") | GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two [1](https://docs.github.com/en/rest/packages/packages#about-github-packages) [2](https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens) [4](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages) |
+| list the owner's packages of each type and each one's versions | a classic token's `read:packages` | (`signals` has "package" or `repositories.*.signals` has "package") and (`packages_through` unset or `packages_through = "api"`) | GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two. GitHub's list of the endpoints a GitHub App installation token may call names an owner's packages and their versions, and a job's `GITHUB_TOKEN` is such a token, but no page names what it needs for them, and herald has not read them with one [1](https://docs.github.com/en/rest/packages/packages#about-github-packages) [2](https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens) [4](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages) [5](https://docs.github.com/en/rest/authentication/endpoints-available-for-github-app-installation-access-tokens) [6](https://docs.github.com/en/actions/concepts/security/github_token) |
+| read the tags of each image `packages` names, their manifests and config blobs, through the container registry | none beyond the credential | (`signals` has "package" or `repositories.*.signals` has "package") and `packages_through = "registry"` | GitHub's container registry serves a public image to an anonymous pull, and herald asks a registry with no credential, for a token of the scope `repository:<owner>/<image>:pull`, where the source has no token or the registry is not ghcr.io [1](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) [2](https://distribution.github.io/distribution/spec/auth/scope/#resource-actions) |
+| pull each image `packages` names on ghcr.io with the source's token | a job's `GITHUB_TOKEN` with `packages: read`, run in a repository the package grants read access, or a classic token's `read:packages` | (`signals` has "package" or `repositories.*.signals` has "package") and `packages_through = "registry"` and (`token` set or `app` set) and (`registry = "ghcr.io"` or `registry` unset and (`api` unset or `api = "https://api.github.com"`)) | GitHub's container registry lets a job's `GITHUB_TOKEN` pull a private package whose settings grant the job's repository read access, and a personal access token (classic) with `read:packages` otherwise. herald sends the source's token as HTTP Basic, with the username `herald`, to ghcr.io's token service at `https://ghcr.io/token` alone, and the bearer token it answers to ghcr.io alone; it sends no token to any other registry's host, nor on a blob's redirect [1](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) [2](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions) [3](https://docs.github.com/en/actions/concepts/security/github_token) |
 | read its workflow runs | Actions: read, or a classic token's `repo`, for a private repository | (`signals` has "run" or `repositories.*.signals` has "run") and (`runs.from` unset or `runs.from` has "actions") | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens) |
 | read the check suites on its default branch's head | Checks: read, on a GitHub App token, or a classic token's `repo`, for a private repository | (`signals` has "run" or `repositories.*.signals` has "run") and `runs.from` has "checks" | GitHub's check-suite box lists GitHub App tokens alone, so a fine-grained token cannot read them [1](https://docs.github.com/en/rest/checks/suites#list-check-suites-for-a-git-reference--fine-grained-access-tokens) |
 | read the commit statuses on its default branch's head | Commit statuses: read | (`signals` has "run" or `repositories.*.signals` has "run") and `runs.from` has "checks" | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/commits/statuses#list-commit-statuses-for-a-reference--fine-grained-access-tokens) |
@@ -231,6 +233,7 @@ Its requests carry:
 | list its pull requests | Pull requests: read | ((`signals` has "pull-request" or `repositories.*.signals` has "pull-request") or `view` set or `merge_queue` set) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/pulls/pulls#list-pull-requests--fine-grained-access-tokens) |
 | list its issues, and a view release's milestone issues | Issues: read | ((`signals` has "issue" or `repositories.*.signals` has "issue") or `view.release.milestone` set and `view.release.rows = "issues"`) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/issues/issues#list-repository-issues--fine-grained-access-tokens) |
 | read its milestones, and a view release's milestone header | Issues: read, or Pull requests: read | ((`signals` has "milestone" or `repositories.*.signals` has "milestone") or `view.release.milestone` set and (`view.release.header` unset or `view.release.header = "true"`) or `view.release.milestone` set and `view.release.rows = "issues"`) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/issues/milestones#list-milestones--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/issues/milestones#get-a-milestone--fine-grained-access-tokens) |
+| receive its deployment and deployment_status events through a GitHub App | Deployments: read | (`signals` has "deployment" or `repositories.*.signals` has "deployment") | GitHub's deployment and deployment_status events reach a GitHub App only with at least read access to Deployments; a repository's own webhook needs no permission of herald [1](https://docs.github.com/en/webhooks/webhook-events-and-payloads#deployment) [2](https://docs.github.com/en/webhooks/webhook-events-and-payloads#deployment_status) |
 | list the owner's repositories | Metadata: read | `owner` set | GitHub's boxes name Metadata: read for private repositories; a user's public repositories need none [1](https://docs.github.com/en/rest/repos/repos#list-organization-repositories--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user--fine-grained-access-tokens) |
 | read the owner's events, which name the members to poll | none beyond the credential | `owner` set and `transport = "events"` | GitHub's event boxes name no permission; a user's private events need Events: read [1](https://docs.github.com/en/rest/activity/events#list-public-organization-events--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/activity/events#list-events-for-the-authenticated-user--fine-grained-access-tokens) |
 | ask GitHub's GraphQL API for the members' releases and tags, a view's open pull requests, an owner view's pull requests, and a merge queue's entries | not documented by the platform | (`owner` set and (`transport = "graphql"` or (`transport` unset or `transport = "auto"` or `transport = "events"`) and (`token` set or `app` set)) or `view` set and (`token` set or `app` set) or `merge_queue` set) | GitHub's GraphQL guide says only that the data a query asks for decides the permissions it needs, and names `public_repo` for public repositories [1](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-graphql) The platform documents none, so it may need a permission herald cannot name. |
@@ -263,6 +266,7 @@ Its requests carry:
 It calls:
 
 - `{api=https://api.github.com}`, always
+- `https://{registry}, ghcr.io beside api.github.com and containers.<host> beside any other api where unset, and https://pkg-containers.githubusercontent.com, where ghcr.io redirects a config blob`, (`signals` has "package" or `repositories.*.signals` has "package") and `packages_through = "registry"`
 - `{sign_in.web=https://github.com}`, `sign_in.client_id` set
 - `{approve_sign_in.web=https://github.com}`, `approve_sign_in` set
 - the web root `[status] sign_in.web` names, else the API's, depends on the source being the one `[status] sign_in.source` names
@@ -270,6 +274,7 @@ It calls:
 Its requests carry:
 
 - the token as `Authorization: Bearer`, GitHub's `Accept` and API version headers, and herald's `User-Agent`
+- the token as HTTP Basic, with the username `herald`, to ghcr.io's token service alone, and the bearer token it answers to ghcr.io alone, where the source reads its images through the registry; nothing of it to any other registry, which it asks with no credential, and nothing of herald's on a blob's redirect
 - the repository's or owner's name, and a pull request's, tag's, run's or job's number or name, in the path
 - a GraphQL query and its variables, naming the repository, a pull request's node id and its head
 - the validators GitHub last answered, so an unchanged answer costs nothing
@@ -369,7 +374,7 @@ Its requests carry:
 
 | What | Permission | When | Why |
 |------|------------|------|-----|
-| list the owner's container images and each image's versions | a personal access token (classic) with `read:packages` | always | GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two [1](https://docs.github.com/en/rest/packages/packages#about-github-packages) [2](https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens) [4](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages) |
+| list the owner's container images and each image's versions | a personal access token (classic) with `read:packages` | always | GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two. GitHub's list of the endpoints a GitHub App installation token may call names an owner's packages and their versions, and a job's `GITHUB_TOKEN` is such a token, but no page names what it needs for them, and herald has not read them with one [1](https://docs.github.com/en/rest/packages/packages#about-github-packages) [2](https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens) [4](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages) [5](https://docs.github.com/en/rest/authentication/endpoints-available-for-github-app-installation-access-tokens) [6](https://docs.github.com/en/actions/concepts/security/github_token) |
 
 It calls:
 
@@ -440,7 +445,7 @@ Its requests carry:
 |------|------------|------|-----|
 | exchange `username` and `token` for a bearer token | none beyond the credential | `token` set | Docker Hub issues a bearer token to a valid personal access token [1](https://docs.docker.com/reference/api/hub/latest/) |
 | read a repository's tags | Repo Public Read-only, or Repo Read-only | `package` set | Docker Hub reads a public repository's tags to a token that may read public repositories, and a private one's to a token that may read it [1](https://docs.docker.com/security/access-tokens/reference/#personal-access-token-permissions) [2](https://docs.docker.com/reference/api/hub/latest/) |
-| list a namespace's repositories | Repo Read-only | `namespace` set | Docker Hub lists public repositories with no credential, and private ones to a token that may read them [1](https://docs.docker.com/reference/api/hub/latest/) [2](https://docs.docker.com/security/access-tokens/reference/#personal-access-token-permissions) |
+| list a namespace's repositories | Repo Public Read-only, or Repo Read-only | `namespace` set | Docker Hub lists at most 100 of a namespace's public repositories with no credential, all of them to a token that may read public repositories, and private ones to a token that may read them [1](https://docs.docker.com/reference/api/hub/latest/) [2](https://docs.docker.com/security/access-tokens/reference/#personal-access-token-permissions) |
 
 It calls:
 
@@ -450,6 +455,23 @@ Its requests carry:
 
 - `username` and `token` in the sealed body of the exchange, then the bearer token it issued
 - `Accept: application/json` and herald's `User-Agent`
+- `If-None-Match` and `If-Modified-Since` from the last answer
+
+### `pypi`
+
+| What | Permission | When | Why |
+|------|------------|------|-----|
+| read a project's versions | none beyond the credential | `package` set | PyPI serves every project's page of the Simple API with no credential [1](https://docs.pypi.org/api/index-api/) |
+| read a project's versions on a private index | not documented by the platform | `package` set and `token` set | a private index serving the Simple API takes the username and token it issues as HTTP Basic, under a permission each index names its own way [1](https://packaging.python.org/en/latest/specifications/simple-repository-api/) The platform documents none, so it may need a permission herald cannot name. |
+
+It calls:
+
+- `{api=https://pypi.org/simple}`, always
+
+Its requests carry:
+
+- `username` and `token`, where set, as HTTP Basic
+- `Accept: application/vnd.pypi.simple.v1+json` and herald's `User-Agent`
 - `If-None-Match` and `If-Modified-Since` from the last answer
 
 ### `oci`
@@ -518,9 +540,10 @@ Kept for: `store.keep_ledger`, "90d" after a run last claimed it.
 
 ### cursors
 
-- `Cursor`: seen, etag, last_modified, project, signals, tagged, notes, packages, listings, ids, newest, ahead, sequence, log, proved, projects, advised, pending, verdicts
+- `Cursor`: seen, etag, last_modified, project, signals, tagged, notes, packages, listings, ids, newest, ahead, sequence, log, proved, projects, advised, pending, verdicts, polled, reached, unpublished
 - `Membership`: repository, discovered, left, cursor, collides, hooked
 - `Listing`: owner, pages, first, listed, fingerprint, file, events, stale
+- `Standings`: sources, failed, since, cut
 
 Kept by every store that keeps records.
 Kept for: a departed member's `Membership`: `sources.<name>.keep_members`, "30d".

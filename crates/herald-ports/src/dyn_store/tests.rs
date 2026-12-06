@@ -97,6 +97,18 @@ impl Cursors for Refusing {
     async fn forget_member(&self, _: &SourceName, _: &str) -> Result<(), StoreError> {
         Err(refused("forget_member"))
     }
+
+    async fn standings(&self) -> Result<Option<Versioned<herald_core::Standings>>, StoreError> {
+        Err(refused("standings"))
+    }
+
+    async fn put_standings(
+        &self,
+        _: &herald_core::Standings,
+        _: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        Err(refused("put_standings"))
+    }
 }
 
 impl Schedules for Refusing {
@@ -552,6 +564,13 @@ fn every_answer_of_an_erased_store_on_an_owner_source_is_the_store_s_own() {
         "forget_member",
     ];
     assert_eq!(refusals, by.map(|by| Some(refused(by))));
+    assert_eq!(
+        [
+            answered(erased.standings()),
+            answered(erased.put_standings(&herald_core::Standings::default(), None)),
+        ],
+        [Some(refused("standings")), Some(refused("put_standings"))]
+    );
     let kept = KeptToken {
         name: "github_apps.herald/1".to_owned(),
         sealed: "c2VhbGVk".to_owned(),

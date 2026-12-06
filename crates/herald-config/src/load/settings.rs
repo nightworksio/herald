@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use herald_core::{Duration, Inbound, RecordKind, Sandbox, Size};
 use herald_kinds::ConfiguredStore;
-use herald_ports::{Outbound, Proxy, Roots, Scrubber};
+use herald_ports::{Outbound, Proxy, Retry, Roots, Scrubber};
 use jiff::SignedDuration;
 use toml::Spanned;
 
@@ -86,12 +86,38 @@ impl Loader<'_> {
             "http.body",
             &Size::written(Outbound::BODY_MOST),
         );
+        let retry = Retry {
+            times: self.most(
+                file.retries.map(|times| (times.span(), times.into_inner())),
+                Retry::TIMES,
+                Retry::TIMES_MOST,
+                "http.retries",
+                &Retry::TIMES_MOST.to_string(),
+            ),
+            wait: self.most(
+                file.retry_wait
+                    .map(|wait| (wait.span(), wait.into_inner().0)),
+                Retry::WAIT,
+                Retry::WAIT_MOST,
+                "http.retry_wait",
+                &format!("\"{}\"", Duration(Retry::WAIT_MOST).written()),
+            ),
+            after: self.most(
+                file.retry_after
+                    .map(|after| (after.span(), after.into_inner().0)),
+                Retry::AFTER,
+                Retry::AFTER_MOST,
+                "http.retry_after",
+                &format!("\"{}\"", Duration(Retry::AFTER_MOST).written()),
+            ),
+        };
         Outbound {
             connect,
             total,
             proxy,
             roots,
             body,
+            retry,
         }
     }
 
@@ -372,7 +398,7 @@ impl Loader<'_> {
         }
     }
 
-    pub(super) fn announce(&mut self, value: Option<Value<'_>>) -> Announce {
+    fn announce(&mut self, value: Option<Value<'_>>) -> Announce {
         value
             .and_then(|value| self.typed::<AnnounceFile>(value, "announce"))
             .map_or_else(Announce::default, |file| Announce {
@@ -411,13 +437,45 @@ impl Loader<'_> {
             })
     }
 
-    pub(super) fn run(&mut self, value: Option<Value<'_>>) -> Run {
+    /// `[announce]`, and `[run]`, whose deadline must be longer than
+    /// `[server.work]`'s `spare`.
+    pub(super) fn announcing(
+        &mut self,
+        (announce, run): (Option<Value<'_>>, Option<Value<'_>>),
+        spare: SignedDuration,
+    ) -> (Announce, Run) {
+        (self.announce(announce), self.run(run, spare))
+    }
+
+    fn run(&mut self, value: Option<Value<'_>>, spare: SignedDuration) -> Run {
         value
             .and_then(|value| self.typed::<RunFile>(value, "run"))
             .map_or_else(Run::default, |file| Run {
                 routes: file.routes.unwrap_or(Run::ROUTES),
                 sources: file.sources.unwrap_or(Run::SOURCES),
+                failing_polls: self.most(
+                    file.failing_polls
+                        .map(|polls| (polls.span(), polls.into_inner())),
+                    Run::FAILING_POLLS,
+                    Run::FAILING_POLLS_MOST,
+                    "run.failing_polls",
+                    &Run::FAILING_POLLS_MOST.to_string(),
+                ),
+                deadline: file
+                    .deadline
+                    .map_or(Run::DEADLINE, |deadline| self.deadline(&deadline, spare)),
             })
+    }
+
+    fn deadline(&mut self, deadline: &Spanned<Duration>, spare: SignedDuration) -> SignedDuration {
+        if deadline.get_ref().0 <= spare {
+            self.error(
+                &deadline.span(),
+                "run.deadline",
+                "no source would start; make deadline longer than [server.work] spare",
+            );
+        }
+        deadline.get_ref().0
     }
 
     pub(super) fn render(&mut self, value: Option<Value<'_>>) -> Sandbox {

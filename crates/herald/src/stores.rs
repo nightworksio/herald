@@ -45,6 +45,12 @@ impl Host for Native<'_> {
         self.connect.missed()
     }
 
+    fn timer(&self) -> Option<std::sync::Arc<dyn herald_ports::DynTimer + Send + Sync>> {
+        self.connect
+            .is_paced()
+            .then(|| std::sync::Arc::new(herald_native::TokioTimer) as _)
+    }
+
     type Http = Connection;
     type Secrets = EnvSecrets;
     type Clock = SystemClock;
@@ -127,4 +133,18 @@ pub(crate) async fn composed<'a>(
         run,
     )
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::connect::{Connector, NATIVE, native, waiting};
+
+    #[test]
+    fn a_native_host_waits_between_sendings_only_on_paced_connections() {
+        let vars = BTreeMap::new();
+        assert!(Native::new(&vars, &NATIVE).timer().is_some());
+        let unpaced = Connector::new(&native, &waiting);
+        assert!(Native::new(&vars, &unpaced).timer().is_none());
+    }
 }

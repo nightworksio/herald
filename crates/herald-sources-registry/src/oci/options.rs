@@ -2,24 +2,27 @@ use std::num::NonZeroUsize;
 
 use herald_core::{
     Address, Duration, Glob, KEEP_MEMBERS, MOST_LISTED, MOST_MEMBERS, MOST_MEMBERS_ALLOWED,
-    SecretRef, Selection, Size, Visibility, path_of_names, web_url,
+    SecretRef, Selection, Size, Visibility, web_url,
 };
+use herald_ports::Secret;
 use herald_wire::Reading;
+use herald_wire::oci::{
+    GHCR, GHCR_BLOBS, LISTED_PAGE, MOST_TAGS, MOVING, Reach, Reached, names_repository, origin_of,
+};
 use jiff::SignedDuration;
 
-use super::session::origin_of;
 use crate::Declared;
 use crate::docker_hub;
+use crate::options::{Named, Unpublished, unpublished_check, waits};
 
-/// The most tags a repository's listing reads where `most_tags` is absent.
-pub(crate) const MOST_TAGS: NonZeroUsize = NonZeroUsize::new(10_000).unwrap();
+/// What an `oci` source names one of.
+const REPOSITORY: Named = (
+    "repository",
+    "a catalog lists only pushed repositories; give repository",
+);
 
 /// The most `most_tags` may be.
 pub(crate) const MOST_TAGS_ALLOWED: usize = 100_000;
-
-/// How many tags or repositories one page of a listing asks for where
-/// `listed_page` is absent.
-pub(crate) const LISTED_PAGE: usize = 1_000;
 
 /// The most `listed_page` may be.
 pub(crate) const LISTED_PAGE_ALLOWED: usize = 10_000;
@@ -40,15 +43,6 @@ const DOCKER_HUB_BLOBS: [&str; 2] = [
     "https://production.cloudfront.docker.com",
     "https://production.cloudflare.docker.com",
 ];
-
-/// GitHub's container registry.
-const GHCR: &str = "ghcr.io";
-
-/// Where GitHub's container registry redirects a blob to.
-const GHCR_BLOBS: [&str; 1] = ["https://pkg-containers.githubusercontent.com"];
-
-/// The tags that move where `moving` is absent.
-const MOVING: [&str; 1] = ["latest"];
 
 /// The keys only a catalog source may give.
 const CATALOGUED: [&str; 5] = [
@@ -128,8 +122,10 @@ pub struct OciOptions {
     /// absent, and the registry's host otherwise.
     #[schemars(example = "docker.io")]
     pub registry_name: Option<String>,
-    /// Globs of the tags that move, such as `latest`, which are never
-    /// announced; `["latest"]` where absent.
+    /// Globs of the tags that move, such as `latest`, or that name no
+    /// version, which are never announced; `["latest", "sha256-*"]` where
+    /// absent, as a `sha256-<digest>` tag holds a signature or
+    /// attestation.
     pub moving: Option<Vec<String>>,
     /// The account `token` belongs to, sent with it as HTTP Basic to the
     /// registry's token service, or to the registry where it asks for
@@ -142,6 +138,17 @@ pub struct OciOptions {
     /// absent, they are public when the source has no token and private
     /// when it has one.
     pub visibility: Option<Declared>,
+    /// What a source naming one repository does while the registry answers
+    /// that it has no such repository: `fail`, as on any other refusal,
+    /// where absent, or `wait`, finding nothing yet for
+    /// `unpublished_window` and announcing the repository's first tags once
+    /// they are pushed. A repository the source has seen tags of fails once
+    /// it is gone, either way.
+    pub unpublished: Option<Unpublished>,
+    /// How long `unpublished = "wait"` waits for the repository's first
+    /// tag, from the poll that first finds it missing, before the poll
+    /// fails; "30d" where absent, and at most "365d".
+    pub unpublished_window: Option<Duration>,
     /// How many of the newest tags the first poll announces; none where
     /// absent. The registry gives tags no time, so the first poll reads
     /// the last `page` tags its listing names to find the newest.
@@ -326,6 +333,27 @@ impl OciOptions {
         )
     }
 
+    /// The registry it reaches, asked with `token` beside `username`.
+    pub(crate) fn reached(&self, token: Option<Secret>) -> Reached {
+        Reached::new(
+            Reach {
+                registry: self.registry(),
+                auth: self.auth(),
+                blobs: self.blobs(),
+                name: self.registry_name(),
+                docker_hub: self.docker_hub(),
+                username: self.username.clone(),
+                reading: self.reading(),
+                listed_page: self.listed_page(),
+                most_tags: self.most_tags().get(),
+                moving: self.moving().unwrap_or_default(),
+                visibility: self.visibility(),
+                backfill: self.backfill,
+            },
+            token,
+        )
+    }
+
     /// The key that bounds how many identities the cursor remembers.
     #[must_use]
     pub const fn remembering_key(&self) -> &'static str {
@@ -365,7 +393,19 @@ impl OciOptions {
         self.origins_check()?;
         self.registry_name_check()?;
         self.moving().map_err(|error| ("moving", error))?;
+        unpublished_check(
+            self.repository.is_some(),
+            (self.unpublished, self.unpublished_window),
+            REPOSITORY,
+        )?;
         self.tags_check()
+    }
+
+    /// How long the source waits for its repository's first tag, where it
+    /// waits for one.
+    #[must_use]
+    pub fn waits(&self) -> Option<SignedDuration> {
+        waits(self.unpublished, self.unpublished_window)
     }
 
     /// Whether one of `repository` and `catalog` is given, the repository
@@ -517,10 +557,4 @@ impl OciOptions {
             .check(herald_wire::PARSE_LIMIT)
             .map_err(|error| (key, error))
     }
-}
-
-/// Whether `repository` is written as a registry names a repository: names
-/// of letters, digits, '.', '_' and '-', joined by '/'.
-pub(crate) fn names_repository(repository: &str) -> bool {
-    path_of_names(repository, 1..=usize::MAX)
 }

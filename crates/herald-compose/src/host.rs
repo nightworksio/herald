@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use herald_kinds::{KvAt, SqlAt};
 use herald_ports::{
-    Base, Binding, Changed, Clock, DynInfer, Heard, Http, Kv, KvError, Outbound, Pair, Proxy,
-    Scrubber, Secrets, Signer, Sql, SqlError, Stamped, Statement, Streams, Unstreamed, Verifier,
-    Versionstamp,
+    Base, Binding, Changed, Clock, DynInfer, DynTimer, Heard, Http, Kv, KvError, Outbound, Pair,
+    Proxy, Scrubber, Secrets, Signer, Sql, SqlError, Stamped, Statement, Streams, Unstreamed,
+    Verifier, Versionstamp,
 };
 
 /// What a platform gives herald: its ports, its variables, and the
@@ -100,6 +100,13 @@ pub trait Host: Sync {
     /// keeps one beside herald's composition, so its own output says so;
     /// herald composed on it keeps its own where it keeps none (ADR-0099).
     fn missed(&self) -> Option<herald_flows::Missed> {
+        None
+    }
+
+    /// What waits between two sendings of a request herald sends again,
+    /// where it offers one; herald sends no request again on a host that
+    /// offers none (ADR-0125).
+    fn timer(&self) -> Option<Arc<dyn DynTimer + Send + Sync>> {
         None
     }
 

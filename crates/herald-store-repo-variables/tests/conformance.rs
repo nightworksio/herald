@@ -438,7 +438,8 @@ mod conformance {
         let unread = store(Model {
             on_write: Some(OnWrite::Unreadable),
             ..Model::default()
-        });
+        })
+        .with(herald_testing::tried_once());
         assert!(matches!(
             pollster::block_on(unread.put_entry(&entry, None)),
             Err(StoreError::Unavailable { .. })

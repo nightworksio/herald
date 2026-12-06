@@ -85,7 +85,7 @@ impl Feature {
             Self::Releases => Ok(Signal::Release),
             Self::Workflows => Ok(Signal::Run),
             Self::Commits => Err("herald announces no commits"),
-            Self::Deployments => Err("herald announces no deployments"),
+            Self::Deployments => Ok(Signal::Deployment),
             Self::Reviews => Err("herald announces no reviews"),
             Self::Comments => Err("herald announces no comments"),
             Self::Branches => Err("herald announces no branches"),

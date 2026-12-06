@@ -174,7 +174,7 @@ fn events_that_cannot_be_reached_or_read_fail() {
     }]);
     assert!(matches!(
         changed_by(&refused, Owner::Organization, None),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 403, .. })
     ));
     let limited = ScriptedHttp::new(vec![Response {
         status: 429,

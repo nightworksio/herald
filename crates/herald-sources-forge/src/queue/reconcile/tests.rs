@@ -207,7 +207,7 @@ fn a_page_the_forge_refuses_or_that_cannot_be_read_stops_the_listing() {
         vec![answer(500, None, &json!({}))],
     );
     assert!(
-        matches!(&refused.answer, Err(Unpolled::Unreadable(why)) if why.contains(listing::GITHUB)),
+        matches!(&refused.answer, Err(Unpolled::Answered { status: 500, reason }) if reason.contains(listing::GITHUB)),
         "{:?}",
         refused.answer
     );

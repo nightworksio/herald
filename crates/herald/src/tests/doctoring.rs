@@ -231,6 +231,70 @@ fn online_doctor_asks_each_destination_and_reads_every_secret() {
 }
 
 #[test]
+fn online_doctor_names_a_repository_its_source_waits_for_as_not_found() {
+    let waiting = setup(&CONFIG.replace(
+        "repository = \"cli/cli\"\n",
+        "repository = \"cli/cli\"\nmissing = \"wait\"\n",
+    ));
+    let world = World::default();
+    let answered = |path: &str| (path.to_owned(), 200, "{}".to_owned());
+    world.state.lock().unwrap().discord = vec![
+        answered("/users/@me"),
+        answered("/channels/1566200000000000100"),
+    ];
+    world
+        .state
+        .lock()
+        .unwrap()
+        .forge
+        .insert(REPOSITORY.to_owned(), (404, "{}".to_owned()));
+    let run = herald(
+        &waiting,
+        &world,
+        &["doctor", "--online", "--format", "json"],
+    );
+    assert_eq!(run.code, DONE, "{}", run.out);
+    let report = reported(&run);
+    assert!(
+        report["notes"].as_array().is_some_and(|notes| notes.contains(&json!(
+            "The source cli: GitHub's repository was not found; each poll reads it again until it is found, as missing = \"wait\" says."
+        ))),
+        "{report}"
+    );
+}
+
+#[test]
+fn online_doctor_asks_each_destination_where_a_source_s_token_cannot_be_read() {
+    let tokened = setup(&CONFIG.replace(
+        "repository = \"cli/cli\"\n",
+        "repository = \"cli/cli\"\ntoken = { secret = \"HERALD_CLI_TOKEN\" }\n",
+    ));
+    let world = World::default();
+    let answered = |path: &str| (path.to_owned(), 200, "{}".to_owned());
+    world.state.lock().unwrap().discord = vec![
+        answered("/users/@me"),
+        answered("/channels/1566200000000000100"),
+    ];
+    let run = herald(
+        &tokened,
+        &world,
+        &["doctor", "--online", "--format", "json"],
+    );
+    let report = reported(&run);
+    let notes = report["notes"].as_array().cloned().unwrap_or_default();
+    assert!(
+        notes.iter().any(|note| note
+            .as_str()
+            .is_some_and(|note| note.starts_with("No source is asked, as "))),
+        "{report}"
+    );
+    assert!(
+        notes.contains(&json!("The destination \"discord\" takes its credential.")),
+        "{report}"
+    );
+}
+
+#[test]
 fn an_actor_on_fastly_is_noted_until_its_egress_is_said_to_be_guarded() {
     let mut fastly = setup(&format!(
         "{CONFIG}[destinations.fedi]\nkind = \"activitypub\"\ndomain = \"herald.example\"\nkey = {{ secret = \"HERALD_ACTIVITYPUB_KEY\" }}\n"

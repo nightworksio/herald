@@ -41,7 +41,7 @@ fn pasted_commands_leave_each_subscription_with_its_defaults_features_label_and_
             "/github subscribe o/r: issues: mapped",
             "/github subscribe o/r: pulls: mapped",
             "/github subscribe o/r: releases: mapped",
-            "/github subscribe o/r: deployments: no equivalent: herald announces no deployments",
+            "/github subscribe o/r: deployments: mapped",
             "/github subscribe o/r: reviews: no equivalent: herald announces no reviews",
             "/github subscribe o/r: workflows: mapped partly: a run's actor has no equivalent, so runs by others than bot are announced too",
             "/github subscribe o/r: +label:\"good first issue\": mapped",
@@ -49,7 +49,7 @@ fn pasted_commands_leave_each_subscription_with_its_defaults_features_label_and_
             "/github subscribe acme: pulls: mapped",
             "/github subscribe acme: commits: no equivalent: herald announces no commits",
             "/github subscribe acme: releases: mapped",
-            "/github subscribe acme: deployments: no equivalent: herald announces no deployments",
+            "/github subscribe acme: deployments: mapped",
         ]
     );
     let [repository, owner] = imported.feeds.as_slice() else {
@@ -66,7 +66,8 @@ fn pasted_commands_leave_each_subscription_with_its_defaults_features_label_and_
             Signal::Release,
             Signal::Run,
             Signal::PullRequest,
-            Signal::Issue
+            Signal::Issue,
+            Signal::Deployment
         ]
         .into_iter()
         .collect()
@@ -151,7 +152,7 @@ fn a_label_is_dropped_by_its_unsubscribe_and_workflows_unfiltered_take_runs_of_p
     assert_eq!(imported.feeds[0].wants.labels, Vec::<String>::new());
     let commits = pasted(&[
         "/github subscribe o/r +label:\"bug\"",
-        "/github unsubscribe o/r issues pulls releases workflows",
+        "/github unsubscribe o/r issues pulls releases workflows deployments",
     ])
     .unwrap();
     assert_eq!(commits.feeds, Vec::new());
@@ -229,7 +230,7 @@ fn a_listing_is_read_as_far_as_it_can_be_and_each_line_it_cannot_is_told() {
             "/github subscribe o/r: issues: mapped",
             "/github subscribe o/r: pulls: mapped",
             "/github subscribe o/r: releases: mapped",
-            "/github subscribe o/r: deployments: no equivalent: herald announces no deployments",
+            "/github subscribe o/r: deployments: mapped",
             format!("/github subscribe o/r: workflows: mapped partly: {WORKFLOW_DEFAULT}").as_str(),
             "/github subscribe o/r: +label:\"bug\": mapped",
             "/github subscribe o/x: commits: no equivalent: herald announces no commits",

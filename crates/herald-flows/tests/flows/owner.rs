@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use herald_config::{Config, Source, Uses};
 use herald_core::{Listing, Membership, SourceName};
 use herald_flows::{Budget, Remembered, Requests, Stop, Sweep, Swept, poll, prepare};
@@ -8,7 +10,6 @@ use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 
 use crate::harness::*;
-
 mod apps;
 mod discovery;
 mod feed;
@@ -169,6 +170,8 @@ fn first(found: usize) -> Sweep {
 fn first_remembering(found: usize, remembers: usize) -> Sweep {
     Sweep::Polled {
         first: true,
+        begun: BTreeSet::new(),
+        cut: false,
         found,
         announced: Vec::new(),
         cursor: Remembered::Advanced,
@@ -291,6 +294,7 @@ fn a_member_found_later_announces_only_what_it_publishes_after_and_one_that_leav
             announced,
             cursor,
             remembers,
+            ..
         },
     ) = &swept[2]
     else {
@@ -475,6 +479,8 @@ fn a_store_that_fails_an_owner_s_records_stops_what_it_cannot_keep() {
             "herald",
             Sweep::Polled {
                 first: true,
+                begun: BTreeSet::new(),
+                cut: false,
                 found: 1,
                 announced: Vec::new(),
                 cursor: Remembered::Failed(Stop::Store(

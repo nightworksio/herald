@@ -141,6 +141,42 @@ fn a_member_changes_as_its_release_or_its_edit_and_not_as_itself_again() {
     );
 }
 
+fn deployed(state: &str, second: i64) -> Event {
+    let mut attributes = crate::versioned("v1.0.0", false);
+    attributes.insert(
+        crate::SIGNAL.to_owned(),
+        crate::Attribute::Text(Signal::Deployment.name().to_owned()),
+    );
+    Event::normalise(Draft {
+        attributes,
+        title: format!("Deployment of v1.0.0 to production {state}"),
+        occurred: jiff::Timestamp::from_second(second).unwrap(),
+        ..draft()
+    })
+    .unwrap()
+}
+
+#[test]
+fn a_member_deployment_changes_as_it_reaches_a_later_state_and_not_an_earlier_one() {
+    let started = shown(&deployed("started", 10));
+    assert_eq!(
+        started.reached,
+        Some(jiff::Timestamp::from_second(10).unwrap())
+    );
+    assert_eq!(shown(&signalled(Signal::Release, "notes")).reached, None);
+    let succeeded = deployed("succeeded", 20);
+    assert_eq!(Change::of(&started, &succeeded), Some(Change::Reached));
+    assert_eq!(Change::of(&shown(&succeeded), &succeeded), None);
+    assert_eq!(
+        Change::of(&shown(&succeeded), &deployed("started", 10)),
+        None
+    );
+    assert_eq!(
+        Change::of(&shown(&signalled(Signal::Release, "notes")), &succeeded),
+        None
+    );
+}
+
 #[test]
 fn a_changed_group_post_is_edited_posted_or_kept_as_its_route_says() {
     let delivery = |late_release, edits| Delivery {
@@ -210,6 +246,20 @@ fn a_changed_group_post_is_edited_posted_or_kept_as_its_route_says() {
             LateRelease::Edit,
             Edits::None,
             true,
+            Revise::Keep,
+        ),
+        (
+            Change::Reached,
+            LateRelease::Skip,
+            Edits::None,
+            true,
+            Revise::Edit,
+        ),
+        (
+            Change::Reached,
+            LateRelease::Skip,
+            Edits::None,
+            false,
             Revise::Keep,
         ),
     ];

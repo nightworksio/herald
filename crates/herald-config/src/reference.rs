@@ -16,6 +16,7 @@ pub fn reference(schema: &str) -> String {
         out: String::new(),
         types: Vec::new(),
         kinds: Vec::new(),
+        enclosing: Vec::new(),
     };
     written.out.push_str(
         "# herald.toml settings\n\nEvery key `herald.toml` takes, generated from \
@@ -39,6 +40,7 @@ struct Written<'a> {
     out: String,
     types: Vec<&'a str>,
     kinds: Vec<&'a str>,
+    enclosing: Vec<bool>,
 }
 
 impl<'a> Written<'a> {
@@ -54,7 +56,14 @@ impl<'a> Written<'a> {
             return;
         }
         within.extend(named);
-        if let Some(variants) = self.variants(resolved) {
+        if let Some(variants) = self
+            .variants(resolved)
+            .filter(|_| self.enclosing.last() == Some(&false))
+        {
+            for variant in variants {
+                self.walk(path, variant, rows, within);
+            }
+        } else if let Some(variants) = self.variants(resolved) {
             self.table(rows);
             rows.clear();
             for variant in variants {
@@ -72,9 +81,11 @@ impl<'a> Written<'a> {
                     self.heading("###", &format!("`{path}`{under}: {named}"), "");
                 }
                 self.kinds.extend(kinded);
+                self.enclosing.push(kinded.is_some());
                 let mut own = Vec::new();
                 self.walk(path, variant, &mut own, within);
                 self.table(&own);
+                self.enclosing.pop();
                 if kinded.is_some() {
                     self.kinds.pop();
                 }
@@ -255,7 +266,7 @@ mod tests {
             "Shape": {
                 "oneOf": [
                     {"description": "A circle.", "type": "object", "properties": {"kind": {"const": "circle"}, "radius": {"type": "number"}, "tint": {"oneOf": [{"description": "A solid fill.", "type": "object", "properties": {"color": {"type": "string"}}}, {"description": "No fill.", "type": "object", "properties": {"none": {"type": "boolean"}}}]}}},
-                    {"description": "A free form.", "type": "object", "properties": {"points": {"type": "integer"}}},
+                    {"description": "A free form.", "type": "object", "properties": {"points": {"type": "integer"}, "edge": {"oneOf": [{"description": "A straight edge.", "type": "string"}, {"description": "A curved edge.", "type": "object", "properties": {"bend": {"type": "number"}}}]}}},
                     {"const": "dot"}
                 ]
             }
@@ -279,6 +290,9 @@ mod tests {
             "\n### `shape`: A free form\n\n| Setting",
             "\n### `shape.tint` of kind `circle`: A solid fill\n\n| Setting",
             "| `shape.tint.color` | string |  |",
+            "| `shape.edge` | string | A straight edge. |",
+            "| `shape.edge` | table | A curved edge. |",
+            "| `shape.edge.bend` | number |  |",
             "\n### Bare\n\n### Leaf\n\nA leaf.\n",
             "| `held.left` | array of string | Its left. |",
             "| `nest.cells` | array of tables | Its cells. |",
@@ -291,6 +305,7 @@ mod tests {
         }
         assert!(!written.contains("tree.child"), "{written}");
         assert!(!written.contains("### `held`"), "{written}");
+        assert!(!written.contains("### `shape.edge`"), "{written}");
         assert!(!written.contains("\n\n\n"), "{written}");
         assert!(reference("not json").ends_with(&format!(
             "## Types\n{}{}",

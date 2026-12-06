@@ -126,7 +126,7 @@ fn request(
     variables.insert("page".to_owned(), json!(page));
     let signals: Vec<&Signals> = members.iter().map(|(_, signals)| *signals).collect();
     let body = json!({ "query": query(&signals, fields), "variables": variables });
-    posted(endpoint, &body, parse)
+    queried(endpoint, &body, parse)
 }
 
 /// The request asking GitLab's GraphQL API at `endpoint` for the newest
@@ -146,7 +146,7 @@ fn gitlab_request(
         fields.gitlab
     );
     let body = json!({ "query": query, "variables": { "ids": ids, "page": page } });
-    posted(endpoint, &body, parse)
+    queried(endpoint, &body, parse)
 }
 
 /// What a GitLab project's global id is written after.
@@ -165,6 +165,13 @@ pub(crate) fn graphql_of(forge: Forge, options: &crate::SourceOptions) -> String
             herald_wire::github::graphql(&api)
         }
     })
+}
+
+/// The query `body` posted as JSON to `endpoint`, reading at most `parse`
+/// bytes: sent again where it failed in a way that may pass, as asking it
+/// again changes nothing (ADR-0125).
+pub(crate) fn queried(endpoint: &str, body: &Value, parse: usize) -> Request {
+    posted(endpoint, body, parse).repeatable()
 }
 
 /// `body` posted as JSON to `endpoint`, reading at most `parse` bytes.
@@ -461,6 +468,35 @@ fn unseen(answered: &Answered, cursor: Option<&Cursor>) -> bool {
         })
 }
 
+/// Whether `answered` lists a full page, `page` long, of releases or of
+/// tags `cursor` has polled before, none of which it has seen: what stands
+/// past it is left unread (ADR-0128).
+fn short(answered: &Answered, cursor: Option<&Cursor>, page: usize) -> bool {
+    let Some(cursor) = cursor else {
+        return false;
+    };
+    let releases = answered.releases();
+    let releases_cut = cursor.polled.contains(&Signal::Release)
+        && releases.len() >= page
+        && !releases
+            .iter()
+            .filter_map(|node| identity(answered.database_id, node))
+            .any(|identity| cursor.seen.contains(&identity));
+    let tags = answered.tags();
+    let tags_cut = cursor.polled.contains(&Signal::Tag)
+        && tags.len() >= page
+        && answered.host().is_some_and(|host| {
+            !tags.iter().any(|tag| {
+                cursor.seen.contains(&crate::wire::identity(
+                    &host,
+                    answered.database_id,
+                    &tag.name,
+                ))
+            })
+        });
+    releases_cut || tags_cut
+}
+
 /// Whether a Release `answered` holds of `member`, told as `signals` say,
 /// is one `cursor` watches whose name or notes changed.
 fn edited(
@@ -557,7 +593,8 @@ pub(crate) struct Asking<'a> {
 /// What each of `members`, each with its cursor and signals, answers
 /// through `http`, in order: nothing for one whose newest releases and
 /// tags its cursor has seen, and its releases and tags in full for the
-/// rest, asked together in one second request.
+/// rest, asked together in one second request, cut where a full page of
+/// them holds none its cursor has seen (ADR-0128).
 pub(crate) async fn polled_together(
     http: &Erased<'_, dyn DynHttp + '_>,
     asking: &Asking<'_>,
@@ -601,22 +638,24 @@ pub(crate) async fn polled_together(
     }
     tagged
         .into_iter()
-        .zip(listed)
+        .zip(members)
         .enumerate()
-        .map(
-            |(index, (answered, (member, signals)))| match (answered, full.remove(&index)) {
+        .map(|(index, (answered, (member, cursor, signals)))| {
+            match (answered, full.remove(&index)) {
                 (Err(unpolled), _) => Err(unpolled),
                 (Ok(_), None) => Ok(None),
-                (Ok(_), Some(answered)) => answered
-                    .and_then(|answered| polled((member, asking.forge), answered, signals))
-                    .map(|polled| {
+                (Ok(_), Some(answered)) => answered.and_then(|answered| {
+                    let cut = short(&answered, *cursor, asking.page);
+                    polled((*member, asking.forge), answered, signals).map(|polled| {
                         Some(Polled {
                             watched: asking.watched,
+                            cut,
                             ..polled
                         })
-                    }),
-            },
-        )
+                    })
+                }),
+            }
+        })
         .collect()
 }
 

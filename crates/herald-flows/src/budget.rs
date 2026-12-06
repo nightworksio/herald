@@ -12,7 +12,8 @@ use crate::announce::Stop;
 /// where both leave their spare.
 #[derive(Debug, Clone, Copy)]
 pub struct Budget<'a> {
-    /// When the host stops the work, where it does.
+    /// When the host stops the work, or the run's deadline falls, where
+    /// either does.
     pub until: Option<Timestamp>,
     /// How much time must be left for a send to start.
     pub spare: SignedDuration,
@@ -61,7 +62,7 @@ impl Budget<'_> {
             && !now.checked_add(self.spare).is_ok_and(|ready| ready < until)
         {
             return Err(Stop::Limit(format!(
-                "{:#} was left before the host stops the work, no more than the {:#} a send needs, so the next run sends the rest",
+                "{:#} was left of the run's time, no more than the {:#} a send needs, so the next run sends the rest",
                 until.duration_since(now).max(SignedDuration::ZERO),
                 self.spare
             )));
@@ -168,7 +169,13 @@ impl<'a, H: Http, C: Clock> Budgeted<'a, H, C> {
             (None, Unpolled::Unreachable(reason)) => {
                 format!("its forge could not be reached: {reason}")
             }
-            (None, Unpolled::Unreadable(reason) | Unpolled::RateLimited(reason)) => {
+            (
+                None,
+                Unpolled::Unreadable(reason)
+                | Unpolled::Answered { reason, .. }
+                | Unpolled::RateLimited(reason)
+                | Unpolled::Missing(reason),
+            ) => {
                 format!("its {what} could not be read: {reason}")
             }
         }
@@ -245,12 +252,12 @@ mod tests {
         };
         assert_eq!(budget(11).allows(NOW, 1), Ok(()));
         assert!(
-            matches!(budget(10).allows(NOW, 1), Err(Stop::Limit(said)) if said.starts_with("10s was left before the host stops the work, no more than the 10s"))
+            matches!(budget(10).allows(NOW, 1), Err(Stop::Limit(said)) if said.starts_with("10s was left of the run's time, no more than the 10s"))
         );
         assert_eq!(
             budget(-5).allows(NOW, 1),
             Err(Stop::Limit(
-                "0s was left before the host stops the work, no more than the 10s a send needs, so the next run sends the rest"
+                "0s was left of the run's time, no more than the 10s a send needs, so the next run sends the rest"
                     .to_owned()
             ))
         );
@@ -285,5 +292,60 @@ mod tests {
         );
         assert_eq!(budget(32).allows(NOW, 1), Ok(()));
         assert!(budget(usize::MAX).allows(NOW, usize::MAX).is_err());
+    }
+
+    #[test]
+    fn a_failed_read_leaves_its_section_unread_as_the_failure_or_the_budget_says() {
+        let http = herald_testing::ScriptedHttp::new(Vec::new());
+        let clock = herald_testing::FakeClock::at(NOW);
+        let budgeted = Budgeted::new(&http, Budget::UNBOUNDED, &clock);
+        let said = |unpolled| budgeted.unread(unpolled);
+        assert_eq!(
+            said(Unpolled::Missing("cli/cli was not found".to_owned())),
+            "its runs could not be read: cli/cli was not found"
+        );
+        assert_eq!(
+            said(Unpolled::Unreadable("bad".to_owned())),
+            "its runs could not be read: bad"
+        );
+        assert_eq!(
+            said(Unpolled::RateLimited("slow".to_owned())),
+            "its runs could not be read: slow"
+        );
+        assert_eq!(
+            said(Unpolled::answered(404, "gone")),
+            "its runs could not be read: gone"
+        );
+        assert_eq!(
+            budgeted.halted(Unpolled::answered(404, "gone")),
+            Stop::Denied(404, "gone".to_owned())
+        );
+        assert_eq!(
+            budgeted.halted(Unpolled::answered(502, "failing")),
+            Stop::Source("failing".to_owned())
+        );
+        assert_eq!(
+            budgeted.halted(Unpolled::Missing("absent".to_owned())),
+            Stop::Source("absent".to_owned())
+        );
+        assert_eq!(
+            said(Unpolled::Unreachable("down".to_owned())),
+            "its forge could not be reached: down"
+        );
+        let ended = Budget {
+            until: Some(NOW),
+            spare: SignedDuration::from_secs(1),
+            requests: None,
+        };
+        let refusing = Budgeted::new(&http, ended, &clock);
+        let request = Request::new(
+            herald_ports::Method::Get,
+            herald_ports::SecretText::plain("https://forge.example/x"),
+        );
+        assert!(pollster::block_on(refusing.send(request)).is_err());
+        assert_eq!(
+            refusing.unread(Unpolled::Unreachable("down".to_owned())),
+            BUDGET_ENDED
+        );
     }
 }

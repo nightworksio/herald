@@ -229,7 +229,7 @@ async fn member<S: Store, C: Clock, G: Signer, H: Http>(
             let seen = |cursor: Option<&Cursor>| cursor.map_or(0, |cursor| cursor.seen.len());
             let remembered_before = seen(held.membership.cursor.as_ref());
             let cursor = match found.advanced {
-                Some(cursor) => {
+                Ok(cursor) => {
                     held.membership.cursor = Some(cursor);
                     remembered(
                         ports
@@ -240,7 +240,7 @@ async fn member<S: Store, C: Clock, G: Signer, H: Http>(
                         "the member's cursor",
                     )
                 }
-                None => Remembered::Kept,
+                Err(unadvanced) => unadvanced,
             };
             let remembers = if cursor == Remembered::Advanced {
                 seen(held.membership.cursor.as_ref())
@@ -249,6 +249,8 @@ async fn member<S: Store, C: Clock, G: Signer, H: Http>(
             };
             Sweep::Polled {
                 first,
+                begun: found.begun,
+                cut: found.cut,
                 found: found.count,
                 announced: found.announced,
                 cursor,
@@ -282,20 +284,24 @@ static JOINED: Cursor = Cursor {
     advised: Vec::new(),
     pending: Vec::new(),
     verdicts: std::collections::BTreeMap::new(),
+    polled: std::collections::BTreeSet::new(),
+    reached: std::collections::BTreeMap::new(),
+    unpublished: None,
 };
 
 /// The members `chunk` polled together through `http`, as one request
-/// where the source batches them, and each announced in turn.
-async fn chunk<S: Store, C: Clock, G: Signer, H: Http>(
+/// where the source batches them, and each announced in turn, each
+/// member's sweep heard by `heard` once it is done.
+async fn chunk<S: Store, C: Clock, G: Signer, H: Http, F: Fn(&Swept)>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     source: &PreparedSource,
     (expand, http, rounded): (&dyn Expand, &H, &Rounded),
     (chunk, first): (Vec<Held>, Timestamp),
-    run: &str,
+    (run, heard): (&str, &F),
 ) -> Vec<Swept> {
     let ports = flow.2;
     let polled: Vec<Result<Option<Polled>, Stop>> =
-        if let Err(stop) = ports.budget.allows(ports.clock.now(), 1) {
+        if let Err(stop) = super::taking(flow.0, ports).await {
             vec![Err(stop); chunk.len()]
         } else {
             let asked: Vec<(&Listed, Option<&Cursor>)> = chunk
@@ -319,7 +325,9 @@ async fn chunk<S: Store, C: Clock, G: Signer, H: Http>(
         };
     let mut swept = Vec::new();
     for (held, polled) in chunk.into_iter().zip(polled) {
-        swept.push(member(flow, (source, expand), (held, first), polled, run).await);
+        let one = member(flow, (source, expand), (held, first), polled, run).await;
+        heard(&one);
+        swept.push(one);
     }
     swept
 }
@@ -603,6 +611,47 @@ async fn hooked<S: Store, C: Clock, G: Signer, H: Http>(
     takers
 }
 
+/// Each of `held` whose membership changed written, and every one sorted:
+/// whether each write landed, the members to take, and a sweep for each
+/// member withheld as it collides. A membership not written is told in
+/// `swept` and its member is not taken.
+async fn sorted<S: Store>(
+    store: &S,
+    source: &SourceName,
+    held: impl IntoIterator<Item = Held>,
+    swept: &mut Vec<Swept>,
+) -> (bool, Vec<Held>, Vec<Swept>) {
+    let cursors = store.cursors();
+    let (mut whole, mut takers, mut withheld) = (true, Vec::new(), Vec::new());
+    for mut held in held {
+        if held.changed {
+            match cursors
+                .put_member(source, &held.membership, held.version)
+                .await
+            {
+                Ok(Written::Written(version)) => held.version = Some(version),
+                written => {
+                    whole = false;
+                    if let Remembered::Failed(stop) = remembered(written, "the membership") {
+                        swept.push(told(source, None, Sweep::Stopped(stop)));
+                    }
+                    continue;
+                }
+            }
+        }
+        match (&held.membership.left, &held.membership.collides) {
+            (Some(_), _) => {}
+            (None, Some(reason)) => withheld.push(told(
+                source,
+                Some(&held.membership.repository.path),
+                Sweep::Stopped(Stop::Source(reason.clone())),
+            )),
+            (None, None) => takers.push(held),
+        }
+    }
+    (whole, takers, withheld)
+}
+
 /// What the owner source `source`, or its member at `member`, did.
 fn told(source: &SourceName, member: Option<&str>, outcome: Sweep) -> Swept {
     Swept {
@@ -616,12 +665,13 @@ fn told(source: &SourceName, member: Option<&str>, outcome: Sweep) -> Swept {
 /// `claims` finds another announcing as withheld, every member it changed
 /// written, then its listing, and each member it takes polled. The listing
 /// is written only once every member it changed is, so a listing the next
-/// round finds unchanged never hides a member.
-pub(super) async fn finished<S: Store, C: Clock, G: Signer, H: Http>(
+/// round finds unchanged never hides a member. Each sweep is heard by
+/// `heard` as it is done.
+pub(super) async fn finished<S: Store, C: Clock, G: Signer, H: Http, F: Fn(&Swept)>(
     flow: (&Config, &Connected<H>, &Ports<'_, S, C, G>),
     (source, expand, http): (&PreparedSource, &dyn Expand, &H),
     (owning, claims): (Owning, &Claims),
-    run: &str,
+    (run, heard): (&str, &F),
 ) -> Vec<Swept> {
     let (config, _, ports) = flow;
     let Owning {
@@ -633,40 +683,20 @@ pub(super) async fn finished<S: Store, C: Clock, G: Signer, H: Http>(
         refused,
     } = owning;
     if refused {
+        swept.iter().for_each(heard);
         return swept;
     }
     let told = |outcome| told(&source.name, None, outcome);
     reconciled.withhold((&source.name, expand), claims);
-    let cursors = ports.store.cursors();
-    let mut whole = forgot(ports.store, &source.name, &reconciled.forgotten, &mut swept).await;
-    let mut takers = Vec::new();
-    let mut withheld = Vec::new();
-    for mut held in reconciled.held.into_values() {
-        if held.changed {
-            match cursors
-                .put_member(&source.name, &held.membership, held.version)
-                .await
-            {
-                Ok(Written::Written(version)) => held.version = Some(version),
-                written => {
-                    whole = false;
-                    if let Remembered::Failed(stop) = remembered(written, "the membership") {
-                        swept.push(told(Sweep::Stopped(stop)));
-                    }
-                    continue;
-                }
-            }
-        }
-        match (&held.membership.left, &held.membership.collides) {
-            (Some(_), _) => {}
-            (None, Some(reason)) => withheld.push(self::told(
-                &source.name,
-                Some(&held.membership.repository.path),
-                Sweep::Stopped(Stop::Source(reason.clone())),
-            )),
-            (None, None) => takers.push(held),
-        }
-    }
+    let forgotten = forgot(ports.store, &source.name, &reconciled.forgotten, &mut swept).await;
+    let (written, takers, withheld) = sorted(
+        ports.store,
+        &source.name,
+        reconciled.held.into_values(),
+        &mut swept,
+    )
+    .await;
+    let whole = forgotten && written;
     let (named, followed) = followed(
         (flow.2, expand, http),
         (
@@ -684,7 +714,11 @@ pub(super) async fn finished<S: Store, C: Clock, G: Signer, H: Http>(
     if let Some(listing) = followed.or(listing).filter(|_| whole) {
         let expected = record.as_ref().map(|record| record.version);
         if let Remembered::Failed(stop) = remembered(
-            cursors.put_listing(&source.name, &listing, expected).await,
+            ports
+                .store
+                .cursors()
+                .put_listing(&source.name, &listing, expected)
+                .await,
             "the owner's listing",
         ) {
             swept.push(told(Sweep::Stopped(stop)));
@@ -706,10 +740,19 @@ pub(super) async fn finished<S: Store, C: Clock, G: Signer, H: Http>(
             Sweep::Unchanged,
         )
     }));
+    swept.iter().for_each(heard);
     let polled: Vec<Vec<Swept>> = stream::iter(
         chunked(takers, expand.batch().get())
             .into_iter()
-            .map(|held| chunk(flow, source, (expand, http, &rounded), (held, first), run)),
+            .map(|held| {
+                chunk(
+                    flow,
+                    source,
+                    (expand, http, &rounded),
+                    (held, first),
+                    (run, heard),
+                )
+            }),
     )
     .buffered(at_once(ports.store, config.run.sources).get())
     .collect()

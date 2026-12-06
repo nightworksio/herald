@@ -3,6 +3,8 @@
 //! and a key set the peer hands over to taken where its rotation is
 //! signed.
 
+use std::collections::BTreeSet;
+
 use herald_config::{Config, Uses, load};
 use herald_core::{Cursor, SourceName};
 use herald_flows::{Connected, Outcome, Ports, Remembered, Stop, Sweep, Swept, poll, prepare};
@@ -286,6 +288,8 @@ fn a_first_pull_is_quiet_and_a_later_one_announces_what_is_new() {
         pulled(&config, &store, &first),
         Sweep::Polled {
             first: true,
+            begun: BTreeSet::new(),
+            cut: false,
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
@@ -362,6 +366,21 @@ fn a_pull_that_reads_nothing_stops_saying_why() {
             "the feed's answer is signed by {}, a key not trusted for the peer",
             method(DOMAIN, &NEW)
         )))
+    );
+    let refusing = |status| {
+        Peer::answering(vec![Response {
+            status,
+            headers: Vec::new(),
+            body: Vec::new(),
+        }])
+    };
+    assert_eq!(
+        pulled(&config, &healthy(), &refusing(404)),
+        Sweep::Stopped(Stop::Denied(404, "the feed was answered 404".to_owned()))
+    );
+    assert_eq!(
+        pulled(&config, &healthy(), &refusing(502)),
+        Sweep::Stopped(Stop::Source("the feed was answered 502".to_owned()))
     );
     let mut unpeered = config.clone();
     unpeered.peers.remove("upstream");

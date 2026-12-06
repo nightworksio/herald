@@ -1,4 +1,4 @@
-use herald_core::{Cursor, Listing, Membership, SourceName};
+use herald_core::{Cursor, Listing, Membership, SourceName, Standings};
 use herald_ports::{Cursors, StoreError, Version, Versioned, Written};
 
 use super::{Fault, Faulty, refused};
@@ -132,6 +132,34 @@ impl Cursors for Faulty {
             _ => self.inner.forget_member(source, id).await,
         }
     }
+
+    async fn standings(&self) -> Result<Option<Versioned<Standings>>, StoreError> {
+        self.refuses()?;
+        self.inner.standings().await
+    }
+
+    async fn put_standings(
+        &self,
+        standings: &Standings,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        self.refuses()?;
+        let expected = match self.fault {
+            Fault::OverwritesStandings => {
+                self.inner.standings().await?.map(|record| record.version)
+            }
+            _ => expected,
+        };
+        self.inner.put_standings(standings, expected).await
+    }
+}
+
+#[test]
+fn a_store_that_overwrites_how_sources_stood_is_refused() {
+    refused(&[(
+        Fault::OverwritesStandings,
+        "how sources stood was written as new over a record that exists",
+    )]);
 }
 
 #[test]

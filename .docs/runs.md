@@ -29,7 +29,7 @@ runs = { conclusions = ["failure", "timed_out", "startup_failure"], branches = [
 | `runs.conclusions` | how a finished run ended: `success`, `failure`, `cancelled`, `timed_out`, `skipped`, `action_required`, `neutral`, `startup_failure`, `stale` | every conclusion |
 | `runs.branches` | the branches or tags, as globs | every branch |
 | `runs.triggers` | what started the run, such as `push`, `pull_request` or `schedule` | every trigger |
-| `runs.workflows` | the workflow, pipeline, check suite's app or status context, as globs | every workflow |
+| `runs.workflows` | the workflow, pipeline, check suite's app or status context, as a list of globs, or a table of `glob`, those taken, and `not`, those left out ([README](../README.md#taking-by-name-less-what-not-names)) | every workflow |
 
 Where one of `actions`, `conclusions`, `triggers` or `branches` names a
 single value (a branch with no glob in it), a poll asks the forge for only
@@ -98,7 +98,14 @@ match = { attributes = { trigger = ["pull_request"], conclusion = ["failure", "t
 | Forgejo | `workflow_run_*`, and `action_run_*` on older releases | `GET /repos/{owner}/{repo}/actions/runs` |
 
 Each listing keeps its own validators, so an unchanged one costs a
-conditional request. An owner's events and Forgejo's activity feed name
+conditional request. A poll reads `page` runs of each listing, and where
+that page holds none the poll before had read, it reads the next page the
+forge's `Link` header names, up to `pages` (4, at most 16) in all; a
+source's first poll, and the first poll of a signal it takes later, read
+one. A poll that stops at `pages` first is logged as a warning, and
+`herald status` and `herald doctor` name its source
+([ADR-0128](decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)).
+An owner's events and Forgejo's activity feed name
 no runs, so an owner source announcing runs polls every member each round
 whatever its `transport`; a webhook or a GitHub App delivers runs as they
 happen. A GitHub token or App reads workflow runs with Actions read

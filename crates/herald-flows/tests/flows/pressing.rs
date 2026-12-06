@@ -457,11 +457,13 @@ fn pressed_entry(store: &Failing, people: &str, pressed: &Pressed) -> herald_cor
         budget: herald_flows::Budget::UNBOUNDED,
         recorded: Some(herald_flows::Recorded {
             run: herald_core::RunKind::Server,
+            entries: &herald_flows::Entries::default(),
             missed: &missed,
             refusing: &herald_flows::RefusalCounts::default(),
         }),
     };
     pollster::block_on(press((&config, &connected, &ports), None, pressed));
+    pollster::block_on(herald_flows::entries_kept(&config, &ports));
     let mut days = pollster::block_on(herald_ports::Activity::activity_days(&store.inner)).unwrap();
     let day = days.pop().unwrap();
     assert_eq!(

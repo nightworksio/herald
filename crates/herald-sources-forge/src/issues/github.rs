@@ -50,6 +50,7 @@ impl Issue {
             confidential: false,
             url: self.html_url,
             occurred,
+            updated: self.updated_at,
         }
     }
 }

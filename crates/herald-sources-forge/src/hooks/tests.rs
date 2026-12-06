@@ -66,6 +66,7 @@ fn a_member_with_a_hook_to_herald_keeps_it_and_one_without_is_given_one() {
             "issues_events": false,
             "confidential_issues_events": false,
             "milestone_events": false,
+            "deployment_events": false,
         })
     );
     assert_eq!(posted.method, Method::Post);
@@ -98,6 +99,21 @@ fn a_member_announcing_milestones_is_given_a_hook_sending_them() {
     let posted: Value = serde_json::from_slice(&made.requests()[1].body).unwrap();
     assert_eq!(posted["milestone_events"], json!(true));
     assert_eq!(posted["issues_events"], json!(false));
+}
+
+#[test]
+fn a_member_announcing_deployments_is_given_a_hook_sending_them() {
+    let made = ScriptedHttp::new(vec![
+        answer(200, &json!([])),
+        answer(201, &json!({ "id": 1 })),
+    ]);
+    assert_eq!(
+        registering(&made, &[Sent::Deployments]),
+        Ok(Registered::Made)
+    );
+    let posted: Value = serde_json::from_slice(&made.requests()[1].body).unwrap();
+    assert_eq!(posted["deployment_events"], json!(true));
+    assert_eq!(posted["pipeline_events"], json!(false));
 }
 
 #[test]

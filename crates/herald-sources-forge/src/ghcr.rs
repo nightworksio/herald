@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_core::{
     Cursor, Draft, Duration, Event, Glob, KEEP_MEMBERS, Kind, Listed, Listing, Owner, PACKAGE,
-    PACKAGE_TYPE, Polled, ProjectName, RELEASE_LINK, Sandbox, SecretRef, Selection, Size,
+    PACKAGE_TYPE, Polled, ProjectName, RELEASE_LINK, Sandbox, SecretRef, Selection, Signal, Size,
     Visibility, path_of_names, prerelease_version, status, versioned, web_url,
 };
 use herald_kinds::{
@@ -20,12 +20,14 @@ use herald_wire::{PARSE_LIMIT, Reading, SourceError};
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
+use crate::declared::github::{PACKAGES_DOCUMENTED, PACKAGES_WHY};
 use crate::forge::{OWNER, authorized, whole};
 use crate::options::{
-    MOST_PACKAGES, MOST_PACKAGES_ALLOWED, MOVING, PackageVisibility, SourceOptions, registry_host,
+    MOST_PACKAGES, MOST_PACKAGES_ALLOWED, PackageVisibility, SourceOptions, registry_host,
 };
 use crate::owner::{GitHub, named, next};
 use crate::packages::container;
+use crate::paging::{Back, Further, Held, Stamp, back, once};
 use crate::{Forge, Token};
 
 /// A `ghcr` source's options in `herald.toml`.
@@ -54,7 +56,8 @@ pub struct GhcrOptions {
     /// The visibilities of the images taken; `["public"]` where absent.
     pub visibility: Option<Vec<Visibility>>,
     /// Globs of the tags never announced, as they move from one image to
-    /// the next; `["latest"]` where absent.
+    /// the next or name no version; `["latest", "sha256-*"]` where absent,
+    /// as a `sha256-<digest>` tag holds a signature or attestation.
     pub moving: Option<Vec<String>>,
     /// Who may see an image linked to a repository: `stricter`, the
     /// stricter of the image's visibility and its repository's, where
@@ -69,17 +72,25 @@ pub struct GhcrOptions {
     pub keep_members: Option<Duration>,
     /// The project an image linked to a repository is announced as: a
     /// template over the repository's `repository.*`, as an owner source
-    /// renders it; the repository's name where absent. An image linked to
-    /// none is announced as its own name.
+    /// renders it, and the image's name as `image`; the repository's name
+    /// where absent. An image linked to none is announced as its own name.
     pub project: Option<String>,
     /// How many of the newest versions the first poll announces; none
     /// where absent.
     #[serde(default)]
     pub backfill: usize,
-    /// How many of an image's newest versions one poll reads; 30 where
-    /// absent.
+    /// How many of an image's newest versions one page a poll reads asks
+    /// for; 30 where absent.
     #[schemars(with = "Option<NonZeroUsize>")]
     pub page: Option<NonZeroUsize>,
+    /// The most pages of an image's versions one poll reads, a page after
+    /// the first read only where the one before holds nothing the poll
+    /// before had read; 4 where absent, and at most 16. A first poll reads
+    /// one. A poll that stops there before it reaches what the poll before
+    /// had read says so, and `herald status` and `herald doctor` name the
+    /// source (ADR-0128).
+    #[schemars(with = "Option<NonZeroUsize>")]
+    pub pages: Option<NonZeroUsize>,
     /// How many identities each image's cursor remembers; 500 where
     /// absent, and at least `page`.
     #[schemars(with = "Option<NonZeroUsize>")]
@@ -124,7 +135,8 @@ impl GhcrOptions {
             ));
         }
         if let Some(project) = &self.project {
-            SourceOptions::project_check(project).map_err(|reason| format!("project {reason}"))?;
+            SourceOptions::project_check(project, true)
+                .map_err(|reason| format!("project {reason}"))?;
         }
         self.reading().check(PARSE_LIMIT)
     }
@@ -171,7 +183,7 @@ impl GhcrOptions {
     /// When a glob cannot be read.
     pub fn moving(&self) -> Result<Vec<Glob>, String> {
         self.moving.as_ref().map_or_else(
-            || globs(&MOVING.map(ToOwned::to_owned)),
+            || globs(&herald_wire::oci::MOVING.map(ToOwned::to_owned)),
             |moving| globs(moving),
         )
     }
@@ -185,7 +197,7 @@ impl GhcrOptions {
     /// How a poll of an image reads.
     #[must_use]
     pub fn reading(&self) -> Reading {
-        Reading::of(self.page, self.remembered, self.parse, PARSE_LIMIT)
+        Reading::of(self.page, self.remembered, self.parse, PARSE_LIMIT).paging(self.pages)
     }
 }
 
@@ -206,13 +218,8 @@ impl SourceKind for GhcrKind {
     const PERMITS: &[Permit] = &[Permit {
         feature: "list the owner's container images and each image's versions",
         platform_permission: &["a personal access token (classic) with `read:packages`"],
-        why: "GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two",
-        documented: &[
-            "https://docs.github.com/en/rest/packages/packages#about-github-packages",
-            "https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens",
-            "https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens",
-            "https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages",
-        ],
+        why: PACKAGES_WHY,
+        documented: PACKAGES_DOCUMENTED,
         when: When::Always,
         calls: &[
             Call {
@@ -451,7 +458,7 @@ impl Images {
 }
 
 fn failed(error: SourceError) -> Unlisted {
-    Unlisted::Failed(crate::limited::unread(error))
+    Unlisted::Failed(Unpolled::from(error))
 }
 
 impl Expand for Images {
@@ -531,7 +538,7 @@ impl Expand for Images {
     fn project(&self, image: &Listed) -> Result<String, String> {
         match (&image.linked, &self.project) {
             (Some(repository), Some(project)) => project
-                .render(repository)
+                .render_image(repository, &image.name)
                 .map_err(|error| error.to_string()),
             (Some(repository), None) => Ok(repository.name.clone()),
             (None, _) => Ok(image.name.clone()),
@@ -572,6 +579,8 @@ struct ImageVersions {
 
 /// What a request names an image.
 const IMAGE: &str = "image";
+/// When GitHub lists a package version as made.
+const CREATED_AT: &str = "created_at";
 
 /// The path under which GitHub serves the packages of the owner `name`, as
 /// an `owner`; or why the name names nothing.
@@ -584,34 +593,46 @@ fn packages(api: &str, (owner, name): (Owner, &str)) -> Result<String, Unpolled>
 }
 
 impl ImageVersions {
-    fn request(&self, owner: Owner, cursor: Option<&Cursor>) -> Result<Request, Unpolled> {
+    /// Where the image's versions are listed under the packages of its
+    /// owner as an `owner`.
+    fn listing(&self, owner: Owner) -> Result<String, Unpolled> {
         let base = packages(&self.api, (owner, &self.owner))?;
-        Ok(authorized(
+        Ok(format!(
+            "{base}/container/{}/versions?per_page={}",
+            whole(&self.image, IMAGE)?,
+            self.reading.page
+        ))
+    }
+
+    /// The request for `url`, with the image's token.
+    fn get(&self, url: String) -> Request {
+        authorized(
             Forge::GitHub,
-            Request::new(
-                Method::Get,
-                SecretText::plain(format!(
-                    "{base}/container/{}/versions?per_page={}",
-                    whole(&self.image, IMAGE)?,
-                    self.reading.page
-                )),
-            )
-            .at_most(self.reading.parse),
+            Request::new(Method::Get, SecretText::plain(url)).at_most(self.reading.parse),
             self.token.as_ref(),
         )
-        .conditional(
+    }
+
+    fn request(&self, owner: Owner, cursor: Option<&Cursor>) -> Result<Request, Unpolled> {
+        Ok(self.get(self.listing(owner)?).conditional(
             cursor.and_then(|cursor| cursor.etag.as_deref()),
             cursor.and_then(|cursor| cursor.last_modified.as_deref()),
         ))
     }
 
-    fn events(&self, answer: &Response) -> Result<Polled, SourceError> {
-        crate::limited::answered(Forge::GitHub, Forge::GitHub.api().versions, answer)?;
-        let versions: Vec<Version> = herald_wire::read(
-            Forge::GitHub.api().versions,
-            self.reading.parse,
-            &answer.body,
-        )?;
+    /// The versions `read` lists, the newest page of them and each made
+    /// after `since`, when the newest the poll before read was made.
+    fn events(&self, read: &Back, since: Option<Timestamp>) -> Result<Polled, SourceError> {
+        let what = Forge::GitHub.api().versions;
+        let mut versions: Vec<Version> = Vec::new();
+        for answer in read.pages() {
+            crate::limited::answered(Forge::GitHub, what, answer)?;
+            versions.extend(herald_wire::read::<Vec<Version>>(
+                what,
+                self.reading.parse,
+                &answer.body,
+            )?);
+        }
         let mut found: Vec<(String, Option<String>, Timestamp)> = versions
             .into_iter()
             .flat_map(|version| {
@@ -626,15 +647,24 @@ impl ImageVersions {
             .filter(|(tag, _, _)| !self.moving.iter().any(|glob| glob.matches(tag)))
             .collect();
         found.sort_by_key(|(_, _, created)| std::cmp::Reverse(*created));
-        found.truncate(self.reading.page);
+        let newest = since.max(found.first().map(|(_, _, created)| *created));
         let events = found
             .into_iter()
-            .map(|(tag, url, created)| self.event(&tag, url, created))
+            .enumerate()
+            .filter(|(at, (_, _, created))| {
+                *at < self.reading.page || since.is_some_and(|since| *created > since)
+            })
+            .map(|(_, (tag, url, created))| self.event(&tag, url, created))
             .collect::<Result<Vec<Event>, SourceError>>()?;
+        let first = read.first();
         Ok(Polled {
-            events,
-            etag: answer.header("etag").map(ToOwned::to_owned),
-            last_modified: answer.header("last-modified").map(ToOwned::to_owned),
+            events: once(events),
+            etag: first.header("etag").map(ToOwned::to_owned),
+            last_modified: first.header("last-modified").map(ToOwned::to_owned),
+            reached: newest
+                .map(|newest| BTreeMap::from([(Signal::Package.name().to_owned(), newest)]))
+                .unwrap_or_default(),
+            cut: read.cut,
             ..Polled::default()
         })
     }
@@ -694,26 +724,49 @@ impl Poll for ImageVersions {
     ) -> Boxed<'a, Result<Option<Polled>, Unpolled>> {
         Box::pin(async move {
             let http = Erased(http);
+            let mut owner = self.first;
             let mut answer = http
-                .send(self.request(self.first, cursor)?)
+                .send(self.request(owner, cursor)?)
                 .await
                 .map_err(Unpolled::unreachable)?;
-            if let Some(fallback) = self
-                .fallback
-                .as_ref()
-                .filter(|_| answer.status == status::NOT_FOUND)
-            {
+            if let Some(fallback) = self.fallback.filter(|_| answer.status == status::NOT_FOUND) {
+                owner = fallback;
                 answer = http
-                    .send(self.request(*fallback, cursor)?)
+                    .send(self.request(owner, cursor)?)
                     .await
                     .map_err(Unpolled::unreachable)?;
             }
             if Forge::unchanged(&answer) {
                 return Ok(None);
             }
-            self.events(&answer)
-                .map(Some)
-                .map_err(crate::limited::unread)
+            let since =
+                cursor.and_then(|cursor| cursor.reached.get(Signal::Package.name()).copied());
+            let url = self.listing(owner)?;
+            let numbered =
+                |number: usize| Ok::<_, Unpolled>(self.get(format!("{url}&page={number}")));
+            let weighed = |page: &Response| {
+                Held::dated(
+                    (Stamp::listed(CREATED_AT), self.reading.parse),
+                    &page.body,
+                    since,
+                )
+            };
+            let further = Further {
+                forge: Forge::GitHub,
+                api: &self.api,
+                token: self.token.as_ref(),
+                what: Forge::GitHub.api().versions,
+                reading: self.reading,
+            };
+            let read = back(
+                &http,
+                further,
+                (answer, since.is_some()),
+                &numbered,
+                &weighed,
+            )
+            .await?;
+            self.events(&read, since).map(Some).map_err(Unpolled::from)
         })
     }
 }

@@ -62,6 +62,9 @@ entries named their repository has no `origin`, and still reads.
   absent and at most "365d"; housekeeping forgets older days.
 - `[store] activity = false` keeps none. The `markers` store keeps none.
 
+A run holds its entries until it ends, then writes the record of each UTC
+day they fall on once; a poll stopped at its deadline writes them before
+it stops ([ADR-0133](decisions/0133-a-run-writes-its-activity-once-a-poll-keeps-what-each-project-last-announced-once-stops-at-its-deadline-and-tells-each-source-as-it-finishes.md)).
 An entry that cannot be written, as the store refused it or the day kept
 changing past `[store] attempts`, does not stop the run: what the run sent
 stands, and its output and log say once that the entry was not kept.
@@ -83,7 +86,7 @@ an event:
   or a source shows events alone, and `--outcome` takes any outcome above,
   `unrouted` for an event no route took, a press's answer, or `unverified`
   or `replay`.
-- `--format json` prints `{"entries": [...], "withheld": N, "uncounted": N, "refused": [...]}`.
+- `--format json` prints `{"entries": [...], "withheld": N, "uncounted": N, "refused": [...], "sources": {...}, "failing_polls": N}`.
 - The refused requests are printed after the entries, one line for each
   place and reason, summed over the days in the window; `--route` and
   `--source` leave them out.
@@ -93,7 +96,40 @@ an event:
   ([ADR-0069](decisions/0069-herald-s-commands-withhold-private-repositories-rows-unless-their-output-is-said-private.md)).
 - `--summary` also appends the public entries to `$GITHUB_STEP_SUMMARY`
   as a table, each shown literally, the rest counted.
-- It exits 1 where a route stopped in what it printed or withheld.
+- Each source whose last polls failed is printed last, with how many in a
+  row failed, since when, and whether that fails its runs, as `[run]
+  failing_polls` says
+  ([ADR-0125](decisions/0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md));
+  `--source` narrows them too, and `sources` in the JSON holds each one's
+  `failed` and `since`:
+
+  ```text
+  sources.gate: 2 of its polls in a row failed, the first at 2027-01-15T08:00:00Z; its runs fail once 3 do.
+  ```
+
+  Where its forge refused the last with a 4xx but 408 and 429, as it
+  refuses each later poll until the config or its token changes, the line
+  names the status and that its runs fail at once, and `sources` in the
+  JSON holds it as `refused`:
+
+  ```text
+  sources.gate: 1 of its polls in a row failed, the first at 2027-01-15T08:00:00Z; its forge refused the last with 404, as it refuses each later poll until the config or its token changes, so its runs fail at once.
+  ```
+
+- Each source whose last poll stopped at the most pages one poll reads
+  before it reached what the poll before had read is printed there too,
+  and `sources` in the JSON holds when, as its `cut`
+  ([ADR-0128](decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)).
+  Such a poll does not fail a run; `herald doctor` names the source as
+  well:
+
+  ```text
+  sources.gate: its last poll, at 2027-01-15T08:00:00Z, stopped at the most pages one poll reads before it reached what the poll before had read; raise sources.gate.pages, or poll it more often.
+  ```
+
+- It exits 1 where a route stopped in what it printed or withheld, or a
+  source's polls failed as many times in a row as `failing_polls`, or its
+  last was refused for good.
 - `--link` prints a link to the status page in place of the entries, and
   `--new-key` replaces the key links are signed under first; either takes
   no other flag (see below).

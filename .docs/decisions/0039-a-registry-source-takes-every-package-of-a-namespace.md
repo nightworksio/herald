@@ -1,6 +1,6 @@
 # ADR-0039: A registry source takes every package of a namespace
 
-**Status:** Accepted
+**Status:** Accepted; decision 3's Docker Hub sign-in for a namespace past 100 repositories amended in place on 2026-12-05; decision 5's visibility of a source naming one package amended in place on 2026-12-06
 **Date:** 2026-11-16
 
 ## Context
@@ -34,7 +34,13 @@ expand to every repository an owner holds (ADR-0029).
    `listing = "composer"`, a Composer repository's `packages.json`
    `available-packages` at `api`. crates.io: the owner's id, then its crates
    page by page. Docker Hub: the namespace's repositories page by page,
-   after the token exchange. `listed_page` sets a page where the registry
+   after the token exchange. Docker Hub lists at most 100 of a namespace's
+   repositories without a sign-in and refuses a page past them, so that
+   refusal says to give `username` and `token`, doctor notes a namespace
+   source without them, and `herald doctor --online` reads the first page
+   and names a token Docker Hub does not exchange, a refused listing, and
+   a namespace holding more than 100 repositories where the source signs
+   in with none. `listed_page` sets a page where the registry
    pages its listing (100, at most 100). A listing is confined to its
    namespace: a Packagist vendor listing or a Docker Hub page naming a
    package of another vendor or namespace fails, naming it, and doctor
@@ -51,9 +57,11 @@ expand to every repository an owner holds (ADR-0029).
    closed where it does not.** Docker Hub names `is_private`. Elsewhere a
    package is public where the source has no token, and private where a
    token may list private packages, unless `visibility = "public"`
-   declares the namespace public. `[doctor] private_to_public` then
-   refuses a token-bearing namespace on a public route until it is
-   declared public.
+   declares the namespace public. A source naming one package is seen the
+   same way: public with no token, private with one, as a token may read
+   a private package, unless `visibility = "public"` declares it public.
+   `[doctor] private_to_public` then refuses a token-bearing namespace or
+   package on a public route until it is declared public.
 6. **Docker Hub's identities take the registry's shape,**
    `docker.io/<namespace>/<repository>/<tag>`, with official images under
    `library/`, so they equal a forge's container identity (ADR-0035) and

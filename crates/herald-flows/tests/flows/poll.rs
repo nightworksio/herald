@@ -1,5 +1,7 @@
+use std::collections::BTreeSet;
+
 use herald_config::{Config, Source, Uses};
-use herald_core::{Cursor, Identity, SourceName};
+use herald_core::{Cursor, Identity, Signal, SourceName};
 use herald_flows::{
     Fresh, Outcome, Ports, PrepareError, Remembered, Stop, Sweep, UnreadSecret, poll, prepare,
 };
@@ -134,6 +136,8 @@ fn a_first_poll_remembers_what_it_finds_and_a_later_one_announces_only_what_is_n
         swept(&config, &store, &first),
         Sweep::Polled {
             first: true,
+            begun: BTreeSet::new(),
+            cut: false,
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
@@ -146,6 +150,7 @@ fn a_first_poll_remembers_what_it_finds_and_a_later_one_announces_only_what_is_n
             seen: seen(&["v2", "v1"]),
             etag: Some("W/\"2\"".to_owned()),
             project: Some("php-mutation-gate".to_owned()),
+            polled: BTreeSet::from([Signal::Release]),
             ..Cursor::default()
         })
     );
@@ -160,6 +165,7 @@ fn a_first_poll_remembers_what_it_finds_and_a_later_one_announces_only_what_is_n
         announced,
         cursor: remembered,
         remembers,
+        ..
     } = swept(&config, &store, &Script::answering(&answers))
     else {
         panic!("the source was not polled");
@@ -302,9 +308,11 @@ fn a_source_that_cannot_be_read_or_reached_stops_its_poll() {
             &healthy(),
             &Script::answering(&[(RELEASES, 200, &body), (REPOSITORY.0, 404, "{}")])
         ),
-        source(
+        Sweep::Stopped(Stop::Denied(
+            404,
             "GitHub's repository was answered with 404; check the names and ids the config gives"
-        )
+                .to_owned()
+        ))
     );
     assert_eq!(
         swept(
@@ -313,6 +321,35 @@ fn a_source_that_cannot_be_read_or_reached_stops_its_poll() {
             &Script::answering(&[(RELEASES, 500, "{}"), REPOSITORY])
         ),
         source("GitHub's releases was answered with 500")
+    );
+}
+
+#[test]
+fn a_source_waiting_for_its_repository_reads_it_not_found_as_nothing_yet() {
+    let store = healthy();
+    let mut config = config("");
+    forged(&mut config, |options| {
+        options.missing = Some(herald_core::Missing::Wait);
+    });
+    let body = releases(&["v1"]);
+    assert_eq!(
+        swept(
+            &config,
+            &store,
+            &Script::answering(&[(RELEASES, 200, &body), (REPOSITORY.0, 404, "{}")])
+        ),
+        Sweep::Missing("GitHub's repository was not found".to_owned())
+    );
+    assert!(cursor(&store).is_none());
+    assert_eq!(
+        swept(
+            &config,
+            &store,
+            &Script::answering(&[(RELEASES, 500, "{}"), REPOSITORY, REPOSITORY])
+        ),
+        Sweep::Stopped(Stop::Source(
+            "GitHub's releases was answered with 500".to_owned()
+        ))
     );
 }
 
@@ -378,11 +415,58 @@ fn a_registry_is_polled_as_a_forge_is_with_one_request() {
     let refused = Script::answering(&[(VERSIONS, 404, "{}")]);
     assert_eq!(
         swept(&config, &store, &refused),
-        Sweep::Stopped(Stop::Source(
+        Sweep::Stopped(Stop::Denied(
+            404,
             "crates.io's versions was answered with 404; check the names and ids the config gives"
                 .to_owned()
         ))
     );
+}
+
+#[test]
+fn a_registry_source_that_waits_marks_a_missing_package_and_announces_its_first_versions() {
+    let store = healthy();
+    let mut config = config("");
+    config.sources.insert(
+        SourceName::new("gate"),
+        Source::new(RegistrySource {
+            registry: Registry::CratesIo,
+            options: RegistryOptions {
+                package: Some("gate".to_owned()),
+                unpublished: Some(herald_sources_registry::Unpublished::Wait),
+                ..RegistryOptions::default()
+            },
+        }),
+    );
+    let missing = Script::answering(&[(VERSIONS, 404, "{}")]);
+    assert_eq!(
+        swept(&config, &store, &missing),
+        Sweep::Unpublished {
+            until: NOON
+                .checked_add(jiff::SignedDuration::from_hours(30 * 24))
+                .unwrap(),
+            cursor: Remembered::Advanced,
+        }
+    );
+    let waiting = cursor(&store).unwrap();
+    assert_eq!((waiting.unpublished, waiting.seen.len()), (Some(NOON), 0));
+    let versions = serde_json::json!({ "versions": [
+        { "num": "0.2.0", "created_at": "2026-10-31T12:00:00Z", "yanked": false },
+        { "num": "0.1.0", "created_at": "2026-10-30T12:00:00Z", "yanked": false },
+    ]})
+    .to_string();
+    let mut answers = vec![(VERSIONS, 200, versions.as_str())];
+    answers.extend(announced());
+    answers.extend(announced());
+    let Sweep::Polled {
+        first, announced, ..
+    } = swept(&config, &store, &Script::answering(&answers))
+    else {
+        panic!("the published package was not polled");
+    };
+    assert!(!first);
+    assert_eq!(announced.len(), 2);
+    assert_eq!(cursor(&store).unwrap().unpublished, None);
 }
 
 #[test]
@@ -434,9 +518,10 @@ fn a_docker_hub_token_is_exchanged_before_each_poll_and_a_refused_exchange_stops
         serde_json::json!({ "identifier": "wessel", "secret": "dckr_pat_1" })
     );
     let refused = Script::answering(&[(exchanged.0, 401, r#"{"detail":"no"}"#)]);
-    let Sweep::Stopped(Stop::Source(reason)) = swept_with(&config, &healthy(), &refused, &secrets)
+    let Sweep::Stopped(Stop::Denied(401, reason)) =
+        swept_with(&config, &healthy(), &refused, &secrets)
     else {
-        panic!("a refused exchange did not stop the poll");
+        panic!("a refused exchange did not stop the poll for good");
     };
     assert!(reason.contains("check the username"), "{reason}");
     assert_eq!(refused.seen().len(), 1);
@@ -514,7 +599,7 @@ fn a_poll_near_its_host_s_time_limit_asks_no_source_and_keeps_its_cursor() {
     assert_eq!(
         swept_within(&config(""), &store, &script, &secrets(), budget),
         Sweep::Stopped(Stop::Limit(
-            "0s was left before the host stops the work, no more than the 0s a send needs, so the next run sends the rest"
+            "0s was left of the run's time, no more than the 0s a send needs, so the next run sends the rest"
                 .to_owned()
         ))
     );
@@ -522,4 +607,7 @@ fn a_poll_near_its_host_s_time_limit_asks_no_source_and_keeps_its_cursor() {
     assert_eq!(cursor(&store), None);
 }
 
+mod deadline;
+mod issues;
 mod origin;
+mod signals;

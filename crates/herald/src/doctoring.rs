@@ -12,7 +12,7 @@ use herald_crypto::RingSigner;
 use herald_environment::{EnvSecrets, SystemClock};
 use herald_flows::{
     Announced, EGRESS_GUARDED, Federation, Findings, Gap, Here, Outcome, Tier,
-    approve_bot_doctored, approve_tokens_doctored, doctor, egress_guarded, handed_over,
+    approve_bot_doctored, approve_tokens_doctored, cut_short, doctor, egress_guarded, handed_over,
     kept_tokens, keys, online, recalls, shared, trial,
 };
 use herald_ports::{Clock as _, Keyring, Secrets as _, Store};
@@ -99,8 +99,9 @@ impl<H: Host> Through<H> for Keeping {
 }
 
 /// Whether each peer whose rotation is signed handed over to keys
-/// herald.toml does not pin, and which instances' tombstones fill a herald
-/// source's share, as the store keeps them (ADR-0049).
+/// herald.toml does not pin, which instances' tombstones fill a herald
+/// source's share, and which sources' last polls stopped at the most pages
+/// one poll reads, as the store keeps them (ADR-0049, ADR-0128).
 struct Rotating;
 
 impl<H: Host> Through<H> for Rotating {
@@ -113,6 +114,7 @@ impl<H: Host> Through<H> for Rotating {
     ) -> Findings {
         let mut findings = handed_over(serving.config, &serving.ports.store.published()).await;
         findings.extend(shared(serving.config, &serving.ports.store.cursors()).await);
+        findings.extend(cut_short(serving.config, &serving.ports.store.cursors()).await);
         findings.extend(approve_tokens_doctored(serving).await);
         findings.extend(approve_bot_doctored(serving).await);
         findings.extend(
@@ -296,12 +298,28 @@ async fn findings(
     let secrets = EnvSecrets::from_vars(vars.clone());
     let here = here(vars, &secrets, asked.online).await;
     let mut findings = doctor(config, &asked.layer.0.layer(), &Hosting::layers(), &here);
+    findings.notes.insert(0, deadlined(config));
     findings.extend(herald_flows::secrets(config, &secrets, &here).await);
     findings.extend(keys(config, &secrets, &RingSigner::default()).await);
     findings.extend(herald_flows::granted(config, SystemClock.now()));
     if asked.online {
-        let native = Native::new(vars, connect);
-        match Composed::dry(native, config.clone(), Uses::Announces, place(vars)).await {
+        let dry = |uses| {
+            Composed::dry(
+                Native::new(vars, connect),
+                config.clone(),
+                uses,
+                place(vars),
+            )
+        };
+        let composed = match dry(Uses::Polls).await {
+            Err(unpolled) => dry(Uses::Announces).await.inspect(|_| {
+                findings
+                    .notes
+                    .push(format!("No source is asked, as {unpolled}."));
+            }),
+            polled => polled,
+        };
+        match composed {
             Ok(composed) => {
                 findings.extend(
                     online(
@@ -434,6 +452,14 @@ fn printed(
     code(findings)
 }
 
+/// How long a poll takes work, as `[run] deadline` says (ADR-0133).
+fn deadlined(config: &Config) -> String {
+    format!(
+        "A poll takes sources, events and sends for {:#} after it starts, as [run] deadline says, and the next poll takes the rest; keep it below the job's or the host's own timeout.",
+        config.run.deadline
+    )
+}
+
 /// `herald doctor` on `config`, read from `path`, as `asked`.
 pub(crate) async fn doctoring(
     config: &Config,
@@ -443,7 +469,7 @@ pub(crate) async fn doctoring(
     connect: Connect<'_>,
     out: &mut dyn Write,
 ) -> u8 {
-    let mut findings = findings(config, asked, vars, connect).await;
+    let mut findings = Box::pin(findings(config, asked, vars, connect)).await;
     findings.notes.extend(crate::reach(path, vars));
     let secrets = EnvSecrets::from_vars(vars.clone());
     let mut shown = herald_flows::federation(

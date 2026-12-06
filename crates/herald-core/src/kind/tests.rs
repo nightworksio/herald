@@ -90,7 +90,7 @@ fn a_versioned_kind_carries_a_required_version_and_an_optional_prerelease() {
 }
 
 #[test]
-fn herald_ships_fourteen_kinds_and_only_releases_package_versions_and_milestones_are_versioned() {
+fn herald_ships_fifteen_kinds_and_only_releases_package_versions_and_milestones_are_versioned() {
     let shipped = KindSpec::shipped();
     let versioned: Vec<(&str, bool)> = shipped
         .iter()
@@ -108,6 +108,7 @@ fn herald_ships_fourteen_kinds_and_only_releases_package_versions_and_milestones
             ("pull-request", false),
             ("issue", false),
             ("milestone", true),
+            ("deployment", false),
             ("report", false),
             ("nudge", false),
             ("rerun", false),
@@ -135,6 +136,7 @@ fn herald_ships_fourteen_kinds_and_only_releases_package_versions_and_milestones
             Some(&signalled),
             None,
             None,
+            Some(&signalled),
             Some(&signalled),
             Some(&signalled),
             Some(&signalled),
@@ -229,7 +231,7 @@ fn an_alert_names_its_tool_and_number_and_never_what_it_found() {
         private,
         [
             false, false, false, false, false, true, false, false, false, false, false, false,
-            false, false
+            false, false, false
         ]
     );
     assert_eq!(alert.links, [LinkSpec::named("alert")]);
@@ -364,6 +366,7 @@ fn the_kinds_a_config_knows_are_herald_s_and_those_it_declares_in_order() {
             "pull-request",
             "issue",
             "milestone",
+            "deployment",
             "report",
             "nudge",
             "rerun",
@@ -506,16 +509,62 @@ fn a_milestone_is_versioned_by_its_title_and_names_its_due_day_and_counts() {
 }
 
 #[test]
+fn a_deployment_names_its_environment_and_state_and_links_where_it_serves_and_its_log() {
+    let shipped = KindSpec::shipped();
+    let deployment = &shipped[9];
+    assert_eq!(deployment.kind, Kind::DEPLOYMENT);
+    assert!(!deployment.versioned);
+    assert!(!deployment.private);
+    assert_eq!(
+        deployment.links,
+        [LinkSpec::named("environment"), LinkSpec::named("log")]
+    );
+    let text = |value: &str| Attribute::Text(value.to_owned());
+    let attributes = BTreeMap::from([
+        (crate::ENVIRONMENT.to_owned(), text("production")),
+        (crate::STATE.to_owned(), text("success")),
+        (crate::PRODUCTION.to_owned(), Attribute::Flag(true)),
+        (crate::TIER.to_owned(), text("production")),
+        (crate::REF.to_owned(), text("v1.2.0")),
+        (crate::COMMIT.to_owned(), text("a1b2c3d")),
+        (crate::TASK.to_owned(), text("deploy")),
+        (crate::CREATOR.to_owned(), text("octocat")),
+        (crate::ID.to_owned(), Attribute::Number(42.into())),
+        (crate::VERSION.to_owned(), text("v1.2.0")),
+    ]);
+    assert!(deployment.check(&attributes).is_ok());
+    for (name, required) in [
+        (crate::ENVIRONMENT, true),
+        (crate::STATE, true),
+        (crate::PRODUCTION, false),
+        (crate::TIER, false),
+        (crate::REF, false),
+        (crate::COMMIT, false),
+        (crate::TASK, false),
+        (crate::CREATOR, false),
+        (crate::ID, false),
+        (crate::VERSION, false),
+    ] {
+        let mut missing = attributes.clone();
+        missing.remove(name);
+        assert_eq!(deployment.check(&missing).is_err(), required, "{name}");
+    }
+    let mut mistyped = attributes;
+    mistyped.insert(crate::PRODUCTION.to_owned(), text("yes"));
+    assert!(deployment.check(&mistyped).is_err());
+}
+
+#[test]
 fn a_report_names_its_view_and_how_many_it_shows_and_links_nothing() {
     let shipped = KindSpec::shipped();
-    let report = &shipped[9];
+    let report = &shipped[10];
     assert_eq!(report.kind, Kind::REPORT);
     let own: Vec<bool> = shipped.iter().map(|spec| spec.kind.own()).collect();
     assert_eq!(
         own,
         [
-            false, false, false, false, false, false, false, false, false, true, true, true, true,
-            true
+            false, false, false, false, false, false, false, false, false, false, true, true, true,
+            true, true
         ]
     );
     assert_eq!(report.links, []);
@@ -537,7 +586,7 @@ fn a_report_names_its_view_and_how_many_it_shows_and_links_nothing() {
 #[test]
 fn a_nudge_names_its_rule_stage_and_pull_request_and_links_the_pull_request() {
     let shipped = KindSpec::shipped();
-    let nudge = &shipped[10];
+    let nudge = &shipped[11];
     assert_eq!(nudge.kind, Kind::NUDGE);
     assert_eq!(nudge.links, [LinkSpec::named("pull")]);
     let attributes: Vec<(&str, AttributeType, bool)> = nudge
@@ -566,7 +615,7 @@ fn a_nudge_names_its_rule_stage_and_pull_request_and_links_the_pull_request() {
 #[test]
 fn a_rerun_plan_names_its_check_evidence_and_call_and_links_the_pull_request_and_run() {
     let shipped = KindSpec::shipped();
-    let plan = &shipped[11];
+    let plan = &shipped[12];
     assert_eq!(plan.kind, Kind::RERUN);
     assert_eq!(
         plan.links,

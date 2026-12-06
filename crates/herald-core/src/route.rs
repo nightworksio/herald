@@ -5,8 +5,8 @@ use crate::group::Grouping;
 use crate::key::RouteId;
 use crate::kind::Kind;
 use crate::matching::Match;
-use crate::pattern::Pattern;
 use crate::revision::{Edits, LateRelease};
+use crate::versions::Versions;
 
 macro_rules! name {
     ($(#[$doc:meta])* $name:ident) => {
@@ -151,7 +151,7 @@ pub struct Filter {
     pub prereleases: Prereleases,
     /// The versions it takes; every event, with a version or without, where
     /// absent.
-    pub versions: Option<Pattern>,
+    pub versions: Option<Versions>,
     /// What of an event it narrows its sources' events by.
     pub matching: Match,
     /// Where it reads the paths an event's areas are those of.
@@ -230,10 +230,10 @@ impl Filter {
             Prereleases::Exclude => !event.prerelease(),
             Prereleases::Only => event.prerelease(),
         };
-        let version = self.versions.as_ref().is_none_or(|pattern| {
+        let version = self.versions.as_ref().is_none_or(|versions| {
             event
                 .version()
-                .is_some_and(|version| pattern.matches(version))
+                .is_some_and(|version| versions.takes(version))
         });
         if !(self.kinds.is_empty() || self.kinds.contains(event.kind())) {
             Some(FilterKey::Kinds)
@@ -526,9 +526,9 @@ pub(crate) mod tests {
     #[test]
     fn a_route_with_versions_takes_an_event_whose_version_matches_only() {
         let mut route = route_for("r", "php-mutation-gate");
-        route.filter.versions = Some(Pattern::new("v*.*.*"));
+        route.filter.versions = Some(Versions::glob("v*.*.*"));
         assert!(route.filter.takes(&source(), &event()));
-        route.filter.versions = Some(Pattern::new("*-alpine"));
+        route.filter.versions = Some(Versions::glob("*-alpine"));
         assert!(!route.filter.takes(&source(), &event()));
         let unversioned = Event::normalise(Draft {
             kind: Kind::FEED_ENTRY,
@@ -536,7 +536,7 @@ pub(crate) mod tests {
             ..draft()
         })
         .unwrap();
-        route.filter.versions = Some(Pattern::new("*"));
+        route.filter.versions = Some(Versions::glob("*"));
         assert!(!route.filter.takes(&source(), &unversioned));
         route.filter.versions = None;
         assert!(route.filter.takes(&source(), &unversioned));
@@ -652,7 +652,7 @@ pub(crate) mod tests {
         );
         route.filter.matching.projects = vec![crate::Glob::new("other-*").unwrap()];
         assert_eq!(route.filter.event_refusal(&event()), Some(FilterKey::Match));
-        route.filter.versions = Some(Pattern::new("v9.*"));
+        route.filter.versions = Some(Versions::glob("v9.*"));
         assert_eq!(
             route.filter.event_refusal(&event()),
             Some(FilterKey::Versions)

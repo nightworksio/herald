@@ -191,7 +191,11 @@ fn a_repository_whose_runs_are_refused_is_named_unread_with_the_permission_it_ne
         let http = ScriptedHttp::new(vec![answer(500, &json!({}))]);
         let failed =
             pollster::block_on(queued(forge).capacity(&http, (ONE.0, &["o/r"]), Capacity::Shown));
-        let Err(Unpolled::Unreadable(reason)) = failed else {
+        let Err(Unpolled::Answered {
+            status: 500,
+            reason,
+        }) = failed
+        else {
             panic!("{forge:?}: {failed:?}");
         };
         assert!(reason.contains(what), "{forge:?}: {reason}");

@@ -13,6 +13,7 @@ impl Activity for Failing {
         day: &ActivityDay,
         expected: Option<Version>,
     ) -> Result<Written, StoreError> {
+        *self.activity_writes.lock().unwrap() += 1;
         match self.fault {
             Fault::WritesActivity => return Err(broken()),
             Fault::ActivityConflict => return Ok(Written::Conflict),

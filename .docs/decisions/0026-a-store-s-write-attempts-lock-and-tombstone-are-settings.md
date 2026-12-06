@@ -1,6 +1,6 @@
 # ADR-0026: A store's write attempts, lock and tombstone are settings
 
-**Status:** Accepted
+**Status:** Accepted; extended by [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose read-back of a write answered as unreachable `attempts` also bounds
 **Date:** 2026-11-14
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-0050: A forge source announces its CI runs, and a route matches by attributes
 
-**Status:** Accepted
+**Status:** Accepted; the one vocabulary extended to deployments' states by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); decision 3's `workflows` leaving out what its `not` names amended in place on 2026-12-05
 **Date:** 2026-11-17
 
 ## Context
@@ -27,7 +27,10 @@ it narrowed by the origin alone (ADR-0038).
    `pull_request`. One route then takes a forge's runs as another's.
 3. **`runs` narrows per source.** `from` (`actions`, and on GitHub
    `checks`), `actions` (`completed` where absent), `conclusions`,
-   `branches` and `workflows` as globs, and `triggers`. A single value is
+   `branches` and `workflows` as globs, and `triggers`. `workflows` is a
+   list of the globs taken, or a table of `glob`, those taken, and `not`,
+   those left out whatever `glob` takes, chosen as a route's `versions`
+   chooses (ADR-0003); a table naming neither is refused. A single value is
    sent to the forge as a query parameter; every key applies again to
    the answer. `runs` without `run` in the signals, an empty `from` or
    `actions`, `checks` beside GitLab or Forgejo, and `conclusions` with no

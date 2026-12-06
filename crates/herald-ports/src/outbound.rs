@@ -3,6 +3,8 @@
 
 use jiff::SignedDuration;
 
+use crate::retry::Retry;
+
 /// How herald's own requests reach the services a config names. None of it
 /// applies to the hosts herald reaches on others' behalf (ADR-0007).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,6 +21,9 @@ pub struct Outbound {
     pub roots: Option<Roots>,
     /// The most bytes of a response's body read.
     pub body: usize,
+    /// How a request herald may repeat is sent again where it failed in a
+    /// way that may pass (ADR-0125).
+    pub retry: Retry,
 }
 
 impl Outbound {
@@ -41,6 +46,7 @@ impl Outbound {
         proxy: Proxy::Environment,
         roots: None,
         body: Self::BODY,
+        retry: Retry::STANDARD,
     };
     /// The most a connection to a host reached on others' behalf may take
     /// to open, whatever the config says (ADR-0007).
@@ -64,8 +70,8 @@ impl Outbound {
     }
 
     /// The bounds of a request to a host reached on others' behalf: these
-    /// settings', within ADR-0007's ceilings, through no proxy and trusting
-    /// only the Mozilla roots.
+    /// settings', within ADR-0007's ceilings, through no proxy, trusting
+    /// only the Mozilla roots, and sent once (ADR-0125).
     #[must_use]
     pub fn public(&self) -> Self {
         Self {
@@ -74,6 +80,7 @@ impl Outbound {
             proxy: Proxy::None,
             roots: None,
             body: self.body.min(Self::BODY),
+            retry: Retry::NEVER,
         }
     }
 }
@@ -133,6 +140,7 @@ mod tests {
                 pem: String::new(),
             }),
             body: Outbound::BODY_MOST,
+            retry: Retry::STANDARD,
         };
         assert_eq!(
             generous.public(),
@@ -142,6 +150,7 @@ mod tests {
                 proxy: Proxy::None,
                 roots: None,
                 body: Outbound::BODY,
+                retry: Retry::NEVER,
             }
         );
         let brisk = Outbound {

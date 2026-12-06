@@ -220,6 +220,7 @@ fn private_entries_are_withheld_and_counted_unless_said_private() {
             withheld: 0,
             uncounted: 0,
             refused: &[],
+            sources: &Sources::default(),
         }),
         Vec::<String>::new()
     );

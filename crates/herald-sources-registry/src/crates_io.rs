@@ -1,6 +1,7 @@
 use herald_core::unreserved;
 use herald_kinds::{Call, Host, Permit, When};
 use herald_ports::Method;
+use herald_wire::back::Stamp;
 use herald_wire::{SourceError, read};
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -104,6 +105,16 @@ struct Versions {
     versions: Vec<Version>,
 }
 
+/// The page after one of a crate's versions, as crates.io names it.
+#[derive(Deserialize)]
+struct Paged {
+    meta: Meta,
+}
+
+/// Where a page of a crate's versions writes when each was made, which
+/// orders them (ADR-0128).
+pub(crate) const STAMP: Stamp = Stamp::under(&["versions"], "created_at");
+
 #[derive(Deserialize)]
 struct Version {
     num: String,
@@ -120,6 +131,18 @@ pub(crate) fn path(name: &str, page: usize) -> String {
 
 pub(crate) fn page(name: &str, version: &str) -> String {
     format!("https://crates.io/crates/{name}/{version}")
+}
+
+/// The path of the page of `name`'s versions after `body`, a page of them
+/// parsed within `limit` bytes, where it names one: its `meta.next_page`,
+/// a query on the same path.
+pub(crate) fn next(name: &str, limit: usize, body: &[u8]) -> Option<String> {
+    let paged: Paged = read(API.versions, limit, body).ok()?;
+    let query = paged
+        .meta
+        .next_page
+        .filter(|query| query.starts_with('?'))?;
+    Some(format!("/crates/{}/versions{query}", unreserved(name)))
 }
 
 /// Each version of the crate that is not yanked.

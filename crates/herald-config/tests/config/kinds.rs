@@ -183,6 +183,7 @@ fn a_declared_kind_is_known_beside_the_kinds_herald_ships() {
             "pull-request",
             "issue",
             "milestone",
+            "deployment",
             "report",
             "nudge",
             "rerun",

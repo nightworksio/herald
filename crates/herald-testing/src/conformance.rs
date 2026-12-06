@@ -24,6 +24,7 @@ mod pulls;
 mod raced;
 mod recalls;
 mod sql;
+mod standings;
 mod tokens;
 mod unkept;
 
@@ -299,6 +300,9 @@ fn cursor_at(seen: &[&str], etag: &str) -> Cursor {
             herald_core::ReleaseVerdict::Held,
         )]
         .into(),
+        polled: [Signal::Release, Signal::Issue].into(),
+        reached: BTreeMap::from([("run".to_owned(), NOON)]),
+        unpublished: Some(NOON),
         projects: identities
             .iter()
             .map(|identity| (identity.clone(), "conformance".to_owned()))
@@ -495,6 +499,7 @@ async fn cursors<S: Cursors>(store: &S) -> Result<(), Failure> {
     checks.ensure(other.is_none(), "writing one cursor made another appear");
     raced::cursors(store, &mut checks).await?;
     members::members(store, &mut checks).await?;
+    standings::standings_kept(store, &mut checks).await?;
     checks.done()
 }
 

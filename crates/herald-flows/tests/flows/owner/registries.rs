@@ -119,3 +119,65 @@ fn a_packagist_vendor_reaches_its_listing_api_beside_its_registry_through_one_co
     let swept = super::polled_within(&config, &store, &script, NOON, None);
     assert_eq!(swept.len(), 2);
 }
+
+fn doctored_online(config: &Config, script: &Script) -> herald_flows::Findings {
+    let prepared = pollster::block_on(prepare(
+        config,
+        &crate::harness::secrets(),
+        &FakeSigner,
+        Uses::Polls,
+    ))
+    .unwrap();
+    let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
+    pollster::block_on(herald_flows::online(
+        &connected,
+        (&FakeSigner, NOON),
+        &herald_ports::Unstreamed,
+    ))
+}
+
+#[test]
+fn doctor_online_names_a_missing_package_as_a_note_where_its_source_waits_and_a_gap_elsewhere() {
+    let missing = || {
+        Script::answering(&[
+            ("/users/@me", 200, r#"{"id":"99"}"#),
+            (
+                "/channels/1566200000000000100",
+                200,
+                r#"{"id":"1566200000000000100","guild_id":"1","type":5}"#,
+            ),
+            ("/crates/gate/versions?per_page=30&sort=date", 404, "{}"),
+        ])
+    };
+    let named = |unpublished| {
+        namespaced(
+            Registry::CratesIo,
+            RegistryOptions {
+                package: Some("gate".to_owned()),
+                unpublished,
+                ..RegistryOptions::default()
+            },
+        )
+    };
+    let waiting = doctored_online(
+        &named(Some(herald_sources_registry::Unpublished::Wait)),
+        &missing(),
+    );
+    assert_eq!(waiting.gaps, []);
+    assert_eq!(
+        waiting.notes,
+        [
+            "The source gate: crates-io has no package gate yet; the source waits for its first version up to 30d from the poll that first finds it missing."
+        ]
+    );
+    let failing = doctored_online(&named(None), &missing());
+    assert_eq!(
+        failing.gaps,
+        [herald_flows::Gap {
+            feature: "reading the source \"gate\"".to_owned(),
+            key: "sources.gate.package".to_owned(),
+            why: "crates-io has no package gate; check package, or set unpublished = \"wait\" where its first version is still to come".to_owned(),
+            first_layer: None,
+        }]
+    );
+}

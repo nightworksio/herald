@@ -5,23 +5,36 @@ mod merging;
 
 pub use merging::{queue_lines, stepped};
 
+use std::collections::BTreeSet;
+
 use herald_config::Level;
-use herald_core::{Chore, Identity, Printed, Schedule, Step};
+use herald_core::{Chore, Identity, Printed, Schedule, Signal, Step};
 use herald_flows::{
     Announced, Chored, Did, FollowError, Followed, Fresh, Housekept, HousekeptSchedule, Interacted,
     Job, Outcome, Pressing, Remembered, Stop, Sweep, Swept, Withheld, Worked,
 };
 use herald_ports::{Noted, Stored};
+use jiff::Timestamp;
 
 use crate::Told;
 
 /// How grave a round is whose cursor `remembered` says where it stands:
-/// one a route stopped is offered again, and one not remembered failed.
+/// one a route stopped or the run's limit cut short is offered again, and
+/// one not remembered failed.
 const fn standing(remembered: &Remembered) -> Level {
     match remembered {
         Remembered::Advanced => Level::Info,
-        Remembered::Kept => Level::Warn,
+        Remembered::Kept | Remembered::Limited(_) => Level::Warn,
         Remembered::Failed(_) => Level::Error,
+    }
+}
+
+/// How grave a stop is: one at the run's limit hands what is left to the
+/// next run, and any other failed (ADR-0133).
+const fn stopping(stop: &Stop) -> Level {
+    match stop {
+        Stop::Limit(_) => Level::Warn,
+        _ => Level::Error,
     }
 }
 
@@ -113,6 +126,10 @@ fn reported(
             "; the window is not remembered: {}. The next round reports it again",
             why(stop)
         ),
+        Remembered::Limited(stop) => format!(
+            "; the run's limit came first: {}. The next round reports the window again",
+            why(stop)
+        ),
     };
     let window = announced
         .first()
@@ -142,10 +159,80 @@ pub fn polled_as(swept: &Swept, printed: Printed) -> Vec<Told> {
         Some(member) => format!("{} {member}", swept.source.as_str()),
         None => swept.source.as_str().to_owned(),
     };
-    match &swept.outcome {
+    swept_as(&source, &swept.outcome, printed)
+}
+
+/// What a poll's line of `source` opens with, on the source's `first`
+/// poll or the first of each signal `begun` names, where it found `found`
+/// and announced `new`.
+fn polled_head(
+    source: &str,
+    (first, begun): (bool, &BTreeSet<Signal>),
+    (found, new): (usize, usize),
+) -> String {
+    if first {
+        format!("{source}: first poll found {found}; {new} announced, as backfill asks")
+    } else if begun.is_empty() {
+        format!("{source}: {found} found, {new} new")
+    } else {
+        let names: Vec<&str> = begun.iter().map(|signal| signal.name()).collect();
+        format!(
+            "{source}: {found} found, {new} new; first poll of {}, whose events are announced as backfill asks",
+            names.join(", ")
+        )
+    }
+}
+
+/// What a poll's line says of its cursor, as `cursor` says it was
+/// remembered.
+fn polled_tail(cursor: &Remembered) -> String {
+    match cursor {
+        Remembered::Advanced => String::new(),
+        Remembered::Kept => "; a route stopped, so the next poll offers them again".to_owned(),
+        Remembered::Failed(stop) => format!(
+            "; the cursor stays where it was: {}. The next poll offers them again",
+            why(stop)
+        ),
+        Remembered::Limited(stop) => format!(
+            "; the run's limit came before every one was taken: {}. The next poll offers the rest again",
+            why(stop)
+        ),
+    }
+}
+
+/// The line of `source`, a package not published yet, which waits for its
+/// first version until `until`, its cursor as `cursor` says (ADR-0122).
+fn unpublished(source: &str, until: Timestamp, cursor: &Remembered) -> Told {
+    let tail = match cursor {
+        Remembered::Failed(stop) => format!("; the cursor stays where it was: {}", why(stop)),
+        Remembered::Advanced | Remembered::Kept | Remembered::Limited(_) => String::new(),
+    };
+    Told::at(
+        standing(cursor),
+        format!(
+            "{source}: its package is not published yet; it waits for the first version until {until}, as unpublished = \"wait\" asks{tail}"
+        ),
+    )
+}
+
+/// The warning that a listing of `source` stopped at the most pages one
+/// poll reads before it reached what the poll before read (ADR-0128).
+fn cut_short(source: &str) -> Told {
+    Told::warn(format!(
+        "{source}: a listing stopped at the most pages one poll reads before it reached what the poll before had read; raise the source's pages, or poll it more often"
+    ))
+}
+
+/// What `outcome`, a sweep of `source`, says, its events named as `printed`
+/// says.
+fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
+    let source = source.to_owned();
+    match outcome {
+        Sweep::Failed { sweep, polls, most } => failed(&source, sweep, (polls, *most), printed),
         Sweep::Unchanged => vec![Told::info(format!(
             "{source}: unchanged since the last poll"
         ))],
+        Sweep::Unpublished { until, cursor } => vec![unpublished(&source, *until, cursor)],
         Sweep::Unkept(why) => vec![Told::warn(format!(
             "{source}: the installation token it reads with was minted but not kept, as {why}. This run reads with it; the next mints it again."
         ))],
@@ -155,9 +242,15 @@ pub fn polled_as(swept: &Swept, printed: Printed) -> Vec<Told> {
         Sweep::Ahead(maker) => vec![Told::warn(format!(
             "{source}: passed over an envelope of {maker} whose proof was made too far ahead of now"
         ))],
-        Sweep::Stopped(stop) => vec![Told::error(format!(
-            "{source}: stopped: {}. The next poll asks again.",
-            why(stop)
+        Sweep::Stopped(stop) => vec![Told::at(
+            stopping(stop),
+            format!(
+                "{source}: stopped: {}. The next poll asks again.",
+                why(stop)
+            ),
+        )],
+        Sweep::Missing(reason) => vec![Told::info(format!(
+            "{source}: {reason}. The next poll reads it again, as missing = \"wait\" says."
         ))],
         Sweep::Listed {
             members,
@@ -179,28 +272,19 @@ pub fn polled_as(swept: &Swept, printed: Printed) -> Vec<Told> {
         }
         Sweep::Polled {
             first,
+            begun,
+            cut,
             found,
             announced,
             cursor,
             remembers,
         } => {
-            let new = announced.len();
-            let head = if *first {
-                format!("{source}: first poll found {found}; {new} announced, as backfill asks")
-            } else {
-                format!("{source}: {found} found, {new} new")
-            };
-            let tail = match cursor {
-                Remembered::Advanced => String::new(),
-                Remembered::Kept => {
-                    "; a route stopped, so the next poll offers them again".to_owned()
-                }
-                Remembered::Failed(stop) => format!(
-                    "; the cursor stays where it was: {}. The next poll offers them again",
-                    why(stop)
-                ),
-            };
-            let mut lines = vec![Told::at(standing(cursor), format!("{head}{tail}"))];
+            let head = polled_head(&source, (*first, begun), (*found, announced.len()));
+            let mut lines = vec![Told::at(
+                standing(cursor),
+                format!("{head}{}", polled_tail(cursor)),
+            )];
+            lines.extend(cut.then(|| cut_short(&source)));
             lines.push(remembering(&source, *remembers));
             lines.extend(freshly((&source, printed), announced));
             lines
@@ -235,6 +319,50 @@ pub fn polled_as(swept: &Swept, printed: Printed) -> Vec<Told> {
             lines
         }
     }
+}
+
+/// What `sweep`, a failed sweep of `source`, says, with how many of its
+/// source's `polls` in a row failed: a warning while fewer than `most`
+/// did, and an error once as many did, where how many is not known, or
+/// where its forge refused the read as it refuses every later one
+/// (ADR-0125).
+fn failed(
+    source: &str,
+    sweep: &Sweep,
+    (polls, most): (&Result<u32, String>, u32),
+    printed: Printed,
+) -> Vec<Told> {
+    let mut lines = swept_as(source, sweep, printed);
+    let (level, said) = match polls {
+        _ if sweep.refused().is_some() => (
+            Level::Error,
+            "A later poll is refused the same way until the config or its token changes, so the run fails at once.".to_owned(),
+        ),
+        Ok(polls) if *polls < most => (
+            Level::Warn,
+            format!("{polls} of its polls in a row failed; the run fails once {most} do."),
+        ),
+        Ok(polls) => (
+            Level::Error,
+            format!(
+                "{polls} of its polls in a row failed, as many as [run] failing_polls lets, so the run fails."
+            ),
+        ),
+        Err(why) => (
+            Level::Error,
+            format!(
+                "How many of its polls in a row failed is not known, as {why}, so the run fails."
+            ),
+        ),
+    };
+    match lines.first_mut() {
+        Some(head) => {
+            let stop = if head.text.ends_with('.') { "" } else { "." };
+            *head = Told::at(level, format!("{}{stop} {said}", head.text));
+        }
+        None => lines.push(Told::at(level, format!("{source}: {said}"))),
+    }
+    lines
 }
 
 /// What became of each of `announced`, events of `source` named as
@@ -311,6 +439,7 @@ pub fn why(reason: &Stop) -> String {
         | Stop::Offer(reason)
         | Stop::Proof(reason)
         | Stop::Source(reason)
+        | Stop::Denied(_, reason)
         | Stop::RateLimited(reason)
         | Stop::Limit(reason) => reason.clone(),
     }
@@ -347,7 +476,8 @@ pub fn steps(steps: &[Step]) -> String {
 pub fn report(announced: &Announced) -> Told {
     let route = announced.route.as_str();
     let level = match &announced.outcome {
-        Outcome::Sealed { stopped: true } | Outcome::Stopped { .. } => Level::Error,
+        Outcome::Stopped { reason, .. } => stopping(reason),
+        Outcome::Sealed { stopped: true } => Level::Error,
         _ => Level::Info,
     };
     Told::at(level, reported_as(route, &announced.outcome))

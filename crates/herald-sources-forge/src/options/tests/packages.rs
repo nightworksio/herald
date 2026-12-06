@@ -51,6 +51,13 @@ fn the_keys_that_choose_packages_are_given_only_where_packages_are_announced() {
             },
             "package_visibility",
         ),
+        (
+            SourceOptions {
+                packages_through: Some(crate::PackagesThrough::Api),
+                ..SourceOptions::default()
+            },
+            "packages_through",
+        ),
     ];
     for (chosen, key) in unpackaged {
         assert_eq!(
@@ -70,8 +77,94 @@ fn the_keys_that_choose_packages_are_given_only_where_packages_are_announced() {
             ..packaged(SourceOptions::default())
         }
         .check(Forge::GitHub),
-        Err("GitHub's packages API answers only with a token that may read packages; give token, or remove \"package\" from signals".to_owned())
+        Err("GitHub's packages API answers only with a token that may read packages; give token, read public images through the registry with packages_through = \"registry\", or remove \"package\" from signals".to_owned())
     );
+}
+
+fn pulled(chosen: SourceOptions) -> SourceOptions {
+    SourceOptions {
+        repository: Some("a/b".to_owned()),
+        signals: Some(vec![Signal::Package]),
+        packages_through: Some(crate::PackagesThrough::Registry),
+        packages: vec!["app".to_owned(), "tools/cli".to_owned()],
+        ..chosen
+    }
+}
+
+#[test]
+fn a_github_source_reads_named_images_through_the_registry_with_no_token() {
+    assert_eq!(
+        pulled(SourceOptions::default()).check(Forge::GitHub),
+        Ok(())
+    );
+    assert_eq!(
+        pulled(SourceOptions {
+            package_types: Some(vec!["container".to_owned()]),
+            ..SourceOptions::default()
+        })
+        .check(Forge::GitHub),
+        Ok(())
+    );
+    let refused = [
+        (
+            Forge::GitLab,
+            SourceOptions::default(),
+            "packages_through = \"registry\" reads GitHub's container registry; remove it, as the forge's packages API reads its packages",
+        ),
+        (
+            Forge::GitHub,
+            SourceOptions {
+                repository: None,
+                owner: Some("a".to_owned()),
+                ..SourceOptions::default()
+            },
+            "packages_through = \"registry\" reads the images packages names of one repository's owner; name repository in place of owner, or remove it",
+        ),
+        (
+            Forge::GitHub,
+            SourceOptions {
+                package_types: Some(vec!["container".to_owned(), "npm".to_owned()]),
+                ..SourceOptions::default()
+            },
+            "packages_through = \"registry\" reads container images alone; set package_types to [\"container\"], or remove it",
+        ),
+        (
+            Forge::GitHub,
+            SourceOptions {
+                most_packages: NonZeroUsize::new(5),
+                ..SourceOptions::default()
+            },
+            "most_packages bounds a listing of packages, which packages_through = \"registry\" makes none of; remove it",
+        ),
+    ];
+    for (forge, chosen, why) in refused {
+        let options = pulled(chosen);
+        let options = SourceOptions {
+            repository: options.owner.is_none().then(|| "a/b".to_owned()),
+            ..options
+        };
+        assert_eq!(options.check(forge), Err(why.to_owned()));
+    }
+    assert_eq!(
+        SourceOptions {
+            packages: Vec::new(),
+            ..pulled(SourceOptions::default())
+        }
+        .check(Forge::GitHub),
+        Err("packages_through = \"registry\" reads the images packages names, and it names none; name each image".to_owned())
+    );
+    for name in ["app*", "App", "-app", "app/", "a//b", "app_"] {
+        assert_eq!(
+            SourceOptions {
+                packages: vec![name.to_owned()],
+                ..pulled(SourceOptions::default())
+            }
+            .check(Forge::GitHub),
+            Err(format!(
+                "packages \"{name}\" is not an image's whole name, which packages_through = \"registry\" reads; name each image as the registry does, in lowercase"
+            ))
+        );
+    }
 }
 
 fn packaged(chosen: SourceOptions) -> SourceOptions {
@@ -171,6 +264,9 @@ fn package_types_globs_a_registry_and_the_most_listed_are_each_sound() {
     );
     let defaults = SourceOptions::default();
     assert_eq!(defaults.most_packages(), MOST_PACKAGES);
-    assert_eq!(defaults.moving().unwrap(), [Glob::new("latest").unwrap()]);
+    assert_eq!(
+        defaults.moving().unwrap(),
+        [Glob::new("latest").unwrap(), Glob::new("sha256-*").unwrap()]
+    );
     assert_eq!(defaults.packages(), Ok(Vec::new()));
 }

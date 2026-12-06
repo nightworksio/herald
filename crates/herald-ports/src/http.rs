@@ -55,6 +55,10 @@ pub struct Request {
     /// Whether the body carries a secret, so it is shown by its length
     /// alone, even in a dry run.
     pub sealed: bool,
+    /// Whether sending it again changes nothing a first sending did not, so
+    /// it may be sent again where it failed in a way that may pass, though
+    /// its method is not `GET` (ADR-0125).
+    pub repeatable: bool,
 }
 
 impl fmt::Debug for Request {
@@ -73,6 +77,7 @@ impl fmt::Debug for Request {
             .field("body", &format_args!("{} bytes", self.body.len()))
             .field("most", &self.most)
             .field("sealed", &self.sealed)
+            .field("repeatable", &self.repeatable)
             .finish()
     }
 }
@@ -88,7 +93,23 @@ impl Request {
             body: Vec::new(),
             most: Outbound::BODY_MOST,
             sealed: false,
+            repeatable: false,
         }
+    }
+
+    /// The request, said to change nothing when sent again, as a GraphQL
+    /// query does (ADR-0125).
+    #[must_use]
+    pub const fn repeatable(mut self) -> Self {
+        self.repeatable = true;
+        self
+    }
+
+    /// Whether it may be sent again where it failed in a way that may pass:
+    /// a `GET`, or one said to be repeatable (ADR-0125).
+    #[must_use]
+    pub const fn repeats(&self) -> bool {
+        matches!(self.method, Method::Get) || self.repeatable
     }
 
     /// The request with the header `name` set to `value`.
@@ -523,6 +544,16 @@ mod tests {
         assert_eq!(request().within(Outbound::BODY).most, Outbound::BODY);
         assert_eq!(request().at_most(10).within(20).most, 10);
         assert_eq!(request().at_most(20).within(10).most, 10);
+    }
+
+    #[test]
+    fn only_a_get_or_a_request_said_repeatable_repeats() {
+        let request = |method| Request::new(method, SecretText::plain("https://example.org"));
+        assert!(request(Method::Get).repeats());
+        for method in [Method::Post, Method::Put, Method::Patch, Method::Delete] {
+            assert!(!request(method).repeats(), "{method:?}");
+            assert!(request(method).repeatable().repeats(), "{method:?}");
+        }
     }
 
     #[test]

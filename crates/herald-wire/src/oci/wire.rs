@@ -1,30 +1,33 @@
+//! The OCI Distribution API's answers: a challenge, an issued token, a
+//! tag listing, the catalog, a manifest and an image's config.
+
 use std::collections::BTreeMap;
 
-use herald_wire::{SourceError, read};
+use crate::{SourceError, read};
 use jiff::Timestamp;
 use serde::Deserialize;
 
 /// What a repository's tag listing is called.
-pub(crate) const TAGS: &str = "the registry's tags of a repository";
+pub const TAGS: &str = "the registry's tags of a repository";
 
 /// What the registry's catalog is called.
-pub(crate) const CATALOG: &str = "the registry's catalog";
+pub const CATALOG: &str = "the registry's catalog";
 
 /// What an image's manifest is called.
-pub(crate) const MANIFEST: &str = "an image's manifest";
+pub const MANIFEST: &str = "an image's manifest";
 
 /// What an image's config is called.
-pub(crate) const CONFIG: &str = "an image's config";
+pub const CONFIG: &str = "an image's config";
 
 /// What the token service's answer is called.
-pub(crate) const TOKEN: &str = "the registry's token";
+pub const TOKEN: &str = "the registry's token";
 
 /// The most of a token service's answer read: a token and little else.
-pub(crate) const TOKEN_ANSWER: usize = 65_536;
+pub const TOKEN_ANSWER: usize = 65_536;
 
 /// The manifests a registry is asked for: OCI's and Docker's, an index of
 /// platforms or one image.
-pub(crate) const MANIFESTS: &str = "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json";
+pub const MANIFESTS: &str = "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json";
 
 /// The annotation that says when an image was created.
 const CREATED: &str = "org.opencontainers.image.created";
@@ -41,11 +44,14 @@ const TAG_LENGTH: usize = 128;
 
 /// How a registry asks for a credential, as its `WWW-Authenticate` says.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Challenge {
+pub enum Challenge {
     /// A bearer token, from the token service at `realm`.
     Bearer {
+        /// The token service's URL.
         realm: String,
+        /// The service the token is for, where it names one.
         service: Option<String>,
+        /// The scope the token is for, where it names one.
         scope: Option<String>,
     },
     /// A username and password, sent as HTTP Basic.
@@ -54,7 +60,8 @@ pub(crate) enum Challenge {
 
 /// The challenge `header`, a `WWW-Authenticate` value, makes, where it
 /// makes one herald answers.
-pub(crate) fn challenge(header: &str) -> Option<Challenge> {
+#[must_use]
+pub fn challenge(header: &str) -> Option<Challenge> {
     let header = header.trim_start();
     let (scheme, rest) = header
         .split_once(|c: char| c.is_ascii_whitespace())
@@ -122,7 +129,7 @@ struct Issued {
 /// # Errors
 ///
 /// When it is not a token service's answer, or issues no token.
-pub(crate) fn issued(body: &[u8]) -> Result<String, SourceError> {
+pub fn issued(body: &[u8]) -> Result<String, SourceError> {
     let issued: Issued = read(TOKEN, TOKEN_ANSWER, body)?;
     [issued.token, issued.access_token]
         .into_iter()
@@ -143,7 +150,7 @@ struct Tags {
 /// # Errors
 ///
 /// When it is not a tag listing, or names a tag no registry gives.
-pub(crate) fn tags(limit: usize, body: &[u8]) -> Result<Vec<String>, SourceError> {
+pub fn tags(limit: usize, body: &[u8]) -> Result<Vec<String>, SourceError> {
     let tags: Tags = read(TAGS, limit, body)?;
     let tags = tags.tags.unwrap_or_default();
     match tags.iter().find(|tag| !names_tag(tag)) {
@@ -167,12 +174,12 @@ struct Catalog {
 /// # Errors
 ///
 /// When it is not a catalog, or names a repository no registry gives.
-pub(crate) fn catalog(limit: usize, body: &[u8]) -> Result<Vec<String>, SourceError> {
+pub fn catalog(limit: usize, body: &[u8]) -> Result<Vec<String>, SourceError> {
     let catalog: Catalog = read(CATALOG, limit, body)?;
     let repositories = catalog.repositories.unwrap_or_default();
     match repositories
         .iter()
-        .find(|repository| !super::options::names_repository(repository))
+        .find(|repository| !super::names_repository(repository))
     {
         Some(repository) => Err(SourceError::Unreadable {
             what: CATALOG,
@@ -185,7 +192,8 @@ pub(crate) fn catalog(limit: usize, body: &[u8]) -> Result<Vec<String>, SourceEr
 }
 
 /// Whether `link`, a `Link` header, names a next page.
-pub(crate) fn next(link: Option<&str>) -> bool {
+#[must_use]
+pub fn next(link: Option<&str>) -> bool {
     link.is_some_and(|link| {
         link.split(',').any(|value| {
             value.split(';').skip(1).any(|param| {
@@ -203,7 +211,8 @@ pub(crate) fn next(link: Option<&str>) -> bool {
 }
 
 /// Whether `tag` is written as a registry gives a tag.
-pub(crate) fn names_tag(tag: &str) -> bool {
+#[must_use]
+pub fn names_tag(tag: &str) -> bool {
     let mut bytes = tag.bytes();
     bytes
         .next()
@@ -214,7 +223,8 @@ pub(crate) fn names_tag(tag: &str) -> bool {
 
 /// Whether `digest` is written as a content digest: an algorithm, ':' and
 /// its encoded value.
-pub(crate) fn names_digest(digest: &str) -> bool {
+#[must_use]
+pub fn names_digest(digest: &str) -> bool {
     let Some((algorithm, encoded)) = digest.split_once(':') else {
         return false;
     };
@@ -268,7 +278,7 @@ impl Descriptor {
 /// What a manifest says of when its image was created, or where to read
 /// on.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Manifested {
+pub enum Manifested {
     /// The time it names.
     Created(Timestamp),
     /// An index, whose first platform's manifest has this digest.
@@ -284,7 +294,7 @@ pub(crate) enum Manifested {
 ///
 /// When it is not a manifest, names no image, or names one by a digest no
 /// registry gives.
-pub(crate) fn manifested(limit: usize, body: &[u8]) -> Result<Manifested, SourceError> {
+pub fn manifested(limit: usize, body: &[u8]) -> Result<Manifested, SourceError> {
     let manifest: Manifest = read(MANIFEST, limit, body)?;
     if let Some(created) = annotated(&manifest.annotations) {
         return Ok(Manifested::Created(created));
@@ -340,7 +350,7 @@ struct Config {
 /// # Errors
 ///
 /// When it is not an image config.
-pub(crate) fn created(limit: usize, body: &[u8]) -> Result<Option<Timestamp>, SourceError> {
+pub fn created(limit: usize, body: &[u8]) -> Result<Option<Timestamp>, SourceError> {
     let config: Config = read(CONFIG, limit, body)?;
     Ok(config
         .created

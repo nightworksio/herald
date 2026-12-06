@@ -14,13 +14,15 @@ use herald_ports::{Http, HttpError, Request, Response};
 use herald_sources_registry::{
     OciOptions, OciSource, Package, Registry, RegistryOptions, RegistrySource,
 };
+use herald_wire::back::Back;
 use libfuzzer_sys::fuzz_target;
 
-const REGISTRIES: [Registry; 4] = [
+const REGISTRIES: [Registry; 5] = [
     Registry::Packagist,
     Registry::CratesIo,
     Registry::Npm,
     Registry::DockerHub,
+    Registry::PyPi,
 ];
 
 /// The most packages a fuzzed listing reads, so an endless one ends soon.
@@ -97,7 +99,8 @@ fn registered(bytes: &[u8]) {
     }
 }
 
-/// What each registry's namespace listing makes of `bytes`.
+/// What each registry's namespace listing makes of `bytes`; PyPI lists
+/// none.
 fn listed(bytes: &[u8]) {
     let http = Answering(bytes.to_vec());
     for registry in REGISTRIES {
@@ -111,6 +114,7 @@ fn listed(bytes: &[u8]) {
             Registry::Packagist => options.vendor = Some("fuzzed".to_owned()),
             Registry::CratesIo => options.owner = Some("user:fuzzed".to_owned()),
             Registry::DockerHub => options.namespace = Some("fuzzed".to_owned()),
+            Registry::PyPi => continue,
         }
         let source = RegistrySource { registry, options };
         let Polling::Many(expand) = source.poller(None, false) else {
@@ -138,7 +142,7 @@ fuzz_target!(|bytes: &[u8]| {
     let options = RegistryOptions::default();
     for registry in REGISTRIES {
         let package = Package::new(registry, "fuzzed/package", &options);
-        if let Ok(polled) = package.versions(&response) {
+        if let Ok(polled) = package.versions(&Back::alone(response.clone()), None) {
             assert!(polled.events.len() <= 30);
             for event in &polled.events {
                 let identity = event.identity().as_str();

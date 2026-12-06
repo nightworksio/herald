@@ -1,5 +1,5 @@
-//! Packagist's, crates.io's, npm's and Docker Hub's answers, read from what
-//! each registry sends.
+//! Packagist's, crates.io's, npm's, Docker Hub's and PyPI's answers, read
+//! from what each registry sends.
 
 #[cfg(test)]
 mod registries {
@@ -8,6 +8,7 @@ mod registries {
     use herald_ports::{Response, Secret};
     use herald_sources_registry::{Package, Registry, RegistryOptions};
     use herald_wire::SourceError;
+    use herald_wire::back::Back;
     use proptest::prelude::*;
     use serde_json::json;
 
@@ -16,11 +17,12 @@ mod registries {
     const NPM: &str = include_str!("../fixtures/npm-left-pad.json");
     const DOCKER_HUB: &str = include_str!("../fixtures/docker-hub-caddy.json");
 
-    const REGISTRIES: [Registry; 4] = [
+    const REGISTRIES: [Registry; 5] = [
         Registry::Packagist,
         Registry::CratesIo,
         Registry::Npm,
         Registry::DockerHub,
+        Registry::PyPi,
     ];
 
     fn package(registry: Registry, name: &str, api: Option<&str>) -> Package {
@@ -50,7 +52,7 @@ mod registries {
 
     fn identities(package: &Package, body: &str) -> Vec<String> {
         package
-            .versions(&answer(200, body))
+            .versions(&Back::alone(answer(200, body)), None)
             .unwrap()
             .events
             .iter()
@@ -87,7 +89,7 @@ mod registries {
         ] {
             let api = (host == "npm.example:4873").then_some("https://npm.example:4873");
             let polled = package(registry, name, api)
-                .versions(&answer(200, body))
+                .versions(&Back::alone(answer(200, body)), None)
                 .unwrap();
             let origin = polled.events[0].origin().unwrap();
             assert_eq!(origin.forge, registry.kind(), "{name}");
@@ -104,7 +106,9 @@ mod registries {
     #[test]
     fn packagist_s_newest_tagged_versions_become_events_with_the_validators() {
         let monolog = package(Registry::Packagist, "monolog/monolog", None);
-        let polled = monolog.versions(&answer(200, PACKAGIST)).unwrap();
+        let polled = monolog
+            .versions(&Back::alone(answer(200, PACKAGIST)), None)
+            .unwrap();
         assert_eq!(polled.events.len(), 30);
         let newest = &polled.events[0];
         assert_eq!(
@@ -164,7 +168,9 @@ mod registries {
             ["crates-io/jiff/0.2.38", "crates-io/jiff/0.2.37"]
         );
         assert!(!found.iter().any(|identity| identity.ends_with("/0.2.36")));
-        let polled = jiff.versions(&answer(200, CRATES_IO)).unwrap();
+        let polled = jiff
+            .versions(&Back::alone(answer(200, CRATES_IO)), None)
+            .unwrap();
         assert_eq!(
             polled.events[0].link("release"),
             Some("https://crates.io/crates/jiff/0.2.38")
@@ -177,7 +183,7 @@ mod registries {
         let found = identities(&pad, NPM);
         assert_eq!(found.len(), 15);
         assert_eq!(found[0], "npm/left-pad/1.3.0");
-        let polled = pad.versions(&answer(200, NPM)).unwrap();
+        let polled = pad.versions(&Back::alone(answer(200, NPM)), None).unwrap();
         assert_eq!(
             polled.events[0].link("release"),
             Some("https://www.npmjs.com/package/left-pad/v/1.3.0")
@@ -191,7 +197,7 @@ mod registries {
             ["npm/left-pad/1.0.0"]
         );
         assert_eq!(identities(&pad, "{}"), Vec::<String>::new());
-        let listed = pad.versions(&answer(200, r#"{"versions":["1.0.0"]}"#));
+        let listed = pad.versions(&Back::alone(answer(200, r#"{"versions":["1.0.0"]}"#)), None);
         assert!(
             matches!(&listed, Err(SourceError::Unreadable { reason, .. }) if reason.starts_with("invalid type: sequence, expected an object of versions")),
             "{listed:?}"
@@ -202,7 +208,9 @@ mod registries {
     fn docker_hub_s_tags_are_an_official_image_s_versions_without_library() {
         let caddy = package(Registry::DockerHub, "caddy", None);
         assert_eq!(caddy.name(), "library/caddy");
-        let polled = caddy.versions(&answer(200, DOCKER_HUB)).unwrap();
+        let polled = caddy
+            .versions(&Back::alone(answer(200, DOCKER_HUB)), None)
+            .unwrap();
         let first = &polled.events[0];
         assert_eq!(first.identity().as_str(), "docker.io/library/caddy/latest");
         assert_eq!(first.project(), "caddy");
@@ -222,7 +230,9 @@ mod registries {
             { "name": "0.0.9", "last_updated": "2026-09-01T00:00:00Z" },
             { "name": "untimed" },
         ]});
-        let polled = own.versions(&answer(200, &tags.to_string())).unwrap();
+        let polled = own
+            .versions(&Back::alone(answer(200, &tags.to_string())), None)
+            .unwrap();
         assert_eq!(polled.events.len(), 2);
         assert_eq!(polled.events[0].project(), "nightworksio/herald");
         assert_eq!(
@@ -309,9 +319,11 @@ mod registries {
         let mirror = package(Registry::Npm, "left-pad", Some("https://npm.example/"));
         assert_eq!(mirror.api(), "https://npm.example");
         assert_eq!(mirror.registry(), Registry::Npm);
-        let polled = mirror.versions(&answer(200, NPM)).unwrap();
+        let polled = mirror
+            .versions(&Back::alone(answer(200, NPM)), None)
+            .unwrap();
         let public = package(Registry::Npm, "left-pad", None)
-            .versions(&answer(200, NPM))
+            .versions(&Back::alone(answer(200, NPM)), None)
             .unwrap();
         assert_eq!(polled.events[0].identity().as_str(), "npm/left-pad/1.3.0");
         assert_eq!(polled.events[0].identity(), public.events[0].identity());
@@ -426,24 +438,42 @@ mod registries {
     }
 
     #[test]
+    fn a_registry_source_takes_no_missing() {
+        let refused = serde_json::from_value::<RegistryOptions>(
+            json!({"package": "jiff", "missing": "wait"}),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(refused.starts_with("unknown field `missing`"), "{refused}");
+    }
+
+    #[test]
     fn what_each_registry_is_and_takes_is_named() {
         let kinds: Vec<&str> = REGISTRIES.iter().map(|registry| registry.kind()).collect();
-        assert_eq!(kinds, ["packagist", "crates-io", "npm", "docker-hub"]);
+        assert_eq!(
+            kinds,
+            ["packagist", "crates-io", "npm", "docker-hub", "pypi"]
+        );
         let tokens: Vec<bool> = REGISTRIES
             .iter()
             .map(|registry| registry.takes_token())
             .collect();
-        assert_eq!(tokens, [true, false, true, true]);
+        assert_eq!(tokens, [true, false, true, true, true]);
         let accounts: Vec<bool> = REGISTRIES
             .iter()
             .map(|registry| registry.names_its_account())
             .collect();
-        assert_eq!(accounts, [false, false, false, true]);
+        assert_eq!(accounts, [false, false, false, true, true]);
+        let exchanged: Vec<bool> = REGISTRIES
+            .iter()
+            .map(|registry| registry.exchanges_its_token())
+            .collect();
+        assert_eq!(exchanged, [false, false, false, true, false]);
         let moving: Vec<bool> = REGISTRIES
             .iter()
             .map(|registry| registry.moving_tags())
             .collect();
-        assert_eq!(moving, [false, false, false, true]);
+        assert_eq!(moving, [false, false, false, true, false]);
     }
 
     #[test]
@@ -458,6 +488,7 @@ mod registries {
             "jiff",
             "@nightworksio/herald",
             "library/caddy",
+            "python-dateutil",
         ];
         for (registry, name) in REGISTRIES.into_iter().zip(names) {
             assert_eq!(
@@ -473,6 +504,7 @@ mod registries {
         assert_eq!(options("left-pad", None).check(Registry::Npm), Ok(()));
         assert_eq!(options("caddy", None).check(Registry::DockerHub), Ok(()));
         assert!(options("@scope", None).check(Registry::Npm).is_err());
+        assert!(options("-dateutil", None).check(Registry::PyPi).is_err());
         let refused: Vec<String> = REGISTRIES
             .iter()
             .map(|registry| options("a/../b", None).check(*registry).unwrap_err())
@@ -482,6 +514,7 @@ mod registries {
             "the crate's name",
             "the package's name, or @scope/name",
             "the repository, such as library/caddy or caddy",
+            "the project's name, beginning and ending with a letter or digit",
         ];
         assert_eq!(
             refused,
@@ -497,14 +530,14 @@ mod registries {
         assert!(!Registry::unchanged(&answer(200, NPM)));
         let jiff = package(Registry::CratesIo, "jiff", None);
         assert_eq!(
-            jiff.versions(&answer(404, "{}")),
+            jiff.versions(&Back::alone(answer(404, "{}")), None),
             Err(SourceError::Answered {
                 what: "crates.io's versions",
                 status: 404
             })
         );
         assert!(matches!(
-            jiff.versions(&answer(200, "[]")),
+            jiff.versions(&Back::alone(answer(200, "[]")), None),
             Err(SourceError::Unreadable {
                 what: "crates.io's versions",
                 ..
@@ -512,7 +545,7 @@ mod registries {
         ));
         let nameless = package(Registry::CratesIo, "", None);
         assert_eq!(
-            nameless.versions(&answer(200, CRATES_IO)),
+            nameless.versions(&Back::alone(answer(200, CRATES_IO)), None),
             Err(SourceError::Invalid {
                 what: "crates.io's versions",
                 problem: Problem::NoProject
@@ -520,7 +553,7 @@ mod registries {
         );
         let huge = " ".repeat(4_194_305);
         assert_eq!(
-            jiff.versions(&answer(200, &huge)),
+            jiff.versions(&Back::alone(answer(200, &huge)), None),
             Err(SourceError::TooLarge {
                 what: "crates.io's versions",
                 limit: 4_194_304
@@ -530,9 +563,81 @@ mod registries {
             { "num": "1.0.0-rc.1", "created_at": "2026-01-01T00:00:00Z", "yanked": false },
         ]});
         let polled = jiff
-            .versions(&answer(200, &prerelease.to_string()))
+            .versions(&Back::alone(answer(200, &prerelease.to_string())), None)
             .unwrap();
         assert!(polled.events[0].prerelease());
+    }
+
+    fn simple(files: &serde_json::Value) -> String {
+        json!({
+            "meta": {"api-version": "1.4", "_last-serial": 1},
+            "name": "python-dateutil",
+            "versions": ["2.8.2", "2.9.0rc1"],
+            "files": files,
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn pypi_s_versions_take_the_normalised_name_and_tell_a_pep_440_pre_release() {
+        let dateutil = package(Registry::PyPi, "Python_Dateutil", None);
+        let request = dateutil.versions_request(None, None);
+        assert_eq!(
+            request.url.redacted(),
+            "https://pypi.org/simple/python-dateutil/"
+        );
+        assert!(request.headers.iter().any(|(name, value)| name == "Accept"
+            && value.redacted() == "application/vnd.pypi.simple.v1+json"));
+        let files = json!([
+            {"filename": "python-dateutil-2.8.2.tar.gz", "url": "u", "hashes": {}, "upload-time": "2021-07-08T10:00:00Z"},
+            {"filename": "python_dateutil-2.9.0rc1-py3-none-any.whl", "url": "u", "hashes": {}, "upload-time": "2024-02-29T10:00:00Z"},
+        ]);
+        let polled = dateutil
+            .versions(&Back::alone(answer(200, &simple(&files))), None)
+            .unwrap();
+        let found: Vec<(&str, bool)> = polled
+            .events
+            .iter()
+            .map(|event| (event.identity().as_str(), event.prerelease()))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("pypi/python-dateutil/2.9.0rc1", true),
+                ("pypi/python-dateutil/2.8.2", false)
+            ]
+        );
+        assert_eq!(polled.events[0].project(), "Python_Dateutil");
+        assert_eq!(
+            polled.events[1].link("release"),
+            Some("https://pypi.org/project/python-dateutil/2.8.2/")
+        );
+        assert_eq!(polled.etag.as_deref(), Some("\"6abc0fc9-14ab6\""));
+        let private = Package::new(
+            Registry::PyPi,
+            "dateutil",
+            &RegistryOptions {
+                api: Some("https://pypi.example/simple".to_owned()),
+                username: Some("ci".to_owned()),
+                ..RegistryOptions::default()
+            },
+        );
+        let asked = private.versions_request(None, Some(&Secret::new("PYPI_TOKEN", "t0k")));
+        assert_eq!(
+            asked.url.redacted(),
+            "https://pypi.example/simple/dateutil/"
+        );
+        assert!(
+            asked
+                .headers
+                .iter()
+                .any(|(name, value)| name == "Authorization"
+                    && value.redacted() == "Basic «secret:PYPI_TOKEN»")
+        );
+        let polled = private
+            .versions(&Back::alone(answer(200, &simple(&files))), None)
+            .unwrap();
+        assert_eq!(polled.events[0].link("release"), None);
     }
 
     proptest! {
@@ -540,7 +645,7 @@ mod registries {
         fn any_bytes_are_versions_or_an_error(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
             let response = Response { status: 200, headers: Vec::new(), body: bytes };
             for registry in REGISTRIES {
-                let _ = package(registry, "a/b", None).versions(&response);
+                let _ = package(registry, "a/b", None).versions(&Back::alone(response.clone()), None);
             }
         }
 

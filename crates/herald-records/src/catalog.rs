@@ -98,6 +98,9 @@ pub const RECORDS: &[Record] = &[
                     "advised",
                     "pending",
                     "verdicts",
+                    "polled",
+                    "reached",
+                    "unpublished",
                 ],
             },
             Fields {
@@ -123,6 +126,10 @@ pub const RECORDS: &[Record] = &[
                     "events",
                     "stale",
                 ],
+            },
+            Fields {
+                name: "Standings",
+                fields: &["sources", "failed", "since", "cut"],
             },
         ],
         kept: &["a departed member's `Membership`: `sources.<name>.keep_members`, \"30d\""],
