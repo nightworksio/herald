@@ -27,6 +27,7 @@ mod samples;
 mod schema;
 mod shipped;
 mod status;
+mod uses;
 mod views;
 
 /// The name of herald's config file, as each driver reads it where it is
@@ -35,7 +36,7 @@ pub const CONFIG: &str = "herald.toml";
 
 pub use config::{
     Announce, App, Cli, Config, Doctor, Federation, GithubApp, Guard, HeldSessions, KeyCache,
-    Level, Log, LogFormat, Pages, RouteConfig, Run, Schedule, Server, Uses, Work,
+    Level, Log, LogFormat, Pages, RouteConfig, Run, Schedule, Server, Work,
 };
 pub use destined::{ANNOUNCING, announcing, destined};
 pub use error::{ConfigError, Errors};
@@ -56,6 +57,7 @@ pub use samples::{SAMPLED, Sample, sample_boards, sample_origin, sampled, sample
 pub use schema::schema;
 pub use shipped::{KIND_TEMPLATES, KindTemplate, kind_template};
 pub use status::{Status, StatusAccess, StatusProxy, StatusSignIn};
+pub use uses::Uses;
 pub use views::{
     BUILT_IN_VIEW, DEQUEUED_TEMPLATE, NUDGE_TEMPLATE, QUEUE_TEMPLATE, READINESS_TEMPLATE,
     RECALL_TEMPLATE, RERUN_TEMPLATE, Report, Rule, ViewConfig, ViewMode,
