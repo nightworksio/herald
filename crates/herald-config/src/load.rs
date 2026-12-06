@@ -17,17 +17,10 @@ use crate::example::explained;
 use crate::files::{Files, contained};
 use crate::kinds::{At, Kinds};
 use herald_core::position;
+use herald_core::quoted_list as list;
 use secrets::secret_keys;
 
 pub(crate) type Value<'i> = Spanned<DeValue<'i>>;
-
-fn list(names: &[&str]) -> String {
-    names
-        .iter()
-        .map(|name| format!("\"{name}\""))
-        .collect::<Vec<_>>()
-        .join(", ")
-}
 
 fn contains(span: &Range<usize>, at: &Range<usize>) -> bool {
     span.start <= at.start && at.end <= span.end

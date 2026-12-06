@@ -1,6 +1,6 @@
 # ADR-0091: `herald init` writes a first config and its workflow, and posts one test message
 
-**Status:** Accepted
+**Status:** Accepted; decision 5's GitHub workflow following its commit pin amended in place on 2026-12-05
 **Date:** 2026-11-27
 
 ## Context
@@ -78,16 +78,19 @@ herald's posts back, so the markers store cannot keep "sent once" for them
    - GitHub: `.github/workflows/herald.yml`, on `release: published`,
      `permissions: contents: read`, `concurrency: herald`,
      `persist-credentials: false` on a checkout pinned as herald's own CI
-     pins it, `nightworksio/herald@<commit>` with the secrets as `env`, the
-     release's tag as the Action's `release` where the commit is the
-     release build's own, so the Action runs that release's attested
-     binary; and where the config holds a rule or a report, a `schedule`
+     pins it, `nightworksio/herald@<commit>` with the secrets as `env` and,
+     where the commit is the release build's own, the release's tag as a
+     comment after the pin: the Action runs the attested binary of the
+     release its pinned commit is (ADR-0012), so a pin moved to another
+     release's commit moves the binary with it; and where the config holds a rule or a report, a `schedule`
      that polls hourly (`17 * * * *`) with `pull-requests: read`, the
      Action's `command` being `poll` on the schedule and `announce` on a
      release;
    - Forgejo: `.forgejo/workflows/herald.yml`, using the same Action by its
      full URL pinned by commit
-     (<https://forgejo.org/docs/latest/user/actions/reference/>);
+     (<https://forgejo.org/docs/latest/user/actions/reference/>), with the
+     release's tag as the Action's `release` where the commit is the
+     release build's own;
    - GitLab: a job in `.gitlab/herald.yml` included from `.gitlab-ci.yml`,
      running the release container image pinned by digest. No release
      exists, so `--runs gitlab-ci` is refused and says so; `--runs none`

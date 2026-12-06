@@ -318,6 +318,46 @@ A queue that does not start, whose steps `herald server` takes
 (`applied_by = "server"`), or whose forge says the branch has no merge
 queue where the forge runs it, takes no step, and says why.
 
+herald's Action runs it with `command: merge-queue`, naming the queue
+with `queue` and taking the steps with `apply: true`; `private: true`
+says its output is private. A scheduled workflow of the base
+repository's own:
+
+```yaml
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: herald-merge-queue
+
+jobs:
+  merge-queue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nightworksio/herald@<commit-sha>
+        env:
+          HERALD_GITHUB_TOKEN: ${{ secrets.HERALD_GITHUB_TOKEN }}
+          HERALD_MERGER_KEY: ${{ secrets.HERALD_MERGER_KEY }}
+        with:
+          command: merge-queue
+          queue: app-main
+          apply: true
+```
+
+`HERALD_MERGER_KEY` is the secret `[github_apps.merger] private_key`
+names, and the job's `permissions` are those the config's store needs.
+The Action refuses `apply: true`, and an `args` line `--apply`, in a
+job a `pull_request` or `pull_request_target` event starts, before it
+fetches or builds herald: such a job may run a pull request's code.
+
 ### Taking a pull request back out
 
 With `runs = "forge"`, `herald merge-queue` also reads the forge's queue
@@ -387,7 +427,9 @@ own or as an Azure Functions custom handler: `herald doctor --layer`
 names each such queue on any other layer, where no step is ever taken.
 
 Run `--apply` on a schedule or in a CI job of the base repository's own,
-never in a job that runs a pull request's code. `herald merge-queue`
+never in a job that runs a pull request's code; herald's Action refuses
+it in a job a `pull_request` or `pull_request_target` event starts (see
+[running the steps](#running-the-steps)). `herald merge-queue`
 prints a private repository's entries only where its output is said
 private, as `herald queue` does.
 

@@ -122,15 +122,13 @@ fn ruled<'c>(config: &'c Config, rule: Option<&str>) -> Result<Vec<(&'c str, &'c
             Some(_) => Err(Stop::Source(format!(
                 "the rule \"{name}\" plans no re-run; give it flaky = {{ rerun = true }}"
             ))),
-            None => Err(Stop::Source(format!(
-                "no rule is named \"{name}\"; the rules are {}",
-                config
-                    .rules
-                    .keys()
-                    .map(|name| format!("\"{name}\""))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ))),
+            None => {
+                let names: Vec<&str> = config.rules.keys().map(String::as_str).collect();
+                Err(Stop::Source(format!(
+                    "no rule is named \"{name}\"; the rules are {}",
+                    herald_core::quoted_list(&names)
+                )))
+            }
         },
         None => Ok(config
             .rules

@@ -1,9 +1,9 @@
 # herald's Action (ADR-0009, ADR-0012): at a release tag, at a release line's
-# tag such as v0.1, or given a release, it downloads that release's binary,
-# checks it against the release's SHA256SUMS and verifies its provenance was
-# attested by herald's reusable build workflow for that release's tag
-# (ADR-0101); at any other ref, such as a commit
-# SHA, it builds the CLI from its own checkout.
+# tag such as v0.1, or given a release, a line or latest, it downloads that
+# release's binary, checks it against the release's SHA256SUMS and verifies
+# its provenance was attested by herald's reusable build workflow for that
+# release's tag (ADR-0101); at any other ref, such as a commit SHA, it builds
+# the CLI from its own checkout.
 name: herald
 description: Announce every release to Discord, Matrix, Slack, Microsoft Teams, email and the Fediverse, from one herald.toml.
 author: NightWorksIO
@@ -13,8 +13,23 @@ branding:
 
 inputs:
   command:
-    description: What to run, announce (the run's release), poll (every source for what it has not seen) or housekeep (archive and lock threads that fell due).
-    default: announce
+    description: What to run, announce (the run's release), poll (every source for what it has not seen), housekeep (archive and lock threads that fell due), merge-queue (each merge queue's entries and next steps, taken where apply says) or doctor (check the config for the actions layer, and with online each secret and destination); announce where neither it nor args is given.
+    default: ""
+  args:
+    description: herald's arguments in place of command, one to a line, each passed as it is after --config and never read by a shell, such as the lines merge-queue, app-main and --apply. A line --apply is refused in a job a pull_request or pull_request_target event starts.
+    default: ""
+  queue:
+    description: The merge queue merge-queue reads, as [merge_queues.<name>] names it; every queue where not given.
+    default: ""
+  apply:
+    description: true to take merge-queue's steps with the queue's write credential; refused in a job a pull_request or pull_request_target event starts, which may run a pull request's code. false, the default, writes nothing and reads no write credential.
+    default: "false"
+  private:
+    description: true to say the run's output is private, so announce, poll and merge-queue name a private repository's events and entries in the log (ADR-0069).
+    default: "false"
+  online:
+    description: true for doctor to read every secret and ask each destination whether it takes its credential and grants what each route needs, posting nothing.
+    default: "false"
   config:
     description: The config to read.
     default: herald.toml
@@ -22,10 +37,10 @@ inputs:
     description: The token for the git-branch store and GitHub's API; the run's own where not given.
     default: ${{ github.token }}
   release:
-    description: The release whose binary to run, such as v0.1.0; the ref the Action is called at where that names a release or a release line.
+    description: The release whose binary to run, such as v0.1.0, a release line's newest such as v0.1, or latest, the release GitHub marks latest; the ref the Action is called at where that names a release or a release line. The binary is checked against the release's SHA256SUMS and its attested provenance either way.
     default: ""
   tag:
-    description: A release of the run's repository to announce, by its tag, where the run's event is not that release.
+    description: A release of the run's repository for announce to announce, by its tag, where the run's event is not that release.
     default: ""
   log-level:
     description: The least grave line the log writes, debug, info, warn or error; HERALD_LOG_LEVEL, then the config's [log] level, where not given.
@@ -34,9 +49,27 @@ inputs:
     description: How the log writes each line, text or json; HERALD_LOG_FORMAT, then the config's [log] format, where not given.
     default: ""
 
+outputs:
+  refused:
+    description: Why the Action refused its inputs, before it fetched or built herald; empty where it did not.
+    value: ${{ steps.inputs.outputs.refused }}
+
 runs:
   using: composite
   steps:
+    - name: Check the inputs
+      id: inputs
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+        ARGS: ${{ inputs.args }}
+        TAG: ${{ inputs.tag }}
+        QUEUE: ${{ inputs.queue }}
+        APPLY: ${{ inputs.apply }}
+        PRIVATE: ${{ inputs.private }}
+        ONLINE: ${{ inputs.online }}
+      run: bash "$GITHUB_ACTION_PATH/.github/action/run.sh" check
+
     - name: Choose a release or a build
       id: source
       shell: bash
@@ -45,31 +78,7 @@ runs:
         ACTION_REPOSITORY: ${{ github.action_repository || github.repository }}
         RELEASE: ${{ inputs.release }}
         GH_TOKEN: ${{ inputs.token }}
-      run: |
-        version='^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'
-        line='^v[0-9]+(\.[0-9]+)?$'
-        if [[ -n "$RELEASE" && ! "$RELEASE" =~ $version ]]; then
-          echo "::error::herald's release input names a release such as v0.1.0"
-          exit 1
-        fi
-        release="${RELEASE:-$ACTION_REF}"
-        if [[ -z "$RELEASE" && "$ACTION_REF" =~ $line ]]; then
-          release=$(gh api --paginate "repos/$ACTION_REPOSITORY/releases?per_page=100" \
-            --jq '.[] | select(.draft or .prerelease | not) | .tag_name' \
-            | jq -R -s -r --arg line "$ACTION_REF." '[split("\n")[]
-                | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$") and startswith($line))]
-              | sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last // empty')
-          if [[ -z "$release" ]]; then
-            echo "::error::herald has no release on the line $ACTION_REF"
-            exit 1
-          fi
-          echo "herald's line $ACTION_REF is at $release."
-        fi
-        if [[ "$release" =~ $version ]]; then
-          echo "release=$release" >> "$GITHUB_OUTPUT"
-        else
-          echo "release=" >> "$GITHUB_OUTPUT"
-        fi
+      run: bash "$GITHUB_ACTION_PATH/.github/action/release.sh"
 
     - name: Download the release's binary and check it
       id: download
@@ -77,41 +86,10 @@ runs:
       shell: bash
       env:
         RELEASE: ${{ steps.source.outputs.release }}
+        COMMIT: ${{ steps.source.outputs.commit }}
         ACTION_REPOSITORY: ${{ github.action_repository || github.repository }}
         GH_TOKEN: ${{ inputs.token }}
-      run: |
-        case "$RUNNER_OS/$RUNNER_ARCH" in
-          Linux/X64) archive=herald-x86_64-unknown-linux-musl.tar.gz ;;
-          Linux/ARM64) archive=herald-aarch64-unknown-linux-musl.tar.gz ;;
-          macOS/X64) archive=herald-x86_64-apple-darwin.tar.gz ;;
-          macOS/ARM64) archive=herald-aarch64-apple-darwin.tar.gz ;;
-          Windows/X64) archive=herald-x86_64-pc-windows-msvc.zip ;;
-          Windows/ARM64) archive=herald-aarch64-pc-windows-msvc.zip ;;
-          *) echo "::error::herald has no binary for $RUNNER_OS on $RUNNER_ARCH"; exit 1 ;;
-        esac
-        directory="$RUNNER_TEMP/herald"
-        mkdir -p "$directory"
-        gh release download "$RELEASE" --repo "$ACTION_REPOSITORY" \
-          --pattern "$archive" --pattern SHA256SUMS --dir "$directory"
-        cd "$directory"
-        listed=$(awk -v name="$archive" '$2 == name || $2 == "*" name { print $1 }' SHA256SUMS)
-        if command -v sha256sum > /dev/null; then
-          downloaded=$(sha256sum < "$archive" | cut -d ' ' -f 1)
-        else
-          downloaded=$(shasum --algorithm 256 < "$archive" | cut -d ' ' -f 1)
-        fi
-        if [[ -z "$listed" || "$downloaded" != "$listed" ]]; then
-          echo "::error::$archive's SHA-256 is $downloaded, and SHA256SUMS lists ${listed:-none}"
-          exit 1
-        fi
-        gh attestation verify "$archive" --repo "$ACTION_REPOSITORY" \
-          --signer-workflow "$ACTION_REPOSITORY/.github/workflows/release-build.yml" \
-          --source-ref "refs/tags/$RELEASE" --deny-self-hosted-runners
-        tar -xf "$archive"
-        binary="$directory/herald"
-        [[ "$RUNNER_OS" == Windows ]] && binary="$binary.exe"
-        echo "binary=$binary" >> "$GITHUB_OUTPUT"
-        echo "herald $RELEASE, checked against the release's SHA256SUMS and its attested provenance."
+      run: bash "$GITHUB_ACTION_PATH/.github/action/download.sh"
 
     - name: Key the build by its exact sources
       id: sources
@@ -188,15 +166,13 @@ runs:
         HERALD: ${{ steps.download.outputs.binary || steps.build.outputs.binary }}
         GITHUB_TOKEN: ${{ inputs.token }}
         COMMAND: ${{ inputs.command }}
+        ARGS: ${{ inputs.args }}
         CONFIG: ${{ inputs.config }}
         TAG: ${{ inputs.tag }}
+        QUEUE: ${{ inputs.queue }}
+        APPLY: ${{ inputs.apply }}
+        PRIVATE: ${{ inputs.private }}
+        ONLINE: ${{ inputs.online }}
         LOG_LEVEL: ${{ inputs.log-level }}
         LOG_FORMAT: ${{ inputs.log-format }}
-      run: |
-        case "$COMMAND" in
-          announce) set -- announce --from github ${TAG:+--release "$TAG"} ;;
-          poll) set -- poll ;;
-          housekeep) set -- housekeep ;;
-          *) echo "::error::herald's command input is announce, poll or housekeep"; exit 1 ;;
-        esac
-        "$HERALD" --config "$CONFIG" ${LOG_LEVEL:+--log-level "$LOG_LEVEL"} ${LOG_FORMAT:+--log-format "$LOG_FORMAT"} "$@"
+      run: bash "$GITHUB_ACTION_PATH/.github/action/run.sh" run

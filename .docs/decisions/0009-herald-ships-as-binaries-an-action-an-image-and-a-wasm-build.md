@@ -1,6 +1,6 @@
 # ADR-0009: herald ships as signed binaries, an Action, an image and a wasm build, from GitHub alone until 1.0
 
-**Status:** Accepted; decision 2 superseded in part by [ADR-0012](0012-a-release-is-drafted-by-the-bot-signed-by-the-maintainer-and-published-after-the-full-gate.md); its signed outputs extended with bundles and SBOMs by [ADR-0101](0101-every-release-file-carries-a-github-attestation-and-an-sbom-built-and-attested-in-a-reusable-workflow.md)
+**Status:** Accepted; decision 2 superseded in part by [ADR-0012](0012-a-release-is-drafted-by-the-bot-signed-by-the-maintainer-and-published-after-the-full-gate.md); its signed outputs extended with bundles and SBOMs by [ADR-0101](0101-every-release-file-carries-a-github-attestation-and-an-sbom-built-and-attested-in-a-reusable-workflow.md); decision 2's commands amended in place on 2026-12-05
 **Date:** 2026-10-31
 
 ## Context
@@ -34,10 +34,25 @@ destination, store and layer is built before the first tag.
      checkout with `cargo build --locked`, caches the build by commit, and
      says in the log that it built from source.
 
-   Either way it runs `herald announce --from github`, with inputs passed
-   through the environment (ADR-0007). Building from source is what lets a
-   project consume herald pinned by commit before the first tag, and herald's
-   own CI runs that path on every pull request (ADR-0010).
+   Either way it runs the command its inputs name, with inputs passed
+   through the environment alone (ADR-0007). Building from source is what
+   lets a project consume herald pinned by commit before the first tag, and
+   herald's own CI runs that path on every pull request (ADR-0010).
+   - **The command.** `command` is `announce` (`herald announce --from
+     github`, with `tag` as its `--release`), `poll`, `housekeep`,
+     `merge-queue` (with `queue`, and `apply`, `false` by default: the dry
+     run) or `doctor` (with `online`, `false` by default); `private: true` says the output of `announce`, `poll` or
+     `merge-queue` is private. `args` runs any of herald's commands in its
+     place: each line is one argument, after `--config`, never read by a
+     shell. Neither given, it announces. An input the command does not
+     take is refused, as is `args` with `command` or another command's
+     input.
+   - **No write step in a pull request's job.** A command takes a step
+     with a write credential (ADR-0068, ADR-0087) only under `--apply`.
+     The Action refuses `apply: true`, and an `args` line `--apply` or
+     `--apply=...`, in a job a `pull_request` or `pull_request_target`
+     event starts, which may run a pull request's code. It refuses before
+     it fetches or builds herald, and says why in its `refused` output.
 
 3. **A container image on GHCR.**
    - **What it is.** `ghcr.io/nightworksio/herald` is multi-arch
@@ -126,3 +141,4 @@ and Docker Hub are unclaimed by herald.
 - [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md): signing and verification
 - [ADR-0010](0010-herald-announces-itself-with-itself.md): the release that announces itself
 - [ADR-0012](0012-a-release-is-drafted-by-the-bot-signed-by-the-maintainer-and-published-after-the-full-gate.md): how a release is drafted, signed and published, and the Action at a release line
+- [ADR-0068](0068-an-operator-signed-in-at-the-forge-re-runs-a-planned-job-once.md) and [ADR-0087](0087-a-pull-request-a-writer-queues-goes-to-its-forge-s-merge-queue-or-herald-s-own-proves-it-on-its-base-and-merges-it.md): the write steps the Action refuses in a pull request's job

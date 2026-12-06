@@ -148,9 +148,9 @@ jobs:
           HERALD_MARKER_SECRET: ${{ secrets.HERALD_MARKER_SECRET }}
 ```
 
-The `markers` store keeps herald's never-twice ledger in the posts herald
-makes, so the run writes nothing to the repository. It has no compare-and-set,
-so the `concurrency` group keeps to one herald run at a time.
+The Action's `command` is `announce` where neither it nor `args` is given; `poll`, `housekeep`, `merge-queue` and `doctor` (with `online: true`, `--online`) run those commands, and `args` runs any of herald's, one argument to a line (inputs in [`action.yml`](action.yml)).
+
+The `markers` store keeps herald's never-twice ledger in the posts herald makes, so the run writes nothing to the repository. It has no compare-and-set, so the `concurrency` group keeps to one herald run at a time.
 `[markers] key` names the secret every route's markers are keyed with; where
 it is absent, a route's key is derived from its destination's credential, so
 a new credential gives the route new markers. `herald token marker` prints a new
@@ -659,7 +659,7 @@ each window. A `[rules.<name>]` table nudges each pull request that waited
 past one of its `stages`, once a stage and spell of waiting. `herald queue`
 prints a view now ([`.docs/queue.md`](.docs/queue.md)); a view's `decide` asks
 models only what its rules cannot tell ([`.docs/deciders.md`](.docs/deciders.md));
-a `[merge_queues.<name>]` table merges what a writer queues ([`.docs/merging.md`](.docs/merging.md)).
+a `[merge_queues.<name>]` table merges what a writer queues, by `herald merge-queue --apply` or the Action's `command: merge-queue` with `apply: true` on a schedule ([`.docs/merging.md`](.docs/merging.md)).
 
 ### Every package of a namespace
 
