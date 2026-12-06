@@ -4,6 +4,20 @@ Every release of nightworksio/herald. The layout is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-06
+
+### Added
+
+- **action:** The Action runs the merge queue, doctor and any herald command, takes a release line or latest, follows its commit pin, and refuses a write step in a pull request's job (#242)
+- **config, apps, merging, doctor:** Config ergonomics, app delivery, merge rounds and rules, preset keys, doctor fixes and Discord permissions land as one change (#267)
+- Init reads its trigger and grants from the config, stores declare what they do, and the hosts read their settings where the host keeps them (#268)
+
+### Fixed
+
+- **release:** The release pull request writes its version into the tree, and a release refuses a binary or SBOM that names another (#241)
+- **poll:** A poll rides out failures that may pass and stops at its deadline, registry sources wait for what is not published yet, and a forge source announces its deployments (#266)
+- Main compiles, its tests pass and its generated files are current again after the three chunk merges (#270)
+
 ## [0.1.0] - 2026-12-04
 
 The first release of herald: it announces what happens on a forge,
