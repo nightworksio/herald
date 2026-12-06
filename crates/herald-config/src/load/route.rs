@@ -5,8 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use herald_core::{
-    AreaPaths, Delivery, DestinationName, Filter, Glob, Kind, Match, Mentions, Pattern, Pinning,
-    Pins, Prereleases, Profile, Quiet, RoleId, Route, RouteId, SourceName, TemplateName, Thread,
+    AreaPaths, Delivery, DestinationName, Filter, Glob, Kind, Match, Mentions, Pinning, Pins,
+    Prereleases, Profile, Quiet, RoleId, Route, RouteId, SourceName, TemplateName, Thread,
+    Versions,
 };
 use toml::Spanned;
 use toml::de::DeValue;
@@ -16,6 +17,7 @@ use super::boards::BoardRoute;
 use crate::views::{Report, Rule};
 
 mod acting;
+mod versions;
 
 /// What a route may name among its sources beside `[sources]`: the apps,
 /// the reports and the rules.
@@ -45,7 +47,7 @@ use super::{Loader, Value, list};
 use herald_kinds::{Destination, Placed, Placing, Source};
 
 use crate::config::RouteConfig;
-use crate::file::{MatchFile, PinFile, ROUTE_KEYS, RouteFile, ThreadFile};
+use crate::file::{MatchFile, PinFile, ROUTE_KEYS, RouteFile, ThreadFile, VersionsFile};
 use crate::kinds::At;
 
 /// A route as its keys say, before its templates are compiled.
@@ -80,7 +82,7 @@ pub(super) type Destinations<'d> = (
 struct Taken<'r> {
     sources: &'r [Spanned<String>],
     kinds: &'r [Spanned<Kind>],
-    versions: Option<&'r Spanned<String>>,
+    versions: Option<&'r Spanned<VersionsFile>>,
 }
 
 /// How a route reaches its destination: by what name, able to do what, what
@@ -791,7 +793,8 @@ impl Loader<'_> {
         let origins = filter_sources
             .iter()
             .all(|name| sources.get(name).is_some_and(|source| source.origins()));
-        let taking = (route.kinds, route.prereleases, route.versions);
+        let versions = self.versions(route.versions, &path).ok()?;
+        let taking = (route.kinds, route.prereleases, versions);
         let filter = filtered(filter_sources, taking, (matching, area_paths));
         let config = RouteConfig {
             route: Route {
@@ -830,14 +833,14 @@ impl Loader<'_> {
 /// reading areas as `area_paths` says.
 fn filtered(
     sources: Vec<SourceName>,
-    (kinds, prereleases, versions): (Vec<Spanned<Kind>>, Prereleases, Option<Spanned<String>>),
+    (kinds, prereleases, versions): (Vec<Spanned<Kind>>, Prereleases, Option<Versions>),
     (matching, area_paths): (Match, AreaPaths),
 ) -> Filter {
     Filter {
         sources,
         kinds: kinds.into_iter().map(Spanned::into_inner).collect(),
         prereleases,
-        versions: versions.map(|versions| Pattern::new(versions.into_inner())),
+        versions,
         matching,
         area_paths,
     }

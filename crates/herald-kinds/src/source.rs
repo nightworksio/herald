@@ -14,6 +14,7 @@ use jiff::{SignedDuration, Timestamp};
 
 pub use herald_core::Installation;
 pub use remembers::{Bound, Remembers};
+pub use unpolled::Unpolled;
 
 use crate::{
     Credential, Fault, Host, Itself, Most, Peering, Permit, Pull, Queue, QueueCost, Receive,
@@ -119,6 +120,12 @@ pub trait SourceConfig: fmt::Debug + Send + Sync + Itself {
     /// announced again, changed, as a Release after its tag (ADR-0034).
     fn signals(&self) -> Vec<herald_core::Signal> {
         Vec::new()
+    }
+
+    /// Whether its deployments are each announced as one post edited to
+    /// each state it reaches (ADR-0130).
+    fn deployments_edited(&self) -> bool {
+        false
     }
 
     /// The projects its events are announced as, where its options name
@@ -400,14 +407,39 @@ impl Standing {
     }
 }
 
-/// What a source's own check of what it reaches found wrong: the key of its
-/// table to change, and why.
+/// What a source's own check of what it reaches found: the key of its
+/// table it is of, and why; a gap to change, or a note of what the source
+/// does as its options ask.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Probed {
     /// The key.
     pub key: &'static str,
     /// Why.
     pub why: String,
+    /// Whether it is a note rather than a gap.
+    pub note: bool,
+}
+
+impl Probed {
+    /// A gap at `key`, as `why` says.
+    #[must_use]
+    pub fn gap(key: &'static str, why: impl Into<String>) -> Self {
+        Self {
+            key,
+            why: why.into(),
+            note: false,
+        }
+    }
+
+    /// A note at `key`, as `why` says.
+    #[must_use]
+    pub fn note(key: &'static str, why: impl Into<String>) -> Self {
+        Self {
+            key,
+            why: why.into(),
+            note: true,
+        }
+    }
 }
 
 /// How a source is polled: as one, as each member an owner lists, or as
@@ -461,6 +493,16 @@ impl Polling {
             Self::One(poll) => poll.probed(http),
             Self::Many(expand) => expand.probed(http),
             Self::Pull(_) | Self::Unpolled => Box::pin(std::future::ready(Vec::new())),
+        }
+    }
+
+    /// Why it reads nothing yet, asked through `http`, where it is polled
+    /// as one whose source waits for what it names and that is answered as
+    /// not found (ADR-0129), for the doctor to name.
+    pub fn awaited<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Option<String>> {
+        match self {
+            Self::One(poll) => poll.awaited(http),
+            Self::Many(_) | Self::Pull(_) | Self::Unpolled => Box::pin(std::future::ready(None)),
         }
     }
 }
@@ -861,43 +903,23 @@ pub trait Poll: fmt::Debug + Send + Sync {
         None
     }
 
+    /// How long it waits for its package's first version from the poll
+    /// that first finds the package missing, where it waits (ADR-0122).
+    fn unpublished_window(&self) -> Option<SignedDuration> {
+        None
+    }
+
     /// What its own check of what it reaches through `http` finds wrong;
     /// nothing where it checks nothing.
     fn probed<'a>(&'a self, _http: &'a dyn DynHttp) -> Boxed<'a, Vec<Probed>> {
         Box::pin(std::future::ready(Vec::new()))
     }
-}
 
-/// Why a poll found nothing to read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Unpolled {
-    /// The source could not be reached.
-    Unreachable(String),
-    /// Its answer could not be read.
-    Unreadable(String),
-    /// Its forge answered that the rate limit on its token or address was
-    /// reached, as the reason says, with when it resets where the forge
-    /// said: never a refusal, so nothing folds in its place.
-    RateLimited(String),
-}
-
-impl Unpolled {
-    /// The source could not be reached, as `error` says.
-    pub fn unreachable(error: impl fmt::Display) -> Self {
-        Self::Unreachable(error.to_string())
-    }
-
-    /// Its answer could not be read, as `error` says.
-    pub fn unreadable(error: impl fmt::Display) -> Self {
-        Self::Unreadable(error.to_string())
-    }
-
-    /// Why the source was not read, in plain words.
-    #[must_use]
-    pub fn into_reason(self) -> String {
-        match self {
-            Self::Unreachable(said) | Self::Unreadable(said) | Self::RateLimited(said) => said,
-        }
+    /// Why it reads nothing yet, asked through `http`, where its source
+    /// waits for what it names (`missing = "wait"`) and that is answered as
+    /// not found (ADR-0129); nothing otherwise.
+    fn awaited<'a>(&'a self, _http: &'a dyn DynHttp) -> Boxed<'a, Option<String>> {
+        Box::pin(std::future::ready(None))
     }
 }
 
@@ -942,6 +964,7 @@ impl PartialEq for Source {
 impl Eq for Source {}
 
 mod remembers;
+mod unpolled;
 
 #[cfg(test)]
 mod tests;

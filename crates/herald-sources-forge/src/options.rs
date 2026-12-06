@@ -3,8 +3,8 @@ use std::num::NonZeroUsize;
 
 use herald_core::merging::Update;
 use herald_core::{
-    CodeownersRef, Duration, Glob, Prefer, PrereleaseRule, SecretRef, Signal, Size, Visibility,
-    Zoning, path_of_names, web_url,
+    CodeownersRef, Duration, Glob, Missing, Prefer, PrereleaseRule, SecretRef, Signal, Size,
+    Visibility, Zoning, path_of_names, web_url,
 };
 use herald_wire::{PARSE_LIMIT, Reading};
 
@@ -20,6 +20,10 @@ pub use approving::{
     WARN_UNREAD,
 };
 pub use codeowners::{MOST_CODEOWNERS_PATH, MOST_CODEOWNERS_PATHS};
+pub(crate) use deployments::DeploymentChoice;
+pub use deployments::{
+    DEPLOYMENT_STATES, DeploymentAnnounce, DeploymentState, Deployments, FORGEJO_UNDEPLOYED,
+};
 pub use discovery::Discovery;
 pub use hooks::MemberHooks;
 pub(crate) use issues::IssueChoice;
@@ -32,14 +36,17 @@ pub use milestones::{
 pub use owner::{
     KEEP_MEMBERS, KEY, MOST_LISTED, MOST_MEMBERS, MOST_MEMBERS_ALLOWED, Members, Values,
 };
-pub use packages::PackageVisibility;
 pub(crate) use packages::{
-    GITHUB_PACKAGE_TYPES, MOST_PACKAGES, MOST_PACKAGES_ALLOWED, MOVING, registry_host,
+    CONTAINER, GITHUB_PACKAGE_TYPES, MOST_PACKAGES, MOST_PACKAGES_ALLOWED, image_name,
+    registry_host,
 };
+pub use packages::{PackageVisibility, PackagesThrough};
 pub(crate) use pulls::PullChoice;
 pub use pulls::{PULL_ACTIONS, PullAction, Pulls};
 pub(crate) use runs::RunChoice;
-pub use runs::{Conclusion, RUN_ACTIONS, RUN_FROM, RunAction, RunFrom, Runs};
+pub use runs::{
+    ChosenWorkflows, Conclusion, RUN_ACTIONS, RUN_FROM, RunAction, RunFrom, Runs, Workflows,
+};
 pub use signals::{EDITS_DEPTH, Signals, TAG_WINDOW};
 pub use teams::TeamsFrom;
 pub use transport::{FEED_PAGE, FEED_PAGES, GRAPHQL_BATCH, GRAPHQL_BATCH_ALLOWED, Transport};
@@ -110,23 +117,39 @@ pub struct SourceOptions {
     /// on the owner, or on the repository, where absent.
     #[schemars(with = "Option<std::num::NonZeroU64>")]
     pub installation: Option<std::num::NonZeroU64>,
-    /// How many of the newest releases, tags and package versions the first
-    /// poll announces;
-    /// none where absent (ADR-0003). For an owner, it applies to the members
-    /// the first listing finds; a member found later announces only what it
-    /// publishes after it was found.
+    /// How many of the newest events the first poll announces, and the
+    /// first poll of each signal but `package` the source takes later
+    /// (ADR-0127); none where absent (ADR-0003). For an owner, it applies
+    /// to the members the first listing finds; a member found later
+    /// announces only what it publishes after it was found.
     #[serde(default)]
     pub backfill: usize,
+    /// What a poll makes of its repository answered as not found (404): a
+    /// failed poll ("fail"), counted towards `[run] failing_polls`; or
+    /// nothing yet ("wait"), read again at the next poll and never a failed
+    /// poll, which `herald doctor --online` names. A 404 for anything else,
+    /// such as a release or a tag, fails the poll either way, and an owner
+    /// source takes none. "fail" where absent (ADR-0129).
+    pub missing: Option<Missing>,
     /// The secret the forge signs its webhook deliveries to `herald server`
     /// with: GitHub's and Forgejo's webhook secret, or GitLab's signing
     /// token (ADR-0007). An owner source takes its repositories' and its
     /// organization's deliveries, and announces one only where the owner's
     /// last membership record holds the repository when its work runs.
     pub webhook: Option<SecretRef>,
-    /// How many of the newest releases, and of the newest tags, one poll
-    /// reads; 30 where absent.
+    /// How many of the newest items one page of each listing a poll reads
+    /// asks for: releases, tags, runs, pull requests, issues, alerts and
+    /// package versions; 30 where absent.
     #[schemars(with = "Option<NonZeroUsize>")]
     pub page: Option<NonZeroUsize>,
+    /// The most pages of each listing one poll reads, a page after the
+    /// first read only where the one before holds nothing the poll before
+    /// had read; 4 where absent, and at most 16. A first poll, and the
+    /// first poll of a signal taken later, read one. A poll that stops
+    /// there before it reaches what the poll before had read says so, and
+    /// `herald status` and `herald doctor` name the source (ADR-0128).
+    #[schemars(with = "Option<NonZeroUsize>")]
+    pub pages: Option<NonZeroUsize>,
     /// How many identities the cursor remembers, newest first; 500 where
     /// absent, and at least `page`.
     #[schemars(with = "Option<NonZeroUsize>")]
@@ -326,12 +349,14 @@ pub struct SourceOptions {
     /// container.
     pub package_types: Option<Vec<String>>,
     /// The packages announced, as globs as `include` writes them; every
-    /// package where absent.
+    /// package where absent. Beside `packages_through = "registry"`, each
+    /// image's whole name.
     #[serde(default)]
     pub packages: Vec<String>,
     /// The container tags that move from one image to the next, which are
-    /// never announced, as globs as `include` writes them; `["latest"]`
-    /// where absent.
+    /// never announced, as globs as `include` writes them; `["latest",
+    /// "sha256-*"]` where absent, as a `sha256-<digest>` tag holds a
+    /// signature or attestation and names no version.
     pub moving: Option<Vec<String>>,
     /// The host of the container registry an image is named on, as in
     /// `registry.example:5000`: where absent, ghcr.io beside GitHub's API,
@@ -349,6 +374,14 @@ pub struct SourceOptions {
     /// reaches only `private` routes under `[doctor] private_to_public =
     /// "refuse"`.
     pub package_visibility: Option<PackageVisibility>,
+    /// Where the package signal reads versions: "api", the forge's
+    /// packages API, where absent; or "registry", each image `packages`
+    /// names, the repository's owner's on `registry`, read through the OCI
+    /// Distribution API: on ghcr.io with the source's token, sent to
+    /// ghcr.io's token service alone, where it has one, and with an
+    /// anonymous pull token otherwise, so a public image needs no token.
+    /// "registry" is GitHub's, on a source naming one repository.
+    pub packages_through: Option<PackagesThrough>,
     /// Which runs are announced where the signals take "run": what they
     /// are read from, what they did, how they ended, and their branches,
     /// triggers and workflows; every finished run of the forge's own CI
@@ -371,6 +404,11 @@ pub struct SourceOptions {
     /// what they did, their titles, and whether their counts and a GitLab
     /// group's milestones are read; every milestone closed where absent.
     pub milestones: Option<Milestones>,
+    /// Which deployments are announced where the signals take
+    /// "deployment": their environments and states, whether they went to
+    /// production, and whether each state ends in a post of its own or
+    /// edits one; each state a deployment ends in, to any environment, where absent (ADR-0130).
+    pub deployments: Option<Deployments>,
     /// The credential an operator's `herald rerun --apply` re-runs a
     /// planned job with, apart from `token` and `app`: never read by a
     /// poll, a report or the server (ADR-0068). A stolen write credential
@@ -499,8 +537,9 @@ impl SourceOptions {
     ///
     /// When neither or both of `repository` and `owner` are given, either
     /// is not a path the forge names one by, an owner's key is given
-    /// without `owner`, a glob cannot be read, `most_members` is over its
-    /// most, or `api` is not a web address.
+    /// without `owner`, an owner source gives `missing`, a glob cannot be
+    /// read, `most_members` is over its most, or `api` is not a web
+    /// address.
     pub fn check(&self, forge: Forge) -> Result<(), String> {
         match (&self.repository, &self.owner) {
             (Some(repository), None) => self.repository_check(forge, repository)?,
@@ -515,6 +554,7 @@ impl SourceOptions {
                 ));
             }
         }
+        self.missing_check()?;
         self.app_check(forge)?;
         self.hooks_check(forge)?;
         self.signals_check(forge)?;
@@ -525,6 +565,7 @@ impl SourceOptions {
         self.pulls_check()?;
         self.issues_check(forge)?;
         self.milestones_check(forge)?;
+        self.deployments_check(forge)?;
         self.write_check(forge)?;
         self.approve_check(forge)?;
         self.update_check(forge)?;
@@ -555,7 +596,7 @@ impl SourceOptions {
     /// How a poll of the source reads.
     #[must_use]
     pub fn reading(&self) -> Reading {
-        Reading::of(self.page, self.remembered, self.parse, PARSE_LIMIT)
+        Reading::of(self.page, self.remembered, self.parse, PARSE_LIMIT).paging(self.pages)
     }
 }
 
@@ -563,11 +604,13 @@ mod alerts;
 mod app;
 mod approving;
 mod codeowners;
+mod deployments;
 mod discovery;
 mod hooks;
 mod issues;
 mod merging;
 mod milestones;
+mod missing;
 mod overrides;
 mod owner;
 mod packages;

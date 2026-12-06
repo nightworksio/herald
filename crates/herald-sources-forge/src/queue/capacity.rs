@@ -260,7 +260,7 @@ impl Opened<'_> {
                     ..Overviews::default()
                 });
             }
-            answered(self.runs_what(), &answer).map_err(Unpolled::unreadable)?;
+            answered(self.runs_what(), &answer).map_err(Unpolled::unread)?;
             let (runs, listed) = self.listed_runs(&answer.body, *queued, visibility)?;
             if listed >= *page {
                 overviews.unread.push(unread(format!(

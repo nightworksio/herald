@@ -1,7 +1,8 @@
 //! `herald status`: what herald did with each event and each press, newest
 //! first, and how many inbound requests it refused, read from the activity record
 //! the store keeps of each UTC day; a private repository's rows withheld
-//! and counted unless the output is said private (ADR-0099, ADR-0069).
+//! and counted unless the output is said private (ADR-0099, ADR-0069); and
+//! each source whose last polls failed (ADR-0125).
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -9,22 +10,25 @@ use std::io::Write;
 use herald_compose::{Host, Hosting, ServingOn, Through};
 use herald_config::{Config, StatusAccess, Uses};
 use herald_core::{
-    ActivityDay, Happened, Happening, OUTCOMES, Printed, RefusedRequests, Routed, UNROUTED, digest,
-    escaped, utc_day,
+    ActivityDay, Happened, Happening, OUTCOMES, Printed, RefusedRequests, Routed, Standings,
+    UNROUTED, digest, escaped, utc_day,
 };
 use herald_environment::SystemClock;
 use herald_flows::{kept_key, replaced_key, signed_link};
 use herald_native::random_secret;
 use herald_pages::{Link, PAGE};
-use herald_ports::{Activity as _, Clock as _, Keyring, Store};
+use herald_ports::{Activity as _, Clock as _, Cursors as _, Keyring, Store};
 use jiff::Timestamp;
 use serde::Serialize;
 
+use self::standings::Sources;
 use super::cli::Shown;
 use super::output::say;
 use super::peers::since_when;
 use super::stores::composed;
 use super::{Connect, DONE, STOPPED, place};
+
+mod standings;
 
 /// The variable naming the file a GitHub Actions job's summary is
 /// appended to.
@@ -111,6 +115,8 @@ pub(crate) struct Window {
     /// The requests refused on the days it reaches, by where they were
     /// sent and why.
     pub(crate) refused: Vec<RefusedRequests>,
+    /// The sources asked for whose last polls failed.
+    pub(crate) sources: Sources,
 }
 
 /// What a window prints: its entries the output may show, and how many
@@ -125,6 +131,9 @@ pub(crate) struct Listed<'w> {
     pub(crate) uncounted: u64,
     /// The requests refused, which name no repository.
     pub(crate) refused: &'w [RefusedRequests],
+    /// The sources asked for whose last polls failed.
+    #[serde(flatten)]
+    pub(crate) sources: &'w Sources,
 }
 
 impl Window {
@@ -155,12 +164,19 @@ impl Window {
             entries,
             uncounted: days.iter().map(|day| day.more).sum(),
             refused: refused.refused,
+            sources: Sources::default(),
         }
     }
 
-    /// Whether a route stopped part-way in it.
+    /// It, with the sources whose last polls failed as `sources` says.
+    pub(crate) fn with(self, sources: Sources) -> Self {
+        Self { sources, ..self }
+    }
+
+    /// Whether a route stopped part-way in it, or a source's polls failed
+    /// as many times in a row as fail a run or were last refused for good.
     pub(crate) fn stopped(&self) -> bool {
-        self.entries.iter().any(Happened::stopped)
+        self.entries.iter().any(Happened::stopped) || self.sources.failing()
     }
 
     /// What it prints where its output is as private as `printed` says.
@@ -172,6 +188,7 @@ impl Window {
             entries,
             uncounted: self.uncounted,
             refused: &self.refused,
+            sources: &self.sources,
         }
     }
 }
@@ -210,8 +227,9 @@ pub(crate) async fn flagged(
 }
 
 /// The entries `asked` names, read from the store `vars` names through
-/// `connect`, printed to `out` newest first: exit 1 where a route stopped
-/// in the window.
+/// `connect`, printed to `out` newest first, then each source whose last
+/// polls failed: exit 1 where a route stopped in the window, or a source's
+/// polls failed as many times in a row as fail a run.
 ///
 /// # Errors
 ///
@@ -257,7 +275,12 @@ pub(crate) async fn status(
         place(vars),
     )
     .await?;
-    let window = Window::of(&composed.run(Days).await?, asked, since);
+    let (days, standings) = composed.run(Days).await?;
+    let window = Window::of(&days, asked, since).with(Sources::of(
+        standings,
+        asked.source,
+        config.run.failing_polls.get(),
+    ));
     let listed = window.listed(asked.printed);
     match asked.format {
         Shown::Json => say(out, &serde_json::to_string(&listed).unwrap_or_default()),
@@ -267,6 +290,9 @@ pub(crate) async fn status(
             }
             for refusals in listed.refused {
                 say(out, &refusal_line(refusals));
+            }
+            for line in listed.sources.lines() {
+                say(out, &line);
             }
             for line in counted(&listed) {
                 say(out, &line);
@@ -406,6 +432,7 @@ pub(crate) fn summarised(window: &Window) -> String {
         .iter()
         .flat_map(|entry| lines(entry))
         .chain(listed.refused.iter().map(refusal_line))
+        .chain(listed.sources.lines())
         .map(|line| format!("| {} |\n", escaped(&line.replace(['\r', '\n'], " "))))
         .collect();
     let mut summary = String::from("## herald status\n\n");
@@ -552,11 +579,12 @@ impl<H: Host> Through<H> for Keyed {
     }
 }
 
-/// Every day the store's activity record keeps.
+/// Every day the store's activity record keeps, and how each source stood
+/// after its last poll.
 struct Days;
 
 impl<H: Host> Through<H> for Days {
-    type Done = Result<Vec<ActivityDay>, String>;
+    type Done = Result<(Vec<ActivityDay>, Standings), String>;
 
     async fn through<S: Store, K: Keyring>(
         self,
@@ -569,11 +597,19 @@ impl<H: Host> Through<H> for Days {
                 serving.config.store.kind()
             )
         };
+        let said = |error: herald_ports::StoreError| error.to_string();
         let activity = serving.ports.store.activity().ok_or_else(unkept)?;
-        activity
-            .activity_days()
+        let days = activity.activity_days().await.map_err(said)?;
+        let standings = serving
+            .ports
+            .store
+            .cursors()
+            .standings()
             .await
-            .map_err(|error| error.to_string())
+            .map_err(said)?
+            .map(|read| read.value)
+            .unwrap_or_default();
+        Ok((days, standings))
     }
 }
 

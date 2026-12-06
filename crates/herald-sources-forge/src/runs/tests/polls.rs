@@ -160,7 +160,7 @@ fn a_poll_reads_each_changed_listing_and_keeps_the_validators_of_each() {
     let unreadable = ScriptedHttp::new(vec![answer(500, &json!({}), None)]);
     assert!(matches!(
         asking_polled(Forge::Forgejo, &RunChoice::default(), (&unreadable, None)),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 500, .. })
     ));
     let limited = ScriptedHttp::new(vec![answer(429, &json!({}), None)]);
     assert!(matches!(
@@ -213,6 +213,7 @@ fn runs_merge_into_a_poll_keeping_the_cursor_s_validators_where_the_rest_found_n
         }),
         listings: BTreeMap::from([("status".to_owned(), Validators::default())]),
         ids: BTreeMap::from([("milestone".to_owned(), vec!["2".to_owned()])]),
+        ..Found::default()
     };
     let cursor = Cursor {
         etag: Some("releases".to_owned()),
@@ -223,8 +224,15 @@ fn runs_merge_into_a_poll_keeping_the_cursor_s_validators_where_the_rest_found_n
         ids: BTreeMap::from([("milestone/closed".to_owned(), vec!["1".to_owned()])]),
         ..Cursor::default()
     };
-    let changed = Asked(vec![(Ran::Run, None, answer(200, &json!({}), None))]);
-    let unchanged = Asked(vec![(Ran::Run, None, answer(304, &Value::Null, None))]);
+    let asked = |status, body: &Value| {
+        Asked(vec![(
+            Ran::Run,
+            (None, None),
+            Back::alone(answer(status, body, None)),
+        )])
+    };
+    let changed = asked(200, &json!({}));
+    let unchanged = asked(304, &Value::Null);
     assert_eq!(
         merged_into(None, (unchanged.changed(), runs()), Some(&cursor)),
         None
@@ -356,7 +364,10 @@ fn a_listing_that_cannot_be_read_is_named_in_the_poll_s_reason() {
     for (forge, choice, answers, what) in cases {
         let http = ScriptedHttp::new(answers);
         match asking_polled(forge, &choice, (&http, None)) {
-            Err(Unpolled::Unreadable(reason)) => assert!(reason.contains(what), "{reason}"),
+            Err(Unpolled::Answered {
+                status: 500,
+                reason,
+            }) => assert!(reason.contains(what), "{reason}"),
             other => panic!("{forge:?} {what}: {other:?}"),
         }
     }

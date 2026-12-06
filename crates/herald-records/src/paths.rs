@@ -121,6 +121,9 @@ pub(crate) fn window(peer: &str) -> String {
     format!("windows/{}.json", segment(peer))
 }
 
+/// Where how each source stood after its last poll is kept (ADR-0125).
+pub(crate) const STANDINGS: &str = "standings.json";
+
 pub(crate) fn listing(source: &SourceName) -> String {
     format!("listings/{}.json", segment(source.as_str()))
 }

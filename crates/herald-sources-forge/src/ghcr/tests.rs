@@ -25,6 +25,7 @@ fn options() -> GhcrOptions {
         project: None,
         backfill: 0,
         page: None,
+        pages: None,
         remembered: None,
         parse: None,
     }
@@ -71,7 +72,7 @@ fn members(expanded: Expanded) -> Vec<Listed> {
 #[test]
 fn a_ghcr_source_takes_an_owner_and_a_token_and_checks_each_key() {
     assert_eq!(options().check(), Ok(()));
-    let cases: [(GhcrOptions, &str); 6] = [
+    let cases: [(GhcrOptions, &str); 7] = [
         (
             GhcrOptions {
                 owner: "a/b".to_owned(),
@@ -105,7 +106,14 @@ fn a_ghcr_source_takes_an_owner_and_a_token_and_checks_each_key() {
                 project: Some("{{ event.version }}".to_owned()),
                 ..options()
             },
-            "project reads event.version, which a repository does not carry; use repository.id, repository.name, repository.path, repository.owner, repository.topics, repository.properties, repository.visibility",
+            "project reads event.version, which neither an image nor its repository carries; use image, or repository.id, repository.name, repository.path, repository.owner, repository.topics, repository.properties, repository.visibility",
+        ),
+        (
+            GhcrOptions {
+                project: Some("{{ image.name }}".to_owned()),
+                ..options()
+            },
+            "project reads image.name, which neither an image nor its repository carries; use image, or repository.id, repository.name, repository.path, repository.owner, repository.topics, repository.properties, repository.visibility",
         ),
         (
             GhcrOptions {
@@ -367,6 +375,16 @@ fn each_image_s_tags_are_announced_under_the_registry_s_identity_as_its_reposito
         images(&options()).project(&taken[0]),
         Ok("herald".to_owned())
     );
+    let named = GhcrOptions {
+        project: Some("{{ repository.name }}-{{ image }}".to_owned()),
+        ..options()
+    };
+    assert_eq!(named.check(), Ok(()));
+    assert_eq!(
+        images(&named).project(&taken[0]),
+        Ok("herald-Herald".to_owned())
+    );
+    assert_eq!(images(&named).project(&taken[1]), Ok("lone".to_owned()));
     let broken = Images {
         project: ProjectName::compile("{{ repository.properties.team[0] }}", Sandbox::DEFAULT).ok(),
         ..images(&options())
@@ -445,7 +463,7 @@ fn an_image_polled_before_its_owner_is_listed_asks_an_organization_then_a_user()
     let http = ScriptedHttp::new(vec![answer(404, &json!({})), answer(404, &json!({}))]);
     assert!(matches!(
         polled(&poll, &http, None),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 404, .. })
     ));
     let http = ScriptedHttp::new(vec![answer(429, &json!({}))]);
     assert!(matches!(
@@ -656,6 +674,66 @@ fn a_ghcr_source_s_settings_and_answers_reach_what_it_announces() {
 }
 
 #[test]
+fn an_image_s_newest_tags_within_its_page_are_read_whatever_order_github_answers_them_in() {
+    let source = images(&GhcrOptions {
+        page: NonZeroUsize::new(2),
+        ..options()
+    });
+    let lone = json!([image(2, "lone", "public", None)]);
+    let taken = listed(&source, &ScriptedHttp::new(vec![answer(200, &lone)]))
+        .unwrap()
+        .members();
+    let poll = source.member(&taken[0]);
+    let http = ScriptedHttp::new(vec![Response {
+        headers: vec![
+            ("ETag".to_owned(), "\"v\"".to_owned()),
+            (
+                "Last-Modified".to_owned(),
+                "Tue, 29 Sep 2026 19:21:45 GMT".to_owned(),
+            ),
+        ],
+        ..answer(
+            200,
+            &json!([
+                {"created_at": "2026-01-01T00:00:00Z",
+                 "metadata": {"container": {"tags": ["v1.0.0"]}}},
+                {"created_at": "2026-03-01T00:00:00Z",
+                 "metadata": {"container": {"tags": ["v3.0.0", "sha256-c0ffee"]}}},
+                {"created_at": "2026-02-01T00:00:00Z",
+                 "metadata": {"container": {"tags": ["v2.0.0"]}}}
+            ]),
+        )
+    }]);
+    let found = polled(&poll, &http, None).unwrap().unwrap();
+    let identities: Vec<&str> = found
+        .events
+        .iter()
+        .map(|event| event.identity().as_str())
+        .collect();
+    assert_eq!(
+        identities,
+        [
+            "ghcr.io/nightworksio/lone/v3.0.0",
+            "ghcr.io/nightworksio/lone/v2.0.0"
+        ]
+    );
+    assert_eq!(
+        found.events[0].occurred(),
+        "2026-03-01T00:00:00Z".parse::<jiff::Timestamp>().unwrap()
+    );
+    assert_eq!(found.events[1].link("release"), None);
+    assert_eq!(found.etag.as_deref(), Some("\"v\""));
+    assert_eq!(
+        found.last_modified.as_deref(),
+        Some("Tue, 29 Sep 2026 19:21:45 GMT")
+    );
+    let failing = ScriptedHttp::new(vec![answer(500, &json!({"message": "down"}))]);
+    assert!(polled(&poll, &failing, None).is_err());
+    let unchanged = ScriptedHttp::new(vec![answer(304, &json!(null))]);
+    assert!(matches!(polled(&poll, &unchanged, None), Ok(None)));
+}
+
+#[test]
 fn an_owner_or_image_named_by_a_dot_segment_is_never_asked_for() {
     let dotted = images(&GhcrOptions {
         owner: "..".to_owned(),
@@ -686,4 +764,145 @@ fn every_path_ghcr_declares_is_in_its_code() {
         .flat_map(|permit| permit.calls)
         .map(|call| call.path);
     assert_eq!(unwritten(paths, &[&src]).unwrap(), Vec::<String>::new());
+}
+
+#[test]
+fn an_image_s_versions_are_read_back_by_their_link_until_a_page_holds_one_read_before() {
+    let since = "2026-01-02T00:00:00Z";
+    let version = |tag: &str, created: &str| {
+        json!({"html_url": format!("https://github.com/{tag}"), "created_at": created,
+               "metadata": {"container": {"tags": [tag]}}})
+    };
+    let first =
+        "https://api.github.com/orgs/nightworksio/packages/container/a/versions?per_page=30";
+    let second = format!("{first}&page=2");
+    let linked = Response {
+        headers: vec![("Link".to_owned(), format!("<{second}>; rel=\"next\""))],
+        ..answer(200, &json!([version("v3", "2026-01-03T00:00:00Z")]))
+    };
+    let member = Images::member_of(
+        serde_json::from_value(image(1, "a", "public", None)).unwrap(),
+        PackageVisibility::Stricter,
+    );
+    let cursor = Cursor {
+        reached: BTreeMap::from([(Signal::Package.name().to_owned(), since.parse().unwrap())]),
+        ..Cursor::default()
+    };
+    let http = ScriptedHttp::new(vec![
+        linked.clone(),
+        answer(
+            200,
+            &json!([version("v2", since), version("v1", "2026-01-01T00:00:00Z")]),
+        ),
+    ]);
+    let poll = images(&options()).member(&member);
+    let found = polled(&poll, &http, Some(&cursor)).unwrap().unwrap();
+    let asked: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
+    assert_eq!(asked, [first.to_owned(), second]);
+    let identities: Vec<&str> = found
+        .events
+        .iter()
+        .map(|event| event.identity().as_str())
+        .collect();
+    assert_eq!(
+        identities,
+        [
+            "ghcr.io/nightworksio/a/v3",
+            "ghcr.io/nightworksio/a/v2",
+            "ghcr.io/nightworksio/a/v1"
+        ]
+    );
+    assert_eq!(
+        found.reached[Signal::Package.name()].to_string(),
+        "2026-01-03T00:00:00Z"
+    );
+    assert!(!found.cut);
+    let single = images(&GhcrOptions {
+        pages: NonZeroUsize::new(1),
+        ..options()
+    })
+    .member(&member);
+    let http = ScriptedHttp::new(vec![linked]);
+    let found = polled(&single, &http, Some(&cursor)).unwrap().unwrap();
+    assert_eq!(http.asked().len(), 1);
+    assert!(found.cut);
+}
+
+#[test]
+fn a_full_page_of_an_image_s_versions_with_no_link_is_read_back_by_its_number() {
+    let since = "2026-01-02T00:00:00Z";
+    let version = |tag: String, created: &str| {
+        json!({"html_url": format!("https://github.com/{tag}"), "created_at": created,
+               "metadata": {"container": {"tags": [tag]}}})
+    };
+    let first =
+        "https://api.github.com/orgs/nightworksio/packages/container/a/versions?per_page=30";
+    let full: Vec<Value> = (3..33)
+        .map(|minor| version(format!("v1.{minor}.0"), "2026-01-03T00:00:00Z"))
+        .collect();
+    let member = Images::member_of(
+        serde_json::from_value(image(1, "a", "public", None)).unwrap(),
+        PackageVisibility::Stricter,
+    );
+    let cursor = Cursor {
+        reached: BTreeMap::from([(Signal::Package.name().to_owned(), since.parse().unwrap())]),
+        ..Cursor::default()
+    };
+    let http = ScriptedHttp::new(vec![
+        answer(200, &json!(full)),
+        answer(200, &json!([version("v1.2.0".to_owned(), since)])),
+    ]);
+    let poll = images(&options()).member(&member);
+    let found = polled(&poll, &http, Some(&cursor)).unwrap().unwrap();
+    let asked: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
+    assert_eq!(asked, [first.to_owned(), format!("{first}&page=2")]);
+    assert!(!found.cut);
+}
+
+#[test]
+fn an_image_announces_its_newest_page_and_each_tag_made_after_the_newest_the_poll_before_read() {
+    let since = "2026-01-02T00:00:00Z";
+    let version = |tag: &str, created: &str| json!({"created_at": created, "metadata": {"container": {"tags": [tag]}}});
+    let listed = || {
+        answer(
+            200,
+            &json!([
+                version("v4", "2026-01-04T00:00:00Z"),
+                version("v3", "2026-01-03T00:00:00Z"),
+                version("v2", since),
+                version("v1", "2026-01-01T00:00:00Z")
+            ]),
+        )
+    };
+    let member = Images::member_of(
+        serde_json::from_value(image(1, "a", "public", None)).unwrap(),
+        PackageVisibility::Stricter,
+    );
+    let poll = images(&GhcrOptions {
+        page: NonZeroUsize::new(1),
+        ..options()
+    })
+    .member(&member);
+    let tags = |found: Polled| -> Vec<String> {
+        found
+            .events
+            .iter()
+            .map(|event| event.identity().as_str().to_owned())
+            .collect()
+    };
+    let cursor = Cursor {
+        reached: BTreeMap::from([(Signal::Package.name().to_owned(), since.parse().unwrap())]),
+        ..Cursor::default()
+    };
+    let marked = polled(&poll, &ScriptedHttp::new(vec![listed()]), Some(&cursor))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        tags(marked),
+        ["ghcr.io/nightworksio/a/v4", "ghcr.io/nightworksio/a/v3"]
+    );
+    let first = polled(&poll, &ScriptedHttp::new(vec![listed()]), None)
+        .unwrap()
+        .unwrap();
+    assert_eq!(tags(first), ["ghcr.io/nightworksio/a/v4"]);
 }

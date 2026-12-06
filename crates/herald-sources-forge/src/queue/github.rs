@@ -11,7 +11,7 @@ use crate::github::Label;
 use serde_json::json;
 
 use super::{FAILED, Named, PAGE, Page, Renamed};
-use crate::graphql::posted;
+use crate::graphql::queried;
 
 /// What GitHub's open pull requests are read as.
 pub(super) const WHAT: &str = "GitHub's open pull requests";
@@ -110,7 +110,7 @@ pub(super) fn scoped_request(endpoint: &str, groups: &[(&str, Vec<u64>)], ask: A
         variables.insert(format!("n{place}"), json!(name));
     }
     let body = json!({ "query": scoped_query(groups, ask), "variables": variables });
-    posted(endpoint, &body, ask.parse)
+    queried(endpoint, &body, ask.parse)
 }
 
 /// The request for the page of the repository at `path` after `after`,
@@ -121,7 +121,7 @@ pub(super) fn request(endpoint: &str, path: &str, after: Option<&str>, ask: Ask)
         "query": query(ask),
         "variables": { "owner": owner, "name": name, "after": after },
     });
-    posted(endpoint, &body, ask.parse)
+    queried(endpoint, &body, ask.parse)
 }
 
 /// The request reading each of the pull requests `numbers` of the
@@ -133,7 +133,7 @@ pub(super) fn numbered_request(endpoint: &str, path: &str, numbers: &[u64], ask:
         "query": numbered_query(numbers, ask),
         "variables": { "owner": owner, "name": name },
     });
-    posted(endpoint, &body, ask.parse)
+    queried(endpoint, &body, ask.parse)
 }
 
 #[derive(Deserialize)]

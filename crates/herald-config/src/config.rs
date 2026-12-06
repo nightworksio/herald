@@ -13,6 +13,10 @@ use crate::oidc::{Oidc, Replay};
 use crate::peers::Peer;
 use crate::status::Status;
 
+mod run;
+
+pub use run::Run;
+
 /// A config, read, resolved and with its templates compiled.
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -20,7 +24,8 @@ pub struct Config {
     pub store: ConfiguredStore,
     /// How long the store keeps what herald records.
     pub retention: Retention,
-    /// How many times the store tries a write that lost a race.
+    /// How many times the store tries a write that lost a race, or that met
+    /// an unreachable store and was read back as not made.
     pub attempts: Attempts,
     /// How far a template may go as it renders.
     pub render: Sandbox,
@@ -62,7 +67,9 @@ pub struct Config {
     pub schedule: Schedule,
     /// How a run holds and keeps an announcement.
     pub announce: Announce,
-    /// How many routes and sources a run goes through at once.
+    /// How many routes and sources a run goes through at once, how many
+    /// polls of a source in a row may fail before one fails the run, and
+    /// how long a poll takes work.
     pub run: Run,
     /// How doctor judges the config.
     pub doctor: Doctor,
@@ -602,32 +609,6 @@ pub struct Cli {
     pub private: bool,
 }
 
-/// How many routes and sources a run goes through at once.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Run {
-    /// How many routes an event is announced to at once.
-    pub routes: NonZeroUsize,
-    /// How many sources a poll reads at once.
-    pub sources: NonZeroUsize,
-}
-
-impl Run {
-    /// How many routes are announced to at once where the config says
-    /// nothing.
-    pub(crate) const ROUTES: NonZeroUsize = NonZeroUsize::new(4).unwrap();
-    /// How many sources are read at once where the config says nothing.
-    pub(crate) const SOURCES: NonZeroUsize = NonZeroUsize::new(4).unwrap();
-}
-
-impl Default for Run {
-    fn default() -> Self {
-        Self {
-            routes: Self::ROUTES,
-            sources: Self::SOURCES,
-        }
-    }
-}
-
 /// How often a driver that keeps its own schedule polls and keeps house.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Schedule {
@@ -840,7 +821,8 @@ pub struct Work {
     /// How long the work may run after the answer, where the config bounds
     /// it; the host's own limit where it does not.
     pub after: Option<SignedDuration>,
-    /// How much of `after` must be left for a send to start.
+    /// How much of `after`, and of a poll's deadline, must be left for a
+    /// send to start.
     pub spare: SignedDuration,
     /// The most outbound requests a request and its work may make, where
     /// the config bounds it; the host's own limit where it does not.

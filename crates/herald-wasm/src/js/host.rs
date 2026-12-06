@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use herald_compose::{Host, KvAt, Reaching, SqlAt, plain, unbound};
-use herald_ports::{Base, Binding, DynInfer, Outbound, Streams, Unstreamed};
+use herald_ports::{Base, Binding, DynInfer, DynTimer, Outbound, Streams, Unstreamed};
 use jiff::SignedDuration;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
@@ -10,6 +10,7 @@ use wasm_bindgen::{JsCast as _, JsValue};
 use super::bindings::HostObject;
 use super::crypto::{WebSigner, WebVerifier};
 use super::ports::{JsAi, JsClock, JsHttp, JsKv, JsSecrets, JsSql};
+use super::sessions::JsTimer;
 use super::streams::JsStreams;
 use super::{entries, error_message, object, settled};
 use crate::numbers::millis;
@@ -128,6 +129,10 @@ impl Host for JsHost {
 
     fn nonce(&self) -> String {
         format!("{:016x}", js_sys::Math::random().to_bits())
+    }
+
+    fn timer(&self) -> Option<Arc<dyn DynTimer + Send + Sync>> {
+        Some(Arc::new(JsTimer))
     }
 
     fn signer(&self) -> &WebSigner {

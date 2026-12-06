@@ -1099,6 +1099,151 @@ milestone to mastodon, sample milestone (no-body):
     {"status":"sample-project: Sample project 1.2.0\n\nhttps://example.org/milestone#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
 ```
 
+## deployment
+
+### plain
+
+![deployment (plain) on mastodon](mastodon/deployment-plain.svg)
+
+```text
+deployment to mastodon, sample deployment (plain):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    Added
+    
+    - a sample change
+    - commit sample commit
+    - by sample creator
+```
+
+```text
+deployment to mastodon, sample deployment (plain):
+  post:
+    POST https://mastodon.social/api/v1/statuses
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
+    Content-Type: application/json
+    Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3
+    
+    {"status":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n- commit sample commit\n- by sample creator\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+```
+
+### long
+
+![deployment (long) on mastodon](mastodon/deployment-long.svg)
+
+```text
+deployment to mastodon, sample deployment (long):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+  part 2:
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+… cut here; `herald preview --destination mastodon --kind deployment --sample long` prints it all
+```
+
+```text
+deployment to mastodon, sample deployment (long):
+  post:
+    POST https://mastodon.social/api/v1/statuses
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
+    Content-Type: application/json
+    Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3
+    
+    {"status":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+  chunk 1:
+    POST https://mastodon.social/api/v1/statuses
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
+    Content-Type: application/json
+    Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3.1
+    
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+  chunk 2:
+    POST https://mastodon.social/api/v1/statuses
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
+    Content-Type: application/json
+    Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3.2
+    
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+  chunk 3:
+    POST https://mastodon.social/api/v1/statuses
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
+    Content-Type: application/json
+    Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3.3
+    
+    {"in_reply_to_id":"0","status":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change","visibility":"public"}
+  chunk 4:
+    POST https://mastodon.social/api/v1/statuses
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
+    Content-Type: application/json
+    Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3.4
+    
+… cut here; `herald preview --destination mastodon --kind deployment --sample long --format wire` prints it all
+```
+
+### no-body
+
+![deployment (no-body) on mastodon](mastodon/deployment-no-body.svg)
+
+```text
+deployment to mastodon, sample deployment (no-body):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    - commit sample commit
+    - by sample creator
+```
+
+```text
+deployment to mastodon, sample deployment (no-body):
+  post:
+    POST https://mastodon.social/api/v1/statuses
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Authorization: Bearer «secret:HERALD_MASTODON_TOKEN»
+    Content-Type: application/json
+    Idempotency-Key: 40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3
+    
+    {"status":"sample-project: Sample project 1.2.0\n\n- commit sample commit\n- by sample creator\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","visibility":"public"}
+```
+
 ## report
 
 ### daily

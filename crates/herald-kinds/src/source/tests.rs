@@ -111,6 +111,7 @@ fn a_source_takes_no_webhook_and_no_moving_tag_where_its_kind_keeps_the_defaults
     assert!(!source.moving_tags());
     assert!(!source.unlisted());
     assert!(!source.holds());
+    assert!(!source.deployments_edited());
     assert_eq!(source.tag_window(), None);
     assert_eq!(source.notes(), Vec::<&str>::new());
     assert_eq!(source.projects(), Vec::<String>::new());
@@ -212,10 +213,79 @@ fn a_poll_that_finds_nothing_to_read_says_why() {
     for unpolled in [
         Unpolled::Unreachable("why".to_owned()),
         Unpolled::Unreadable("why".to_owned()),
+        Unpolled::Answered {
+            status: 404,
+            reason: "why".to_owned(),
+        },
         Unpolled::RateLimited("why".to_owned()),
+        Unpolled::Missing("why".to_owned()),
     ] {
         assert_eq!(unpolled.into_reason(), "why");
     }
+}
+
+#[test]
+fn a_refusal_carries_its_status_and_only_one_of_the_400s_but_408_and_429_is_refused_for_good() {
+    let answered = |status| Unpolled::answered(status, "said");
+    assert_eq!(answered(200), Unpolled::Unreadable("said".to_owned()));
+    assert_eq!(
+        answered(404),
+        Unpolled::Answered {
+            status: 404,
+            reason: "said".to_owned()
+        }
+    );
+    for lasting in [400, 401, 403, 404, 410] {
+        assert_eq!(answered(lasting).refused(), Some(lasting), "{lasting}");
+    }
+    for passing in [408, 429, 500, 502, 200] {
+        assert_eq!(answered(passing).refused(), None, "{passing}");
+    }
+    assert_eq!(Unpolled::Unreadable("404".to_owned()).refused(), None);
+}
+
+#[test]
+fn a_read_that_failed_keeps_its_status_and_a_rate_limit_as_one() {
+    struct Read {
+        reached: bool,
+        status: Option<u16>,
+        rate_limited: bool,
+    }
+    impl std::fmt::Display for Read {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("said")
+        }
+    }
+    impl herald_core::ReadFailure for Read {
+        fn reached(&self) -> bool {
+            self.reached
+        }
+        fn status(&self) -> Option<u16> {
+            self.status
+        }
+        fn rate_limited(&self) -> bool {
+            self.rate_limited
+        }
+    }
+    let read = |reached, status, rate_limited| {
+        Unpolled::unread(Read {
+            reached,
+            status,
+            rate_limited,
+        })
+    };
+    let said = || "said".to_owned();
+    assert_eq!(
+        read(true, Some(401), false),
+        Unpolled::Answered {
+            status: 401,
+            reason: said()
+        }
+    );
+    assert_eq!(read(true, Some(200), false), Unpolled::Unreadable(said()));
+    assert_eq!(read(true, None, false), Unpolled::Unreadable(said()));
+    assert_eq!(read(true, Some(429), true), Unpolled::RateLimited(said()));
+    assert_eq!(read(false, None, false), Unpolled::Unreachable(said()));
 }
 
 #[test]
@@ -591,10 +661,7 @@ impl Poll for Probing {
     }
 
     fn probed<'a>(&'a self, _: &'a dyn DynHttp) -> Boxed<'a, Vec<Probed>> {
-        Box::pin(ready(vec![Probed {
-            key: "auth",
-            why: "refused".to_owned(),
-        }]))
+        Box::pin(ready(vec![Probed::gap("auth", "refused")]))
     }
 }
 
@@ -648,10 +715,7 @@ impl Expand for ProbingOwner {
     }
 
     fn probed<'a>(&'a self, _: &'a dyn DynHttp) -> Boxed<'a, Vec<Probed>> {
-        Box::pin(ready(vec![Probed {
-            key: "catalog",
-            why: "unlisted".to_owned(),
-        }]))
+        Box::pin(ready(vec![Probed::note("catalog", "unlisted")]))
     }
 }
 
@@ -668,7 +732,8 @@ fn a_source_s_own_check_finds_nothing_unless_its_poll_or_owner_checks_something(
         pollster::block_on(Polling::One(Arc::new(Probing)).probed(&http)),
         [Probed {
             key: "auth",
-            why: "refused".to_owned()
+            why: "refused".to_owned(),
+            note: false
         }]
     );
     let owner = ProbingOwner;
@@ -676,7 +741,8 @@ fn a_source_s_own_check_finds_nothing_unless_its_poll_or_owner_checks_something(
         pollster::block_on(Polling::Many(Arc::new(ProbingOwner)).probed(&http)),
         [Probed {
             key: "catalog",
-            why: "unlisted".to_owned()
+            why: "unlisted".to_owned(),
+            note: true
         }]
     );
     assert_eq!(owner.api(), "https://probing.example");

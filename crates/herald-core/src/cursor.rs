@@ -80,6 +80,21 @@ pub struct Cursor {
     /// its routes, by the visibility the audience may see (ADR-0085).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub verdicts: BTreeMap<crate::Visibility, crate::ReleaseVerdict>,
+    /// The signals its source's last poll asked, so a signal its source
+    /// takes later is first polled as a new source is; none where its
+    /// source asks none, or where it was written before it kept them
+    /// (ADR-0127).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub polled: BTreeSet<Signal>,
+    /// When the newest item each listing a poll reads back listed was made
+    /// or last changed, by the listing's name: how far its next poll reads
+    /// back (ADR-0128).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub reached: BTreeMap<String, Timestamp>,
+    /// When a poll first found its package not yet published, while its
+    /// source waits for the package's first version (ADR-0122).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unpublished: Option<Timestamp>,
 }
 
 /// When the proof of the newest envelope a source took of one identity from
@@ -185,6 +200,22 @@ pub struct Polled {
     /// edited event entering again at the top, so the digests watched
     /// before stay beside its own for every identity still seen.
     pub relisted: bool,
+    /// The signals it asked; none where its source asks none.
+    pub asked: BTreeSet<Signal>,
+    /// The signals it asked for the first time since the cursor, whose
+    /// events announce as a new source's do (ADR-0127).
+    pub begun: BTreeSet<Signal>,
+    /// When the newest item each listing it read back listed was made or
+    /// last changed, by the listing's name (ADR-0128).
+    pub reached: BTreeMap<String, Timestamp>,
+    /// Whether it stopped reading a listing at the most pages a poll reads
+    /// before it reached what the poll before had read (ADR-0128).
+    pub cut: bool,
+    /// When a poll first found its package not yet published, where it
+    /// found it so: its source waits for the package's first version, and
+    /// a cursor's own mark is dropped once a poll finds the package
+    /// (ADR-0122).
+    pub unpublished: Option<Timestamp>,
 }
 
 impl Polled {
@@ -277,6 +308,9 @@ impl Cursor {
             advised: self.advised.clone(),
             pending: self.pending.clone(),
             verdicts: self.verdicts.clone(),
+            polled: polled.asked.clone(),
+            reached: polled.reached.clone(),
+            unpublished: polled.unpublished,
         }
     }
 
@@ -298,6 +332,9 @@ impl Cursor {
             sequence: self.sequence,
             log: self.log,
             ahead: self.ahead.clone(),
+            polled: self.polled.clone(),
+            reached: self.reached.clone(),
+            unpublished: self.unpublished,
             ..advanced
         }
     }
@@ -475,27 +512,39 @@ fn seen_in(found: &[Event], identity: &Identity) -> bool {
     found.iter().any(|event| event.identity() == identity)
 }
 
-/// The events of a poll to announce: those `cursor` has not seen, each
-/// Release of a version it has seen only as a tag, and each Release it
-/// watches whose name or notes changed, marked edited. With no cursor, the
-/// source is new, and only its newest `backfill` are announced.
+/// The events of a poll to announce, `found` newest first: those `cursor`
+/// has not seen, each Release of a version it has seen only as a tag, and
+/// each Release it watches whose name or notes changed, marked edited. With
+/// no cursor, the source is new, and only its newest `backfill` are
+/// announced; and of the events of the signals of `begun`, which the poll
+/// asked for the first time, only the newest `backfill` the cursor has not
+/// seen (ADR-0127).
 #[must_use]
-pub fn fresh(cursor: Option<&Cursor>, found: Vec<Event>, backfill: usize) -> Vec<Event> {
-    match cursor {
-        Some(cursor) => found
-            .into_iter()
-            .filter_map(|event| {
-                if cursor.unseen(&event) {
-                    Some(event)
-                } else if cursor.edited(&event) {
-                    Some(event.marked_edited())
-                } else {
-                    None
-                }
-            })
-            .collect(),
-        None => found.into_iter().take(backfill).collect(),
-    }
+pub fn fresh(
+    cursor: Option<&Cursor>,
+    found: Vec<Event>,
+    (backfill, begun): (usize, &BTreeSet<Signal>),
+) -> Vec<Event> {
+    let Some(cursor) = cursor else {
+        return found.into_iter().take(backfill).collect();
+    };
+    let mut left = backfill;
+    found
+        .into_iter()
+        .filter_map(|event| {
+            if event.signal().is_some_and(|signal| begun.contains(&signal)) {
+                let taken = left > 0 && cursor.unseen(&event);
+                left -= usize::from(taken);
+                taken.then_some(event)
+            } else if cursor.unseen(&event) {
+                Some(event)
+            } else if cursor.edited(&event) {
+                Some(event.marked_edited())
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]

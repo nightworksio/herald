@@ -257,11 +257,13 @@ fn auth_and_blobs_are_web_addresses_and_the_registry_s_name_a_lowercase_host() {
 }
 
 #[test]
-fn moving_tags_are_globs_latest_where_absent() {
+fn moving_tags_are_globs_latest_and_digest_tags_where_absent() {
     let one = of("https://registry.example", "acme/app");
     let moving = one.moving().unwrap();
-    assert_eq!(moving.len(), 1);
+    assert_eq!(moving.len(), 2);
     assert!(moving[0].matches("latest"));
+    assert!(moving[1].matches("sha256-032d9fe5"));
+    assert!(!moving[1].matches("1.0.0"));
     let none = OciOptions {
         moving: Some(Vec::new()),
         ..one.clone()

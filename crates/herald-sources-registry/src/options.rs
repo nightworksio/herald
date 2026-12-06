@@ -6,9 +6,12 @@ use herald_wire::Reading;
 use crate::Registry;
 
 mod namespace;
+mod unpublished;
 
 pub(crate) use namespace::CratesOwner;
 pub use namespace::{Declared, VendorListing};
+pub use unpublished::Unpublished;
+pub(crate) use unpublished::{Named, unpublished_check, unseen, waiting, waits};
 
 /// How Docker Hub lists a repository's tags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, schemars::JsonSchema)]
@@ -38,9 +41,9 @@ impl TagOrdering {
 #[serde(deny_unknown_fields)]
 pub struct RegistryOptions {
     /// The package, as the registry names it: `vendor/name` on Packagist,
-    /// a crate's name, an npm package's name such as `@scope/name`, or a
+    /// a crate's name, an npm package's name such as `@scope/name`, a
     /// Docker Hub repository such as `library/caddy`, where an official
-    /// image may leave out `library/`.
+    /// image may leave out `library/`, or a PyPI project's name.
     #[schemars(example = "vendor/name")]
     pub package: Option<String>,
     /// The npm scope whose packages the source takes, each polled on its
@@ -83,10 +86,10 @@ pub struct RegistryOptions {
     /// the registry pages it; the most it allows where absent.
     #[schemars(with = "Option<NonZeroUsize>")]
     pub listed_page: Option<NonZeroUsize>,
-    /// Who may see a namespace's packages where its listing does not say:
-    /// `public` declares them public. Where absent, they are public when
-    /// the source has no token and private when it has one, which a token
-    /// may list.
+    /// Who may see the source's packages, where a namespace's listing does
+    /// not say: `public` declares them public. Where absent, they are
+    /// public when the source has no token and private when it has one,
+    /// which a token may read.
     pub visibility: Option<Declared>,
     /// Whether an npm scope source also takes the packages its
     /// organization owns outside the scope.
@@ -102,31 +105,54 @@ pub struct RegistryOptions {
     pub listing_api: Option<String>,
     /// The registry's base URL, for a mirror or a private registry that
     /// answers as the public one does; the public registry's where absent.
+    /// A Python index's is its Simple API's, such as
+    /// `https://pypi.org/simple`.
     pub api: Option<String>,
     /// A token for a private package: npm's, sent as a bearer token;
     /// Private Packagist's Composer token, sent as HTTP Basic with the user
-    /// `token`; or a Docker Hub personal access token, exchanged with
-    /// `username` for a bearer token. crates.io takes none.
+    /// `token`; a Docker Hub personal access token, exchanged with
+    /// `username` for a bearer token; or a private Python index's, sent as
+    /// HTTP Basic with `username`. crates.io takes none.
     pub token: Option<SecretRef>,
-    /// The Docker Hub account `token` belongs to.
+    /// The Docker Hub or private Python index account `token` belongs to.
     pub username: Option<String>,
     /// How Docker Hub lists a repository's tags for a poll:
     /// `last_updated`, the most recently pushed first, where unset, or
     /// `name`.
     pub ordering: Option<TagOrdering>,
+    /// What a source naming one package does while the registry answers
+    /// that it has no such package: `fail`, as on any other refusal, where
+    /// absent, or `wait`, finding nothing yet for `unpublished_window` and
+    /// announcing the package's first versions once they are published. A
+    /// package the source has seen versions of fails once it is gone,
+    /// either way.
+    pub unpublished: Option<Unpublished>,
+    /// How long `unpublished = "wait"` waits for the package's first
+    /// version, from the poll that first finds it missing, before the poll
+    /// fails; "30d" where absent, and at most "365d".
+    pub unpublished_window: Option<Duration>,
     /// How many of the newest versions the first poll announces; none where
     /// absent (ADR-0003).
     #[serde(default)]
     pub backfill: usize,
-    /// How many of the newest versions one poll reads; 30 where absent.
+    /// How many of the newest versions one page a poll reads asks for; 30
+    /// where absent.
     #[schemars(with = "Option<NonZeroUsize>")]
     pub page: Option<NonZeroUsize>,
+    /// The most pages of crates.io's or Docker Hub's versions one poll
+    /// reads, a page after the first read only where the one before holds
+    /// nothing the poll before had read; 4 where absent, and at most 16. A
+    /// first poll reads one. A poll that stops there before it reaches
+    /// what the poll before had read says so, and `herald status` and
+    /// `herald doctor` name the source (ADR-0128).
+    #[schemars(with = "Option<NonZeroUsize>")]
+    pub pages: Option<NonZeroUsize>,
     /// How many identities the cursor remembers, newest first; 500 where
     /// absent, and at least `page`.
     #[schemars(with = "Option<NonZeroUsize>")]
     pub remembered: Option<NonZeroUsize>,
-    /// The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm, where absent, and at most four
-    /// times that.
+    /// The most of an answer parsed; "4MiB", "16MiB" on Packagist and
+    /// "32MiB" on npm and PyPI, where absent, and at most four times that.
     pub parse: Option<Size>,
 }
 
@@ -139,6 +165,7 @@ impl RegistryOptions {
     /// is not a web address.
     pub fn check(&self, registry: Registry) -> Result<(), String> {
         self.namespace_check(registry)?;
+        self.unpublished_check()?;
         if let Some(package) = self
             .package
             .as_ref()
@@ -151,9 +178,11 @@ impl RegistryOptions {
         }
         match (registry.names_its_account(), &self.username, &self.token) {
             (true, None, Some(_)) | (true, Some(_), None) => {
-                return Err(
-                    "Docker Hub exchanges a personal access token with its account's username; give both token and username".to_owned(),
-                );
+                return Err(match registry {
+                    Registry::DockerHub => "Docker Hub exchanges a personal access token with its account's username; give both token and username",
+                    _ => "a private Python index takes its token as HTTP Basic with the account's username; give both token and username",
+                }
+                .to_owned());
             }
             (false, Some(_), _) => {
                 return Err(format!(
@@ -180,6 +209,6 @@ impl RegistryOptions {
     /// How a poll of the package on `registry` reads.
     #[must_use]
     pub fn reading(&self, registry: Registry) -> Reading {
-        Reading::of(self.page, self.remembered, self.parse, registry.api().limit)
+        Reading::of(self.page, self.remembered, self.parse, registry.api().limit).paging(self.pages)
     }
 }

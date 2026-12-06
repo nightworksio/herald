@@ -1,14 +1,17 @@
 //! What every herald source shares (ADR-0001, ADR-0003): reading a bounded
 //! JSON answer, checking an answer's status, the error that names what was
-//! read, and the requests GitHub's REST API, Forgejo's API and GitLab's
-//! REST API take, which their stores share too.
+//! read, reading a listing back (ADR-0128), the requests GitHub's REST
+//! API, Forgejo's API and GitLab's REST API take, which their stores share
+//! too, and the OCI Distribution API a registry serves.
 
+pub mod back;
 mod error;
 pub mod forgejo;
 pub mod git;
 pub mod github;
 pub mod github_app;
 pub mod gitlab;
+pub mod oci;
 
 pub use error::SourceError;
 
@@ -21,6 +24,10 @@ use serde::de::DeserializeOwned;
 /// The newest releases or versions one poll reads (ADR-0003).
 pub const PAGE: usize = 30;
 
+/// The most pages of a listing one poll reads, where each it reads holds
+/// nothing the poll before had read (ADR-0128).
+pub const PAGES: usize = 4;
+
 /// The most bytes of an answer a source reads and parses, where its answers
 /// are not known to run larger (ADR-0003).
 pub const PARSE_LIMIT: usize = 4_194_304;
@@ -32,6 +39,9 @@ pub const PARSE_LIMIT: usize = 4_194_304;
 pub struct Reading {
     /// How many of the newest entries one poll reads.
     pub page: usize,
+    /// The most pages of a listing one poll reads, where each it reads
+    /// holds nothing the poll before had read (ADR-0128).
+    pub pages: usize,
     /// How many identities the cursor remembers, newest first.
     pub remembered: usize,
     /// The most bytes of an answer it parses.
@@ -54,8 +64,19 @@ impl Reading {
     ) -> Self {
         Self {
             page: page.map_or(PAGE, NonZeroUsize::get),
+            pages: PAGES,
             remembered: remembered.map_or(Self::REMEMBERED, NonZeroUsize::get),
             parse: parse.map_or(default_parse, |parse| parse.0),
+        }
+    }
+
+    /// It, reading at most `pages` pages of a listing where they are
+    /// given, and [`PAGES`] otherwise (ADR-0128).
+    #[must_use]
+    pub fn paging(self, pages: Option<NonZeroUsize>) -> Self {
+        Self {
+            pages: pages.map_or(PAGES, NonZeroUsize::get),
+            ..self
         }
     }
 
@@ -65,13 +86,19 @@ impl Reading {
     /// # Errors
     ///
     /// When the cursor remembers fewer identities than a poll reads, so it
-    /// could forget one it just read, or `parse` passes four times its
-    /// default.
+    /// could forget one it just read, `pages` passes four times its
+    /// default, or `parse` passes four times its default.
     pub fn check(&self, default_parse: usize) -> Result<(), String> {
         if self.remembered < self.page {
             return Err(format!(
                 "the cursor remembers {} identities, fewer than the {} one poll reads; make remembered at least page",
                 self.remembered, self.page
+            ));
+        }
+        let pages = PAGES.saturating_mul(4);
+        if self.pages > pages {
+            return Err(format!(
+                "make pages at most {pages}, four times its default"
             ));
         }
         let most = default_parse.saturating_mul(4);
@@ -139,6 +166,7 @@ mod tests {
             Reading::of(None, None, None, PARSE_LIMIT),
             Reading {
                 page: 30,
+                pages: 4,
                 remembered: 500,
                 parse: 4 << 20,
             }
@@ -152,6 +180,7 @@ mod tests {
             ),
             Reading {
                 page: 5,
+                pages: 4,
                 remembered: 9,
                 parse: 1 << 20,
             }
@@ -162,6 +191,7 @@ mod tests {
     fn a_reading_that_forgets_what_a_poll_reads_or_parses_too_much_is_refused() {
         let reading = |page, remembered, parse| Reading {
             page,
+            pages: PAGES,
             remembered,
             parse,
         };
@@ -173,6 +203,14 @@ mod tests {
         assert_eq!(
             reading(30, 500, (16 << 20) + 1).check(4 << 20),
             Err("make parse at most \"16MiB\", four times its default".to_owned())
+        );
+        let paging = |pages| reading(30, 500, 4 << 20).paging(NonZeroUsize::new(pages));
+        assert_eq!(paging(16).check(4 << 20), Ok(()));
+        assert_eq!(paging(1).pages, 1);
+        assert_eq!(reading(30, 500, 4 << 20).paging(None).pages, PAGES);
+        assert_eq!(
+            paging(17).check(4 << 20),
+            Err("make pages at most 16, four times its default".to_owned())
         );
     }
 
@@ -252,5 +290,26 @@ mod tests {
         for (error, sentence) in errors {
             assert_eq!(error.to_string(), sentence);
         }
+    }
+
+    #[test]
+    fn an_error_tells_the_status_it_was_answered_with_and_a_rate_limit() {
+        use herald_core::ReadFailure;
+
+        let answered = SourceError::Answered {
+            what: "x",
+            status: 401,
+        };
+        assert_eq!((answered.reached(), answered.status()), (true, Some(401)));
+        assert!(!answered.rate_limited());
+        let limited = SourceError::RateLimited {
+            reason: "slow".to_owned(),
+        };
+        assert_eq!((limited.status(), limited.rate_limited()), (None, true));
+        let unread = SourceError::Unreadable {
+            what: "x",
+            reason: "no".to_owned(),
+        };
+        assert_eq!((unread.status(), unread.rate_limited()), (None, false));
     }
 }

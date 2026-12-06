@@ -76,6 +76,7 @@ fn releases(forge: Forge, chosen: SourceOptions) -> Releases {
         pulls: crate::SourceOptions::default().pull_choice(),
         issues: crate::SourceOptions::default().issue_choice(),
         milestones: crate::SourceOptions::default().milestone_choice(),
+        missing: options.missing(),
     }
 }
 
@@ -984,3 +985,5 @@ fn a_rate_limited_package_listing_stops_the_poll_as_one() {
 }
 
 mod dotted;
+mod pages;
+mod pulls;

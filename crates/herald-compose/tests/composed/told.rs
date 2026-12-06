@@ -1,15 +1,21 @@
 //! What a run did, in the words every driver says it.
 
+use std::collections::BTreeSet;
+
 use herald_compose::{Told, told};
 use herald_config::Level;
 use herald_core::{
     Asked, Chore, Command, DestinationName, Draft, Event, Identity, Key, Place, Printed, RouteId,
-    Schedule, SourceName, Step, Visibility,
+    Schedule, Signal, SourceName, Step, Visibility,
 };
 use herald_flows::{
     Announced, Answer, Chored, Did, FollowError, Followed, Fresh, Housekept, HousekeptSchedule,
     Interacted, Job, Outcome, Remembered, Stop, Sweep, Swept, Worked,
 };
+
+mod cut;
+mod failed;
+mod pressed;
 
 fn did(did: Did) -> Worked {
     Worked {
@@ -54,6 +60,10 @@ fn refused() -> Stop {
     Stop::Refused("no".to_owned())
 }
 
+fn limit() -> Stop {
+    Stop::Limit("the run's time ran out".to_owned())
+}
+
 #[test]
 fn an_owner_s_listing_says_who_joined_and_left_and_each_member_is_named() {
     let listed = |joined: &[&str], left: &[&str]| {
@@ -89,6 +99,12 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
         ["gate: stopped: no. The next poll asks again."]
     );
     assert_eq!(
+        swept(Sweep::Missing("GitLab's project was not found".to_owned())),
+        [
+            "gate: GitLab's project was not found. The next poll reads it again, as missing = \"wait\" says."
+        ]
+    );
+    assert_eq!(
         swept(Sweep::Refused("upstream".to_owned())),
         [
             "gate: took no new release of upstream this pull, as it keeps as many tombstones of its releases as peer_share lets it; the next pull reads them again"
@@ -107,6 +123,8 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
     assert_eq!(
         swept(Sweep::Polled {
             first: false,
+            begun: BTreeSet::new(),
+            cut: false,
             found: 2,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
@@ -116,7 +134,24 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
     );
     assert_eq!(
         swept(Sweep::Polled {
+            first: false,
+            begun: BTreeSet::from([Signal::PullRequest, Signal::Issue]),
+            cut: false,
+            found: 4,
+            announced: Vec::new(),
+            cursor: Remembered::Advanced,
+            remembers: 9,
+        }),
+        [
+            "gate: 4 found, 0 new; first poll of pull-request, issue, whose events are announced as backfill asks",
+            "gate: seen and remembered: 9"
+        ]
+    );
+    assert_eq!(
+        swept(Sweep::Polled {
             first: true,
+            begun: BTreeSet::new(),
+            cut: false,
             found: 3,
             announced: Vec::new(),
             cursor: Remembered::Failed(refused()),
@@ -125,6 +160,44 @@ fn a_poll_says_what_it_found_and_what_became_of_its_cursor() {
         [
             "gate: first poll found 3; 0 announced, as backfill asks; the cursor stays where it was: no. The next poll offers them again",
             "gate: seen and remembered: 0"
+        ]
+    );
+    assert_eq!(
+        swept(Sweep::Polled {
+            first: false,
+            begun: BTreeSet::new(),
+            cut: false,
+            found: 3,
+            announced: Vec::new(),
+            cursor: Remembered::Limited(limit()),
+            remembers: 2,
+        }),
+        [
+            "gate: 3 found, 0 new; the run's limit came before every one was taken: the run's time ran out. The next poll offers the rest again",
+            "gate: seen and remembered: 2"
+        ]
+    );
+}
+
+#[test]
+fn a_package_not_published_yet_says_until_when_it_waits() {
+    let until: jiff::Timestamp = "2026-12-06T09:00:00Z".parse().unwrap();
+    assert_eq!(
+        swept(Sweep::Unpublished {
+            until,
+            cursor: Remembered::Advanced,
+        }),
+        [
+            "gate: its package is not published yet; it waits for the first version until 2026-12-06T09:00:00Z, as unpublished = \"wait\" asks"
+        ]
+    );
+    assert_eq!(
+        swept(Sweep::Unpublished {
+            until,
+            cursor: Remembered::Failed(refused()),
+        }),
+        [
+            "gate: its package is not published yet; it waits for the first version until 2026-12-06T09:00:00Z, as unpublished = \"wait\" asks; the cursor stays where it was: no"
         ]
     );
 }
@@ -231,6 +304,12 @@ fn a_report_says_its_window_how_many_it_shows_and_where_its_cursor_stands() {
         reported(Vec::new(), Remembered::Failed(Stop::Store("no".to_owned()))),
         [
             "gate:  reports 3 open pull requests; the window is not remembered: no. The next round reports it again"
+        ]
+    );
+    assert_eq!(
+        reported(Vec::new(), Remembered::Limited(limit())),
+        [
+            "gate:  reports 3 open pull requests; the run's limit came first: the run's time ran out. The next round reports the window again"
         ]
     );
 }
@@ -342,6 +421,8 @@ fn a_tag_held_for_its_release_and_one_let_go_say_so() {
     assert_eq!(
         swept(Sweep::Polled {
             first: false,
+            begun: BTreeSet::new(),
+            cut: false,
             found: 1,
             announced: vec![fresh(Some(jiff::Timestamp::UNIX_EPOCH))],
             cursor: Remembered::Advanced,
@@ -709,6 +790,8 @@ fn levels(told: &[Told]) -> Vec<Level> {
 fn a_poll_s_line_has_the_level_of_what_it_found() {
     let polled = |cursor| Sweep::Polled {
         first: false,
+        begun: BTreeSet::new(),
+        cut: false,
         found: 1,
         announced: Vec::new(),
         cursor,
@@ -724,8 +807,25 @@ fn a_poll_s_line_has_the_level_of_what_it_found() {
         (Sweep::Refused("upstream".to_owned()), Level::Warn),
         (Sweep::Ahead("upstream".to_owned()), Level::Warn),
         (Sweep::Stopped(refused()), Level::Error),
+        (Sweep::Missing("not found".to_owned()), Level::Info),
+        (
+            Sweep::Unpublished {
+                until: jiff::Timestamp::UNIX_EPOCH,
+                cursor: Remembered::Advanced,
+            },
+            Level::Info,
+        ),
+        (
+            Sweep::Unpublished {
+                until: jiff::Timestamp::UNIX_EPOCH,
+                cursor: Remembered::Failed(refused()),
+            },
+            Level::Error,
+        ),
+        (Sweep::Stopped(limit()), Level::Warn),
         (polled(Remembered::Advanced), Level::Info),
         (polled(Remembered::Kept), Level::Warn),
+        (polled(Remembered::Limited(limit())), Level::Warn),
         (polled(Remembered::Failed(refused())), Level::Error),
         (
             Sweep::Listed {
@@ -768,6 +868,14 @@ fn an_announcement_and_a_chore_have_the_level_of_what_became_of_them() {
                 reason: refused(),
             },
             Level::Error,
+        ),
+        (
+            Outcome::Stopped {
+                landed: Vec::new(),
+                remaining: vec![Step::Post],
+                reason: limit(),
+            },
+            Level::Warn,
         ),
     ] {
         assert_eq!(told::report(&announced(outcome.clone())).level, level);
@@ -852,58 +960,5 @@ fn a_job_s_lines_have_the_level_of_what_it_did() {
     assert_eq!(
         levels(&told::worked(&did(Did::Interacted(interacted.to_vec())))),
         [Level::Error, Level::Error, Level::Info]
-    );
-}
-
-#[test]
-fn a_press_says_where_it_was_answered_or_why_it_was_not() {
-    let pressed = herald_core::Pressed {
-        destination: DestinationName::new("chat"),
-        workspace: Some("T1".to_owned()),
-        place: Place::new("100"),
-        message: "1.2".to_owned(),
-        user: "ana".to_owned(),
-        button: herald_core::OfferButton {
-            verb: herald_core::Verb::Review,
-            id: herald_core::OfferId::drawn([1; herald_core::OFFER_BYTES]),
-            stage: herald_core::Stage::Pressed,
-        },
-    };
-    let pressing = |trouble: Option<&str>, sent: Result<(), String>| {
-        told::worked(&did(Did::Pressed(Box::new(herald_flows::Pressing {
-            pressed: pressed.clone(),
-            answer: Answer {
-                said: "Review it.".to_owned(),
-                public: false,
-                trouble: trouble.map(str::to_owned),
-                button: None,
-            },
-            sent,
-        }))))
-    };
-    let answered = pressing(None, Ok(()));
-    assert_eq!(answered, ["chat: a press of review was answered in 100"]);
-    assert_eq!(levels(&answered), [Level::Info]);
-    let troubled = pressing(Some("down"), Ok(()));
-    assert_eq!(
-        troubled,
-        ["chat: a press of review could not be answered: down"]
-    );
-    assert_eq!(levels(&troubled), [Level::Error]);
-    let unsent = pressing(None, Err("refused".to_owned()));
-    assert_eq!(
-        unsent,
-        ["chat: the answer to a press of review could not be sent: refused"]
-    );
-    assert_eq!(levels(&unsent), [Level::Error]);
-    assert_eq!(
-        told::unworked(
-            &Job::Press {
-                pressed: Box::new(pressed),
-                replying: herald_kinds::Replying::new(()),
-            },
-            &Ok(())
-        ),
-        "herald stopped before it worked a press on chat"
     );
 }

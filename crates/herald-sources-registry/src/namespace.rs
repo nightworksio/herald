@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use herald_core::{Listed, Listing, Origin, Owner, Selection, Visibility, media, status};
-use herald_kinds::{Expand, Expanded, Poll, Unlisted, Unpolled};
+use herald_kinds::{Expand, Expanded, Poll, Probed, Unlisted, Unpolled};
 use herald_ports::{
     Boxed, DynHttp, Erased, Http as _, Method, Request, Response, Secret, SecretText,
 };
@@ -15,7 +15,7 @@ use jiff::SignedDuration;
 
 use crate::kind::{Versions, bearer};
 use crate::options::{CratesOwner, RegistryOptions, VendorListing};
-use crate::{Package, Registry, crates_io, docker_hub, npm, packagist};
+use crate::{Lister, Package, Registry, crates_io, docker_hub, npm, packagist};
 
 /// One page of a namespace's listing: each package's name, with who may
 /// see it where the listing says, and whether a next page follows.
@@ -28,6 +28,7 @@ pub(crate) struct Page {
 /// its own.
 #[derive(Debug)]
 pub(crate) struct Namespaced {
+    lister: Lister,
     registry: Registry,
     namespace: String,
     asker: Package,
@@ -39,16 +40,17 @@ pub(crate) struct Namespaced {
 }
 
 impl Namespaced {
-    /// The packages of `namespace` on `registry`, taken as `options` say,
+    /// The packages of `namespace` on `lister`, taken as `options` say,
     /// asked with `token`.
     pub(crate) fn new(
-        registry: Registry,
+        lister: Lister,
         namespace: &str,
         options: &RegistryOptions,
         token: Option<Secret>,
     ) -> Self {
+        let registry = lister.registry();
         let asker = Package::new(registry, namespace, options);
-        let listing_api = (registry == Registry::Packagist
+        let listing_api = (lister == Lister::Packagist
             && options.listing() == VendorListing::Packagist)
             .then(|| {
                 options
@@ -59,6 +61,7 @@ impl Namespaced {
                     .to_owned()
             });
         Self {
+            lister,
             registry,
             namespace: namespace.to_owned(),
             bases: listing_api.as_ref().map_or_else(Vec::new, |listing| {
@@ -76,18 +79,18 @@ impl Namespaced {
     /// whose id is `id`.
     fn page_url(&self, number: usize, id: Option<u64>) -> String {
         let api = self.asker.api();
-        let page = self.options.listed_page(self.registry);
-        match self.registry {
-            Registry::Npm => format!("{api}{}", npm::org_path(&self.namespace)),
-            Registry::Packagist => match &self.listing_api {
+        let page = self.options.listed_page(self.lister);
+        match self.lister {
+            Lister::Npm => format!("{api}{}", npm::org_path(&self.namespace)),
+            Lister::Packagist => match &self.listing_api {
                 Some(listing) => format!("{listing}{}", packagist::vendor_path(&self.namespace)),
                 None => format!("{api}{}", packagist::COMPOSER),
             },
-            Registry::CratesIo => format!(
+            Lister::CratesIo => format!(
                 "{api}{}",
                 crates_io::crates_path(self.owner(), id.unwrap_or_default(), page, number)
             ),
-            Registry::DockerHub => format!(
+            Lister::DockerHub => format!(
                 "{api}{}",
                 docker_hub::repositories_path(&self.namespace, page, number)
             ),
@@ -117,14 +120,14 @@ impl Namespaced {
     fn page(&self, response: &Response) -> Result<Page, Unlisted> {
         let limit = self.options.reading(self.registry).parse;
         let body = &response.body;
-        match self.registry {
-            Registry::Npm => npm::org_packages(limit, &self.namespace, self.options.unscoped, body),
-            Registry::Packagist => match self.listing_api {
+        match self.lister {
+            Lister::Npm => npm::org_packages(limit, &self.namespace, self.options.unscoped, body),
+            Lister::Packagist => match self.listing_api {
                 Some(_) => packagist::vendor_packages(limit, &self.namespace, body),
                 None => packagist::composer_packages(limit, &self.namespace, body),
             },
-            Registry::CratesIo => crates_io::crates(limit, body),
-            Registry::DockerHub => docker_hub::repositories(limit, &self.namespace, body),
+            Lister::CratesIo => crates_io::crates(limit, body),
+            Lister::DockerHub => docker_hub::repositories(limit, &self.namespace, body),
         }
         .map_err(failed)
     }
@@ -132,7 +135,7 @@ impl Namespaced {
     /// The id crates.io gives the owner the source names, asked with
     /// `http`; none on other registries.
     async fn owner_id(&self, http: &dyn DynHttp) -> Result<Option<u64>, Unlisted> {
-        if self.registry != Registry::CratesIo {
+        if self.lister != Lister::CratesIo {
             return Ok(None);
         }
         let url = format!(
@@ -162,7 +165,7 @@ impl Namespaced {
             path: name,
             topics: Vec::new(),
             properties: BTreeMap::new(),
-            visibility: visibility.unwrap_or_else(|| self.options.listed_visibility()),
+            visibility: visibility.unwrap_or_else(|| self.options.visibility()),
             archived: false,
             fork: false,
             template: false,
@@ -179,7 +182,7 @@ impl Namespaced {
         let fingerprint = self.fingerprint();
         let etag = known
             .filter(|known| known.fingerprint == fingerprint && known.pages.len() == 1)
-            .filter(|_| !self.registry.pages_its_listing())
+            .filter(|_| !self.lister.pages())
             .and_then(|known| known.pages.first().cloned().flatten());
         let bearer = bearer(&self.asker, http, self.token.as_ref())
             .await
@@ -198,7 +201,7 @@ impl Namespaced {
             if asked.is_some() && answer.status == status::NOT_MODIFIED {
                 return Ok(Expanded::Unchanged);
             }
-            self.answered(&answer)?;
+            self.answered(&answer, bearer.is_some())?;
             let page = self.page(&answer)?;
             if let Some((name, _)) = page
                 .packages
@@ -206,7 +209,7 @@ impl Namespaced {
                 .find(|(name, _)| !self.registry.writes_package(name))
             {
                 return Err(failed(SourceError::Unreadable {
-                    what: self.registry.listing(),
+                    what: self.lister.listing(),
                     reason: format!(
                         "it names \"{name}\", which is not a package's name: {}, of letters, digits, '.', '_' and '-'",
                         self.registry.shape()
@@ -224,7 +227,7 @@ impl Namespaced {
                 return Err(Unlisted::Over(format!(
                     "{} lists more than {most_listed} packages, most_listed; raise it, or name a narrower {}",
                     self.namespace,
-                    self.registry.namespace_key()
+                    self.lister.key()
                 )));
             }
             if !more {
@@ -252,22 +255,86 @@ impl Namespaced {
         })
     }
 
-    /// Whether `answer` is a listing: npm's refusal to list an
-    /// organization says how to list it.
-    fn answered(&self, answer: &Response) -> Result<(), Unlisted> {
-        let refused = [status::UNAUTHORIZED, status::FORBIDDEN, status::NOT_FOUND];
-        if self.registry == Registry::Npm && refused.contains(&answer.status) {
-            return Err(Unlisted::Failed(Unpolled::Unreadable(format!(
-                "npm answered {} to the listing of the organization {}; give a token that may read it, or name its packages one by one with package",
-                answer.status, self.namespace
-            ))));
+    /// Whether `answer` is a listing, asked with a token where `signed`
+    /// says: npm's refusal to list an organization, and Docker Hub's to
+    /// list a namespace without a sign-in, say how to list it.
+    fn answered(&self, answer: &Response, signed: bool) -> Result<(), Unlisted> {
+        let denied = [status::UNAUTHORIZED, status::FORBIDDEN];
+        let said = match self.lister {
+            Lister::Npm
+                if denied.contains(&answer.status) || answer.status == status::NOT_FOUND =>
+            {
+                Some(format!(
+                    "npm answered {} to the listing of the organization {}; give a token that may read it, or name its packages one by one with package",
+                    answer.status, self.namespace
+                ))
+            }
+            Lister::DockerHub if !signed && denied.contains(&answer.status) => Some(format!(
+                "Docker Hub answered {} to the listing of the namespace {}, as it lists at most {} of a namespace's repositories without a sign-in; give username and token, or name its repositories one by one with package",
+                answer.status,
+                self.namespace,
+                docker_hub::ANONYMOUS_LISTED
+            )),
+            _ => None,
+        };
+        match said {
+            Some(said) => Err(Unlisted::Failed(Unpolled::answered(answer.status, said))),
+            None => answered(self.lister.listing(), answer).map_err(failed),
         }
-        answered(self.registry.listing(), answer).map_err(failed)
     }
 }
 
 fn failed(error: SourceError) -> Unlisted {
-    Unlisted::Failed(Unpolled::unreadable(error))
+    Unlisted::Failed(Unpolled::unread(error))
+}
+
+/// Why a listing failed, in plain words.
+fn said(unlisted: Unlisted) -> String {
+    match unlisted {
+        Unlisted::Over(said) => said,
+        Unlisted::Failed(unpolled) => unpolled.into_reason(),
+    }
+}
+
+impl Namespaced {
+    /// What reading the first page of a Docker Hub namespace's listing
+    /// through `http` finds that doctor's listing of the namespace does not
+    /// name: a token Docker Hub does not exchange, a page that counts no
+    /// repositories, or a namespace holding more repositories than Docker
+    /// Hub lists without a sign-in where the source gives none. A refused
+    /// or unreachable page is named by that listing, at the same key.
+    async fn check(&self, http: &dyn DynHttp) -> Vec<Probed> {
+        if self.lister != Lister::DockerHub {
+            return Vec::new();
+        }
+        let bearer = match bearer(&self.asker, http, self.token.as_ref()).await {
+            Ok(bearer) => bearer,
+            Err(unpolled) => {
+                return vec![Probed::gap("token", unpolled.into_reason())];
+            }
+        };
+        let request = self.request(self.page_url(1, None), bearer.as_ref(), None);
+        let Ok(answer) = Erased(http).send(request).await else {
+            return Vec::new();
+        };
+        if self.answered(&answer, bearer.is_some()).is_err() {
+            return Vec::new();
+        }
+        match docker_hub::counted(self.options.reading(self.registry).parse, &answer.body) {
+            Ok(count) if bearer.is_none() && count > docker_hub::ANONYMOUS_LISTED => {
+                vec![Probed::gap(
+                    "token",
+                    format!(
+                        "the namespace {} holds {count} repositories, and Docker Hub lists at most {} of them without a sign-in; give username and token",
+                        self.namespace,
+                        docker_hub::ANONYMOUS_LISTED
+                    ),
+                )]
+            }
+            Ok(_) => Vec::new(),
+            Err(error) => vec![Probed::gap(self.lister.key(), said(failed(error)))],
+        }
+    }
 }
 
 impl Expand for Namespaced {
@@ -280,7 +347,7 @@ impl Expand for Namespaced {
     }
 
     fn owner_key(&self) -> &'static str {
-        self.registry.namespace_key()
+        self.lister.key()
     }
 
     fn member_nouns(&self) -> (&'static str, &'static str) {
@@ -311,6 +378,7 @@ impl Expand for Namespaced {
         Arc::new(Versions {
             package: Package::new(self.registry, &package.path, &self.options),
             token: self.token.clone(),
+            waits: None,
         })
     }
 
@@ -332,6 +400,10 @@ impl Expand for Namespaced {
         self.selection.takes(package)
     }
 
+    fn probed<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Vec<Probed>> {
+        Box::pin(self.check(http))
+    }
+
     fn fingerprint(&self) -> String {
         herald_core::digest(&format!(
             "{:?}\n{}\n{}\n{:?}\n{:?}\n{:?}\n{}\n{:?}\n{}",
@@ -342,8 +414,8 @@ impl Expand for Namespaced {
             self.selection,
             self.options.listing(),
             self.options.unscoped,
-            self.options.listed_visibility(),
-            self.options.listed_page(self.registry)
+            self.options.visibility(),
+            self.options.listed_page(self.lister)
         ))
     }
 }

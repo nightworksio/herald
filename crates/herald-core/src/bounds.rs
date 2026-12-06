@@ -99,11 +99,13 @@ impl<C: Counted> Count<C> {
     pub const DEFAULT: Self = Self(C::DEFAULT, PhantomData);
     /// The most a config may set: four times the default.
     pub const MOST: Self = Self(C::DEFAULT * 4, PhantomData);
+    /// The least a config may set: one.
+    pub const LEAST: Self = Self(1, PhantomData);
 
     /// `count` as a setting, where it lies from 1 to [`Self::MOST`].
     #[must_use]
     pub fn new(count: u8) -> Option<Self> {
-        (1..=Self::MOST.0)
+        (Self::LEAST.0..=Self::MOST.0)
             .contains(&count)
             .then_some(Self(count, PhantomData))
     }
@@ -223,12 +225,12 @@ impl Counted for WriteAttempts {
     const KEY: &str = "attempts";
     const VERB: &str = "makes";
     const UNIT: &str = "attempts";
-    const DESCRIPTION: &str =
-        "How many times the store tries a write that lost a race to an unrelated write";
+    const DESCRIPTION: &str = "How many times the store tries a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made";
     const DEFAULT: u8 = 3;
 }
 
-/// How many times a store tries a write that lost a race.
+/// How many times a store tries a write that lost a race, or that met an
+/// unreachable store and was read back as not made.
 pub type Attempts = Count<WriteAttempts>;
 
 #[cfg(test)]
@@ -325,7 +327,7 @@ mod tests {
         assert_eq!(schema["maximum"], 12);
         assert_eq!(
             schema["description"],
-            "How many times the store tries a write that lost a race to an unrelated write, 3 by default."
+            "How many times the store tries a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, 3 by default."
         );
     }
 }

@@ -478,7 +478,7 @@ fn an_owner_no_organization_names_is_listed_as_a_user() {
             &gone,
             None
         ),
-        Err(Unlisted::Failed(Unpolled::Unreadable(_)))
+        Err(Unlisted::Failed(Unpolled::Answered { status: 404, .. }))
     ));
     let known_gone = ScriptedHttp::new(vec![answer(404, &json!({}), "", false)]);
     assert!(matches!(
@@ -605,7 +605,7 @@ fn a_listing_that_fails_or_names_a_next_page_after_an_empty_one_stops() {
     ]);
     assert!(matches!(
         listed(&source, &partway, None),
-        Err(Unlisted::Failed(Unpolled::Unreadable(_)))
+        Err(Unlisted::Failed(Unpolled::Answered { status: 500, .. }))
     ));
     let limited = ScriptedHttp::new(vec![answer(429, &json!({}), "", false)]);
     assert!(matches!(

@@ -1,4 +1,5 @@
 use herald_core::{Visibility, unreserved};
+use herald_wire::back::Stamp;
 use herald_wire::{SourceError, read};
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -37,10 +38,32 @@ pub(crate) fn exchanged(response: &herald_ports::Response) -> Option<String> {
 /// What Docker Hub's listing of a namespace's repositories is called.
 pub(crate) const REPOSITORIES: &str = "Docker Hub's repositories of a namespace";
 
+/// The most of a namespace's repositories Docker Hub lists to a request
+/// without a sign-in: a page past them is refused.
+pub(crate) const ANONYMOUS_LISTED: usize = 100;
+
+/// What doctor says of a namespace source without a sign-in.
+pub(crate) const ANONYMOUS_NOTE: &str = "Docker Hub lists at most 100 of a namespace's repositories without a sign-in, so a namespace holding more fails its listing until the source gives username and token; herald doctor --online counts them.";
+
 #[derive(Deserialize)]
 struct Repositories {
     results: Vec<Repository>,
     next: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Counted {
+    count: usize,
+}
+
+/// How many repositories the namespace whose listing's page is `body`
+/// holds, as the page says.
+///
+/// # Errors
+///
+/// Where the page says no count.
+pub(crate) fn counted(limit: usize, body: &[u8]) -> Result<usize, SourceError> {
+    read::<Counted>(REPOSITORIES, limit, body).map(|counted| counted.count)
 }
 
 #[derive(Deserialize)]
@@ -60,6 +83,22 @@ pub(crate) const OFFICIAL: &str = "library";
 #[derive(Deserialize)]
 struct Tags {
     results: Vec<Tag>,
+}
+
+/// The page after one of a repository's tags, as Docker Hub names it.
+#[derive(Deserialize)]
+struct Paged {
+    next: Option<String>,
+}
+
+/// Where a page of a repository's tags, listed the most recently pushed
+/// first, writes when each was pushed (ADR-0128).
+pub(crate) const STAMP: Stamp = Stamp::under(&["results"], "last_updated");
+
+/// The URL of the page of tags after `body`, a page of them parsed within
+/// `limit` bytes, where it names one.
+pub(crate) fn next(limit: usize, body: &[u8]) -> Option<String> {
+    read::<Paged>(API.versions, limit, body).ok()?.next
 }
 
 #[derive(Deserialize)]
@@ -206,8 +245,8 @@ pub(crate) const PERMITS: &[Permit] = &[
     },
     Permit {
         feature: "list a namespace's repositories",
-        platform_permission: &["Repo Read-only"],
-        why: "Docker Hub lists public repositories with no credential, and private ones to a token that may read them",
+        platform_permission: &["Repo Public Read-only", "Repo Read-only"],
+        why: "Docker Hub lists at most 100 of a namespace's public repositories with no credential, all of them to a token that may read public repositories, and private ones to a token that may read them",
         documented: &[
             "https://docs.docker.com/reference/api/hub/latest/",
             "https://docs.docker.com/security/access-tokens/reference/#personal-access-token-permissions",

@@ -309,10 +309,7 @@ fn gitlab_handed(answer: &Response, held: Option<&str>) -> Answered {
 impl ForgeMergeWriter {
     /// The write credential, where it holds one now.
     fn held(&self) -> Option<Secret> {
-        match &self.token {
-            Token::Named(secret) | Token::Run(secret) => Some(secret.clone()),
-            Token::Minted(minted) => minted.current(),
-        }
+        self.token.held()
     }
 
     /// The GraphQL request posting `body` to GitHub with the write

@@ -324,10 +324,12 @@ fn a_poll_reads_each_forge_s_newest_issues_under_their_validators() {
         ]
     );
     assert_eq!(found.listings[KEPT].etag.as_deref(), Some("\"i\""));
+    assert_eq!(found.ids[KEPT], ["1:open", "2:closed"]);
     let quiet = ScriptedHttp::new(vec![answer(304, &Value::Null, None)]);
     let (changed, found) = polled(Forge::GitHub, &quiet, Some(&cursor)).unwrap();
     assert!(!changed);
     assert_eq!(found.listings[KEPT].etag.as_deref(), Some("\"old\""));
+    assert_eq!(found.ids, BTreeMap::new());
     let listed = |iid: u64, state: &str| {
         json!({
             "iid": iid, "title": "t", "web_url": format!("https://gitlab.com/o/r/-/issues/{iid}"), "state": state,
@@ -365,6 +367,134 @@ fn a_poll_reads_each_forge_s_newest_issues_under_their_validators() {
     );
 }
 
+/// A cursor keeping `states` of the issues it listed.
+fn listed_as(states: &[&str]) -> Cursor {
+    Cursor {
+        ids: BTreeMap::from([(
+            KEPT.to_owned(),
+            states.iter().map(|state| (*state).to_owned()).collect(),
+        )]),
+        ..Cursor::default()
+    }
+}
+
+#[test]
+fn an_issue_open_after_a_poll_listed_it_closed_reads_as_reopened_when_it_last_changed() {
+    let body = json!([
+        issue(4, "open", &json!({})),
+        issue(5, "open", &json!({ "updated_at": "2026-11-18T12:00:00Z" })),
+        issue(6, "open", &json!({})),
+        issue(7, "closed", &json!({})),
+    ]);
+    let cursor = listed_as(&["5:open", "4:closed", "8:closed", "unread", "9:gone"]);
+    for forge in [Forge::GitHub, Forge::Forgejo] {
+        let http = ScriptedHttp::new(vec![answer(200, &body, None)]);
+        let (_, found) = polled(forge, &http, Some(&cursor)).unwrap();
+        let identities: Vec<&str> = found
+            .events
+            .iter()
+            .map(|event| event.identity().as_str())
+            .collect();
+        assert_eq!(
+            identities,
+            [
+                "github.com/7/issue/4/reopened/1794996000",
+                "github.com/7/issue/6/opened",
+                "github.com/7/issue/7/closed/1794999600"
+            ],
+            "{forge:?}"
+        );
+        let reopened = &found.events[0];
+        assert_eq!(reopened.title(), "Issue #4 reopened: Crash on start");
+        assert_eq!(
+            reopened.attributes()["action"],
+            Attribute::Text("reopened".to_owned())
+        );
+        assert!(!reopened.attributes().contains_key("state_reason"));
+        assert_eq!(
+            found.ids[KEPT],
+            ["4:open", "5:open", "6:open", "7:closed", "8:closed"]
+        );
+    }
+    let listed = |iid: u64, state: &str| {
+        json!({
+            "iid": iid, "title": "t", "web_url": format!("https://gitlab.com/o/r/-/issues/{iid}"), "state": state,
+            "author": { "username": "ann" }, "closed_at": null, "created_at": "2026-11-18T08:00:00Z",
+            "updated_at": "2026-11-18T10:00:00Z", "labels": [],
+        })
+    };
+    let gitlab = ScriptedHttp::new(vec![answer(
+        200,
+        &json!([listed(3, "opened"), listed(2, "closed")]),
+        None,
+    )]);
+    let (_, found) = polled(
+        Forge::GitLab,
+        &gitlab,
+        Some(&listed_as(&["3:closed", "2:open"])),
+    )
+    .unwrap();
+    let identities: Vec<&str> = found
+        .events
+        .iter()
+        .map(|event| event.identity().as_str())
+        .collect();
+    assert_eq!(
+        identities,
+        [
+            "github.com/7/issue/3/reopened/1794996000",
+            "github.com/7/issue/2/closed/1794996000"
+        ]
+    );
+    assert_eq!(found.ids[KEPT], ["3:open", "2:closed"]);
+}
+
+#[test]
+fn an_issue_reopened_again_after_another_closing_is_announced_again() {
+    let mut cursor = listed_as(&["4:closed"]);
+    let mut announced = Vec::new();
+    for (state, extra) in [
+        ("open", json!({ "updated_at": "2026-11-18T12:00:00Z" })),
+        ("open", json!({ "updated_at": "2026-11-18T13:00:00Z" })),
+        ("closed", json!({ "closed_at": "2026-11-18T14:00:00Z" })),
+        ("open", json!({ "updated_at": "2026-11-18T15:00:00Z" })),
+    ] {
+        let http = ScriptedHttp::new(vec![answer(200, &json!([issue(4, state, &extra)]), None)]);
+        let (_, found) = polled(Forge::GitHub, &http, Some(&cursor)).unwrap();
+        announced.extend(
+            found
+                .events
+                .iter()
+                .map(|event| event.identity().as_str().to_owned()),
+        );
+        cursor.ids = found.ids;
+    }
+    assert_eq!(
+        announced,
+        [
+            "github.com/7/issue/4/reopened/1795003200",
+            "github.com/7/issue/4/closed/1795010400",
+            "github.com/7/issue/4/reopened/1795014000"
+        ]
+    );
+}
+
+#[test]
+fn a_poll_keeps_the_state_of_the_issues_it_listed_first_then_of_the_rest_as_many_as_it_remembers() {
+    let body = json!([issue(3, "closed", &json!({})), issue(9, "open", &json!({}))]);
+    let issues = listed(Forge::GitHub, usize::MAX, body.to_string().as_bytes()).unwrap();
+    let kept = States::kept(Some(&listed_as(&["1:open", "3:open", "2:closed"])));
+    assert_eq!(
+        kept.after(&issues, 3).written(),
+        ["3:closed", "9:open", "1:open"]
+    );
+    assert_eq!(
+        kept.after(&issues, 5).written(),
+        ["3:closed", "9:open", "1:open", "2:closed"]
+    );
+    assert_eq!(States::kept(None), States::default());
+}
+
 #[test]
 fn a_listing_that_cannot_be_read_is_named_in_the_poll_s_reason() {
     for (forge, what) in [
@@ -374,7 +504,10 @@ fn a_listing_that_cannot_be_read_is_named_in_the_poll_s_reason() {
     ] {
         let refused = ScriptedHttp::new(vec![answer(500, &json!({}), None)]);
         match polled(forge, &refused, None) {
-            Err(Unpolled::Unreadable(reason)) => assert!(reason.contains(what), "{reason}"),
+            Err(Unpolled::Answered {
+                status: 500,
+                reason,
+            }) => assert!(reason.contains(what), "{reason}"),
             other => panic!("{forge:?}: {other:?}"),
         }
     }
@@ -564,4 +697,39 @@ fn a_github_bot_account_is_a_bot_whatever_its_login() {
     .event
     .unwrap();
     assert_eq!(opened.attributes()["bot"], Attribute::Flag(true));
+}
+
+#[test]
+fn a_poll_reads_gitlab_s_issues_back_by_page_number_until_a_page_holds_one_it_had_read() {
+    let since = "2026-11-18T09:00:00Z";
+    let listed = |iid: u64, updated: &str| {
+        json!({
+            "iid": iid, "title": "t", "web_url": format!("https://gitlab.com/o/r/-/issues/{iid}"), "state": "opened",
+            "author": { "username": "ann" }, "closed_at": null, "created_at": "2026-11-18T08:00:00Z",
+            "updated_at": updated, "labels": ["bug"],
+        })
+    };
+    let full: Vec<Value> = (1..=30)
+        .map(|iid| listed(iid, "2026-11-18T10:00:00Z"))
+        .collect();
+    let http = ScriptedHttp::new(vec![
+        answer(200, &Value::Array(full), None),
+        answer(200, &json!([listed(31, since)]), None),
+    ]);
+    let cursor = Cursor {
+        reached: BTreeMap::from([(KEPT.to_owned(), since.parse().unwrap())]),
+        ..Cursor::default()
+    };
+    let (_, found) = polled(Forge::GitLab, &http, Some(&cursor)).unwrap();
+    let asked: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
+    assert_eq!(asked.len(), 2);
+    assert_eq!(asked[1], format!("{}&page=2", asked[0]));
+    assert_eq!(found.events.len(), 31);
+    assert_eq!(
+        found.events[30].identity().as_str(),
+        "github.com/7/issue/31/opened"
+    );
+    assert_eq!(found.ids[KEPT].len(), 31);
+    assert_eq!(found.reached[KEPT].to_string(), "2026-11-18T10:00:00Z");
+    assert!(!found.cut);
 }

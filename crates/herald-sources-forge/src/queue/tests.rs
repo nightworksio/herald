@@ -169,7 +169,10 @@ fn forgejo_pages_until_a_page_is_empty() {
 #[test]
 fn a_page_that_fails_or_does_not_read_fails_the_listing() {
     let (refused, _) = listed(Forge::GitLab, false, LISTED, vec![answer(403, &json!({}))]);
-    assert!(matches!(refused, Err(Unpolled::Unreadable(_))));
+    assert!(matches!(
+        refused,
+        Err(Unpolled::Answered { status: 403, .. })
+    ));
     let (unread, _) = listed(Forge::GitLab, false, LISTED, vec![answer(200, &json!({}))]);
     assert!(matches!(unread, Err(Unpolled::Unreadable(_))));
     let (unreached, _) = listed(Forge::Forgejo, false, LISTED, Vec::new());
@@ -264,7 +267,10 @@ fn a_detail_that_fails_or_does_not_read_fails_the_listing() {
         ],
     ] {
         let (failed, _) = listed(Forge::GitHub, false, (MOST_OPEN, MOST_PULLS), answers);
-        assert!(matches!(failed, Err(Unpolled::Unreadable(_))));
+        assert!(matches!(
+            failed,
+            Err(Unpolled::Unreadable(_) | Unpolled::Answered { status: 404, .. })
+        ));
     }
 }
 
@@ -433,7 +439,10 @@ fn a_failed_listing_names_what_it_read_on_each_forge_and_path() {
     let named = |forge, tokened| {
         let (failed, _) = listed(forge, tokened, LISTED, vec![answer(500, &json!({}))]);
         match failed {
-            Err(Unpolled::Unreadable(why)) => why,
+            Err(Unpolled::Answered {
+                status: 500,
+                reason,
+            }) => reason,
             other => panic!("{other:?}"),
         }
     };

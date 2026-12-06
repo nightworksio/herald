@@ -447,7 +447,9 @@ struct FileSchema {
     render: Option<RenderFile>,
     /// How a run holds and keeps an announcement.
     announce: Option<AnnounceFile>,
-    /// How many routes and sources a run goes through at once.
+    /// How many routes and sources a run goes through at once, how many
+    /// polls of a source in a row may fail before one fails the run, and
+    /// how long a poll takes work.
     run: Option<RunFile>,
     /// How doctor judges the config.
     doctor: Option<DoctorFile>,

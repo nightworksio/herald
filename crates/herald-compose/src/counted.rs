@@ -1,10 +1,13 @@
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use std::fmt;
 
 use herald_ports::{
-    Binding, DynInfer, Heard, Http, HttpError, Infer, InferError, Inference, Request, Response,
-    Scrubber,
+    Binding, Clock, DynInfer, DynTimer, Heard, Http, HttpError, Infer, InferError, Inference,
+    Outbound, Request, Response, Retry, Scrubber,
 };
+use jiff::{SignedDuration, Timestamp};
 
 use crate::host::Host;
 
@@ -13,13 +16,156 @@ use crate::host::Host;
 /// requests is kept, and makes each secret a request carries known to the
 /// scrubber herald's log and output share, a token minted at run time
 /// among them, each request heard where it is given what hears it
-/// (ADR-0089).
+/// (ADR-0089), and a request it may repeat sent again as its retry says
+/// where it is given what waits (ADR-0125).
 #[derive(Debug, Clone)]
 pub struct Counted<H> {
     http: H,
     made: Arc<AtomicUsize>,
     scrubber: Option<Scrubber>,
     heard: Heard,
+    retrying: Retrying,
+}
+
+/// How a connection sends a request again: its settings, what waits
+/// between sendings, where the host gives one, and when the runs under way
+/// are stopped, where the host stops them; none is sent again where it
+/// gives nothing that waits (ADR-0125).
+#[derive(Clone)]
+pub struct Retrying {
+    retry: Retry,
+    timer: Option<Arc<dyn DynTimer + Send + Sync>>,
+    deadlines: Option<Deadlines>,
+}
+
+impl Retrying {
+    /// Nothing sent again.
+    pub const NEVER: Self = Self {
+        retry: Retry::NEVER,
+        timer: None,
+        deadlines: None,
+    };
+
+    /// Sending again as `retry` says, waiting on `timer` where there is one.
+    #[must_use]
+    pub const fn new(retry: Retry, timer: Option<Arc<dyn DynTimer + Send + Sync>>) -> Self {
+        Self {
+            retry,
+            timer,
+            deadlines: None,
+        }
+    }
+
+    /// Sending again as `outbound` says, waiting on what `host` offers.
+    #[must_use]
+    pub(crate) fn of<H: Host>(host: &H, outbound: &Outbound) -> Self {
+        Self::new(outbound.retry, host.timer())
+    }
+
+    /// The same, taking no wait that ends at or past the earliest of
+    /// `deadlines`, where they are given.
+    #[must_use]
+    pub(crate) fn within(self, deadlines: Option<Deadlines>) -> Self {
+        Self { deadlines, ..self }
+    }
+
+    /// How long to wait before sending again a request whose sending
+    /// numbered `sent` came to `answer`; none where it is not sent again,
+    /// or the wait would end at or past when a run under way is stopped.
+    fn wait(&self, sent: u32, answer: &Result<Response, HttpError>) -> Option<SignedDuration> {
+        self.retry.wait(sent, answer).filter(|wait| {
+            !self
+                .deadlines
+                .as_ref()
+                .is_some_and(|deadlines| deadlines.crossed(*wait))
+        })
+    }
+}
+
+impl fmt::Debug for Retrying {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Retrying")
+            .field("retry", &self.retry)
+            .field("bounded", &self.deadlines.is_some())
+            .field("waits", &self.timer.is_some())
+            .finish()
+    }
+}
+
+/// When the host stops each run under way, where it stops one, read on its
+/// clock: a connection every run shares takes no wait to send a request
+/// again that would end at or past the earliest (ADR-0125).
+#[derive(Clone)]
+pub(crate) struct Deadlines {
+    clock: Arc<dyn Clock + Send>,
+    held: Arc<Mutex<Vec<Timestamp>>>,
+}
+
+impl Deadlines {
+    /// None held, read on `clock`.
+    pub(crate) fn new(clock: impl Clock + Send + 'static) -> Self {
+        Self {
+            clock: Arc::new(clock),
+            held: Arc::default(),
+        }
+    }
+
+    /// `until`, where it is some, held among them until what this returns
+    /// is dropped.
+    pub(crate) fn hold(&self, until: Option<Timestamp>) -> Held {
+        if let Some(until) = until {
+            self.held
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(until);
+        }
+        Held {
+            deadlines: self.clone(),
+            until,
+        }
+    }
+
+    /// Whether a wait of `wait` from now ends at or past the earliest held.
+    fn crossed(&self, wait: SignedDuration) -> bool {
+        let earliest = self
+            .held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .min()
+            .copied();
+        earliest.is_some_and(|until| {
+            !self
+                .clock
+                .now()
+                .checked_add(wait)
+                .is_ok_and(|end| end < until)
+        })
+    }
+}
+
+/// When the host stops one run, held among the [`Deadlines`] until it is
+/// dropped.
+#[must_use]
+pub(crate) struct Held {
+    deadlines: Deadlines,
+    until: Option<Timestamp>,
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let Some(until) = self.until else {
+            return;
+        };
+        let mut held = self
+            .deadlines
+            .held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(at) = held.iter().position(|kept| *kept == until) {
+            held.swap_remove(at);
+        }
+    }
 }
 
 impl<H> Counted<H> {
@@ -31,6 +177,7 @@ impl<H> Counted<H> {
             made,
             scrubber: None,
             heard: Heard::DEAF,
+            retrying: Retrying::NEVER,
         }
     }
 
@@ -43,6 +190,7 @@ impl<H> Counted<H> {
             made,
             scrubber: Some(scrubber),
             heard: Heard::DEAF,
+            retrying: Retrying::NEVER,
         }
     }
 
@@ -51,15 +199,38 @@ impl<H> Counted<H> {
     pub(crate) fn hearing(self, heard: Heard) -> Self {
         Self { heard, ..self }
     }
+
+    /// The same, a request it may repeat sent again as `retrying` says.
+    #[must_use]
+    pub(crate) fn retrying(self, retrying: Retrying) -> Self {
+        Self { retrying, ..self }
+    }
 }
 
-impl<H: Http> Http for Counted<H> {
-    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+impl<H: Http> Counted<H> {
+    async fn once(&self, request: Request) -> Result<Response, HttpError> {
         self.made.fetch_add(1, Ordering::Relaxed);
         if let Some(scrubber) = &self.scrubber {
             scrubber.sent(&request);
         }
         self.heard.sending(&self.http, request).await
+    }
+}
+
+impl<H: Http> Http for Counted<H> {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        let Some(timer) = self.retrying.timer.as_ref().filter(|_| request.repeats()) else {
+            return self.once(request).await;
+        };
+        let mut sent = 0;
+        loop {
+            let answer = self.once(request.clone()).await;
+            let Some(wait) = self.retrying.wait(sent, &answer) else {
+                return answer;
+            };
+            timer.sleep_boxed(wait.unsigned_abs()).await;
+            sent += 1;
+        }
     }
 }
 
@@ -145,6 +316,147 @@ mod tests {
         });
         assert_eq!(made.load(Ordering::Relaxed), 2);
         assert_eq!(heard.noted().len(), 1);
+    }
+
+    struct Failing {
+        answers: std::sync::Mutex<Vec<Result<Response, HttpError>>>,
+    }
+
+    impl Http for Failing {
+        fn send(&self, _: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+            let next = self.answers.lock().unwrap().remove(0);
+            std::future::ready(next)
+        }
+    }
+
+    fn status(status: u16) -> Response {
+        Response {
+            status,
+            headers: Vec::new(),
+            body: Vec::new(),
+        }
+    }
+
+    fn failing(answers: Vec<Result<Response, HttpError>>) -> Failing {
+        Failing {
+            answers: std::sync::Mutex::new(answers),
+        }
+    }
+
+    #[test]
+    fn a_request_it_may_repeat_is_sent_again_after_a_failure_that_may_pass() {
+        let made = Arc::new(AtomicUsize::new(0));
+        let timer = Arc::new(herald_testing::FakeTimer::default());
+        let retrying = Retrying::new(Retry::STANDARD, Some(timer.clone()));
+        let counted = Counted::new(
+            failing(vec![
+                Ok(status(502)),
+                Err(HttpError::TimedOut),
+                Ok(status(200)),
+            ]),
+            Arc::clone(&made),
+        )
+        .retrying(retrying);
+        let request = Request::new(Method::Get, SecretText::plain("https://forge.example/x"));
+        let answer = pollster::block_on(counted.send(request));
+        assert_eq!(answer.map(|answer| answer.status), Ok(200));
+        assert_eq!(made.load(Ordering::Relaxed), 3);
+        assert_eq!(
+            timer.waited(),
+            [
+                std::time::Duration::from_secs(1),
+                std::time::Duration::from_secs(2)
+            ]
+        );
+        let shown = format!("{:?}", Retrying::new(Retry::STANDARD, None));
+        assert!(shown.starts_with("Retrying { retry: "), "{shown}");
+        assert!(shown.ends_with("waits: false }"), "{shown}");
+    }
+
+    #[test]
+    fn a_request_is_sent_once_where_it_may_not_repeat_nothing_waits_or_its_retries_run_out() {
+        let sent = |retrying: Retrying, request: Request| {
+            let made = Arc::new(AtomicUsize::new(0));
+            let counted = Counted::new(
+                failing(vec![Ok(status(503)), Ok(status(503)), Ok(status(503))]),
+                Arc::clone(&made),
+            )
+            .retrying(retrying);
+            let answer = pollster::block_on(counted.send(request));
+            (
+                answer.map(|answer| answer.status),
+                made.load(Ordering::Relaxed),
+            )
+        };
+        let timer = || {
+            Some(Arc::new(herald_testing::FakeTimer::default()) as Arc<dyn DynTimer + Send + Sync>)
+        };
+        let get = || Request::new(Method::Get, SecretText::plain("https://forge.example/x"));
+        let post = Request::new(Method::Post, SecretText::plain("https://chat.example/x"));
+        assert_eq!(
+            sent(Retrying::new(Retry::STANDARD, timer()), post),
+            (Ok(503), 1)
+        );
+        assert_eq!(
+            sent(Retrying::new(Retry::STANDARD, None), get()),
+            (Ok(503), 1)
+        );
+        assert_eq!(sent(Retrying::NEVER, get()), (Ok(503), 1));
+        assert_eq!(
+            sent(Retrying::new(Retry::STANDARD, timer()), get()),
+            (Ok(503), 3)
+        );
+        let query = Request::new(
+            Method::Post,
+            SecretText::plain("https://forge.example/graphql"),
+        )
+        .repeatable();
+        assert_eq!(
+            sent(Retrying::new(Retry::STANDARD, timer()), query),
+            (Ok(503), 3)
+        );
+    }
+
+    #[test]
+    fn a_wait_that_would_end_when_a_run_under_way_is_stopped_is_not_taken() {
+        let now = jiff::Timestamp::UNIX_EPOCH;
+        let deadlines = Deadlines::new(herald_testing::FakeClock::at(now));
+        let at = |seconds| now.checked_add(SignedDuration::from_secs(seconds)).ok();
+        let sent = |deadlines: &Deadlines| {
+            let made = Arc::new(AtomicUsize::new(0));
+            let timer = Arc::new(herald_testing::FakeTimer::default());
+            let retrying =
+                Retrying::new(Retry::STANDARD, Some(timer.clone())).within(Some(deadlines.clone()));
+            let counted = Counted::new(
+                failing(vec![Ok(status(503)), Ok(status(503)), Ok(status(503))]),
+                Arc::clone(&made),
+            )
+            .retrying(retrying);
+            let request = Request::new(Method::Get, SecretText::plain("https://forge.example/x"));
+            let answer = pollster::block_on(counted.send(request));
+            assert_eq!(answer.map(|answer| answer.status), Ok(503));
+            (made.load(Ordering::Relaxed), timer.waited().len())
+        };
+        assert_eq!(sent(&deadlines), (3, 2), "no run under way is stopped");
+        let later = deadlines.hold(at(2));
+        assert_eq!(
+            sent(&deadlines),
+            (2, 1),
+            "the 2s wait ends as the run is stopped"
+        );
+        let sooner = deadlines.hold(at(1));
+        assert_eq!(
+            sent(&deadlines),
+            (1, 0),
+            "the earliest run stopped bounds every wait"
+        );
+        let unbounded = deadlines.hold(None);
+        drop(sooner);
+        assert_eq!(sent(&deadlines), (2, 1));
+        drop((later, unbounded));
+        assert_eq!(sent(&deadlines), (3, 2));
+        let shown = format!("{:?}", Retrying::NEVER.within(Some(deadlines)));
+        assert!(shown.contains("bounded: true"), "{shown}");
     }
 
     #[derive(Debug)]

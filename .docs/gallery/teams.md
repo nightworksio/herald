@@ -1005,6 +1005,140 @@ milestone to teams, sample milestone (no-body):
     {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"milestone","type":"Action.OpenUrl","url":"https://example.org/milestone"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
 ```
 
+## deployment
+
+### plain
+
+![deployment (plain) on teams](teams/deployment-plain.svg)
+
+```text
+deployment to teams, sample deployment (plain):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    **Added**
+    
+    - a sample change
+    - commit sample commit
+    - by sample creator
+```
+
+```text
+deployment to teams, sample deployment (plain):
+  post:
+    POST «secret:HERALD_TEAMS_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"environment","type":"Action.OpenUrl","url":"https://example.org/environment"},{"title":"log","type":"Action.OpenUrl","url":"https://example.org/log"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"**Added**\n\n- a sample change\n- commit sample commit\n- by sample creator","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.…
+… cut here; `herald preview --destination teams --kind deployment --sample plain --format wire` prints it all
+```
+
+### long
+
+![deployment (long) on teams](teams/deployment-long.svg)
+
+```text
+deployment to teams, sample deployment (long):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+… cut here; `herald preview --destination teams --kind deployment --sample long` prints it all
+```
+
+```text
+deployment to teams, sample deployment (long):
+  post:
+    POST «secret:HERALD_TEAMS_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"environment","type":"Action.OpenUrl","url":"https://example.org/environment"},{"title":"log","type":"Action.OpenUrl","url":"https://example.org/log"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a …
+  chunk 1:
+    POST «secret:HERALD_TEAMS_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+  chunk 2:
+    POST «secret:HERALD_TEAMS_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+  chunk 3:
+    POST «secret:HERALD_TEAMS_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+  chunk 4:
+    POST «secret:HERALD_TEAMS_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+… cut here; `herald preview --destination teams --kind deployment --sample long --format wire` prints it all
+```
+
+### no-body
+
+![deployment (no-body) on teams](teams/deployment-no-body.svg)
+
+```text
+deployment to teams, sample deployment (no-body):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    - commit sample commit
+    - by sample creator
+```
+
+```text
+deployment to teams, sample deployment (no-body):
+  post:
+    POST «secret:HERALD_TEAMS_WEBHOOK»
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Content-Type: application/json; charset=utf-8
+    
+    {"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","actions":[{"title":"environment","type":"Action.OpenUrl","url":"https://example.org/environment"},{"title":"log","type":"Action.OpenUrl","url":"https://example.org/log"}],"body":[{"size":"Large","text":"sample\\-project\\: Sample project 1\\.2\\.0","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"- commit sample commit\n- by sample creator","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.0"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"…
+… cut here; `herald preview --destination teams --kind deployment --sample no-body --format wire` prints it all
+```
+
 ## report
 
 ### daily

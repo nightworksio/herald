@@ -31,9 +31,9 @@ mod rows;
 
 pub(crate) use header::header;
 
-/// The most bytes of a milestone's description its event carries as its
-/// body.
-const DESCRIPTION_MOST: usize = 4_096;
+/// The most bytes of a milestone's or a deployment's description its
+/// event carries as its body.
+pub(crate) const DESCRIPTION_MOST: usize = 4_096;
 
 /// A milestone, as a forge describes it at one moment.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -333,6 +333,14 @@ impl Listing {
             Self::Group => "milestone-group",
         }
     }
+}
+
+/// Whether `cursor` keeps the validators of a listing a poll of milestones
+/// reads.
+pub(crate) fn kept(cursor: &Cursor) -> bool {
+    [Listing::Own, Listing::Group]
+        .into_iter()
+        .any(|listing| cursor.listings.contains_key(listing.kept()))
 }
 
 /// The ids `cursor` keeps under `key`, where it keeps any.
@@ -650,9 +658,9 @@ impl Asking<'_> {
             .map_err(Unpolled::unreadable)?;
         Ok(Found {
             events,
-            validators: None,
             listings: followed.listings,
             ids: followed.ids,
+            ..Found::default()
         })
     }
 }

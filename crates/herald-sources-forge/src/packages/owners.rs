@@ -5,15 +5,18 @@ use std::collections::BTreeMap;
 
 use herald_core::{Cursor, Owner, Visibility};
 use herald_kinds::Unpolled;
-use herald_ports::{DynHttp, Erased};
+use herald_ports::{DynHttp, Erased, Response};
 use jiff::Timestamp;
 use serde::Deserialize;
 
-use super::{Asking, CONTAINER, Found, Linked, Packaged, container, host_of, packaged, read};
+use super::{
+    Asking, CONTAINER, Found, Linked, Packaged, container, host_of, packaged, reached, read,
+};
 use crate::Forge;
 use crate::forge::{OWNER, validators, whole};
 use crate::options::GITHUB_PACKAGE_TYPES;
 use crate::owner::{named, next};
+use crate::paging::{Further, Held, Stamp, back};
 
 /// What a request names a package.
 const PACKAGE_NAME: &str = "package name";
@@ -22,6 +25,8 @@ const PACKAGE_NAME: &str = "package name";
 const LIMITED: &str = "limited";
 /// The prefix of a container version Forgejo names by its digest alone.
 const DIGEST: &str = "sha256:";
+/// When a package version was published, as GitHub and Forgejo list it.
+const CREATED_AT: &str = "created_at";
 
 /// An owner's packages, as one listing found them, by the forge id of the
 /// repository each is linked to.
@@ -34,6 +39,9 @@ pub(crate) struct OwnerPackages {
     /// The owner, as the forge names it.
     login: String,
     linked: BTreeMap<String, Vec<Entry>>,
+    /// Whether the listing stopped at the most pages one poll reads before
+    /// it reached a version the poll before had read (ADR-0128).
+    cut: bool,
 }
 
 impl OwnerPackages {
@@ -138,12 +146,13 @@ fn kept(linked: Option<&Linked>, only: Option<&str>) -> Option<String> {
 impl Asking<'_> {
     /// The packages the forge lists for `login`, an `account`, each kept by
     /// the repository it is linked to where the source takes it; of the
-    /// repository `only` alone where it is given.
+    /// repository `only` alone where it is given, read back until a version
+    /// published no later than `since`, where that is given.
     pub(crate) async fn listed(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
         (login, account): (&str, Owner),
-        only: Option<&str>,
+        (only, since): (Option<&str>, Option<Timestamp>),
     ) -> Result<OwnerPackages, Unpolled> {
         let name = whole(login, OWNER)?;
         let mut owned = OwnerPackages {
@@ -156,9 +165,10 @@ impl Asking<'_> {
             },
             login: login.to_owned(),
             linked: BTreeMap::new(),
+            cut: false,
         };
         if self.origin.forge() == Forge::Forgejo {
-            self.forgejo(http, &mut owned, only).await?;
+            self.forgejo(http, &mut owned, (only, since)).await?;
         } else {
             self.github(http, &mut owned, only).await?;
         }
@@ -219,14 +229,16 @@ impl Asking<'_> {
     }
 
     /// Each Forgejo package version of `owned`'s owner the source takes,
-    /// kept in `owned` by the repository it is linked to: newest first
-    /// until the repository `only` has a page of them, where it is given,
-    /// and otherwise every one.
+    /// kept in `owned` by the repository it is linked to: where `only` is
+    /// given, newest first until the repository has a page of them and,
+    /// where `since` is given, one published no later than it or the most
+    /// pages one poll reads, which `owned` records as cut; and otherwise
+    /// every one.
     async fn forgejo(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
         owned: &mut OwnerPackages,
-        only: Option<&str>,
+        (only, since): (Option<&str>, Option<Timestamp>),
     ) -> Result<(), Unpolled> {
         let what = Forge::Forgejo.api().packages;
         let only_type = self
@@ -259,10 +271,18 @@ impl Asking<'_> {
                         .push(Entry::Version(found));
                 }
             }
-            let found = only
-                .and_then(|only| owned.linked.get(only))
-                .map_or(0, Vec::len);
-            if !more || found >= wanted {
+            let found = only.and_then(|only| owned.linked.get(only));
+            let reached = since.is_none_or(|since| {
+                found.into_iter().flatten().any(
+                    |entry| matches!(entry, Entry::Version(version) if version.published <= since),
+                )
+            });
+            let filled = found.map_or(0, Vec::len) >= wanted;
+            if !more || (filled && reached) {
+                return Ok(());
+            }
+            if filled && number >= self.origin.reading().pages {
+                owned.cut = true;
                 return Ok(());
             }
             number += 1;
@@ -364,6 +384,9 @@ impl Asking<'_> {
         found: &mut Packaged,
     ) -> Result<Vec<Found>, Unpolled> {
         let what = Forge::GitHub.api().versions;
+        let parse = self.origin.reading().parse;
+        let since = reached(cursor);
+        found.cut |= owned.cut;
         let mut versions = Vec::new();
         for entry in owned.linked.get(id).into_iter().flatten() {
             let (kind, name, host, visibility) = match entry {
@@ -395,11 +418,32 @@ impl Asking<'_> {
                 found.validators.insert(key, held.clone());
                 continue;
             }
-            let listed: Vec<GitHubVersion> = read(self.origin, what, &answer)?;
             found.validators.insert(key, validators(&answer));
-            versions.extend(listed.into_iter().flat_map(|version| {
-                self.github_found((kind, name, host, &owned.login), (version, visibility))
-            }));
+            let numbered = |number: usize| {
+                Ok::<_, Unpolled>(
+                    self.origin
+                        .rooted(&format!("{path}&page={number}"), self.token),
+                )
+            };
+            let weighed = |page: &Response| {
+                Held::dated((Stamp::listed(CREATED_AT), parse), &page.body, since)
+            };
+            let further = Further::of(self.origin, self.token, what);
+            let pages = back(
+                http,
+                further,
+                (answer, since.is_some()),
+                &numbered,
+                &weighed,
+            )
+            .await?;
+            found.cut |= pages.cut;
+            for page in pages.pages() {
+                let listed: Vec<GitHubVersion> = read(self.origin, what, page)?;
+                versions.extend(listed.into_iter().flat_map(|version| {
+                    self.github_found((kind, name, host, &owned.login), (version, visibility))
+                }));
+            }
         }
         Ok(versions)
     }

@@ -176,6 +176,7 @@ impl Owned {
             pulls: self.options.pull_choice(),
             issues: self.options.issue_choice(),
             milestones: self.options.milestone_choice(),
+            missing: herald_core::Missing::Fail,
         }
     }
 
@@ -533,6 +534,46 @@ impl Owned {
         })
     }
 
+    /// What `repository`, an owner's member, answers to its own poll since
+    /// `cursor` through `http`, its packages listed from `list` where the
+    /// owner's listing holds it or its cursor has seen none: as a poll of
+    /// that repository alone reads it, its listings read back under `pages`
+    /// (ADR-0128).
+    async fn alone(
+        &self,
+        http: &dyn DynHttp,
+        (repository, cursor): (&Listed, Option<&Cursor>),
+        list: &PackageList,
+        now: jiff::Timestamp,
+    ) -> Result<Option<Polled>, Unpolled> {
+        let list = match list {
+            PackageList::Owners(owned) if !owned.holds(&repository.id) && seen_packages(cursor) => {
+                PackageList::Kept
+            }
+            list => list.clone(),
+        };
+        self.releases(repository, list)
+            .polled(http, cursor, now)
+            .await
+    }
+
+    /// Each of `members` polled on its own through `http` at `now`, its
+    /// packages read from `list`, where no GraphQL endpoint reads them
+    /// together.
+    async fn each(
+        &self,
+        http: &dyn DynHttp,
+        members: &[(&Listed, Option<&Cursor>)],
+        list: &PackageList,
+        now: jiff::Timestamp,
+    ) -> Vec<Result<Option<Polled>, Unpolled>> {
+        let mut answered = Vec::new();
+        for (repository, cursor) in members {
+            answered.push(self.alone(http, (*repository, *cursor), list, now).await);
+        }
+        answered
+    }
+
     /// What a hook herald registers on the member named `name` sends,
     /// beside its releases and tags.
     fn sent(&self, name: &str) -> Vec<crate::hooks::Sent> {
@@ -549,6 +590,7 @@ impl Owned {
                 signals.takes(Signal::Issue) && confidential,
             ),
             (Sent::Milestones, signals.takes(Signal::Milestone)),
+            (Sent::Deployments, signals.takes(Signal::Deployment)),
         ]
         .into_iter()
         .filter_map(|(sent, taken)| taken.then_some(sent))
@@ -557,7 +599,7 @@ impl Owned {
 }
 
 fn failed(error: SourceError) -> Unlisted {
-    Unlisted::Failed(crate::limited::unread(error))
+    Unlisted::Failed(Unpolled::unread(error))
 }
 
 /// Whether the forge's answer names a next page.
@@ -728,7 +770,7 @@ impl Expand for Owned {
             );
             let packages = self
                 .asking(&origin, &list, self.options.prerelease.unwrap_or_default())
-                .listed(&Erased(http), (&self.owner, owner), None)
+                .listed(&Erased(http), (&self.owner, owner), (None, None))
                 .await?;
             Ok(Rounded::Read {
                 named: packages.linked().cloned().collect(),
@@ -753,23 +795,7 @@ impl Expand for Owned {
                 Rounded::Unread => PackageList::Kept,
             };
             let Some(endpoint) = &self.graphql else {
-                let mut answered = Vec::new();
-                for (repository, cursor) in members {
-                    let list = match &list {
-                        PackageList::Owners(owned)
-                            if !owned.holds(&repository.id) && seen_packages(*cursor) =>
-                        {
-                            PackageList::Kept
-                        }
-                        list => list.clone(),
-                    };
-                    answered.push(
-                        self.releases(repository, list)
-                            .polled(http, *cursor, now)
-                            .await,
-                    );
-                }
-                return answered;
+                return self.each(http, members, &list, now).await;
             };
             let asking = Asking {
                 forge: self.forge,
@@ -793,6 +819,10 @@ impl Expand for Owned {
             let answered = polled_together(&http, &asking, &signalled).await;
             let mut polled = Vec::new();
             for (answered, (repository, cursor, signals)) in answered.into_iter().zip(&signalled) {
+                if matches!(&answered, Ok(Some(found)) if found.cut) {
+                    polled.push(self.alone(http.0, (*repository, *cursor), &list, now).await);
+                    continue;
+                }
                 let answered = match answered {
                     Ok(found) if signals.takes(Signal::Package) => self
                         .packaged(&http, (repository, &list), (signals, *cursor))
@@ -837,7 +867,12 @@ impl Expand for Owned {
                 };
                 polled.push(answered.and_then(|found| {
                     found
-                        .map(|found| projected(found, self.named_project(repository)))
+                        .map(|found| {
+                            projected(
+                                crate::first::signalled_together(found, *cursor, signals),
+                                self.named_project(repository),
+                            )
+                        })
                         .transpose()
                 }));
             }

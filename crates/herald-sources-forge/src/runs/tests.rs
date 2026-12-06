@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::options::Runs as RunsFile;
-use crate::{RunFrom, SourceOptions};
+use crate::{ChosenWorkflows, RunFrom, SourceOptions, Workflows};
 
 const PAGE: &str = "https://github.com/o/r";
 
@@ -327,17 +327,37 @@ fn a_choice_takes_a_run_by_every_key_it_narrows_by() {
         ),
         (
             RunsFile {
-                workflows: vec!["rel*".to_owned()],
+                workflows: Workflows::Globs(vec!["rel*".to_owned()]),
                 ..RunsFile::default()
             },
             true,
         ),
         (
             RunsFile {
-                workflows: vec!["ci".to_owned()],
+                workflows: Workflows::Globs(vec!["ci".to_owned()]),
                 ..RunsFile::default()
             },
             false,
+        ),
+        (
+            RunsFile {
+                workflows: Workflows::Chosen(ChosenWorkflows {
+                    glob: Vec::new(),
+                    not: vec!["codeql".to_owned(), "REL*".to_owned()],
+                }),
+                ..RunsFile::default()
+            },
+            false,
+        ),
+        (
+            RunsFile {
+                workflows: Workflows::Chosen(ChosenWorkflows {
+                    glob: vec!["rel*".to_owned()],
+                    not: vec!["codeql".to_owned(), "stale".to_owned()],
+                }),
+                ..RunsFile::default()
+            },
+            true,
         ),
         (
             RunsFile {
@@ -435,4 +455,5 @@ fn a_ci_run_s_own_event_announces_its_run_from_its_repository() {
 }
 
 mod forges;
+mod pages;
 mod polls;

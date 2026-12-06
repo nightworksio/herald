@@ -8,7 +8,7 @@ const SECRET = "local-round-secret";
 const HOUSEKEEP = "17 * * * *";
 const POLL = "*/5 * * * *";
 const D1 = 'version = 1\n[store]\nkind = "d1"\n[sources.news]\nkind = "feed"\nurl = "https://feed.invalid/feed.xml"\n';
-const POLLED = /^news: stopped: the host could not be reached: .*\. The next poll asks again\.\n$/;
+const POLLED = /^news: stopped: the host could not be reached: .*\. The next poll asks again\. 1 of its polls in a row failed; the run fails once 3 do\.\n$/;
 
 function shipped(config, { bindings = {}, durableObjects = { HERALD: { className: "HeraldObject", useSQLite: true } } } = {}) {
   const said = { out: "" };

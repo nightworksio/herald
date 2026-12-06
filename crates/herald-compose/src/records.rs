@@ -11,7 +11,7 @@ use herald_ports::{
     Outbound, Owned, RecordOptions, Scrubber, Secret, SecretError, Secrets, Signer, Store,
 };
 
-use crate::counted::Counted;
+use crate::counted::{Counted, Deadlines, Retrying};
 use crate::host::Host;
 
 pub use herald_kinds::{GITHUB_REPOSITORY, GITHUB_TOKEN};
@@ -65,6 +65,7 @@ pub struct Opener<H> {
     made: Arc<AtomicUsize>,
     secrets: Read<H>,
     heard: Heard,
+    deadlines: Option<Deadlines>,
 }
 
 /// A host's secrets, each one read known to `scrubber`.
@@ -105,6 +106,7 @@ impl<H: Host> Opener<H> {
             outbound,
             made,
             heard: Heard::DEAF,
+            deadlines: None,
         }
     }
 
@@ -113,6 +115,17 @@ impl<H: Host> Opener<H> {
     #[must_use]
     pub fn hearing(self, heard: Heard) -> Self {
         Self { heard, ..self }
+    }
+
+    /// The same, its stores' connections taking no wait to send a request
+    /// again that ends at or past when a run under way is stopped
+    /// (ADR-0125).
+    #[must_use]
+    pub(crate) fn bounded(self, deadlines: Deadlines) -> Self {
+        Self {
+            deadlines: Some(deadlines),
+            ..self
+        }
     }
 }
 
@@ -128,7 +141,8 @@ where
         let http = self.host.connect(Base::At(base), &self.outbound)?;
         Ok(Owned::new(Box::new(
             Counted::scrubbed(http, Arc::clone(&self.made), self.secrets.scrubber.clone())
-                .hearing(self.heard.clone()),
+                .hearing(self.heard.clone())
+                .retrying(Retrying::of(&*self.host, &self.outbound).within(self.deadlines.clone())),
         )))
     }
 
@@ -164,8 +178,9 @@ where
 }
 
 /// The store `store` names, opened through `opening`, where it is one of
-/// the kinds in `stores`, trying a write that lost a race `attempts` times
-/// and each read and write of its records heard by `heard`.
+/// the kinds in `stores`, trying a write that lost a race or met an
+/// unreachable store `attempts` times and each read and write of its
+/// records heard by `heard`.
 ///
 /// # Errors
 ///

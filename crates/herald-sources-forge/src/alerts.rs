@@ -17,6 +17,9 @@ use jiff::Timestamp;
 
 use crate::forge::{Repository, validators};
 use crate::options::{AlertAction, AlertChoice, Severity, Tool};
+use crate::paging::{
+    Back, Before, Further, Held, Next, Reach, Stamp, UPDATED_AT, back, once, read_back,
+};
 use crate::runs::Found;
 use crate::{Forge, Origin, Token};
 
@@ -230,11 +233,25 @@ impl Listed {
             Self::GitLab => gitlab::LISTED,
         }
     }
+
+    /// The name a poll keeps how far it reached under (ADR-0128).
+    fn reached_as(self) -> String {
+        match self {
+            Self::GitHub(scanner) => kept_as(scanner),
+            Self::GitLab => format!("{KEPT}{}", gitlab::KEPT),
+        }
+    }
 }
 
 /// What the name a poll keeps an alert listing's validators under starts
 /// with, before its scanner's.
 const KEPT: &str = "alert/";
+
+/// Whether `cursor` keeps the validators of a listing a poll of alerts
+/// reads.
+pub(crate) fn kept(cursor: &Cursor) -> bool {
+    cursor.listings.keys().any(|name| name.starts_with(KEPT))
+}
 
 /// The name a poll keeps the validators of `scanner`'s listing under.
 fn kept_as(scanner: Scanner) -> String {
@@ -279,7 +296,7 @@ impl Asking<'_> {
                 let request = gitlab::listing(
                     &endpoint,
                     (self.origin.path(), self.token),
-                    (reading.page, reading.parse),
+                    (None, reading.page, reading.parse),
                 );
                 Ok(vec![(Listed::GitLab, None, request)])
             }
@@ -288,18 +305,75 @@ impl Asking<'_> {
     }
 
     /// Each listing of the alerts since `cursor`, asked through `http`,
-    /// with its answer.
+    /// each read back as far as `cursor` says, with its pages (ADR-0128).
     pub(crate) async fn asked(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
         cursor: Option<&Cursor>,
     ) -> Result<Asked, Unpolled> {
+        let reading = self.origin.reading();
         let mut answers = Vec::new();
         for (listed, kept, request) in self.listings(cursor)? {
             let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
-            answers.push((listed, kept, answer));
+            let since = cursor.and_then(|cursor| cursor.reached.get(&listed.reached_as()).copied());
+            let read = match listed {
+                Listed::GitHub(scanner) => {
+                    let path = github::listing_path(scanner, reading.page);
+                    let numbered = |number: usize| {
+                        self.origin
+                            .get(&format!("{path}&page={number}"), self.token)
+                    };
+                    let held = |page: &Response| {
+                        Held::dated(
+                            (Stamp::listed(UPDATED_AT), reading.parse),
+                            &page.body,
+                            since,
+                        )
+                    };
+                    let further = Further::of(self.origin, self.token, listed.what());
+                    back(http, further, (answer, since.is_some()), &numbered, &held).await?
+                }
+                Listed::GitLab => self.gitlab_back(http, answer, since).await?,
+            };
+            answers.push((listed, (kept, since), read));
         }
         Ok(Asked(answers))
+    }
+
+    /// GitLab's listing of vulnerabilities whose first page is `first`,
+    /// read back to `since`, when the newest it listed when last read was
+    /// detected, where it was read before (ADR-0128).
+    async fn gitlab_back(
+        &self,
+        http: &Erased<'_, dyn DynHttp + '_>,
+        first: Response,
+        since: Option<Timestamp>,
+    ) -> Result<Back, Unpolled> {
+        let reading = self.origin.reading();
+        let endpoint = crate::gitlab::graphql(self.origin.api());
+        let next = |page: &Response, _: &Held, _: usize| -> Result<Next, Unpolled> {
+            Ok(match gitlab::after(reading.parse, &page.body) {
+                Some(after) => Next::Asked(gitlab::listing(
+                    &endpoint,
+                    (self.origin.path(), self.token),
+                    (Some(&after), reading.page, reading.parse),
+                )),
+                None => Next::Ended,
+            })
+        };
+        let held = |page: &Response| Held::dated((gitlab::STAMP, reading.parse), &page.body, since);
+        let reach = Reach {
+            back: since.is_some(),
+            pages: reading.pages,
+        };
+        read_back(
+            http,
+            (Forge::GitLab, gitlab::LISTED),
+            (first, reach),
+            &next,
+            &held,
+        )
+        .await
     }
 
     /// The alerts of `repository` in `answer` to `listed`.
@@ -315,39 +389,40 @@ impl Asking<'_> {
     /// The alerts of `repository` the listings `asked` found.
     pub(crate) fn read(&self, asked: &Asked, repository: &Repository) -> Result<Found, Unpolled> {
         let mut alerts = Found::default();
-        for (listed, kept, answer) in &asked.0 {
-            let kept = if Forge::unchanged(answer) {
-                kept.clone().unwrap_or_default()
-            } else {
-                let found = self
-                    .listed(*listed, answer)
-                    .map_err(crate::limited::unread)?;
-                for alert in found.into_iter().filter(|alert| alert.chosen(self.choice)) {
-                    let event = alert
-                        .event(listed.what(), repository)
-                        .map_err(Unpolled::unreadable)?;
-                    alerts.events.push(event);
+        for (listed, (kept, since), read) in &asked.0 {
+            let kept = if read.changed() {
+                for answer in read.pages() {
+                    let found = self.listed(*listed, answer).map_err(Unpolled::unread)?;
+                    for alert in found.into_iter().filter(|alert| alert.chosen(self.choice)) {
+                        let event = alert
+                            .event(listed.what(), repository)
+                            .map_err(Unpolled::unreadable)?;
+                        alerts.events.push(event);
+                    }
                 }
-                validators(answer)
+                alerts = alerts.reaching(&listed.reached_as(), (read.newest, *since), read.cut);
+                validators(read.first())
+            } else {
+                alerts = alerts.reaching(&listed.reached_as(), (None, *since), false);
+                kept.clone().unwrap_or_default()
             };
             if let Listed::GitHub(scanner) = listed {
                 alerts.listings.insert(kept_as(*scanner), kept);
             }
         }
+        alerts.events = once(alerts.events);
         Ok(alerts)
     }
 }
 
 /// Each listing a poll of alerts asked: what it lists, the validators it
-/// was asked under, and its answer.
-pub(crate) struct Asked(Vec<(Listed, Option<Validators>, Response)>);
+/// was asked under and how far it reached when last read, and its pages.
+pub(crate) struct Asked(Vec<(Listed, Before, Back)>);
 
 impl Asked {
     /// Whether some listing changed since it was last read.
     pub(crate) fn changed(&self) -> bool {
-        self.0
-            .iter()
-            .any(|(_, _, answer)| !Forge::unchanged(answer))
+        self.0.iter().any(|(_, _, read)| read.changed())
     }
 }
 

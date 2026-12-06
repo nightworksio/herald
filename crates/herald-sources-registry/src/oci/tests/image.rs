@@ -9,8 +9,8 @@ use herald_testing::{ScriptedHttp, undeclared};
 use jiff::Timestamp;
 
 use super::super::image::{Image, invalid};
-use super::super::session::{Failure, Reached};
 use super::*;
+use herald_wire::oci::Failure;
 
 const REGISTRY: &str = "https://registry.example";
 
@@ -21,7 +21,7 @@ const PLATFORM: &str = "sha256:beef";
 fn image(options: &OciOptions, token: Option<Secret>) -> Image {
     let repository = options.repository.clone().unwrap_or_default();
     Image::new(
-        Arc::new(Reached::new(options, token)),
+        Arc::new(reaching(options, token)),
         options.repository_of(&repository),
         options.visibility(),
     )
@@ -203,7 +203,7 @@ fn a_first_poll_with_a_backfill_reads_the_last_page_of_tags_newest_first() {
     );
     assert_eq!(
         header(&http.requests()[1], "Accept").as_deref(),
-        Some(super::super::wire::MANIFESTS)
+        Some(herald_wire::oci::wire::MANIFESTS)
     );
     let event = &polled.events[0];
     assert_eq!(event.identity(), &identity("b"));
@@ -374,7 +374,7 @@ fn a_listing_manifest_or_config_the_registry_does_not_answer_refuses_the_poll() 
         let http = ScriptedHttp::new(answers);
         assert!(matches!(
             poll(&image, &http, Some(&cursor(&["z"], None))),
-            Err(Unpolled::Unreadable(_))
+            Err(Unpolled::Unreadable(_) | Unpolled::Answered { status: 500, .. })
         ));
     }
     let silent = ScriptedHttp::new(Vec::new());
@@ -501,7 +501,8 @@ fn checking_an_image_reads_its_first_tag_and_names_a_blob_redirected_where_blobs
         ),
         [Probed {
             key: "blobs",
-            why: "the registry redirects acme/app's config blobs to https://cdn.example, which blobs does not name, so its tags take the time they are first seen; add it to blobs where it is the registry's own".to_owned()
+            why: "the registry redirects acme/app's config blobs to https://cdn.example, which blobs does not name, so its tags take the time they are first seen; add it to blobs where it is the registry's own".to_owned(),
+            note: false
         }]
     );
     let refused = probed(

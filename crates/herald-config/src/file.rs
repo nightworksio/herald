@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::num::{NonZeroU64, NonZeroUsize};
+use std::num::{NonZeroU32, NonZeroU64, NonZeroUsize};
 
 use herald_core::{
     AreaPaths, AttributeSpec, Duration, Edits, GroupLate, GroupMode, GroupUntil, Inbound, Kind,
@@ -16,12 +16,14 @@ mod federation;
 mod quiet;
 mod records;
 mod status;
+mod versions;
 
 pub(crate) use apps::{AppFile, OidcFile};
 pub(crate) use federation::{FederationFile, PagesFile};
 pub(crate) use quiet::{QuietFile, QuietsFile, RouteQuietFile};
 pub(crate) use records::{ActivityFile, Keep, RecordsFile};
 pub(crate) use status::{AccessFile, FlowFile, ProxyFile, SignInFile, StatusFile};
+pub(crate) use versions::{ChosenVersionsFile, VersionsFile};
 
 /// `[markers]`: the installation's marker key (ADR-0011).
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -218,11 +220,15 @@ pub(crate) struct RouteFile {
     /// Which pre-releases it takes.
     #[serde(default)]
     pub(crate) prereleases: Prereleases,
-    /// The versions it takes, as a pattern in which `*` stands for any run
-    /// of characters and `?` for any one, such as `"*.*.*"`, which leaves
-    /// out a Docker Hub tag such as `latest`; every version where absent.
-    #[schemars(with = "Option<String>")]
-    pub(crate) versions: Option<Spanned<String>>,
+    /// The versions it takes: a glob the whole version matches, in which
+    /// `*` stands for any run of characters and `?` for any one, such as
+    /// `"*.*.*"`, which leaves out a Docker Hub tag such as `latest`; or a
+    /// table of `glob` or `regex`, a regular expression the whole version
+    /// matches, and `not`, what is left out, such as `{ regex =
+    /// '\d+\.\d+\.\d+' }` or `{ glob = "*.*.*", not = "*-*" }`; every
+    /// version where absent.
+    #[schemars(with = "Option<VersionsFile>")]
+    pub(crate) versions: Option<Spanned<VersionsFile>>,
     /// The destination it announces to.
     #[schemars(with = "String", example = RouteFile::DESTINATION)]
     pub(crate) destination: Spanned<String>,
@@ -697,7 +703,9 @@ pub(crate) struct LogFile {
     pub(crate) scrub_warn_past: Option<NonZeroUsize>,
 }
 
-/// `[run]`: how many routes and sources a run goes through at once.
+/// `[run]`: how many routes and sources a run goes through at once, how
+/// many polls of a source in a row may fail before one fails the run, and
+/// how long a poll takes work.
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[serde(rename = "Run")]
@@ -708,6 +716,18 @@ pub(crate) struct RunFile {
     /// How many sources a poll reads at once; 4 where absent, and 1 reads
     /// one source after another.
     pub(crate) sources: Option<NonZeroUsize>,
+    /// How many polls of a source in a row may fail, each told as a
+    /// warning, before a failed poll of it fails the run; 3 where absent,
+    /// at most 12, and 1 fails the run at a source's first failed poll
+    /// (ADR-0125).
+    #[schemars(with = "Option<NonZeroU32>")]
+    pub(crate) failing_polls: Option<Spanned<NonZeroU32>>,
+    /// How long after its start a poll takes work; "15m" where absent, on
+    /// every host. No source, event or send starts once no more than
+    /// `[server.work] spare` is left, and the next poll takes the rest; set
+    /// it below the job's or the host's own timeout.
+    #[schemars(with = "Option<Duration>")]
+    pub(crate) deadline: Option<Spanned<Duration>>,
 }
 
 /// Where `herald server` keeps the keys inbound activities are checked with.
@@ -772,6 +792,24 @@ pub(crate) struct HttpFile {
     /// read no further than "32MiB" whatever this says.
     #[schemars(with = "Option<Size>")]
     pub(crate) body: Option<Spanned<Size>>,
+    /// How many more times a request herald may repeat, a `GET` or a
+    /// GraphQL query, is sent within the run where it was answered with a
+    /// server's own failure but 501, or not in time, or reached no host, or
+    /// with a 403 or 429 whose `Retry-After` says when; 2 where absent, at
+    /// most 8, and 0 sends each once. A host that cannot wait sends each
+    /// once (ADR-0125).
+    #[schemars(with = "Option<u32>")]
+    pub(crate) retries: Option<Spanned<u32>>,
+    /// How long herald waits before sending such a request the second
+    /// time, doubled before each time after; "1s" where absent, and at
+    /// most "4s".
+    #[schemars(with = "Option<Duration>")]
+    pub(crate) retry_wait: Option<Spanned<Duration>>,
+    /// The longest wait an answer's `Retry-After` may ask for and still be
+    /// waited out within the run; an answer asking longer is not sent again,
+    /// and no doubled wait is longer. "1m" where absent, and at most "4m".
+    #[schemars(with = "Option<Duration>")]
+    pub(crate) retry_after: Option<Spanned<Duration>>,
 }
 
 /// `[server]`: how `herald server` listens, and what it takes on at once.
@@ -855,8 +893,9 @@ pub(crate) struct WorkFile {
     /// other host.
     #[schemars(with = "Option<Duration>")]
     pub(crate) after: Option<Spanned<Duration>>,
-    /// How much of `after` must be left for a send to start; "10s" where
-    /// absent, and less than `after`.
+    /// How much of `after`, and of a poll's `[run] deadline`, must be left
+    /// for a source, an event or a send to start; "10s" where absent, and
+    /// less than both.
     pub(crate) spare: Option<Duration>,
     /// The most outbound requests a request and the work it leaves may
     /// make, counted from when herald began answering it; where absent,

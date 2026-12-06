@@ -1,6 +1,6 @@
 use std::fmt;
 
-use herald_core::{Problem, status};
+use herald_core::{Problem, ReadFailure, status};
 
 /// Why what a source was handed could not become events.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,5 +55,18 @@ impl fmt::Display for SourceError {
             },
             Self::RateLimited { reason } => f.write_str(reason),
         }
+    }
+}
+
+impl ReadFailure for SourceError {
+    fn status(&self) -> Option<u16> {
+        match self {
+            Self::Answered { status, .. } => Some(*status),
+            _ => None,
+        }
+    }
+
+    fn rate_limited(&self) -> bool {
+        matches!(self, Self::RateLimited { .. })
     }
 }

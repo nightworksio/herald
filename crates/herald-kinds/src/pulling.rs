@@ -99,14 +99,37 @@ pub enum Unpulled {
     Unreachable(String),
     /// Its answer could not be read, or does not hold.
     Unreadable(String),
+    /// It answered with a status that is no answer, as the reason says:
+    /// one of the 400s but 408 and 429 fails the run at once, as a later
+    /// pull is answered the same (ADR-0125).
+    Answered {
+        /// The status.
+        status: u16,
+        /// What it said, in plain words.
+        reason: String,
+    },
     /// Its answer is signed by a key not trusted for it: the key's id.
     Stranger(String),
+}
+
+impl Unpulled {
+    /// The status the peer refused the pull with, where a later pull is
+    /// refused the same: one of the 400s but 408 and 429 (ADR-0125).
+    #[must_use]
+    pub const fn refused(&self) -> Option<u16> {
+        match self {
+            Self::Answered { status, .. } if herald_core::status::lasting(*status) => Some(*status),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for Unpulled {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unreachable(why) | Self::Unreadable(why) => f.write_str(why),
+            Self::Unreachable(why) | Self::Unreadable(why) | Self::Answered { reason: why, .. } => {
+                f.write_str(why)
+            }
             Self::Stranger(keyid) => write!(
                 f,
                 "the feed's answer is signed by {keyid}, a key not trusted for the peer"
@@ -185,6 +208,18 @@ mod tests {
             Unpulled::Unreadable("garbled".to_owned()).to_string(),
             "garbled"
         );
+        let answered = |status| Unpulled::Answered {
+            status,
+            reason: format!("the feed was answered {status}"),
+        };
+        assert_eq!(answered(404).to_string(), "the feed was answered 404");
+        assert_eq!(answered(404).refused(), Some(404));
+        assert_eq!(answered(401).refused(), Some(401));
+        assert_eq!(
+            (answered(429).refused(), answered(502).refused()),
+            (None, None)
+        );
+        assert_eq!(Unpulled::Unreadable("404".to_owned()).refused(), None);
         assert_eq!(
             Unpulled::Stranger("https://a.example/.well-known/herald#z6Mk".to_owned()).to_string(),
             "the feed's answer is signed by https://a.example/.well-known/herald#z6Mk, a key not trusted for the peer"

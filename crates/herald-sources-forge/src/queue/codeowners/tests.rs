@@ -147,7 +147,7 @@ fn a_file_at_no_place_is_none_and_another_answer_fails_the_read() {
     let http = ScriptedHttp::new(vec![text(403, "{}")]);
     assert!(matches!(
         read(&http, Forge::GitHub, None, &places),
-        Err(Unpolled::Unreadable(_))
+        Err(Unpolled::Answered { status: 403, .. })
     ));
     assert_eq!(urls(&http).len(), 1);
     let http = ScriptedHttp::new(vec![text(403, r#"{"message":"API rate limit exceeded"}"#)]);
@@ -417,6 +417,10 @@ fn a_304_to_a_place_asked_without_a_validator_is_no_file_read() {
     let kept = kept_at("CODEOWNERS", "src/ @org/kept\n", &places);
     let http = ScriptedHttp::new(vec![text(304, "")]);
     let read = read_kept(&http, (Forge::GitHub, None), &places, Some(&kept));
-    assert!(matches!(read, Err(Unpolled::Unreadable(_))), "{read:?}");
+    assert!(
+        matches!(read, Err(Unpolled::Answered { status: 304, .. })),
+        "{read:?}"
+    );
+    assert_eq!(read.unwrap_err().refused(), None);
     assert_eq!(http.asked().len(), 1);
 }

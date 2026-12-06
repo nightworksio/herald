@@ -6,14 +6,14 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use herald_core::{
-    Attempts, AuditDay, Cursor, DestinationName, Entry, Feed, Hold, KeptToken, Key, Latest,
-    Listing, Membership, PeerKeys, Pending, Publication, PublishedKeys, RecordKind, RouteId,
-    Schedule, SourceName, State, Subscription, Window,
+    Attempts, AuditDay, DestinationName, Entry, Feed, Hold, KeptToken, Key, Latest, PeerKeys,
+    Pending, Publication, PublishedKeys, RecordKind, RouteId, Schedule, State, Subscription,
+    Window,
 };
 use herald_ports::{
-    Admitted, Announcements, Cursors, Deliveries, Heard, Held, Inboxes, Keeper, Keyring, KnownKey,
-    Ledger, Notes, Outboxed, Pins, Positions, RecordOptions, Schedules, StoreError, Subscriptions,
-    Tokens, Version, Versioned, Waiting, Written,
+    Admitted, Announcements, Deliveries, Heard, Held, Inboxes, Keeper, Keyring, KnownKey, Ledger,
+    Notes, Outboxed, Pins, Positions, RecordOptions, Schedules, StoreError, Subscriptions, Tokens,
+    Version, Versioned, Waiting, Written,
 };
 use jiff::Timestamp;
 use serde::de::DeserializeOwned;
@@ -150,8 +150,9 @@ impl<R: RecordBackend> RecordStore<R> {
     }
 
     /// The store, keeping its records as `options` says: sealed with its
-    /// key where there is one, trying a write that lost a race as many
-    /// times as it says, and each read and write heard by what it names.
+    /// key where there is one, trying a write that lost a race or met an
+    /// unreachable store as many times as it says, and each read and write
+    /// heard by what it names.
     #[must_use]
     pub fn with(self, options: RecordOptions) -> Self {
         let mut store = self.sealed(options.seal.map(Seal::new));
@@ -232,7 +233,7 @@ impl<R: RecordBackend> RecordStore<R> {
             path,
             encoded(path, &stored)?.to_string().into_bytes(),
         );
-        self.records.write(path, &bytes, replacing).await
+        self.settled_write(path, &bytes, replacing).await
     }
 
     async fn record<T: DeserializeOwned>(
@@ -299,7 +300,7 @@ impl<R: RecordBackend> RecordStore<R> {
             let Some(Blob { token, .. }) = self.records.read(path).await? else {
                 return Ok(());
             };
-            if self.records.remove(path, &token).await? == Wrote::Written {
+            if self.settled_removal(path, &token).await? == Wrote::Written {
                 return Ok(());
             }
         }
@@ -361,66 +362,6 @@ impl<R: RecordBackend> Ledger for RecordStore<R> {
             }
         }
         Ok(expired)
-    }
-}
-
-impl<R: RecordBackend> Cursors for RecordStore<R> {
-    async fn cursor(&self, source: &SourceName) -> Result<Option<Versioned<Cursor>>, StoreError> {
-        self.record(&paths::cursor(source)).await
-    }
-
-    async fn put_cursor(
-        &self,
-        source: &SourceName,
-        cursor: &Cursor,
-        expected: Option<Version>,
-    ) -> Result<Written, StoreError> {
-        self.compare_and_set(&paths::cursor(source), cursor, expected)
-            .await
-    }
-
-    async fn listing(&self, source: &SourceName) -> Result<Option<Versioned<Listing>>, StoreError> {
-        self.record(&paths::listing(source)).await
-    }
-
-    async fn put_listing(
-        &self,
-        source: &SourceName,
-        listing: &Listing,
-        expected: Option<Version>,
-    ) -> Result<Written, StoreError> {
-        self.compare_and_set(&paths::listing(source), listing, expected)
-            .await
-    }
-
-    async fn members(&self, source: &SourceName) -> Result<Vec<Versioned<Membership>>, StoreError> {
-        let mut found = Vec::new();
-        for path in self.records.list(&paths::members(source)).await? {
-            found.extend(self.listed::<Membership>(&path).await?);
-        }
-        Ok(found)
-    }
-
-    async fn member(
-        &self,
-        source: &SourceName,
-        id: &str,
-    ) -> Result<Option<Versioned<Membership>>, StoreError> {
-        self.listed(&paths::member(source, id)).await
-    }
-
-    async fn put_member(
-        &self,
-        source: &SourceName,
-        membership: &Membership,
-        expected: Option<Version>,
-    ) -> Result<Written, StoreError> {
-        let path = paths::member(source, &membership.repository.id);
-        self.compare_and_set(&path, membership, expected).await
-    }
-
-    async fn forget_member(&self, source: &SourceName, id: &str) -> Result<(), StoreError> {
-        self.removed(&paths::member(source, id)).await
     }
 }
 
@@ -907,9 +848,11 @@ impl<R: RecordBackend> Keyring for RecordStore<R> {
 
 mod actions;
 mod activity;
+mod cursors;
 mod link_key;
 mod pulls;
 mod recalls;
+mod settled;
 
 #[cfg(test)]
 mod tests {

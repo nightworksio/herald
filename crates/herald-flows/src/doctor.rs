@@ -23,6 +23,7 @@ mod peers;
 mod pressing;
 mod quiet;
 mod recalls;
+mod standings;
 mod status;
 mod tasks;
 mod teams;
@@ -38,6 +39,7 @@ pub use merging::unsigned;
 pub use online::{kept_tokens, keys, online, secrets};
 pub use peers::{granted, handed_over, shared};
 pub use recalls::recalls;
+pub use standings::cut_short;
 pub use teams::forge_teams;
 
 /// A feature the config asks for that this herald cannot serve (ADR-0002).
@@ -558,30 +560,36 @@ fn webhooked(config: &Config, notes: &mut Vec<String>) {
 }
 
 /// What each route does with an announcement that changed where it cannot
-/// edit the post: a Release whose tag it announced is posted anew, and an
-/// edited Release left as first announced; on a store that keeps only
-/// markers, which records nothing of what a post shows, neither is
-/// announced again (ADR-0034).
+/// edit the post: a Release whose tag it announced is posted anew, an
+/// edited Release left as first announced, and a deployment's post left in
+/// its first state; on a store that keeps only markers, which records
+/// nothing of what a post shows, none is announced again (ADR-0034,
+/// ADR-0130).
 fn revising(config: &Config, notes: &mut Vec<String>) {
     let markers = config.store.reads_posts();
     for route in &config.routes {
-        let signals: BTreeSet<Signal> = route
+        let sources: Vec<_> = route
             .route
             .filter
             .sources
             .iter()
             .filter_map(|source| config.sources.get(source))
-            .flat_map(|source| source.signals())
             .collect();
+        let signals: BTreeSet<Signal> =
+            sources.iter().flat_map(|source| source.signals()).collect();
         let delivery = &route.route.delivery;
         let late = signals.contains(&Signal::Tag)
             && signals.contains(&Signal::Release)
             && delivery.late_release != LateRelease::Skip;
         let edited = signals.contains(&Signal::Release) && delivery.edits == Edits::Release;
+        let deployed = sources.iter().any(|source| source.deployments_edited());
         let id = route.route.id.as_str();
         if markers {
             if late || edited {
                 notes.push(format!("The route {id} edits no post and posts no Release whose tag it announced anew, as the markers store keeps no record of what a post shows; choose a store that keeps records."));
+            }
+            if deployed {
+                notes.push(format!("The route {id} edits no deployment's post to the states it reaches, as the markers store keeps no record of what a post shows; choose a store that keeps records."));
             }
             continue;
         }
@@ -595,6 +603,9 @@ fn revising(config: &Config, notes: &mut Vec<String>) {
         }
         if !edits && edited {
             notes.push(format!("The route {id} leaves an edited Release as first announced, as its destination cannot edit a post as it is reached."));
+        }
+        if !edits && deployed {
+            notes.push(format!("The route {id} leaves a deployment's post in the first state it announced, as its destination cannot edit a post as it is reached; give its sources deployments.announce = \"final\" to post each state a deployment ends in."));
         }
     }
 }

@@ -3,7 +3,7 @@ use std::future::{Future, ready};
 
 use herald_core::{
     Cursor, DestinationName, Entry, Hold, Key, Latest, Listing, Membership, Pending, RouteId,
-    Schedule, SourceName, State, Subscription,
+    Schedule, SourceName, Standings, State, Subscription,
 };
 use jiff::Timestamp;
 
@@ -206,6 +206,19 @@ pub trait Cursors: Sync {
         source: &SourceName,
         id: &str,
     ) -> impl Future<Output = Result<(), StoreError>> + Send;
+
+    /// How each source stood after its last poll (ADR-0125).
+    fn standings(
+        &self,
+    ) -> impl Future<Output = Result<Option<Versioned<Standings>>, StoreError>> + Send;
+
+    /// Writes how each source stands if the stored record is at
+    /// `expected`, or absent when `expected` is `None` (ADR-0125).
+    fn put_standings(
+        &self,
+        standings: &Standings,
+        expected: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send;
 }
 
 /// The schedules (ADR-0011), a set: adding or removing one twice is the
@@ -596,6 +609,20 @@ impl Cursors for Unkept {
         _: &SourceName,
         _: &str,
     ) -> impl Future<Output = Result<(), StoreError>> + Send {
+        ready(Err(Held::Cursors.unsupported()))
+    }
+
+    fn standings(
+        &self,
+    ) -> impl Future<Output = Result<Option<Versioned<Standings>>, StoreError>> + Send {
+        ready(Err(Held::Cursors.unsupported()))
+    }
+
+    fn put_standings(
+        &self,
+        _: &Standings,
+        _: Option<Version>,
+    ) -> impl Future<Output = Result<Written, StoreError>> + Send {
         ready(Err(Held::Cursors.unsupported()))
     }
 }

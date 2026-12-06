@@ -757,7 +757,7 @@ fn a_codeowners_read_that_fails_names_only_its_source_unless_the_output_is_said_
     assert_eq!(
         short.err.trim(),
         format!(
-            "the source \"cli\" could not be read: its forge's answer could not be read; {}",
+            "the source \"cli\" could not be read: its forge refused the read; {}",
             herald_flows::UNSAID_FAILURE
         )
     );

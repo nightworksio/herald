@@ -2,7 +2,7 @@
 //! key and fix.
 
 use herald_config::{ConfiguredStore, load, schema};
-use herald_core::{Kind, Pinning, Prereleases};
+use herald_core::{Kind, Pattern, Pinning, Prereleases, VersionPattern, Versions};
 use herald_sources_forge::Forge;
 
 const EXAMPLE: &str = r#"#:schema https://raw.githubusercontent.com/nightworksio/herald/main/herald.schema.json
@@ -140,7 +140,7 @@ fn a_name_that_resolves_to_nothing_names_what_there_is() {
         .replace("template = \"package-release\"", "template = \"other\"");
     assert_eq!(
         errors(&text),
-        "herald.toml:18:12 routes[0].sources: no source, app, report or rule is named \"herald\"; the sources, apps, reports and rules are \"php-mutation-gate\"\nherald.toml:22:12 routes[0].template: no template is named \"other\"; the templates are \"herald:alert\", \"herald:dequeued\", \"herald:feed-entry\", \"herald:issue\", \"herald:message\", \"herald:milestone\", \"herald:nudge\", \"herald:package-version\", \"herald:pull-request\", \"herald:queue\", \"herald:readiness\", \"herald:recalled\", \"herald:release\", \"herald:report\", \"herald:rerun\", \"herald:run\", \"package-release\""
+        "herald.toml:18:12 routes[0].sources: no source, app, report or rule is named \"herald\"; the sources, apps, reports and rules are \"php-mutation-gate\"\nherald.toml:22:12 routes[0].template: no template is named \"other\"; the templates are \"herald:alert\", \"herald:deployment\", \"herald:dequeued\", \"herald:feed-entry\", \"herald:issue\", \"herald:message\", \"herald:milestone\", \"herald:nudge\", \"herald:package-version\", \"herald:pull-request\", \"herald:queue\", \"herald:readiness\", \"herald:recalled\", \"herald:release\", \"herald:report\", \"herald:rerun\", \"herald:run\", \"package-release\""
     );
 }
 
@@ -165,7 +165,7 @@ fn every_mistake_is_reported_in_one_pass_in_file_order() {
                 "herald.toml:2:1 unknown: herald.toml has no key \"unknown\"; the keys are \"version\", \"files\", \"presets\", \"kinds\", \"store\", \"markers\", \"destinations\", \"sources\", \"routes\", \"templates\", \"apps\", \"github_apps\", \"views\", \"merge_queues\", \"reports\", \"rules\", \"boards\", \"models\", \"tasks\", \"teams\", \"people\", \"schedule\", \"server\", \"federation\", \"peers\", \"http\", \"render\", \"announce\", \"run\", \"doctor\", \"cli\", \"status\", \"log\"",
                 "herald.toml:4:8 store.kind: there is no kind \"nowhere\"; the kinds are \"sqlite\", \"postgres\", \"d1\", \"durable-object\", \"deno-kv\", \"fastly-kv\", \"dynamodb\", \"git-branch\", \"forgejo-branch\", \"gitlab-branch\", \"markers\", \"actions-cache\", \"repo-variables\"",
                 "herald.toml:5:1 destinations.d: a Discord destination needs a token or a webhook; give one",
-                "herald.toml:8:8 sources.s.kind: there is no kind \"bitbucket\"; the kinds are \"github\", \"gitlab\", \"forgejo\", \"ghcr\", \"packagist\", \"crates-io\", \"npm\", \"docker-hub\", \"oci\", \"feed\", \"herald\"",
+                "herald.toml:8:8 sources.s.kind: there is no kind \"bitbucket\"; the kinds are \"github\", \"gitlab\", \"forgejo\", \"ghcr\", \"packagist\", \"crates-io\", \"npm\", \"docker-hub\", \"pypi\", \"oci\", \"feed\", \"herald\"",
             ]
             .join("\n")
         );
@@ -312,6 +312,7 @@ fn every_source_kind_loads_as_itself() {
                 "crates-io" => "herald",
                 "npm" => "@nightworksio/herald",
                 "docker-hub" => "library/caddy",
+                "pypi" => "python-dateutil",
                 _ => "nightworksio/php-mutation-gate",
             };
             text = text
@@ -349,8 +350,10 @@ fn a_route_s_versions_pattern_is_read_and_refused_where_its_kinds_carry_none() {
         "kinds = [\"release\"]\nversions = \"v*.*.*\"",
     );
     let config = load("herald.toml", &text, &nothing, &crate::common::kinds()).unwrap();
-    let versions = config.routes[0].route.filter.versions.as_ref().unwrap();
-    assert_eq!(versions.as_str(), "v*.*.*");
+    assert_eq!(
+        config.routes[0].route.filter.versions,
+        Some(Versions::glob("v*.*.*"))
+    );
     let unannounced = text.replace("kinds = [\"release\"]", "kinds = [\"release\", \"run\"]");
     let refused = errors(&unannounced);
     assert!(
@@ -372,6 +375,73 @@ fn a_route_s_versions_pattern_is_read_and_refused_where_its_kinds_carry_none() {
         "{unplaced}"
     );
     assert!(!unplaced.contains("routes[0].versions"), "{unplaced}");
+}
+
+#[test]
+fn a_route_s_versions_take_a_glob_or_a_regex_less_what_not_names_and_are_checked_as_they_load() {
+    let versions = |written: &str| {
+        EXAMPLE.replace(
+            "kinds = [\"release\"]",
+            &format!("kinds = [\"release\"]\nversions = {written}"),
+        )
+    };
+    let taken = |written: &str| {
+        load(
+            "herald.toml",
+            &versions(written),
+            &nothing,
+            &crate::common::kinds(),
+        )
+        .unwrap()
+        .routes[0]
+            .route
+            .filter
+            .versions
+            .clone()
+            .unwrap()
+    };
+    let chosen = taken(r#"{ regex = '\d+\.\d+\.\d+', not = "*-*" }"#);
+    assert_eq!(
+        chosen.taken,
+        [VersionPattern::regex(r"\d+\.\d+\.\d+").unwrap()]
+    );
+    assert_eq!(chosen.not, [VersionPattern::Glob(Pattern::new("*-*"))]);
+    assert!(chosen.takes("2.8.4") && !chosen.takes("2.8.4-alpine") && !chosen.takes("v2.8.4"));
+    let left_out = taken(r#"{ not = { regex = "latest|.*-alpine" } }"#);
+    assert_eq!(left_out.taken, []);
+    assert!(left_out.takes("2.8") && !left_out.takes("latest"));
+    assert_eq!(taken(r#"{ glob = "v*" }"#), Versions::glob("v*"));
+    for (written, said) in [
+        (
+            r#"{ glob = "*", regex = ".*" }"#,
+            "routes[0].versions.regex: glob and regex both choose versions; give one of them",
+        ),
+        (
+            r#"{ regex = "(1" }"#,
+            "routes[0].versions.regex: \"(1\" takes no versions, as it is no regular expression herald reads: ",
+        ),
+        (
+            r#"{ not = { regex = "(1" } }"#,
+            "routes[0].versions.not.regex: \"(1\" takes no versions, as it is no regular expression herald reads: ",
+        ),
+        (
+            r#"{ glob = "*", not = { glob = "a", not = "b" } }"#,
+            "routes[0].versions.not.not: a not holds no not of its own; write what it never takes beside it",
+        ),
+        (
+            r#"{ glob = "*", not = {} }"#,
+            "routes[0].versions.not: not names no versions, so it would leave out none; give glob or regex, or remove it",
+        ),
+        (
+            "{}",
+            "routes[0].versions: versions names none, so it would take every version; give glob, regex or not, or remove versions",
+        ),
+    ] {
+        let refused = errors(&versions(written));
+        assert!(refused.contains(said), "{written}: {refused}");
+    }
+    let unknown = errors(&versions(r#"{ pattern = "*" }"#));
+    assert!(unknown.contains("routes[0]"), "{unknown}");
 }
 
 #[test]
@@ -456,7 +526,7 @@ fn only_npm_takes_a_token_among_the_registries() {
             .replace("kind = \"github\"", &format!("kind = \"{kind}\""))
             .replace(
                 "repository = \"nightworksio/php-mutation-gate\"",
-                "package = \"@nightworksio/herald\"\ntoken = { secret = \"REGISTRY_TOKEN\" }",
+                "package = \"@nightworksio/herald\"\ntoken = { secret = \"REGISTRY_TOKEN\" }\nvisibility = \"public\"",
             )
             .replace("kinds = [\"release\"]", "kinds = [\"package-version\"]")
     };
@@ -676,7 +746,7 @@ fn a_mistake_inside_a_section_is_named_by_its_key_path() {
     let unknown =
         errors(&EXAMPLE.replace("kinds = [\"release\"]", "kinds = [\"release\", \"tweet\"]"));
     assert!(
-            unknown.contains("routes[0].kinds[1]: there is no kind \"tweet\"; the kinds are \"release\", \"package-version\", \"feed-entry\", \"message\", \"run\", \"alert\", \"pull-request\", \"issue\", \"milestone\", \"report\", \"nudge\", \"rerun\", \"dequeued\", \"readiness\", or declare it under [kinds.tweet]"),
+            unknown.contains("routes[0].kinds[1]: there is no kind \"tweet\"; the kinds are \"release\", \"package-version\", \"feed-entry\", \"message\", \"run\", \"alert\", \"pull-request\", \"issue\", \"milestone\", \"deployment\", \"report\", \"nudge\", \"rerun\", \"dequeued\", \"readiness\", or declare it under [kinds.tweet]"),
             "{unknown}"
         );
     assert!(error.contains("routes[0].thread.archive_after: invalid value: string \"14y\", expected a length of time such as \"250ms\", \"30s\""), "{error}");

@@ -61,6 +61,7 @@ mod rules;
 mod scope;
 mod serving;
 mod sessions;
+mod standings;
 mod status_link;
 mod trial;
 mod verification;
@@ -84,9 +85,9 @@ pub use command_answers::{Answer, completed, deferral, interact, press_deferral,
 pub use doctor::{
     Cadence, EGRESS_GUARDED, Egress, Federation, FeedShown, Findings, Gap, GrantShown, Here, Layer,
     MOST_SKIPPED_NAMED, Memory, OwnKey, PeerShown, Pulls, PushShown, Reached, Rounds, RunShown,
-    Shown, Smtp, SourceShown, Tier, Upgrade, codeowners, doctor, egress_guarded, federation,
-    forge_teams, granted, handed_over, kept_tokens, keys, online, recalls, secrets, shared,
-    unserved, unsigned,
+    Shown, Smtp, SourceShown, Tier, Upgrade, codeowners, cut_short, doctor, egress_guarded,
+    federation, forge_teams, granted, handed_over, kept_tokens, keys, online, recalls, secrets,
+    shared, unserved, unsigned,
 };
 pub use follows::{FollowError, Followed, followed};
 pub use halted::UNSAID_FAILURE;
@@ -103,7 +104,8 @@ pub use merging::{
 };
 pub use orphans::{Orphaned, orphans, orphans_cleared};
 pub use poll::{
-    Fresh, Remembered, Sweep, Swept, announce_held, held_or_announced, next_due, poll, release_due,
+    Fresh, Remembered, Sweep, Swept, announce_held, held_or_announced, next_due, poll, poll_heard,
+    release_due,
 };
 pub use prepare::{
     Asking, Connected, PrepareError, Prepared, PreparedPages, UnreadSecret, prepare,
@@ -116,7 +118,7 @@ pub use preview::{
     wired,
 };
 pub use publishing::{Publishing, publish};
-pub use recorded::{Missed, Recorded, RefusalCounts};
+pub use recorded::{Entries, Missed, Recorded, RefusalCounts, entries_kept};
 pub use report::{queue, report};
 pub use room::{Place, Room, Running};
 pub use round::{ROUND_SECRET, Round};
@@ -125,6 +127,7 @@ pub use serving::{
     Withheld, Worked, answer, busy, refusal, uncomposed, unplaced, unworked, work,
 };
 pub use sessions::{Sessions, Taker};
+pub use standings::stood;
 pub use status_link::{kept_key, opens, replaced_key, signed_link};
 pub use trial::{trial, trial_previewed};
 pub use verification::{

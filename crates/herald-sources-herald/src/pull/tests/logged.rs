@@ -303,8 +303,11 @@ fn a_log_whose_file_is_not_answered_is_not_read() {
         body: Vec::new(),
     };
     assert_eq!(
-        unreadable(pulled(&statically(), vec![missing], None).0),
-        format!("the static log's {PEER} was answered 404")
+        pulled(&statically(), vec![missing], None).0,
+        Err(Unpulled::Answered {
+            status: 404,
+            reason: format!("the static log's {PEER} was answered 404")
+        })
     );
     assert!(matches!(
         pulled(&statically(), Vec::new(), None).0,

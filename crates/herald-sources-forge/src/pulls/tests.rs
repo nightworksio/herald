@@ -468,7 +468,10 @@ fn a_listing_that_cannot_be_read_is_named_in_the_poll_s_reason() {
     ] {
         let refused = ScriptedHttp::new(vec![answer(500, &json!({}), None)]);
         match polled(&asking(forge), &refused, None) {
-            Err(Unpolled::Unreadable(reason)) => assert!(reason.contains(what), "{reason}"),
+            Err(Unpolled::Answered {
+                status: 500,
+                reason,
+            }) => assert!(reason.contains(what), "{reason}"),
             other => panic!("{forge:?}: {other:?}"),
         }
     }
@@ -553,4 +556,52 @@ fn a_merge_request_s_event_names_its_head_commit_where_the_hook_does() {
     };
     assert_eq!(commit(&committed), Some(Attribute::Text("f00d".to_owned())));
     assert_eq!(commit(&json!({})), None);
+}
+
+#[test]
+fn a_poll_reads_pull_requests_back_by_their_link_until_a_page_holds_one_it_had_read() {
+    let since = "2026-11-18T09:00:00Z";
+    let older = json!({ "updated_at": since });
+    let second = "https://api.github.com/repos/o/r/pulls?state=all&sort=updated&direction=desc&per_page=30&page=2";
+    let http = ScriptedHttp::new(vec![
+        Response {
+            headers: vec![("Link".to_owned(), format!("<{second}>; rel=\"next\""))],
+            ..answer(200, &json!([pull(1, "open", &json!({}))]), None)
+        },
+        answer(
+            200,
+            &json!([pull(1, "open", &older), pull(2, "open", &older)]),
+            None,
+        ),
+    ]);
+    let cursor = Cursor {
+        reached: BTreeMap::from([(KEPT.to_owned(), since.parse().unwrap())]),
+        ..Cursor::default()
+    };
+    let (_, found) = polled(&asking(Forge::GitHub), &http, Some(&cursor)).unwrap();
+    let asked: Vec<String> = http.asked().into_iter().map(|(url, _)| url).collect();
+    assert_eq!(
+        asked,
+        [
+            "https://api.github.com/repos/o/r/pulls?state=all&sort=updated&direction=desc&per_page=30",
+            second
+        ]
+    );
+    let identities: Vec<&Identity> = found.events.iter().map(Event::identity).collect();
+    assert_eq!(
+        identities,
+        [
+            &Identity::new("github.com/7/pull/1/opened"),
+            &Identity::new("github.com/7/pull/2/opened"),
+        ]
+    );
+    assert_eq!(found.reached[KEPT].to_string(), "2026-11-18T10:00:00Z");
+    assert!(!found.cut);
+    let first = ScriptedHttp::new(vec![Response {
+        headers: vec![("Link".to_owned(), format!("<{second}>; rel=\"next\""))],
+        ..answer(200, &json!([pull(1, "open", &json!({}))]), None)
+    }]);
+    let (_, found) = polled(&asking(Forge::GitHub), &first, None).unwrap();
+    assert_eq!(first.asked().len(), 1);
+    assert_eq!(found.reached[KEPT].to_string(), "2026-11-18T10:00:00Z");
 }

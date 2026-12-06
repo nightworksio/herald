@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="308" viewBox="0 0 720 308" role="img">
+  <style>
+    text { font-family: system-ui, sans-serif; font-size: 14px; fill: #1f2328; }
+    .destination { font-size: 12px; fill: #57606a; }
+    .title { font-weight: bold; font-size: 15px; }
+    .button { font-size: 13px; }
+    .cut { fill: #57606a; font-style: italic; }
+  </style>
+  <rect width="720" height="308" fill="#f6f8fa"/>
+  <text x="16" y="36" class="destination">matrix</text>
+  <rect x="16" y="44" width="688" height="232" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="16" y="44" width="4" height="232" fill="#57606a"/>
+  <text x="32" y="80" xml:space="preserve">sample-project: Sample project 1.2.0</text>
+  <text x="32" y="120" xml:space="preserve">Added</text>
+  <text x="32" y="160" xml:space="preserve">- a sample change</text>
+  <text x="32" y="180" xml:space="preserve">- commit sample commit</text>
+  <text x="32" y="200" xml:space="preserve">- by sample creator</text>
+  <text x="32" y="240" xml:space="preserve">https://example.org/environment#herald-000000000000000000000000000000000000000000000</text>
+  <text x="32" y="260" xml:space="preserve">0000000000000000000.0000000000000000000000000000000000000000000000000000000000000000</text>
+</svg>

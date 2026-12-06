@@ -23,6 +23,7 @@ impl Stop {
             | Self::Offer(reason)
             | Self::Proof(reason)
             | Self::Source(reason)
+            | Self::Denied(_, reason)
             | Self::RateLimited(reason)
             | Self::Limit(reason) => reason.clone(),
         }
@@ -67,6 +68,7 @@ impl Halted {
             Stop::Offer(_) => Stop::Offer(short("an offer could not be kept")),
             Stop::Proof(_) => Stop::Proof(short("an envelope could not be proved")),
             Stop::Source(_) => Stop::Source(short("its forge's answer could not be read")),
+            Stop::Denied(status, _) => Stop::Denied(status, short("its forge refused the read")),
             Stop::RateLimited(_) => Stop::RateLimited(short("its forge's rate limit was reached")),
             Stop::Limit(_) => Stop::Limit(short("the run's limit on time or requests was near")),
         }
@@ -83,8 +85,7 @@ mod tests {
 
     #[test]
     fn each_stop_says_why_in_plain_words() {
-        let why = |stop: fn(String) -> Stop| stop("why".to_owned()).reason();
-        for stop in [
+        let stops: [fn(String) -> Stop; 12] = [
             Stop::Refused,
             Stop::Unreachable,
             Stop::Unread,
@@ -94,10 +95,12 @@ mod tests {
             Stop::Offer,
             Stop::Proof,
             Stop::Source,
+            |why| Stop::Denied(404, why),
             Stop::RateLimited,
             Stop::Limit,
-        ] {
-            assert_eq!(why(stop), "why");
+        ];
+        for stop in stops {
+            assert_eq!(stop("why".to_owned()).reason(), "why");
         }
         assert_eq!(
             Stop::RetryAfter(SignedDuration::from_secs(5)).reason(),
@@ -118,6 +121,7 @@ mod tests {
             Stop::Offer(NAMED.to_owned()),
             Stop::Proof(NAMED.to_owned()),
             Stop::Source(NAMED.to_owned()),
+            Stop::Denied(404, NAMED.to_owned()),
             Stop::RateLimited(NAMED.to_owned()),
             Stop::Limit(NAMED.to_owned()),
         ];
@@ -138,8 +142,11 @@ mod tests {
             kinds.push(text);
         }
         kinds.dedup();
-        assert_eq!(kinds.len(), 11);
+        assert_eq!(kinds.len(), 12);
         assert!(kinds[9].ends_with(&format!(
+            "could not be read: its forge refused the read; {UNSAID_FAILURE}\")"
+        )));
+        assert!(kinds[10].ends_with(&format!(
             "could not be read: its forge's rate limit was reached; {UNSAID_FAILURE}\")"
         )));
         let after = Stop::RetryAfter(SignedDuration::from_secs(5));

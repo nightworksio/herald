@@ -421,7 +421,8 @@ mod conformance {
         };
         let github = store(GitHub {
             model: Mutex::new(model),
-        });
+        })
+        .with(herald_testing::tried_once());
         assert_eq!(
             pollster::block_on(github.put_pinned(&RouteId::new("r"), "1")),
             Err(StoreError::Unavailable {

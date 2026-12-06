@@ -515,10 +515,10 @@ async fn fetched(
         .map_err(|error| Unpulled::Unreachable(error.to_string()))?;
     let unmodified = etag.filter(|_| response.status == status::NOT_MODIFIED);
     if unmodified.is_none() && response.status != status::OK {
-        return Err(Unpulled::Unreadable(format!(
-            "the feed was answered {}",
-            response.status
-        )));
+        return Err(Unpulled::Answered {
+            status: response.status,
+            reason: format!("the feed was answered {}", response.status),
+        });
     }
     let answer = Answer {
         method: Method::Get.as_str(),

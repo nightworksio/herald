@@ -192,10 +192,12 @@ fn answered_over<G: herald_ports::Signer>(
     let clock = FakeClock::at(at);
     let missed = herald_flows::Missed::default();
     let refusing = herald_flows::RefusalCounts::default();
+    let entries = herald_flows::Entries::default();
     let ports = Ports {
         streams: &herald_ports::Unstreamed,
         recorded: Some(herald_flows::Recorded {
             run: herald_core::RunKind::Server,
+            entries: &entries,
             missed: &missed,
             refusing: &refusing,
         }),
@@ -212,11 +214,13 @@ fn answered_over<G: herald_ports::Signer>(
         connect: &connect,
     };
     assert!(format!("{reaching:?}").starts_with("Presses"));
-    pollster::block_on(press(
+    let answer = pollster::block_on(press(
         (config, &connected, &ports),
         takes.then_some(&reaching),
         pressed,
-    ))
+    ));
+    pollster::block_on(herald_flows::entries_kept(config, &ports));
+    answer
 }
 
 fn device() -> Answers {

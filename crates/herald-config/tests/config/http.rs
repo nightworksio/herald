@@ -2,7 +2,7 @@
 //! read with its defaults, and every value it cannot keep named by key.
 
 use herald_config::load;
-use herald_ports::{Outbound, Proxy, Roots};
+use herald_ports::{Outbound, Proxy, Retry, Roots};
 use jiff::SignedDuration;
 
 const EXAMPLE: &str = r#"version = 1
@@ -56,13 +56,21 @@ fn a_config_without_an_http_table_keeps_the_standard_bounds() {
     assert_eq!(config.http.proxy, Proxy::Environment);
     assert_eq!(config.http.roots, None);
     assert_eq!(config.http.body, 32 << 20);
+    assert_eq!(
+        config.http.retry,
+        Retry {
+            times: 2,
+            wait: SignedDuration::from_secs(1),
+            after: SignedDuration::from_mins(1),
+        }
+    );
 }
 
 #[test]
 fn every_http_setting_is_read() {
     let config = load(
             "herald.toml",
-            &format!("{EXAMPLE}\n[http]\nconnect = \"3s\"\ntotal = \"1m\"\nproxy = \"https://proxy.example:3128\"\nca_file = \"ca.pem\"\nbody = \"64MiB\"\n"),
+            &format!("{EXAMPLE}\n[http]\nconnect = \"3s\"\ntotal = \"1m\"\nproxy = \"https://proxy.example:3128\"\nca_file = \"ca.pem\"\nbody = \"64MiB\"\nretries = 5\nretry_wait = \"2s\"\nretry_after = \"3m\"\n"),
             &files, &crate::common::kinds(),
         )
         .unwrap();
@@ -77,6 +85,11 @@ fn every_http_setting_is_read() {
                 pem: CA.to_owned(),
             }),
             body: 64 << 20,
+            retry: Retry {
+                times: 5,
+                wait: SignedDuration::from_secs(2),
+                after: SignedDuration::from_mins(3),
+            },
         }
     );
     for (written, proxy) in [("environment", Proxy::Environment), ("none", Proxy::None)] {
@@ -122,6 +135,31 @@ fn a_value_herald_cannot_keep_is_named_by_its_key() {
         wide.contains("http.body: make it at most \"128MiB\", four times its default"),
         "{wide}"
     );
-    let unknown = errors(&format!("{EXAMPLE}\n[http]\nretries = 3\n"));
-    assert!(unknown.contains("retries"), "{unknown}");
+    for (written, said) in [
+        (
+            "retries = 9",
+            "http.retries: make it at most 8, four times its default",
+        ),
+        (
+            "retry_wait = \"5s\"",
+            "http.retry_wait: make it at most \"4s\", four times its default",
+        ),
+        (
+            "retry_after = \"5m\"",
+            "http.retry_after: make it at most \"4m\", four times its default",
+        ),
+    ] {
+        let wide = errors(&format!("{EXAMPLE}\n[http]\n{written}\n"));
+        assert!(wide.contains(said), "{wide}");
+    }
+    let none = load(
+        "herald.toml",
+        &format!("{EXAMPLE}\n[http]\nretries = 0\n"),
+        &files,
+        &crate::common::kinds(),
+    )
+    .unwrap();
+    assert_eq!(none.http.retry.times, 0);
+    let unknown = errors(&format!("{EXAMPLE}\n[http]\nredirects = 3\n"));
+    assert!(unknown.contains("redirects"), "{unknown}");
 }

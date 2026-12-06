@@ -4,7 +4,6 @@
 use std::convert::Infallible;
 use std::num::NonZeroUsize;
 
-use futures_util::stream::{self, StreamExt};
 use herald_config::Config;
 use herald_core::{
     Announcement, Entry, Event, Facts, Identity, Key, KindSpecs, Marker, Marks, MentionStyle,
@@ -22,7 +21,6 @@ use jiff::{SignedDuration, Timestamp};
 mod deliveries;
 mod feeding;
 
-use crate::acting::acting;
 use crate::budget::Budget;
 use crate::recorded::Recorded;
 
@@ -34,15 +32,18 @@ mod replacing;
 mod routed;
 mod sealing;
 mod withdrawing;
+mod within;
 mod zoning;
 
 use crate::prepare::{Connected, PreparedRoute};
 pub(crate) use feeding::PRIVATE;
 use heard::Heard;
-pub(crate) use latest::kept_latest;
+pub(crate) use latest::{kept_latest, later_kept};
 pub(crate) use pushing::{ASKED, UNSHARED};
 pub(crate) use sealing::sealed;
 pub(crate) use withdrawing::{Asked, undeletable};
+pub use within::announce_within;
+pub(crate) use within::{Later, announced_within};
 
 /// The ports an announcement goes through, beside each route's `Http`.
 #[derive(Debug)]
@@ -154,6 +155,10 @@ pub enum Stop {
     Proof(String),
     /// A polled source could not be read.
     Source(String),
+    /// A polled source's forge refused its read with the status, as the
+    /// reason says, and refuses every later one the same until its config
+    /// or token changes (ADR-0125).
+    Denied(u16, String),
     /// A polled source's forge answered that its rate limit was reached.
     RateLimited(String),
     /// The host's limit on the run's time or outbound requests was near,
@@ -572,8 +577,8 @@ impl<'a, S: Store, C: Clock, G: Signer, H: Http> Run<'a, S, C, G, H> {
         let delivery = &self.route.config.route.delivery;
         let wanted = steps(delivery, &profile.features, parts, follows);
         let link = announcement.link.as_deref();
-        let revision = Revision::of(
-            subject.event.signal(),
+        let revision = Revision::rendered(
+            subject.event,
             std::iter::once(announcement.title.plain())
                 .chain(announcement.parts.iter().map(|part| part.body.as_str()))
                 .chain(link),
@@ -808,10 +813,6 @@ pub async fn announce<S: Store, C: Clock, G: Signer, H: Http>(
     .await
 }
 
-/// Why an event of a private kind reaches no route that says nothing of
-/// whether its place is private.
-const UNPLACED: &str = "the event's kind belongs in private places, and the route says nothing of whether its place is private";
-
 /// The routes an event may reach beside what each route takes: those an
 /// app may announce to, and those an owner's member names.
 #[derive(Debug, Clone, Copy, Default)]
@@ -847,139 +848,6 @@ impl<'a> Within<'a> {
             view: None,
             advised: &[],
         }
-    }
-}
-
-/// The routes of `connected` an event of `source` may reach: those
-/// `within` names and `bound` lets through, where either names any, that
-/// name `source` or the owner's member `within` names reaches.
-fn reachable<'c, H>(
-    connected: &'c Connected<H>,
-    (within, bound): (Within<'_>, Option<&[RouteId]>),
-    source: &SourceName,
-) -> Vec<&'c (PreparedRoute, H)> {
-    connected
-        .routes
-        .iter()
-        .filter(|(route, _)| {
-            let route = &route.config.route;
-            let sourced = route.filter.sources.contains(source);
-            within
-                .routes
-                .is_none_or(|routes| routes.contains(&route.id))
-                && bound.is_none_or(|routes| routes.contains(&route.id))
-                && within
-                    .reach
-                    .map_or(sourced, |reach| reach.reaches(&route.id, sourced))
-        })
-        .collect()
-}
-
-/// [`announce`], to the routes `within` names alone where it names any: the
-/// routes an app may announce to (ADR-0007), or those an owner's member
-/// names beside or in place of its source's; and to the `private` routes
-/// alone where the event is not public, or is an owner's member's and says
-/// nothing of who may see it, and `[doctor] private_to_public` refuses
-/// (ADR-0029); an event of a private kind is skipped by a route that says
-/// nothing of whether its place is private, where `[doctor] private_kinds`
-/// refuses. As many routes as `[run] routes` says are announced
-/// to at once, one at a time where the store writes one record at a time,
-/// and what the project last announced is kept for each route in the
-/// file's order (ADR-0025). A route that groups gathers the event into the
-/// group of its key, and keeps what each member's project last announced
-/// as it announces the group (ADR-0045). A route in its quiet hours holds
-/// the event until they end, unless its kind is urgent, it edits a post and
-/// the route sends edits, or `within` releases it from them (ADR-0096).
-pub async fn announce_within<S: Store, C: Clock, G: Signer, H: Http>(
-    config: &Config,
-    connected: &Connected<H>,
-    ports: &Ports<'_, S, C, G>,
-    source: &SourceName,
-    event: &Event,
-    within: Within<'_>,
-    run: &str,
-) -> Vec<Announced> {
-    let event = &event.clone().through(source);
-    let visibility = visible(event, &within);
-    let seen = visibility.unwrap_or(Visibility::Public);
-    let bound = visibility.and_then(|visibility| crate::poll::bounded(config, visibility));
-    let reachable = reachable(connected, (within, bound.as_deref()), source);
-    let zoned = zoning::zoned((config, connected, ports), (source, event), &reachable).await;
-    let taking = zoned
-        .taking(reachable, within, (source, event))
-        .heard(&connected.heard, (source, event, seen));
-    let now = ports.clock.now();
-    let ruled = &offers::ruled((config, connected), source, event);
-    let chatted = offers::chatted(config, event, ruled.as_ref());
-    let outcomes: Vec<Outcome> =
-        stream::iter(taking.iter().map(|&((route, http), event)| async move {
-            if !config.places(&route.config, event.kind()) {
-                return Outcome::Skipped(UNPLACED.to_owned());
-            }
-            let route = match acting(
-                (connected, ports.store, now),
-                route,
-                (source, event.project()),
-            )
-            .await
-            {
-                Ok(route) => route,
-                Err(outcome) => return outcome,
-            };
-            let running = Run {
-                ports,
-                route: &route,
-                kinds: &config.kinds,
-                http,
-                holder: run,
-                lease: config.announce.lease,
-                seen,
-                view: within.view,
-                advised: within.advised.contains(&route.config.route.id),
-                ruled: ruled.as_ref(),
-                chatted,
-            };
-            routed::announced_on(&running, config, (source, within), event).await
-        }))
-        .buffered(at_once(ports.store, config.run.routes).get())
-        .collect()
-        .await;
-    let mut announced = Vec::new();
-    for (((route, _), _), outcome) in taking.into_iter().zip(outcomes) {
-        let id = &route.config.route.id;
-        let outcome = if event.withdrawn() || route.config.route.delivery.group.is_some() {
-            outcome
-        } else {
-            kept_latest(
-                ports.store,
-                event,
-                id,
-                outcome,
-                config.announce.latest_attempts,
-            )
-            .await
-        };
-        let outcome = if within.advised.contains(id) {
-            sealed(outcome)
-        } else {
-            outcome
-        };
-        announced.push(Announced {
-            route: id.clone(),
-            outcome,
-        });
-    }
-    crate::recorded::announced(config, ports, (source, event, visibility), &announced).await;
-    announced
-}
-
-/// Who may see `event`, reaching the routes `within` names: as it says, or
-/// private where an owner's member it is of says nothing of it.
-fn visible(event: &Event, within: &Within<'_>) -> Option<Visibility> {
-    match (event.bounded_by(), within.reach) {
-        (Some(visibility), _) => Some(visibility),
-        (None, Some(_)) => Some(Visibility::Private),
-        (None, None) => None,
     }
 }
 

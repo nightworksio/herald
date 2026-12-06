@@ -120,6 +120,7 @@ fn every_toml_block_of_the_guides_holds_to_the_schema() {
         ("README.md", 6),
         (".docs/federation.md", 3),
         (".docs/runs.md", 1),
+        (".docs/registries.md", 4),
         (".docs/alerts.md", 1),
         (".docs/pulls.md", 1),
         (".docs/issues.md", 1),

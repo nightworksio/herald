@@ -183,6 +183,11 @@ fn each_nonce_the_host_gives_is_16_hex_digits_and_new() {
 }
 
 #[wasm_bindgen_test]
+fn the_host_waits_between_sendings_on_its_own_timer() {
+    assert!(hosted().timer().is_some());
+}
+
+#[wasm_bindgen_test]
 async fn an_hmac_is_rfc_4231_s_and_verifies_only_for_its_message() {
     let message = b"what do ya want for nothing?";
     let mac = WebSigner

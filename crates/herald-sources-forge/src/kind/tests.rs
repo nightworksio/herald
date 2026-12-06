@@ -633,6 +633,7 @@ fn hooked(
 }
 
 mod alerts;
+mod deployments;
 mod issues;
 mod milestones;
 mod pulls;

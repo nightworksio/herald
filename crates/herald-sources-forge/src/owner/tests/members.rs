@@ -227,7 +227,12 @@ fn a_member_file_the_forge_does_not_serve_or_that_cannot_be_read_fails_the_listi
         let http = ScriptedHttp::new(vec![answer]);
         let failed = listed(&filed(Forge::GitHub, None), &http, None);
         assert!(
-            matches!(failed, Err(Unlisted::Failed(Unpolled::Unreadable(_)))),
+            matches!(
+                failed,
+                Err(Unlisted::Failed(
+                    Unpolled::Unreadable(_) | Unpolled::Answered { status: 404, .. }
+                ))
+            ),
             "{failed:?}"
         );
         assert_eq!(http.asked().len(), 1);
@@ -541,4 +546,57 @@ fn only_a_github_owner_following_its_events_or_a_forgejo_owner_following_its_fee
         );
     }
     assert_eq!(silent.asked(), Vec::new());
+}
+
+#[test]
+fn a_member_graphql_reads_cut_short_is_polled_on_its_own_that_round() {
+    let source = owned(
+        Forge::GitHub,
+        &SourceOptions {
+            token: Some(herald_core::SecretRef {
+                secret: "TOKEN".to_owned(),
+            }),
+            ..SourceOptions::default()
+        },
+    );
+    let nodes: Vec<Value> = (1..=30)
+        .map(|number| {
+            json!({
+                "tagName": format!("v{number}"),
+                "url": format!("https://github.com/lemonfiber/cli/releases/tag/v{number}"),
+                "isDraft": false,
+                "publishedAt": "2026-11-01T12:00:00Z"
+            })
+        })
+        .collect();
+    let releases = json!({ "data": { "m0": { "databaseId": 9, "releases": { "nodes": nodes } } } });
+    let cursor = herald_core::Cursor {
+        polled: std::collections::BTreeSet::from([herald_core::Signal::Release]),
+        seen: [herald_core::Identity::new("github.com/9/v0")].into(),
+        ..herald_core::Cursor::default()
+    };
+    let http = ScriptedHttp::new(vec![
+        answer(200, &releases, "", false),
+        answer(200, &releases, "", false),
+    ]);
+    let member = cli();
+    let answered = pollster::block_on(source.polled(
+        &http,
+        &[(&member, Some(&cursor))],
+        &Rounded::Nothing,
+        ROUND,
+    ));
+    assert!(
+        matches!(answered[..], [Err(Unpolled::Unreachable(_))]),
+        "{answered:?}"
+    );
+    let asked = http.asked();
+    assert_eq!(asked.len(), 3);
+    assert_eq!(asked[1].0, "https://api.github.com/graphql");
+    assert!(
+        asked[2]
+            .0
+            .starts_with("https://api.github.com/repos/lemonfiber/cli"),
+        "{asked:?}"
+    );
 }

@@ -2,6 +2,8 @@
 //! what each route taking the source announced of its identity, as the
 //! route's `withdraw` says.
 
+use std::collections::BTreeSet;
+
 use herald_config::Uses;
 use herald_core::{DestinationName, Identity, RouteId, SourceName, Step, Tombstone, Withdraw};
 use herald_flows::{Announced, Outcome, Ports, Remembered, Stop, Sweep, announce, prepare};
@@ -108,6 +110,8 @@ fn a_proved_tombstone_withdraws_the_post_the_route_announced_of_it() {
         *polled,
         Sweep::Polled {
             first: false,
+            begun: BTreeSet::new(),
+            cut: false,
             found: 0,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
@@ -208,6 +212,8 @@ fn tombstones_of_identities_the_source_never_took_never_stop_its_pulls() {
         sweeps,
         [Sweep::Polled {
             first: false,
+            begun: BTreeSet::new(),
+            cut: false,
             found: 0,
             announced: Vec::new(),
             cursor: Remembered::Advanced,
@@ -441,6 +447,8 @@ fn a_withdrawal_that_stops_keeps_the_cursor_and_the_next_round_finishes_it() {
                 "up".to_owned(),
                 Sweep::Polled {
                     first: false,
+                    begun: BTreeSet::new(),
+                    cut: false,
                     found: 0,
                     announced: Vec::new(),
                     cursor: Remembered::Advanced,

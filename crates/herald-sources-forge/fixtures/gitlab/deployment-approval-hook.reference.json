@@ -1,0 +1,51 @@
+{
+  "object_kind": "deployment",
+  "status": "approved",
+  "status_changed_at": "2026-05-08T10:30:00.000Z",
+  "deployment_id": 15,
+  "deployable_id": 796,
+  "deployable_url": "http://10.126.0.2:3000/root/test-deployment-webhooks/-/jobs/796",
+  "environment": "production",
+  "environment_tier": "production",
+  "environment_slug": "production",
+  "environment_external_url": "https://production.example.com",
+  "project": {
+    "id": 30,
+    "name": "test-deployment-webhooks",
+    "web_url": "http://10.126.0.2:3000/root/test-deployment-webhooks",
+    "path_with_namespace": "root/test-deployment-webhooks"
+  },
+  "short_sha": "279484c0",
+  "user": {
+    "id": 1,
+    "name": "Administrator",
+    "username": "root",
+    "avatar_url": "https://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=80&d=identicon",
+    "email": "admin@example.com"
+  },
+  "user_url": "http://10.126.0.2:3000/root",
+  "commit_url": "http://10.126.0.2:3000/root/test-deployment-webhooks/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468",
+  "commit_title": "Add new file",
+  "approver": {
+    "id": 5,
+    "name": "Ops Lead",
+    "username": "ops_lead",
+    "avatar_url": "https://www.gravatar.com/avatar/abcdef1234567890?s=80&d=identicon",
+    "email": "ops@example.com"
+  },
+  "approval": {
+    "id": 42,
+    "status": "approved",
+    "comment": "LGTM",
+    "created_at": "2026-05-08T10:30:00.000Z",
+    "approval_rule": {
+      "id": 7,
+      "user_id": null,
+      "group_id": null,
+      "access_level": 40,
+      "access_level_description": "Maintainers",
+      "required_approvals": 2,
+      "group_inheritance_type": 0
+    }
+  }
+}

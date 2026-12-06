@@ -1,16 +1,19 @@
 use std::collections::BTreeMap;
 
+use std::collections::BTreeSet;
+
 use herald_core::{
-    Address, Cursor, Draft, Event, Kind, Origin, Polled, RELEASE_LINK, path_of_names,
-    prerelease_version, versioned,
+    Address, Cursor, Draft, Event, Kind, Origin, Polled, RELEASE_LINK, Signal, Visibility,
+    path_of_names, pep440_prerelease, prerelease_version, versioned,
 };
 use herald_core::{media, status};
 use herald_ports::{Method, Request, Response, Secret, SecretText};
+use herald_wire::back::{Back, Next, Stamp};
 use herald_wire::{Reading, SourceError, answered};
 use jiff::Timestamp;
 
 use crate::options::{CratesOwner, RegistryOptions, TagOrdering};
-use crate::{crates_io, docker_hub, npm, packagist};
+use crate::{crates_io, docker_hub, npm, packagist, pypi};
 
 /// A registry whose package versions herald announces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,6 +25,21 @@ pub enum Registry {
     /// The npm registry.
     Npm,
     /// Docker Hub, whose tags are a repository's versions.
+    DockerHub,
+    /// PyPI, Python's package index, or any index serving its Simple API.
+    PyPi,
+}
+
+/// A registry that lists a namespace of its packages (ADR-0039).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lister {
+    /// Packagist, by vendor.
+    Packagist,
+    /// crates.io, by owner.
+    CratesIo,
+    /// The npm registry, by scope.
+    Npm,
+    /// Docker Hub, by namespace.
     DockerHub,
 }
 
@@ -54,6 +72,7 @@ pub struct Package {
     reading: Reading,
     username: Option<String>,
     ordering: TagOrdering,
+    visibility: Visibility,
 }
 
 impl Registry {
@@ -62,7 +81,7 @@ impl Registry {
     pub const fn names(self) -> std::ops::RangeInclusive<usize> {
         match self {
             Self::Packagist => 2..=2,
-            Self::CratesIo | Self::Npm => 1..=1,
+            Self::CratesIo | Self::Npm | Self::PyPi => 1..=1,
             Self::DockerHub => 1..=2,
         }
     }
@@ -75,11 +94,18 @@ impl Registry {
             Self::CratesIo => "the crate's name",
             Self::Npm => "the package's name, or @scope/name",
             Self::DockerHub => "the repository, such as library/caddy or caddy",
+            Self::PyPi => "the project's name, beginning and ending with a letter or digit",
         }
     }
 
     /// Every registry.
-    pub const ALL: [Self; 4] = [Self::Packagist, Self::CratesIo, Self::Npm, Self::DockerHub];
+    pub const ALL: [Self; 5] = [
+        Self::Packagist,
+        Self::CratesIo,
+        Self::Npm,
+        Self::DockerHub,
+        Self::PyPi,
+    ];
 
     /// Its name, as a source's `kind` in `herald.toml` writes it.
     #[must_use]
@@ -89,6 +115,96 @@ impl Registry {
             Self::CratesIo => "crates-io",
             Self::Npm => "npm",
             Self::DockerHub => "docker-hub",
+            Self::PyPi => "pypi",
+        }
+    }
+
+    /// How it lists a namespace of its packages, where it lists one.
+    #[must_use]
+    pub const fn lister(self) -> Option<Lister> {
+        match self {
+            Self::Packagist => Some(Lister::Packagist),
+            Self::CratesIo => Some(Lister::CratesIo),
+            Self::Npm => Some(Lister::Npm),
+            Self::DockerHub => Some(Lister::DockerHub),
+            Self::PyPi => None,
+        }
+    }
+
+    pub(crate) const fn api(self) -> &'static Api {
+        match self {
+            Self::Packagist => &packagist::API,
+            Self::CratesIo => &crates_io::API,
+            Self::Npm => &npm::API,
+            Self::DockerHub => &docker_hub::API,
+            Self::PyPi => &pypi::API,
+        }
+    }
+
+    /// Whether `package` is written as the registry names a package: of
+    /// letters, digits, '.', '_' and '-', in as many names as it takes,
+    /// npm's scoped packages as `@scope/name`, and a PyPI project's name
+    /// beginning and ending with a letter or digit.
+    #[must_use]
+    pub fn writes_package(self, package: &str) -> bool {
+        match (self, package.strip_prefix('@')) {
+            (Self::Npm, Some(scoped)) => path_of_names(scoped, 2..=2),
+            (Self::PyPi, _) => pypi::writes(package),
+            _ => path_of_names(package, self.names()),
+        }
+    }
+
+    /// Whether the registry takes a token.
+    #[must_use]
+    pub const fn takes_token(self) -> bool {
+        matches!(
+            self,
+            Self::Npm | Self::Packagist | Self::DockerHub | Self::PyPi
+        )
+    }
+
+    /// Whether its token belongs to an account the source names: Docker
+    /// Hub's personal access tokens are exchanged with their username, and
+    /// a private Python index takes its token as HTTP Basic beside one.
+    #[must_use]
+    pub const fn names_its_account(self) -> bool {
+        matches!(self, Self::DockerHub | Self::PyPi)
+    }
+
+    /// Whether it exchanges its token for a short-lived bearer token
+    /// before a request: Docker Hub does.
+    #[must_use]
+    pub const fn exchanges_its_token(self) -> bool {
+        matches!(self, Self::DockerHub)
+    }
+
+    /// Whether the registry's versions include tags that move, such as
+    /// Docker Hub's `latest`.
+    #[must_use]
+    pub const fn moving_tags(self) -> bool {
+        matches!(self, Self::DockerHub)
+    }
+
+    /// Whether the registry's answer to [`Package::versions_request`] says
+    /// nothing changed since the cursor's validators.
+    #[must_use]
+    pub fn unchanged(response: &Response) -> bool {
+        response.status == status::NOT_MODIFIED
+    }
+}
+
+impl Lister {
+    /// Every registry that lists a namespace.
+    pub const ALL: [Self; 4] = [Self::Packagist, Self::CratesIo, Self::Npm, Self::DockerHub];
+
+    /// The registry it is.
+    #[must_use]
+    pub const fn registry(self) -> Registry {
+        match self {
+            Self::Packagist => Registry::Packagist,
+            Self::CratesIo => Registry::CratesIo,
+            Self::Npm => Registry::Npm,
+            Self::DockerHub => Registry::DockerHub,
         }
     }
 
@@ -102,18 +218,9 @@ impl Registry {
         }
     }
 
-    pub(crate) const fn api(self) -> &'static Api {
-        match self {
-            Self::Packagist => &packagist::API,
-            Self::CratesIo => &crates_io::API,
-            Self::Npm => &npm::API,
-            Self::DockerHub => &docker_hub::API,
-        }
-    }
-
     /// The key that names a namespace of its packages in `herald.toml`.
     #[must_use]
-    pub const fn namespace_key(self) -> &'static str {
+    pub const fn key(self) -> &'static str {
         match self {
             Self::Packagist => "vendor",
             Self::CratesIo => "owner",
@@ -124,7 +231,7 @@ impl Registry {
 
     /// How a namespace of its packages is written.
     #[must_use]
-    pub const fn namespace_shape(self) -> &'static str {
+    pub const fn shape(self) -> &'static str {
         match self {
             Self::Packagist => "the vendor's name, such as monolog",
             Self::CratesIo => "user:<login> or team:github:<org>:<team>",
@@ -133,20 +240,9 @@ impl Registry {
         }
     }
 
-    /// Whether `package` is written as the registry names a package: of
-    /// letters, digits, '.', '_' and '-', in as many names as it takes, and
-    /// npm's scoped packages as `@scope/name`.
-    #[must_use]
-    pub fn writes_package(self, package: &str) -> bool {
-        match (self, package.strip_prefix('@')) {
-            (Self::Npm, Some(scoped)) => path_of_names(scoped, 2..=2),
-            _ => path_of_names(package, self.names()),
-        }
-    }
-
     /// Whether `namespace` is written as the registry writes a namespace.
     #[must_use]
-    pub fn writes_namespace(self, namespace: &str) -> bool {
+    pub fn writes(self, namespace: &str) -> bool {
         match self {
             Self::CratesIo => CratesOwner::of(namespace).is_some(),
             Self::Npm => namespace
@@ -164,7 +260,7 @@ impl Registry {
 
     /// Whether it lists a namespace page by page.
     #[must_use]
-    pub const fn pages_its_listing(self) -> bool {
+    pub const fn pages(self) -> bool {
         matches!(self, Self::CratesIo | Self::DockerHub)
     }
 
@@ -175,33 +271,6 @@ impl Registry {
             Self::CratesIo | Self::DockerHub => LISTED_PAGE,
             Self::Npm | Self::Packagist => usize::MAX,
         }
-    }
-
-    /// Whether the registry takes a token.
-    #[must_use]
-    pub const fn takes_token(self) -> bool {
-        matches!(self, Self::Npm | Self::Packagist | Self::DockerHub)
-    }
-
-    /// Whether its token belongs to an account the source names: Docker
-    /// Hub's personal access tokens are exchanged with their username.
-    #[must_use]
-    pub const fn names_its_account(self) -> bool {
-        matches!(self, Self::DockerHub)
-    }
-
-    /// Whether the registry's versions include tags that move, such as
-    /// Docker Hub's `latest`.
-    #[must_use]
-    pub const fn moving_tags(self) -> bool {
-        matches!(self, Self::DockerHub)
-    }
-
-    /// Whether the registry's answer to [`Package::versions_request`] says
-    /// nothing changed since the cursor's validators.
-    #[must_use]
-    pub fn unchanged(response: &Response) -> bool {
-        response.status == status::NOT_MODIFIED
     }
 }
 
@@ -227,6 +296,7 @@ impl Package {
             reading: options.reading(registry),
             username: options.username.clone(),
             ordering: options.ordering.unwrap_or_default(),
+            visibility: options.visibility(),
         }
     }
 
@@ -236,7 +306,7 @@ impl Package {
     #[must_use]
     pub fn token_request(&self, token: &Secret) -> Option<Request> {
         let username = self.username.as_deref()?;
-        self.registry.names_its_account().then(|| {
+        self.registry.exchanges_its_token().then(|| {
             let body = serde_json::json!({ "identifier": username, "secret": token.expose() });
             Request::new(
                 Method::Post,
@@ -302,10 +372,12 @@ impl Package {
     }
 
     /// Where its events come from: the registry at its API's host, the
-    /// package's scope, vendor or namespace, and the package.
+    /// package's scope, vendor or namespace, and the package, seen as the
+    /// source sees its packages.
     pub(crate) fn origin(&self) -> Origin {
         let owner = match self.registry {
             Registry::DockerHub => docker_hub::namespace(&self.name),
+            Registry::PyPi => "",
             Registry::Packagist | Registry::CratesIo | Registry::Npm => self
                 .name
                 .rsplit_once('/')
@@ -315,7 +387,10 @@ impl Package {
             .as_ref()
             .map(Address::authority)
             .unwrap_or_default();
-        Origin::of_package(self.registry.kind(), &host, owner, &self.name)
+        Origin {
+            visibility: self.visibility,
+            ..Origin::of_package(self.registry.kind(), &host, owner, &self.name)
+        }
     }
 
     fn public(&self) -> bool {
@@ -324,17 +399,39 @@ impl Package {
 
     /// `request` authorised by `token` as the registry takes it: as HTTP Basic
     /// with the user `token` on Packagist, as Private Packagist takes it,
-    /// and as a bearer token elsewhere.
+    /// and with `username` on a Python index, and as a bearer token
+    /// elsewhere.
     pub(crate) fn authorised(&self, request: Request, token: &Secret) -> Request {
+        let basic = |user: &str| {
+            SecretText::plain("Basic ").then_secret(Secret::new(
+                token.name(),
+                herald_core::basic(user, token.expose()),
+            ))
+        };
         match self.registry {
-            Registry::Packagist => request.header(
+            Registry::Packagist => request.header("Authorization", basic("token")),
+            Registry::PyPi => request.header(
                 "Authorization",
-                SecretText::plain("Basic ").then_secret(Secret::new(
-                    token.name(),
-                    herald_core::basic("token", token.expose()),
-                )),
+                basic(self.username.as_deref().unwrap_or_default()),
             ),
             _ => request.bearer(token.clone()),
+        }
+    }
+
+    /// The request for `url`, accepting what the registry answers in and
+    /// carrying `token` where the registry takes one.
+    fn get(&self, url: String, token: Option<&Secret>) -> Request {
+        let accepted = match self.registry {
+            Registry::PyPi => pypi::SIMPLE_JSON,
+            _ => media::JSON,
+        };
+        let request = Request::new(Method::Get, SecretText::plain(url))
+            .at_most(self.reading.parse)
+            .accepting(accepted)
+            .identified();
+        match token.filter(|_| self.registry.takes_token()) {
+            Some(token) => self.authorised(request, token),
+            None => request,
         }
     }
 
@@ -347,50 +444,91 @@ impl Package {
             Registry::CratesIo => crates_io::path(&self.name, self.reading.page),
             Registry::Npm => npm::path(&self.name),
             Registry::DockerHub => docker_hub::path(&self.name, self.reading.page, self.ordering),
+            Registry::PyPi => pypi::path(&self.name),
         };
-        let mut request = Request::new(
-            Method::Get,
-            SecretText::plain(format!("{}{path}", self.api)),
-        )
-        .at_most(self.reading.parse)
-        .accepting(media::JSON)
-        .identified();
-        if let Some(token) = token.filter(|_| self.registry.takes_token()) {
-            request = self.authorised(request, token);
-        }
-        request.conditional(
+        self.get(format!("{}{path}", self.api), token).conditional(
             cursor.and_then(|cursor| cursor.etag.as_deref()),
             cursor.and_then(|cursor| cursor.last_modified.as_deref()),
         )
     }
 
-    /// The newest versions in the registry's answer to
-    /// [`Package::versions_request`], the newest first.
+    /// Where a page of the versions writes when each was made, as the
+    /// listing orders them: on crates.io, listed by date, and on Docker
+    /// Hub, listed the most recently pushed first. None where the registry
+    /// answers every version at once, or lists them by name (ADR-0128).
+    #[must_use]
+    pub const fn stamp(&self) -> Option<Stamp> {
+        match (self.registry, self.ordering) {
+            (Registry::CratesIo, _) => Some(crates_io::STAMP),
+            (Registry::DockerHub, TagOrdering::LastUpdated) => Some(docker_hub::STAMP),
+            (Registry::Packagist | Registry::Npm | Registry::PyPi, _)
+            | (Registry::DockerHub, TagOrdering::Name) => None,
+        }
+    }
+
+    /// The page of versions after `page`, asked with `token`: the one
+    /// crates.io's `meta.next_page` or Docker Hub's `next` names, where it
+    /// is under the registry's API (ADR-0128).
+    #[must_use]
+    pub fn next(&self, page: &Response, token: Option<&Secret>) -> Next {
+        let url = match self.registry {
+            Registry::CratesIo => crates_io::next(&self.name, self.reading.parse, &page.body)
+                .map(|path| format!("{}{path}", self.api)),
+            Registry::DockerHub => docker_hub::next(self.reading.parse, &page.body),
+            Registry::Packagist | Registry::Npm | Registry::PyPi => None,
+        };
+        match url {
+            None => Next::Ended,
+            Some(url) if url.starts_with(&format!("{}/", self.api)) => {
+                Next::Asked(self.get(url, token))
+            }
+            Some(_) => Next::Unasked,
+        }
+    }
+
+    /// The newest versions on the pages `read` holds, the newest first:
+    /// the newest page of them, and each published after `since`, when
+    /// the newest the poll before read was (ADR-0128).
     ///
     /// # Errors
     ///
     /// When the registry did not answer with the package's versions, or one
     /// makes no event.
-    pub fn versions(&self, response: &Response) -> Result<Polled, SourceError> {
+    pub fn versions(&self, read: &Back, since: Option<Timestamp>) -> Result<Polled, SourceError> {
         let api = self.registry.api();
-        answered(api.versions, response)?;
-        let body = &response.body;
-        let mut found = match self.registry {
-            Registry::Packagist => packagist::found(api, self.reading.parse, &self.name, body)?,
-            Registry::CratesIo => crates_io::found(api, self.reading.parse, body)?,
-            Registry::Npm => npm::found(api, self.reading.parse, body)?,
-            Registry::DockerHub => docker_hub::found(api, self.reading.parse, body)?,
-        };
+        let mut found = Vec::new();
+        for response in read.pages() {
+            answered(api.versions, response)?;
+            let body = &response.body;
+            found.extend(match self.registry {
+                Registry::Packagist => packagist::found(api, self.reading.parse, &self.name, body)?,
+                Registry::CratesIo => crates_io::found(api, self.reading.parse, body)?,
+                Registry::Npm => npm::found(api, self.reading.parse, body)?,
+                Registry::DockerHub => docker_hub::found(api, self.reading.parse, body)?,
+                Registry::PyPi => pypi::found(api, self.reading.parse, body)?,
+            });
+        }
+        let mut listed = BTreeSet::new();
+        found.retain(|found| listed.insert(found.version.clone()));
         found.sort_by_key(|found| std::cmp::Reverse(found.published));
-        found.truncate(self.reading.page);
+        let newest = since.max(found.first().map(|found| found.published));
         let events = found
             .into_iter()
-            .map(|found| self.event(api.versions, found))
+            .enumerate()
+            .filter(|(at, found)| {
+                *at < self.reading.page || since.is_some_and(|since| found.published > since)
+            })
+            .map(|(_, found)| self.event(api.versions, found))
             .collect::<Result<Vec<Event>, SourceError>>()?;
+        let first = read.first();
         Ok(Polled {
             events,
-            etag: response.header("etag").map(ToOwned::to_owned),
-            last_modified: response.header("last-modified").map(ToOwned::to_owned),
+            etag: first.header("etag").map(ToOwned::to_owned),
+            last_modified: first.header("last-modified").map(ToOwned::to_owned),
+            reached: newest
+                .map(|newest| BTreeMap::from([(Signal::Package.name().to_owned(), newest)]))
+                .unwrap_or_default(),
+            cut: read.cut,
             ..Polled::default()
         })
     }
@@ -404,6 +542,7 @@ impl Package {
                 Registry::CratesIo => crates_io::page(&self.name, &found.version),
                 Registry::Npm => npm::page(&self.name, &found.version),
                 Registry::DockerHub => docker_hub::page(&self.name, &found.version),
+                Registry::PyPi => pypi::page(&self.name, &found.version),
             };
             links.insert(RELEASE_LINK.to_owned(), page);
         }
@@ -414,10 +553,19 @@ impl Package {
                 self.name.to_ascii_lowercase(),
                 found.version
             ),
+            Registry::PyPi => format!(
+                "{}/{}/{}",
+                self.registry.kind(),
+                pypi::normalized(&self.name),
+                found.version
+            ),
             _ => format!("{}/{}/{}", self.registry.kind(), self.name, found.version),
         };
         let title = format!("{project} {}", found.version);
-        let prerelease = prerelease_version(&found.version);
+        let prerelease = match self.registry {
+            Registry::PyPi => pep440_prerelease(&found.version),
+            _ => prerelease_version(&found.version),
+        };
         let draft = Draft {
             identity,
             kind: Kind::PACKAGE_VERSION,

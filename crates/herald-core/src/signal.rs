@@ -42,13 +42,15 @@ pub enum Signal {
     Issue,
     /// A milestone opened, closed, reopened or deleted.
     Milestone,
+    /// A deployment to an environment, as each of its states is reported.
+    Deployment,
 }
 
 impl Signal {
     /// The signals a source announces where `signals` is absent.
     pub const DEFAULT: [Self; 1] = [Self::Release];
     /// Every signal.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Release,
         Self::Tag,
         Self::Package,
@@ -57,6 +59,7 @@ impl Signal {
         Self::PullRequest,
         Self::Issue,
         Self::Milestone,
+        Self::Deployment,
     ];
 
     /// Its name, as `signals` writes it and an event's `signal` attribute
@@ -72,6 +75,7 @@ impl Signal {
             Self::PullRequest => "pull-request",
             Self::Issue => "issue",
             Self::Milestone => "milestone",
+            Self::Deployment => "deployment",
         }
     }
 
@@ -86,6 +90,7 @@ impl Signal {
             Self::PullRequest => Kind::PULL_REQUEST,
             Self::Issue => Kind::ISSUE,
             Self::Milestone => Kind::MILESTONE,
+            Self::Deployment => Kind::DEPLOYMENT,
         }
     }
 
@@ -160,6 +165,7 @@ mod tests {
             (Signal::PullRequest, "pull-request", Kind::PULL_REQUEST),
             (Signal::Issue, "issue", Kind::ISSUE),
             (Signal::Milestone, "milestone", Kind::MILESTONE),
+            (Signal::Deployment, "deployment", Kind::DEPLOYMENT),
         ] {
             assert_eq!(signal.name(), name);
             assert_eq!(signal.kind(), kind);

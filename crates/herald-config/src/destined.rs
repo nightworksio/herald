@@ -16,7 +16,7 @@ use crate::shipped::KIND_TEMPLATES;
 pub const ANNOUNCING: &str = r#"[sources.gate]
 kind = "github"
 repository = "nightworksio/herald"
-signals = ["release", "run", "alert", "pull-request", "issue", "milestone"]
+signals = ["release", "run", "alert", "pull-request", "issue", "milestone", "deployment"]
 
 [sources.image]
 kind = "ghcr"

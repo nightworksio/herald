@@ -1,5 +1,8 @@
-//! The forge sources' tests: GitHub, GitLab and Forgejo events, runs and webhooks.
+//! The forge sources' tests: GitHub, GitLab and Forgejo events, runs,
+//! deployments and webhooks.
 
+#[cfg(test)]
+mod deployments;
 #[cfg(test)]
 mod forgejo;
 #[cfg(test)]

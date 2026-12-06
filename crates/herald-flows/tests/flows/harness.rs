@@ -233,6 +233,10 @@ pub(crate) enum Fault {
     MemberConflicts,
     ForgetsMembers,
     ListingConflicts,
+    /// Reading how each source stood fails.
+    ReadsStandings,
+    /// Every write of how each source stood loses to another run's.
+    StandingsConflicts,
     ReadsTokens,
     WritesTokens,
     ReadsPublished,
@@ -366,6 +370,7 @@ pub(crate) struct Failing {
     pub(crate) inner: FakeStore,
     pub(crate) writes: Mutex<u32>,
     pub(crate) landings: Mutex<u32>,
+    pub(crate) activity_writes: Mutex<u32>,
 }
 
 pub(crate) fn healthy() -> Failing {
@@ -374,6 +379,7 @@ pub(crate) fn healthy() -> Failing {
         inner: FakeStore::default(),
         writes: Mutex::new(0),
         landings: Mutex::new(0),
+        activity_writes: Mutex::new(0),
     }
 }
 
@@ -574,6 +580,25 @@ impl Cursors for Failing {
             return Err(broken());
         }
         self.inner.forget_member(source, id).await
+    }
+
+    async fn standings(&self) -> Result<Option<Versioned<herald_core::Standings>>, StoreError> {
+        if self.fault == Fault::ReadsStandings {
+            return Err(broken());
+        }
+        self.inner.standings().await
+    }
+
+    async fn put_standings(
+        &self,
+        standings: &herald_core::Standings,
+        expected: Option<Version>,
+    ) -> Result<Written, StoreError> {
+        if self.fault == Fault::StandingsConflicts {
+            *self.writes.lock().unwrap() += 1;
+            return Ok(Written::Conflict);
+        }
+        self.inner.put_standings(standings, expected).await
     }
 }
 
@@ -879,6 +904,7 @@ pub fn kinds() -> herald_config::Kinds {
         .source::<herald_sources_registry::CratesIoKind>()
         .source::<herald_sources_registry::NpmKind>()
         .source::<herald_sources_registry::DockerHubKind>()
+        .source::<herald_sources_registry::PyPiKind>()
         .source::<herald_sources_registry::OciKind>()
         .source::<herald_sources_feed::FeedKind>()
         .source::<herald_sources_herald::HeraldKind>()

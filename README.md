@@ -32,8 +32,8 @@ enough to start.
 
 - forge releases and CI runs from GitHub, GitLab and Forgejo or Gitea,
   from one repository or every repository an owner holds;
-- package versions from Packagist, crates.io, npm and Docker Hub, and
-  image tags from ghcr and any OCI registry;
+- package versions from Packagist, crates.io, npm, Docker Hub and PyPI,
+  and image tags from ghcr and any OCI registry;
 - entries in RSS and Atom feeds;
 - anything an app says, through the CLI or the HTTP API.
 
@@ -63,7 +63,7 @@ says what asks each host for rounds, and where `[schedule]` disagrees with the
 cron its deploy files ship. `--format json` prints the same findings as one
 JSON document, which [`herald-doctor.schema.json`](herald-doctor.schema.json)
 describes. Both show the instance among other heralds
-([federation](.docs/federation.md)). `--online` also reads every secret and
+([federation](.docs/federation.md)). `--online` also reads every secret, asks each source what it checks of what it reaches (or says why no source is asked, such as a source's token that cannot be read), and
 asks each destination, with nothing posted, whether it takes its credential and
 grants what each route needs: a Discord bot's permissions for the route's
 features, a Slack bot token's scopes, a Matrix bot's power level in its room, a
@@ -278,7 +278,7 @@ a GitHub Enterprise Server's private CA, beside `herald.toml` or in a directory
 native binary, the image and Lambda; other hosts refuse them, naming why. None
 of it applies to the hosts herald reaches on others' behalf, which keep
 ADR-0007's 5 and 10 seconds at most, read no more than "32MiB", go through no
-proxy and trust the Mozilla roots alone.
+proxy and trust the Mozilla roots alone. A read that failed in a way that may pass is sent again in the run, `retries` (2) times after `retry_wait` ("1s"), doubled, or its `Retry-After` up to `retry_after` ("1m"); a post never is ([ADR-0125](.docs/decisions/0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md)).
 
 `[server.inbound]` sets what a signed request may carry and still be
 checked: `replay_window` ("5m"), `signatures` (4) and `covered` (16, the
@@ -294,16 +294,27 @@ first.
 
 `[run]` sets how many routes an event is announced to at once, `routes` (4),
 and how many sources a poll reads at once, `sources` (4). 1 goes one after
-another in the file's order. On the `git-branch`, `forgejo-branch`,
+another in the file's order. `failing_polls` (3, at most 12) sets how many of a source's polls in a row may fail, each a warning, before the run fails ([ADR-0125](.docs/decisions/0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md)). On the `git-branch`, `forgejo-branch`,
 `gitlab-branch`, `repo-variables`, `actions-cache` and `markers` stores, which
 write one record at a time, routes and sources always go one at a time.
 
+`[run] deadline` ("15m") sets how long after it starts a poll takes work, on
+every host; set it below the job's or the host's own timeout. Once no more
+than `[server.work] spare` of it is left, a poll takes no new source, event
+or send: it finishes what it is sending, keeps its cursors and activity,
+says "The poll stopped at its deadline", exits 0 and leaves the rest to the
+next poll. `herald doctor` says the deadline.
+It prints each source's lines as that source finishes, and writes its
+activity record and what each project last announced once rather than
+for each event ([ADR-0133](.docs/decisions/0133-a-run-writes-its-activity-once-a-poll-keeps-what-each-project-last-announced-once-stops-at-its-deadline-and-tells-each-source-as-it-finishes.md)).
+
 Each source sets how a poll reads it: `backfill`, how many of the newest
-releases, versions or entries the first poll announces, none where absent;
-`page` (30), how many of the newest releases, versions or entries one poll
-reads; `remembered` (500, at least `page`), how many its cursor remembers;
-and `parse` ("4MiB", "16MiB" on Packagist and "32MiB" on npm, and at most four
-times that), the most of an answer it parses.
+releases, versions or entries the first poll announces, and the first poll of a signal a forge source takes later ([ADR-0127](.docs/decisions/0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md)), none where absent;
+`page` (30), how many of the newest releases, versions or entries one page
+a poll reads asks for; `pages` (4, at most 16), how many pages of a listing a later poll
+reads back until a page holds what the poll before read, a poll stopped there named by
+`herald status` and `herald doctor` ([ADR-0128](.docs/decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)); `remembered` (500, at least `page`), how many its cursor remembers;
+and `parse` ("4MiB", "16MiB" on Packagist and "32MiB" on npm, and at most four times that), the most of an answer it parses. A `github`, `gitlab` or `forgejo` repository source's `missing = "wait"` reads its repository or project answered 404 as nothing yet, never a failed poll, and `herald doctor --online` names it ([ADR-0129](.docs/decisions/0129-a-source-may-wait-for-the-repository-it-names.md)).
 
 Housekeeping also forgets what the store keeps past `[store]`'s
 `keep_deliveries` (each webhook delivery's id, "7d", and at least "3d"),
@@ -312,8 +323,8 @@ Housekeeping also forgets what the store keeps past `[store]`'s
 actors published, "forever"). `keep_ledger` and `keep_notes` also take
 `"forever"`; `keep_activity` ("14d") forgets each day of the activity record [`herald status`](.docs/status.md) reads.
 
-Every store that keeps records also sets `attempts` (3, at most 12), how
-many times it tries a write that lost a race to an unrelated write. The
+Every store that keeps records also sets `attempts` (3, at most 12), how many times it tries a write
+that lost a race to an unrelated write, or was unanswered and, read back, had not landed. The
 `repo-variables` store sets how its lock is taken as abandoned:
 `lock_lease` ("10m", at most "40m"), how long a lock holds by GitHub's
 clock, and `lock_patience` (10, at most 40), how many times a lock with no
@@ -532,6 +543,48 @@ the owner takes private or internal repositories, as above. A route
 announcing each project as an actor of its own serves only the projects
 its `match` and its members' overrides take.
 
+### Taking by name, less what `not` names
+
+A route's `versions` and a source's `runs.workflows` choose by name the
+same way: what they take, less what their `not` names, whatever the rest
+takes.
+
+A route's `versions` takes only the events whose version it matches
+whole: a glob such as `"*.*.*"`, in which `*` stands for any run of
+characters and `?` for any one, or a table of `glob` or `regex`, a regular
+expression, with `not`, written as `versions` is, for what is left out
+whatever the rest takes:
+
+```toml
+[[routes]]
+id = "caddy-images"
+sources = ["caddy"]
+destination = "discord"
+template = "package-release"
+versions = { glob = "*.*.*", not = "*-*" }
+```
+
+That takes `2.8.4` and leaves out `2.8.4-alpine` and `latest`, as
+`versions = { regex = '\d+\.\d+\.\d+' }` does. A route with `versions` takes
+no event without a version and loads only where its kinds are versioned;
+a `not` holding a `not`, `glob` beside `regex`, or a regular expression
+herald cannot read or that compiles to more than 64 KiB does not load.
+
+A source's `runs.workflows` takes the runs of the workflows its globs
+name, every one where empty, or a table of `glob`, the globs taken (every
+workflow where absent), and `not`, the globs left out:
+
+```toml
+[sources.app]
+kind = "github"
+repository = "acme/app"
+signals = ["run"]
+runs.workflows = { not = ["CodeQL", "stale"] }
+```
+
+That announces every workflow's runs but CodeQL's and stale's. A table
+naming neither does not load.
+
 ### Presets
 
 A `[presets.<name>]` table adopts a preset herald ships, or a local one beside `herald.toml`:
@@ -601,7 +654,7 @@ packages = ["herald*"]
 `package_types` narrows the types (every type where absent; GitHub lists
 npm, maven, rubygems, docker, nuget and container) and `packages` the
 names, as globs. A container image announces each of its tags but those
-`moving` names (`["latest"]` where absent), each under the registry's
+`moving` names (`["latest", "sha256-*"]` where absent), each under the registry's
 identity `<registry>/<owner>/<image>/<tag>`, so a registry source of the
 same image shares it and a route announces it once. `registry` names the
 registry's host where it is not the default: ghcr.io beside GitHub,
@@ -611,7 +664,27 @@ take `<forge host>/<type>/<owner>/<package>/<version>`.
 
 GitHub and Forgejo list an owner's packages, of which the source keeps
 those linked to its repository; GitHub answers only with a token that may
-read packages. An owner source lists them once a round for all its
+read packages. A GitHub repository source reads the images it names
+through the registry instead, with no classic token, where
+`packages_through = "registry"`: each of `packages`, an image's whole
+name, the repository's owner's on `registry`, read as an `oci` source
+reads one. On ghcr.io a source with a token sends it to ghcr.io's token
+service alone, so a job's `GITHUB_TOKEN` with `packages: read` reads a
+private image its repository may read; any other registry, and a source
+with no token, is asked with an anonymous pull token:
+
+```toml
+[sources.herald]
+kind = "github"
+repository = "nightworksio/herald"
+signals = ["release", "package"]
+packages = ["herald"]
+packages_through = "registry"
+```
+
+A private image on a registry other than ghcr.io needs the packages API
+and its token. `herald doctor --permissions` names which way each source
+reads, and where its token goes. An owner source lists them once a round for all its
 members, and polls each member the listing names even where it follows
 the owner's events. A package is seen as the stricter of its own visibility
 (GitHub's package visibility, the project's on GitLab, the owner's on
@@ -623,17 +696,16 @@ decide. GitLab lists a project's packages, and its container
 images' tags. A listing reads at most `most_packages` entries (1000, at
 most 100000) before it refuses the round, each package's versions are
 asked with their own `ETag`, and a round keeps the newest `page` versions
-of a repository's packages. A new source announces its newest `backfill`
+of a repository's packages and each published since the newest the poll before read. A new source announces its newest `backfill`
 versions, as it does releases; a source that already polled before it
 took packages remembers the versions it first finds without announcing
 them. GitLab's image tags carry no time in their listing, so a new source
 remembers the tags it first finds without announcing any. GitHub's `registry_package` and `package` webhooks and Forgejo's `package` webhook poll the source at once.
 
-### CI runs, alerts, pull requests, issues and milestones
+### CI runs, alerts, pull requests, issues, milestones and deployments
 
-A forge source's `signals` also take `run`, `alert`, `pull-request`,
-`issue` and `milestone`, each announced by webhook and poll with one vocabulary on every
-forge, narrowed per source and matched by a route's `match.attributes`:
+A forge source's `signals` also take `run`, `alert`, `pull-request`, `issue`, `milestone` and `deployment`,
+each announced with one vocabulary on every forge, narrowed per source and matched by a route's `match.attributes`:
 
 - `run`: CI runs, from GitHub Actions, GitLab pipelines, Forgejo Actions,
   and GitHub's check suites and statuses. [`.docs/runs.md`](.docs/runs.md)
@@ -645,6 +717,7 @@ forge, narrowed per source and matched by a route's `match.attributes`:
   review and merged, with a `bot` attribute. [`.docs/pulls.md`](.docs/pulls.md)
 - `issue`: issues opened, closed and reopened. [`.docs/issues.md`](.docs/issues.md)
 - `milestone`: milestones closed, opened, reopened, deleted and overdue, overdue found only by a poll. [`.docs/milestones.md`](.docs/milestones.md)
+- `deployment`: GitHub's and GitLab's deployments, in the state each reached; a `version` groups a release train into one post. [`.docs/deployments.md`](.docs/deployments.md)
 
 ### The queue
 
@@ -661,115 +734,11 @@ prints a view now ([`.docs/queue.md`](.docs/queue.md)); a view's `decide` asks
 models only what its rules cannot tell ([`.docs/deciders.md`](.docs/deciders.md));
 a `[merge_queues.<name>]` table merges what a writer queues, by `herald merge-queue --apply` or the Action's `command: merge-queue` with `apply: true` on a schedule ([`.docs/merging.md`](.docs/merging.md)).
 
-### Every package of a namespace
+### Registries
 
-A registry source gives its registry's namespace key in place of
-`package` to take every package of the namespace, each polled on its own
-as an owner's repositories are:
-
-```toml
-[sources.acme]
-kind = "npm"
-scope = "@acme"
-exclude = ["*-internal"]
-```
-
-npm takes `scope`, Packagist `vendor`, crates.io `owner` (`user:<login>` or
-`team:github:<org>:<team>`) and Docker Hub `namespace`. `include` and
-`exclude` choose packages by name, as globs. A listing reads at most
-`most_listed` packages (10000) and keeps at most `most_members` (1000, at
-most 100000), refusing the round over either, and a package that leaves
-is kept `keep_members` ("30d") before its cursor is forgotten. Each
-package's events take the identity and project a source of that package
-gives.
-
-npm lists `@scope/*` packages of the scope's organization;
-`unscoped = true` takes its unscoped packages too. Where npm refuses the
-listing, give a token that may read the organization, or name packages
-one by one. Packagist lists a vendor through `/packages/list.json` at
-`listing_api` (`https://packagist.org`), the one origin the source reaches
-beside `api`, and never sends its token there; `listing = "composer"`
-lists a Composer repository's `packages.json` at `api` instead, as
-Private Packagist and Satis serve it. crates.io and Docker Hub list page
-by page, `listed_page` (100, at most 100) to a page. A Packagist or
-Docker Hub listing that names a package outside the vendor or namespace
-fails, keeping the packages last listed, and `herald doctor --online`
-names it. A listed name that is not a package's name, as
-`package` takes one, fails the listing the same way.
-
-Docker Hub names each repository's visibility. Elsewhere a package is
-public where the source has no token and private where it has one, as a
-token may list private packages; `visibility = "public"` declares a
-namespace's packages public. Docker Hub tags take the identity
-`docker.io/<namespace>/<repository>/<tag>`, the one a forge's container
-package and any other source of the image share.
-
-### An owner's container images
-
-`kind = "ghcr"` takes a GitHub owner's container images, each polled on its
-own and announced as the project of the repository it is linked to:
-
-```toml
-[sources.images]
-kind = "ghcr"
-owner = "nightworksio"
-token = { secret = "GITHUB_TOKEN" }
-```
-
-GitHub lists packages only with a token that may read them. `api` names a
-GitHub Enterprise Server or a GHE.com tenant, and `registry` the host the
-images are named on (ghcr.io, or `containers.<host>` beside `api`, where
-absent). `include` and `exclude` choose images by name, `visibility`
-(`["public"]`) by who may see them, and `moving` (`["latest"]`) names the
-tags never announced. A listing reads at most `most_packages` images
-(1000, at most 100000), and an image that leaves is kept `keep_members`
-("30d"). Each tag takes the identity `<registry>/<owner>/<image>/<tag>`, the
-one a repository's `package` signal gives, so a route announces it once.
-
-An image linked to a repository announces as that repository's project:
-`project`, a template over its `repository.*`, or the repository's name. It
-may share the project with the repository's own source; any other source
-announcing as it withholds the image's events. An image linked to none
-announces as its own name. An image is seen as the stricter of its own
-visibility and its repository's; `package_visibility = "package"` lets the
-image's own decide.
-
-### An image on any registry
-
-`kind = "oci"` takes an image's tags on any registry that serves the OCI
-Distribution API, such as GitLab's, Quay, Harbor or a self-hosted one:
-
-```toml
-[sources.app]
-kind = "oci"
-registry = "https://registry.gitlab.com"
-repository = "acme/app"
-auth = "https://gitlab.com"
-```
-
-`catalog = true` instead takes every repository the registry's catalog
-lists, each polled on its own, chosen by `include` and `exclude` globs on
-its full path. The registry lists tags with no time, so the cursor
-remembers every tag: the first poll records them all without announcing
-any, and each later poll reads at most `page` new tags. A tag's time is its
-image's `org.opencontainers.image.created` annotation, or else its config's
-`created`, or else the time the tag was first seen; a time more than five
-minutes past herald's own clock is not believed. A tag created before the
-newest one announced is recorded without being announced. A listing reads at
-most `most_tags` tags (10000, at most 100000). Where `most_tags` is not set
-and the store keeps smaller records, such as git-branch or deno-kv, it is as
-many as one record holds, and `herald doctor` names the number. `moving`
-(`["latest"]`) names the tags never announced.
-
-A token is fetched only from the registry's own origin or from `auth`
-(`https://auth.docker.io` for Docker Hub's registry). `username` and `token`
-read a private repository. A config blob is followed only to an origin
-`blobs` names: by default Docker Hub's and GitHub's CDNs for their
-registries. `herald doctor --online` names a token service or a blob origin
-the source may not reach. Each tag takes the identity
-`<registry_name>/<repository>/<tag>`, where `registry_name` is the registry's
-host (`docker.io` for Docker Hub's), so a route taking the same image from
-Docker Hub, ghcr or a repository's `package` signal announces it once.
+PyPI, a package not yet published (`unpublished = "wait"`), every
+package of a namespace, an owner's container images on ghcr and an image
+on any OCI registry: [`.docs/registries.md`](.docs/registries.md).
 
 ### Edits to a late or edited release
 
@@ -947,7 +916,7 @@ What is built on `main`, and the decision each part follows:
 | The core: events, routes, rendering, dialects, chunking, the never-twice plan | [ADR-0001](.docs/decisions/0001-a-sans-io-core-behind-ports.md) | yes |
 | The ports, fakes and the conformance suites every store, keyring, database, key-value store and host passes | [ADR-0001](.docs/decisions/0001-a-sans-io-core-behind-ports.md), [ADR-0005](.docs/decisions/0005-an-announcement-is-sent-once-and-finished-if-interrupted.md) | yes |
 | `herald.toml` and its JSON Schema | [ADR-0006](.docs/decisions/0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md) | yes |
-| Sources: forges, registries, feeds, apps | [ADR-0003](.docs/decisions/0003-every-source-becomes-one-neutral-event.md) | forge releases from GitHub, GitLab and Forgejo, by their event and by polling; package versions from Packagist, crates.io, npm and Docker Hub, one package or every package of a namespace ([ADR-0039](.docs/decisions/0039-a-registry-source-takes-every-package-of-a-namespace.md)), a GitHub owner's container images ([ADR-0040](.docs/decisions/0040-a-ghcr-source-announces-an-owner-s-images-as-their-repositories-projects.md)), and RSS and Atom feed entries, by polling; an app's events, through `herald announce --event` and `herald server` ([ADR-0015](.docs/decisions/0015-an-app-is-a-source-routes-name-announcing-with-hashed-tokens-scoped-to-its-projects.md)) |
+| Sources: forges, registries, feeds, apps | [ADR-0003](.docs/decisions/0003-every-source-becomes-one-neutral-event.md) | forge releases from GitHub, GitLab and Forgejo, by their event and by polling; package versions from Packagist, crates.io, npm, Docker Hub and PyPI ([ADR-0123](.docs/decisions/0123-a-pypi-source-reads-a-project-s-versions-through-the-simple-api.md)), one package or every package of a namespace ([ADR-0039](.docs/decisions/0039-a-registry-source-takes-every-package-of-a-namespace.md)), a GitHub owner's container images ([ADR-0040](.docs/decisions/0040-a-ghcr-source-announces-an-owner-s-images-as-their-repositories-projects.md)), and RSS and Atom feed entries, by polling; an app's events, through `herald announce --event` and `herald server` ([ADR-0015](.docs/decisions/0015-an-app-is-a-source-routes-name-announcing-with-hashed-tokens-scoped-to-its-projects.md)) |
 | Destination: Discord | [ADR-0004](.docs/decisions/0004-each-destination-gets-its-own-dialect-limits-and-features.md), [ADR-0011](.docs/decisions/0011-markers-count-only-on-herald-s-own-posts-a-route-keeps-one-pin-and-a-lock-archives.md) | yes, against reference fixtures until recorded ones replace them |
 | Inbound requests verified before they are parsed | [ADR-0007](.docs/decisions/0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md) | the signatures of GitHub, GitLab and Forgejo webhooks, Discord interactions and Slack requests, with the replay window, the Bot Framework token of a Teams activity, checked against its cloud's keys, and the homeserver token of a Matrix transaction, each webhook delivery admitted once ([ADR-0013](.docs/decisions/0013-a-webhook-delivery-is-admitted-once-released-when-it-fails-and-kept-for-a-week.md)), and an ActivityPub activity's HTTP signature and digest against its actor's key, read from a public address on the key's own origin, with the activity's actor held to that key's owner |
 | Destinations: Matrix, Slack, Microsoft Teams, email, Fediverse | [ADR-0004](.docs/decisions/0004-each-destination-gets-its-own-dialect-limits-and-features.md), [ADR-0036](.docs/decisions/0036-a-route-announces-each-project-as-an-actor-of-its-own.md), [ADR-0093](.docs/decisions/0093-a-teams-destination-posts-by-workflow-webhook-or-as-a-bot-in-every-cloud-and-the-bot-takes-commands.md), [ADR-0094](.docs/decisions/0094-an-email-destination-writes-one-mime-message-and-sends-it-by-smtp-or-a-provider-s-api.md) | the Fediverse through the Mastodon client API, Matrix through the client-server API, Slack by bot token or incoming webhook, with subscribers mentioned, and Microsoft Teams by Workflows webhook or as a bot in the public, GCC High and DoD clouds, and email through an SMTP server over TLS or required STARTTLS, signed in with a password or an XOAUTH2 token, on every host that opens connections, Amazon SES's API in every region AWS lists, FIPS and dual-stack endpoints included, Mailgun, Gmail and Microsoft Graph, and Postmark and Resend, each against reference fixtures; the ActivityPub actor's signed deliveries of each Note to its followers' shared inboxes, each follow kept and answered with a signed `Accept` and each undo forgetting its follower, and its key loaded by every run and by `herald doctor`; `herald server` serving its inbox, its Notes and the actor and WebFinger documents ([ADR-0014](.docs/decisions/0014-herald-server-answers-first-and-works-after-on-one-task-within-limits.md)); a route announcing each project as an actor of its own, a departed repository's actor kept while followed and gone after |

@@ -30,7 +30,7 @@ fn token() -> SecretRef {
 fn namespaced(registry: Registry, options: &RegistryOptions, token: Option<&str>) -> Namespaced {
     let namespace = options.namespace_of(registry).unwrap().to_owned();
     Namespaced::new(
-        registry,
+        registry.lister().unwrap(),
         &namespace,
         options,
         token.map(|token| Secret::new("TOKEN", token)),
@@ -210,9 +210,12 @@ fn npm_s_refusal_to_list_an_organization_says_how_to_list_it_and_other_failures_
         let http = ScriptedHttp::new(vec![answer(status, &json!({}), None)]);
         assert_eq!(
             listed(&source, &http, None).unwrap_err(),
-            Unlisted::Failed(Unpolled::Unreadable(format!(
-                "npm answered {status} to the listing of the organization @acme; give a token that may read it, or name its packages one by one with package"
-            )))
+            Unlisted::Failed(Unpolled::Answered {
+                status,
+                reason: format!(
+                    "npm answered {status} to the listing of the organization @acme; give a token that may read it, or name its packages one by one with package"
+                )
+            })
         );
     }
     let http = ScriptedHttp::new(vec![answer(500, &json!({}), None)]);
@@ -457,8 +460,105 @@ fn a_docker_hub_namespace_is_listed_with_its_exchanged_token_and_each_repository
     let refused = ScriptedHttp::new(vec![answer(401, &json!({}), None)]);
     assert!(matches!(
         listed(&source, &refused, None),
-        Err(Unlisted::Failed(Unpolled::Unreadable(_)))
+        Err(Unlisted::Failed(Unpolled::Answered { status: 401, .. }))
     ));
+}
+
+fn counted(count: usize) -> Value {
+    json!({
+        "count": count,
+        "results": [{"name": "a", "namespace": "acme", "is_private": false}],
+        "next": null
+    })
+}
+
+fn probed(source: &Namespaced, answers: Vec<Response>) -> Vec<Probed> {
+    pollster::block_on(source.probed(&ScriptedHttp::new(answers)))
+}
+
+#[test]
+fn docker_hub_s_refusal_to_page_a_namespace_without_a_sign_in_says_to_give_a_token() {
+    let source = namespaced(Registry::DockerHub, &hub(None), None);
+    for status in [401, 403] {
+        let http = ScriptedHttp::new(vec![
+            answer(
+                200,
+                &repositories(&[("a", false), ("b", false)], true),
+                None,
+            ),
+            answer(
+                status,
+                &json!({"message": "pagination offset too large for anonymous requests; sign in to page further"}),
+                None,
+            ),
+        ]);
+        assert_eq!(
+            listed(&source, &http, None).unwrap_err(),
+            Unlisted::Failed(Unpolled::Answered {
+                status,
+                reason: format!(
+                    "Docker Hub answered {status} to the listing of the namespace acme, as it lists at most 100 of a namespace's repositories without a sign-in; give username and token, or name its repositories one by one with package"
+                )
+            })
+        );
+    }
+    let signed = namespaced(Registry::DockerHub, &hub(Some("dckr")), Some("dckr"));
+    let http = ScriptedHttp::new(vec![
+        answer(200, &json!({"access_token": "short"}), None),
+        answer(403, &json!({}), None),
+    ]);
+    assert_eq!(
+        listed(&signed, &http, None).unwrap_err(),
+        failed(SourceError::Answered {
+            what: docker_hub::REPOSITORIES,
+            status: 403
+        })
+    );
+}
+
+#[test]
+fn doctor_reads_a_docker_hub_namespace_s_first_page_and_names_what_its_listing_does_not() {
+    let anonymous = namespaced(Registry::DockerHub, &hub(None), None);
+    assert_eq!(
+        probed(&anonymous, vec![answer(200, &counted(100), None)]),
+        []
+    );
+    assert_eq!(
+        probed(&anonymous, vec![answer(200, &counted(293), None)]),
+        [Probed::gap(
+            "token",
+            "the namespace acme holds 293 repositories, and Docker Hub lists at most 100 of them without a sign-in; give username and token"
+        )]
+    );
+    let signed = namespaced(Registry::DockerHub, &hub(Some("dckr")), Some("dckr"));
+    let exchanged = || answer(200, &json!({"access_token": "short"}), None);
+    assert_eq!(
+        probed(&signed, vec![exchanged(), answer(200, &counted(293), None)]),
+        []
+    );
+    let refused = probed(&signed, vec![answer(401, &json!({}), None)]);
+    assert_eq!(refused.len(), 1);
+    assert_eq!(refused[0].key, "token");
+    assert!(
+        refused[0]
+            .why
+            .contains("Docker Hub answered 401 to the exchange of TOKEN"),
+        "{}",
+        refused[0].why
+    );
+    assert_eq!(
+        probed(&signed, vec![exchanged(), answer(404, &json!({}), None)]),
+        []
+    );
+    assert_eq!(probed(&anonymous, vec![answer(403, &json!({}), None)]), []);
+    let uncounted = probed(&anonymous, vec![answer(200, &json!({"results": []}), None)]);
+    assert_eq!(uncounted.len(), 1);
+    assert_eq!(uncounted[0].key, "namespace");
+    assert_eq!(probed(&anonymous, Vec::new()), []);
+    assert_eq!(
+        probed(&namespaced(Registry::Npm, &scope(false), None), Vec::new()),
+        []
+    );
 }
 
 #[test]
@@ -678,7 +778,7 @@ fn a_listing_naming_what_is_no_package_s_name_is_refused_naming_it() {
         assert_eq!(
             listed(&source, &ScriptedHttp::new(answers), None).unwrap_err(),
             failed(SourceError::Unreadable {
-                what: registry.listing(),
+                what: registry.lister().unwrap().listing(),
                 reason: format!(
                     "it names \"{name}\", which is not a package's name: {}, of letters, digits, '.', '_' and '-'",
                     registry.shape()

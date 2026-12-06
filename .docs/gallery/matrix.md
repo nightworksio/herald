@@ -937,6 +937,124 @@ milestone to matrix, sample milestone (no-body):
 … cut here; `herald preview --destination matrix --kind milestone --sample no-body --format wire` prints it all
 ```
 
+## deployment
+
+### plain
+
+![deployment (plain) on matrix](matrix/deployment-plain.svg)
+
+```text
+deployment to matrix, sample deployment (plain):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    Added
+    
+    - a sample change
+    - commit sample commit
+    - by sample creator
+```
+
+```text
+deployment to matrix, sample deployment (plain):
+  post:
+    PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
+    Content-Type: application/json
+    
+    {"body":"sample-project: Sample project 1.2.0\n\nAdded\n\n- a sample change\n- commit sample commit\n- by sample creator\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<h2>Added</h2>\n<ul>\n<li>\n<p>a sample change</p>\n</li>\n<li>\n<p>commit sample commit</p>\n</li>\n<li>\n<p>by sample creator</p>\n</li>\n</ul>\n<p><a href=\"https://example.org/environment#herald-…
+… cut here; `herald preview --destination matrix --kind deployment --sample plain --format wire` prints it all
+```
+
+### long
+
+![deployment (long) on matrix](matrix/deployment-long.svg)
+
+```text
+deployment to matrix, sample deployment (long):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+    - a sample change
+… cut here; `herald preview --destination matrix --kind deployment --sample long` prints it all
+```
+
+```text
+deployment to matrix, sample deployment (long):
+  post:
+    PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
+    Content-Type: application/json
+    
+    {"body":"sample-project: Sample project 1.2.0\n\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample change\n- a sample …
+  chunk 1: no request
+  chunk 2: no request
+  chunk 3: no request
+  chunk 4: no request
+  chunk 5: no request
+… cut here; `herald preview --destination matrix --kind deployment --sample long --format wire` prints it all
+```
+
+### no-body
+
+![deployment (no-body) on matrix](matrix/deployment-no-body.svg)
+
+```text
+deployment to matrix, sample deployment (no-body):
+  title: sample-project: Sample project 1.2.0
+  part 1:
+    - commit sample commit
+    - by sample creator
+```
+
+```text
+deployment to matrix, sample deployment (no-body):
+  post:
+    PUT https://matrix.org/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.org/send/m.room.message/40d6bc55f3bcba2818880ffcc505c4cdc67aa6c444776ba2f5687096529668a3
+    User-Agent: herald/«version» (+https://github.com/nightworksio/herald)
+    Authorization: Bearer «secret:HERALD_MATRIX_TOKEN»
+    Content-Type: application/json
+    
+    {"body":"sample-project: Sample project 1.2.0\n\n- commit sample commit\n- by sample creator\n\nhttps://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000","format":"org.matrix.custom.html","formatted_body":"<h4>sample-project: Sample project 1.2.0</h4>\n<ul>\n<li>commit sample commit</li>\n<li>by sample creator</li>\n</ul>\n<p><a href=\"https://example.org/environment#herald-0000000000000000000000000000000000000000000000000000000000000000.…
+… cut here; `herald preview --destination matrix --kind deployment --sample no-body --format wire` prints it all
+```
+
 ## report
 
 ### daily

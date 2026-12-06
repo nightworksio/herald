@@ -97,7 +97,7 @@ fn triggers_map_by_their_filters_and_a_workflow_with_nothing_mapped_writes_no_st
     let imported = read(&[
         (
             "a.yaml",
-            "on: [pull_request, issues, registry_package, schedule]\njobs:\n  j:\n    if: always()\n    steps:\n      - uses: tsickert/discord-webhook@v7\n        with:\n          webhook-url: ${{ secrets.HOOK }}\n",
+            "on: [pull_request, issues, deployment, deployment_status, registry_package, schedule]\njobs:\n  j:\n    if: always()\n    steps:\n      - uses: tsickert/discord-webhook@v7\n        with:\n          webhook-url: ${{ secrets.HOOK }}\n",
         ),
         (
             "b.yml",
@@ -121,6 +121,8 @@ fn triggers_map_by_their_filters_and_a_workflow_with_nothing_mapped_writes_no_st
         [
             "a.yaml: on pull_request: mapped",
             "a.yaml: on issues: mapped",
+            "a.yaml: on deployment: mapped",
+            "a.yaml: on deployment_status: mapped",
             "a.yaml: on registry_package: mapped",
             format!("a.yaml: on schedule: no equivalent: {STARTED}").as_str(),
             "a.yaml job j step 1: tsickert/discord-webhook@v7: mapped partly: its if: condition is not read",
@@ -135,6 +137,12 @@ fn triggers_map_by_their_filters_and_a_workflow_with_nothing_mapped_writes_no_st
             "e.yml job j step 1: sarisia/actions-status-discord@v1: no equivalent: it names neither a webhook nor a bot token with a channel's id",
             "e.yml job j step 2: slackapi/slack-github-action@v2: no equivalent: it names neither a webhook nor a bot token with a channel's id",
         ]
+    );
+    assert!(
+        imported.feeds[0]
+            .wants
+            .signals
+            .contains(&Signal::Deployment)
     );
     assert_eq!(imported.feeds[1].wants.runs.workflows, ["CI"]);
     assert_eq!(imported.feeds[1].wants.runs.branches, ["main"]);

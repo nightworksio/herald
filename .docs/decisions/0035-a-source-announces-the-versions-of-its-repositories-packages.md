@@ -1,6 +1,6 @@
 # ADR-0035: A source announces the versions of its repositories' packages
 
-**Status:** Accepted
+**Status:** Accepted; extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a round also keeps each version published since the poll before; decision 12, a GitHub repository source reading the images it names through the registry, added in place on 2026-12-06; decision 3's default `moving` amended in place on 2026-12-06
 **Date:** 2026-11-16
 
 ## Context
@@ -32,12 +32,15 @@ image.
    every name where absent. These keys, `moving`, `registry` and
    `most_packages` do not load on a source whose signals never take
    packages. GitHub's packages API answers only with a token, so a GitHub
-   source taking packages without one does not load.
+   source taking packages without one, and not reading them through the
+   registry (decision 12), does not load.
 3. **A container version is one event per tag**, under the registry's
    identity `<registry>/<owner>/<image>/<tag>`, lowercased but for the
    tag, which a `ghcr` or `oci` source of the same image shares, so a
    route announces it once (ADR-0005). The tags `moving` names by glob
-   (`["latest"]` where absent) are never announced; an untagged version,
+   (`["latest", "sha256-*"]` where absent, as a `sha256-<digest>` tag
+   holds a signature or attestation and names no version) are never
+   announced; an untagged version,
    and a Forgejo container version named by its digest alone, announce
    nothing. `registry` names the registry's host; where absent, it is
    ghcr.io beside api.github.com, `containers.<host>` beside a GitHub
@@ -99,6 +102,37 @@ image.
     `private` routes where `[doctor] private_to_public` refuses
     (ADR-0029), on a repository source as on an owner's member.
 
+12. **A GitHub repository source may read the images it names through
+    the registry.** `packages_through = "registry"` (`"api"` where absent)
+    reads each image `packages` names, the repository's owner's on
+    `registry`, through the OCI Distribution API, as an `oci` source reads
+    one (ADR-0042), through the OCI reading the kits' `herald-wire` holds
+    for both. On ghcr.io, a source with a token (`token` or `app`) sends it
+    as HTTP Basic, with the username `herald`, to ghcr.io's token service
+    alone, and the bearer token it answers to ghcr.io alone, so a job's
+    `GITHUB_TOKEN` with `packages: read` reads a private image whose
+    package grants the job's repository read access, as GitHub documents
+    for the registry, with no classic token. Any other registry, and
+    ghcr.io for a source with no token, is asked with an anonymous pull
+    token, and the source's token goes to no other registry's host, nor on
+    a blob's redirect, so a public image is read with no token. The
+    registry lists every tag; a tag
+    the cursor has seen is remembered unread, and of the rest the newest
+    `page` the registry lists last are read for when they were created.
+    Each takes decision 1's attributes and project and decision 3's
+    identity, with no link, as the registry names no page, and is seen as
+    public beside its repository (decision 11). A registry refusing the
+    pull, as it does an image the source may not read or one of no such
+    name, fails the poll, naming `token` for an anonymous pull on ghcr.io
+    and `packages_through = "api"`, and what may read it for a pull with a
+    token. It does not load on
+    GitLab or Forgejo, on an owner source, beside a `package_types` naming
+    a type other than `container`, with `packages` empty or naming
+    anything but an image's whole name, or beside `most_packages`, as it
+    lists nothing. `herald doctor --permissions` names which way a source
+    reads, the registry's hosts it calls, and where a source sends its
+    token to ghcr.io's token service, with the permission it needs there.
+
 ## Consequences
 
 - A repository's Releases, tags and packages come from one source, and a
@@ -111,3 +145,6 @@ image.
   has a page of the repository's versions.
 - A test against a `ghcr` source sharing a container identity waits for
   that source kind.
+- A public image of a GitHub repository is announced with no classic
+  token; a private image, or a source taking every image of a
+  repository, still lists through the packages API with one.

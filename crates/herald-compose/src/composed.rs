@@ -3,17 +3,18 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use herald_config::{Config, Uses};
+use herald_config::{Config, Uses, Work};
 use herald_core::{Board, Printed, RouteId, RunKind, status};
 use herald_flows::{
-    Admission, Budget, Connected, Handing, Housekept, Inbound, Job, Keys, Missed, Orphaned, Place,
-    Ports, Presses, Publishing, Recorded, RefusalCounts, Requests, Room, Round, Running, Serving,
-    Sessions, Stop, Swept, Taker, Worked, answer, housekeep_announcing, orphans, orphans_cleared,
-    poll, prepare, publish, queue, refusal, report, unplaced, work,
+    Admission, Budget, Connected, Entries, Handing, Housekept, Inbound, Job, Keys, Missed,
+    Orphaned, Place, Ports, Presses, Publishing, Recorded, RefusalCounts, Requests, Room, Round,
+    Running, Serving, Sessions, Stop, Swept, Taker, Worked, answer, entries_kept,
+    housekeep_announcing, orphans, orphans_cleared, poll_heard, prepare, publish, queue, refusal,
+    report, stood, unplaced, work,
 };
 use herald_kinds::{GITHUB_REPOSITORY, Opened};
 use herald_ports::{
-    Base, Clock as _, Heard, Kept, Keyring, Scrubber, Sockets, Store, Streams, Timer,
+    Base, Clock as _, Heard, Kept, Keyring, Outbound, Scrubber, Sockets, Store, Streams, Timer,
 };
 use herald_records::{Memory, MemoryKeyring, RecordStore};
 use jiff::{SignedDuration, Timestamp};
@@ -21,7 +22,7 @@ use jiff::{SignedDuration, Timestamp};
 use crate::ASKS_MODELS;
 use crate::answer::{Answer, Left};
 use crate::capped::Capped;
-use crate::counted::{Counted, binding};
+use crate::counted::{Counted, Deadlines, Retrying, binding};
 use crate::host::Host;
 use crate::hosting::Hosting;
 use crate::log::Log;
@@ -45,6 +46,7 @@ pub struct Composed<'o, H: Host + 'o> {
     public: Capped<Counted<H::Http>>,
     streams: Box<dyn Streams + Send>,
     made: Arc<AtomicUsize>,
+    deadlines: Deadlines,
     log: Log,
     traced: Heard,
     after: Option<SignedDuration>,
@@ -141,26 +143,12 @@ where
             ),
             Keeping::Remembered => (work.after, work.requests),
         };
-        if let Some(after) = after
-            && after <= work.spare
-        {
-            return Err(format!(
-                "[server.work] spare, {:#}, leaves no time for a send in the {after:#} the work may run after its answer; make it shorter",
-                work.spare
-            ));
-        }
-        if let Some(most) = requests
-            && most.get() <= work.spare_requests
-        {
-            return Err(format!(
-                "[server.work] spare_requests, {}, leaves no room for a send in the {most} outbound requests a request may make; make it fewer",
-                work.spare_requests
-            ));
-        }
+        spared(&work, after, requests)?;
         let scrubber = host
             .scrubber()
             .unwrap_or_else(|| config.log.scrubber().timed(host.clock().clone()));
         let (log, traced) = logged(&*host, &config, scrubber.clone())?;
+        let deadlines = Deadlines::new(host.clock().clone());
         let secrets = Kept::new(host.secrets(), &scrubber);
         let prepared = prepare(&config, &secrets, host.signer(), uses)
             .await
@@ -178,7 +166,8 @@ where
                     Arc::clone(&made),
                     scrubber.clone(),
                 )
-                .hearing(traced.clone());
+                .hearing(traced.clone())
+                .bounded(deadlines.clone());
                 reached(
                     Arc::new(opener),
                     &config.store,
@@ -191,15 +180,24 @@ where
                 OpenedRecords::new(Opened::Kept(Box::new(RecordStore::new(Memory::default()))))
             }
         };
-        let counted = |http| {
-            Counted::scrubbed(http, Arc::clone(&made), scrubber.clone()).hearing(traced.clone())
+        let counted = |http, within: &Outbound| {
+            Counted::scrubbed(http, Arc::clone(&made), scrubber.clone())
+                .hearing(traced.clone())
+                .retrying(Retrying::of(&*host, within).within(Some(deadlines.clone())))
         };
         let connected = prepared
-            .connect(|base| host.connect(base, &outbound).map(counted))?
+            .connect(|base| {
+                host.connect(base, &outbound)
+                    .map(|http| counted(http, &outbound))
+            })?
             .bind(binding(&*host, &made))?
             .hearing(log.heard().clone());
+        let public_outbound = outbound.public();
         let public = Capped::new(
-            counted(host.connect(Base::Public, &outbound.public())?),
+            counted(
+                host.connect(Base::Public, &public_outbound)?,
+                &public_outbound,
+            ),
             config.server.fetches,
         );
         let streams = host.streams(&outbound)?;
@@ -213,6 +211,7 @@ where
             public,
             streams,
             made,
+            deadlines,
             log,
             traced,
             after,
@@ -227,6 +226,36 @@ where
             refusing: RefusalCounts::default(),
         })
     }
+}
+
+/// That what `work` spares leaves room for a send in the `after` the work
+/// may run after its answer and in the `requests` a request may make.
+///
+/// # Errors
+///
+/// Where `spare` or `spare_requests` leaves no room for a send.
+fn spared(
+    work: &Work,
+    after: Option<SignedDuration>,
+    requests: Option<NonZeroUsize>,
+) -> Result<(), String> {
+    if let Some(after) = after
+        && after <= work.spare
+    {
+        return Err(format!(
+            "[server.work] spare, {:#}, leaves no time for a send in the {after:#} the work may run after its answer; make it shorter",
+            work.spare
+        ));
+    }
+    if let Some(most) = requests
+        && most.get() <= work.spare_requests
+    {
+        return Err(format!(
+            "[server.work] spare_requests, {}, leaves no room for a send in the {most} outbound requests a request may make; make it fewer",
+            work.spare_requests
+        ));
+    }
+    Ok(())
 }
 
 /// The log `config` sets on `host`, each line scrubbed by `scrubber`, and
@@ -294,11 +323,15 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     }
 
     /// `http`, each request it sends counted with the run's others, each
-    /// secret it carries known to the log's scrubber, and each heard where
-    /// the host does not hear its own.
+    /// secret it carries known to the log's scrubber, each heard where the
+    /// host does not hear its own, and each it may repeat sent again as
+    /// `[http]` says (ADR-0125).
     pub(crate) fn counted(&self, http: H::Http) -> Counted<H::Http> {
         Counted::scrubbed(http, Arc::clone(&self.made), self.log.scrubber().clone())
             .hearing(self.traced.clone())
+            .retrying(
+                Retrying::of(&*self.host, &self.config.http).within(Some(self.deadlines.clone())),
+            )
     }
 
     /// Every route, source and destination, connected.
@@ -375,7 +408,9 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
             }),
             kind: self.kind,
         };
+        let held = self.deadlines.hold(started.until);
         let worked = self.through(Admission::Once, started, Working(job)).await;
+        drop(held);
         drop(place);
         worked
     }
@@ -440,13 +475,33 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     }
 
     /// Every source polled, then every report due announced, where no poll
-    /// is running; none where one is.
+    /// is running; none where one is. No source or event is taken past
+    /// `[run] deadline` after the poll starts (ADR-0133).
     pub async fn poll(&self) -> Vec<Swept> {
+        self.poll_heard(&|_: &Swept| {}).await
+    }
+
+    /// [`Composed::poll`], each sweep heard by `heard` as soon as it is
+    /// done (ADR-0133); a failed one once the round is over, with how many
+    /// polls of its source in a row failed as kept then (ADR-0125).
+    pub async fn poll_heard<F: Fn(&Swept)>(&self, heard: &F) -> Vec<Swept> {
         let Some(_running) = Running::start(&self.polling) else {
             return Vec::new();
         };
-        self.through(Admission::Once, self.round_started(), Polling)
-            .await
+        let started = Started {
+            until: Some(
+                self.host
+                    .clock()
+                    .now()
+                    .checked_add(self.config.run.deadline)
+                    .unwrap_or(Timestamp::MAX),
+            ),
+            ..self.round_started()
+        };
+        let held = self.deadlines.hold(started.until);
+        let swept = self.through(Admission::Once, started, Polling(heard)).await;
+        drop(held);
+        swept
     }
 
     /// The static signed log `[federation.pages]` names written where it
@@ -599,6 +654,7 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
         let composed = self.composed;
         let host = &composed.host;
         let work = &composed.config.server.work;
+        let entries = Entries::default();
         let ports = Ports {
             store,
             clock: host.clock(),
@@ -616,6 +672,7 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
             },
             recorded: self.started.kind.map(|run| Recorded {
                 run,
+                entries: &entries,
                 missed: &composed.missed,
                 refusing: &composed.refusing,
             }),
@@ -638,7 +695,9 @@ impl<H: Host, W: Through<H>> Keying<'_, '_, H, W> {
             pressing: self.pressing,
         };
         let run = format!("{}/{}", composed.run, host.nonce());
-        self.work.through(&serving, &run).await
+        let done = self.work.through(&serving, &run).await;
+        entries_kept(&composed.config, &ports).await;
+        done
     }
 }
 
@@ -688,9 +747,9 @@ impl<H: Host> Through<H> for Working {
     }
 }
 
-struct Polling;
+struct Polling<'h, F>(&'h F);
 
-impl<H: Host> Through<H> for Polling {
+impl<H: Host, F: Fn(&Swept)> Through<H> for Polling<'_, F> {
     type Done = Vec<Swept>;
 
     async fn through<S: Store, K: Keyring>(
@@ -698,14 +757,24 @@ impl<H: Host> Through<H> for Polling {
         serving: &ServingOn<'_, H, S, K>,
         run: &str,
     ) -> Vec<Swept> {
-        poll(
-            serving.config,
-            serving.connected,
-            serving.ports,
+        let live = |swept: &Swept| {
+            if !swept.outcome.failed() {
+                (self.0)(swept);
+            }
+        };
+        let swept = poll_heard(
+            (serving.config, serving.connected, serving.ports),
             serving.verifier,
             run,
+            &live,
         )
-        .await
+        .await;
+        let swept = stood(serving.config, serving.ports, swept).await;
+        swept
+            .iter()
+            .filter(|swept| swept.outcome.failed())
+            .for_each(self.0);
+        swept
     }
 }
 
@@ -781,7 +850,8 @@ impl<H: Host> Through<H> for Reporting {
         serving: &ServingOn<'_, H, S, K>,
         run: &str,
     ) -> Vec<Swept> {
-        report(serving.config, serving.connected, serving.ports, run).await
+        let swept = report(serving.config, serving.connected, serving.ports, run).await;
+        stood(serving.config, serving.ports, swept).await
     }
 }
 

@@ -117,7 +117,7 @@ fn github_hooks_are_read_page_by_page_and_each_event_told() {
             format!("hook 51 of o/r: *: mapped partly: {EVERY}"),
             "hook 51 of o/r: check_run: mapped".to_owned(),
             "hook 51 of o/r: workflow_run: mapped".to_owned(),
-            "hook 51 of o/r: deployment: no equivalent: herald announces no deployments".to_owned(),
+            "hook 51 of o/r: deployment: mapped".to_owned(),
             format!("hook 51 of o/r: pull_request_review: no equivalent: {REVIEWS}"),
             "hook 51 of o/r: discussion: no equivalent: herald announces no discussions".to_owned(),
             "hook 51 of o/r: gollum: no equivalent: herald announces no wiki pages".to_owned(),

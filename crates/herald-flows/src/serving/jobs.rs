@@ -324,7 +324,7 @@ async fn stale<S: Store>(store: &S, source: &SourceName, relist: bool) -> Result
         "the owner's listing",
     ) {
         Remembered::Failed(stop) => Err(stop),
-        Remembered::Advanced | Remembered::Kept => Ok(()),
+        Remembered::Advanced | Remembered::Kept | Remembered::Limited(_) => Ok(()),
     }
 }
 
@@ -413,6 +413,7 @@ async fn done<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P, K>(
                         serving.ports,
                         serving.verifier,
                         (run, Some(&source)),
+                        &|_: &Swept| {},
                     )
                     .await
                 }

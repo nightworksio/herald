@@ -64,14 +64,19 @@ fn each_registry_names_its_namespace_by_its_own_key() {
     };
     assert_eq!(
         Registry::ALL.map(|registry| all.namespace_of(registry)),
-        [Some("v"), Some("user:o"), Some("@s"), Some("n")]
+        [Some("v"), Some("user:o"), Some("@s"), Some("n"), None]
     );
     assert_eq!(
-        Registry::ALL.map(Registry::namespace_key),
+        Lister::ALL.map(Some),
+        Lister::ALL.map(|lister| lister.registry().lister())
+    );
+    assert_eq!(Registry::PyPi.lister(), None);
+    assert_eq!(
+        Lister::ALL.map(Lister::key),
         ["vendor", "owner", "scope", "namespace"]
     );
     assert_eq!(
-        Registry::ALL.map(Registry::namespace_shape),
+        Lister::ALL.map(Lister::shape),
         [
             "the vendor's name, such as monolog",
             "user:<login> or team:github:<org>:<team>",
@@ -90,10 +95,33 @@ fn each_registry_names_its_namespace_by_its_own_key() {
             Err(format!(
                 "the registry \"{}\" names a namespace by {}; remove {other}",
                 registry.kind(),
-                registry.namespace_key()
+                registry.lister().unwrap().key()
             ))
         );
     }
+    assert_eq!(
+        all.check(Registry::PyPi),
+        Err(
+            "the registry \"pypi\" lists no namespace of its packages; give package, and remove scope"
+                .to_owned()
+        )
+    );
+    assert_eq!(
+        RegistryOptions::default().check(Registry::PyPi),
+        Err("give package".to_owned())
+    );
+    assert_eq!(
+        RegistryOptions {
+            package: Some("boto3".to_owned()),
+            include: vec!["a*".to_owned()],
+            ..RegistryOptions::default()
+        }
+        .check(Registry::PyPi),
+        Err(
+            "include chooses among a namespace's packages, and the registry \"pypi\" lists none; remove include"
+                .to_owned()
+        )
+    );
     let owner = RegistryOptions {
         owner: Some("user:o".to_owned()),
         ..RegistryOptions::default()
@@ -131,6 +159,7 @@ fn a_namespace_is_written_as_its_registry_writes_one() {
             Registry::Packagist => options.vendor = Some(namespace.to_owned()),
             Registry::CratesIo => options.owner = Some(namespace.to_owned()),
             Registry::DockerHub => options.namespace = Some(namespace.to_owned()),
+            Registry::PyPi => {}
         }
         options.check(registry)
     };
@@ -146,8 +175,8 @@ fn a_namespace_is_written_as_its_registry_writes_one() {
             given(registry, bad),
             Err(format!(
                 "\"{bad}\" is not a {}; give it as {}",
-                registry.namespace_key(),
-                registry.namespace_shape()
+                registry.lister().unwrap().key(),
+                registry.lister().unwrap().shape()
             )),
             "{bad}"
         );
@@ -156,7 +185,7 @@ fn a_namespace_is_written_as_its_registry_writes_one() {
 
 #[test]
 fn a_source_of_one_package_gives_no_key_that_chooses_among_a_namespace_s() {
-    let keyed: [(&str, RegistryOptions); 8] = [
+    let keyed: [(&str, RegistryOptions); 7] = [
         (
             "include",
             RegistryOptions {
@@ -196,13 +225,6 @@ fn a_source_of_one_package_gives_no_key_that_chooses_among_a_namespace_s() {
             "listed_page",
             RegistryOptions {
                 listed_page: NonZeroUsize::new(5),
-                ..package()
-            },
-        ),
-        (
-            "visibility",
-            RegistryOptions {
-                visibility: Some(Declared::Public),
                 ..package()
             },
         ),
@@ -349,8 +371,8 @@ fn a_namespace_s_settings_default_as_owners_do_and_take_what_is_given() {
     assert_eq!(defaults.most_listed(), MOST_LISTED);
     assert_eq!(defaults.most_members(), MOST_MEMBERS);
     assert_eq!(defaults.keep_members(), KEEP_MEMBERS);
-    assert_eq!(defaults.listed_page(Registry::DockerHub), 100);
-    assert_eq!(defaults.listed_page(Registry::Npm), usize::MAX);
+    assert_eq!(defaults.listed_page(Lister::DockerHub), 100);
+    assert_eq!(defaults.listed_page(Lister::Npm), usize::MAX);
     let given = RegistryOptions {
         most_listed: NonZeroUsize::new(7),
         most_members: NonZeroUsize::new(6),
@@ -361,24 +383,37 @@ fn a_namespace_s_settings_default_as_owners_do_and_take_what_is_given() {
     assert_eq!(given.most_listed().get(), 7);
     assert_eq!(given.most_members().get(), 6);
     assert_eq!(given.keep_members(), SignedDuration::from_hours(5));
-    assert_eq!(given.listed_page(Registry::DockerHub), 4);
+    assert_eq!(given.listed_page(Lister::DockerHub), 4);
 }
 
 #[test]
-fn a_namespace_s_packages_are_private_where_a_token_may_list_them_unless_declared_public() {
-    assert_eq!(scoped().listed_visibility(), Visibility::Public);
+fn a_source_s_packages_are_private_where_a_token_may_read_them_unless_declared_public() {
+    assert_eq!(scoped().visibility(), Visibility::Public);
     let tokened = RegistryOptions {
         token: Some(token()),
         ..scoped()
     };
-    assert_eq!(tokened.listed_visibility(), Visibility::Private);
+    assert_eq!(tokened.visibility(), Visibility::Private);
     assert_eq!(
         RegistryOptions {
             visibility: Some(Declared::Public),
             ..tokened
         }
-        .listed_visibility(),
+        .visibility(),
         Visibility::Public
+    );
+    let named = RegistryOptions {
+        token: Some(token()),
+        ..package()
+    };
+    assert_eq!(named.visibility(), Visibility::Private);
+    assert_eq!(
+        RegistryOptions {
+            visibility: Some(Declared::Public),
+            ..named
+        }
+        .check(Registry::Npm),
+        Ok(())
     );
 }
 

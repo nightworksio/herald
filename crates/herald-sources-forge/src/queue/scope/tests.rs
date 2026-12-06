@@ -443,7 +443,7 @@ fn a_failed_scope_query_fails_the_read() {
         scoped.opened(&http, asked(Owner::Organization, &members, Most::default())),
     );
     assert!(
-        matches!(&failed, Err(Unpolled::Unreadable(why)) if why.starts_with(search::GITHUB)),
+        matches!(&failed, Err(Unpolled::Answered { status: 500, reason }) if reason.starts_with(search::GITHUB)),
         "{failed:?}"
     );
 }
