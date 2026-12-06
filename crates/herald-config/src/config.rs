@@ -256,7 +256,7 @@ impl Config {
             });
         let sources = self.sources_used(uses).flat_map(|(_, source)| match uses {
             Uses::Serves => source.secret_refs(),
-            Uses::Merges => source.token().into_iter().collect(),
+            Uses::Merges | Uses::Announces => source.token().into_iter().collect(),
             Uses::Polls => source
                 .token()
                 .into_iter()
@@ -266,7 +266,6 @@ impl Config {
                         .filter(|_| source.registering() == Registering::Round),
                 )
                 .collect(),
-            Uses::Announces => Vec::new(),
         });
         let apps = self.github_apps.iter().flat_map(|(name, app)| {
             let read = self.sources_used(uses).any(|(_, source)| {

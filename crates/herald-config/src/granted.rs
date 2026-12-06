@@ -55,18 +55,22 @@ pub fn granted(config: &Config, needs: &[Needs]) -> Granted {
     let mut ungranted = Vec::new();
     for needed in needs.iter().filter(|needed| needed.role != Role::Store) {
         let holder = Grantee::Table(needed.role, needed.name.clone());
-        for need in needed.needs.iter().filter(|need| need.job) {
-            match need.permit.job.grant() {
-                Some(Grant::Entries(entries)) => {
+        let granting = needed
+            .needs
+            .iter()
+            .filter(|need| need.job)
+            .filter_map(|need| Some((need.permit.feature, need.permit.job.grant()?)));
+        for (feature, grant) in granting {
+            match grant {
+                Grant::Entries(entries) => {
                     wanted.extend(entries.iter().map(|entry| (*entry, holder.clone())));
                 }
-                Some(Grant::Any(entries)) => either.push((*entries, holder.clone())),
-                Some(grant) => ungranted.push(Ungranted {
+                Grant::Any(entries) => either.push((*entries, holder.clone())),
+                grant => ungranted.push(Ungranted {
                     holder: holder.clone(),
-                    feature: need.permit.feature,
+                    feature,
                     grant: *grant,
                 }),
-                None => {}
             }
         }
     }

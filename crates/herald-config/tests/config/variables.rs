@@ -2,7 +2,7 @@
 //! the variable's value where it is set, a value still to fill where it is
 //! not, and never a secret.
 
-use herald_config::{Config, Files, Holder, Unread, Variable, Within, load_with};
+use herald_config::{Config, Files, Holder, Unread, Variable, Within, load, load_with};
 use herald_core::{Prereleases, RouteId};
 use herald_dest_discord::RouteOptions;
 
@@ -120,6 +120,39 @@ fn a_variable_not_set_or_empty_is_a_value_still_to_fill() {
         assert_eq!(filled.routes.len(), 0);
         assert_eq!(left_out.len(), 1);
     }
+}
+
+#[test]
+fn a_host_reading_files_through_one_function_sets_no_variable() {
+    let config = load(
+        "herald.toml",
+        &HEAD.replace("prereleases = { env = \"RELEASES_PRERELEASES\" }\n", ""),
+        &|_| Err("no file".to_owned()),
+        &crate::common::kinds(),
+    )
+    .unwrap();
+    assert_eq!(
+        config.variables,
+        [read("routes[0].channel", "RELEASES_CHANNEL", false)]
+    );
+    assert_eq!(config.unfilled.len(), 1);
+}
+
+#[test]
+fn a_value_whose_variable_is_refused_is_told_once_where_its_stand_in_is_no_value() {
+    let error = loaded(
+        &HEAD.replace(
+            "{ env = \"RELEASES_PRERELEASES\" }",
+            "{ env = \"1PRERELEASES\" }",
+        ),
+        &SET,
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("routes[0].prereleases.env: a value read from the host's environment is written { env = \"NAME\" }"),
+        "{error}"
+    );
+    assert_eq!(error.matches("routes[0].prereleases").count(), 1, "{error}");
 }
 
 #[test]
