@@ -23,7 +23,7 @@ use serde::Deserialize;
 use crate::declared::github::{PACKAGES_DOCUMENTED, PACKAGES_WHY};
 use crate::forge::{OWNER, authorized, whole};
 use crate::options::{
-    MOST_PACKAGES, MOST_PACKAGES_ALLOWED, MOVING, PackageVisibility, SourceOptions, registry_host,
+    MOST_PACKAGES, MOST_PACKAGES_ALLOWED, PackageVisibility, SourceOptions, registry_host,
 };
 use crate::owner::{GitHub, named, next};
 use crate::packages::container;
@@ -56,7 +56,8 @@ pub struct GhcrOptions {
     /// The visibilities of the images taken; `["public"]` where absent.
     pub visibility: Option<Vec<Visibility>>,
     /// Globs of the tags never announced, as they move from one image to
-    /// the next; `["latest"]` where absent.
+    /// the next or name no version; `["latest", "sha256-*"]` where absent,
+    /// as a `sha256-<digest>` tag holds a signature or attestation.
     pub moving: Option<Vec<String>>,
     /// Who may see an image linked to a repository: `stricter`, the
     /// stricter of the image's visibility and its repository's, where
@@ -182,7 +183,7 @@ impl GhcrOptions {
     /// When a glob cannot be read.
     pub fn moving(&self) -> Result<Vec<Glob>, String> {
         self.moving.as_ref().map_or_else(
-            || globs(&MOVING.map(ToOwned::to_owned)),
+            || globs(&herald_wire::oci::MOVING.map(ToOwned::to_owned)),
             |moving| globs(moving),
         )
     }

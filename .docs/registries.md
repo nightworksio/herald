@@ -101,7 +101,7 @@ its `packages_through = "registry"`, or by an `oci` source of
 GitHub Enterprise Server or a GHE.com tenant, and `registry` the host the
 images are named on (ghcr.io, or `containers.<host>` beside `api`, where
 absent). `include` and `exclude` choose images by name, `visibility`
-(`["public"]`) by who may see them, and `moving` (`["latest"]`) names the
+(`["public"]`) by who may see them, and `moving` (`["latest", "sha256-*"]`) names the
 tags never announced. A listing reads at most `most_packages` images
 (1000, at most 100000), and an image that leaves is kept `keep_members`
 ("30d"). Each tag takes the identity `<registry>/<owner>/<image>/<tag>`, the
@@ -142,7 +142,7 @@ newest one announced is recorded without being announced. A listing reads at
 most `most_tags` tags (10000, at most 100000). Where `most_tags` is not set
 and the store keeps smaller records, such as git-branch or deno-kv, it is as
 many as one record holds, and `herald doctor` names the number. `moving`
-(`["latest"]`) names the tags never announced.
+(`["latest", "sha256-*"]`) names the tags never announced.
 
 A token is fetched only from the registry's own origin or from `auth`
 (`https://auth.docker.io` for Docker Hub's registry). `username` and `token`

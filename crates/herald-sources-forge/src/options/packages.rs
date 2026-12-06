@@ -3,6 +3,7 @@
 use std::num::NonZeroUsize;
 
 use herald_core::{Glob, Signal, domain};
+use herald_wire::oci::MOVING;
 
 use super::{SourceOptions, globs};
 use crate::Forge;
@@ -38,8 +39,6 @@ pub enum PackagesThrough {
 pub(crate) const MOST_PACKAGES: NonZeroUsize = NonZeroUsize::new(1_000).unwrap();
 /// The most `most_packages` may be.
 pub(crate) const MOST_PACKAGES_ALLOWED: usize = 100_000;
-/// The container tags never announced where `moving` is absent.
-pub(crate) const MOVING: [&str; 1] = ["latest"];
 /// The types of package GitHub's packages API lists.
 pub(crate) const GITHUB_PACKAGE_TYPES: [&str; 6] =
     ["npm", "maven", "rubygems", "docker", "nuget", "container"];

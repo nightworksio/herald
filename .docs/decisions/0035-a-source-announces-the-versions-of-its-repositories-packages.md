@@ -1,6 +1,6 @@
 # ADR-0035: A source announces the versions of its repositories' packages
 
-**Status:** Accepted; extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a round also keeps each version published since the poll before; decision 12, a GitHub repository source reading the images it names through the registry, added in place on 2026-12-06
+**Status:** Accepted; extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a round also keeps each version published since the poll before; decision 12, a GitHub repository source reading the images it names through the registry, added in place on 2026-12-06; decision 3's default `moving` amended in place on 2026-12-06
 **Date:** 2026-11-16
 
 ## Context
@@ -38,7 +38,9 @@ image.
    identity `<registry>/<owner>/<image>/<tag>`, lowercased but for the
    tag, which a `ghcr` or `oci` source of the same image shares, so a
    route announces it once (ADR-0005). The tags `moving` names by glob
-   (`["latest"]` where absent) are never announced; an untagged version,
+   (`["latest", "sha256-*"]` where absent, as a `sha256-<digest>` tag
+   holds a signature or attestation and names no version) are never
+   announced; an untagged version,
    and a Forgejo container version named by its digest alone, announce
    nothing. `registry` names the registry's host; where absent, it is
    ghcr.io beside api.github.com, `containers.<host>` beside a GitHub
