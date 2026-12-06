@@ -1,6 +1,6 @@
 //! What a Matrix destination may do in its rooms (ADR-0100).
 
-use herald_kinds::{Call, Host, PINS, Permit, When, call};
+use herald_kinds::{Call, Host, Job, PINS, Permit, When, call};
 use herald_ports::Method;
 
 const SEND: Call = call(
@@ -24,6 +24,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://spec.matrix.org/latest/client-server-api/#validity-of-replacement-events",
         ],
         when: When::Always,
+        job: Job::Apart,
         calls: &[SEND],
     },
     Permit {
@@ -37,6 +38,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidstateeventtypestatekey",
         ],
         when: PINS,
+        job: Job::Apart,
         calls: &[call(Method::Put, PINNED)],
     },
     Permit {
@@ -49,6 +51,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidredacteventidtxnid",
         ],
         when: When::Always,
+        job: Job::Apart,
         calls: &[call(
             Method::Put,
             "/_matrix/client/v3/rooms/{}/redact/{}/{}",
@@ -64,6 +67,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomideventeventid",
         ],
         when: When::Always,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, PINNED),
             call(Method::Get, "/_matrix/client/v3/rooms/{}/state/*"),
@@ -80,6 +84,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3sync",
         ],
         when: When::Always,
+        job: Job::Apart,
         calls: &[WHOAMI, call(Method::Get, "/_matrix/client/v3/sync")],
     },
     Permit {
@@ -91,6 +96,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://spec.matrix.org/latest/application-service-api/#identity-assertion",
         ],
         when: When::Set("interactions"),
+        job: Job::Apart,
         calls: &[SEND, WHOAMI, EVENT],
     },
 ];

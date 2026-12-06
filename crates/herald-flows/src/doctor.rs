@@ -26,6 +26,7 @@ mod peers;
 mod pressing;
 mod quiet;
 mod recalls;
+mod sessions;
 mod standings;
 mod status;
 mod tasks;
@@ -44,6 +45,7 @@ pub use merging::{Workflow, unsigned};
 pub use online::{kept_tokens, keys, online, secrets};
 pub use peers::{granted, handed_over, shared};
 pub use recalls::recalls;
+pub use sessions::opened_sessions;
 pub use standings::cut_short;
 pub use teams::forge_teams;
 pub use wrangler::Wrangler;
@@ -666,6 +668,7 @@ fn stored(config: &Config, layer: &Layer, findings: &mut Findings) {
     if let Some(note) = config.store.note() {
         findings.notes.push(note.to_owned());
     }
+    findings.notes.extend(config.store.writes_with());
 }
 
 /// What each other host's own store, of `config`'s, asks that no run on

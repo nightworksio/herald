@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{Local, Opened, Opening, StoreConfig, StoreKind};
+use herald_kinds::{Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call};
 use herald_ports::Erased;
-use herald_ports::RecordOptions;
+use herald_ports::{Method, RecordOptions};
 
 use crate::{Dynamodb, StoreOptions};
 
@@ -14,6 +14,28 @@ pub enum DynamodbKind {}
 impl StoreKind for DynamodbKind {
     const NAME: &str = "dynamodb";
     const DESCRIPTION: &str = "An AWS DynamoDB table.";
+    const PERMITS: &[Permit] = &[Permit {
+        feature: "keep each record as an item of the table: read, query, put and delete items",
+        platform_permission: &[
+            "`dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:PutItem` and `dynamodb:DeleteItem` on the table",
+        ],
+        why: "AWS maps each DynamoDB operation herald calls to the IAM action of its name",
+        documented: &[
+            "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazondynamodb.html",
+        ],
+        when: When::Always,
+        job: Job::Apart,
+        calls: &[call(Method::Post, "/")],
+    }];
+    const HOSTS: &[Host] = &[Host {
+        origin: "`{endpoint=https://dynamodb.{region}.amazonaws.com}`",
+        when: When::Always,
+    }];
+    const CARRIES: &[&str] = &[
+        "a signature made with AWS Signature Version 4 from the store's credentials, its session token where it names one, and herald's `User-Agent`",
+        "the table's name, and each operation's name as `x-amz-target`",
+        "each record, sealed with the store's key where it names one, and its path",
+    ];
 
     type Options = StoreOptions;
 }

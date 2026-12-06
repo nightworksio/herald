@@ -1,6 +1,8 @@
 use std::future::ready;
 
-use herald_core::{Announcement, Chore, Declined, Delivery, Entry, Profile, Sent, State, Step};
+use herald_core::{
+    Announcement, Candidate, Chore, Declined, Delivery, Entry, Profile, Sent, State, Step,
+};
 use herald_kinds::{Audience, Probe, Probing, Reach, Signing, UnreadPosts};
 use herald_ports::{Base, Boxed, Dial, DynHttp, DynMarkers, HttpError, Response};
 
@@ -23,6 +25,10 @@ const UNREAD: &str = "a message mailed cannot be read back";
 impl Reach for Email {
     fn profile(&self) -> Profile {
         Self::profile(self)
+    }
+
+    fn fits(&self, candidate: Candidate<'_>) -> bool {
+        Self::fits(self, candidate)
     }
 
     fn base(&self) -> Base<'_> {

@@ -1,5 +1,9 @@
 use super::*;
 
+const ALERTS: &[herald_kinds::Entry] = &[herald_kinds::Entry::read(
+    herald_kinds::JobPermission::VulnerabilityAlerts,
+)];
+
 const TELEMETRY: [&str; 14] = [
     "amplitude",
     "aptabase",
@@ -46,13 +50,34 @@ fn the_supply_chain_bans_every_telemetry_crate() {
     reason = "the page's claims name tests in files across the workspace"
 )]
 #[test]
-fn each_thing_herald_never_does_is_held_by_the_test_it_names() {
+fn each_claim_is_held_by_the_test_it_names() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    for (claim, test, file) in NEVER {
+    for (claim, test, file) in SECRETS.iter().chain(NEVER) {
         let text = std::fs::read_to_string(root.join(file)).unwrap();
+        let python = std::path::Path::new(file)
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("py"));
+        let defined = if python {
+            format!("def {test}(")
+        } else {
+            format!("fn {test}(")
+        };
+        assert!(text.contains(&defined), "{claim}: {test} is not in {file}");
+    }
+}
+
+#[test]
+fn each_kind_of_store_says_what_it_may_do_at_its_platform() {
+    let page = security();
+    let (_, stores) = page.split_once("\n## Stores\n").unwrap();
+    let (stores, _) = stores.split_once("\n## Records\n").unwrap();
+    for kind in crate::kinds().store_kinds() {
+        assert!(stores.contains(&format!("\n### `{kind}`\n")), "{kind}");
+    }
+    for permission in ["Variables: write", "Contents: write", "`write:repository`"] {
         assert!(
-            text.contains(&format!("fn {test}(")),
-            "{claim}: {test} is not in {file}"
+            stores.contains(&format!("| {permission}")),
+            "{permission}\n{stores}"
         );
     }
 }
@@ -65,10 +90,11 @@ fn a_permit_the_platform_documents_none_for_is_said_so_and_a_pipe_is_escaped() {
         why: "no page names one",
         documented: &["https://example.test/a", "https://example.test/b"],
         when: herald_kinds::When::Set("merge_queue"),
+        job: Job::Apart,
         calls: &[],
     };
     assert_eq!(
-        row(&permit),
+        row(&permit, false),
         "| enqueue \\| jump | not documented by the platform | `merge_queue` set | no page names one [1](https://example.test/a) [2](https://example.test/b) The platform documents none, so it may need a permission herald cannot name. |\n"
     );
     let bare = Permit {
@@ -78,7 +104,19 @@ fn a_permit_the_platform_documents_none_for_is_said_so_and_a_pipe_is_escaped() {
         ..permit
     };
     assert_eq!(
-        row(&bare),
+        row(&bare, false),
         "| post | none beyond the credential | `merge_queue` set | no page names one |\n"
+    );
+    let alerts = Permit {
+        job: Job::Token(herald_kinds::Grant::Entries(ALERTS)),
+        ..bare
+    };
+    assert_eq!(
+        row(&alerts, true),
+        "| post | none beyond the credential | `vulnerability-alerts: read` | `merge_queue` set | no page names one |\n"
+    );
+    assert_eq!(
+        row(&bare, true),
+        "| post | none beyond the credential | never the job's token | `merge_queue` set | no page names one |\n"
     );
 }

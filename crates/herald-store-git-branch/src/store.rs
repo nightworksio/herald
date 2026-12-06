@@ -1,3 +1,6 @@
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
 use herald_ports::{Http, Secret};
 use herald_records::RecordStore;
 use herald_wire::github;
@@ -37,7 +40,11 @@ impl GitBranch {
     /// The store kept on the branch, reached through `http`.
     #[must_use]
     pub fn store<H: Http>(self, http: H) -> GitBranchStore<H> {
-        RecordStore::new(BranchRecords { branch: self, http })
+        RecordStore::new(BranchRecords {
+            branch: self,
+            http,
+            branched: Arc::default(),
+        })
     }
 }
 
@@ -47,6 +54,8 @@ impl GitBranch {
 pub struct BranchRecords<H> {
     pub(crate) branch: GitBranch,
     pub(crate) http: H,
+    /// Whether the run has found the branch there, or made it.
+    pub(crate) branched: Arc<AtomicBool>,
 }
 
 /// The store a [`GitBranch`] keeps.

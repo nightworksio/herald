@@ -1,6 +1,6 @@
 //! What a Discord destination may do at Discord (ADR-0100).
 
-use herald_kinds::{Call, Host, PINS, Permit, SECRET_URL, UNDOCUMENTED, When, call};
+use herald_kinds::{Call, Host, Job, PINS, Permit, SECRET_URL, UNDOCUMENTED, When, call};
 use herald_ports::Method;
 
 use crate::permissions::{
@@ -33,6 +33,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/resources/webhook#delete-webhook-message",
         ],
         when: When::Set("webhook"),
+        job: Job::Apart,
         calls: &[
             SECRET,
             call(Method::Get, SECRET_URL),
@@ -48,6 +49,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/topics/permissions#implicit-permissions",
         ],
         when: TOKEN,
+        job: Job::Apart,
         calls: &[],
     },
     Permit {
@@ -60,6 +62,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/resources/message#crosspost-message",
         ],
         when: TOKEN,
+        job: Job::Apart,
         calls: &[
             MESSAGES,
             call(Method::Post, "/api/v10/channels/{}/threads"),
@@ -77,6 +80,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             TOKEN,
             When::Any(&[When::Set("thread"), When::Set("forum"), ACT_IN_THREAD]),
         ]),
+        job: Job::Apart,
         calls: &[MESSAGES],
     },
     Permit {
@@ -88,6 +92,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/resources/channel#start-thread-from-message",
         ],
         when: When::All(&[TOKEN, When::Any(&[When::Set("thread"), ACT_IN_THREAD])]),
+        job: Job::Apart,
         calls: &[call(
             Method::Post,
             "/api/v10/channels/{}/messages/{}/threads",
@@ -109,6 +114,7 @@ pub(crate) const PERMITS: &[Permit] = &[
                 When::All(&[When::Set("forum"), PINS]),
             ]),
         ]),
+        job: Job::Apart,
         calls: &[call(Method::Patch, CHANNEL)],
     },
     Permit {
@@ -119,6 +125,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/topics/threads#editing-&-deleting-threads",
         ],
         when: When::All(&[TOKEN, When::Set("thread")]),
+        job: Job::Apart,
         calls: &[call(Method::Patch, CHANNEL)],
     },
     Permit {
@@ -130,6 +137,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/resources/message#unpin-message",
         ],
         when: When::All(&[TOKEN, PINS]),
+        job: Job::Apart,
         calls: &[call(Method::Put, PIN), call(Method::Delete, PIN)],
     },
     Permit {
@@ -143,6 +151,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/resources/message#message-reference-types",
         ],
         when: TOKEN,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v10/channels/{}/messages"),
             call(Method::Get, "/api/v10/channels/{}/messages/pins"),
@@ -156,6 +165,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Discord lets a message's author edit or delete it",
         documented: &[MESSAGE_DOCS],
         when: TOKEN,
+        job: Job::Apart,
         calls: &[
             call(Method::Patch, MESSAGE_PATH),
             call(Method::Delete, MESSAGE_PATH),
@@ -175,6 +185,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/resources/guild#get-guild-roles",
         ],
         when: TOKEN,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v10/users/@me"),
             call(Method::Get, CHANNEL),
@@ -195,6 +206,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/resources/guild#create-guild-role",
         ],
         when: When::All(&[TOKEN, When::Set("subscribe")]),
+        job: Job::Apart,
         calls: &[
             call(Method::Put, ROLE),
             call(Method::Delete, ROLE),
@@ -210,6 +222,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/interactions/application-commands#endpoints",
         ],
         when: When::All(&[TOKEN, When::Set("interactions")]),
+        job: Job::Apart,
         calls: &[
             call(Method::Put, "/api/v10/applications/{}/commands"),
             call(Method::Put, "/api/v10/applications/{}/guilds/{}/commands"),
@@ -224,6 +237,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://discord.com/developers/docs/interactions/receiving-and-responding#followup-messages",
         ],
         when: When::Set("interactions"),
+        job: Job::Apart,
         calls: &[SECRET, call(Method::Patch, SECRET_URL)],
     },
 ];

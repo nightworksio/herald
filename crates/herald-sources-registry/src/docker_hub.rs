@@ -7,7 +7,7 @@ use serde::Deserialize;
 use crate::namespace::Page;
 use crate::options::TagOrdering;
 use crate::package::{Api, RegistryVersion};
-use herald_kinds::{Call, Host, Permit, When};
+use herald_kinds::{Call, Host, Job, Permit, When};
 use herald_ports::Method;
 
 pub(crate) const API: Api = Api {
@@ -224,6 +224,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Docker Hub issues a bearer token to a valid personal access token",
         documented: &["https://docs.docker.com/reference/api/hub/latest/"],
         when: When::Set("token"),
+        job: Job::Apart,
         calls: &[Call {
             method: Method::Post,
             path: "/v2/auth/token",
@@ -238,6 +239,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.docker.com/reference/api/hub/latest/",
         ],
         when: When::Set("package"),
+        job: Job::Apart,
         calls: &[Call {
             method: Method::Get,
             path: "/v2/namespaces/{}/repositories/{}/tags",
@@ -252,6 +254,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://docs.docker.com/security/access-tokens/reference/#personal-access-token-permissions",
         ],
         when: When::Set("namespace"),
+        job: Job::Apart,
         calls: &[Call {
             method: Method::Get,
             path: "/v2/namespaces/{}/repositories",

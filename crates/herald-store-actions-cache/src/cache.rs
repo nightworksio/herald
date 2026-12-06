@@ -22,6 +22,7 @@ pub struct ActionsCache {
     pub(crate) token: Secret,
     pub(crate) prefix: String,
     keeps: Vec<RecordKind>,
+    refused: Option<String>,
 }
 
 impl ActionsCache {
@@ -34,7 +35,16 @@ impl ActionsCache {
             token,
             prefix: prefix.unwrap_or(PREFIX).to_owned(),
             keeps: Vec::new(),
+            refused: None,
         }
+    }
+
+    /// The cache, taking none of the run's writes where `refused` says
+    /// why: its generations are read, and none is saved.
+    #[must_use]
+    pub fn refusing(mut self, refused: Option<String>) -> Self {
+        self.refused = refused;
+        self
     }
 
     /// The cache, keeping besides its ledger, cursors, schedules and
@@ -136,6 +146,14 @@ impl<H: Http + Send> CacheRecords<'_, H> {
         self.remember(None);
         Wrote::Conflict
     }
+
+    /// Why the run saves no generation, where it saves none.
+    fn saving(&self) -> Result<(), StoreError> {
+        match &self.cache.refused {
+            Some(why) => Err(StoreError::refused(why)),
+            None => Ok(()),
+        }
+    }
 }
 
 impl<H: Http + Send> RecordBackend for CacheRecords<'_, H> {
@@ -174,6 +192,7 @@ impl<H: Http + Send> RecordBackend for CacheRecords<'_, H> {
         bytes: &[u8],
         replacing: Option<&str>,
     ) -> Result<Wrote, StoreError> {
+        self.saving()?;
         let mut next = self.generation().await?;
         let current = next.records.get(path).map(|held| held.written.to_string());
         if current.as_deref() != replacing {
@@ -191,6 +210,7 @@ impl<H: Http + Send> RecordBackend for CacheRecords<'_, H> {
     }
 
     async fn remove(&self, path: &str, replacing: &str) -> Result<Wrote, StoreError> {
+        self.saving()?;
         let mut next = self.generation().await?;
         let Some(held) = next.records.remove(path) else {
             return Ok(Wrote::Written);

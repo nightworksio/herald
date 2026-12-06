@@ -106,7 +106,7 @@ fn refused(config: Config, hosting: herald_compose::Hosting) -> Option<String> {
 
 #[test]
 fn a_queue_whose_pause_or_wait_leaves_its_host_no_room_is_not_composed() {
-    use herald_compose::Hosting::{Fastly, Lambda, Netlify, Node, Worker};
+    use herald_compose::Hosting::{Fastly, Lambda, Node, Worker};
     let room = "update_wait = \"10s\"\n";
     for (hosting, applied_by) in [(Worker, "rounds"), (Lambda, "server"), (Node, "server")] {
         assert_eq!(
@@ -115,12 +115,13 @@ fn a_queue_whose_pause_or_wait_leaves_its_host_no_room_is_not_composed() {
             "{hosting:?}"
         );
     }
+    let spare = "spare = \"15m\"\n";
     assert_eq!(
-        refused(queued("rounds", "update_wait = \"25s\"\n", ""), Netlify),
-        Some("[merge_queues.app] update_wait, 25s, and [server.work] spare, 10s, leave no time for a step in the 30s a round may run on the netlify host; make update_wait shorter".to_owned())
+        refused(queued("rounds", "update_wait = \"25s\"\n", spare), Lambda),
+        Some("[merge_queues.app] update_wait, 25s, and [server.work] spare, 15m, leave no time for a step in the 15m a round may run on the lambda host; make update_wait shorter".to_owned())
     );
     assert_eq!(
-        refused(queued("command", "update_wait = \"25s\"\n", ""), Netlify),
+        refused(queued("command", "update_wait = \"25s\"\n", spare), Lambda),
         None,
         "a queue herald merge-queue --apply steps is judged by no host"
     );

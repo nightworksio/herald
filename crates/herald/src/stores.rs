@@ -2,6 +2,7 @@
 //! over the run's connections (ADR-0005, ADR-0017), and the token a
 //! Worker's store endpoint takes (ADR-0119).
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
 use std::io::Write;
@@ -32,6 +33,15 @@ impl<'a> Native<'a> {
             secrets: EnvSecrets::from_vars(vars.clone()),
             signer: RingSigner::default(),
             connect,
+        }
+    }
+
+    /// The native binary, holding the secrets a secret store gave as `held`
+    /// besides those its environment names (ADR-0135).
+    pub(crate) fn holding(self, held: BTreeMap<String, String>) -> Self {
+        Self {
+            secrets: self.secrets.holding(held),
+            ..self
         }
     }
 }
@@ -75,11 +85,8 @@ impl Host for Native<'_> {
         Ok(Box::new(NativeStreams::new(outbound)?))
     }
 
-    fn var(&self, name: &str) -> Option<&str> {
-        self.vars
-            .get(name)
-            .map(String::as_str)
-            .filter(|value| !value.is_empty())
+    fn var(&self, name: &str) -> Option<Cow<'_, str>> {
+        crate::var(self.vars, name).map(Cow::Borrowed)
     }
 
     fn secrets(&self) -> &EnvSecrets {

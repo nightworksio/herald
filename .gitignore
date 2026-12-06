@@ -8,6 +8,7 @@
 .DS_Store
 __pycache__/
 /deploy/pkg/
+/deploy/pkg-models/
 /deploy/tests/pkg-conformance/
 /deploy/tests/node_modules/
 /deploy/component/*.wasm
@@ -17,4 +18,7 @@ __pycache__/
 /deploy/tests/egress/spin.toml
 /deploy/tests/spin-conformance/herald_wasi.wasm
 /deploy/tests/spin-conformance/.spin/
-/crates/herald-live/tools/node_modules/
+/deploy/tests/spin-postgres/herald_wasi.wasm
+/deploy/tests/spin-postgres/spin.toml
+/deploy/tests/spin-postgres/.spin/
+/deploy/tools/node_modules/

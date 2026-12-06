@@ -16,7 +16,8 @@ name: release
 #   job of the gate runs, mutating what changed since the nearest green
 #   scheduled run or release; release-build.yml builds every release file
 #   with its SBOMs and attests them, and pushes, signs and attests the server
-#   image, the wasi:http component and its Spin build, and the Helm chart
+#   image, the wasi:http component, its Spin builds, the pieces writer, and the
+#   Helm chart
 #   (ADR-0101); every documented verification runs against them; the release
 #   takes the version's section as its notes, and the files, their SBOMs,
 #   SHA256SUMS and every attestation's bundle as its assets; the tag of its
@@ -364,9 +365,11 @@ jobs:
     environment: announce
     permissions:
       contents: read
-    # The markers store has no compare-and-set, so housekeeping waits.
+    # GitHub cancels a run waiting in a concurrency group when another run of
+    # that group queues, so the announcement's group is its release's alone:
+    # no housekeeping run cancels it.
     concurrency:
-      group: herald
+      group: herald-${{ github.ref_name }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

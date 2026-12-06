@@ -1,6 +1,6 @@
 //! What a Forgejo source may do (ADR-0100).
 
-use herald_kinds::{Host, Permit, When};
+use herald_kinds::{Host, Job, Permit, When};
 use herald_ports::Method;
 
 use super::{
@@ -24,6 +24,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: SCOPE_WHY,
         documented: &[SCOPES, ROUTES],
         when: When::Always,
+        job: Job::Apart,
         calls: &[call(Method::Get, "/api/v1/repos/{}/{}")],
     },
     Permit {
@@ -32,6 +33,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: SCOPE_WHY,
         documented: &[SCOPES, ROUTES],
         when: RELEASES,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v1/repos/{}/{}/releases"),
             call(Method::Get, "/api/v1/repos/{}/{}/releases/tags/*"),
@@ -43,6 +45,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: SCOPE_WHY,
         documented: &[SCOPES, ROUTES],
         when: TAGS,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v1/repos/{}/{}/tags"),
             call(Method::Get, "/api/v1/repos/{}/{}/git/tags/{}"),
@@ -54,6 +57,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: SCOPE_WHY,
         documented: &[SCOPES, ROUTES],
         when: When::Any(&[RUNS, CAPACITY]),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v1/repos/{}/{}/actions/runs"),
             call(Method::Get, "/api/v1/repos/{}/{}/actions/tasks"),
@@ -65,6 +69,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: SCOPE_WHY,
         documented: &[SCOPES, ROUTES],
         when: When::Any(&[PULLS, VIEW, BASE, MERGE_QUEUE]),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v1/repos/{}/{}/pulls"),
             call(Method::Get, "/api/v1/repos/{}/{}/pulls/{}"),
@@ -78,6 +83,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: SCOPE_WHY,
         documented: &[SCOPES, ROUTES],
         when: FILES,
+        job: Job::Apart,
         calls: &[call(Method::Get, "/api/v1/repos/{}/{}/pulls/{}/files")],
     },
     Permit {
@@ -86,6 +92,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: SCOPE_WHY,
         documented: &[SCOPES, ROUTES],
         when: When::Any(&[When::Set("members"), CODEOWNERS]),
+        job: Job::Apart,
         calls: &[call(Method::Get, "/api/v1/repos/{}/{}/raw/*")],
     },
     Permit {
@@ -94,6 +101,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: ISSUE_WHY,
         documented: &[SCOPES, ROUTES],
         when: When::Any(&[ISSUES, ISSUE_ROWS]),
+        job: Job::Apart,
         calls: &[call(Method::Get, "/api/v1/repos/{}/{}/issues")],
     },
     Permit {
@@ -102,6 +110,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: ISSUE_WHY,
         documented: &[SCOPES, ROUTES],
         when: When::Any(&[MILESTONES, HEADER, ISSUE_ROWS]),
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v1/repos/{}/{}/milestones"),
             call(Method::Get, "/api/v1/repos/{}/{}/milestones/{}"),
@@ -113,6 +122,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: ISSUE_WHY,
         documented: &[SCOPES, ROUTES],
         when: OWNER_VIEW,
+        job: Job::Apart,
         calls: &[call(Method::Get, "/api/v1/repos/issues/search")],
     },
     Permit {
@@ -121,6 +131,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Forgejo's token scope page maps packages to `package`, which a token for some repositories alone cannot hold",
         documented: &[SCOPES, ROUTES],
         when: PACKAGES,
+        job: Job::Apart,
         calls: &[call(Method::Get, "/api/v1/packages/{}")],
     },
     Permit {
@@ -129,6 +140,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Forgejo's token scope page maps organizations to `organization`, which a token for some repositories alone cannot hold",
         documented: &[SCOPES, ROUTES],
         when: OWNER,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v1/orgs/{}/repos"),
             call(Method::Get, "/api/v1/orgs/{}/activities/feeds"),
@@ -140,6 +152,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Forgejo's token scope page maps users to `user`, which a token for some repositories alone cannot hold; a site administrator may read any user's feed",
         documented: &[SCOPES, ROUTES],
         when: OWNER,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v1/users/{}/repos"),
             call(Method::Get, "/api/v1/users/{}/activities/feeds"),
@@ -151,6 +164,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Forgejo's token scope page maps teams to `organization`",
         documented: &[SCOPES, ROUTES],
         when: TEAMS,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v1/orgs/{}/teams"),
             call(Method::Get, "/api/v1/teams/{}/members"),
@@ -162,6 +176,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Forgejo's token scope page maps branches to `repository` and timelines to `issue`",
         documented: &[SCOPES, ROUTES],
         when: MERGE_QUEUE,
+        job: Job::Apart,
         calls: &[
             call(Method::Get, "/api/v1/repos/{}/{}/branches/{}"),
             call(Method::Get, "/api/v1/repos/{}/{}/issues/{}/timeline"),
@@ -178,6 +193,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             ROUTES,
         ],
         when: MERGE_QUEUE,
+        job: Job::Apart,
         calls: &[call(
             Method::Get,
             "/api/v1/repos/{}/{}/collaborators/{}/permission",
@@ -193,6 +209,7 @@ pub(crate) const PERMITS: &[Permit] = &[
             "https://forgejo.org/docs/latest/user/collaboration/repo-permissions/#collaborators",
         ],
         when: HERALD_RUNS,
+        job: Job::Apart,
         calls: &[
             call(Method::Post, "/api/v1/repos/{}/{}/pulls/{}/update"),
             call(Method::Post, "/api/v1/repos/{}/{}/pulls/{}/merge"),

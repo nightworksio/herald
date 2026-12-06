@@ -8,7 +8,8 @@
 # are, so a pin moved to another release's commit runs that release; the
 # commit is then the step's `commit` output, which the binary's attestation
 # must name. Any other ref, and a commit no release is on, is built from
-# source, and `release` is empty.
+# source, and `release` is empty; a deploy, which deploys a release's
+# archive (ADR-0136), is then refused.
 set -euo pipefail
 
 version='^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'
@@ -72,6 +73,9 @@ elif [[ "$asked" =~ $commit ]]; then
     pinned="$asked"
     echo "herald's commit $asked is the release $release."
   fi
+fi
+if [[ -z "$release" && "${COMMAND:-}" == deploy ]]; then
+  refuse "herald's deploy command deploys a release's archive: call the Action at a release's tag or commit, or name one with the release input"
 fi
 {
   echo "release=$release"

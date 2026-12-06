@@ -261,18 +261,24 @@ fn previewed(config: &Config, route: &RouteConfig, subject: Subject<'_>) -> Prev
 }
 
 /// `route` of `config` rendering `subject` through `templates` with
-/// placeholder markers.
+/// placeholder markers, each part cut where its destination, reached with
+/// placeholder secrets, says it no longer fits.
 pub(crate) fn rendered(
     config: &Config,
     route: &RouteConfig,
     templates: &Templates,
     subject: Subject<'_>,
 ) -> Previewed {
+    let reached = wire::reach(config, &route.route.id);
+    let fits = |candidate: herald_core::Candidate<'_>| match &reached {
+        Some((_, reached, _)) => reached.fits(candidate),
+        None => route.profile.fits(candidate),
+    };
     let rendered = herald_core::announce(
         subject,
         &route.route,
         templates,
-        &route.profile,
+        (&route.profile, &fits),
         herald_core::itself::VERSION,
         Marks {
             route: Marker::of(&[0; 32]),

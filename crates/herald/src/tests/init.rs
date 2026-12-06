@@ -199,8 +199,6 @@ fn a_bot_reads_its_posts_back_so_markers_keep_it_and_its_channel_lands_in_each_p
             "--announce",
             "herald:security-alerts-private",
             "--announce",
-            "herald:review-reminders",
-            "--announce",
             "herald:announce-releases",
             "--yes",
         ],
@@ -218,11 +216,7 @@ fn a_bot_reads_its_posts_back_so_markers_keep_it_and_its_channel_lands_in_each_p
         text.contains("repository = \"owner/app\"\nsignals = [\"release\", \"alert\"]\n"),
         "{text}"
     );
-    for table in [
-        "announce-releases",
-        "security-alerts-private",
-        "review-reminders",
-    ] {
+    for table in ["announce-releases", "security-alerts-private"] {
         assert_eq!(
             text.matches(&format!("[presets.{table}]\n")).count(),
             1,
@@ -231,7 +225,7 @@ fn a_bot_reads_its_posts_back_so_markers_keep_it_and_its_channel_lands_in_each_p
     }
     assert_eq!(
         text.matches("channel = \"1566184281406177531\"").count(),
-        3,
+        2,
         "{text}"
     );
     assert!(

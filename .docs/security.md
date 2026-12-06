@@ -4,7 +4,9 @@
 
 What herald may do at each platform, where it goes, what it sends and what it keeps, read from the tables each kind declares and the record catalogue (ADR-0100). `herald doctor --permissions` says the same for one config alone.
 
-A permission is needed where its condition holds, read from the destination's or source's table and from each route to it; for a source also from each view naming it that a report or a rule watches (`view.<key>`), each rule watching such a view (`rule.<key>`) and each merge queue merging in it (`merge_queue.<key>`). A condition no config decides is said as "depends on" and counted as needed.
+A permission is needed where its condition holds, read from the destination's, source's or store's table and from each route to it; for a source also from each view naming it that a report or a rule watches (`view.<key>`), each rule watching such a view (`rule.<key>`) and each merge queue merging in it (`merge_queue.<key>`). A condition no config decides is said as "depends on" and counted as needed.
+
+Where a GitHub Actions job's own token, `GITHUB_TOKEN`, can make a kind's requests, its GitHub Actions column names the entries of the workflow's `permissions:` that grant it, where the job itself makes the requests, where the source's or the store's `token` names the secret `GITHUB_TOKEN`, or, said "with `write`", where its `write` credential or its merge queue's names it. `herald doctor --permissions --for actions` prints the block one config needs.
 
 ## Destinations
 
@@ -17,9 +19,8 @@ A permission is needed where its condition holds, read from the destination's or
 | post each announcement, open a forum's post for it and publish it to an announcement channel's followers | Send Messages | `token` set | Discord asks it to post in a channel, to open a forum's post, and to crosspost a message the bot posted [1](https://discord.com/developers/docs/resources/message#create-message) [2](https://discord.com/developers/docs/resources/channel#start-thread-in-forum-or-media-channel) [3](https://discord.com/developers/docs/resources/message#crosspost-message) |
 | post the further parts of a long announcement, and an action's line, in the announcement's thread | Send Messages in Threads | `token` set and (`thread` set or `forum` set or `act` set and (`act_line = "thread"` or `act_line` unset)) | Discord asks it to post in a thread [1](https://discord.com/developers/docs/topics/permissions#permissions-bitwise-permission-flags) |
 | open a thread from an announcement | Create Public Threads | `token` set and (`thread` set or `act` set and (`act_line = "thread"` or `act_line` unset)) | Discord's permissions name it for opening a public thread; the endpoint's page names none [1](https://discord.com/developers/docs/topics/permissions#permissions-bitwise-permission-flags) [2](https://discord.com/developers/docs/resources/channel#start-thread-from-message) |
-| lock the threads it opened, change one once it is locked, and pin a forum's post | Manage Threads | `token` set and (`thread.lock_after` set or `forum` set and (`pin` set or `living` set and `pin` unset)) | Discord asks it to lock a thread, to change a locked thread or a message in it, and to set a thread's pinned flag; the thread's opener renames and archives it without it [1](https://discord.com/developers/docs/resources/channel#modify-channel) [2](https://discord.com/developers/docs/topics/threads#editing-&-deleting-threads) [3](https://discord.com/developers/docs/topics/threads#locked-threads) |
-| rename and archive the threads it opened | none beyond the credential | `token` set and `thread` set | Discord lets a thread's opener rename and archive it [1](https://discord.com/developers/docs/topics/threads#editing-&-deleting-threads) |
-| pin each announcement and unpin the route's earlier one | Pin Messages | `token` set and (`pin` set or `living` set and `pin` unset) | Discord asks it to pin or unpin a message [1](https://discord.com/developers/docs/resources/message#pin-message) [2](https://discord.com/developers/docs/resources/message#unpin-message) |
+| rename, archive and lock the threads it opened, and pin a forum's post | Manage Threads | `token` set and (`thread` set or `forum` set and `pin` set) | Discord asks it to edit a thread's name, archive, lock or pinned flag [1](https://discord.com/developers/docs/resources/channel#modify-channel) [2](https://discord.com/developers/docs/topics/threads#editing-&-deleting-threads) |
+| pin each announcement and unpin the route's earlier one | Pin Messages | `token` set and `pin` set | Discord asks it to pin or unpin a message [1](https://discord.com/developers/docs/resources/message#pin-message) [2](https://discord.com/developers/docs/resources/message#unpin-message) |
 | read its posts and pins back by their markers, and reply to an announcement with an action's line | Read Message History | `token` set | Discord returns a channel's messages and pins only with it, and asks it for a reply [1](https://discord.com/developers/docs/resources/message#get-channel-messages) [2](https://discord.com/developers/docs/resources/message#get-channel-pins) [3](https://discord.com/developers/docs/resources/message#get-channel-message) [4](https://discord.com/developers/docs/resources/message#message-reference-types) |
 | edit and delete its own posts | none beyond the credential | `token` set | Discord lets a message's author edit or delete it [1](https://discord.com/developers/docs/resources/message) |
 | read the bot's own user, the route's channel and server, the server's onboarding and active threads, and the bot's roles there | not documented by the platform | `token` set | Discord's pages name no permission for these reads [1](https://discord.com/developers/docs/resources/user#get-current-user) [2](https://discord.com/developers/docs/resources/channel#get-channel) [3](https://discord.com/developers/docs/resources/guild#get-guild) [4](https://discord.com/developers/docs/resources/guild#get-guild-onboarding) [5](https://discord.com/developers/docs/resources/guild#list-active-guild-threads) [6](https://discord.com/developers/docs/resources/guild#get-guild-member) [7](https://discord.com/developers/docs/resources/guild#get-guild-roles) The platform documents none, so it may need a permission herald cannot name. |
@@ -36,7 +37,7 @@ It calls:
 Its requests carry:
 
 - the bot token as `Authorization: Bot`, and herald's `User-Agent`; a webhook's or an interaction's own token in its URL
-- each post's embed: its title, its first part, its colour, its time and a link holding its marker; its link and subscribe buttons, its role mentions and the user id of the person its event names that it mentions
+- each post's embed: its title, its first part, its colour, its time and a link holding its marker; its link and subscribe buttons and its role mentions
 - a subscriber's user id in the path, and `X-Audit-Log-Reason`, where it gives or takes the opt-in role
 - the bot token, intents 0 and the operating system in the gateway's IDENTIFY, where interactions come by gateway
 
@@ -63,7 +64,7 @@ Its requests carry:
 | What | Permission | When | Why |
 |------|------------|------|-----|
 | post each announcement, its further parts and an action's line, and edit its own posts | the power level `events["m.room.message"]`, else `events_default` | always | a room takes a message event from a member whose power level reaches the level set for it; an edit must come from the post's sender [1](https://spec.matrix.org/latest/client-server-api/#mroompower_levels) [2](https://spec.matrix.org/latest/client-server-api/#validity-of-replacement-events) |
-| pin each announcement and unpin the route's earlier one | the power level `events["m.room.pinned_events"]`, else `state_default` | (`pin` set or `living` set and `pin` unset) | a room takes a state event from a member whose power level reaches the level set for it [1](https://spec.matrix.org/latest/client-server-api/#mroompinned_events) [2](https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidstateeventtypestatekey) |
+| pin each announcement and unpin the route's earlier one | the power level `events["m.room.pinned_events"]`, else `state_default` | `pin` set | a room takes a state event from a member whose power level reaches the level set for it [1](https://spec.matrix.org/latest/client-server-api/#mroompinned_events) [2](https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidstateeventtypestatekey) |
 | redact its own posts | the power level `events["m.room.redaction"]`, else `events_default` | always | a room takes a redaction of a member's own event at the level set for redactions [1](https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidredacteventidtxnid) |
 | read the room's pins, join rules, history visibility, power levels and messages, and its own posts, by their markers and for doctor | room membership | always | a homeserver answers a room's state, messages and events to its members [1](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomidstateeventtypestatekey) [2](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomidmessages) [3](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomideventeventid) |
 | name its own user, and take presses by sync | none beyond the credential | always | a homeserver answers who a token is, and syncs it, with no more [1](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3accountwhoami) [2](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3sync) |
@@ -76,7 +77,7 @@ It calls:
 Its requests carry:
 
 - the token, or the application service's token for its answers, as `Authorization: Bearer`, and herald's `User-Agent`
-- each post's text and HTML, the user ids of the route's subscribers and of the person its event names that it mentions, and its route and marker
+- each post's text and HTML, the user ids of the route's subscribers it mentions, and its route and marker
 
 ### `slack`
 
@@ -87,8 +88,8 @@ Its requests carry:
 | link to each post and name the bot | none beyond the credential | `token` set | a permalink and the token's own identity need no scope |
 | find the bot's own user, to tell its posts from others' | users:read | `token` set | Slack asks it to read a bot's user |
 | read its own posts back by their markers | channels:history, or groups:history | `token` set | Slack asks it to read a channel's messages and a thread's replies |
-| pin a route's post and unpin the one before | pins:write | `token` set and (`pin` set or `living` set and `pin` unset) | Slack asks it to pin or unpin a message |
-| find the post a route pinned before | pins:read | `token` set and (`pin` set or `living` set and `pin` unset) | Slack asks it to read a channel's pins |
+| pin a route's post and unpin the one before | pins:write | `token` set and `pin` set | Slack asks it to pin or unpin a message |
+| find the post a route pinned before | pins:read | `token` set and `pin` set | Slack asks it to read a channel's pins |
 | check who may read a private route's channel | channels:read, or groups:read | `token` set and `private` set | Slack asks it to read whether a channel is private and whom it is shared with |
 | answer a command or a press | none beyond the credential | `interactions` set | Slack's response URL is the answer's own credential |
 | take commands and presses over Socket Mode | connections:write | `interactions.via = "socket"` | Slack asks the app-level token to open a connection |
@@ -104,7 +105,7 @@ It calls:
 Its requests carry:
 
 - the bot token as `Authorization: Bearer`; a webhook's or a response URL's own secret in its URL
-- each post's blocks: its title, its text, its links, its buttons and the `<@user>` mentions of the route's subscribers and of the person its event names
+- each post's blocks: its title, its text, its links, its buttons and the `<@user>` mentions of the route's subscribers
 - with a bot token, each post's route and marker as its `metadata`
 - `team_id` on every call where `team` is set
 
@@ -135,7 +136,7 @@ Its requests carry:
 
 - the webhook's URL, which is its credential, and each post's Adaptive Card
 - the bot's app id and client secret, to the sign-in service alone; the token it answers as `Authorization: Bearer`, to the service URL's origin alone; and herald's `User-Agent`
-- each post's Adaptive Card, the Microsoft Entra object ids of the route's subscribers and of the person its event names that it mentions, the person's `[people]` name as their mention's label, and its conversation id
+- each post's Adaptive Card, the Microsoft Entra object ids of the route's subscribers it mentions, and its conversation id
 
 ### `email`
 
@@ -168,7 +169,7 @@ It calls:
 
 Its requests carry:
 
-- each announcement as one MIME message: its sender, its recipients or the address of the person its event names that the route mentions, its subject, its text and HTML parts, and the headers that thread its later parts
+- each announcement as one MIME message: its sender, its recipients, its subject, its text and HTML parts, and the headers that thread its later parts
 - the transport's credential, to its own host alone: a request signed by AWS Signature Version 4, a Basic or bearer API key, a server token, a client secret or service account assertion to the sign-in service, or an SMTP password or XOAUTH2 token
 - herald's `User-Agent`, on each HTTP request
 
@@ -196,10 +197,10 @@ It calls no host.
 
 ### `herald-push`
 
-| What | Permission | When | Why |
-|------|------------|------|-----|
-| push each event, and a tombstone where it is withdrawn, to the peer's source | push | always | the peer's source takes an event only from an instance, or an app's ID token, it granted `push` [1](https://github.com/nightworksio/herald/blob/main/.docs/federation.md) |
-| ask GitHub Actions for the run's ID token | id-token: write | `credential = "id-token"` and (`id_token = "actions"` or `id_token` unset) | GitHub Actions issues an ID token only to a job granted it [1](https://docs.github.com/en/actions/reference/security/oidc#required-permission) [2](https://docs.github.com/en/actions/reference/security/oidc#methods-for-requesting-the-oidc-token) |
+| What | Permission | GitHub Actions | When | Why |
+|------|------------|----------------|------|-----|
+| push each event, and a tombstone where it is withdrawn, to the peer's source | push | never the job's token | always | the peer's source takes an event only from an instance, or an app's ID token, it granted `push` [1](https://github.com/nightworksio/herald/blob/main/.docs/federation.md) |
+| ask GitHub Actions for the run's ID token | id-token: write | `id-token: write` | `credential = "id-token"` and (`id_token = "actions"` or `id_token` unset) | GitHub Actions issues an ID token only to a job granted it [1](https://docs.github.com/en/actions/reference/security/oidc#required-permission) [2](https://docs.github.com/en/actions/reference/security/oidc#methods-for-requesting-the-oidc-token) |
 
 It calls:
 
@@ -216,61 +217,54 @@ Its requests carry:
 
 ### `github`
 
-| What | Permission | When | Why |
-|------|------------|------|-----|
-| read the repository, each member's, and its tags | Metadata: read | always | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/repos/repos#get-a-repository--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/repos/repos#list-repository-tags--fine-grained-access-tokens) |
-| read its releases, by tag for `herald release` | Contents: read | (`signals` unset or `signals` has "release" or `repositories.*.signals` has "release") | GitHub's release boxes name Contents: read for a private repository; drafts are listed only to a token that may push [1](https://docs.github.com/en/rest/releases/releases#list-releases--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/releases/releases#get-a-release-by-tag-name--fine-grained-access-tokens) |
-| read each new tag's reference, its annotation and the commit it names | Contents: read | (`signals` has "tag" or `repositories.*.signals` has "tag") | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/git/refs#get-a-reference--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/git/tags#get-a-tag--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/git/commits#get-a-commit-object--fine-grained-access-tokens) |
-| list the owner's packages of each type and each one's versions | a classic token's `read:packages` | (`signals` has "package" or `repositories.*.signals` has "package") and (`packages_through` unset or `packages_through = "api"`) | GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two. GitHub's list of the endpoints a GitHub App installation token may call names an owner's packages and their versions, and a job's `GITHUB_TOKEN` is such a token, but no page names what it needs for them, and herald has not read them with one [1](https://docs.github.com/en/rest/packages/packages#about-github-packages) [2](https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens) [4](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages) [5](https://docs.github.com/en/rest/authentication/endpoints-available-for-github-app-installation-access-tokens) [6](https://docs.github.com/en/actions/concepts/security/github_token) |
-| read the tags of each image `packages` names, their manifests and config blobs, through the container registry | none beyond the credential | (`signals` has "package" or `repositories.*.signals` has "package") and `packages_through = "registry"` | GitHub's container registry serves a public image to an anonymous pull, and herald asks a registry with no credential, for a token of the scope `repository:<owner>/<image>:pull`, where the source has no token or the registry is not ghcr.io [1](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) [2](https://distribution.github.io/distribution/spec/auth/scope/#resource-actions) |
-| pull each image `packages` names on ghcr.io with the source's token | a job's `GITHUB_TOKEN` with `packages: read`, run in a repository the package grants read access, or a classic token's `read:packages` | (`signals` has "package" or `repositories.*.signals` has "package") and `packages_through = "registry"` and (`token` set or `app` set) and (`registry = "ghcr.io"` or `registry` unset and (`api` unset or `api = "https://api.github.com"`)) | GitHub's container registry lets a job's `GITHUB_TOKEN` pull a private package whose settings grant the job's repository read access, and a personal access token (classic) with `read:packages` otherwise. herald sends the source's token as HTTP Basic, with the username `herald`, to ghcr.io's token service at `https://ghcr.io/token` alone, and the bearer token it answers to ghcr.io alone; it sends no token to any other registry's host, nor on a blob's redirect [1](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) [2](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions) [3](https://docs.github.com/en/actions/concepts/security/github_token) |
-| read its workflow runs | Actions: read, or a classic token's `repo`, for a private repository | (`signals` has "run" or `repositories.*.signals` has "run") and (`runs.from` unset or `runs.from` has "actions") | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens) |
-| read the check suites on its default branch's head | Checks: read, on a GitHub App token, or a classic token's `repo`, for a private repository | (`signals` has "run" or `repositories.*.signals` has "run") and `runs.from` has "checks" | GitHub's check-suite box lists GitHub App tokens alone, so a fine-grained token cannot read them [1](https://docs.github.com/en/rest/checks/suites#list-check-suites-for-a-git-reference--fine-grained-access-tokens) |
-| read the commit statuses on its default branch's head | Commit statuses: read | (`signals` has "run" or `repositories.*.signals` has "run") and `runs.from` has "checks" | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/commits/statuses#list-commit-statuses-for-a-reference--fine-grained-access-tokens) |
-| read its code scanning alerts | Code scanning alerts: read, or a classic token's `security_events`, or a classic token's `public_repo`, for a public repository | ((`signals` has "alert" or `repositories.*.signals` has "alert") and (`alerts.tools` unset or `alerts.tools` has "code-scanning") or `view.overviews` has "advisories") | GitHub's box documents no read without authentication [1](https://docs.github.com/en/rest/code-scanning/code-scanning#list-code-scanning-alerts-for-a-repository--fine-grained-access-tokens) |
-| read its Dependabot alerts | Dependabot alerts: read, or a classic token's `security_events`, or a classic token's `public_repo`, for a public repository | ((`signals` has "alert" or `repositories.*.signals` has "alert") and (`alerts.tools` unset or `alerts.tools` has "dependency-scanning") or `view.overviews` has "advisories") | GitHub's box documents no read without authentication [1](https://docs.github.com/en/rest/dependabot/alerts#list-dependabot-alerts-for-a-repository--fine-grained-access-tokens) |
-| read its secret scanning alerts | Secret scanning alerts: read, of an administrator of the repository or its organization, or a classic token's `repo` or `security_events`, or a classic token's `public_repo`, for a public repository | ((`signals` has "alert" or `repositories.*.signals` has "alert") and (`alerts.tools` unset or `alerts.tools` has "secret-scanning") or `view.overviews` has "advisories") | GitHub's box documents no read without authentication and names the administrator [1](https://docs.github.com/en/rest/secret-scanning/secret-scanning#list-secret-scanning-alerts-for-a-repository--fine-grained-access-tokens) |
-| read an organization's code scanning, Dependabot and secret scanning alerts at once for a view's advisories overview, and each further page GitHub's `Link` header names | Code scanning alerts, Dependabot alerts and Secret scanning alerts: read, of an organization owner or security manager, or a classic token's `security_events` | `view.overviews` has "advisories" and `owner` set and (`view.advisories_from` unset or `view.advisories_from = "owner"`) and depends on the owner being an organization | GitHub's organization alert boxes name the organization owner or security manager; GitHub's pagination guide names no credential for the pages its `Link` header names [1](https://docs.github.com/en/rest/code-scanning/code-scanning#list-code-scanning-alerts-for-an-organization--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/dependabot/alerts#list-dependabot-alerts-for-an-organization--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/secret-scanning/secret-scanning#list-secret-scanning-alerts-for-an-organization--fine-grained-access-tokens) [4](https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api#using-link-headers) |
-| list its pull requests | Pull requests: read | ((`signals` has "pull-request" or `repositories.*.signals` has "pull-request") or `view` set or `merge_queue` set) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/pulls/pulls#list-pull-requests--fine-grained-access-tokens) |
-| list its issues, and a view release's milestone issues | Issues: read | ((`signals` has "issue" or `repositories.*.signals` has "issue") or `view.release.milestone` set and `view.release.rows = "issues"`) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/issues/issues#list-repository-issues--fine-grained-access-tokens) |
-| read its milestones, and a view release's milestone header | Issues: read, or Pull requests: read | ((`signals` has "milestone" or `repositories.*.signals` has "milestone") or `view.release.milestone` set and (`view.release.header` unset or `view.release.header = "true"`) or `view.release.milestone` set and `view.release.rows = "issues"`) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/issues/milestones#list-milestones--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/issues/milestones#get-a-milestone--fine-grained-access-tokens) |
-| receive its deployment and deployment_status events through a GitHub App | Deployments: read | (`signals` has "deployment" or `repositories.*.signals` has "deployment") | GitHub's deployment and deployment_status events reach a GitHub App only with at least read access to Deployments; a repository's own webhook needs no permission of herald [1](https://docs.github.com/en/webhooks/webhook-events-and-payloads#deployment) [2](https://docs.github.com/en/webhooks/webhook-events-and-payloads#deployment_status) |
-| list the owner's repositories | Metadata: read | `owner` set | GitHub's boxes name Metadata: read for private repositories; a user's public repositories need none [1](https://docs.github.com/en/rest/repos/repos#list-organization-repositories--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user--fine-grained-access-tokens) |
-| read the owner's events, which name the members to poll | none beyond the credential | `owner` set and `transport = "events"` | GitHub's event boxes name no permission; a user's private events need Events: read [1](https://docs.github.com/en/rest/activity/events#list-public-organization-events--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/activity/events#list-events-for-the-authenticated-user--fine-grained-access-tokens) |
-| ask GitHub's GraphQL API for the members' releases and tags, a view's open pull requests, an owner view's pull requests, and a merge queue's entries | not documented by the platform | (`owner` set and (`transport = "graphql"` or (`transport` unset or `transport = "auto"` or `transport = "events"`) and (`token` set or `app` set)) or `view` set and (`token` set or `app` set) or `merge_queue` set) | GitHub's GraphQL guide says only that the data a query asks for decides the permissions it needs, and names `public_repo` for public repositories [1](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-graphql) The platform documents none, so it may need a permission herald cannot name. |
-| read a member file naming the owner's members, and a CODEOWNERS file | Contents: read | (`members` set or `view` set and (`areas = "codeowners"` or `repositories.*.areas` has "codeowners")) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/repos/contents#get-repository-content--fine-grained-access-tokens) |
-| read a view's pull requests' reviews | Pull requests: read | (`view` set or `merge_queue` set) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/pulls/reviews#list-reviews-for-a-pull-request--fine-grained-access-tokens) |
-| read the check runs on a pull request's head, on a view release's base branch and on a merge queue's heads | Checks: read, on a GitHub App token, or a classic token's `repo`, for a private repository | (`view` set or `view.release` set and (`view.release.blocked_by` unset or `view.release.blocked_by` has "base") or `merge_queue` set) | GitHub's check-run box lists GitHub App tokens alone, so a fine-grained token cannot read them [1](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference--fine-grained-access-tokens) |
-| read the combined commit status on a pull request's head, on a view release's base branch and on a merge queue's heads | Commit statuses: read | (`view` set or `view.release` set and (`view.release.blocked_by` unset or `view.release.blocked_by` has "base") or `merge_queue` set) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/commits/statuses#get-the-combined-status-for-a-specific-reference--fine-grained-access-tokens) |
-| read the files a view's pull requests change, for conflicts and areas | Pull requests: read | `view` set and (`view.conflicts = "true"` or `areas` set or `repositories.*.areas` set) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/pulls/pulls#list-pull-requests-files--fine-grained-access-tokens) |
-| read one pull request, for an owner view, a merge queue, a re-run and an approval | Pull requests: read, or Contents: read | (`view` set and `owner` set or `merge_queue` set or `sign_in.client_id` set or `approve_sign_in` set) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request--fine-grained-access-tokens) |
-| search the owner's open pull requests for an owner view | none beyond the credential | `view` set and `owner` set | GitHub's search box names no permission [1](https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests--fine-grained-access-tokens) |
-| read the workflow runs a view's capacity overview counts | Actions: read, or a classic token's `repo`, for a private repository | `view.overviews` has "capacity" | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens) |
-| read the failed runs and their jobs a rule plans re-runs of | Actions: read, or a classic token's `repo`, for a private repository | `rule.flaky.rerun = "true"` | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run--fine-grained-access-tokens) |
-| read the organization's teams and their members, for `teams = "forge"` | Members: read, on the organization, or a classic token's `read:org` | `view` set and `teams = "forge"` | GitHub's team pages say these need an authenticated member of the organization [1](https://docs.github.com/en/rest/teams/teams#list-teams--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/teams/members#list-team-members--fine-grained-access-tokens) |
-| read the repository's merge settings, branches, rules and the role of each person a merge queue meets | Metadata: read | `merge_queue` set | GitHub's boxes name Metadata: read; its repository page says merge-related settings need Contents: read and write [1](https://docs.github.com/en/rest/repos/repos#get-a-repository) [2](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/collaborators/collaborators#get-repository-permissions-for-a-user--fine-grained-access-tokens) |
-| read the branches, commits, comparisons and fork activity a merge queue proves pull requests on | Contents: read | `merge_queue` set | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/branches/branches#get-a-branch--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/commits/commits#get-a-commit--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/commits/commits#compare-two-commits--fine-grained-access-tokens) [4](https://docs.github.com/en/rest/repos/repos#list-repository-activities--fine-grained-access-tokens) |
-| read the events and comments a merge queue reads gestures from | Issues: read, or Pull requests: read | `merge_queue` set | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/issues/events#list-issue-events--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/issues/comments#list-issue-comments--fine-grained-access-tokens) |
-| read the repository's default workflow permissions, for who else may write it | Administration: read | `merge_queue.runs = "herald"` and (`merge_queue.updated` unset or `merge_queue.updated = "signed"`) and depends on `herald doctor --online` being run | GitHub's endpoint box names Administration: read; a classic token needs `repo`; without it doctor names the default unread [1](https://docs.github.com/en/rest/actions/permissions#get-default-workflow-permissions-for-a-repository) [2](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens) |
-| read the repository's workflow files, for who else may write it | Contents: read | `merge_queue.runs = "herald"` and (`merge_queue.updated` unset or `merge_queue.updated = "signed"`) and depends on `herald doctor --online` being run | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/repos/contents#get-repository-content--fine-grained-access-tokens) |
-| list the Apps installed on the repository's organization, for who else may write it | Administration: read, on the organization | `merge_queue.runs = "herald"` and (`merge_queue.updated` unset or `merge_queue.updated = "signed"`) and depends on `herald doctor --online` being run and depends on the owner being an organization | GitHub's endpoint page lists them to an organization's owners alone, and its permission tables name organization Administration: read; without it doctor names the Apps unread [1](https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization) [2](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps) |
-| hand a pull request to GitHub's merge queue with the merge queue's write credential | not documented by the platform | `merge_queue` set and (`merge_queue.runs` unset or `merge_queue.runs = "forge"`) | GitHub's GraphQL reference names no permission for `enqueuePullRequest`; a "Merge queues" repository permission exists, which GitHub's installation-token page says manages a repository's merge queues, but no page ties it to this mutation, so it may be needed; herald narrows a minted App token to Contents: write and Pull requests: write [1](https://docs.github.com/en/graphql/reference/pulls#mutation-enqueuepullrequest) [2](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app) [3](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-graphql) The platform documents none, so it may need a permission herald cannot name. |
-| take a pull request out of GitHub's merge queue with the merge queue's write credential | not documented by the platform | `merge_queue` set and (`merge_queue.runs` unset or `merge_queue.runs = "forge"`) | GitHub's GraphQL reference names no permission for `dequeuePullRequest`; the "Merge queues" repository permission may be needed, as for the hand-off [1](https://docs.github.com/en/graphql/reference/pulls#mutation-dequeuepullrequest) [2](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app) [3](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-graphql) The platform documents none, so it may need a permission herald cannot name. |
-| update a pull request's branch from its base, for herald's own queue | Pull requests: write, and for a GitHub App also Contents: write on the head repository | `merge_queue.runs = "herald"` | GitHub's box names Pull requests: write, and its description adds write on the head repository's contents for an App [1](https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch--fine-grained-access-tokens) |
-| merge a pull request, for herald's own queue | Contents: write | `merge_queue.runs = "herald"` | GitHub's box names Contents: write; GitHub says the call merges no pull request into a branch only its merge queue merges into, where herald's queue takes no step [1](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request--fine-grained-access-tokens) |
-| re-run a failed job, for a merge queue's retries and `herald rerun --apply` | Actions: write, or a classic token's `repo` | (`merge_queue.retries` set or `sign_in.client_id` set and `write` set) | GitHub's box names Actions: write [1](https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run--fine-grained-access-tokens) |
-| find a GitHub App's installation and mint its token for the source's reads | the App's JWT, signed with its private key | (`app` set or (`merge_queue.write.app` set or `write.app` set)) | GitHub's App pages name no permission and require a JWT; with no `permissions` body the token carries every permission the installation has [1](https://docs.github.com/en/rest/apps/apps#get-a-repository-installation-for-the-authenticated-app--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app--fine-grained-access-tokens) |
-| revoke a minted App token that holds more than herald asked for | none beyond the credential | (`merge_queue.write.app` set or `write.app` set) | GitHub's box names no permission; the token revokes itself [1](https://docs.github.com/en/rest/apps/installations#revoke-an-installation-access-token--fine-grained-access-tokens) |
-| sign an operator or a person in by GitHub's device flow, for `herald rerun --apply` and an approval | device flow enabled in the App's or OAuth app's settings | (`sign_in.client_id` set or `approve_sign_in` set) | GitHub's device flow sends no token; a GitHub App's user token holds what both the App and the user may do, and an OAuth app's the scopes it asks [1](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app#using-the-device-flow-to-generate-a-user-access-token) [2](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow) |
-| read who signed in and, for a GitHub App's user token, the App and its installations | none beyond the credential | (`sign_in.client_id` set or `approve_sign_in` set) | GitHub's boxes name no permission; a classic token's `read:user` or `user` is needed only for the private user response [1](https://docs.github.com/en/rest/users/users#get-the-authenticated-user--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/apps/installations#list-app-installations-accessible-to-the-user-access-token--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/apps/apps#get-an-app--fine-grained-access-tokens) [4](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps#available-scopes) |
-| read the job and run `herald rerun --apply` re-runs | Actions: read, or a classic token's `repo`, for a private repository | `sign_in.client_id` set | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/actions/workflow-jobs#get-a-job-for-a-workflow-run--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run--fine-grained-access-tokens) |
-| sign a viewer in to the status page by GitHub's device flow or web redirect, and read with their own token whether they administer each repository the record names | the device flow enabled, or the callback URL set, in the App's or OAuth app's settings | depends on the source being the one `[status] sign_in.source` names | GitHub's sign-in sends no token and names no permission; a GitHub App's user token reads a private repository's `permissions` with the App's Metadata: read, and an OAuth app's token only a public one [1](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) [2](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app) [3](https://docs.github.com/en/rest/repos/repos#get-a-repository--fine-grained-access-tokens) |
-| approve a pull request as the person who pressed Review | Pull requests: write | `approve_sign_in` set | GitHub's review box names Pull requests: write and does not tell the approving event apart [1](https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request--fine-grained-access-tokens) |
+| What | Permission | GitHub Actions | When | Why |
+|------|------------|----------------|------|-----|
+| read the repository, each member's, and its tags | Metadata: read | none named: a workflow's `permissions:` has no `metadata` key, and GitHub's pages do not say whether a job's token holds Metadata: read; a public repository's reads need none | always | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/repos/repos#get-a-repository--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/repos/repos#list-repository-tags--fine-grained-access-tokens) |
+| read its releases, by tag for `herald release` | Contents: read | `contents: read` | (`signals` unset or `signals` has "release" or `repositories.*.signals` has "release") | GitHub's release boxes name Contents: read for a private repository; drafts are listed only to a token that may push [1](https://docs.github.com/en/rest/releases/releases#list-releases--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/releases/releases#get-a-release-by-tag-name--fine-grained-access-tokens) |
+| read each new tag's reference, its annotation and the commit it names | Contents: read | `contents: read` | (`signals` has "tag" or `repositories.*.signals` has "tag") | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/git/refs#get-a-reference--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/git/tags#get-a-tag--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/git/commits#get-a-commit-object--fine-grained-access-tokens) |
+| list the owner's packages of each type and each one's versions | a classic token's `read:packages` | none named: GitHub's packages pages name a personal access token (classic) for the REST API for packages, and the endpoints' boxes name no permission, so no page names the `packages` entry for these reads | (`signals` has "package" or `repositories.*.signals` has "package") | GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two [1](https://docs.github.com/en/rest/packages/packages#about-github-packages) [2](https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens) [4](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages) |
+| read its workflow runs | Actions: read, or a classic token's `repo`, for a private repository | `actions: read` | (`signals` has "run" or `repositories.*.signals` has "run") and (`runs.from` unset or `runs.from` has "actions") | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens) |
+| read the check suites on its default branch's head | Checks: read, on a GitHub App token, or a classic token's `repo`, for a private repository | `checks: read` | (`signals` has "run" or `repositories.*.signals` has "run") and `runs.from` has "checks" | GitHub's check-suite box lists GitHub App tokens alone, so a fine-grained token cannot read them [1](https://docs.github.com/en/rest/checks/suites#list-check-suites-for-a-git-reference--fine-grained-access-tokens) |
+| read the commit statuses on its default branch's head | Commit statuses: read | `statuses: read` | (`signals` has "run" or `repositories.*.signals` has "run") and `runs.from` has "checks" | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/commits/statuses#list-commit-statuses-for-a-reference--fine-grained-access-tokens) |
+| read its code scanning alerts | Code scanning alerts: read, or a classic token's `security_events`, or a classic token's `public_repo`, for a public repository | `security-events: read` | ((`signals` has "alert" or `repositories.*.signals` has "alert") and (`alerts.tools` unset or `alerts.tools` has "code-scanning") or `view.overviews` has "advisories") | GitHub's box documents no read without authentication [1](https://docs.github.com/en/rest/code-scanning/code-scanning#list-code-scanning-alerts-for-a-repository--fine-grained-access-tokens) |
+| read its Dependabot alerts | Dependabot alerts: read, or a classic token's `security_events`, or a classic token's `public_repo`, for a public repository | `vulnerability-alerts: read` | ((`signals` has "alert" or `repositories.*.signals` has "alert") and (`alerts.tools` unset or `alerts.tools` has "dependency-scanning") or `view.overviews` has "advisories") | GitHub's box documents no read without authentication [1](https://docs.github.com/en/rest/dependabot/alerts#list-dependabot-alerts-for-a-repository--fine-grained-access-tokens) |
+| read its secret scanning alerts | Secret scanning alerts: read, of an administrator of the repository or its organization, or a classic token's `repo` or `security_events`, or a classic token's `public_repo`, for a public repository | none grants it: GitHub's `security-events` entry says secret scanning alerts cannot be read with it and need a GitHub App or a personal access token, and no other entry names them | ((`signals` has "alert" or `repositories.*.signals` has "alert") and (`alerts.tools` unset or `alerts.tools` has "secret-scanning") or `view.overviews` has "advisories") | GitHub's box documents no read without authentication and names the administrator [1](https://docs.github.com/en/rest/secret-scanning/secret-scanning#list-secret-scanning-alerts-for-a-repository--fine-grained-access-tokens) |
+| read an organization's code scanning, Dependabot and secret scanning alerts at once for a view's advisories overview, and each further page GitHub's `Link` header names | Code scanning alerts, Dependabot alerts and Secret scanning alerts: read, of an organization owner or security manager, or a classic token's `security_events` | none grants it: GitHub limits a job's token's permissions to the repository that contains the workflow, so no entry grants it on the owner, its organization or its other repositories | `view.overviews` has "advisories" and `owner` set and (`view.advisories_from` unset or `view.advisories_from = "owner"`) and depends on the owner being an organization | GitHub's organization alert boxes name the organization owner or security manager; GitHub's pagination guide names no credential for the pages its `Link` header names [1](https://docs.github.com/en/rest/code-scanning/code-scanning#list-code-scanning-alerts-for-an-organization--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/dependabot/alerts#list-dependabot-alerts-for-an-organization--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/secret-scanning/secret-scanning#list-secret-scanning-alerts-for-an-organization--fine-grained-access-tokens) [4](https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api#using-link-headers) |
+| list its pull requests | Pull requests: read | `pull-requests: read` | ((`signals` has "pull-request" or `repositories.*.signals` has "pull-request") or `view` set or `merge_queue` set) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/pulls/pulls#list-pull-requests--fine-grained-access-tokens) |
+| list its issues, and a view release's milestone issues | Issues: read | `issues: read` | ((`signals` has "issue" or `repositories.*.signals` has "issue") or `view.release.milestone` set and `view.release.rows = "issues"`) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/issues/issues#list-repository-issues--fine-grained-access-tokens) |
+| read its milestones, and a view release's milestone header | Issues: read, or Pull requests: read | `issues: read` or `pull-requests: read` | ((`signals` has "milestone" or `repositories.*.signals` has "milestone") or `view.release.milestone` set and (`view.release.header` unset or `view.release.header = "true"`) or `view.release.milestone` set and `view.release.rows = "issues"`) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/issues/milestones#list-milestones--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/issues/milestones#get-a-milestone--fine-grained-access-tokens) |
+| list the owner's repositories | Metadata: read | none grants it: GitHub limits a job's token's permissions to the repository that contains the workflow, so no entry grants it on the owner, its organization or its other repositories | `owner` set | GitHub's boxes name Metadata: read for private repositories; a user's public repositories need none [1](https://docs.github.com/en/rest/repos/repos#list-organization-repositories--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user--fine-grained-access-tokens) |
+| read the owner's events, which name the members to poll | none beyond the credential | none grants it: GitHub limits a job's token's permissions to the repository that contains the workflow, so no entry grants it on the owner, its organization or its other repositories | `owner` set and `transport = "events"` | GitHub's event boxes name no permission; a user's private events need Events: read [1](https://docs.github.com/en/rest/activity/events#list-public-organization-events--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/activity/events#list-events-for-the-authenticated-user--fine-grained-access-tokens) |
+| ask GitHub's GraphQL API for the members' releases and tags, a view's open pull requests, an owner view's pull requests, and a merge queue's entries | not documented by the platform | none named: GitHub's GraphQL guide says the data a query asks for decides the permissions it needs, and names none | (`owner` set and (`transport = "graphql"` or (`transport` unset or `transport = "auto"` or `transport = "events"`) and (`token` set or `app` set)) or `view` set and (`token` set or `app` set) or `merge_queue` set) | GitHub's GraphQL guide says only that the data a query asks for decides the permissions it needs, and names `public_repo` for public repositories [1](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-graphql) The platform documents none, so it may need a permission herald cannot name. |
+| read a member file naming the owner's members, and a CODEOWNERS file | Contents: read | `contents: read` | (`members` set or `view` set and (`areas = "codeowners"` or `repositories.*.areas` has "codeowners")) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/repos/contents#get-repository-content--fine-grained-access-tokens) |
+| read a view's pull requests' reviews | Pull requests: read | `pull-requests: read` | (`view` set or `merge_queue` set) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/pulls/reviews#list-reviews-for-a-pull-request--fine-grained-access-tokens) |
+| read the check runs on a pull request's head, on a view release's base branch and on a merge queue's heads | Checks: read, on a GitHub App token, or a classic token's `repo`, for a private repository | `checks: read` | (`view` set or `view.release` set and (`view.release.blocked_by` unset or `view.release.blocked_by` has "base") or `merge_queue` set) | GitHub's check-run box lists GitHub App tokens alone, so a fine-grained token cannot read them [1](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference--fine-grained-access-tokens) |
+| read the combined commit status on a pull request's head, on a view release's base branch and on a merge queue's heads | Commit statuses: read | `statuses: read` | (`view` set or `view.release` set and (`view.release.blocked_by` unset or `view.release.blocked_by` has "base") or `merge_queue` set) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/commits/statuses#get-the-combined-status-for-a-specific-reference--fine-grained-access-tokens) |
+| read the files a view's pull requests change, for conflicts and areas | Pull requests: read | `pull-requests: read` | `view` set and (`view.conflicts = "true"` or `areas` set or `repositories.*.areas` set) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/pulls/pulls#list-pull-requests-files--fine-grained-access-tokens) |
+| read one pull request, for an owner view, a merge queue, a re-run and an approval | Pull requests: read, or Contents: read | `pull-requests: read` or `contents: read` | (`view` set and `owner` set or `merge_queue` set or `sign_in.client_id` set or `approve_sign_in` set) | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request--fine-grained-access-tokens) |
+| search the owner's open pull requests for an owner view | none beyond the credential | none grants it: GitHub limits a job's token's permissions to the repository that contains the workflow, so no entry grants it on the owner, its organization or its other repositories | `view` set and `owner` set | GitHub's search box names no permission [1](https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests--fine-grained-access-tokens) |
+| read the workflow runs a view's capacity overview counts | Actions: read, or a classic token's `repo`, for a private repository | `actions: read` | `view.overviews` has "capacity" | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens) |
+| read the failed runs and their jobs a rule plans re-runs of | Actions: read, or a classic token's `repo`, for a private repository | `actions: read` | `rule.flaky.rerun = "true"` | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run--fine-grained-access-tokens) |
+| read the organization's teams and their members, for `teams = "forge"` | Members: read, on the organization, or a classic token's `read:org` | none grants it: GitHub limits a job's token's permissions to the repository that contains the workflow, so no entry grants it on the owner, its organization or its other repositories | `view` set and `teams = "forge"` | GitHub's team pages say these need an authenticated member of the organization [1](https://docs.github.com/en/rest/teams/teams#list-teams--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/teams/members#list-team-members--fine-grained-access-tokens) |
+| read the repository's merge settings, branches, rules and the role of each person a merge queue meets | Metadata: read | none named: a workflow's `permissions:` has no `metadata` key, and GitHub's pages do not say whether a job's token holds Metadata: read; a public repository's reads need none | `merge_queue` set | GitHub's boxes name Metadata: read; its repository page says merge-related settings need Contents: read and write [1](https://docs.github.com/en/rest/repos/repos#get-a-repository) [2](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/collaborators/collaborators#get-repository-permissions-for-a-user--fine-grained-access-tokens) |
+| read the branches, commits, comparisons and fork activity a merge queue proves pull requests on | Contents: read | `contents: read` | `merge_queue` set | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/branches/branches#get-a-branch--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/commits/commits#get-a-commit--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/commits/commits#compare-two-commits--fine-grained-access-tokens) [4](https://docs.github.com/en/rest/repos/repos#list-repository-activities--fine-grained-access-tokens) |
+| read the events and comments a merge queue reads gestures from | Issues: read, or Pull requests: read | `issues: read` or `pull-requests: read` | `merge_queue` set | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/issues/events#list-issue-events--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/issues/comments#list-issue-comments--fine-grained-access-tokens) |
+| hand a pull request to GitHub's merge queue with the merge queue's write credential | not documented by the platform | with `write`: none named: GitHub's GraphQL guide says the data a query asks for decides the permissions it needs, and names none | `merge_queue` set and (`merge_queue.runs` unset or `merge_queue.runs = "forge"`) | GitHub's GraphQL reference names no permission for `enqueuePullRequest`; a "Merge queues" repository permission exists, which GitHub's installation-token page says manages a repository's merge queues, but no page ties it to this mutation, so it may be needed; herald narrows a minted App token to Contents: write and Pull requests: write [1](https://docs.github.com/en/graphql/reference/pulls#mutation-enqueuepullrequest) [2](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app) [3](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-graphql) The platform documents none, so it may need a permission herald cannot name. |
+| take a pull request out of GitHub's merge queue with the merge queue's write credential | not documented by the platform | with `write`: none named: GitHub's GraphQL guide says the data a query asks for decides the permissions it needs, and names none | `merge_queue` set and (`merge_queue.runs` unset or `merge_queue.runs = "forge"`) | GitHub's GraphQL reference names no permission for `dequeuePullRequest`; the "Merge queues" repository permission may be needed, as for the hand-off [1](https://docs.github.com/en/graphql/reference/pulls#mutation-dequeuepullrequest) [2](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app) [3](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-graphql) The platform documents none, so it may need a permission herald cannot name. |
+| update a pull request's branch from its base, for herald's own queue | Pull requests: write, and for a GitHub App also Contents: write on the head repository | with `write`: `pull-requests: write` and `contents: write` | `merge_queue.runs = "herald"` | GitHub's box names Pull requests: write, and its description adds write on the head repository's contents for an App [1](https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch--fine-grained-access-tokens) |
+| merge a pull request, for herald's own queue | Contents: write | with `write`: `contents: write` | `merge_queue.runs = "herald"` | GitHub's box names Contents: write; GitHub says the call merges no pull request into a branch only its merge queue merges into, where herald's queue takes no step [1](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request--fine-grained-access-tokens) |
+| re-run a failed job, for a merge queue's retries and `herald rerun --apply` | Actions: write, or a classic token's `repo` | with `write`: `actions: write` | (`merge_queue.retries` set or `sign_in.client_id` set and `write` set) | GitHub's box names Actions: write [1](https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run--fine-grained-access-tokens) |
+| find a GitHub App's installation and mint its token for the source's reads | the App's JWT, signed with its private key | never the job's token | (`app` set or (`merge_queue.write.app` set or `write.app` set)) | GitHub's App pages name no permission and require a JWT; with no `permissions` body the token carries every permission the installation has [1](https://docs.github.com/en/rest/apps/apps#get-a-repository-installation-for-the-authenticated-app--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app--fine-grained-access-tokens) |
+| revoke a minted App token that holds more than herald asked for | none beyond the credential | never the job's token | (`merge_queue.write.app` set or `write.app` set) | GitHub's box names no permission; the token revokes itself [1](https://docs.github.com/en/rest/apps/installations#revoke-an-installation-access-token--fine-grained-access-tokens) |
+| sign an operator or a person in by GitHub's device flow, for `herald rerun --apply` and an approval | device flow enabled in the App's or OAuth app's settings | never the job's token | (`sign_in.client_id` set or `approve_sign_in` set) | GitHub's device flow sends no token; a GitHub App's user token holds what both the App and the user may do, and an OAuth app's the scopes it asks [1](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app#using-the-device-flow-to-generate-a-user-access-token) [2](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow) |
+| read who signed in and, for a GitHub App's user token, the App and its installations | none beyond the credential | never the job's token | (`sign_in.client_id` set or `approve_sign_in` set) | GitHub's boxes name no permission; a classic token's `read:user` or `user` is needed only for the private user response [1](https://docs.github.com/en/rest/users/users#get-the-authenticated-user--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/apps/installations#list-app-installations-accessible-to-the-user-access-token--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/apps/apps#get-an-app--fine-grained-access-tokens) [4](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps#available-scopes) |
+| read the job and run `herald rerun --apply` re-runs | Actions: read, or a classic token's `repo`, for a private repository | `actions: read` | `sign_in.client_id` set | GitHub's endpoint boxes name it for private repositories; a public repository's reads need none [1](https://docs.github.com/en/rest/actions/workflow-jobs#get-a-job-for-a-workflow-run--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run--fine-grained-access-tokens) |
+| sign a viewer in to the status page by GitHub's device flow or web redirect, and read with their own token whether they administer each repository the record names | the device flow enabled, or the callback URL set, in the App's or OAuth app's settings | never the job's token | depends on the source being the one `[status] sign_in.source` names | GitHub's sign-in sends no token and names no permission; a GitHub App's user token reads a private repository's `permissions` with the App's Metadata: read, and an OAuth app's token only a public one [1](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) [2](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app) [3](https://docs.github.com/en/rest/repos/repos#get-a-repository--fine-grained-access-tokens) |
+| approve a pull request as the person who pressed Review | Pull requests: write | never the job's token | `approve_sign_in` set | GitHub's review box names Pull requests: write and does not tell the approving event apart [1](https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request--fine-grained-access-tokens) |
 
 It calls:
 
 - `{api=https://api.github.com}`, always
-- `https://{registry}, ghcr.io beside api.github.com and containers.<host> beside any other api where unset, and https://pkg-containers.githubusercontent.com, where ghcr.io redirects a config blob`, (`signals` has "package" or `repositories.*.signals` has "package") and `packages_through = "registry"`
 - `{sign_in.web=https://github.com}`, `sign_in.client_id` set
 - `{approve_sign_in.web=https://github.com}`, `approve_sign_in` set
 - the web root `[status] sign_in.web` names, else the API's, depends on the source being the one `[status] sign_in.source` names
@@ -278,7 +272,6 @@ It calls:
 Its requests carry:
 
 - the token as `Authorization: Bearer`, GitHub's `Accept` and API version headers, and herald's `User-Agent`
-- the token as HTTP Basic, with the username `herald`, to ghcr.io's token service alone, and the bearer token it answers to ghcr.io alone, where the source reads its images through the registry; nothing of it to any other registry, which it asks with no credential, and nothing of herald's on a blob's redirect
 - the repository's or owner's name, and a pull request's, tag's, run's or job's number or name, in the path
 - a GraphQL query and its variables, naming the repository, a pull request's node id and its head
 - the validators GitHub last answered, so an unchanged answer costs nothing
@@ -376,9 +369,9 @@ Its requests carry:
 
 ### `ghcr`
 
-| What | Permission | When | Why |
-|------|------------|------|-----|
-| list the owner's container images and each image's versions | a personal access token (classic) with `read:packages` | always | GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two. GitHub's list of the endpoints a GitHub App installation token may call names an owner's packages and their versions, and a job's `GITHUB_TOKEN` is such a token, but no page names what it needs for them, and herald has not read them with one [1](https://docs.github.com/en/rest/packages/packages#about-github-packages) [2](https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens) [4](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages) [5](https://docs.github.com/en/rest/authentication/endpoints-available-for-github-app-installation-access-tokens) [6](https://docs.github.com/en/actions/concepts/security/github_token) |
+| What | Permission | GitHub Actions | When | Why |
+|------|------------|----------------|------|-----|
+| list the owner's container images and each image's versions | a personal access token (classic) with `read:packages` | none named: GitHub's packages pages name a personal access token (classic) for the REST API for packages, and the endpoints' boxes name no permission, so no page names the `packages` entry for these reads | always | GitHub's packages pages say the REST API for packages takes a personal access token (classic) and package metadata needs `read:packages`; the endpoints' own boxes also list GitHub App tokens, needing no permission, and no fine-grained token, and the pages do not reconcile the two [1](https://docs.github.com/en/rest/packages/packages#about-github-packages) [2](https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization--fine-grained-access-tokens) [4](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages) |
 
 It calls:
 
@@ -449,7 +442,7 @@ Its requests carry:
 |------|------------|------|-----|
 | exchange `username` and `token` for a bearer token | none beyond the credential | `token` set | Docker Hub issues a bearer token to a valid personal access token [1](https://docs.docker.com/reference/api/hub/latest/) |
 | read a repository's tags | Repo Public Read-only, or Repo Read-only | `package` set | Docker Hub reads a public repository's tags to a token that may read public repositories, and a private one's to a token that may read it [1](https://docs.docker.com/security/access-tokens/reference/#personal-access-token-permissions) [2](https://docs.docker.com/reference/api/hub/latest/) |
-| list a namespace's repositories | Repo Public Read-only, or Repo Read-only | `namespace` set | Docker Hub lists at most 100 of a namespace's public repositories with no credential, all of them to a token that may read public repositories, and private ones to a token that may read them [1](https://docs.docker.com/reference/api/hub/latest/) [2](https://docs.docker.com/security/access-tokens/reference/#personal-access-token-permissions) |
+| list a namespace's repositories | Repo Read-only | `namespace` set | Docker Hub lists public repositories with no credential, and private ones to a token that may read them [1](https://docs.docker.com/reference/api/hub/latest/) [2](https://docs.docker.com/security/access-tokens/reference/#personal-access-token-permissions) |
 
 It calls:
 
@@ -459,23 +452,6 @@ Its requests carry:
 
 - `username` and `token` in the sealed body of the exchange, then the bearer token it issued
 - `Accept: application/json` and herald's `User-Agent`
-- `If-None-Match` and `If-Modified-Since` from the last answer
-
-### `pypi`
-
-| What | Permission | When | Why |
-|------|------------|------|-----|
-| read a project's versions | none beyond the credential | `package` set | PyPI serves every project's page of the Simple API with no credential [1](https://docs.pypi.org/api/index-api/) |
-| read a project's versions on a private index | not documented by the platform | `package` set and `token` set | a private index serving the Simple API takes the username and token it issues as HTTP Basic, under a permission each index names its own way [1](https://packaging.python.org/en/latest/specifications/simple-repository-api/) The platform documents none, so it may need a permission herald cannot name. |
-
-It calls:
-
-- `{api=https://pypi.org/simple}`, always
-
-Its requests carry:
-
-- `username` and `token`, where set, as HTTP Basic
-- `Accept: application/vnd.pypi.simple.v1+json` and herald's `User-Agent`
 - `If-None-Match` and `If-Modified-Since` from the last answer
 
 ### `oci`
@@ -531,6 +507,166 @@ Its requests carry:
 - `Accept: application/json` and herald's `User-Agent`
 - `If-None-Match` on a feed's first page
 
+## Stores
+
+What each kind of `[store]` may do at its platform to keep herald's records.
+
+### `sqlite`
+
+It uses no permission at a platform.
+
+It calls no host.
+
+### `postgres`
+
+| What | Permission | When | Why |
+|------|------------|------|-----|
+| make its tables where they are missing, and read and write their rows | `CREATE` on the schema, and `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `herald_records` and `herald_meta` | always | Postgres checks each statement against the role's privileges: a table is made with `CREATE` on its schema, and each row read or written with the table's privilege of that name [1](https://www.postgresql.org/docs/current/ddl-priv.html) |
+
+It calls:
+
+- the database the secret `url` names, always
+
+Its requests carry:
+
+- the role and password the connection URL names
+- each record, sealed with the store's key where it names one, and its path
+
+### `d1`
+
+It uses no permission at a platform.
+
+It calls no host.
+
+### `durable-object`
+
+It uses no permission at a platform.
+
+It calls no host.
+
+### `deno-kv`
+
+It uses no permission at a platform.
+
+It calls:
+
+- the database `path` names, where it is a URL, which the Deno runtime calls, `path` set
+
+### `fastly-kv`
+
+It uses no permission at a platform.
+
+It calls no host.
+
+### `dynamodb`
+
+| What | Permission | When | Why |
+|------|------------|------|-----|
+| keep each record as an item of the table: read, query, put and delete items | `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:PutItem` and `dynamodb:DeleteItem` on the table | always | AWS maps each DynamoDB operation herald calls to the IAM action of its name [1](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazondynamodb.html) |
+
+It calls:
+
+- `{endpoint=https://dynamodb.{region}.amazonaws.com}`, always
+
+Its requests carry:
+
+- a signature made with AWS Signature Version 4 from the store's credentials, its session token where it names one, and herald's `User-Agent`
+- the table's name, and each operation's name as `x-amz-target`
+- each record, sealed with the store's key where it names one, and its path
+
+### `git-branch`
+
+| What | Permission | GitHub Actions | When | Why |
+|------|------------|----------------|------|-----|
+| keep each record as a file on the branch, and make the branch where it is missing | Contents: write, or a classic token's `repo` | `contents: write` | always | GitHub's contents, trees, commits and references boxes name Contents: write for each write; a workflow's GITHUB_TOKEN takes it from `permissions: contents: write` [1](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/repos/contents#delete-a-file--fine-grained-access-tokens) [3](https://docs.github.com/en/rest/git/trees#create-a-tree--fine-grained-access-tokens) [4](https://docs.github.com/en/rest/git/commits#create-a-commit--fine-grained-access-tokens) [5](https://docs.github.com/en/rest/git/refs#create-a-reference--fine-grained-access-tokens) |
+
+It calls:
+
+- `{api=https://api.github.com}`, always
+
+Its requests carry:
+
+- the token as `Authorization: Bearer`, GitHub's `Accept` and API version headers, and herald's `User-Agent`
+- the repository's name in the path
+- each record, sealed with the store's key, and its path
+- a commit message naming the record's path
+
+### `forgejo-branch`
+
+| What | Permission | When | Why |
+|------|------------|------|-----|
+| keep each record as a file on the branch | `write:repository` | always | Forgejo's token scope page maps each route under /repos to `repository`, and a write to its write scope [1](https://forgejo.org/docs/latest/user/authentication/token-scope/) |
+
+It calls:
+
+- {api=Codeberg's `https://codeberg.org/api/v1` where `repository` is given, else the run's own `GITHUB_API_URL`}, always
+
+Its requests carry:
+
+- the token as `Authorization: token`, `Accept: application/json` and herald's `User-Agent`
+- the repository's and the branch's names in the path
+- each record, sealed with the store's key, and its path
+- a commit message naming the record's path
+
+### `gitlab-branch`
+
+| What | Permission | When | Why |
+|------|------------|------|-----|
+| keep each record as numbered versions on the branch, each written by one commit | `api`, with the Developer role or above | always | GitLab's scope page gives `write_repository` Git-over-HTTP and the repository files API alone, and `api` the commits API; its permissions page lets the Developer role push to a branch that is not protected [1](https://docs.gitlab.com/security/tokens/access_token_scopes/) [2](https://docs.gitlab.com/api/commits/) [3](https://docs.gitlab.com/user/permissions/) |
+
+It calls:
+
+- {api=GitLab.com's `https://gitlab.com/api/v4` where `repository` is given, else the run's own `CI_API_V4_URL`}, always
+
+Its requests carry:
+
+- the token as `Authorization: Bearer`, and herald's `User-Agent`
+- the project's path and the branch's name in the path
+- each record, sealed with the store's key, and its path
+- a commit message naming the record's path
+
+### `markers`
+
+It uses no permission at a platform.
+
+It calls no host.
+
+### `actions-cache`
+
+| What | Permission | GitHub Actions | When | Why |
+|------|------------|----------------|------|-----|
+| keep each generation of records as an entry of the Actions cache | none beyond the credential | no entry | always | the cache's results service takes the runner's own `ACTIONS_RUNTIME_TOKEN`, which herald's Action hands on |
+
+It calls:
+
+- the results service the run's `ACTIONS_RESULTS_URL` names, always
+- `the HTTPS blob URL the results service answers for each generation`, always
+
+Its requests carry:
+
+- `ACTIONS_RUNTIME_TOKEN` as `Authorization: Bearer` and herald's `User-Agent`, to the results service alone
+- each cache key, its `prefix` and a generation's number, and the cache's version
+- each generation of records, sealed with the store's key, to the blob URL alone
+
+### `repo-variables`
+
+| What | Permission | GitHub Actions | When | Why |
+|------|------------|----------------|------|-----|
+| keep each record as a repository variable: list, read, create, update and delete them | Variables: write, or a classic token's `repo` | none grants it: a workflow's GITHUB_TOKEN cannot write the repository's variables; give a token with the repository's Variables permission, or app, a GitHub App herald mints one for | always | GitHub's repository variable boxes name Variables: write for each write, and a classic token's `repo` scope; no workflow's GITHUB_TOKEN can be given it [1](https://docs.github.com/en/rest/actions/variables#create-a-repository-variable--fine-grained-access-tokens) [2](https://docs.github.com/en/rest/actions/variables#update-a-repository-variable--fine-grained-access-tokens) |
+| write as the GitHub App `app` names, with an installation token herald mints for the one repository and Variables: write alone, revoking one GitHub answers wider | the App's Variables: write | never the job's token | `app` set | GitHub mints an installation token holding the repositories and permissions it is asked for, within the App's own (ADR-0118) [1](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app) |
+
+It calls:
+
+- `{api=https://api.github.com}`, always
+
+Its requests carry:
+
+- the token, or the installation token minted as `app`, as `Authorization: Bearer`, GitHub's `Accept` and API version headers, and herald's `User-Agent`
+- where `app` is set, a JSON Web Token signed with the App's private key, to mint the installation token
+- the repository's name in the path
+- each record, sealed with the store's key, and its path
+- the store's lock, a variable of its own holding a value no other run takes it as
+
 ## Records
 
 What each store that keeps records holds. A store with a `key` seals every record it keeps.
@@ -544,10 +680,9 @@ Kept for: `store.keep_ledger`, "90d" after a run last claimed it.
 
 ### cursors
 
-- `Cursor`: seen, etag, last_modified, project, signals, tagged, notes, packages, listings, ids, newest, ahead, sequence, log, proved, projects, advised, pending, verdicts, polled, reached, unpublished
+- `Cursor`: seen, etag, last_modified, project, signals, tagged, notes, packages, listings, ids, newest, ahead, sequence, log, proved, projects, advised, pending, verdicts
 - `Membership`: repository, discovered, left, cursor, collides, hooked
 - `Listing`: owner, pages, first, listed, fingerprint, file, events, stale
-- `Standings`: sources, failed, since, cut
 
 Kept by every store that keeps records.
 Kept for: a departed member's `Membership`: `sources.<name>.keep_members`, "30d".
@@ -693,12 +828,20 @@ Kept by every store that keeps records.
 No setting bounds how long it is kept.
 Not encrypted beyond the seal: `key`, what the status page's links are signed under: whoever reads the store can sign a link, and can already read everything the page shows; `herald status --new-key` replaces it.
 
-## The status and store tokens
+## Secrets and the Action's deploy
 
-| Token | Sent as | What it opens |
-|-------|---------|---------------|
-| each token whose SHA-256 `[status] tokens` holds, as `herald token status` prints it | `Authorization: Bearer <token>` | `/herald/status.json`, the status page's JSON, and nothing else (ADR-0099) |
-| each token whose SHA-256 `[store] tokens` holds, as `herald token store` prints it, on a `d1` or `durable-object` store | `Authorization: Bearer <token>` | the Worker's `/herald/store`, where it runs the statements herald keeps its records with: whoever holds one reads and writes every record above, sealed ones as sealed, as a run of herald does, and reaches what `herald queue`, `herald status`, `herald rerun --apply` and `herald peer log` reach; with none, the Worker serves no store endpoint (ADR-0119) |
+Where a secret is read, and where each credential the Action's deploy takes goes. Each line is held by the named test.
+
+- `herald lambda` reads its secrets from the one AWS Secrets Manager secret `HERALD_SECRETS_ARN` names, once, before its first invocation, with the function's own role (ADR-0135). (`a_secret_held_in_secrets_manager_is_read_once_with_the_role_and_verifies_a_webhook`, crates/herald/src/tests/lambda.rs)
+- `herald doctor --online` reads that secret where `HERALD_SECRETS_ARN` names one, with the AWS credentials in its own environment; offline, it does not read it. (`online_doctor_reads_the_secrets_the_secret_herald_secrets_arn_names_holds`, crates/herald/src/tests/doctoring.rs)
+- The shipped Lambda template lets the function's role read that one secret and no other. (`the_shipped_function_may_read_the_one_secret_its_stack_names`, crates/herald/src/tests/lambda.rs)
+- A secret that secret holds and that is also given another way is refused as given twice, naming it alone. (`a_secret_a_store_holds_is_read_and_one_also_given_another_way_clashes`, crates/herald-environment/src/lib.rs)
+- The Action's deploy hands `cloudflare-api-token` and `cloudflare-account-id` to wrangler alone, as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and its `token` to `gh` alone; herald and npm hold none of them (ADR-0136). (`test_a_worker_is_deployed_by_wrangler_with_the_cloudflare_credentials_alone`, .github/scripts/test_action_deploy.py)
+- The Action's deploy hands `deno-token` and `deno-app` to its Deno Deploy client alone. (`test_the_deno_token_is_sent_to_deno_deploy_alone`, .github/scripts/test_action_deploy.py)
+- That client sends `deno-token` to `api.deno.com` alone, as the bearer of each request. (`test_each_file_is_deployed_to_api_deno_com_alone_with_the_token_as_bearer`, .github/scripts/test_action_deno.py)
+- The Action deploys an archive only once it matches the release's `SHA256SUMS` and its attestation names herald's release-build workflow at the release's tag. (`test_an_archive_whose_attestation_fails_is_not_deployed`, .github/scripts/test_action_deploy.py)
+- The Action's deploy replaces none of the archive's files with the operator's but `worker/wrangler.toml` and `worker/files.mjs`. (`test_a_tree_replaces_none_of_the_archive_s_files_but_the_operator_s_own`, .github/scripts/test_action_deploy.py)
+- The Action deploys nothing in a job a `pull_request` or `pull_request_target` event starts. (`test_a_deploy_is_refused_in_a_job_a_pull_request_event_starts`, .github/scripts/test_action.py)
 
 ## What herald never does
 

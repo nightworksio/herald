@@ -40,8 +40,8 @@ file or lists a directory in `[files] allowed`, and for one that could not be
 read, and not for one that names none.
 
 The native binary, the image, the Action, `herald server` and Lambda read
-`HERALD_FILES_ALLOWED` from their environment. The Node, Bun, Deno, Vercel and
-Netlify shims pass it from theirs (`deploy/files.mjs`).
+`HERALD_FILES_ALLOWED` from their environment. The Node, Bun and Deno shims
+pass it from theirs (`deploy/files.mjs`).
 
 ## Where a pull request cannot set it
 

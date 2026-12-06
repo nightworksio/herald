@@ -40,6 +40,7 @@ impl Loader<'_> {
     ) -> BTreeMap<String, GithubApp> {
         let apps = self.github_apps(value, store);
         self.installed(sourced, &apps);
+        self.store_app(store, &apps);
         self.written((sourced.0, queued.0), (sourced.1, queued.1), &apps);
         apps
     }
@@ -119,6 +120,38 @@ impl Loader<'_> {
             );
         }
         apps
+    }
+
+    /// The store, where it writes as a GitHub App, refused where `apps` has
+    /// no App of its name or the App mints at another host than the one
+    /// the store writes at (ADR-0118).
+    fn store_app(&mut self, store: Option<&ConfiguredStore>, apps: &BTreeMap<String, GithubApp>) {
+        let Some(written) = store.and_then(|store| store.app()) else {
+            return;
+        };
+        let span = self.store_span.clone();
+        let path = format!("{}.app", self.store_at);
+        let origin = |url: &str| Address::parse(url).map(|address| address.origin());
+        match apps.get(written.app) {
+            None => self.error(
+                &span,
+                &path,
+                format!(
+                    "no [github_apps.{}] is given; give it, or name one of {}",
+                    written.app,
+                    super::list(&apps.keys().map(String::as_str).collect::<Vec<_>>())
+                ),
+            ),
+            Some(app) if origin(&app.api) != origin(&written.api) => self.error(
+                &span,
+                &path,
+                format!(
+                    "the App mints its tokens at {}, and the store writes at {}; give the App the store's api, or the store the App's",
+                    app.api, written.api
+                ),
+            ),
+            Some(_) => {}
+        }
     }
 
     /// Each source of `sources` that reads as a GitHub App, refused where

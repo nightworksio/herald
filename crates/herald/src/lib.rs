@@ -7,6 +7,7 @@
 //! way to reach each base URL and what stops a server, so it runs the same
 //! under test as on a runner.
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt::Display;
@@ -28,6 +29,7 @@ use herald_sources_forge::Forge;
 use jiff::{SignedDuration, Timestamp};
 use same_file::Handle;
 
+mod actions_policy;
 mod announce;
 mod approve_token;
 mod apps;
@@ -160,8 +162,8 @@ async fn stopping(
         Reading::Doctor(Doctoring { asked, .. }) => Some(*asked),
         _ => None,
     };
-    if doctored.is_some_and(|asked| asked.permissions) {
-        return needed(&cli.config, vars, out, err);
+    if let Some(asked) = doctored.filter(|asked| asked.permissions) {
+        return needed(&cli.config, vars, asked.job, out, err);
     }
     let destined = match &reading {
         Reading::Preview(flags) => flags.destination.as_deref(),
@@ -183,7 +185,12 @@ async fn stopping(
     masked(&hidden, vars, if json { &mut *err } else { &mut *out });
     let out = &mut Scrubbing::new(out, scrubber.clone());
     let err = &mut Scrubbing::new(err, scrubber.clone());
-    let log = match Log::of(&config.log, |name| var(vars, name), scrubber, SystemClock) {
+    let log = match Log::of(
+        &config.log,
+        |name| var(vars, name).map(Cow::Borrowed),
+        scrubber,
+        SystemClock,
+    ) {
         Ok(log) => log.flagged(cli.log_level, cli.log_format),
         Err(message) => {
             say(err, &message);
@@ -204,7 +211,8 @@ async fn stopping(
         let out = &mut Logged::new(out, &log);
         out.told(&herald_compose::told::configured(&config));
         if let Some(layer) = doctoring::warning(&run, vars) {
-            warned(&doctoring::gaps(&config, layer, vars).await, vars, out);
+            let gaps = Box::pin(doctoring::gaps(&config, layer, vars)).await;
+            warned(&gaps, vars, out);
         }
         let done = Box::pin(ran(run, config, vars, connect, out, stop)).await;
         out.ended();
@@ -414,7 +422,15 @@ async fn answered(
 ) -> ControlFlow<u8, Running> {
     ControlFlow::Break(match reading {
         Reading::Doctor(asked) => {
-            doctoring::doctoring(config, path, &asked, vars, connect, (out, err)).await
+            Box::pin(doctoring::doctoring(
+                config,
+                path,
+                &asked,
+                vars,
+                connect,
+                (out, err),
+            ))
+            .await
         }
         Reading::Store => {
             say(out, config.clone().on(Hosting::Actions.name()).store.kind());
@@ -552,26 +568,26 @@ fn rewrite(path: &str, text: String) -> Result<(), String> {
 }
 
 /// `herald doctor --permissions` on the config at `path`, read on a host
-/// whose environment is `vars`; a config holding a mistake is refused as
-/// every command refuses it.
+/// whose environment is `vars`, for the job's own token of the CI `job`
+/// where it names one; a config holding a mistake is refused as every
+/// command refuses it.
 fn needed(
     path: &str,
     vars: &BTreeMap<String, String>,
+    job: Option<doctoring::TokenOf>,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
-    let tables = text(path).and_then(|text| {
-        let directory = Path::new(path).parent().unwrap_or(Path::new(""));
-        let beside = Beside::new(directory, vars)?;
-        let tables =
-            herald_config::tables(path, &text, &beside).map_err(|errors| errors.to_string())?;
-        loaded(path, &text, vars)?;
-        Ok(tables)
-    });
-    match tables {
-        Ok(tables) => {
-            let kinds = herald_compose::kinds();
-            permissions::print(&herald_config::needs(&tables, &kinds), out);
+    let read =
+        text(path).and_then(|text| Ok((needs(path, &text, vars)?, loaded(path, &text, vars)?)));
+    match read {
+        Ok((needs, config)) => {
+            match job {
+                Some(doctoring::TokenOf::Actions) => {
+                    permissions::print_job(&herald_config::granted(&config, &needs), out);
+                }
+                None => permissions::print(&needs, out),
+            }
             DONE
         }
         Err(message) => {
@@ -579,6 +595,19 @@ fn needed(
             MISTAKEN
         }
     }
+}
+
+/// What each destination and source of the config `text`, read from
+/// `path` on a host whose environment is `vars`, needs at its platform.
+fn needs(
+    path: &str,
+    text: &str,
+    vars: &BTreeMap<String, String>,
+) -> Result<Vec<herald_config::Needs>, String> {
+    let directory = Path::new(path).parent().unwrap_or(Path::new(""));
+    let beside = Beside::new(directory, vars)?;
+    let tables = herald_config::tables(path, text, &beside).map_err(|errors| errors.to_string())?;
+    Ok(herald_config::needs(&tables, &herald_compose::kinds()))
 }
 
 fn read(path: &str, vars: &BTreeMap<String, String>) -> Result<Config, String> {

@@ -102,10 +102,10 @@ fn an_email_table_names_its_sender_its_region_and_the_secrets_aws_names() {
 }
 
 #[test]
-fn an_email_profile_replies_to_its_first_message_and_fills_a_twelfth_of_it() {
+fn an_email_profile_replies_to_its_first_message_and_bounds_a_part_by_its_message() {
     let shown = profile(120_000);
-    assert_eq!(shown.limits.text, 10_000);
-    assert_eq!(shown.limits.followup, 10_000);
+    assert_eq!(shown.limits.text, 120_000);
+    assert_eq!(shown.limits.followup, 120_000);
     assert_eq!(shown.limits.title, 256);
     assert_eq!(
         shown.features,

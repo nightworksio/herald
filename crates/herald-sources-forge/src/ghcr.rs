@@ -12,7 +12,7 @@ use herald_core::{
     Visibility, path_of_names, prerelease_version, status, versioned, web_url,
 };
 use herald_kinds::{
-    Call, Credential, Expand, Expanded, Fault, Host, Permit, Poll, Polling, SourceConfig,
+    Call, Credential, Expand, Expanded, Fault, Host, Job, Permit, Poll, Polling, SourceConfig,
     SourceKind, Unlisted, Unpolled, When,
 };
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method, Request, Response, SecretText};
@@ -221,6 +221,7 @@ impl SourceKind for GhcrKind {
         why: PACKAGES_WHY,
         documented: PACKAGES_DOCUMENTED,
         when: When::Always,
+        job: Job::Token(crate::declared::PACKAGES_JOB),
         calls: &[
             Call {
                 method: Method::Get,

@@ -9,6 +9,7 @@ exclude_globs = [
     "crates/herald-wasi/src/component/handler.rs",
     "crates/herald-wasi/src/component/served.rs",
     "crates/herald-wasi/src/component/spin.rs",
+    "crates/herald-pieces-writer/src/component.rs",
     "crates/herald-fastly/src/compute/mod.rs",
     # The conformance harness is built only with the `conformance` feature, which no
     # release carries, and is judged by deploy/tests/worker.test.mjs on a Durable Object.
@@ -65,6 +66,8 @@ exclude_re = [
     "Expand::reach -> Reach with Default::default\\(\\)",
     # A source names no project unless its kind says so, and `Vec::new()` is `vec![]`.
     "SourceConfig::projects -> Vec<String> with vec!\\[\\]",
+    # A store asks nothing of a job's token unless its kind says so, and an empty slice is an empty slice.
+    "StoreConfig::job -> &'static\\[Entry\\] with Vec::leak\\(Vec::new\\(\\)\\)",
     # A store's options set no key above its default unless its kind says so, and `Vec::new()` is `vec![]`.
     "StoreConfig::loosened -> Vec<\\(&'static str, &'static str\\)> with vec!\\[\\]",
     # The source, store, destination, route and board schemas name a definition every kind's own schema replaces.

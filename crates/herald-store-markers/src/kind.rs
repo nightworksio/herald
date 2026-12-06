@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use herald_core::{RecordKind, SecretRef};
-use herald_kinds::{Local, Opened, Opening, StoreConfig, StoreKind};
+use herald_kinds::{Host, Local, Opened, Opening, Permit, StoreConfig, StoreKind};
 use herald_ports::RecordOptions;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -19,6 +19,9 @@ impl StoreKind for MarkersKind {
     const NAME: &str = "markers";
     const DESCRIPTION: &str = "The destinations' own posts.";
     const RETAINED: bool = false;
+    const PERMITS: &[Permit] = &[];
+    const HOSTS: &[Host] = &[];
+    const CARRIES: &[&str] = &[];
 
     type Options = MarkersOptions;
 }

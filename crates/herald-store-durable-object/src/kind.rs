@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use herald_core::SecretRef;
 use herald_kinds::{
-    Binding, Fronted, Local, Offer, Opened, Opening, SqlAt, StoreConfig, StoreKind, unopened,
+    Binding, Fronted, Host, Local, Offer, Opened, Opening, Permit, SqlAt, StoreConfig, StoreKind,
+    unopened,
 };
 use herald_ports::RecordOptions;
 use herald_records::{Dialect, SqlRecords};
@@ -18,6 +19,9 @@ impl StoreKind for DurableObjectKind {
     const DESCRIPTION: &str =
         "The storage of herald's Cloudflare Durable Object, through the\nWorker's binding.";
     const NEEDS: Offer = Offer::DurableObject;
+    const PERMITS: &[Permit] = &[];
+    const HOSTS: &[Host] = &[];
+    const CARRIES: &[&str] = &[];
 
     type Options = StoreOptions;
 }

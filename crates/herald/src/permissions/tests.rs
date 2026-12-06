@@ -1,5 +1,5 @@
-use herald_config::By;
-use herald_kinds::{Permit, When};
+use herald_config::{By, Granted, Grantee, Ungranted};
+use herald_kinds::{Entry, Grant, Job, JobPermission, Permit, When};
 
 use super::*;
 
@@ -9,6 +9,7 @@ const PERMIT: Permit = Permit {
     why: "GitHub's box names it",
     documented: &[],
     when: When::Always,
+    job: Job::Apart,
     calls: &[],
 };
 
@@ -39,6 +40,7 @@ fn each_permission_is_said_with_the_tables_needing_it_what_it_depends_on_and_why
                 permit: bare,
                 by: Vec::new(),
                 depends: Vec::new(),
+                job: false,
             }],
             hosts: vec!["https://slack.com/api".to_owned()],
             credentials: vec!["token".to_owned(), "socket.token".to_owned()],
@@ -55,11 +57,13 @@ fn each_permission_is_said_with_the_tables_needing_it_what_it_depends_on_and_why
                         By::MergeQueue("main".to_owned()),
                     ],
                     depends: Vec::new(),
+                    job: false,
                 },
                 Need {
                     permit: unnamed,
                     by: vec![By::View("board".to_owned())],
                     depends: vec!["the owner being an organization", "a second"],
+                    job: false,
                 },
             ],
             hosts: Vec::new(),
@@ -88,7 +92,7 @@ fn each_permission_is_said_with_the_tables_needing_it_what_it_depends_on_and_why
     );
     assert_eq!(
         printed(&[]),
-        "What this config needs at each platform (ADR-0100):\n\nNo destination or source.\n"
+        "What this config needs at each platform (ADR-0100):\n\nNo destination, source or store.\n"
     );
 }
 
@@ -106,6 +110,113 @@ fn a_name_holding_a_line_break_stays_on_its_line() {
         printed(&needs),
         "What this config needs at each platform (ADR-0100):\n\
          \n\
-         The destination chat   calls https://elsewhere (slack):\n"
+         The destination chat   calls https://elsewhere (slack):\n\
+         \x20 needs no permission, holds no credential and calls no host\n"
+    );
+}
+
+#[test]
+fn the_store_is_said_by_its_kind_alone() {
+    let needs = [
+        Needs {
+            role: Role::Store,
+            name: "store".to_owned(),
+            kind: "git-branch",
+            needs: vec![Need {
+                permit: Permit {
+                    feature: "keep each record",
+                    platform_permission: &["Contents: write"],
+                    ..PERMIT
+                },
+                by: Vec::new(),
+                depends: Vec::new(),
+                job: false,
+            }],
+            hosts: vec!["https://api.github.com".to_owned()],
+            credentials: vec!["key".to_owned()],
+        },
+        Needs {
+            role: Role::Store,
+            name: "store".to_owned(),
+            kind: "markers",
+            needs: Vec::new(),
+            hosts: Vec::new(),
+            credentials: Vec::new(),
+        },
+    ];
+    assert_eq!(
+        printed(&needs),
+        "What this config needs at each platform (ADR-0100):\n\
+         \n\
+         The store (git-branch):\n\
+         \x20 - keep each record: Contents: write\n\
+         \x20   why: GitHub's box names it\n\
+         \x20 holds the credential `key`\n\
+         \x20 calls https://api.github.com\n\
+         \n\
+         The store (markers):\n\
+         \x20 needs no permission, holds no credential and calls no host\n"
+    );
+}
+
+#[test]
+fn a_job_s_permissions_are_said_as_a_block_then_what_no_entry_grants() {
+    let app = || Grantee::Table(Role::Source, "app".to_owned());
+    let granted = Granted {
+        entries: vec![
+            (
+                Entry::write(JobPermission::Contents),
+                vec![Grantee::Checkout, app(), Grantee::Store],
+            ),
+            (
+                Entry::read(JobPermission::PullRequests),
+                vec![Grantee::Table(Role::Source, "a\nb".to_owned())],
+            ),
+        ],
+        ungranted: vec![
+            Ungranted {
+                holder: app(),
+                feature: "read the repository",
+                grant: Grant::Unnamed("no key"),
+            },
+            Ungranted {
+                holder: app(),
+                feature: "read its secret scanning alerts",
+                grant: Grant::Cannot("an App's"),
+            },
+        ],
+    };
+    let mut out = Vec::new();
+    print_job(&granted, &mut out);
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        format!(
+            "The `permissions:` a GitHub Actions job running this config grants its own token, GITHUB_TOKEN (ADR-0100):\n\
+             \n\
+             permissions:\n\
+             \x20 contents: write # the checkout of the config, source `app`, the store\n\
+             \x20 pull-requests: read # source `a b`\n\
+             \n\
+             {CANNOT}\n\
+             \x20 - source `app`, read its secret scanning alerts: an App's\n\
+             \n\
+             {UNNAMED}\n\
+             \x20 - source `app`, read the repository: no key\n\
+             \n\
+             Each entry reaches the repository that contains the workflow alone ({JOB_TOKEN_DOCS}), and each key left out is `none` ({PERMISSIONS_DOCS}).\n"
+        )
+    );
+    let mut bare = Vec::new();
+    print_job(
+        &Granted {
+            entries: Vec::new(),
+            ungranted: Vec::new(),
+        },
+        &mut bare,
+    );
+    assert!(
+        String::from_utf8(bare)
+            .unwrap()
+            .ends_with("permissions:\n\nEach entry reaches the repository that contains the workflow alone (https://docs.github.com/en/actions/concepts/security/github_token), and each key left out is `none` (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions).\n")
     );
 }

@@ -17,6 +17,11 @@ const EGRESS = "deploy/tests/egress";
 const SPIN = "deploy/spin";
 const MANIFEST = "spin.toml";
 const COMPONENT_SOURCE = /^source = "([^"]+)"$/m;
+const PIECES = "deploy/tests/spin-postgres";
+const PIECES_MANIFEST = "spin-postgres-pieces.toml";
+const SOURCES = /^source = "([^"]+)"$/gm;
+const SPIN_POSTGRES = "herald_wasi.wasm";
+const WRITER_SECRET = "a-writer-secret-of-at-least-32-characters";
 const KEY_PORT = 443;
 const COMPONENT = "../../component/herald_wasi.wasm";
 const RUNTIME_CONFIG = "../../spin/runtime-config.toml";
@@ -43,6 +48,11 @@ before(() => {
   assert.ok(source, `${SPIN}/${MANIFEST} names no component source`);
   const moved = relative(EGRESS, join(SPIN, source));
   writeFileSync(join(EGRESS, MANIFEST), shipped.replace(COMPONENT_SOURCE, `source = ${JSON.stringify(moved)}`));
+  const pieced = readFileSync(join(SPIN, PIECES_MANIFEST), "utf8").replace(SOURCES, (_, source) => {
+    const placed = source.endsWith(`/${SPIN_POSTGRES}`) ? SPIN_POSTGRES : relative(PIECES, join(SPIN, source));
+    return `source = ${JSON.stringify(placed)}`;
+  });
+  writeFileSync(join(PIECES, MANIFEST), pieced);
 });
 
 after(() => started.forEach((child) => child.kill()));
@@ -224,14 +234,34 @@ test("the component says it is up from its config alone, before it opens a store
   assert.equal(rest, "");
 });
 
-test("the component keeps records in Spin's SQLite", async () => {
+test("the component keeps records in Spin's SQLite, its secret a Spin variable", async () => {
   run(
     "spin",
-    ["up", "--listen=127.0.0.1:8102", "--env", `HERALD_ROUND_SECRET=${SECRET}`],
+    ["up", "--listen=127.0.0.1:8102", "--variable", `herald_round_secret=${SECRET}`],
     "deploy/spin",
   );
   await up("http://127.0.0.1:8102");
   await answers("http://127.0.0.1:8102");
+});
+
+test("on Spin a variable comes before the environment, which gives what no variable holds", async () => {
+  run(
+    "spin",
+    [
+      "up",
+      "--listen=127.0.0.1:8109",
+      "--variable",
+      `herald_round_secret=${SECRET}`,
+      "--env",
+      "HERALD_ROUND_SECRET=not-the-round-secret",
+    ],
+    "deploy/spin",
+  );
+  run("spin", ["up", "--listen=127.0.0.1:8110", "--env", `HERALD_ROUND_SECRET=${SECRET}`], "deploy/spin");
+  await up("http://127.0.0.1:8109");
+  await answers("http://127.0.0.1:8109");
+  await up("http://127.0.0.1:8110");
+  await answers("http://127.0.0.1:8110");
 });
 
 test("Spin's own SQLite and Postgres keep every record a store keeps", async () => {
@@ -244,6 +274,44 @@ test("Spin's own SQLite and Postgres keep every record a store keeps", async () 
     assert.equal(await answer.text(), "conforms", database);
     assert.equal(answer.status, 200, database);
   }
+});
+
+test("on Spin without SQLite the writer keeps a secret in pieces, which herald joins until they are removed", async () => {
+  const url = process.env.HERALD_TEST_POSTGRES;
+  assert.ok(url, "HERALD_TEST_POSTGRES names the Postgres database herald keeps records in");
+  const base = "http://127.0.0.1:8111";
+  run(
+    "spin",
+    ["up", "--listen=127.0.0.1:8111", "--variable", `herald_pieces_secret=${WRITER_SECRET}`, "--env", `HERALD_POSTGRES_URL=${url}`],
+    PIECES,
+  );
+  await up(base);
+  const written = (method, value, token = WRITER_SECRET) =>
+    fetch(`${base}/herald/pieces/HERALD_ROUND_SECRET`, {
+      method,
+      headers: { authorization: `Bearer ${token}` },
+      body: value,
+    });
+  const round = (secret) =>
+    fetch(`${base}/herald/round/poll`, { method: "POST", headers: { authorization: `Bearer ${secret}` } });
+  const longer = "l".repeat(2500);
+  const shorter = "s".repeat(1500);
+  const unheld = await written("PUT", longer, "not-the-writer-secret-but-as-long-as-it");
+  assert.equal(unheld.status, 401);
+  assert.equal((await round(longer)).status, 401);
+  const kept = await written("PUT", longer);
+  assert.equal(await kept.text(), "HERALD_ROUND_SECRET is kept in 3 pieces");
+  assert.equal(kept.status, 200);
+  const ran = await round(longer);
+  assert.equal(await ran.text(), "the round ran");
+  assert.equal(ran.status, 200);
+  const replaced = await written("PUT", shorter);
+  assert.equal(await replaced.text(), "HERALD_ROUND_SECRET is kept in 2 pieces");
+  assert.equal((await round(longer)).status, 401);
+  assert.equal((await round(shorter)).status, 200);
+  const removed = await written("DELETE");
+  assert.equal(await removed.text(), "the pieces of HERALD_ROUND_SECRET are removed");
+  assert.equal((await round(shorter)).status, 401);
 });
 
 test("the service answers on Viceroy, keeping records in its KV Store", async () => {

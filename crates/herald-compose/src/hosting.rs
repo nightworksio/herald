@@ -21,10 +21,6 @@ pub enum Hosting {
     Worker,
     /// Deno, or Deno Deploy.
     Deno,
-    /// A Vercel function.
-    Vercel,
-    /// A Netlify function.
-    Netlify,
     /// `herald lambda`, as an AWS Lambda function.
     Lambda,
     /// `herald server` as an Azure Functions custom handler.
@@ -34,6 +30,9 @@ pub enum Hosting {
     Wasi,
     /// Spin, whose component host offers SQLite and Postgres.
     Spin,
+    /// A Spin host that offers Postgres and neither SQLite nor models, as
+    /// Akamai Functions, running the component built with `spin-postgres`.
+    SpinPostgres,
     /// Fastly Compute.
     Fastly,
     /// Node or Bun, on a host of its own.
@@ -71,14 +70,6 @@ const WORKER_AFTER: SignedDuration = SignedDuration::from_secs(30);
 /// <https://developers.cloudflare.com/workers/platform/limits/>.
 const WORKER_ROUND: SignedDuration = SignedDuration::from_mins(15);
 
-/// How long a Vercel function runs by default:
-/// <https://vercel.com/docs/functions/limitations>.
-const VERCEL_ROUND: SignedDuration = SignedDuration::from_secs(300);
-
-/// How long a scheduled Netlify function runs:
-/// <https://docs.netlify.com/build/functions/configuration/>.
-const NETLIFY_ROUND: SignedDuration = SignedDuration::from_secs(30);
-
 /// How long a Lambda function runs at most:
 /// <https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html>.
 const LAMBDA_ROUND: SignedDuration = SignedDuration::from_secs(900);
@@ -102,8 +93,6 @@ const LAMBDA_PORTS: &str =
     "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-resource-limits.html";
 /// Where Microsoft says Azure's platform services reach no port 25.
 const AZURE_PORTS: &str = "https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-network/troubleshoot-outbound-smtp-connectivity";
-/// Where Vercel says its functions reach no port 25.
-const VERCEL_PORTS: &str = "https://vercel.com/kb/guide/serverless-functions-and-smtp";
 
 /// What is known of a Worker's `startTls()`: Cloudflare's page
 /// <https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/>
@@ -118,10 +107,6 @@ const DENO_UPGRADE: &str = "Deno's public source hands bytes the server sent bef
 /// <https://bun.com/docs/runtime/nodejs-compat> marks its `node:tls`
 /// partly implemented.
 const BUN_UPGRADE: &str = "on Node the TLS socket takes over the connection's own handle, so bytes the server sent before the upgrade, which herald did not read, reach the TLS handshake, which refuses them; herald has not verified what Bun, whose node:tls its documentation marks partly implemented, does with them";
-
-/// The secret Vercel's cron sends, which herald takes as the round secret
-/// where that is unset.
-pub const CRON_SECRET: &str = "CRON_SECRET";
 
 /// The rounds a host's own scheduler asks for: a poll every `poll`, and
 /// housekeeping every `housekeep`.
@@ -141,16 +126,15 @@ const fn shipped(by: &'static str) -> Rounds {
 impl Hosting {
     /// Every host, in ADR-0002's order: those with no endpoint, the
     /// serverless ones, and those that hold their endpoint open.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 11] = [
         Self::Actions,
         Self::Worker,
         Self::Deno,
-        Self::Vercel,
-        Self::Netlify,
         Self::Lambda,
         Self::Azure,
         Self::Wasi,
         Self::Spin,
+        Self::SpinPostgres,
         Self::Fastly,
         Self::Node,
         Self::Server,
@@ -164,12 +148,11 @@ impl Hosting {
             Self::Actions => "actions",
             Self::Worker => "worker",
             Self::Deno => "deno",
-            Self::Vercel => "vercel",
-            Self::Netlify => "netlify",
             Self::Lambda => "lambda",
             Self::Azure => "azure",
             Self::Wasi => "wasi",
             Self::Spin => "spin",
+            Self::SpinPostgres => "spin-postgres",
             Self::Fastly => "fastly",
             Self::Node => "node",
             Self::Server => "server",
@@ -183,12 +166,13 @@ impl Hosting {
             Self::Actions => "The CLI, on GitHub Actions or anywhere else",
             Self::Worker => "The wasm module on a Cloudflare Worker",
             Self::Deno => "The wasm module on Deno",
-            Self::Vercel => "The wasm module as a Vercel function",
-            Self::Netlify => "The wasm module as a Netlify function",
             Self::Lambda => "`herald lambda`, as an AWS Lambda function",
             Self::Azure => "`herald server` as an Azure Functions custom handler",
             Self::Wasi => "The WASI component on a `wasi:http` host",
             Self::Spin => "The WASI component on Spin",
+            Self::SpinPostgres => {
+                "The spin-postgres component on a Spin host without SQLite or models, as Akamai Functions"
+            }
             Self::Fastly => "herald on Fastly Compute",
             Self::Node => "The wasm module on Node or Bun",
             Self::Server => "`herald server`, in a container or on any host",
@@ -221,10 +205,8 @@ impl Hosting {
     pub const fn artefact(self) -> Artefact {
         match self {
             Self::Actions | Self::Lambda | Self::Azure | Self::Server => Artefact::Native,
-            Self::Worker | Self::Deno | Self::Vercel | Self::Netlify | Self::Node => {
-                Artefact::Module
-            }
-            Self::Wasi | Self::Spin => Artefact::Component,
+            Self::Worker | Self::Deno | Self::Node => Artefact::Module,
+            Self::Wasi | Self::Spin | Self::SpinPostgres => Artefact::Component,
             Self::Fastly => Artefact::Compute,
         }
     }
@@ -243,7 +225,8 @@ impl Hosting {
             ],
             Self::Worker => &[Offer::D1, Offer::DurableObject, Offer::Streams],
             Self::Deno => &[Offer::DenoKv, Offer::Streams],
-            Self::Vercel | Self::Netlify | Self::Lambda => &[Offer::Postgres, Offer::Streams],
+            Self::Lambda => &[Offer::Postgres, Offer::Streams],
+            Self::SpinPostgres => &[Offer::Postgres],
             Self::Azure | Self::Server => &[Offer::Sqlite, Offer::Postgres, Offer::Streams],
             Self::Spin => &[Offer::Sqlite, Offer::Postgres],
             Self::Wasi => &[],
@@ -267,10 +250,9 @@ impl Hosting {
             Self::Worker => blocks(WORKER_PORTS),
             Self::Lambda => blocks(LAMBDA_PORTS),
             Self::Azure => blocks(AZURE_PORTS),
-            Self::Vercel => blocks(VERCEL_PORTS),
-            Self::Deno | Self::Netlify => Smtp::Undocumented,
+            Self::Deno => Smtp::Undocumented,
             Self::Actions | Self::Node | Self::Server => Smtp::Open,
-            Self::Wasi | Self::Spin | Self::Fastly => Smtp::Unoffered,
+            Self::Wasi | Self::Spin | Self::SpinPostgres | Self::Fastly => Smtp::Unoffered,
         }
     }
 
@@ -288,10 +270,9 @@ impl Hosting {
             | Self::Server
             | Self::Lambda
             | Self::Azure
-            | Self::Vercel
-            | Self::Netlify
             | Self::Wasi
             | Self::Spin
+            | Self::SpinPostgres
             | Self::Fastly => Upgrade::Known,
         }
     }
@@ -327,11 +308,10 @@ impl Hosting {
             Self::Spin => vec![Speaks::Spin],
             Self::Actions
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Lambda
             | Self::Azure
             | Self::Wasi
+            | Self::SpinPostgres
             | Self::Fastly
             | Self::Node
             | Self::Server => Vec::new(),
@@ -346,12 +326,11 @@ impl Hosting {
             Self::Node | Self::Server => Tier::Container,
             Self::Worker
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Lambda
             | Self::Azure
             | Self::Wasi
             | Self::Spin
+            | Self::SpinPostgres
             | Self::Fastly => Tier::Serverless,
         }
     }
@@ -397,10 +376,9 @@ impl Hosting {
             Self::Worker => Wake::Alarm,
             Self::Actions
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Wasi
             | Self::Spin
+            | Self::SpinPostgres
             | Self::Fastly => Wake::Rounds,
         }
     }
@@ -412,14 +390,13 @@ impl Hosting {
     pub const fn lasts(self) -> Option<SignedDuration> {
         match self {
             Self::Worker => Some(WORKER_ROUND),
-            Self::Vercel => Some(VERCEL_ROUND),
-            Self::Netlify => Some(NETLIFY_ROUND),
             Self::Lambda => Some(LAMBDA_ROUND),
             Self::Actions
             | Self::Deno
             | Self::Azure
             | Self::Wasi
             | Self::Spin
+            | Self::SpinPostgres
             | Self::Fastly
             | Self::Node
             | Self::Server => None,
@@ -430,12 +407,10 @@ impl Hosting {
     #[must_use]
     pub const fn egress(self) -> Egress {
         match self {
-            Self::Wasi | Self::Spin | Self::Fastly => Egress::Unchecked,
+            Self::Wasi | Self::Spin | Self::SpinPostgres | Self::Fastly => Egress::Unchecked,
             Self::Actions
             | Self::Worker
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Lambda
             | Self::Azure
             | Self::Node
@@ -450,8 +425,6 @@ impl Hosting {
             Self::Actions => Rounds::Workflow,
             Self::Worker => shipped("the cron triggers in deploy/worker/wrangler.toml"),
             Self::Deno => shipped("Deno.cron in deploy/deno/main.ts"),
-            Self::Vercel => shipped("Vercel cron, as deploy/vercel/vercel.json sets it,"),
-            Self::Netlify => shipped("the scheduled functions in deploy/netlify/functions"),
             Self::Lambda => platform(
                 "the Rounds schedule in deploy/lambda/template.yaml",
                 POLLED,
@@ -459,7 +432,7 @@ impl Hosting {
             ),
             Self::Azure => shipped("the poll and housekeep timer triggers in deploy/azure"),
             Self::Node | Self::Server => Rounds::Scheduled,
-            Self::Wasi | Self::Spin | Self::Fastly => Rounds::Asked,
+            Self::Wasi | Self::Spin | Self::SpinPostgres | Self::Fastly => Rounds::Asked,
         }
     }
 
@@ -468,12 +441,10 @@ impl Hosting {
     #[must_use]
     pub const fn round_secrets(self) -> &'static [&'static str] {
         match self {
-            Self::Vercel => &[ROUND_SECRET, CRON_SECRET],
-            Self::Wasi | Self::Spin | Self::Fastly => &[ROUND_SECRET],
+            Self::Wasi | Self::Spin | Self::SpinPostgres | Self::Fastly => &[ROUND_SECRET],
             Self::Actions
             | Self::Worker
             | Self::Deno
-            | Self::Netlify
             | Self::Lambda
             | Self::Azure
             | Self::Node
@@ -489,11 +460,10 @@ impl Hosting {
             Self::Actions
             | Self::Worker
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Lambda
             | Self::Wasi
             | Self::Spin
+            | Self::SpinPostgres
             | Self::Fastly => Memory::PerRequest,
         }
     }
@@ -506,12 +476,11 @@ impl Hosting {
             Self::Worker => Some(WORKER_AFTER),
             Self::Actions
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Lambda
             | Self::Azure
             | Self::Wasi
             | Self::Spin
+            | Self::SpinPostgres
             | Self::Fastly
             | Self::Node
             | Self::Server => None,
@@ -527,12 +496,11 @@ impl Hosting {
             Self::Actions
             | Self::Worker
             | Self::Deno
-            | Self::Vercel
-            | Self::Netlify
             | Self::Lambda
             | Self::Azure
             | Self::Wasi
             | Self::Spin
+            | Self::SpinPostgres
             | Self::Node
             | Self::Server => None,
         }

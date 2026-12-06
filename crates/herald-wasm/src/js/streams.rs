@@ -7,8 +7,8 @@ use super::bindings::{StreamObject, StreamsObject};
 use super::{bytes, settled};
 
 /// The TCP connections the host opens, where it offers them (ADR-0094):
-/// `cloudflare:sockets` on a Worker, `node:net` and `node:tls` on Node,
-/// Bun, Vercel and Netlify, `Deno.connect` on Deno.
+/// `cloudflare:sockets` on a Worker, `node:net` and `node:tls` on Node and
+/// Bun, `Deno.connect` on Deno.
 pub(crate) struct JsStreams {
     pub(crate) opener: SendWrapper<StreamsObject>,
     pub(crate) timeout: f64,

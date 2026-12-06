@@ -44,7 +44,16 @@ pub fn kinds() -> Kinds {
 }
 
 /// The hosts herald runs on, as `herald doctor --layer` names them.
-pub const HOSTS: [&str; 12] = [
-    "actions", "worker", "deno", "vercel", "netlify", "lambda", "azure", "wasi", "spin", "fastly",
-    "node", "server",
+pub const HOSTS: [&str; 11] = [
+    "actions",
+    "worker",
+    "deno",
+    "lambda",
+    "azure",
+    "wasi",
+    "spin",
+    "spin-postgres",
+    "fastly",
+    "node",
+    "server",
 ];

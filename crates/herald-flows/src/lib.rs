@@ -90,13 +90,13 @@ pub use doctor::{
     MOST_SKIPPED_NAMED, Memory, OwnKey, PeerShown, Period, Pulls, PushShown, Reached, Rounds,
     RunShown, Shown, Smtp, SourceShown, Tier, Upgrade, Wake, Workflow, Wrangler, codeowners,
     cut_short, doctor, egress_guarded, federation, forge_teams, granted, handed_over, kept_tokens,
-    keys, online, recalls, secrets, shared, unserved, unsigned,
+    keys, online, opened_sessions, recalls, secrets, shared, unserved, unsigned,
 };
 pub use follows::{FollowError, Followed, followed};
 pub use halted::UNSAID_FAILURE;
 pub use herald_kinds::Replying;
 pub use housekeep::{Chored, Housekept, HousekeptSchedule, housekeep, housekeep_announcing};
-pub use installations::AHEAD as MINTED_AHEAD;
+pub use installations::{AHEAD as MINTED_AHEAD, variables_token};
 pub use merging::{
     Acted, Applier, BranchSaid, COMMANDED, Cancel, Cancels, DRAFTED, FLOWN, Found, GONE, Handing,
     Judged, METHODS_UNREAD, MergeQueueRead, Next, OWN_DRAFTED, OWN_REGESTURED, OWN_UNSAID, RACED,
@@ -133,7 +133,7 @@ pub use serving::{
 pub use sessions::{Sessions, Taker};
 pub use standings::stood;
 pub use status_link::{kept_key, opens, replaced_key, signed_link};
-pub use trial::{trial, trial_previewed};
+pub use trial::{Tried, trial, trial_previewed};
 pub use verification::{
     Admission, Checking, Keys, Rejected, Verified, activity_verified, admitted, released, verified,
 };

@@ -54,7 +54,9 @@ a compare-and-set of that record.
 3. **A branch is made once**, as ADR-0090 decision 3 makes Forgejo's:
    herald's first write makes `herald-state` in an empty project; in one
    that holds other branches it is made once with no history, and until
-   then a write says so with the git commands.
+   then a write says so with the git commands. GitLab's commits API starts
+   a new branch from `start_branch` or `start_sha` alone, so herald cannot
+   make it with no history itself.
 4. **Reads are bounded.** A directory is listed 100 entries a request, the
    most GitLab's REST API answers a page, by keyset pagination (GitLab
    17.1 and later), going on only with the `page_token` its `link` header

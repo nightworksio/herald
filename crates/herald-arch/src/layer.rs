@@ -44,9 +44,8 @@ impl Layer {
             "herald-ports" => Some(Self::Ports),
             "herald-testing" => Some(Self::Testing),
             "herald-aws" | "herald-keys" | "herald-kinds" | "herald-models" | "herald-oauth"
-            | "herald-pages" | "herald-peers" | "herald-records" | "herald-wire" => {
-                Some(Self::Kits)
-            }
+            | "herald-pages" | "herald-peers" | "herald-pieces" | "herald-records"
+            | "herald-wire" => Some(Self::Kits),
             "herald-config" => Some(Self::Config),
             "herald-flows" => Some(Self::Flows),
             "herald-compose" => Some(Self::Composition),
@@ -54,7 +53,9 @@ impl Layer {
                 Some(Self::Native)
             }
             "herald-server" => Some(Self::Serving),
-            "herald" | "herald-fastly" | "herald-wasi" | "herald-wasm" => Some(Self::Drivers),
+            "herald" | "herald-fastly" | "herald-pieces-writer" | "herald-wasi" | "herald-wasm" => {
+                Some(Self::Drivers)
+            }
             "herald-arch" | "herald-live" => Some(Self::Tooling),
             _ if name.starts_with("herald-sources-") => Some(Self::Sources),
             _ if name.starts_with("herald-dest-") => Some(Self::Destinations),
@@ -164,6 +165,8 @@ mod tests {
             ("herald-spin", Layer::Native),
             ("herald-fastly", Layer::Drivers),
             ("herald-wasi", Layer::Drivers),
+            ("herald-pieces", Layer::Kits),
+            ("herald-pieces-writer", Layer::Drivers),
             ("herald-wire", Layer::Kits),
             ("herald-models", Layer::Kits),
             ("herald-sources-forge", Layer::Sources),

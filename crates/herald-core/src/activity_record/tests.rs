@@ -267,7 +267,7 @@ fn an_entry_is_matched_by_its_outcomes_and_its_privacy() {
     assert!(!press().stopped());
     assert_eq!(
         RunKind::ALL.map(RunKind::name),
-        ["announce", "poll", "round", "server"]
+        ["announce", "poll", "round", "server", "merge"]
     );
     for run in RunKind::ALL {
         assert_eq!(

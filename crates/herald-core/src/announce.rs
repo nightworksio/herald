@@ -193,9 +193,42 @@ impl Announcement {
     }
 }
 
+/// A part an announcement may be cut into, as its destination would send
+/// it (ADR-0137).
+#[derive(Debug, Clone, Copy)]
+pub struct Candidate<'a> {
+    /// The announcement's title.
+    pub title: &'a str,
+    /// Its marks.
+    pub marks: &'a Marks,
+    /// The link it leads to, where it has one.
+    pub link: Option<&'a str>,
+    /// The part's text.
+    pub text: &'a Text,
+    /// Whether it is the first part.
+    pub first: bool,
+}
+
+impl Profile {
+    /// Whether `candidate` fits its limits, as it counts length.
+    #[must_use]
+    pub fn fits(&self, candidate: Candidate<'_>) -> bool {
+        Room {
+            measure: self.measure,
+            first: self.limits.text,
+            rest: self.limits.followup,
+        }
+        .fits(candidate.text, candidate.first)
+    }
+}
+
+/// Whether a part fits what a destination sends.
+pub type Fits<'a> = &'a dyn Fn(Candidate<'_>) -> bool;
+
 /// `subject` rendered by `route` for a destination described by `profile`,
-/// carrying `marks`, with a button to each of `links` its event carries:
-/// the event, or the group it leads, keyed by the group.
+/// cut into parts `fits` holds for, carrying `marks`, with a button to each
+/// of `links` its event carries: the event, or the group it leads, keyed by
+/// the group.
 ///
 /// # Errors
 ///
@@ -204,7 +237,7 @@ pub fn announce(
     subject: Subject<'_>,
     route: &Route,
     templates: &Templates,
-    profile: &Profile,
+    (profile, fits): (&Profile, Fits<'_>),
     herald: &str,
     marks: Marks,
     links: &[LinkSpec],
@@ -234,24 +267,30 @@ pub fn announce(
         Some(_) => Some(templates.render_line(&thread_template(&route.id), &context)?),
         None => None,
     };
-    let room = Room {
-        measure: profile.measure,
-        first: profile.limits.text,
-        rest: profile.limits.followup,
-    };
+    let title = Title::new(shortened(&title, profile.limits.title, profile.measure));
+    let link = event
+        .link(RELEASE_LINK)
+        .or_else(|| event.first_link())
+        .map(ToOwned::to_owned);
+    let parts = chunk_in(&body, profile.markup, profile.symbols, &|text, first| {
+        fits(Candidate {
+            title: title.plain(),
+            marks: &marks,
+            link: link.as_deref(),
+            text,
+            first,
+        })
+    });
     Ok(Announcement {
         key: Key::derive(&route.id, &subject.identity()),
         marks,
         route: route.id.clone(),
         project: event.project().to_owned(),
-        title: Title::new(shortened(&title, profile.limits.title, profile.measure)),
-        parts: chunk_in(&body, profile.markup, profile.symbols, room),
+        title,
+        parts,
         thread: thread
             .map(|thread| shortened(&thread, profile.limits.thread_name, profile.measure)),
-        link: event
-            .link(RELEASE_LINK)
-            .or_else(|| event.first_link())
-            .map(ToOwned::to_owned),
+        link,
         buttons: links
             .iter()
             .filter_map(|link| {

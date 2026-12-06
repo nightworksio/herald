@@ -12,6 +12,7 @@ mod error;
 mod example;
 mod file;
 mod files;
+mod granted;
 mod kinds;
 mod layers;
 mod load;
@@ -29,6 +30,7 @@ mod schema;
 mod shipped;
 mod status;
 mod unfilled;
+mod uses;
 mod variables;
 mod views;
 
@@ -38,11 +40,12 @@ pub const CONFIG: &str = "herald.toml";
 
 pub use config::{
     Announce, App, Cli, Config, Doctor, Federation, GithubApp, Guard, HeldSessions, KeyCache,
-    Level, Log, LogFormat, Pages, RouteConfig, Run, Schedule, Server, Uses, Work,
+    Level, Log, LogFormat, Pages, RouteConfig, Run, Schedule, Server, Work,
 };
 pub use destined::{ANNOUNCING, announcing, destined};
 pub use error::{ConfigError, Errors};
 pub use files::{Allowed, FILES_ALLOWED, Files, Reach, UNCONTAINED, Unread, Within};
+pub use granted::{Granted, Grantee, Ungranted, granted};
 pub use herald_kinds::{ConfiguredStore, Destination, Placed, Source};
 pub use kinds::{Kinds, PresetOptions};
 pub use layers::Layers;
@@ -61,6 +64,7 @@ pub use schema::schema;
 pub use shipped::{KIND_TEMPLATES, KindTemplate, kind_template};
 pub use status::{Status, StatusAccess, StatusProxy, StatusSignIn};
 pub use unfilled::{Holder, Unfilled, placeholder};
+pub use uses::Uses;
 pub use variables::Variable;
 pub use views::{
     BUILT_IN_VIEW, DEQUEUED_TEMPLATE, NUDGE_TEMPLATE, QUEUE_TEMPLATE, READINESS_TEMPLATE,

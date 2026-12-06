@@ -2,7 +2,7 @@
 //! requests that use it, the hosts it calls and what its requests carry,
 //! and when a config needs each (ADR-0100).
 
-use herald_kinds::{When, call};
+use herald_kinds::{Grant, When, call};
 
 pub(crate) mod forgejo;
 pub(crate) mod github;
@@ -178,6 +178,11 @@ const WRITE_APP: When = When::Any(&[When::Set("merge_queue.write.app"), When::Se
 const SIGN_IN: When = When::Set("sign_in.client_id");
 /// Where a person signs in to approve as themself.
 const APPROVE_SIGN_IN: When = When::Set("approve_sign_in");
+/// What a GitHub Actions job's `permissions:` grants its own token for
+/// reading the owner's packages.
+pub(crate) const PACKAGES_JOB: Grant = Grant::Unnamed(
+    "GitHub's packages pages name a personal access token (classic) for the REST API for packages, and the endpoints' boxes name no permission, so no page names the `packages` entry for these reads",
+);
 
 #[cfg(test)]
 mod tests;

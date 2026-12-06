@@ -201,6 +201,44 @@ fn a_repo_variables_lock_holds_and_waits_as_long_as_it_says_up_to_four_times_its
 }
 
 #[test]
+fn a_repo_variables_store_writes_with_a_token_or_as_an_app_minting_at_its_own_api() {
+    let sealed = "key = { secret = \"K\" }\n";
+    let app = "[github_apps.variables]\nclient_id = \"Iv23liABCDEF\"\nprivate_key = { secret = \"HERALD_VARIABLES_KEY\" }\n";
+    let config = kind(
+        "repo-variables",
+        &format!("{sealed}app = \"variables\"\n{app}"),
+    )
+    .unwrap();
+    assert_eq!(
+        config.store.app().map(|written| written.app),
+        Some("variables")
+    );
+    assert!(config.secrets_read().contains("HERALD_VARIABLES_KEY"));
+    assert!(config.secrets().contains("HERALD_VARIABLES_KEY"));
+    for (options, expected) in [
+        (
+            sealed.to_owned(),
+            "store.token: the store writes with token or with app's minted tokens; give one of them",
+        ),
+        (
+            format!("{sealed}token = {{ secret = \"T\" }}\napp = \"variables\"\n{app}"),
+            "store.app: the store writes with token or with app's minted tokens; give one of them",
+        ),
+        (
+            format!("{sealed}app = \"elsewhere\"\n{app}"),
+            "store.app: no [github_apps.elsewhere] is given; give it, or name one of",
+        ),
+        (
+            format!("{sealed}app = \"variables\"\napi = \"https://ghe.example/api/v3\"\n{app}"),
+            "store.app: the App mints its tokens at https://api.github.com, and the store writes at https://ghe.example/api/v3; give the App the store's api, or the store the App's",
+        ),
+    ] {
+        let error = kind("repo-variables", &options).unwrap_err();
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
+#[test]
 fn a_fastly_kv_store_keeps_a_deleted_record_s_mark_as_long_as_it_says() {
     let set = kind("fastly-kv", "tombstone = \"2h\"\n").unwrap();
     let options = set

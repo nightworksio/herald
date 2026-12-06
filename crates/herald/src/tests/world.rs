@@ -28,6 +28,8 @@ pub(super) struct State {
     pub(super) invoked: u32,
     pub(super) given: Vec<(String, Value)>,
     pub(super) handing: Option<u16>,
+    pub(super) managed: Option<(u16, Value)>,
+    pub(super) asked_for: Vec<(String, Value)>,
     pub(super) runtime: Option<u16>,
     pub(super) unheard: bool,
     pub(super) unanswered: Vec<String>,
@@ -72,6 +74,13 @@ impl State {
                 status: 200,
                 headers: Vec::new(),
                 body: text.clone().into_bytes(),
+            };
+        }
+        if (method, path) == (Method::Get, "/repos/cli/cli/git/ref/heads/herald-state") {
+            return if self.branch {
+                answer(200, &json!({ "object": { "sha": "head" } }))
+            } else {
+                answer(404, &json!({}))
             };
         }
         if let (Method::Get, Some(directory)) = (
@@ -239,6 +248,16 @@ impl State {
     }
 }
 
+/// The AWS operation `request` names in its `X-Amz-Target` header.
+fn amz_target(request: &Request) -> String {
+    request
+        .headers
+        .iter()
+        .find(|(name, _)| name == "X-Amz-Target")
+        .map(|(_, value)| value.expose())
+        .unwrap_or_default()
+}
+
 impl Http for World {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let mut state = self.state.lock().unwrap();
@@ -303,14 +322,13 @@ impl Http for World {
             state.invocations.push_back(body);
             return Ok(answer(202, &Value::Null));
         }
+        if url == "https://secretsmanager.eu-west-1.amazonaws.com/" {
+            state.asked_for.push((amz_target(&request), body));
+            let (status, held) = state.managed.clone().unwrap_or((404, json!({})));
+            return Ok(answer(status, &held));
+        }
         if url == "https://dynamodb.example/" {
-            let target = request
-                .headers
-                .iter()
-                .find(|(name, _)| name == "X-Amz-Target")
-                .map(|(_, value)| value.expose())
-                .unwrap_or_default();
-            return Ok(state.dynamodb(&target, &body));
+            return Ok(state.dynamodb(&amz_target(&request), &body));
         }
         if let Some(name) =
             url.strip_prefix("https://api.github.com/repos/cli/cli/actions/variables")

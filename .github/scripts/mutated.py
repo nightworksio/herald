@@ -66,6 +66,9 @@ UNREAD_DIRECTORIES = (".docs/decisions/", ".github/", "fuzz/")
 READ_INSIDE = (
     ".github/workflows/ci.yml",
     ".github/scripts/install-tool.sh",
+    ".github/scripts/test_action.py",
+    ".github/scripts/test_action_deno.py",
+    ".github/scripts/test_action_deploy.py",
     ".github/dogfood",
     ".github/herald",
 )

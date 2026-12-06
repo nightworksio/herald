@@ -5,7 +5,7 @@ use std::sync::Arc;
 use herald_core::{RecordKind, SecretRef, TokenHash};
 use herald_ports::RecordOptions;
 
-use crate::{Itself, Local, Opened, Opening, SqlAt};
+use crate::{Entry, Host, Itself, Local, Opened, Opening, Permit, SqlAt};
 
 /// A Worker's binding a store is reached through (ADR-0116).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,6 +124,28 @@ pub trait StoreConfig: fmt::Debug + Send + Sync + Itself {
         None
     }
 
+    /// What it writes its records with, as the doctor says it, where its
+    /// options choose among credentials.
+    fn writes_with(&self) -> Option<String> {
+        None
+    }
+
+    /// The GitHub App whose installation tokens it writes with, where its
+    /// options name one (ADR-0118).
+    fn app(&self) -> Option<StoreApp<'_>> {
+        None
+    }
+
+    /// Whether its options hold together: the key under `[store]` that
+    /// does not, and why, where one does not.
+    ///
+    /// # Errors
+    ///
+    /// The key, and why its options do not hold together.
+    fn checked(&self) -> Result<(), (&'static str, String)> {
+        Ok(())
+    }
+
     /// The key under `[store]` whose value no run can keep records with,
     /// and why, where its options name one.
     fn withheld(&self) -> Option<(&'static str, &'static str)> {
@@ -136,6 +158,12 @@ pub trait StoreConfig: fmt::Debug + Send + Sync + Itself {
         Vec::new()
     }
 
+    /// Each entry of a GitHub Actions job's `permissions:` the job's own
+    /// token needs to keep the records; none where it keeps none.
+    fn job(&self) -> &'static [Entry] {
+        &[]
+    }
+
     /// It, opened through `opening`, keeping its records as `options` say:
     /// sealed with their key where there is one (ADR-0005). What it opens
     /// holds nothing of its own options, and holds the opening only where it
@@ -145,6 +173,16 @@ pub trait StoreConfig: fmt::Debug + Send + Sync + Itself {
         opening: Arc<dyn Opening + 'o>,
         options: RecordOptions,
     ) -> Local<'s, Result<Opened<'o>, String>>;
+}
+
+/// A GitHub App a store writes as: the App's name, and the REST API the
+/// store writes at, which the App must mint its tokens at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoreApp<'a> {
+    /// The App's name, as `[github_apps.<name>]` writes it.
+    pub app: &'a str,
+    /// The REST API the store writes at.
+    pub api: String,
 }
 
 /// What a host offers beyond `Http`, which a kind of store or a destination
@@ -184,6 +222,13 @@ pub trait StoreKind: 'static {
     /// Whether its table also says how long records are kept, with
     /// `keep_deliveries`, `keep_ledger` and `keep_notes`.
     const RETAINED: bool = true;
+
+    /// Each permission, scope or role it uses at its platform (ADR-0100).
+    const PERMITS: &[Permit];
+    /// Each host it calls.
+    const HOSTS: &[Host];
+    /// What its requests carry.
+    const CARRIES: &[&str];
 
     /// The options its table reads into.
     type Options: StoreConfig + Clone;

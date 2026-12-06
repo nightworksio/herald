@@ -9,6 +9,9 @@ pub const API: &str = "https://api.github.com";
 /// GitHub, as an error names it.
 pub const GITHUB: &str = "GitHub";
 
+/// The suffix of a GHE.com tenant's web host, such as `acme.ghe.com`.
+pub const GHE_COM: &str = ".ghe.com";
+
 /// The media type GitHub's REST API answers a file's raw bytes in.
 pub const RAW: &str = "application/vnd.github.raw+json";
 
@@ -47,13 +50,30 @@ pub fn containers(api: &str) -> String {
     if api == API {
         return GHCR.to_owned();
     }
-    let host = herald_core::Address::parse(api)
+    let served = host(api);
+    format!("containers.{}", tenant(&served).unwrap_or(&served))
+}
+
+/// The host of the API at `api`, or an empty one where `api` is no URL.
+fn host(api: &str) -> String {
+    herald_core::Address::parse(api)
         .map(|address| address.host().to_owned())
-        .unwrap_or_default();
-    let tenant = host
-        .strip_prefix("api.")
-        .filter(|tenant| tenant.ends_with(".ghe.com"));
-    format!("containers.{}", tenant.unwrap_or(&host))
+        .unwrap_or_default()
+}
+
+/// The GHE.com tenant whose REST API `host` serves, such as `acme.ghe.com`
+/// for `api.acme.ghe.com`.
+fn tenant(host: &str) -> Option<&str> {
+    host.strip_prefix("api.")
+        .filter(|tenant| tenant.ends_with(GHE_COM))
+}
+
+/// Whether the REST API at `api` is one GitHub itself runs: github.com's
+/// or a GHE.com tenant's, and not a GitHub Enterprise Server's.
+#[must_use]
+pub fn hosted(api: &str) -> bool {
+    let api = api.trim_end_matches('/');
+    api == API || (tenant(&host(api)).is_some() && !server(api))
 }
 
 /// The committer github.com signs the commits it makes through its own API
@@ -144,6 +164,24 @@ mod tests {
             ("https://ghe.example/api/v3", None),
         ] {
             assert_eq!(web_flow(rest), signer, "{rest}");
+        }
+    }
+
+    #[test]
+    fn github_com_and_a_ghe_com_tenant_alone_are_run_by_github_itself() {
+        for (rest, run) in [
+            ("https://api.github.com", true),
+            ("https://api.github.com/", true),
+            ("https://api.acme.ghe.com", true),
+            ("https://api.acme.ghe.com/", true),
+            ("https://ghe.example/api/v3", false),
+            ("https://api.ghe.example/api/v3", false),
+            ("https://api.acme.ghe.com/api/v3", false),
+            ("https://acme.ghe.com", false),
+            ("https://api.ghe.com", false),
+            ("not a url", false),
+        ] {
+            assert_eq!(hosted(rest), run, "{rest}");
         }
     }
 

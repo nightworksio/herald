@@ -2,7 +2,7 @@
 //! bot scopes Slack's method page lists for it in public and private
 //! channels. The app manifest asks for every scope they name.
 
-use herald_kinds::{Call, Host, PINS, Permit, SECRET_URL, When};
+use herald_kinds::{Call, Host, Job, PINS, Permit, SECRET_URL, When};
 use herald_ports::Method;
 
 /// A Web API method and the bot scopes it needs.
@@ -106,6 +106,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "the webhook's URL is its own credential, bound to one channel",
         documented: &[],
         when: When::Set("webhook"),
+        job: Job::Apart,
         calls: &[SECRET],
     },
     Permit {
@@ -114,6 +115,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Slack asks it to post as the bot, and to edit or delete what the bot posted",
         documented: &[],
         when: TOKEN,
+        job: Job::Apart,
         calls: &[CHAT_POST_MESSAGE.call, CHAT_UPDATE.call, CHAT_DELETE.call],
     },
     Permit {
@@ -122,6 +124,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "a permalink and the token's own identity need no scope",
         documented: &[],
         when: TOKEN,
+        job: Job::Apart,
         calls: &[CHAT_GET_PERMALINK.call, AUTH_TEST.call],
     },
     Permit {
@@ -130,6 +133,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Slack asks it to read a bot's user",
         documented: &[],
         when: TOKEN,
+        job: Job::Apart,
         calls: &[BOTS_INFO.call],
     },
     Permit {
@@ -138,6 +142,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Slack asks it to read a channel's messages and a thread's replies",
         documented: &[],
         when: TOKEN,
+        job: Job::Apart,
         calls: &[CONVERSATIONS_HISTORY.call, CONVERSATIONS_REPLIES.call],
     },
     Permit {
@@ -146,6 +151,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Slack asks it to pin or unpin a message",
         documented: &[],
         when: When::All(&[TOKEN, PINS]),
+        job: Job::Apart,
         calls: &[PINS_ADD.call, PINS_REMOVE.call],
     },
     Permit {
@@ -154,6 +160,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Slack asks it to read a channel's pins",
         documented: &[],
         when: When::All(&[TOKEN, PINS]),
+        job: Job::Apart,
         calls: &[PINS_LIST.call],
     },
     Permit {
@@ -162,6 +169,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Slack asks it to read whether a channel is private and whom it is shared with",
         documented: &[],
         when: When::All(&[TOKEN, When::Set("private")]),
+        job: Job::Apart,
         calls: &[CONVERSATIONS_INFO.call],
     },
     Permit {
@@ -170,6 +178,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Slack's response URL is the answer's own credential",
         documented: &[],
         when: When::Set("interactions"),
+        job: Job::Apart,
         calls: &[SECRET],
     },
     Permit {
@@ -178,6 +187,7 @@ pub(crate) const PERMITS: &[Permit] = &[
         why: "Slack asks the app-level token to open a connection",
         documented: &[],
         when: When::Is("interactions.via", "socket"),
+        job: Job::Apart,
         calls: &[APPS_CONNECTIONS_OPEN.call],
     },
 ];

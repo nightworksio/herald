@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # The Action's run of herald (ADR-0009). `check` reads the inputs and
 # refuses what they cannot ask, saying why as the step's `refused` output;
-# `run` reads them again and runs herald with them. The inputs arrive in the environment alone, and each line of ARGS is
-# one argument, never read by a shell. A write step, taken with --apply, is
-# refused in a job a pull_request or pull_request_target event starts, as
-# such a job may run a pull request's code (ADR-0087).
+# `run` reads them again and runs herald with them, or for a deploy leaves
+# it to deploy.sh (ADR-0136). The inputs arrive in the environment alone,
+# and each line of ARGS is one argument, never read by a shell. A write
+# step, taken with --apply, and a deploy are refused in a job a
+# pull_request or pull_request_target event starts, as such a job may run a
+# pull request's code (ADR-0087).
 set -euo pipefail
 
 refuse() {
@@ -42,9 +44,15 @@ QUEUE="${QUEUE:-}"
 APPLY="${APPLY:-false}"
 PRIVATE="${PRIVATE:-false}"
 ONLINE="${ONLINE:-false}"
+HOST="${HOST:-}"
+MODELS="${MODELS:-false}"
+TREE="${TREE:-}"
+cloudflare="${GIVEN_CLOUDFLARE_TOKEN:-false}/${GIVEN_CLOUDFLARE_ACCOUNT:-false}"
+deno="${GIVEN_DENO_TOKEN:-false}/${GIVEN_DENO_APP:-false}"
 boolean apply "$APPLY"
 boolean private "$PRIVATE"
 boolean online "$ONLINE"
+boolean models "$MODELS"
 
 arguments=()
 writes=false
@@ -55,6 +63,7 @@ if [[ -n "$ARGS" ]]; then
   if [[ -n "$TAG$QUEUE" || "$APPLY" == true || "$PRIVATE" == true || "$ONLINE" == true ]]; then
     refuse "herald's args input takes no tag, queue, apply, private or online input: give each as an argument"
   fi
+  command=""
   while IFS= read -r line; do
     argument=$(trimmed "$line")
     if [[ -z "$argument" ]]; then
@@ -73,7 +82,8 @@ else
   case "$command" in
     announce) arguments=(announce --from github) ;;
     poll | housekeep | merge-queue | doctor) arguments=("$command") ;;
-    *) refuse "herald's command input is announce, poll, housekeep, merge-queue or doctor" ;;
+    deploy) writes=true ;;
+    *) refuse "herald's command input is announce, poll, housekeep, merge-queue, doctor or deploy" ;;
   esac
   if [[ -n "$TAG" && "$command" != announce ]]; then
     refuse "herald's tag input is announce's alone"
@@ -81,7 +91,7 @@ else
   if [[ (-n "$QUEUE" || "$APPLY" == true) && "$command" != merge-queue ]]; then
     refuse "herald's queue and apply inputs are merge-queue's alone"
   fi
-  if [[ "$PRIVATE" == true && ("$command" == housekeep || "$command" == doctor) ]]; then
+  if [[ "$PRIVATE" == true && ("$command" == housekeep || "$command" == doctor || "$command" == deploy) ]]; then
     refuse "herald's private input is announce's, poll's and merge-queue's alone"
   fi
   if [[ "$ONLINE" == true && "$command" != doctor ]]; then
@@ -105,8 +115,35 @@ else
   fi
 fi
 
+if [[ "$command" == deploy ]]; then
+  case "$HOST" in
+    worker)
+      if [[ "$cloudflare" != true/true ]]; then
+        refuse "herald deploys a Worker with the cloudflare-api-token and cloudflare-account-id inputs: give both"
+      fi
+      if [[ "$deno" != false/false ]]; then
+        refuse "herald's deno-token and deno-app inputs deploy to Deno Deploy alone"
+      fi
+      ;;
+    deno)
+      if [[ "$deno" != true/true ]]; then
+        refuse "herald deploys to Deno Deploy with the deno-token and deno-app inputs: give both"
+      fi
+      if [[ "$cloudflare" != false/false || "$MODELS" == true ]]; then
+        refuse "herald's cloudflare-api-token, cloudflare-account-id and models inputs deploy a Worker alone"
+      fi
+      ;;
+    *) refuse "herald's host input is worker or deno" ;;
+  esac
+elif [[ -n "$HOST$TREE" || "$MODELS" == true || "$cloudflare" != false/false || "$deno" != false/false ]]; then
+  refuse "herald's host, models, tree, cloudflare-api-token, cloudflare-account-id, deno-token and deno-app inputs are deploy's alone"
+fi
+
 case "${GITHUB_EVENT_NAME:-}" in
   pull_request | pull_request_target)
+    if [[ "$command" == deploy ]]; then
+      refuse "herald deploys nothing in a job a ${GITHUB_EVENT_NAME} event starts, which may run a pull request's code: deploy on a push, a release or a schedule of the base repository's own (ADR-0087)"
+    fi
     if [[ "$writes" == true ]]; then
       refuse "herald takes no write step (--apply) in a job a ${GITHUB_EVENT_NAME} event starts, which may run a pull request's code: run it on a schedule or in a job of the base repository's own (ADR-0087)"
     fi
@@ -116,6 +153,9 @@ esac
 
 if [[ "$mode" == check ]]; then
   exit 0
+fi
+if [[ "$command" == deploy ]]; then
+  refuse "run.sh runs no deploy: deploy.sh does"
 fi
 
 : "${HERALD:?HERALD is the binary to run}"

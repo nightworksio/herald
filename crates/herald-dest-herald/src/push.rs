@@ -6,8 +6,8 @@ use herald_core::{
 };
 use herald_kinds::{
     Audience, Call, Checking, Destination, DestinationConfig, DestinationKind, Fault, Host,
-    IdTokens, Peered, Permit, Placed, Placement, Placing, Proving, Pushed, Pushing, Reach, Reached,
-    SECRET_URL, Signing, UNADVISED, UnreadPosts, When,
+    IdTokens, Job, JobPermission, Peered, Permit, Placed, Placement, Placing, Proving, Pushed,
+    Pushing, Reach, Reached, SECRET_URL, Signing, UNADVISED, UnreadPosts, When,
 };
 use herald_peers::discovery::inbox_of;
 use herald_peers::feed;
@@ -53,6 +53,7 @@ impl DestinationKind for PushKind {
             why: "the peer's source takes an event only from an instance, or an app's ID token, it granted `push`",
             documented: &["https://github.com/nightworksio/herald/blob/main/.docs/federation.md"],
             when: When::Always,
+            job: Job::Apart,
             calls: &[Call {
                 method: Method::Post,
                 path: "/herald/v1/inbox/{}",
@@ -67,6 +68,9 @@ impl DestinationKind for PushKind {
                 "https://docs.github.com/en/actions/reference/security/oidc#methods-for-requesting-the-oidc-token",
             ],
             when: ACTIONS_ID_TOKEN,
+            job: Job::Itself(herald_kinds::Grant::Entries(&[herald_kinds::Entry::write(
+                JobPermission::IdToken,
+            )])),
             calls: &[Call {
                 method: Method::Get,
                 path: SECRET_URL,

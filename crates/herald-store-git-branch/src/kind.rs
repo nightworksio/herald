@@ -1,8 +1,11 @@
 use std::sync::Arc;
 
 use herald_core::SecretRef;
-use herald_kinds::{Local, Opened, Opening, StoreConfig, StoreKind};
-use herald_ports::RecordOptions;
+use herald_kinds::{
+    Entry, GITHUB_TOKEN, Grant, Host, Job, JobPermission, Local, Opened, Opening, Permit,
+    StoreConfig, StoreKind, When, call,
+};
+use herald_ports::{Method, RecordOptions};
 
 use crate::{GitBranch, StoreOptions};
 
@@ -16,12 +19,49 @@ pub enum GitBranchKind {}
 impl StoreKind for GitBranchKind {
     const NAME: &str = "git-branch";
     const DESCRIPTION: &str = "One file per record on a `herald-state` branch.";
+    const PERMITS: &[Permit] = &[Permit {
+        feature: "keep each record as a file on the branch, and make the branch where it is missing",
+        platform_permission: &["Contents: write", "a classic token's `repo`"],
+        why: "GitHub's contents, trees, commits and references boxes name Contents: write for each write; a workflow's GITHUB_TOKEN takes it from `permissions: contents: write`",
+        documented: &[
+            "https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents--fine-grained-access-tokens",
+            "https://docs.github.com/en/rest/repos/contents#delete-a-file--fine-grained-access-tokens",
+            "https://docs.github.com/en/rest/git/trees#create-a-tree--fine-grained-access-tokens",
+            "https://docs.github.com/en/rest/git/commits#create-a-commit--fine-grained-access-tokens",
+            "https://docs.github.com/en/rest/git/refs#create-a-reference--fine-grained-access-tokens",
+        ],
+        when: When::Always,
+        job: Job::Token(Grant::Entries(PUSHES)),
+        calls: &[
+            call(Method::Get, "/repos/{}/{}/contents/*"),
+            call(Method::Put, "/repos/{}/{}/contents/*"),
+            call(Method::Delete, "/repos/{}/{}/contents/*"),
+            call(Method::Get, "/repos/{}/{}/git/trees/*"),
+            call(Method::Post, "/repos/{}/{}/git/trees"),
+            call(Method::Post, "/repos/{}/{}/git/commits"),
+            call(Method::Get, "/repos/{}/{}/git/ref/*"),
+            call(Method::Post, "/repos/{}/{}/git/refs"),
+        ],
+    }];
+    const HOSTS: &[Host] = &[Host {
+        origin: "{api=https://api.github.com}",
+        when: When::Always,
+    }];
+    const CARRIES: &[&str] = &[
+        "the token as `Authorization: Bearer`, GitHub's `Accept` and API version headers, and herald's `User-Agent`",
+        "the repository's name in the path",
+        "each record, sealed with the store's key, and its path",
+        "a commit message naming the record's path",
+    ];
 
     type Options = StoreOptions;
 }
 
 /// The most bytes of a file GitHub's Contents API answers as JSON: 1 MB.
 const MOST_RECORD: usize = 1_000_000;
+
+/// What a job's own token needs to push the branch.
+const PUSHES: &[Entry] = &[Entry::write(JobPermission::Contents)];
 
 impl StoreConfig for StoreOptions {
     fn kind(&self) -> &'static str {
@@ -47,6 +87,14 @@ impl StoreConfig for StoreOptions {
         Some(LISTED)
     }
 
+    fn job(&self) -> &'static [Entry] {
+        let token = self
+            .token
+            .as_ref()
+            .map_or(GITHUB_TOKEN, |token| token.secret.as_str());
+        if token == GITHUB_TOKEN { PUSHES } else { &[] }
+    }
+
     fn open<'s, 'o: 's>(
         &'s self,
         opening: Arc<dyn Opening + 'o>,
@@ -61,7 +109,7 @@ impl StoreConfig for StoreOptions {
                 )
                 .await?;
             let branch = GitBranch::new(
-                repository,
+                &repository,
                 token,
                 self.branch.as_deref(),
                 self.api.as_deref(),
@@ -102,5 +150,24 @@ mod tests {
         assert_eq!(options.kept_by(RecordKind::Notes), None);
         assert!(!options.reads_posts());
         assert_eq!(options.most_record(), Some(MOST_RECORD));
+        assert_eq!(options.job(), &[] as &[Entry]);
+    }
+
+    #[test]
+    fn the_job_s_own_token_keeps_its_records_with_contents_write() {
+        let write = [Entry::write(JobPermission::Contents)];
+        let absent = StoreOptions {
+            repository: None,
+            branch: None,
+            token: None,
+            api: None,
+            key: secret("K"),
+        };
+        assert_eq!(absent.job(), write);
+        let named = StoreOptions {
+            token: Some(secret(GITHUB_TOKEN)),
+            ..absent
+        };
+        assert_eq!(named.job(), write);
     }
 }
