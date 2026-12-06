@@ -85,6 +85,7 @@ Lambda and Spin checks the release's file their row of
 | `spin::a_deployed_app_answers` | the release's Spin component, deployed by `spin cloud deploy` with the tag's `spin.toml` as an app of its own on Fermyon Cloud with a `sqlite` store in a database linked to it, answers `/healthz`; the app and the database are deleted after | Fermyon Cloud |
 | `gitlab::a_branch_store_announces_a_release_once` | `announce --from gitlab` with the `gitlab-branch` store posts a release once, keeps its records on the branch, and a second run sends nothing | GitLab, Discord |
 | `gitlab::a_branch_store_starts_in_an_empty_project` | the same, the store in a new empty project | GitLab, Discord |
+| `gitlab::a_branch_store_reads_a_directory_past_its_first_page` | 101 ledger entries seeded on a new branch in herald's record format, the one GitLab's first page of 100 leaves out sealed with another key: `housekeep` names that one alone as unreadable | GitLab, Discord |
 | `forgejo::a_branch_store_starts_in_an_empty_repository_and_announces_a_release_once` | `announce --from forgejo` with the `forgejo-branch` store, in a new empty repository, posts a release of a second new repository once, its first write making the store's branch, and a second run sends nothing | Forgejo, Discord |
 
 ## What each needs
@@ -322,7 +323,10 @@ branches the checks make there, and herald's store and source use it. The
 empty-project check creates a private project in the group with the group's
 token, keeps herald's records there with it, and deletes the project after;
 GitLab.com keeps a deleted project for its retention period before it is
-gone.
+gone. The paging check seeds its records in one commit on a branch of its
+own made from the default branch, and deletes the branch after;
+`housekeep` there reads each of the 101 records with two requests, more
+than the 100 a minute GitLab.com's Free plan lets one user make.
 
 ### Forgejo
 

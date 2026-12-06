@@ -1,6 +1,6 @@
 # ADR-0120: A release is checked against the real services, each outcome read back through the service's own API
 
-**Status:** Accepted; supersedes in part [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md) decision 3, whose coverage exclusions it widens, and its "Live destination calls in CI" alternative
+**Status:** Accepted; supersedes in part [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md) decision 3, whose coverage exclusions it widens, and its "Live destination calls in CI" alternative; decision 1's seeded records amended in place on 2026-12-06
 **Date:** 2026-12-05
 
 ## Context
@@ -25,7 +25,11 @@ remembers to, and its outcome is what that person saw.
    exists with the right content, the thread holds the further parts, the
    pin is set, the edit is applied, the mail arrived with no `Bcc` header.
    Each cleans up what it made, whatever it found, where the service lets
-   it: no app may delete a Teams Workflows webhook's post.
+   it: no app may delete a Teams Workflows webhook's post. Where only many
+   records reach a path, such as a GitLab branch store's second page, the
+   check seeds them in herald's record format, which the crate writes with
+   code of its own, so a release reading records an earlier herald wrote
+   is checked too.
 
 2. **A check without its credentials is skipped.** Each check names the
    variables it needs. Where any is unset or empty, it is reported as
