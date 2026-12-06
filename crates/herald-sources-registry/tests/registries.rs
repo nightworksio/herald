@@ -437,6 +437,19 @@ mod registries {
     }
 
     #[test]
+    fn a_namespace_source_takes_no_missing() {
+        let scoped = RegistryOptions {
+            scope: Some("@acme".to_owned()),
+            missing: Some(herald_core::Missing::Wait),
+            ..RegistryOptions::default()
+        };
+        assert_eq!(
+            scoped.check(Registry::Npm),
+            Err("missing chooses what a poll makes of a package answered as not found, and a namespace source polls the packages its scope lists; remove missing".to_owned())
+        );
+    }
+
+    #[test]
     fn what_each_registry_is_and_takes_is_named() {
         let kinds: Vec<&str> = REGISTRIES.iter().map(|registry| registry.kind()).collect();
         assert_eq!(kinds, ["packagist", "crates-io", "npm", "docker-hub"]);

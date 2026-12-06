@@ -117,7 +117,7 @@ fn said(
                 "The source {name} could not read its CODEOWNERS file: its forge could not be reached."
             )];
         }
-        Err(Unpolled::Unreadable(_)) => {
+        Err(Unpolled::Unreadable(_) | Unpolled::Missing(_)) => {
             return vec![format!(
                 "The source {name} could not read its CODEOWNERS file: its forge's answer could not be read."
             )];

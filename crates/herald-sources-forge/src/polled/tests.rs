@@ -75,6 +75,7 @@ fn releases(
         pulls: crate::SourceOptions::default().pull_choice(),
         issues: crate::SourceOptions::default().issue_choice(),
         milestones: crate::SourceOptions::default().milestone_choice(),
+        missing: Missing::Fail,
     }
 }
 
@@ -739,3 +740,56 @@ fn a_repository_s_issues_are_polled_under_their_own_validators() {
 
 mod limits;
 mod pages;
+
+#[test]
+fn a_repository_answered_as_not_found_is_nothing_yet_where_its_source_waits_for_it() {
+    let gone = || answer(404, &json!({"message": "Not Found"}), None);
+    let source = |signal: Signal, missing: Missing| Releases {
+        missing,
+        ..releases(Forge::GitHub, &[signal], (PrereleaseRule::Either, 0))
+    };
+    let not_found = Err(Unpolled::Missing(
+        "GitHub's repository was not found".to_owned(),
+    ));
+    let waited = ScriptedHttp::new(vec![gone(), gone()]);
+    assert_eq!(
+        polled(&source(Signal::Release, Missing::Wait), &waited, None),
+        not_found
+    );
+    assert_eq!(waited.asked().len(), 2, "the repository is asked once");
+    let failed = ScriptedHttp::new(vec![gone(), gone()]);
+    assert_eq!(
+        polled(&source(Signal::Release, Missing::Fail), &failed, None),
+        Err(Unpolled::Unreadable(
+            "GitHub's repository was answered with 404; check the names and ids the config gives"
+                .to_owned()
+        ))
+    );
+    assert_eq!(failed.asked().len(), 2);
+    let listed_first = ScriptedHttp::new(vec![gone(), gone()]);
+    assert_eq!(
+        polled(
+            &source(Signal::Milestone, Missing::Wait),
+            &listed_first,
+            None
+        ),
+        not_found
+    );
+    let found = ScriptedHttp::new(vec![gone(), repository(Forge::GitHub)]);
+    let elsewhere = polled(&source(Signal::Milestone, Missing::Wait), &found, None);
+    assert!(
+        matches!(elsewhere, Err(Unpolled::Unreadable(_))),
+        "{elsewhere:?}"
+    );
+    let unasked = ScriptedHttp::new(Vec::new());
+    assert_eq!(
+        pollster::block_on(source(Signal::Release, Missing::Fail).awaited(&unasked)),
+        None
+    );
+    assert_eq!(unasked.asked().len(), 0);
+    let doctored = ScriptedHttp::new(vec![gone()]);
+    assert_eq!(
+        pollster::block_on(source(Signal::Release, Missing::Wait).awaited(&doctored)),
+        Some("GitHub's repository was not found".to_owned())
+    );
+}

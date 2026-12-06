@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use herald_core::{Cursor, Kind, Polled, SecretRef, Signal, Visibility};
+use herald_core::status::NOT_FOUND;
+use herald_core::{Cursor, Kind, Missing, Polled, SecretRef, Signal, Visibility};
 use herald_kinds::{
     Credential, Fault, Host, Permit, Poll, Polling, SourceConfig, SourceKind, Unpolled,
 };
@@ -152,16 +153,48 @@ impl SourceConfig for RegistrySource {
                     &self.options,
                 ),
                 token,
+                missing: self.options.missing(),
             })),
         }
     }
 }
 
-/// A package's versions, polled with the token the config names.
+/// Why a poll of a package its registry answers as not found reads
+/// nothing yet, where its source waits for it (ADR-0129).
+const UNPUBLISHED: &str = "the package was not found";
+
+/// A package's versions, polled with the token the config names, and
+/// what a poll makes of the package answered as not found (ADR-0129).
 #[derive(Debug)]
 pub(crate) struct Versions {
     pub(crate) package: Package,
     pub(crate) token: Option<Secret>,
+    pub(crate) missing: Missing,
+}
+
+impl Versions {
+    /// The registry's answer to its newest versions since `cursor`, asked
+    /// through `http`, and the bearer token it was asked with, where the
+    /// registry takes one.
+    async fn answer(
+        &self,
+        http: &dyn DynHttp,
+        cursor: Option<&Cursor>,
+    ) -> Result<(Response, Option<Secret>), Unpolled> {
+        let bearer = bearer(&self.package, http, self.token.as_ref()).await?;
+        let answer = Erased(http)
+            .send(self.package.versions_request(cursor, bearer.as_ref()))
+            .await
+            .map_err(Unpolled::unreachable)?;
+        Ok((answer, bearer))
+    }
+
+    /// Why it reads nothing yet, where its source waits for its package and
+    /// `answer`, the registry's, says it is not found.
+    fn missing_of(&self, answer: &Response) -> Option<String> {
+        (self.missing == Missing::Wait && answer.status == NOT_FOUND)
+            .then(|| UNPUBLISHED.to_owned())
+    }
 }
 
 impl Poll for Versions {
@@ -180,16 +213,15 @@ impl Poll for Versions {
         _: jiff::Timestamp,
     ) -> Boxed<'a, Result<Option<Polled>, Unpolled>> {
         Box::pin(async move {
-            let package = &self.package;
-            let bearer = bearer(package, http, self.token.as_ref()).await?;
-            let http = Erased(http);
-            let answer = http
-                .send(package.versions_request(cursor, bearer.as_ref()))
-                .await
-                .map_err(Unpolled::unreachable)?;
+            let (answer, bearer) = self.answer(http, cursor).await?;
             if Registry::unchanged(&answer) {
                 return Ok(None);
             }
+            if let Some(reason) = self.missing_of(&answer) {
+                return Err(Unpolled::Missing(reason));
+            }
+            let package = &self.package;
+            let http = Erased(http);
             let since =
                 cursor.and_then(|cursor| cursor.reached.get(Signal::Package.name()).copied());
             let reading = package.reading();
@@ -210,6 +242,16 @@ impl Poll for Versions {
                 .versions(&pages, since)
                 .map(Some)
                 .map_err(Unpolled::unreadable)
+        })
+    }
+
+    fn awaited<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Option<String>> {
+        Box::pin(async move {
+            if self.missing != Missing::Wait {
+                return None;
+            }
+            let (answer, _) = self.answer(http, None).await.ok()?;
+            self.missing_of(&answer)
         })
     }
 }

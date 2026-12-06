@@ -323,6 +323,35 @@ fn a_source_that_cannot_be_read_or_reached_stops_its_poll() {
 }
 
 #[test]
+fn a_source_waiting_for_its_repository_reads_it_not_found_as_nothing_yet() {
+    let store = healthy();
+    let mut config = config("");
+    forged(&mut config, |options| {
+        options.missing = Some(herald_core::Missing::Wait);
+    });
+    let body = releases(&["v1"]);
+    assert_eq!(
+        swept(
+            &config,
+            &store,
+            &Script::answering(&[(RELEASES, 200, &body), (REPOSITORY.0, 404, "{}")])
+        ),
+        Sweep::Missing("GitHub's repository was not found".to_owned())
+    );
+    assert!(cursor(&store).is_none());
+    assert_eq!(
+        swept(
+            &config,
+            &store,
+            &Script::answering(&[(RELEASES, 500, "{}"), REPOSITORY, REPOSITORY])
+        ),
+        Sweep::Stopped(Stop::Source(
+            "GitHub's releases was answered with 500".to_owned()
+        ))
+    );
+}
+
+#[test]
 fn a_source_token_is_resolved_with_the_rest_of_the_config() {
     let mut config = config("");
     forged(&mut config, |options| {

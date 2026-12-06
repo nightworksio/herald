@@ -3,8 +3,8 @@ use std::num::NonZeroUsize;
 
 use herald_core::merging::Update;
 use herald_core::{
-    CodeownersRef, Duration, Glob, Prefer, PrereleaseRule, SecretRef, Signal, Size, Visibility,
-    Zoning, path_of_names, web_url,
+    CodeownersRef, Duration, Glob, Missing, Prefer, PrereleaseRule, SecretRef, Signal, Size,
+    Visibility, Zoning, path_of_names, web_url,
 };
 use herald_wire::{PARSE_LIMIT, Reading};
 
@@ -117,6 +117,13 @@ pub struct SourceOptions {
     /// announces only what it publishes after it was found.
     #[serde(default)]
     pub backfill: usize,
+    /// What a poll makes of its repository answered as not found (404): a
+    /// failed poll ("fail"), counted towards `[run] failing_polls`; or
+    /// nothing yet ("wait"), read again at the next poll and never a failed
+    /// poll, which `herald doctor --online` names. A 404 for anything else,
+    /// such as a release or a tag, fails the poll either way, and an owner
+    /// source takes none. "fail" where absent (ADR-0129).
+    pub missing: Option<Missing>,
     /// The secret the forge signs its webhook deliveries to `herald server`
     /// with: GitHub's and Forgejo's webhook secret, or GitLab's signing
     /// token (ADR-0007). An owner source takes its repositories' and its
@@ -508,8 +515,9 @@ impl SourceOptions {
     ///
     /// When neither or both of `repository` and `owner` are given, either
     /// is not a path the forge names one by, an owner's key is given
-    /// without `owner`, a glob cannot be read, `most_members` is over its
-    /// most, or `api` is not a web address.
+    /// without `owner`, an owner source gives `missing`, a glob cannot be
+    /// read, `most_members` is over its most, or `api` is not a web
+    /// address.
     pub fn check(&self, forge: Forge) -> Result<(), String> {
         match (&self.repository, &self.owner) {
             (Some(repository), None) => self.repository_check(forge, repository)?,
@@ -524,6 +532,7 @@ impl SourceOptions {
                 ));
             }
         }
+        self.missing_check()?;
         self.app_check(forge)?;
         self.hooks_check(forge)?;
         self.signals_check(forge)?;
@@ -577,6 +586,7 @@ mod hooks;
 mod issues;
 mod merging;
 mod milestones;
+mod missing;
 mod overrides;
 mod owner;
 mod packages;

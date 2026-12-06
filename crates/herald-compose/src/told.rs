@@ -5,8 +5,10 @@ mod merging;
 
 pub use merging::{queue_lines, stepped};
 
+use std::collections::BTreeSet;
+
 use herald_config::Level;
-use herald_core::{Chore, Identity, Printed, Schedule, Step};
+use herald_core::{Chore, Identity, Printed, Schedule, Signal, Step};
 use herald_flows::{
     Announced, Chored, Did, FollowError, Followed, Fresh, Housekept, HousekeptSchedule, Interacted,
     Job, Outcome, Pressing, Remembered, Stop, Sweep, Swept, Withheld, Worked,
@@ -145,6 +147,40 @@ pub fn polled_as(swept: &Swept, printed: Printed) -> Vec<Told> {
     swept_as(&source, &swept.outcome, printed)
 }
 
+/// What a poll's line of `source` opens with, on the source's `first`
+/// poll or the first of each signal `begun` names, where it found `found`
+/// and announced `new`.
+fn polled_head(
+    source: &str,
+    (first, begun): (bool, &BTreeSet<Signal>),
+    (found, new): (usize, usize),
+) -> String {
+    if first {
+        format!("{source}: first poll found {found}; {new} announced, as backfill asks")
+    } else if begun.is_empty() {
+        format!("{source}: {found} found, {new} new")
+    } else {
+        let names: Vec<&str> = begun.iter().map(|signal| signal.name()).collect();
+        format!(
+            "{source}: {found} found, {new} new; first poll of {}, whose events are announced as backfill asks",
+            names.join(", ")
+        )
+    }
+}
+
+/// What a poll's line says of its cursor, as `cursor` says it was
+/// remembered.
+fn polled_tail(cursor: &Remembered) -> String {
+    match cursor {
+        Remembered::Advanced => String::new(),
+        Remembered::Kept => "; a route stopped, so the next poll offers them again".to_owned(),
+        Remembered::Failed(stop) => format!(
+            "; the cursor stays where it was: {}. The next poll offers them again",
+            why(stop)
+        ),
+    }
+}
+
 /// What `outcome`, a sweep of `source`, says, its events named as `printed`
 /// says.
 fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
@@ -166,6 +202,9 @@ fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
         Sweep::Stopped(stop) => vec![Told::error(format!(
             "{source}: stopped: {}. The next poll asks again.",
             why(stop)
+        ))],
+        Sweep::Missing(reason) => vec![Told::info(format!(
+            "{source}: {reason}. The next poll reads it again, as missing = \"wait\" says."
         ))],
         Sweep::Listed {
             members,
@@ -194,29 +233,11 @@ fn swept_as(source: &str, outcome: &Sweep, printed: Printed) -> Vec<Told> {
             cursor,
             remembers,
         } => {
-            let new = announced.len();
-            let head = if *first {
-                format!("{source}: first poll found {found}; {new} announced, as backfill asks")
-            } else if begun.is_empty() {
-                format!("{source}: {found} found, {new} new")
-            } else {
-                let names: Vec<&str> = begun.iter().map(|signal| signal.name()).collect();
-                format!(
-                    "{source}: {found} found, {new} new; first poll of {}, whose events are announced as backfill asks",
-                    names.join(", ")
-                )
-            };
-            let tail = match cursor {
-                Remembered::Advanced => String::new(),
-                Remembered::Kept => {
-                    "; a route stopped, so the next poll offers them again".to_owned()
-                }
-                Remembered::Failed(stop) => format!(
-                    "; the cursor stays where it was: {}. The next poll offers them again",
-                    why(stop)
-                ),
-            };
-            let mut lines = vec![Told::at(standing(cursor), format!("{head}{tail}"))];
+            let head = polled_head(&source, (*first, begun), (*found, announced.len()));
+            let mut lines = vec![Told::at(
+                standing(cursor),
+                format!("{head}{}", polled_tail(cursor)),
+            )];
             if *cut {
                 lines.push(Told::warn(format!(
                     "{source}: a listing stopped at the most pages one poll reads before it reached what the poll before had read; raise the source's pages, or poll it more often"

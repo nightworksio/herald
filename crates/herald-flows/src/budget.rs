@@ -168,7 +168,12 @@ impl<'a, H: Http, C: Clock> Budgeted<'a, H, C> {
             (None, Unpolled::Unreachable(reason)) => {
                 format!("its forge could not be reached: {reason}")
             }
-            (None, Unpolled::Unreadable(reason) | Unpolled::RateLimited(reason)) => {
+            (
+                None,
+                Unpolled::Unreadable(reason)
+                | Unpolled::RateLimited(reason)
+                | Unpolled::Missing(reason),
+            ) => {
                 format!("its {what} could not be read: {reason}")
             }
         }
@@ -285,5 +290,44 @@ mod tests {
         );
         assert_eq!(budget(32).allows(NOW, 1), Ok(()));
         assert!(budget(usize::MAX).allows(NOW, usize::MAX).is_err());
+    }
+
+    #[test]
+    fn a_failed_read_leaves_its_section_unread_as_the_failure_or_the_budget_says() {
+        let http = herald_testing::ScriptedHttp::new(Vec::new());
+        let clock = herald_testing::FakeClock::at(NOW);
+        let budgeted = Budgeted::new(&http, Budget::UNBOUNDED, &clock);
+        let said = |unpolled| budgeted.unread(unpolled);
+        assert_eq!(
+            said(Unpolled::Missing("cli/cli was not found".to_owned())),
+            "its runs could not be read: cli/cli was not found"
+        );
+        assert_eq!(
+            said(Unpolled::Unreadable("bad".to_owned())),
+            "its runs could not be read: bad"
+        );
+        assert_eq!(
+            said(Unpolled::RateLimited("slow".to_owned())),
+            "its runs could not be read: slow"
+        );
+        assert_eq!(
+            said(Unpolled::Unreachable("down".to_owned())),
+            "its forge could not be reached: down"
+        );
+        let ended = Budget {
+            until: Some(NOW),
+            spare: SignedDuration::from_secs(1),
+            requests: None,
+        };
+        let refusing = Budgeted::new(&http, ended, &clock);
+        let request = Request::new(
+            herald_ports::Method::Get,
+            herald_ports::SecretText::plain("https://forge.example/x"),
+        );
+        assert!(pollster::block_on(refusing.send(request)).is_err());
+        assert_eq!(
+            refusing.unread(Unpolled::Unreachable("down".to_owned())),
+            BUDGET_ENDED
+        );
     }
 }

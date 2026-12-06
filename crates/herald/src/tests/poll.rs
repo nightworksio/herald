@@ -117,6 +117,41 @@ fn a_poll_that_stops_says_what_the_next_poll_does() {
 }
 
 #[test]
+fn a_repository_a_source_waits_for_is_read_again_and_never_fails_the_run() {
+    let setup = setup(&CONFIG.replace(
+        "repository = \"cli/cli\"\n",
+        "repository = \"cli/cli\"\nmissing = \"wait\"\n",
+    ));
+    let world = World::default();
+    forge(&world, (200, &["v1"]));
+    world
+        .state
+        .lock()
+        .unwrap()
+        .forge
+        .insert(REPOSITORY.to_owned(), (404, "{}".to_owned()));
+    for _ in 0..4 {
+        let waited = herald(&setup, &world, &POLL);
+        assert_eq!(
+            (waited.code, waited.out.as_str()),
+            (
+                DONE,
+                "cli: GitHub's repository was not found. The next poll reads it again, as missing = \"wait\" says.\n"
+            )
+        );
+    }
+    forge(&world, (200, &["v1"]));
+    let found = herald(&setup, &world, &POLL);
+    assert_eq!(
+        (found.code, found.out.as_str()),
+        (
+            DONE,
+            "cli: first poll found 1; 0 announced, as backfill asks\n"
+        )
+    );
+}
+
+#[test]
 fn a_config_without_sources_has_nothing_to_poll() {
     let sourceless = "version = 1\n[store]\nkind = \"git-branch\"\nkey = { secret = \"HERALD_STORE_KEY\" }\n[destinations.discord]\nkind = \"discord\"\ntoken = { secret = \"HERALD_DISCORD_TOKEN\" }\n";
     let idle = herald(&setup(sourceless), &World::default(), &POLL);
@@ -225,6 +260,10 @@ fn a_round_stops_where_it_or_a_route_it_released_or_withdrew_through_stopped() {
         (withdrawn(stop()), true),
         (withdrawn(Outcome::AlreadyAnnounced), false),
         (Sweep::Unchanged, false),
+        (
+            Sweep::Missing("GitHub's repository was not found".to_owned()),
+            false,
+        ),
         (failed(Ok(2)), false),
         (failed(Ok(3)), true),
         (failed(Err("down".to_owned())), true),

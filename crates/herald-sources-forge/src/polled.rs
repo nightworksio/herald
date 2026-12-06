@@ -2,9 +2,11 @@
 //! releases, its tags, its packages' versions, or several, each asked with
 //! its own validators (ADR-0031, ADR-0035).
 
-use herald_core::{Address, Cursor, Event, Identity, Polled, Signal};
+use herald_core::status::NOT_FOUND;
+use herald_core::{Address, Cursor, Event, Identity, Missing, Polled, Signal};
 use herald_kinds::{Poll, Unpolled};
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Response};
+use herald_wire::SourceError;
 
 use crate::alerts;
 use crate::forge::{Repository, validators};
@@ -23,7 +25,8 @@ use crate::{Forge, Origin, Signals, Token};
 /// A repository's releases, tags and package versions, as its source's
 /// signals ask, polled with the token the config names, and announced as
 /// of the project a template named, where one did; who may see it, where
-/// its owner's listing said.
+/// its owner's listing said; and what a poll makes of the repository
+/// answered as not found (ADR-0129).
 #[derive(Debug)]
 pub(crate) struct Releases {
     pub(crate) origin: Origin,
@@ -41,6 +44,7 @@ pub(crate) struct Releases {
     pub(crate) pulls: PullChoice,
     pub(crate) issues: IssueChoice,
     pub(crate) milestones: MilestoneChoice,
+    pub(crate) missing: Missing,
 }
 
 /// What a poll asked of a repository's runs and alerts, with the
@@ -343,6 +347,7 @@ pub async fn tag_event_of(
         pulls: crate::SourceOptions::default().pull_choice(),
         issues: crate::SourceOptions::default().issue_choice(),
         milestones: crate::SourceOptions::default().milestone_choice(),
+        missing: Missing::Fail,
     };
     let http = Erased(http);
     let forge = origin.forge();
@@ -478,6 +483,136 @@ impl Releases {
     }
 }
 
+impl Releases {
+    /// What a poll at `now` since `cursor` finds through `http`, or nothing
+    /// where nothing changed.
+    async fn found(
+        &self,
+        http: &Erased<'_, dyn DynHttp + '_>,
+        (cursor, now): (Option<&Cursor>, jiff::Timestamp),
+    ) -> Result<Option<Polled>, Unpolled> {
+        let token = self.token.as_ref();
+        let releases = if self.signals.takes(Signal::Release) {
+            let first = self
+                .ask(http, self.origin.releases_request(cursor, token)?)
+                .await?;
+            Some(self.releases_back(http, first, cursor).await?)
+        } else {
+            None
+        };
+        let kept = cursor.and_then(|cursor| cursor.validators(Signal::Tag));
+        let tags = if self.signals.takes(Signal::Tag) {
+            Some(
+                self.ask(http, self.origin.tags_request(kept, token)?)
+                    .await?,
+            )
+        } else {
+            None
+        };
+        let listed = self.listed(http, (cursor, now)).await?;
+        let asks_packages = self.signals.takes(Signal::Package);
+        let asked = releases.as_ref().is_some_and(Back::changed)
+            || changed(tags.as_ref())
+            || listed.changed();
+        if !asked && (!asks_packages || matches!(self.list, PackageList::Kept)) {
+            return Ok(None);
+        }
+        let described = self
+            .ask(http, self.origin.repository_request(token)?)
+            .await?;
+        let forge = self.origin.forge();
+        let repository = forge
+            .repository(&described)
+            .map_err(|error| self.unread(&described, error))?;
+        let origin = self
+            .origin
+            .described(&described)
+            .map_err(Unpolled::unreadable)?;
+        let packaged = if asks_packages {
+            let asking = Asking {
+                origin: &self.origin,
+                token,
+                packaging: &self.packaging,
+                rule: self.signals.prerelease,
+                list: &self.list,
+                repository: self.visibility,
+            };
+            Some(packaged_of(http, &asking, (&repository, &described), cursor).await?)
+        } else {
+            None
+        };
+        if !asked && !packaged.as_ref().is_some_and(|packaged| packaged.changed) {
+            return Ok(None);
+        }
+        let mut polled = match &releases {
+            Some(read) if read.changed() => self.released(&repository, read, cursor)?,
+            Some(_) => Polled {
+                etag: cursor.and_then(|cursor| cursor.etag.clone()),
+                last_modified: cursor.and_then(|cursor| cursor.last_modified.clone()),
+                reached: reached(cursor, RELEASES)
+                    .map(|reached| (RELEASES.to_owned(), reached))
+                    .into_iter()
+                    .collect(),
+                ..Polled::default()
+            },
+            None => Polled::default(),
+        };
+        if let Some(answer) = tags {
+            let validators = if changed(Some(&answer)) {
+                let validators = validators(&answer);
+                let tagged = self
+                    .tagged(http, (&repository, answer), (&polled.events, cursor))
+                    .await?;
+                polled.events.extend(tagged.events);
+                polled.passed = tagged.passed;
+                polled.cut |= tagged.cut;
+                validators
+            } else {
+                kept.cloned().unwrap_or_default()
+            };
+            polled.signals.insert(Signal::Tag, validators);
+        }
+        let polled = match packaged {
+            Some(packaged) => merged(Some(polled), packaged, cursor).unwrap_or_default(),
+            None => polled,
+        };
+        let mut polled = listed.merged(polled, &repository)?;
+        polled
+            .events
+            .sort_by_key(|event| std::cmp::Reverse(event.occurred()));
+        polled.watched = self.watched;
+        let polled = crate::first::signalled(polled, cursor, &self.signals);
+        projected(originated(polled, &origin), self.project.clone()).map(Some)
+    }
+
+    /// Why a read of its repository answered with `described` stops on
+    /// `error`: nothing yet, where its source waits for a repository the
+    /// forge answered as not found (ADR-0129).
+    fn unread(&self, described: &Response, error: SourceError) -> Unpolled {
+        self.missing_of(described)
+            .map_or_else(|| crate::limited::unread(error), Unpolled::Missing)
+    }
+
+    /// Why it reads nothing yet, where its source waits for its repository
+    /// and `described`, the forge's answer to the repository, says it is
+    /// not found.
+    fn missing_of(&self, described: &Response) -> Option<String> {
+        (self.missing == Missing::Wait && described.status == NOT_FOUND)
+            .then(|| format!("{} was not found", self.origin.forge().api().repository))
+    }
+
+    /// Why it reads nothing yet, its repository asked through `http`, where
+    /// its source waits for it and the forge answers it as not found.
+    async fn awaiting(&self, http: &Erased<'_, dyn DynHttp + '_>) -> Option<String> {
+        if self.missing != Missing::Wait {
+            return None;
+        }
+        let request = self.origin.repository_request(self.token.as_ref()).ok()?;
+        let described = self.ask(http, request).await.ok()?;
+        self.missing_of(&described)
+    }
+}
+
 impl Poll for Releases {
     fn api(&self) -> &str {
         self.origin.api()
@@ -499,98 +634,20 @@ impl Poll for Releases {
     ) -> Boxed<'a, Result<Option<Polled>, Unpolled>> {
         Box::pin(async move {
             let http = Erased(http);
-            let token = self.token.as_ref();
-            let releases = if self.signals.takes(Signal::Release) {
-                let first = self
-                    .ask(&http, self.origin.releases_request(cursor, token)?)
-                    .await?;
-                Some(self.releases_back(&http, first, cursor).await?)
-            } else {
-                None
-            };
-            let kept = cursor.and_then(|cursor| cursor.validators(Signal::Tag));
-            let tags = if self.signals.takes(Signal::Tag) {
-                Some(
-                    self.ask(&http, self.origin.tags_request(kept, token)?)
-                        .await?,
-                )
-            } else {
-                None
-            };
-            let listed = self.listed(&http, (cursor, now)).await?;
-            let asks_packages = self.signals.takes(Signal::Package);
-            let asked = releases.as_ref().is_some_and(Back::changed)
-                || changed(tags.as_ref())
-                || listed.changed();
-            if !asked && (!asks_packages || matches!(self.list, PackageList::Kept)) {
-                return Ok(None);
+            match Box::pin(self.found(&http, (cursor, now))).await {
+                Err(unpolled @ Unpolled::Unreadable(_)) => Err(self
+                    .awaiting(&http)
+                    .await
+                    .map_or(unpolled, Unpolled::Missing)),
+                found => found,
             }
-            let described = self
-                .ask(&http, self.origin.repository_request(token)?)
-                .await?;
-            let forge = self.origin.forge();
-            let repository = forge
-                .repository(&described)
-                .map_err(crate::limited::unread)?;
-            let origin = self
-                .origin
-                .described(&described)
-                .map_err(Unpolled::unreadable)?;
-            let packaged = if asks_packages {
-                let asking = Asking {
-                    origin: &self.origin,
-                    token,
-                    packaging: &self.packaging,
-                    rule: self.signals.prerelease,
-                    list: &self.list,
-                    repository: self.visibility,
-                };
-                Some(packaged_of(&http, &asking, (&repository, &described), cursor).await?)
-            } else {
-                None
-            };
-            if !asked && !packaged.as_ref().is_some_and(|packaged| packaged.changed) {
-                return Ok(None);
-            }
-            let mut polled = match &releases {
-                Some(read) if read.changed() => self.released(&repository, read, cursor)?,
-                Some(_) => Polled {
-                    etag: cursor.and_then(|cursor| cursor.etag.clone()),
-                    last_modified: cursor.and_then(|cursor| cursor.last_modified.clone()),
-                    reached: reached(cursor, RELEASES)
-                        .map(|reached| (RELEASES.to_owned(), reached))
-                        .into_iter()
-                        .collect(),
-                    ..Polled::default()
-                },
-                None => Polled::default(),
-            };
-            if let Some(answer) = tags {
-                let validators = if changed(Some(&answer)) {
-                    let validators = validators(&answer);
-                    let tagged = self
-                        .tagged(&http, (&repository, answer), (&polled.events, cursor))
-                        .await?;
-                    polled.events.extend(tagged.events);
-                    polled.passed = tagged.passed;
-                    polled.cut |= tagged.cut;
-                    validators
-                } else {
-                    kept.cloned().unwrap_or_default()
-                };
-                polled.signals.insert(Signal::Tag, validators);
-            }
-            let polled = match packaged {
-                Some(packaged) => merged(Some(polled), packaged, cursor).unwrap_or_default(),
-                None => polled,
-            };
-            let mut polled = listed.merged(polled, &repository)?;
-            polled
-                .events
-                .sort_by_key(|event| std::cmp::Reverse(event.occurred()));
-            polled.watched = self.watched;
-            let polled = crate::first::signalled(polled, cursor, &self.signals);
-            projected(originated(polled, &origin), self.project.clone()).map(Some)
+        })
+    }
+
+    fn awaited<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Option<String>> {
+        Box::pin(async move {
+            let http = Erased(http);
+            self.awaiting(&http).await
         })
     }
 }

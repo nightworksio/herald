@@ -161,11 +161,17 @@ pub async fn online<H: Http, G: Signer>(
 }
 
 /// What each of `sources`' own check of what it reaches through its `Http`
-/// finds wrong (ADR-0042).
+/// finds wrong (ADR-0042), and what each that waits for what it names
+/// finds not yet there (ADR-0129).
 async fn probed(sources: &[(&PreparedSource, &dyn DynHttp)]) -> Findings {
     let mut findings = Findings::default();
     for (source, http) in sources {
         let name = source.name.as_str();
+        if let Some(why) = source.poll.awaited(*http).await {
+            findings.notes.push(format!(
+                "The source {name}: {why}; each poll reads it again until it is found, as missing = \"wait\" says."
+            ));
+        }
         findings
             .gaps
             .extend(source.poll.probed(*http).await.into_iter().map(|probed| {

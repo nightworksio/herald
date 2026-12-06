@@ -76,6 +76,7 @@ fn releases(forge: Forge, chosen: SourceOptions) -> Releases {
         pulls: crate::SourceOptions::default().pull_choice(),
         issues: crate::SourceOptions::default().issue_choice(),
         milestones: crate::SourceOptions::default().milestone_choice(),
+        missing: options.missing(),
     }
 }
 

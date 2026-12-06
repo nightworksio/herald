@@ -463,6 +463,16 @@ impl Polling {
             Self::Pull(_) | Self::Unpolled => Box::pin(std::future::ready(Vec::new())),
         }
     }
+
+    /// Why it reads nothing yet, asked through `http`, where it is polled
+    /// as one whose source waits for what it names and that is answered as
+    /// not found (ADR-0129), for the doctor to name.
+    pub fn awaited<'a>(&'a self, http: &'a dyn DynHttp) -> Boxed<'a, Option<String>> {
+        match self {
+            Self::One(poll) => poll.awaited(http),
+            Self::Many(_) | Self::Pull(_) | Self::Unpolled => Box::pin(std::future::ready(None)),
+        }
+    }
 }
 
 /// A source that expands to an owner's repositories, each polled on its
@@ -866,6 +876,13 @@ pub trait Poll: fmt::Debug + Send + Sync {
     fn probed<'a>(&'a self, _http: &'a dyn DynHttp) -> Boxed<'a, Vec<Probed>> {
         Box::pin(std::future::ready(Vec::new()))
     }
+
+    /// Why it reads nothing yet, asked through `http`, where its source
+    /// waits for what it names (`missing = "wait"`) and that is answered as
+    /// not found (ADR-0129); nothing otherwise.
+    fn awaited<'a>(&'a self, _http: &'a dyn DynHttp) -> Boxed<'a, Option<String>> {
+        Box::pin(std::future::ready(None))
+    }
 }
 
 /// Why a poll found nothing to read.
@@ -879,6 +896,10 @@ pub enum Unpolled {
     /// reached, as the reason says, with when it resets where the forge
     /// said: never a refusal, so nothing folds in its place.
     RateLimited(String),
+    /// What its source names was answered as not found, as the reason
+    /// says, where the source waits for it (`missing = "wait"`, ADR-0129):
+    /// nothing yet, and never a failed poll.
+    Missing(String),
 }
 
 impl Unpolled {
@@ -896,7 +917,10 @@ impl Unpolled {
     #[must_use]
     pub fn into_reason(self) -> String {
         match self {
-            Self::Unreachable(said) | Self::Unreadable(said) | Self::RateLimited(said) => said,
+            Self::Unreachable(said)
+            | Self::Unreadable(said)
+            | Self::RateLimited(said)
+            | Self::Missing(said) => said,
         }
     }
 }
