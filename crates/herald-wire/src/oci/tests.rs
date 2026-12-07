@@ -279,6 +279,88 @@ fn a_blob_redirected_anywhere_else_or_to_an_address_naming_a_user_is_not_followe
     }
 }
 
+fn challenged_from(origin: &str) -> Response {
+    Response {
+        headers: vec![(
+            "WWW-Authenticate".to_owned(),
+            format!(r#"Bearer realm="{origin}/token",service="registry""#),
+        )],
+        ..answer(401, "")
+    }
+}
+
+#[test]
+fn a_token_is_asked_of_the_auth_the_registry_trusts_and_of_no_other_origin() {
+    let mut reached = Reached::naming("https://registry.example", None);
+    let http = ScriptedHttp::new(vec![challenged_from("https://auth.example")]);
+    let failure = pulled(&reached, &http, &|_| false, 30).unwrap_err();
+    assert_eq!(failure.key, "auth");
+    assert!(
+        failure.why.contains("https://auth.example"),
+        "{}",
+        failure.why
+    );
+    assert_eq!(http.requests().len(), 1);
+
+    reached.auth = Some("https://auth.example".to_owned());
+    let http = ScriptedHttp::new(vec![
+        challenged_from("https://auth.example"),
+        answer(200, r#"{"token":"anon"}"#),
+        tags(&["1.0"]),
+    ]);
+    assert_eq!(
+        pulled(&reached, &http, &|_| false, 30).unwrap().tags,
+        ["1.0"]
+    );
+    let requests = http.requests();
+    assert_eq!(
+        requests[1].url.expose(),
+        "https://auth.example/token?service=registry&scope=repository%3Aacme%2Fapp%3Apull"
+    );
+    assert_eq!(authorization(&requests[2]).as_deref(), Some("Bearer anon"));
+}
+
+#[test]
+fn a_listing_may_hold_as_many_tags_as_most_tags_and_not_one_more() {
+    let mut reached = Reached::naming(GHCR_URL, None);
+    reached.most_tags = 2;
+    let http = ScriptedHttp::new(vec![tags(&["1.0", "2.0"])]);
+    assert_eq!(
+        pulled(&reached, &http, &|_| false, 30).unwrap().tags,
+        ["1.0", "2.0"]
+    );
+    let http = ScriptedHttp::new(vec![tags(&["1.0", "2.0", "3.0"])]);
+    let failure = pulled(&reached, &http, &|_| false, 30).unwrap_err();
+    assert_eq!(failure.key, "most_tags");
+    assert_eq!(
+        failure.why,
+        "acme/app lists more than 2 tags, most_tags; raise it, or name another repository"
+    );
+}
+
+#[test]
+fn a_tag_whose_image_names_no_time_is_dated_when_the_registry_answered_for_it() {
+    let reached = Reached::naming(GHCR_URL, None);
+    let manifest = Response {
+        headers: vec![(
+            "Date".to_owned(),
+            "Tue, 17 Nov 2026 11:00:00 GMT".to_owned(),
+        )],
+        ..answer(200, r#"{"config":{"digest":"sha256:a"}}"#)
+    };
+    let http = ScriptedHttp::new(vec![
+        tags(&["1.0"]),
+        manifest,
+        redirect("https://cdn.example/a"),
+    ]);
+    let found = pulled(&reached, &http, &|_| true, 1).unwrap();
+    assert_eq!(
+        found.dated,
+        [("1.0".to_owned(), "2026-11-17T11:00:00Z".parse().unwrap())]
+    );
+    assert_eq!(http.requests().len(), 3);
+}
+
 #[test]
 fn a_tag_s_time_is_believed_only_within_five_minutes_past_the_round() {
     let late: Timestamp = "2026-11-17T12:06:00Z".parse().unwrap();
