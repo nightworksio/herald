@@ -46,14 +46,14 @@ pub(super) async fn standings_kept<S: Cursors>(
     let first = checks.written(store.put_standings(&stood, None).await?);
     let read = store.standings().await?;
     checks.ensure(
-        read.as_ref().map(|read| (&read.value, read.version)) == Some((&stood, first)),
-        "how sources stood was not read back as written, at its version",
-    );
-    checks.ensure(
-        read.as_ref().is_some_and(|read| {
+        read.as_ref().is_none_or(|read| {
             read.value.of("gate").failed == 2 && read.value.of("runs").cut == Some(NOON)
         }),
         "how sources stood was read back without each source's own standing",
+    );
+    checks.ensure(
+        read.as_ref().map(|read| (&read.value, read.version)) == Some((&stood, first)),
+        "how sources stood was not read back as written, at its version",
     );
     checks.ensure(
         store.put_standings(&stood, None).await? == Written::Conflict,

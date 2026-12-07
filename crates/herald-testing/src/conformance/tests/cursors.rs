@@ -150,7 +150,11 @@ impl Cursors for Faulty {
             }
             _ => expected,
         };
-        self.inner.put_standings(standings, expected).await
+        let mut kept = standings.clone();
+        if self.fault == Fault::KeepsPartOfStandings {
+            kept.sources.pop_last();
+        }
+        self.inner.put_standings(&kept, expected).await
     }
 }
 
@@ -159,6 +163,14 @@ fn a_store_that_overwrites_how_sources_stood_is_refused() {
     refused(&[(
         Fault::OverwritesStandings,
         "how sources stood was written as new over a record that exists",
+    )]);
+}
+
+#[test]
+fn a_store_that_keeps_how_only_some_sources_stood_is_refused() {
+    refused(&[(
+        Fault::KeepsPartOfStandings,
+        "how sources stood was read back without each source's own standing",
     )]);
 }
 
