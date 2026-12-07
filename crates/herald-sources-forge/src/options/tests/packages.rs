@@ -98,6 +98,14 @@ fn a_github_source_reads_named_images_through_the_registry_with_no_token() {
         Ok(())
     );
     assert_eq!(
+        SourceOptions {
+            packages: vec!["app-2".to_owned(), "tools/cli.v2_x".to_owned()],
+            ..pulled(SourceOptions::default())
+        }
+        .check(Forge::GitHub),
+        Ok(())
+    );
+    assert_eq!(
         pulled(SourceOptions {
             package_types: Some(vec!["container".to_owned()]),
             ..SourceOptions::default()

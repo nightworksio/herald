@@ -9,7 +9,7 @@ use herald_core::merging::{ChatMark, Enter, EnteredBy, MOST_ENTERED, RuleMark, U
 use herald_core::{MOST_RUNS, Permission};
 use herald_kinds::{
     Branched, Candidate, EnterAsked, Entered, Gesture, Holds, Marked, MergeReader, Methods, Plan,
-    Proved, RuleAsked, TakenBack, Unpolled, WRITERS_UNSAID, Writers,
+    Proved, RuleAsked, TakenBack, Unpolled, Writers,
 };
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Request};
 use jiff::{SignedDuration, Timestamp};
@@ -939,10 +939,7 @@ impl MergeReader for ForgeMergeReader {
         Box::pin(async move {
             match self.forge() {
                 Forge::GitHub => writers::writers(self, &Erased(http), branch).await,
-                Forge::GitLab | Forge::Forgejo => Writers {
-                    unread: vec![WRITERS_UNSAID.to_owned()],
-                    ..Writers::default()
-                },
+                Forge::GitLab | Forge::Forgejo => Writers::unsaid(),
             }
         })
     }
