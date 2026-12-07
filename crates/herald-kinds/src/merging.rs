@@ -334,12 +334,7 @@ pub trait MergeReader: fmt::Debug + Send + Sync {
     /// [`Writers`] says, its workflows read on `branch`, asked through
     /// `http`; none and [`WRITERS_UNSAID`] where the reader never says.
     fn writers<'a>(&'a self, _http: &'a dyn DynHttp, _branch: &'a str) -> Boxed<'a, Writers> {
-        Box::pin(async {
-            Writers {
-                unread: vec![WRITERS_UNSAID.to_owned()],
-                ..Writers::default()
-            }
-        })
+        Box::pin(async { Writers::unsaid() })
     }
 
     /// The newest failed runs on the head of `failed` whose job of its
@@ -364,6 +359,18 @@ pub struct Writers {
     pub apps: Vec<WritingApp>,
     /// Each part that could not be read, with why.
     pub unread: Vec<String>,
+}
+
+impl Writers {
+    /// What a reader that does not say who else may write gives: no
+    /// writer, and [`WRITERS_UNSAID`] unread.
+    #[must_use]
+    pub fn unsaid() -> Self {
+        Self {
+            unread: vec![WRITERS_UNSAID.to_owned()],
+            ..Self::default()
+        }
+    }
 }
 
 /// An App installed on a repository's owner with write access to the
