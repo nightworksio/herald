@@ -99,9 +99,9 @@ impl Files for Given<'_> {
 
 /// The files `files` gives a config, on the host `host`, whose variables it
 /// reads.
-struct Hosted<'a> {
-    files: Given<'a>,
-    host: &'a JsHost,
+pub(super) struct Hosted<'a> {
+    pub(super) files: Given<'a>,
+    pub(super) host: &'a JsHost,
 }
 
 impl Files for Hosted<'_> {
