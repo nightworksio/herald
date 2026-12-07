@@ -776,6 +776,7 @@ fn a_herald_source_fitted_to_the_store_names_what_was_lowered_with_its_pages() {
     );
 }
 
+mod layered;
 mod markers;
 mod merging;
 mod off;

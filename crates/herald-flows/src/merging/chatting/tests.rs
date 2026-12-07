@@ -258,10 +258,25 @@ fn a_queue_entered_by_a_rule_reads_the_rule_entries_kept_now_and_no_chat_gesture
     let http = ScriptedHttp::new(Vec::new());
     let asked = crate::merging::asked(&ruled);
     assert_eq!(
-        refusal(pollster::block_on(chatting.entered(&http, "main", asked))),
-        "entered"
+        [
+            refusal(pollster::block_on(chatting.entered(&http, "main", asked))),
+            refusal(pollster::block_on(chatting.entry(
+                &http,
+                ("main", 3),
+                asked
+            ))),
+            refusal(pollster::block_on(
+                chatting.taken_back(&http, "main", asked)
+            )),
+            refusal(pollster::block_on(chatting.took_back(
+                &http,
+                ("main", 3),
+                asked
+            ))),
+        ],
+        ["entered", "entry", "taken_back", "took_back"]
     );
-    assert_eq!(*seen.chats.lock().unwrap(), [1]);
+    assert_eq!(*seen.chats.lock().unwrap(), [1, 1, 1, 1]);
     assert!(kept(&ruled));
     let failing = Chatting {
         inner: &seen,
