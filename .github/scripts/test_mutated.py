@@ -84,7 +84,7 @@ class Since(unittest.TestCase):
         found = mutated.since(None, [], METADATA, mutated.NIGHTLY_BASIS)
         self.assertTrue(found.whole)
         self.assertEqual(found.why, "no green scheduled run is found at this commit or an ancestor, so the whole workspace is mutated")
-        self.assertEqual(found.outputs(), {"shards": "--workspace", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE, "total": "40", "wasm": "true", "wasi": "true", "fastly": "true"})
+        self.assertEqual(found.outputs(), {"shards": "--workspace", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE, "total": "96", "wasm": "true", "wasi": "true", "fastly": "true"})
 
     def test_a_read_path_outside_the_crates_mutates_the_whole_workspace(self):
         found = mutated.since("g1", ["crates/herald-core/src/lib.rs", "Cargo.lock"], METADATA, mutated.NIGHTLY_BASIS)
@@ -97,7 +97,7 @@ class Since(unittest.TestCase):
         self.assertEqual(
             found.outputs(),
             {"shards": "--package herald-flows --package herald-ports --package herald-wasm", "excluded": EXCLUDING, "examined": "",
-             "matrix": WHOLE, "total": "40", "wasm": "true",
+             "matrix": WHOLE, "total": "96", "wasm": "true",
              "wasi": "false", "fastly": "false"},
         )
         self.assertIn("herald-flows herald-ports herald-wasm", found.why)
@@ -105,11 +105,11 @@ class Since(unittest.TestCase):
     def test_a_crate_the_shards_exclude_whole_is_left_to_its_runtime_job(self):
         metadata = {"workspace_root": ROOT, "packages": [package("herald-wasi"), package("herald-spin")]}
         found = mutated.since("g1", ["crates/herald-wasi/src/lib.rs", "crates/herald-spin/src/lib.rs"], metadata, mutated.NIGHTLY_BASIS)
-        self.assertEqual(found.outputs(), {"shards": "", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE, "total": "40", "wasm": "false", "wasi": "true", "fastly": "false"})
+        self.assertEqual(found.outputs(), {"shards": "", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE, "total": "96", "wasm": "false", "wasi": "true", "fastly": "false"})
 
     def test_nothing_changed_mutates_nothing(self):
         found = mutated.since("g1", [".docs/decisions/0002-y.md"], METADATA, mutated.NIGHTLY_BASIS)
-        self.assertEqual(found.outputs(), {"shards": "", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE, "total": "40", "wasm": "false", "wasi": "false", "fastly": "false"})
+        self.assertEqual(found.outputs(), {"shards": "", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE, "total": "96", "wasm": "false", "wasi": "false", "fastly": "false"})
         self.assertEqual(found.why, "no crate changed since g1, so nothing is mutated")
 
 
@@ -165,7 +165,7 @@ class FromGreen(unittest.TestCase):
 
     def test_a_gate_whose_only_change_is_the_changelog_mutates_nothing(self):
         _, found = self.gate(self.runs(), self.runs("r1"), "tag\nr1\n", {"r1": "CHANGELOG.md\n"})
-        self.assertEqual(found.outputs(), {"shards": "", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE, "total": "40", "wasm": "false", "wasi": "false", "fastly": "false"})
+        self.assertEqual(found.outputs(), {"shards": "", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE, "total": "96", "wasm": "false", "wasi": "false", "fastly": "false"})
         self.assertEqual(found.why, "no crate changed since r1, so nothing is mutated")
 
     def test_a_gate_with_no_green_run_at_an_ancestor_mutates_the_whole_workspace(self):
@@ -220,17 +220,17 @@ class Scope(unittest.TestCase):
     def test_a_push_to_main_mutates_nothing(self):
         found = mutated.scope("push", "", mutated.MAIN)
         self.assertEqual(found.outputs(), {"shards": "", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE,
-                                           "total": "40", "wasm": "false", "wasi": "false", "fastly": "false"})
+                                           "total": "96", "wasm": "false", "wasi": "false", "fastly": "false"})
 
 
 class Cutting(unittest.TestCase):
     def test_a_shard_holds_as_many_mutants_as_end_inside_its_minutes_at_the_slowest_rate(self):
-        for cut, held in [(mutated.WHOLE_CUT, 430), (mutated.PULL_REQUEST_CUT, 22)]:
+        for cut, held in [(mutated.WHOLE_CUT, 303), (mutated.PULL_REQUEST_CUT, 22)]:
             self.assertEqual(cut.shards(1), 1)
             self.assertEqual(cut.shards(held), 1)
             self.assertEqual(cut.shards(held + 1), 2)
             self.assertLessEqual(held * cut.seconds_per_mutant + mutated.SETUP_SECONDS, cut.minutes * 60)
-        self.assertEqual(mutated.WHOLE_CUT.shards(10000), 24)
+        self.assertEqual(mutated.WHOLE_CUT.shards(10000), 34)
         self.assertEqual(mutated.PULL_REQUEST_CUT.shards(137), 7)
 
     def test_the_shards_are_capped_and_unknown_mutants_take_the_cap(self):
@@ -268,7 +268,7 @@ class Counting(unittest.TestCase):
         scoped = mutated.Scope(False, frozenset({"herald-core", "herald-wasi"}), "changed")
         found = mutated.counted(scoped, listed, None)
         self.assertEqual(asked, [["--package", "herald-core", *EXCLUDING.split()]])
-        self.assertEqual(found.outputs()["matrix"], "[0,1]")
+        self.assertEqual(found.outputs()["matrix"], "[0,1,2]")
 
     def test_no_mutant_listed_runs_no_shard_and_leaves_the_runtime_jobs_theirs(self):
         _, listed = self.listing(0)
@@ -283,7 +283,7 @@ class Counting(unittest.TestCase):
         _, listed = self.listing(None)
         found = mutated.counted(mutated.scope("workflow_dispatch", "", mutated.MAIN), listed, None)
         self.assertEqual(found.outputs()["matrix"], WHOLE)
-        self.assertIn("could not be listed, so they are cut into 40 shards", found.why)
+        self.assertIn("could not be listed, so they are cut into 96 shards", found.why)
 
     def test_the_mutants_are_counted_from_cargo_mutants_json_listing_or_left_unknown(self):
         def answering(out: str | Exception):

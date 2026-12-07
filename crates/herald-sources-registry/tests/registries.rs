@@ -6,7 +6,7 @@ mod registries {
     use herald_core::itself::unversioned;
     use herald_core::{Cursor, Kind, Problem};
     use herald_ports::{Response, Secret};
-    use herald_sources_registry::{Package, Registry, RegistryOptions};
+    use herald_sources_registry::{Declared, Package, Registry, RegistryOptions};
     use herald_wire::SourceError;
     use herald_wire::back::Back;
     use proptest::prelude::*;
@@ -100,6 +100,30 @@ mod registries {
                 (name, name)
             );
             assert_eq!(origin.visibility, herald_core::Visibility::Public);
+        }
+    }
+
+    #[test]
+    fn a_package_read_with_a_token_is_private_unless_the_source_declares_it_public() {
+        for (declared, seen) in [
+            (None, herald_core::Visibility::Private),
+            (Some(Declared::Public), herald_core::Visibility::Public),
+        ] {
+            let jiff = Package::new(
+                Registry::CratesIo,
+                "jiff",
+                &RegistryOptions {
+                    token: Some(herald_core::SecretRef {
+                        secret: "CRATES_IO_TOKEN".to_owned(),
+                    }),
+                    visibility: declared,
+                    ..RegistryOptions::default()
+                },
+            );
+            let polled = jiff
+                .versions(&Back::alone(answer(200, CRATES_IO)), None)
+                .unwrap();
+            assert_eq!(polled.events[0].origin().unwrap().visibility, seen);
         }
     }
 

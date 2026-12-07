@@ -238,6 +238,51 @@ fn more_open_pull_requests_than_a_read_takes_in_whole_are_refused() {
     );
 }
 
+#[test]
+fn as_many_open_pull_requests_as_a_read_takes_in_whole_are_judged() {
+    let most: Vec<Candidate> = (1..=u64::try_from(MOST_ENTERED).unwrap())
+        .map(|number| passing(number, &format!("h{number}")))
+        .collect();
+    let reader = Fixed {
+        candidates: Some(most),
+        ..Fixed::default()
+    };
+    let judged = judging(&reader, &ruled(Runs::Herald), (&[], None)).unwrap();
+    assert_eq!(judged.len(), MOST_ENTERED);
+}
+
+#[test]
+fn whether_a_rule_still_stands_is_read_without_its_head_s_checks_or_age() {
+    let rule: Rule = serde_json::from_value(json!({
+        "name": "aged",
+        "labels": { "any": ["dependencies"] },
+        "checks": "green",
+        "after": "1h"
+    }))
+    .unwrap();
+    let aged = MergeQueue {
+        enter: vec![Enter::Rule(Box::new(rule))],
+        ..queue(Runs::Forge)
+    };
+    let reader = Fixed {
+        candidates: Some(vec![candidate(1, "h1", &["dependencies"], None)]),
+        ..Fixed::default()
+    };
+    let http = ScriptedHttp::new(Vec::new());
+    assert_eq!(
+        pollster::block_on(stands((&reader, &http), &aged, ("aged", 1), now())),
+        Ok(true)
+    );
+    let asked: Vec<(Option<u64>, Needs)> = reader
+        .ruled
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|asked| (asked.number, asked.needs))
+        .collect();
+    assert_eq!(asked, [(Some(1), Needs::default())]);
+}
+
 /// A host that signs as the fake one does, and draws random bytes as it
 /// does where it draws any.
 struct Drawing(bool);

@@ -161,9 +161,6 @@ impl Loader<'_> {
     /// key of `stand_ins` replaced by the value that key's placeholder
     /// stands in as; one a preset writes is read as it is.
     pub(crate) fn stood_in<'i>(&self, value: Value<'i>, stand_ins: &[StandIn]) -> Value<'i> {
-        if stand_ins.is_empty() || self.numbers.is_empty() {
-            return value;
-        }
         self.value_stood_in(value, "", stand_ins)
     }
 

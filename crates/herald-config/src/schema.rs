@@ -721,4 +721,21 @@ mod tests {
             assert_eq!(at(&format!("{unread}/then")), None, "{unread}");
         }
     }
+
+    #[test]
+    fn the_values_and_names_a_schema_holds_are_left_as_they_are_written() {
+        let text = serde_json::json!({ "type": "string" });
+        let mut schema = serde_json::json!({
+            "type": "object",
+            "propertyNames": text,
+            "default": text,
+            "examples": [text],
+            "enum": [text],
+            "const": text,
+            "required": ["type"]
+        });
+        let written = schema.clone();
+        read_from_env(&mut schema);
+        assert_eq!(schema, written);
+    }
 }

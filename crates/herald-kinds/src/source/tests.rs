@@ -184,6 +184,7 @@ fn a_source_polls_with_the_token_it_is_given() {
     assert_eq!(poll.remembered(), 2);
     assert_eq!(untokened.remembered(), 1);
     assert_eq!(poll.tag_window(), None);
+    assert_eq!(poll.unpublished_window(), None);
     let http = crate::reach::tests::Silent;
     assert_eq!(
         pollster::block_on(poll.polled(&http, None, ROUND)),

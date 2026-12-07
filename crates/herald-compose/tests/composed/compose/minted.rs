@@ -35,13 +35,13 @@ fn a_store_s_token_is_minted_once_and_again_once_it_is_good_for_minutes_alone() 
         secrets: FakeSecrets::default()
             .with("HERALD_VARIABLES_KEY", "key")
             .with("BAD", "key"),
-        answers: Answering(Arc::new(vec![
+        answers: Answering::of(vec![
             ("/repos/cli/cli/installation", r#"{"id":42}"#),
             (
                 "/access_tokens",
                 r#"{"token":"ghs_minted","expires_at":"1970-01-01T01:00:00Z","permissions":{"variables":"write"},"repositories":[{"name":"cli"}]}"#,
             ),
-        ])),
+        ]),
         ..Hosting::default()
     });
     let made = Arc::new(AtomicUsize::new(0));

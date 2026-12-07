@@ -314,6 +314,25 @@ fn workflow_files_past_herald_s_reach_are_named_unread() {
 }
 
 #[test]
+fn as_many_workflow_files_as_herald_reads_each_as_large_as_it_reads_are_read() {
+    let most = usize::try_from(MOST_BYTES).unwrap();
+    let listed: Vec<Value> = (0..MOST_WORKFLOWS)
+        .map(|index| {
+            let size = if index == 0 { MOST_BYTES } else { 10 };
+            json!({ "path": format!("{WORKFLOWS}/w{index}.yml"), "type": "file", "size": size })
+        })
+        .collect();
+    let largest = format!("{UNSET}{}", "#".repeat(most - UNSET.len()));
+    let mut answers = vec![defaults("write"), ok(&json!(listed)), raw(&largest)];
+    answers.extend((1..MOST_WORKFLOWS).map(|_| raw(READS_ALL)));
+    answers.push(installations());
+    let (http, writers) = read(Forge::GitHub, answers);
+    assert_eq!(writers.workflows, [format!("{WORKFLOWS}/w0.yml")]);
+    assert_eq!(writers.unread, Vec::<String>::new());
+    assert_eq!(http.requests().len(), MOST_WORKFLOWS + 3);
+}
+
+#[test]
 fn a_workflow_file_the_forge_does_not_answer_or_that_is_not_utf_8_is_named_unread() {
     let one = || ok(&json!([{ "path": ".github/workflows/bump.yml", "type": "file", "size": 10 }]));
     let (_, unanswered) = read(Forge::GitHub, vec![defaults("read"), one()]);

@@ -57,6 +57,7 @@ enum Fault {
     OverwritesCursors,
     KeepsPartOfCursors,
     OverwritesStandings,
+    KeepsPartOfStandings,
     OverwritesMembers,
     KeepsPartOfMembersCursors,
     ListsOtherSourcesMembers,

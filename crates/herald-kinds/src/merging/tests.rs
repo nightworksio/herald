@@ -26,3 +26,15 @@ fn a_maker_s_role_is_the_one_the_forge_says_and_none_below_write_or_unsaid() {
     assert_eq!(taken.role_of("u"), None);
     assert_eq!(taken.role_of("gone"), None);
 }
+
+#[test]
+fn a_reader_that_does_not_say_who_else_writes_names_no_writer_and_says_so() {
+    assert_eq!(
+        Writers::unsaid(),
+        Writers {
+            workflows: Vec::new(),
+            apps: Vec::new(),
+            unread: vec![WRITERS_UNSAID.to_owned()],
+        }
+    );
+}

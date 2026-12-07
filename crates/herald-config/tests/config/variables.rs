@@ -123,6 +123,26 @@ fn a_variable_not_set_or_empty_is_a_value_still_to_fill() {
 }
 
 #[test]
+fn a_value_still_to_fill_names_only_the_variable_written_at_it() {
+    let text = format!(
+        "{HEAD}\n[[routes]]\nid = \"drafts\"\nsources = [\"org\"]\ndestination = \"team\"\nchannel = \"<drafts channel id>\"\ntemplate = \"herald:release\"\n"
+    );
+    let config = loaded(&text, &Host(&[("RELEASES_PRERELEASES", "only")])).unwrap();
+    let unfilled: Vec<(&str, Option<&str>)> = config
+        .unfilled
+        .iter()
+        .map(|value| (value.key.as_str(), value.variable.as_deref()))
+        .collect();
+    assert_eq!(
+        unfilled,
+        [
+            ("routes[0].channel", Some("RELEASES_CHANNEL")),
+            ("routes[1].channel", None),
+        ]
+    );
+}
+
+#[test]
 fn a_host_reading_files_through_one_function_sets_no_variable() {
     let config = load(
         "herald.toml",

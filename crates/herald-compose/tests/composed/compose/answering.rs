@@ -8,9 +8,31 @@ use std::task::{Context, Poll};
 use herald_ports::{Http, HttpError, Request, Response};
 
 /// Answers each request with the body of the first path its URL holds,
-/// `{}` where it holds none.
+/// `{}` where it holds none, and with a 503 where its URL holds the path
+/// it says is unavailable.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Answering(pub(super) Arc<Vec<(&'static str, &'static str)>>);
+pub(super) struct Answering {
+    bodies: Arc<Vec<(&'static str, &'static str)>>,
+    unavailable: Option<&'static str>,
+}
+
+impl Answering {
+    /// Each path's body, and no path unavailable.
+    pub(super) fn of(bodies: Vec<(&'static str, &'static str)>) -> Self {
+        Self {
+            bodies: Arc::new(bodies),
+            unavailable: None,
+        }
+    }
+
+    /// Every request answered `{}`, but those whose URL holds `path`.
+    pub(super) fn unavailable(path: &'static str) -> Self {
+        Self {
+            unavailable: Some(path),
+            ..Self::default()
+        }
+    }
+}
 
 /// A future that is pending once, so that another may run before it
 /// is done.
@@ -34,8 +56,15 @@ impl Http for Answering {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         Yielding(false).await;
         let url = request.url.expose();
+        if self.unavailable.is_some_and(|path| url.contains(path)) {
+            return Ok(Response {
+                status: 503,
+                headers: Vec::new(),
+                body: Vec::new(),
+            });
+        }
         let body = self
-            .0
+            .bodies
             .iter()
             .find(|(path, _)| url.contains(path))
             .map_or("{}", |(_, body)| body);

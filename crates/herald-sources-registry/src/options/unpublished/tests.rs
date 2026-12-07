@@ -35,6 +35,31 @@ fn a_source_naming_one_package_may_wait_for_its_first_version_within_a_window() 
 }
 
 #[test]
+fn a_poll_still_waits_when_the_window_has_just_passed_and_stops_waiting_after_it() {
+    let since: Timestamp = "2026-11-01T00:00:00Z".parse().unwrap();
+    let window = SignedDuration::from_hours(48);
+    let cursor = Cursor {
+        unpublished: Some(since),
+        ..Cursor::default()
+    };
+    assert_eq!(
+        super::waiting(window, Some(&cursor), since + window),
+        Ok(Polled {
+            unpublished: Some(since),
+            ..Polled::default()
+        })
+    );
+    assert_eq!(
+        super::waiting(
+            window,
+            Some(&cursor),
+            since + window + SignedDuration::from_secs(1)
+        ),
+        Err(since)
+    );
+}
+
+#[test]
 fn unpublished_and_its_window_are_refused_where_they_mean_nothing() {
     let windowed = RegistryOptions {
         unpublished: None,

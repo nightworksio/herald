@@ -211,6 +211,27 @@ fn more_open_pull_requests_than_herald_reads_whole_are_refused_only_where_a_cost
 }
 
 #[test]
+fn as_many_open_pull_requests_as_herald_reads_whole_are_read_for_a_costly_fact() {
+    let most: Vec<Value> = (1..=u64::try_from(MOST_ENTERED).unwrap())
+        .map(|number| {
+            github_pull(
+                number,
+                (&format!("h{number}"), "Bump serde from 1.0.1 to 1.0.2"),
+                &Value::Null,
+                &Value::Null,
+            )
+        })
+        .collect();
+    let bumps = Needs {
+        bumps: true,
+        ..Needs::default()
+    };
+    let (http, read) = read(Forge::GitHub, vec![ok(&Value::Array(most))], (bumps, None));
+    assert_eq!(read.unwrap().len(), MOST_ENTERED);
+    assert_eq!(http.asked().len(), 1);
+}
+
+#[test]
 fn a_gitlab_merge_request_is_read_with_its_message_diffs_and_pipeline() {
     let listing = json!([{
         "iid": 1, "web_url": "u", "sha": "h1", "state": "opened",

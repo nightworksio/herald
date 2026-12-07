@@ -17,7 +17,7 @@ use wasm_bindgen_test::wasm_bindgen_test;
 
 use super::bindings::{HostObject, SocketsObject};
 use super::crypto::{WebSigner, WebVerifier};
-use super::herald::{Given, Herald};
+use super::herald::{Given, Herald, Hosted};
 use super::host::{JsHost, sql_at};
 use super::sessions::{JsSockets, JsTaker, JsTimer};
 use super::streams::JsStreams;
@@ -867,6 +867,27 @@ fn an_object_of_files_gives_each_by_name() {
         files.read("absent.md", Within::Beside),
         Err(Unread::Failed(_))
     ));
+}
+
+#[wasm_bindgen_test]
+fn the_files_a_host_gives_a_config_are_read_and_resolved_by_their_reader() {
+    let host = hosted();
+    let reader = reader();
+    let files = Hosted {
+        files: Given(&reader),
+        host: &host,
+    };
+    assert_eq!(
+        files.read("post.md", Within::Beside),
+        Ok("beside".to_owned())
+    );
+    assert_eq!(files.read_inside("post.md"), Err(UNCONTAINED.to_owned()));
+    let listed = bounded(strings(&["/srv/herald"]).into());
+    let files = Hosted {
+        files: Given(&listed),
+        host: &host,
+    };
+    assert_eq!(files.resolved("/srv/link"), Some("/etc".to_owned()));
 }
 
 #[wasm_bindgen(inline_js = r#"

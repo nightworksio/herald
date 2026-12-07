@@ -326,6 +326,16 @@ mod conformance {
         })
     }
 
+    fn subscription() -> herald_core::Subscription {
+        herald_core::Subscription {
+            destination: herald_core::DestinationName::new("slack"),
+            project: "p".to_owned(),
+            subscriber: "u".to_owned(),
+            inbox: None,
+            pending: None,
+        }
+    }
+
     #[test]
     fn what_github_refuses_or_garbles_says_so() {
         let unavailable = |reason: &str| StoreError::Unavailable {
@@ -384,13 +394,7 @@ mod conformance {
             pollster::block_on(failing("PUT", 403, "{}").put_entry(&entry, None)),
             Err(unavailable("GitHub answered 403"))
         );
-        let subscription = herald_core::Subscription {
-            destination: herald_core::DestinationName::new("slack"),
-            project: "p".to_owned(),
-            subscriber: "u".to_owned(),
-            inbox: None,
-            pending: None,
-        };
+        let subscription = subscription();
         let deleting = failing("DELETE", 403, "{}");
         pollster::block_on(deleting.subscribe(&subscription)).unwrap();
         assert_eq!(
@@ -539,6 +543,35 @@ mod conformance {
         let (requests, wrote) = written(unread, &["r"]);
         assert_eq!(wrote, unavailable("GitHub answered 409"));
         assert!(!requests.iter().any(|request| request.starts_with("POST")));
+    }
+
+    #[test]
+    fn a_branch_made_here_or_by_another_run_and_a_removal_each_succeed_on_one_try() {
+        let made_elsewhere = Model {
+            refs: Some(422),
+            raced: true,
+            ..Model::default()
+        };
+        for model in [Model::default(), made_elsewhere] {
+            let github = store(GitHub {
+                model: Mutex::new(model),
+            })
+            .with(herald_testing::tried_once());
+            assert_eq!(
+                pollster::block_on(github.put_pinned(&RouteId::new("r"), "1")),
+                Ok(())
+            );
+        }
+        let subscription = subscription();
+        let removing = store(GitHub::default()).with(herald_testing::tried_once());
+        pollster::block_on(removing.subscribe(&subscription)).unwrap();
+        assert_eq!(
+            pollster::block_on(removing.unsubscribe(&subscription)),
+            Ok(())
+        );
+        let gone = failing("DELETE", 404, "{}").with(herald_testing::tried_once());
+        pollster::block_on(gone.subscribe(&subscription)).unwrap();
+        assert_eq!(pollster::block_on(gone.unsubscribe(&subscription)), Ok(()));
     }
 
     struct Unreachable;

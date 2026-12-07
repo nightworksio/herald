@@ -277,3 +277,19 @@ fn a_preset_s_quiet_hours_add_urgent_kinds_or_keep_none_and_the_adopting_table_d
 fn silenced_preset() -> String {
     quieted("{ between = [\"19:00\", \"08:00\"], urgent = [] }")
 }
+
+#[test]
+fn a_key_the_adopting_table_gives_lands_only_in_the_preset_s_tables_that_write_it() {
+    let file = TEAM.replace(
+        "\n[templates.notes]",
+        "\n[[routes]]\nid = \"every\"\ntemplate = \"notes\"\n\n[templates.notes]",
+    );
+    let adopting = format!("{ADOPT_TEAM}kinds = [\"release\"]\n");
+    let config = local(&with(&adopting), &file).unwrap();
+    let kinds: Vec<(&str, usize)> = config
+        .routes
+        .iter()
+        .map(|route| (route.route.id.as_str(), route.route.filter.kinds.len()))
+        .collect();
+    assert_eq!(kinds, [("team-notes", 1), ("team-every", 0)]);
+}

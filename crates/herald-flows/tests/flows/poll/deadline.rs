@@ -7,7 +7,10 @@ use std::cell::RefCell;
 
 use herald_core::RunKind;
 use herald_flows::{Budget, Entries, Missed, Recorded, RefusalCounts, Requests, Swept, poll_heard};
-use herald_ports::Activity as _;
+use herald_ports::{Activity as _, Subscriptions as _};
+use herald_testing::FakeSecrets;
+
+use crate::activitypub::{follower, toml_text};
 
 use super::*;
 
@@ -15,8 +18,17 @@ use super::*;
 /// `budget`, its activity entries written only where the poll stopped
 /// short; each sweep heard as it was done, as the poll ends with it.
 fn polled(config: &Config, store: &Failing, script: &Script, budget: Budget<'_>) -> Sweep {
-    let prepared =
-        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+    polled_with(config, (store, &secrets()), script, budget)
+}
+
+/// [`polled`], the config's secrets read from `secrets`.
+fn polled_with(
+    config: &Config,
+    (store, secrets): (&Failing, &FakeSecrets),
+    script: &Script,
+    budget: Budget<'_>,
+) -> Sweep {
+    let prepared = pollster::block_on(prepare(config, secrets, &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(NOON);
     let (entries, missed, refusing) = (
@@ -175,6 +187,71 @@ fn a_route_stopped_by_the_limit_stops_the_poll_s_other_events_too() {
     );
     assert_eq!(cursor(&store), None);
     assert_eq!(entries(&store), ["github.com/1/v1"]);
+}
+
+#[test]
+fn a_route_whose_deliveries_outrun_the_limit_stops_the_poll_s_other_events_too() {
+    let store = healthy();
+    for (who, inbox) in [
+        (
+            "https://social.example/users/ana",
+            "https://social.example/inbox",
+        ),
+        (
+            "https://other.example/users/cy",
+            "https://other.example/inbox",
+        ),
+    ] {
+        pollster::block_on(store.subscribe(&follower("php-mutation-gate", who, Some(inbox))))
+            .unwrap();
+    }
+    let text = toml_text().replace(
+        "repository = \"o/r\"",
+        "repository = \"nightworksio/php-mutation-gate\"",
+    );
+    let config = herald_config::load(
+        "herald.toml",
+        &text,
+        &|_| Err(String::new()),
+        &crate::harness::kinds(),
+    )
+    .unwrap();
+    let body = releases(&["v2", "v1"]);
+    let script = Script::answering(&[(RELEASES, 200, body.as_str()), REPOSITORY]);
+    let budget = Budget {
+        requests: Some(Requests {
+            made: script.made(),
+            from: 0,
+            most: 3,
+            spare: 0,
+        }),
+        ..Budget::UNBOUNDED
+    };
+    let secrets = FakeSecrets::default().with("HERALD_ACTIVITYPUB_KEY", "the-key");
+    let swept = polled_with(&backfilled(config, 2), (&store, &secrets), &script, budget);
+    assert!(
+        matches!(
+            taken(&swept).as_slice(),
+            [(
+                Some("v1"),
+                Outcome::Stopped {
+                    reason: Stop::Limit(_),
+                    ..
+                }
+            )]
+        ),
+        "{swept:?}"
+    );
+    assert!(
+        matches!(
+            swept,
+            Sweep::Polled {
+                cursor: Remembered::Limited(Stop::Limit(_)),
+                ..
+            }
+        ),
+        "{swept:?}"
+    );
 }
 
 #[test]

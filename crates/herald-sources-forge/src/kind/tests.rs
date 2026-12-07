@@ -60,6 +60,17 @@ fn each_forge_is_a_kind_of_source_named_as_the_config_spells_it() {
 }
 
 #[test]
+fn only_github_lists_pull_requests_naming_how_their_author_is_associated() {
+    for (checked, associated) in [
+        (GitHubKind::checked(options("cli/cli")), true),
+        (GitLabKind::checked(options("group/sub/name")), false),
+        (ForgejoKind::checked(options("forgejo/forgejo")), false),
+    ] {
+        assert_eq!(checked.unwrap().associated(), associated);
+    }
+}
+
+#[test]
 fn a_repository_the_forge_cannot_name_keeps_the_source_out() {
     let refused = GitHubKind::checked(options("not a repository")).unwrap_err();
     assert_eq!(

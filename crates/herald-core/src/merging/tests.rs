@@ -127,6 +127,17 @@ fn a_queue_is_entered_by_one_gesture_or_any_of_a_list_and_by_nothing_else() {
 }
 
 #[test]
+fn a_queue_s_gestures_are_written_as_one_gesture_or_a_list_of_them() {
+    let schema = serde_json::to_value(schemars::schema_for!(Enters)).unwrap();
+    let one = serde_json::json!({ "$ref": "#/$defs/Enter" });
+    assert_eq!(
+        schema["anyOf"],
+        serde_json::json!([one, { "type": "array", "items": one }])
+    );
+    assert!(schema["$defs"]["Enter"].is_object());
+}
+
+#[test]
 fn a_flight_s_lease_holds_the_branch_from_other_gestures_until_it_ends_or_is_released() {
     let key = FlightKey {
         api: "https://api.github.com".to_owned(),
