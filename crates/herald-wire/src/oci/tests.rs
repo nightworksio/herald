@@ -215,6 +215,70 @@ fn a_public_registry_asks_its_own_origin_and_ghcr_s_blob_host() {
     );
 }
 
+fn blob(reached: &Reached, http: &ScriptedHttp) -> Result<Blob, Failure> {
+    let mut session = Session::new(reached, http, "repository:acme/app:pull".to_owned());
+    let request = session.get("/v2/acme/app/blobs/sha256:a");
+    pollster::block_on(session.blob(request))
+}
+
+fn redirect(location: &str) -> Response {
+    Response {
+        headers: vec![("Location".to_owned(), location.to_owned())],
+        ..answer(307, "")
+    }
+}
+
+#[test]
+fn a_blob_redirected_on_the_registry_is_asked_with_its_token_and_on_its_blob_host_without_it() {
+    let reached = Reached::naming(GHCR_URL, None);
+    let hosted = format!("{}/ghcr1/blobs/a?sig=s3cret", GHCR_BLOBS[0]);
+    for (location, asked, token) in [
+        (
+            "/storage/a",
+            "https://ghcr.io/storage/a",
+            Some("Bearer anon"),
+        ),
+        (hosted.as_str(), hosted.as_str(), None),
+    ] {
+        let http = ScriptedHttp::new(vec![
+            challenged(),
+            answer(200, r#"{"token":"anon"}"#),
+            redirect(location),
+            answer(200, "{}"),
+        ]);
+        let Blob::Read(read) = blob(&reached, &http).unwrap() else {
+            panic!("{location} is followed");
+        };
+        assert_eq!(read.status, 200);
+        let requests = http.requests();
+        assert_eq!(requests.len(), 4);
+        assert_eq!(requests[3].url.expose(), asked);
+        assert_eq!(authorization(&requests[3]).as_deref(), token);
+    }
+}
+
+#[test]
+fn a_blob_redirected_anywhere_else_or_to_an_address_naming_a_user_is_not_followed() {
+    let reached = Reached::naming(GHCR_URL, None);
+    let unparsed = "an address that is not a web URL";
+    let user = GHCR_BLOBS[0].replacen("https://", "https://me:s3cret@", 1);
+    for (location, named) in [
+        (
+            "https://cdn.example/a?Signature=s3cret",
+            "https://cdn.example",
+        ),
+        (user.as_str(), unparsed),
+        ("relative/a?Signature=s3cret", unparsed),
+    ] {
+        let http = ScriptedHttp::new(vec![redirect(location)]);
+        let Blob::Redirected(origin) = blob(&reached, &http).unwrap() else {
+            panic!("{location} is not followed");
+        };
+        assert_eq!(origin, named);
+        assert_eq!(http.requests().len(), 1);
+    }
+}
+
 #[test]
 fn a_tag_s_time_is_believed_only_within_five_minutes_past_the_round() {
     let late: Timestamp = "2026-11-17T12:06:00Z".parse().unwrap();
