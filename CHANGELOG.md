@@ -108,6 +108,10 @@ its checks from more places.
 - Each shipped kind's samples read as its own events, and a report's log
   line counts what its view shows of what it read.
 
+### Security
+
+- serde_json 1.0.157 closes RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+
 ## [0.1.0] - 2026-12-04
 
 The first release of herald: it announces what happens on a forge,
