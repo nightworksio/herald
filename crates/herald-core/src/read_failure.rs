@@ -46,5 +46,6 @@ mod tests {
         assert!(failure.reached());
         assert!(!failure.rate_limited());
         assert_eq!(failure.status(), Some(503));
+        assert_eq!(failure.to_string(), "answered 503");
     }
 }
