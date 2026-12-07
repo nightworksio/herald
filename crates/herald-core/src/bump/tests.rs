@@ -236,3 +236,19 @@ fn dependabot_s_commit_metadata_names_each_package_and_its_size() {
     let moved = read_moved(&[], "Bump serde from 1.0.1 to 1.0.2").unwrap();
     assert_eq!(Bumped::from(&moved), bumped("serde", Some(BumpSize::Patch)));
 }
+
+#[test]
+fn dependabot_s_commit_metadata_ends_where_its_yaml_document_ends() {
+    for end in ["...", "---"] {
+        let message =
+            format!("updated-dependencies:\n- dependency-name: a\n{end}\n- dependency-name: b\n");
+        assert_eq!(
+            dependabot(&message),
+            Some(vec![Bumped {
+                package: "a".to_owned(),
+                size: None,
+            }]),
+            "{end}"
+        );
+    }
+}
