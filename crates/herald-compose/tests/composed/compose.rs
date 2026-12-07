@@ -10,6 +10,7 @@ mod logged;
 mod merging;
 mod minted;
 mod pages;
+mod polled;
 mod reports;
 mod reran;
 mod work;
@@ -49,7 +50,7 @@ struct Hosting {
     unlaid: bool,
     heard: Option<Heard>,
     answers: Answering,
-    timer: Option<FakeTimer>,
+    timer: Option<Arc<FakeTimer>>,
 }
 
 impl Default for Hosting {
@@ -117,8 +118,14 @@ impl Host for Hosting {
         self.heard.clone()
     }
 
+    fn timer(&self) -> Option<Arc<dyn DynTimer + Send + Sync>> {
+        self.timer
+            .clone()
+            .map(|timer| timer as Arc<dyn DynTimer + Send + Sync>)
+    }
+
     fn pauser(&self) -> Option<&dyn DynTimer> {
-        self.timer.as_ref().map(|timer| timer as &dyn DynTimer)
+        self.timer.as_deref().map(|timer| timer as &dyn DynTimer)
     }
 
     fn var(&self, name: &str) -> Option<Cow<'_, str>> {

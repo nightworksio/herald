@@ -98,7 +98,7 @@ fn queued(applied_by: &str, extra: &str, work: &str) -> Config {
 /// What composing `config` on `hosting` refuses, where it does.
 fn refused(config: Config, hosting: herald_compose::Hosting) -> Option<String> {
     let host = Hosting {
-        timer: Some(FakeTimer::default()),
+        timer: Some(Arc::default()),
         ..github()
     };
     pollster::block_on(Composed::new(host, config, hosting, Uses::Serves, "test")).err()
@@ -152,7 +152,9 @@ fn a_queue_whose_pause_or_wait_leaves_its_host_no_room_is_not_composed() {
 
 #[test]
 fn a_merge_round_steps_only_where_herald_takes_steps_and_a_queue_is_its_own() {
-    let rounds = |config: Config, hosting: herald_compose::Hosting, timer: Option<FakeTimer>| {
+    let rounds = |config: Config,
+                  hosting: herald_compose::Hosting,
+                  timer: Option<Arc<FakeTimer>>| {
         let host = Hosting { timer, ..github() };
         let composed =
             pollster::block_on(Composed::new(host, config, hosting, Uses::Serves, "test")).unwrap();
@@ -169,7 +171,7 @@ fn a_merge_round_steps_only_where_herald_takes_steps_and_a_queue_is_its_own() {
                 .collect::<Vec<_>>(),
         )
     };
-    let timed = || Some(FakeTimer::default());
+    let timed = || Some(Arc::default());
     let app = || vec!["app".to_owned()];
     assert_eq!(
         rounds(queued("rounds", "", ""), NODE, timed()),
@@ -248,7 +250,7 @@ fn a_webhook_wakes_a_worker_s_alarm_in_place_of_the_work_it_leaves_elsewhere() {
         )
         .unwrap();
         let mut host = Hosting {
-            timer: Some(FakeTimer::default()),
+            timer: Some(Arc::default()),
             ..github()
         };
         host.secrets = host.secrets.with("HOOK", "hook");

@@ -371,3 +371,14 @@ fn an_activity_entry_not_kept_is_said_once_before_what_the_run_did() {
     assert_eq!(log.lines([Told::info("ran")]), ["ran"]);
     assert_eq!(log.missed().taken(), None);
 }
+
+#[test]
+fn each_value_still_to_fill_is_said_once_before_what_the_run_did() {
+    let log = Log::unconfigured(|_| None, clock())
+        .unfilled(vec!["routes[0].channel is still to fill".to_owned()]);
+    assert_eq!(
+        log.lines([Told::info("ran")]),
+        ["routes[0].channel is still to fill", "ran"]
+    );
+    assert_eq!(log.lines([Told::info("ran")]), ["ran"]);
+}

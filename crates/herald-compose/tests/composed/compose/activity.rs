@@ -69,14 +69,14 @@ fn composed(uses: Uses) -> Composed<'static, Hosting> {
     .unwrap();
     let host = Hosting {
         secrets: FakeSecrets::default().with("TOKEN", "t"),
-        answers: Answering(Arc::new(vec![
+        answers: Answering::of(vec![
             ("/releases?per_page=30", RELEASES),
             (
                 "/repos/nightworksio/php-mutation-gate",
                 r#"{"id":1,"name":"php-mutation-gate","visibility":"public"}"#,
             ),
             ("/channels/1566200000000000100/messages", r#"{"id":"1"}"#),
-        ])),
+        ]),
         ..Hosting::default()
     };
     pollster::block_on(Composed::new(host, config, NODE, uses, "test")).unwrap()
