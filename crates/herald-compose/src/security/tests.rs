@@ -45,6 +45,20 @@ fn the_supply_chain_bans_every_telemetry_crate() {
     }
 }
 
+#[test]
+fn the_supply_chain_allows_the_hippocratic_license_3_0_and_no_other_hippocratic_licence() {
+    let deny = include_str!("../../../../deny.toml");
+    let (_, licenses) = deny.split_once("\n[licenses]\n").unwrap();
+    let (_, allow) = licenses.split_once("\nallow = [\n").unwrap();
+    let (allow, _) = allow.split_once("\n]\n").unwrap();
+    let hippocratic: Vec<&str> = allow
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.contains("Hippocratic"))
+        .collect();
+    assert_eq!(hippocratic, ["\"LicenseRef-Hippocratic-3.0\","]);
+}
+
 #[expect(
     clippy::disallowed_methods,
     reason = "the page's claims name tests in files across the workspace"
