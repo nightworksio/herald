@@ -14,7 +14,7 @@ fn a_host_s_own_store_is_doctored_against_the_runs_on_that_host_alone() {
         "herald.toml",
         text,
         &|_| Err("no file".to_owned()),
-        &kinds(),
+        &kinds().hosts(&["worker"]),
     )
     .unwrap();
     let actions = layer(&["sqlite", "d1"]);

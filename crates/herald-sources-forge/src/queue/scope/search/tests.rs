@@ -25,7 +25,7 @@ fn a_github_item_whose_repository_cannot_be_told_is_left_out_and_still_counted()
     ] });
     let (pulls, items, total) = github(body.to_string().as_bytes(), 1 << 20).unwrap();
     assert_eq!((items, total), (2, Some(2)));
-    let numbers: Vec<(Located, u64, bool, Option<String>, Option<Association>)> = pulls
+    let numbers: Vec<_> = pulls
         .into_iter()
         .map(|(located, pull)| {
             (
