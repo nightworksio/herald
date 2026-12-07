@@ -91,8 +91,8 @@ other job of the gate runs on every release.
    own arguments, a pull request's narrowed to its diff, and cuts as many
    shards as keep each inside its aim at the slowest rate seen, after four
    minutes of setup:
-   - **Every run but a pull request's:** 12 seconds a mutant, a shard
-     aiming at 90 minutes, half its 180-minute limit, and at most 40
+   - **Every run but a pull request's:** 17 seconds a mutant, a shard
+     aiming at 90 minutes, half its 180-minute limit, and at most 96
      shards; a scheduled run's run four at a time (`max-parallel`), any
      other's twelve.
    - **A pull request:** 30 seconds a mutant, a shard aiming at 15
