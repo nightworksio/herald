@@ -4,7 +4,7 @@ Every release of nightworksio/herald. The layout is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.0] - 2026-12-06
+## [0.2.0] - 2026-12-07
 
 herald hears more, waits out what may pass, and runs its merge queue and
 its checks from more places.
