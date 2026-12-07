@@ -264,6 +264,14 @@ fn a_rule_is_named_narrows_by_something_and_its_not_holds_no_not_of_its_own() {
 }
 
 #[test]
+fn a_rule_may_name_as_many_globs_as_are_read_each_as_long_as_is_read() {
+    let most: Vec<String> = (0..MOST_RULE_GLOBS).map(|at| format!("p{at}")).collect();
+    assert!(rule(json!({ "name": "a", "packages": most })).is_ok());
+    let longest = "a".repeat(MOST_RULE_GLOB);
+    assert!(rule(json!({ "name": "a", "authors": [longest] })).is_ok());
+}
+
+#[test]
 fn a_rule_may_hold_until_a_fact_read_fails_it_or_its_not_already_holds() {
     let rule = euclid();
     let listed = Facts {

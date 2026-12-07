@@ -21,3 +21,30 @@ pub trait ReadFailure: fmt::Display {
         false
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Answered(u16);
+
+    impl fmt::Display for Answered {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(f, "answered {}", self.0)
+        }
+    }
+
+    impl ReadFailure for Answered {
+        fn status(&self) -> Option<u16> {
+            Some(self.0)
+        }
+    }
+
+    #[test]
+    fn a_failure_that_names_only_its_status_was_reached_and_not_rate_limited() {
+        let failure = Answered(503);
+        assert!(failure.reached());
+        assert!(!failure.rate_limited());
+        assert_eq!(failure.status(), Some(503));
+    }
+}

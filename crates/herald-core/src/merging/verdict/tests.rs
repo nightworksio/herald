@@ -133,6 +133,15 @@ fn a_pull_request_up_to_date_with_every_check_passed_and_mergeable_is_merged() {
 }
 
 #[test]
+fn checks_are_green_only_where_every_check_the_forge_requires_is_reported() {
+    let passed = [check("test", CheckState::Passed)];
+    let test = ["test".to_owned()];
+    let build = ["build".to_owned()];
+    assert!(super::green((&passed, &test), &[]));
+    assert!(!super::green((&passed, &build), &[]));
+}
+
+#[test]
 fn a_taken_back_gesture_or_a_moved_head_leaves_before_anything_else() {
     let checks = [check("test", CheckState::Failed)];
     let removed = Read {
