@@ -23,6 +23,11 @@ name: release
 #   SHA256SUMS and every attestation's bundle as its assets; the tag of its
 #   release line moves to it; and the release announces itself through
 #   herald's own Action (ADR-0010).
+# - Announcing again, on workflow_dispatch with announce: a published release
+#   whose own run did not announce it, by its tag, once the fault is fixed on
+#   main. The tag is checked as on its push, and main's Action downloads the
+#   release's binary only where its attestation names release-build.yml at
+#   that tag, which runs only once the gate has passed.
 #
 # This workflow never creates a version tag.
 
@@ -31,6 +36,10 @@ on:
     inputs:
       version:
         description: The version to release, such as 0.1.0 or 0.1.0-rc.1; computed from the commits since the last tag where empty.
+        type: string
+        default: ""
+      announce:
+        description: A published release to announce again, by its tag, such as v0.2.0, in place of drafting.
         type: string
         default: ""
   push:
@@ -51,7 +60,7 @@ jobs:
   # A dispatch before the App is set up says what is missing and succeeds.
   draft-unset:
     name: draft
-    if: github.event_name == 'workflow_dispatch' && vars.HERALD_BOT_CLIENT_ID == ''
+    if: github.event_name == 'workflow_dispatch' && inputs.announce == '' && vars.HERALD_BOT_CLIENT_ID == ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -60,7 +69,7 @@ jobs:
 
   draft:
     name: draft
-    if: github.event_name == 'workflow_dispatch' && vars.HERALD_BOT_CLIENT_ID != ''
+    if: github.event_name == 'workflow_dispatch' && inputs.announce == '' && vars.HERALD_BOT_CLIENT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The App's private key lives in this environment, whose deployment-branch
@@ -202,29 +211,52 @@ jobs:
       # which no later push can change. Every later job checks out that
       # commit by its SHA and checks the tag still points at it.
       - name: Check the tag's signature and that it is on main
-        id: signed
         env:
           TAG: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: .github/scripts/signed-tag.sh
+
+  # A dispatch naming a published release by its tag: the tag is checked as
+  # verify checks it, on whatever commit it is, and its release must be
+  # published (ADR-0012).
+  published:
+    name: published
+    if: github.event_name == 'workflow_dispatch' && inputs.announce != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check the dispatch asks for one thing
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ -n "${VERSION}" ]]; then
+            echo "::error::A dispatch drafts a version or announces a release, not both."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read the tag's release line
+        env:
+          TAG: ${{ inputs.announce }}
+        run: python3 .github/scripts/release.py check-tag
+      - name: Check the tag's signature and that it is on main
+        env:
+          TAG: ${{ inputs.announce }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: .github/scripts/signed-tag.sh
+      - name: Check the release is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.announce }}
         run: |
           set -euo pipefail
-          signers="${RUNNER_TEMP}/allowed_signers"
-          if ! git show "origin/${DEFAULT_BRANCH}:.github/allowed_signers" > "${signers}" 2>/dev/null || [ ! -s "${signers}" ]; then
-            echo "::error::${DEFAULT_BRANCH} has no .github/allowed_signers, so no tag can be verified and nothing is released."
-            exit 1
-          fi
-          if [ "$(git cat-file -t "refs/tags/${TAG}")" != "tag" ]; then
-            echo "::error::${TAG} is a lightweight tag; a release tag is signed: git tag -s ${TAG}."
-            exit 1
-          fi
-          git -c gpg.ssh.allowedSignersFile="${signers}" verify-tag "${TAG}"
-          commit="$(git rev-parse "refs/tags/${TAG}^{commit}")"
-          if [ "${commit}" != "${GITHUB_SHA}" ]; then
-            echo "::error::${TAG} is at ${commit}, not at ${GITHUB_SHA}, the commit its push named."
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor "${commit}" "origin/${DEFAULT_BRANCH}"; then
-            echo "::error::${TAG} points at a commit that is not on ${DEFAULT_BRANCH}."
+          if [[ "$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq .isDraft)" != "false" ]]; then
+            echo "::error::${TAG} is not a published release, so it is not announced."
             exit 1
           fi
 
@@ -356,10 +388,12 @@ jobs:
   # The release announces itself with the binary it just published (ADR-0010),
   # once `herald doctor --online` finds every secret read and each
   # destination taking its credential and granting what its route needs.
-  # A failed check or announcement fails the release workflow.
+  # A failed check or announcement fails the release workflow. A dispatch
+  # announces the release the published job checked, with main's Action.
   announce:
     name: announce
-    needs: [verify, publish]
+    needs: [verify, publish, published]
+    if: ${{ !cancelled() && (needs.publish.result == 'success' || needs.published.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: announce
@@ -369,7 +403,7 @@ jobs:
     # that group queues, so the announcement's group is its release's alone:
     # no housekeeping run cancels it.
     concurrency:
-      group: herald-${{ github.ref_name }}
+      group: herald-${{ inputs.announce || github.ref_name }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -377,6 +411,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Check the tag is still at the verified commit
+        if: github.event_name == 'push'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -389,7 +424,7 @@ jobs:
           HERALD_DISCORD_TOKEN: ${{ secrets.HERALD_DISCORD_TOKEN }}
           HERALD_MARKER_SECRET: ${{ secrets.HERALD_MARKER_SECRET }}
         with:
-          release: ${{ github.ref_name }}
+          release: ${{ inputs.announce || github.ref_name }}
           command: doctor
           online: true
       - name: Announce the release
@@ -398,5 +433,5 @@ jobs:
           HERALD_DISCORD_TOKEN: ${{ secrets.HERALD_DISCORD_TOKEN }}
           HERALD_MARKER_SECRET: ${{ secrets.HERALD_MARKER_SECRET }}
         with:
-          release: ${{ github.ref_name }}
-          tag: ${{ github.ref_name }}
+          release: ${{ inputs.announce || github.ref_name }}
+          tag: ${{ inputs.announce || github.ref_name }}
