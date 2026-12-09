@@ -174,7 +174,7 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/install-tool.sh cargo-audit
       - run: .github/scripts/audit.sh Cargo.lock fuzz/Cargo.lock
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - run: npm audit --prefix deploy/tests
@@ -258,7 +258,7 @@ jobs:
           CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner
       - run: .github/scripts/install-tool.sh wasm-bindgen
       - run: deploy/build.sh
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - run: node --test deploy/tests/host.test.mjs
@@ -301,7 +301,7 @@ jobs:
       - run: cargo clippy --locked --target wasm32-wasip2 -p herald-pieces-writer --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-wasip2 -p herald-wasi --features conformance --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-wasip1 -p herald-fastly --all-targets -- -D warnings
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Start the fixture server and wait until it answers
@@ -634,7 +634,7 @@ jobs:
       - run: .github/scripts/install-tool.sh cargo-mutants
       - run: .github/scripts/install-tool.sh wasmtime
       - run: .github/scripts/install-tool.sh viceroy
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Start the fixture server and wait until it answers
