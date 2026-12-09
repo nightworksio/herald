@@ -301,11 +301,16 @@ def readers(sources: dict[str, str], crates: dict[str, str], path: str) -> Reade
         if crates[directory] in found:
             continue
         bases = (posixpath.dirname(source), directory, ".") if testing else (posixpath.dirname(source),)
-        reached = {path, *holding} if testing else {path}
-        if any(posixpath.normpath(posixpath.join(base, match.group(1))) in reached
-               for match in (called if testing else literal).finditer(text) for base in bases):
+        if leads(called if testing else literal, text, bases, {path, *holding} if testing else {path}):
             found.add(crates[directory])
     return Readers(frozenset(compiled), frozenset(tests - compiled))
+
+
+def leads(pattern: re.Pattern[str], text: str, bases: tuple[str, ...], reached: set[str]) -> bool:
+    """Whether a literal `pattern` finds in `text` leads, from one of
+    `bases`, to one of `reached`."""
+    return any(posixpath.normpath(posixpath.join(base, match.group(1))) in reached
+               for match in pattern.finditer(text) for base in bases)
 
 
 class Locked(NamedTuple):
