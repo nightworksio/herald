@@ -468,12 +468,12 @@ class Scope(unittest.TestCase):
 
 class Cutting(unittest.TestCase):
     def test_a_shard_holds_as_many_mutants_as_end_inside_its_minutes_at_the_slowest_rate(self):
-        for cut, held in [(mutated.WHOLE_CUT, 303), (mutated.PULL_REQUEST_CUT, 22)]:
+        for cut, held in [(mutated.WHOLE_CUT, 396), (mutated.PULL_REQUEST_CUT, 22)]:
             self.assertEqual(cut.shards(1), 1)
             self.assertEqual(cut.shards(held), 1)
             self.assertEqual(cut.shards(held + 1), 2)
             self.assertLessEqual(held * cut.seconds_per_mutant + mutated.SETUP_SECONDS, cut.minutes * 60)
-        self.assertEqual(mutated.WHOLE_CUT.shards(10000), 34)
+        self.assertEqual(mutated.WHOLE_CUT.shards(10000), 26)
         self.assertEqual(mutated.PULL_REQUEST_CUT.shards(137), 7)
 
     def test_the_shards_are_capped_and_unknown_mutants_take_the_cap(self):
@@ -507,7 +507,7 @@ class Counting(unittest.TestCase):
         self.assertTrue(found.why.endswith("; 137 mutants listed, cut into 7 shards"), found.why)
 
     def test_a_nightly_run_lists_the_packages_it_mutates_whole(self):
-        asked, listed = self.listing(700)
+        asked, listed = self.listing(1100)
         scoped = mutated.Scope(False, frozenset({"herald-core", "herald-wasi"}), "changed")
         found = mutated.counted(scoped, listed, None)
         self.assertEqual(asked, [["--package", "herald-core", *EXCLUDING.split()]])

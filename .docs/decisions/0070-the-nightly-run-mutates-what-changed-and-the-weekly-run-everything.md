@@ -1,6 +1,6 @@
 # ADR-0070: The nightly run mutates what changed, and the weekly run everything
 
-**Status:** Accepted; decisions 2 and 3 amended in place on 2026-12-09, under which a change to Cargo.lock, the root Cargo.toml or a file the crates read mutates the crates it reaches, and a version changed alone reaches none
+**Status:** Accepted; decisions 2 and 3 amended in place on 2026-12-09, under which a change to Cargo.lock, the root Cargo.toml or a file the crates read mutates the crates it reaches, and a version changed alone reaches none; decision 6's rate, its parallel shards and how a mutant builds, and decision 7's rates, amended in place on 2026-12-09
 **Date:** 2026-11-21
 
 ## Context
@@ -154,25 +154,34 @@ reading a file only where they pass it as a path.
    own arguments, a pull request's narrowed to its diff, and cuts as many
    shards as keep each inside its aim at the slowest rate seen, after four
    minutes of setup:
-   - **Every run but a pull request's:** 17 seconds a mutant, a shard
+   - **Every run but a pull request's:** 13 seconds a mutant, a shard
      aiming at 90 minutes, half its 180-minute limit, and at most 96
      shards; a scheduled run's run four at a time (`max-parallel`), any
-     other's twelve.
+     other's eighteen, of the 20 jobs a public repository's runners take
+     at once.
    - **A pull request:** 30 seconds a mutant, a shard aiming at 15
      minutes, and at most 12 shards, all run at once; a small change runs
      one.
    Where the mutants cannot be listed, the run takes the most shards;
    where none is listed, no shard runs and `mutants` passes.
+   - **How a mutant builds.** The shards, `mutants-wasm` and
+     `mutants-compute` build with `CARGO_INCREMENTAL=1` and no debug
+     information (`CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`):
+     a mutant changes one expression of one crate, which an incremental
+     build recompiles in a fraction of a full one. ci's other jobs build
+     once and keep `CARGO_INCREMENTAL=0`.
 7. **Where the rates come from.** Each shard's seconds from
    cargo-mutants' `Found` line to its summary, over its mutants, read from
    the job logs:
-   - **Every run but a pull request's:** the scheduled runs 44891794888
-     (2026-11-21; 4.10 to 6.59 seconds a mutant), 45008931805 (2026-11-22;
-     4.51 to 7.62), 45393470118 (2026-11-24; 5.49 to 7.64, and one shard
-     cancelled at 180 minutes, so slower than 7.72), 45602562982
-     (2026-11-25; three shards 6.11 to 6.72, nine cancelled, slower than
-     7.18) and 45805054961 (2026-11-26; eleven shards cancelled, slower
-     than 7.17). The slowest, 7.72, rounds up to 8.
+   - **Every run but a pull request's:** with `CARGO_INCREMENTAL=0`, a
+     shard of `v0.2.0`'s gate held 651 mutants for 2 hours 48 minutes,
+     15.5 seconds a mutant, which rounded up to 17. Shard 51 of 86 of the
+     whole workspace at 602df2ee, 303 mutants, run after its baseline:
+     with `CARGO_INCREMENTAL=0`, 10.9 and 14.6 seconds a mutant (release
+     run 48030789698 and run 48331488276); incremental and without debug
+     information, 6.0 and 8.0 (runs 48331510804 and 48349580787), each
+     with the same 219 caught and 84 unviable. The slowest incremental
+     rate over the fastest without, 0.74, times 17 rounds up to 13.
    - **A pull request:** the 101 shards with a mutant of the pull request
      runs 45530478612, 45557289174, 45800494724, 45852366772, 45859174772,
      45869363167, 45870522580, 45908553090 and 45910907079. A shard takes
@@ -224,4 +233,6 @@ reading a file only where they pass it as a path.
 | **Every literal leading to a file counting as a read, with the reader's dependents** | A crate's tests are compiled for that crate alone, and its other code reaches no file of the repository but as it is built, through `include_str!` from its own directory; a test's literal reaching a file says nothing of the dependents. |
 | **A test's read counted only where a literal names the file itself** | A test walks a directory: `herald`'s `shipped()` in `tests/cli/examples.rs` reads every `.toml` under `deploy/` from `PathBuf::from("deploy")`. |
 | **Any test literal leading to a file or a directory holding it counting as a read** | Kind names such as `"deploy"` and paths a test uses as data such as `"Cargo.lock"` would count as reads of `deploy/` and the lock, so `v0.2.0`'s stamp would mutate ten crates whose tests read nothing it changes beside the three that do. |
+| **One `target/` built for the whole workspace and copied to every shard** (`--copy-target`) | A shard builds only the packages its mutants are in, and cargo resolves features over the packages a build selects, so a target built for `--workspace` is rebuilt in part: shard 51 at 602df2ee took 65 minutes after a 231-second build of the workspace and an 8.4 GB target (run 48331519012), against 59 and 79 minutes without. |
+| **A shard building no examples** (`--cargo-arg=--lib --cargo-arg=--bins --cargo-arg=--tests`) | Shard 51 at 602df2ee, incremental and without debug information, took 31 minutes without examples (run 48349587990) and 34 and 46 with them, inside the spread of the same run twice. |
 | **Since the last nightly run, green or not** | A red run's surviving mutants would not be mutated again until the weekly run. Comparing with the last green run mutates them again each night until they are killed. |
