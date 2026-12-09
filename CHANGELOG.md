@@ -4,6 +4,12 @@ Every release of nightworksio/herald. The layout is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-09
+
+### Fixed
+
+- **action:** Each use of the Action in a job downloads into a directory of its own (#278)
+
 ## [0.2.0] - 2026-12-08
 
 herald hears more, waits out what may pass, and runs its merge queue and
