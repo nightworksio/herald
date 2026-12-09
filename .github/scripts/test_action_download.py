@@ -23,6 +23,9 @@ if arguments[:2] == ["release", "download"]:
     for at, argument in enumerate(arguments):
         if argument == "--pattern":
             name = arguments[at + 1]
+            if (directory / name).exists():
+                sys.stderr.write(f"{{directory / name}} already exists (use `--clobber` to overwrite file or `--skip-existing` to skip file)\\n")
+                sys.exit(1)
             shutil.copy(pathlib.Path({assets!r}) / name, directory / name)
     sys.exit(0)
 if arguments[:2] == ["attestation", "verify"]:
@@ -80,14 +83,22 @@ class Download(unittest.TestCase):
     def verified(self) -> str:
         return next(line for line in self.asked.read_text().splitlines() if line.startswith("attestation verify"))
 
+    def written(self) -> pathlib.Path:
+        said = self.output.read_text()
+        self.assertTrue(said.startswith("binary=") and said.endswith("\n"), said)
+        return pathlib.Path(said.removeprefix("binary=").removesuffix("\n"))
+
+    def extracted(self) -> list[pathlib.Path]:
+        return sorted(self.temp.glob("herald.*/herald"))
+
     def test_a_release_is_verified_for_its_tag_and_extracted(self):
         done = self.downloaded()
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertEqual(self.output.read_text(), f"binary={self.temp}/herald/herald\n")
-        self.assertTrue((self.temp / "herald" / "herald").exists())
+        binary = self.written()
+        self.assertEqual(self.extracted(), [binary])
         self.assertEqual(
             self.verified(),
-            f"attestation verify {self.temp}/herald/{ARCHIVE} --repo {REPOSITORY} --signer-workflow {REPOSITORY}/.github/workflows/release-build.yml"
+            f"attestation verify {binary.parent}/{ARCHIVE} --repo {REPOSITORY} --signer-workflow {REPOSITORY}/.github/workflows/release-build.yml"
             " --source-ref refs/tags/v0.1.0 --deny-self-hosted-runners",
         )
 
@@ -95,13 +106,24 @@ class Download(unittest.TestCase):
         done = self.downloaded(ATTESTED)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn(f"--source-ref refs/tags/v0.1.0 --source-digest {ATTESTED} ", self.verified())
-        self.assertTrue((self.temp / "herald" / "herald").exists())
+        self.assertEqual(self.extracted(), [self.written()])
+
+    def test_each_use_in_a_job_downloads_and_keeps_its_own_binary(self):
+        first = self.downloaded()
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        kept = self.written()
+        second = self.downloaded()
+        self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+        binary = self.written()
+        self.assertNotEqual(binary.parent, kept.parent)
+        self.assertEqual(self.extracted(), sorted([kept, binary]))
+        self.assertTrue(self.verified().startswith(f"attestation verify {binary.parent}/{ARCHIVE} "), self.verified())
 
     def test_an_attestation_for_another_commit_stops_before_extracting(self):
         done = self.downloaded("b" * 40)
         self.assertNotEqual(done.returncode, 0)
         self.assertEqual(self.output.read_text(), "")
-        self.assertFalse((self.temp / "herald" / "herald").exists())
+        self.assertEqual(self.extracted(), [])
 
     def test_a_checksum_that_does_not_match_stops_before_verifying(self):
         self.listed("0" * 64)
@@ -109,7 +131,7 @@ class Download(unittest.TestCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn(f"::error::{ARCHIVE}'s SHA-256 is ", done.stdout)
         self.assertNotIn("attestation verify", self.asked.read_text())
-        self.assertFalse((self.temp / "herald" / "herald").exists())
+        self.assertEqual(self.extracted(), [])
 
     def test_a_runner_with_no_binary_is_refused(self):
         done = subprocess.run(
