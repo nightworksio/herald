@@ -164,12 +164,14 @@ reading a file only where they pass it as a path.
      one.
    Where the mutants cannot be listed, the run takes the most shards;
    where none is listed, no shard runs and `mutants` passes.
-   - **How a mutant builds.** The shards, `mutants-wasm` and
-     `mutants-compute` build with `CARGO_INCREMENTAL=1` and no debug
-     information (`CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`):
-     a mutant changes one expression of one crate, which an incremental
-     build recompiles in a fraction of a full one. ci's other jobs build
-     once and keep `CARGO_INCREMENTAL=0`.
+   - **How a mutant builds.** The shards and `mutants-wasm` build with
+     `CARGO_INCREMENTAL=1` and no debug information
+     (`CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`): a mutant
+     changes one expression of one crate, which an incremental build
+     recompiles in a fraction of a full one. `mutants-wasm`'s 144 mutants
+     took 54 minutes so against 80 without (runs 48360491541 and
+     48360483987), each with 100 caught and 44 unviable. ci's other jobs,
+     `mutants-compute` among them, keep `CARGO_INCREMENTAL=0`.
 7. **Where the rates come from.** Each shard's seconds from
    cargo-mutants' `Found` line to its summary, over its mutants, read from
    the job logs:
@@ -234,5 +236,6 @@ reading a file only where they pass it as a path.
 | **A test's read counted only where a literal names the file itself** | A test walks a directory: `herald`'s `shipped()` in `tests/cli/examples.rs` reads every `.toml` under `deploy/` from `PathBuf::from("deploy")`. |
 | **Any test literal leading to a file or a directory holding it counting as a read** | Kind names such as `"deploy"` and paths a test uses as data such as `"Cargo.lock"` would count as reads of `deploy/` and the lock, so `v0.2.0`'s stamp would mutate ten crates whose tests read nothing it changes beside the three that do. |
 | **One `target/` built for the whole workspace and copied to every shard** (`--copy-target`) | A shard builds only the packages its mutants are in, and cargo resolves features over the packages a build selects, so a target built for `--workspace` is rebuilt in part: shard 51 at 602df2ee took 65 minutes after a 231-second build of the workspace and an 8.4 GB target (run 48331519012), against 59 and 79 minutes without. |
+| **`mutants-compute` building incrementally and without debug information** | Its 29 `herald-wasi` and 45 `herald-fastly` mutants took 19 and 5 minutes so against 14 and 4 without (runs 48360491541 and 48360483987), with the same 66 caught and 8 unviable. |
 | **A shard building no examples** (`--cargo-arg=--lib --cargo-arg=--bins --cargo-arg=--tests`) | Shard 51 at 602df2ee, incremental and without debug information, took 31 minutes without examples (run 48349587990) and 34 and 46 with them, inside the spread of the same run twice. |
 | **Since the last nightly run, green or not** | A red run's surviving mutants would not be mutated again until the weekly run. Comparing with the last green run mutates them again each night until they are killed. |
