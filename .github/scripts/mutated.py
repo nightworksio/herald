@@ -15,15 +15,15 @@ mutates the members whose code compiled into the crate names it by a string
 literal leading to it from the source's directory, as `include_str!` does,
 with every crate depending on one; and, alone, the members whose tests (a
 source under the crate's tests/, or a tests.rs or a source under a tests/
-directory in src/ whose module is gated by `#[cfg(test)]`) name it or a
-directory holding it, other than the root, from the source's directory, the
-crate's or the root; cargo reads Cargo.lock with Cargo.toml. A version
-changed, in a member's Cargo.lock entry alone or as `[workspace.package]`'s,
-mutates the members whose code reads their own version, alone. Where no
-such run is found, a change outside the crates may reach a build or a
-test, the root Cargo.toml changes anything else, or Cargo.lock or a
-manifest cannot be read, they mutate the whole workspace too. A push to
-main mutates nothing.
+directory in src/ whose module is gated by `#[cfg(test)]`) pass it or a
+directory holding it, other than the root, as the first argument of a call
+taking a path, such as `PathBuf::from`, `.join` or `include_str!`, from the
+source's directory, the crate's or the root; cargo reads Cargo.lock with
+Cargo.toml. A version changed, in a member's Cargo.lock entry alone or as
+`[workspace.package]`'s, reaches no crate by itself. Where no such run is
+found, a change outside the crates may reach a build or a test, the root
+Cargo.toml changes anything else, or Cargo.lock or a manifest cannot be
+read, they mutate the whole workspace too. A push to main mutates nothing.
 A run started by hand may name one shard, as K/N, and a regular expression
 of the mutants it mutates, as cargo-mutants' `--re` reads it (which keeps
 every mutant deleting a struct field); it then runs only those, and no
@@ -105,10 +105,10 @@ MANIFEST = "Cargo.toml"
 NAMED_FILES = frozenset({"deny.toml", "deploy/helm/herald/Chart.yaml", "deploy/spin/spin.toml"})
 TRACED = NAMED_FILES | {LOCK, MANIFEST}
 DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
-VERSION_READ = re.compile(r"CARGO_PKG_VERSION|#\[(?:command|clap)\((?:[^\]]*[\s,(])?version\s*[,)]")
-MACRO = re.compile(r"macro_rules!\s*(\w+)")
-OPENING = re.compile(r"\s*([{(\[])")
-CLOSING = {"{": "}", "(": ")", "[": "]"}
+PATH_CALLS = (
+    "include_str!", "include_bytes!", "PathBuf::from", "Path::new", ".join", "read_to_string", "read_dir",
+    "fs::read", "File::open", "canonicalize", "current_dir", "manifest_path",
+)
 REFERENCE = re.compile(r"(\S+)(?: (\S+))?(?: \((\S+)\))?")
 TEST_MODULE = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod tests\s*;")
 
@@ -281,13 +281,16 @@ def readers(sources: dict[str, str], crates: dict[str, str], path: str) -> Reade
     it is built, by a string literal leading to the file from the source's
     directory, as `include_str!` does. A crate's tests read it as they run,
     by a string literal naming it or a directory holding it, but not the
-    root, from the source's directory, the crate's, or the root."""
+    root, from the source's directory, the crate's, or the root, where the
+    literal is the first argument of a call taking a path (`PATH_CALLS`)."""
     holding, above = set(), posixpath.dirname(path)
     while above:
         holding.add(above)
         above = posixpath.dirname(above)
     names = "|".join(re.escape(posixpath.basename(name)) for name in sorted({path, *holding}))
-    literal = re.compile(rf'"((?:[^"\s]*/)?(?:{names})/?)"')
+    quoted = rf'"((?:[^"\s]*/)?(?:{names})/?)"'
+    literal = re.compile(quoted)
+    called = re.compile(rf'(?:{"|".join(re.escape(call) for call in PATH_CALLS)})\(\s*r?{quoted}')
     compiled, tests = set(), set()
     for source, text in sources.items():
         directory = home(source, crates)
@@ -300,41 +303,9 @@ def readers(sources: dict[str, str], crates: dict[str, str], path: str) -> Reade
         bases = (posixpath.dirname(source), directory, ".") if testing else (posixpath.dirname(source),)
         reached = {path, *holding} if testing else {path}
         if any(posixpath.normpath(posixpath.join(base, match.group(1))) in reached
-               for match in literal.finditer(text) for base in bases):
+               for match in (called if testing else literal).finditer(text) for base in bases):
             found.add(crates[directory])
     return Readers(frozenset(compiled), frozenset(tests - compiled))
-
-
-def definition(text: str, start: int) -> str:
-    """The body of the macro whose name ends at `start` in `text`, to its
-    closing delimiter, or to the end of `text` where none closes it."""
-    opened = OPENING.match(text, start)
-    if opened is None:
-        return text[start:]
-    opener, closer = opened.group(1), CLOSING[opened.group(1)]
-    depth = 0
-    for index in range(opened.start(1), len(text)):
-        depth += (text[index] == opener) - (text[index] == closer)
-        if depth == 0:
-            return text[opened.start(1):index + 1]
-    return text[opened.start(1):]
-
-
-def version_readers(sources: dict[str, str], crates: dict[str, str]) -> frozenset[str]:
-    """The workspace members whose code reads their own version: their
-    sources name `CARGO_PKG_VERSION`, have clap's derive print it, or call a
-    macro whose definition does one of these, as a macro is expanded in the
-    crate calling it."""
-    bodies = [(match.group(1), definition(text, match.end())) for text in sources.values() for match in MACRO.finditer(text)]
-    reading, names = VERSION_READ, set()
-    while more := {name for name, body in bodies if reading.search(body)} - names:
-        names |= more
-        reading = re.compile("|".join([VERSION_READ.pattern, *(rf"\b{re.escape(name)}!\s*[{{(\[]" for name in sorted(names))]))
-    return frozenset(
-        crates[directory]
-        for source, text in sources.items()
-        if (directory := home(source, crates)) is not None and reading.search(text)
-    )
 
 
 class Locked(NamedTuple):
@@ -389,24 +360,22 @@ def parents(packages: dict[tuple[str, str, str], dict]) -> dict[tuple[str, str, 
     return found
 
 
-def lockfile(before: str, after: str, names: frozenset[str]) -> tuple[frozenset[str], frozenset[str]]:
+def lockfile(before: str, after: str, names: frozenset[str]) -> frozenset[str]:
     """The workspace members, `names`, that `after`, a Cargo.lock, has
     depend, directly or through others, on a package it locks otherwise than
     `before` does, added or changed in its version, source, checksum or
     dependencies, a package removed changing those of the one depending on
-    it; and those whose own entry it changes in their version alone."""
+    it. A member's own entry changed in its version alone reaches nothing."""
     old, new = locked(before), locked(after)
     if old.rest != new.rest:
         raise ValueError(f"{LOCK} changes more than its packages")
     own = {key[0]: entry for key, entry in old.packages.items() if key[0] in names and not key[2]}
-    stamped, moved = set(), set()
+    moved = set()
     for key, entry in new.packages.items():
         if old.packages.get(key) == entry:
             continue
         previous = own.get(key[0]) if key[0] in names and not key[2] else None
-        if previous is not None and previous | {"version": ""} == entry | {"version": ""}:
-            stamped.add(key[0])
-        else:
+        if previous is None or previous | {"version": ""} != entry | {"version": ""}:
             moved.add(key)
     above = parents(new.packages)
     reached, frontier = set(moved), list(moved)
@@ -414,7 +383,7 @@ def lockfile(before: str, after: str, names: frozenset[str]) -> tuple[frozenset[
         for parent in above[frontier.pop()] - reached:
             reached.add(parent)
             frontier.append(parent)
-    return frozenset(key[0] for key in reached if key[0] in names and not key[2]), frozenset(stamped)
+    return frozenset(key[0] for key in reached if key[0] in names and not key[2])
 
 
 def bare(manifest: dict) -> dict:
@@ -426,18 +395,16 @@ def bare(manifest: dict) -> dict:
     return manifest | {"workspace": workspace}
 
 
-def manifested(before: str, after: str) -> tuple[frozenset[str], bool]:
+def manifested(before: str, after: str) -> frozenset[str]:
     """The `[workspace.dependencies]` entries `after`, the root Cargo.toml,
-    adds, removes or changes since `before`, and whether it changes
-    `[workspace.package]`'s version; a ValueError where it changes anything
-    else."""
+    adds, removes or changes since `before`; a ValueError where it changes
+    anything else but `[workspace.package]`'s version, which reaches
+    nothing."""
     old, new = tomllib.loads(before), tomllib.loads(after)
     if bare(old) != bare(new):
         raise ValueError(f"{MANIFEST} changes more than its workspace's version and dependencies")
-    was, now = (document.get("workspace", {}) for document in (old, new))
-    held, holds = was.get("dependencies", {}), now.get("dependencies", {})
-    entries = frozenset(name for name in held.keys() | holds.keys() if held.get(name) != holds.get(name))
-    return entries, was.get("package", {}).get("version") != now.get("package", {}).get("version")
+    held, holds = (document.get("workspace", {}).get("dependencies", {}) for document in (old, new))
+    return frozenset(name for name in held.keys() | holds.keys() if held.get(name) != holds.get(name))
 
 
 def inherited(manifest: dict) -> frozenset[str]:
@@ -456,11 +423,9 @@ def inherited(manifest: dict) -> frozenset[str]:
 class Reach(NamedTuple):
     """What the paths outside the crates whose reach is traced reach: the
     crates mutated with their dependents, `spread`, and those mutated
-    alone, `tested`, whose tests read a path changed, and `versioned`, whose
-    code reads its own version changed."""
+    alone, `tested`, whose tests read a path changed."""
     spread: frozenset[str]
     tested: frozenset[str]
-    versioned: frozenset[str]
 
 
 def reached(green: str, traced: frozenset[str], crates: dict[str, str], tree: Tree) -> Reach:
@@ -471,20 +436,16 @@ def reached(green: str, traced: frozenset[str], crates: dict[str, str], tree: Tr
     read = [readers(sources, crates, path) for path in traced | ({MANIFEST} if LOCK in traced else set())]
     spread = {name for found in read for name in found.compiled}
     tests = {name for found in read for name in found.tested}
-    stamped = set()
     if LOCK in traced:
-        moved, versioned = lockfile(tree.shown(green, LOCK), tree.shown("HEAD", LOCK), frozenset(crates.values()))
-        spread |= moved
-        stamped |= versioned
+        spread |= lockfile(tree.shown(green, LOCK), tree.shown("HEAD", LOCK), frozenset(crates.values()))
     if MANIFEST in traced:
-        entries, versioned = manifested(tree.shown(green, MANIFEST), tree.shown("HEAD", MANIFEST))
-        if entries or versioned:
-            manifests = {name: tomllib.loads(tree.shown("HEAD", directory + MANIFEST)) for directory, name in crates.items()}
-            spread |= {name for name, manifest in manifests.items() if inherited(manifest) & entries}
-            if versioned:
-                stamped |= {name for name, manifest in manifests.items() if manifest.get("package", {}).get("version") == {"workspace": True}}
-    versioning = version_readers(sources, crates) & stamped if stamped else frozenset()
-    return Reach(frozenset(spread), frozenset(tests), versioning)
+        entries = manifested(tree.shown(green, MANIFEST), tree.shown("HEAD", MANIFEST))
+        if entries:
+            spread |= {
+                name for directory, name in crates.items()
+                if inherited(tomllib.loads(tree.shown("HEAD", directory + MANIFEST))) & entries
+            }
+    return Reach(frozenset(spread), frozenset(tests))
 
 
 def nearest_green(runs: list[dict], ancestry: list[str]) -> str | None:
@@ -504,7 +465,7 @@ def since(green: str | None, paths: list[str], metadata: dict, basis: Basis, tre
     found = changed(paths, crates)
     if isinstance(found, str):
         return whole(f"{found} changed since {green} and may reach a build or a test, so the whole workspace is mutated")
-    reach = Reach(frozenset(), frozenset(), frozenset())
+    reach = Reach(frozenset(), frozenset())
     if found.traced:
         try:
             reach = reached(green, found.traced, crates, tree)
@@ -512,13 +473,11 @@ def since(green: str | None, paths: list[str], metadata: dict, basis: Basis, tre
             return whole(f"{' '.join(sorted(found.traced))} changed since {green}, and what that reaches could not be told ({error}), so the whole workspace is mutated")
     spreading = dependents(metadata, found.crates | reach.spread)
     tests = reach.tested - spreading
-    versioned = reach.versioned - spreading - tests
-    if not spreading | tests | versioned:
+    if not spreading | tests:
         return Scope(False, frozenset(), f"no crate changed since {green}, so nothing is mutated")
     said = [f"changed since {green}, with their dependents: {' '.join(sorted(spreading))}"] if spreading else []
     said += [f"their tests reading what changed since {green}: {' '.join(sorted(tests))}"] if tests else []
-    said += [f"reading their own version, changed since {green}: {' '.join(sorted(versioned))}"] if versioned else []
-    return Scope(False, spreading | tests | versioned, "; ".join(said))
+    return Scope(False, spreading | tests, "; ".join(said))
 
 
 def run(*command: str) -> str:

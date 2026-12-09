@@ -1,6 +1,6 @@
 # ADR-0070: The nightly run mutates what changed, and the weekly run everything
 
-**Status:** Accepted; decisions 2 and 3 amended in place on 2026-12-09, under which a change to Cargo.lock, the root Cargo.toml or a file the crates read mutates the crates it reaches, and a version changed the crates reading their own
+**Status:** Accepted; decisions 2 and 3 amended in place on 2026-12-09, under which a change to Cargo.lock, the root Cargo.toml or a file the crates read mutates the crates it reaches, and a version changed alone reaches none
 **Date:** 2026-11-21
 
 ## Context
@@ -32,10 +32,10 @@ release's commit changes paths outside the crates that a build or a test
 reads. `v0.2.1`'s gate (tag commit `602df2ee`, from `e42bf6ba`) mutated
 the whole workspace for its `Cargo.lock`: 26,028 mutants in 86 shards. The
 user decided: a release's gate, like the nightly run, mutates what a change
-to `Cargo.lock` or the root `Cargo.toml` reaches, a version stamp only the
-crates reading their own version, and a file the stamp writes only the
-crates reading it, with their dependents only where code compiled into a
-crate reads it.
+to `Cargo.lock` or the root `Cargo.toml` reaches, a version changed alone
+nothing, and a file the stamp writes only the crates reading it, with their
+dependents only where code compiled into a crate reads it, a crate's tests
+reading a file only where they pass it as a path.
 
 ## Decision
 
@@ -100,20 +100,22 @@ crate reads it.
          they run, a directory walk among them: they read the file where a
          string literal in them names it or a directory holding it, other
          than the root, from the source's directory, the crate's, or the
-         root, a single segment such as `deploy` too.
-     - **A version**, a member's `Cargo.lock` entry changed in its
-       `version` alone or `[workspace.package]`'s `version` for the members
-       inheriting it, mutates those of them whose code reads their own
-       version: their sources name `CARGO_PKG_VERSION`, have clap's derive
-       print it (`#[command(version)]`), or call a macro whose definition
-       does, a macro being expanded in the crate calling it.
+         root, a single segment such as `deploy` too, and is the first
+         argument of a call taking a path: `include_str!`,
+         `include_bytes!`, `PathBuf::from`, `Path::new`, `.join`,
+         `read_to_string`, `read_dir`, `fs::read`, `File::open`,
+         `canonicalize`, `current_dir` or `manifest_path`. A literal
+         elsewhere, such as a kind's name in `Kind::new("deploy")` or
+         `"Cargo.lock"` as a test's data, is no read.
+     - **A version** changed alone, a member's `Cargo.lock` entry changed
+       in its `version` alone or `[workspace.package]`'s `version`, reaches
+       no crate.
 
      A package changed in `Cargo.lock`, a workspace dependency changed and
      a file read by code compiled into a crate also mutate every member
      depending on what they reach, as a changed crate does. A file read by
      a crate's tests alone mutates that crate alone, as no dependent
-     compiles another crate's tests; a version mutates only the crates
-     reading it.
+     compiles another crate's tests.
    - **A push to `main`** mutates nothing, as before.
    - **Every event.** `mutants-scope` runs on every pull request, push,
      scheduled run, run started by hand and release gate, so it reports a
@@ -218,8 +220,8 @@ crate reads it.
 | **`Cargo.lock` and the root `Cargo.toml` held unread** | A dependency changed in either reaches the crates using it, and their mutants are killed or survive by it. |
 | **Every change to `Cargo.lock` or the root `Cargo.toml` mutating the whole workspace** | 26,028 mutants in 86 shards for each release, whose version stamp changes both even where no dependency changed. |
 | **The dependency graph from `cargo metadata`'s `resolve`** | It downloads every package to read its manifest; the lock's own `dependencies` are the resolved graph, over every target. |
-| **A version mutating the dependents of the crates reading it** | A dependent sees the version only through the crate reading it, whose mutants are mutated; the dependent's own code is the same. |
+| **A version changed mutating the crates whose code reads their own version** | herald's own version reaches its tests only through `CARGO_PKG_VERSION`, which the test of `--version` reads too, and a recorded request or the gallery shows it as `«version»`; a version changed alone changes no test's outcome. |
 | **Every literal leading to a file counting as a read, with the reader's dependents** | A crate's tests are compiled for that crate alone, and its other code reaches no file of the repository but as it is built, through `include_str!` from its own directory; a test's literal reaching a file says nothing of the dependents. |
 | **A test's read counted only where a literal names the file itself** | A test walks a directory: `herald`'s `shipped()` in `tests/cli/examples.rs` reads every `.toml` under `deploy/` from `PathBuf::from("deploy")`. |
-| **The crates reading the version named in the script** | A crate starting or stopping to read it would go unnoticed; the sources say which do. |
+| **Any test literal leading to a file or a directory holding it counting as a read** | Kind names such as `"deploy"` and paths a test uses as data such as `"Cargo.lock"` would count as reads of `deploy/` and the lock, so `v0.2.0`'s stamp would mutate ten crates whose tests read nothing it changes beside the three that do. |
 | **Since the last nightly run, green or not** | A red run's surviving mutants would not be mutated again until the weekly run. Comparing with the last green run mutates them again each night until they are killed. |

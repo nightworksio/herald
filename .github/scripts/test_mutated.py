@@ -83,12 +83,12 @@ MEMBER_MANIFESTS = {
     for entry in METADATA["packages"]
 }
 SOURCES = {
-    "crates/herald-core/src/itself.rs":
-        'macro_rules! version {\n    () => {\n        env!("CARGO_PKG_VERSION")\n    };\n}\n\n'
-        'macro_rules! repository {\n    () => { "https://example.org" };\n}\n',
+    "crates/herald-core/src/itself.rs": 'pub const VERSION: &str = env!("CARGO_PKG_VERSION");\n',
     "crates/herald-core/src/queue/areas.rs": 'const CHANGED: [&str; 4] = ["Cargo.lock", "Cargo.toml", "deploy", "deploy/x.toml"];\n',
+    "crates/herald-core/tests/kinds.rs":
+        'let deploy = Kind::new("deploy");\nassert_eq!(changed, ["Cargo.lock", "Cargo.toml", "deny.toml"]);\n'
+        'let kinds = vec!["deploy", "spin"];\nlet readme = read("Cargo.toml");\n',
     "crates/herald-ports/src/http.rs": 'const AGENT: &str = concat!("herald/", herald_core::version!());\n',
-    "crates/herald-flows/src/lib.rs": "const HOME: &str = herald_core::repository!();\n",
 }
 READING = {
     "crates/herald-ports/src/shipped.rs": 'const SPIN: &str = include_str!("../../../deploy/spin/spin.toml");\n',
@@ -207,14 +207,14 @@ class Traced(unittest.TestCase):
     def since(paths: list[str], shown: dict[tuple[str, str], str], sources: dict[str, str] = SOURCES) -> mutated.Scope:
         return mutated.since("g1", paths, METADATA, mutated.GATE_BASIS, tree(shown, sources))
 
-    def test_a_version_stamp_mutates_the_crates_reading_their_own_version_alone(self):
-        shown = self.LOCKS | self.MANIFESTS | {("HEAD", "Cargo.lock"): workspace_lock(version="0.2.0"),
-                                               ("HEAD", "Cargo.toml"): manifest(version="0.2.0")}
+    def test_a_version_changed_alone_reaches_no_crate(self):
+        shown = {("g1", "Cargo.lock"): workspace_lock(), ("HEAD", "Cargo.lock"): workspace_lock(version="0.2.0"),
+                 ("g1", "Cargo.toml"): manifest(), ("HEAD", "Cargo.toml"): manifest(version="0.2.0")}
         for stamped in [["Cargo.lock"], ["Cargo.toml"], ["Cargo.lock", "Cargo.toml"]]:
             found = self.since(["CHANGELOG.md", *stamped, "deploy/helm/herald/Chart.yaml", "deploy/spin/spin.toml",
                                 "fuzz/Cargo.lock"], shown)
-            self.assertEqual((found.whole, found.packages), (False, {"herald-core", "herald-ports"}), stamped)
-            self.assertEqual(found.why, "reading their own version, changed since g1: herald-core herald-ports")
+            self.assertEqual((found.whole, found.packages), (False, frozenset()), stamped)
+            self.assertEqual(found.why, "no crate changed since g1, so nothing is mutated")
 
     def test_an_external_package_changed_mutates_the_members_depending_on_it_and_their_dependents(self):
         for serde in [{"version": "1.0.2"}, {"checksum": "e5"}, {"source": "git+https://example.org/serde#1"},
@@ -223,9 +223,7 @@ class Traced(unittest.TestCase):
             self.assertEqual((found.whole, found.packages), (False, {"herald-ports", "herald-flows", "herald-wasm"}), serde)
             self.assertEqual(found.why, "changed since g1, with their dependents: herald-flows herald-ports herald-wasm")
         found = self.since(["Cargo.lock"], self.LOCKS | {("HEAD", "Cargo.lock"): workspace_lock("0.2.0", {"version": "1.0.2"})})
-        self.assertEqual(found.packages, {"herald-core", "herald-ports", "herald-flows", "herald-wasm"})
-        self.assertEqual(found.why, "changed since g1, with their dependents: herald-flows herald-ports herald-wasm; "
-                                    "reading their own version, changed since g1: herald-core")
+        self.assertEqual(found.packages, {"herald-ports", "herald-flows", "herald-wasm"})
 
     def test_a_package_removed_or_added_mutates_the_members_depending_on_the_one_that_held_it(self):
         for before, after in [(True, False), (False, True)]:
@@ -266,7 +264,7 @@ class Traced(unittest.TestCase):
             found = self.since([path], shown)
             self.assertTrue(found.whole, after)
             self.assertTrue(found.why.startswith(f"{path} {self.UNTOLD}"), found.why)
-        found = self.since(["Cargo.toml"], {("g1", "Cargo.toml"): manifest(), ("HEAD", "Cargo.toml"): manifest(version="0.2.0")})
+        found = self.since(["Cargo.toml"], {("g1", "Cargo.toml"): manifest(), ("HEAD", "Cargo.toml"): manifest(serde='"1.1"')})
         self.assertTrue(found.whole)
         self.assertIn("HEAD:crates/herald-core/Cargo.toml", found.why)
 
@@ -277,16 +275,15 @@ class Traced(unittest.TestCase):
         for paths, reached in [(["deny.toml"], frozenset()),
                                (["deploy/helm/herald/Chart.yaml"], {"herald-testing"}),
                                (["deploy/spin/spin.toml"], {"herald-ports", "herald-flows", "herald-wasm", "herald-testing"}),
-                               (["Cargo.toml"], {"herald-wasm", "herald-core", "herald-ports"}),
-                               (["Cargo.lock"], {"herald-store-sqlite", "herald-wasm", "herald-core", "herald-ports"})]:
+                               (["Cargo.toml"], {"herald-wasm"}),
+                               (["Cargo.lock"], {"herald-store-sqlite", "herald-wasm"})]:
             found = self.since(paths, shown, sources)
             self.assertEqual((found.whole, found.packages), (False, reached), paths)
         self.assertEqual(self.since(["deploy/spin/spin.toml"], {}, sources).why,
                          "changed since g1, with their dependents: herald-flows herald-ports herald-wasm; "
                          "their tests reading what changed since g1: herald-testing")
         self.assertEqual(self.since(["Cargo.lock"], shown, sources).why,
-                         "their tests reading what changed since g1: herald-store-sqlite herald-wasm; "
-                         "reading their own version, changed since g1: herald-core herald-ports")
+                         "their tests reading what changed since g1: herald-store-sqlite herald-wasm")
         self.assertEqual(self.since(["deny.toml"], {}, sources).why, "no crate changed since g1, so nothing is mutated")
 
     def test_compiled_code_reads_a_file_by_a_literal_leading_to_it_from_its_own_directory(self):
@@ -308,10 +305,10 @@ class Traced(unittest.TestCase):
                                     ("deploy/spin/spin.toml", "../../../deploy/spin/spin.toml", True),
                                     ("deploy/spin/spin.toml", "spin", False), ("deploy/spin/spin.toml", "deploy/worker", False),
                                     ("deploy/spin/spin.toml", "../../../../deploy", False)]:
-            sources = {"crates/herald-core/tests/a.rs": f'read("{literal}")'}
+            sources = {"crates/herald-core/tests/a.rs": f'Path::new("{literal}")'}
             self.assertEqual(mutated.readers(sources, crates, path),
                              mutated.Readers(frozenset(), frozenset({"herald-core"} if read else ())), (path, literal))
-        both = {"crates/herald-core/tests/a.rs": '"Cargo.lock"', "crates/herald-core/src/a.rs": 'include_str!("../../../Cargo.lock")'}
+        both = {"crates/herald-core/tests/a.rs": 'Path::new("Cargo.lock")', "crates/herald-core/src/a.rs": 'include_str!("../../../Cargo.lock")'}
         self.assertEqual(mutated.readers(both, crates, "Cargo.lock"), mutated.Readers(frozenset({"herald-core"}), frozenset()))
 
     def test_a_source_is_compiled_for_tests_alone_under_tests_or_in_a_module_gated_by_cfg_test(self):
@@ -332,17 +329,17 @@ class Traced(unittest.TestCase):
             sources = {directory + name: text for name, text in declaring.items()}
             self.assertEqual(mutated.tested(directory + source, directory, sources), alone, (source, declaring))
 
-    def test_a_crate_reads_its_version_by_name_through_clap_or_through_a_macro_expanded_in_it(self):
-        sources = SOURCES | {
-            "crates/herald-flows/src/agent.rs": 'macro_rules! agent [\n    () => { concat!("herald/", herald_core::version![]) };\n]\n',
-            "crates/herald-wasm/src/lib.rs": "const AGENT: &str = herald_flows::agent! {};\n",
-            "crates/herald-testing/src/cli.rs": '#[derive(Parser)]\n#[command(\n    name = "herald",\n    version,\n    about = "x"\n)]\nstruct Cli;\n',
-            "crates/herald-store-sqlite/src/cli.rs": '#[command(version = "1.0", about = "prints the version")]\nstruct Cli {\n'
-                                                     '    #[arg(long)]\n    version: bool,\n}\nconst X: &str = herald_core::repository!();\n',
-        }
-        self.assertEqual(mutated.version_readers(sources, mutated.members(METADATA)),
-                         {"herald-core", "herald-ports", "herald-flows", "herald-wasm", "herald-testing"})
-        self.assertEqual(mutated.definition("macro_rules! open { () => { x ", len("macro_rules! open")), "{ () => { x ")
+    def test_a_test_reads_a_file_only_by_a_literal_passed_as_a_path(self):
+        crates = mutated.members(METADATA)
+        for call in mutated.PATH_CALLS:
+            for form in [f'{call}("deploy")', f'{call}(\n    "deploy/spin/")', f'{call}(r"../../deploy").join("y")']:
+                sources = {"crates/herald-core/tests/a.rs": form}
+                self.assertEqual(mutated.readers(sources, crates, "deploy/spin/spin.toml"),
+                                 mutated.Readers(frozenset(), frozenset({"herald-core"})), form)
+        for form in ['Kind::new("deploy")', 'assert_eq!(kind, "deploy")', 'vec!["deploy"]', 'read("deploy")',
+                     'named("deploy")', 'Path::new(root).join(name, "deploy")', 'json!({"name": "deploy"})']:
+            sources = {"crates/herald-core/tests/a.rs": form}
+            self.assertEqual(mutated.readers(sources, crates, "deploy/spin/spin.toml"), mutated.Readers(frozenset(), frozenset()), form)
 
 
 class FromGreen(unittest.TestCase):
@@ -386,14 +383,14 @@ class FromGreen(unittest.TestCase):
         with patched, environment, sourced:
             return asked, mutated.scope("push", "", self.TAGGED)
 
-    def test_a_gate_after_a_version_stamp_mutates_the_crates_reading_their_own_version(self):
+    def test_a_gate_after_a_version_stamp_reads_both_locks_and_mutates_nothing_no_test_reads(self):
         shown = {"r1:Cargo.lock": workspace_lock(), "HEAD:Cargo.lock": workspace_lock(version="0.2.0"),
                  "r1:Cargo.toml": manifest(), "HEAD:Cargo.toml": manifest(version="0.2.0")}
         shown |= {f"{revision}:{path}": text for (revision, path), text in MEMBER_MANIFESTS.items()}
         asked, found = self.gate(self.runs(), self.runs("r1"), "tag\nr1\n",
                                  {"r1": "CHANGELOG.md\nCargo.lock\nCargo.toml\ndeploy/helm/herald/Chart.yaml\ndeploy/spin/spin.toml\n"},
                                  shown)
-        self.assertEqual((found.whole, found.packages), (False, {"herald-core", "herald-ports"}))
+        self.assertEqual((found.whole, found.packages), (False, frozenset()))
         self.assertIn(("git", "show", "r1:Cargo.lock"), asked)
         self.assertIn(("git", "show", "HEAD:Cargo.lock"), asked)
 
