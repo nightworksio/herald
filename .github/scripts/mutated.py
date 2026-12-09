@@ -283,27 +283,37 @@ def readers(sources: dict[str, str], crates: dict[str, str], path: str) -> Reade
     by a string literal naming it or a directory holding it, but not the
     root, from the source's directory, the crate's, or the root, where the
     literal is the first argument of a call taking a path (`PATH_CALLS`)."""
-    holding, above = set(), posixpath.dirname(path)
-    while above:
-        holding.add(above)
-        above = posixpath.dirname(above)
+    holding = above(path)
     names = "|".join(re.escape(posixpath.basename(name)) for name in sorted({path, *holding}))
     quoted = rf'"((?:[^"\s]*/)?(?:{names})/?)"'
-    literal = re.compile(quoted)
-    called = re.compile(rf'(?:{"|".join(re.escape(call) for call in PATH_CALLS)})\(\s*r?{quoted}')
+    building = (re.compile(quoted), {path})
+    testing = (re.compile(rf'(?:{"|".join(re.escape(call) for call in PATH_CALLS)})\(\s*r?{quoted}'), {path, *holding})
     compiled, tests = set(), set()
     for source, text in sources.items():
         directory = home(source, crates)
         if directory is None:
             continue
-        testing = tested(source, directory, sources)
-        found = tests if testing else compiled
-        if crates[directory] in found:
-            continue
-        bases = (posixpath.dirname(source), directory, ".") if testing else (posixpath.dirname(source),)
-        if leads(called if testing else literal, text, bases, {path, *holding} if testing else {path}):
+        test = tested(source, directory, sources)
+        found, (pattern, reached) = (tests, testing) if test else (compiled, building)
+        if crates[directory] not in found and leads(pattern, text, bases(source, directory, test), reached):
             found.add(crates[directory])
     return Readers(frozenset(compiled), frozenset(tests - compiled))
+
+
+def above(path: str) -> set[str]:
+    """The directories holding `path`, but the root."""
+    holding, directory = set(), posixpath.dirname(path)
+    while directory:
+        holding.add(directory)
+        directory = posixpath.dirname(directory)
+    return holding
+
+
+def bases(source: str, directory: str, test: bool) -> tuple[str, ...]:
+    """Where a literal in `source`, of the member at `directory`, leads
+    from: a test's from its directory, the crate's or the root, other
+    code's from its own directory."""
+    return (posixpath.dirname(source), directory, ".") if test else (posixpath.dirname(source),)
 
 
 def leads(pattern: re.Pattern[str], text: str, bases: tuple[str, ...], reached: set[str]) -> bool:
