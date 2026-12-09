@@ -86,13 +86,17 @@ SOURCES = {
     "crates/herald-core/src/itself.rs":
         'macro_rules! version {\n    () => {\n        env!("CARGO_PKG_VERSION")\n    };\n}\n\n'
         'macro_rules! repository {\n    () => { "https://example.org" };\n}\n',
-    "crates/herald-core/src/queue/tests.rs": 'const CHANGED: [&str; 3] = ["Cargo.lock", "Cargo.toml", "deploy/x.toml"];\n',
+    "crates/herald-core/src/queue/areas.rs": 'const CHANGED: [&str; 4] = ["Cargo.lock", "Cargo.toml", "deploy", "deploy/x.toml"];\n',
     "crates/herald-ports/src/http.rs": 'const AGENT: &str = concat!("herald/", herald_core::version!());\n',
     "crates/herald-flows/src/lib.rs": "const HOME: &str = herald_core::repository!();\n",
 }
 READING = {
-    "crates/herald-testing/src/hosting/tests.rs": 'const SPIN: &str = include_str!("../../../../deploy/spin/spin.toml");\n',
-    "crates/herald-store-sqlite/tests/lock.rs": 'const LOCK: &str = include_str!("../../../Cargo.lock");\n',
+    "crates/herald-ports/src/shipped.rs": 'const SPIN: &str = include_str!("../../../deploy/spin/spin.toml");\n',
+    "crates/herald-testing/tests/examples.rs": 'let pending = vec![PathBuf::from("deploy")];\n',
+    "crates/herald-store-sqlite/src/lock.rs": "#[cfg(test)]\nmod tests;\n",
+    "crates/herald-store-sqlite/src/lock/tests.rs": 'const LOCK: &str = include_str!("../../../../Cargo.lock");\n',
+    "crates/herald-flows/src/open.rs": "mod tests;\n",
+    "crates/herald-flows/src/open/tests.rs": 'let deploy = Path::new("deploy");\n',
     "crates/herald-wasm/tests/layers.rs": 'let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.toml");\n',
 }
 
@@ -266,30 +270,67 @@ class Traced(unittest.TestCase):
         self.assertTrue(found.whole)
         self.assertIn("HEAD:crates/herald-core/Cargo.toml", found.why)
 
-    def test_a_named_file_mutates_the_members_whose_sources_lead_to_it_and_their_dependents(self):
+    def test_a_traced_file_mutates_its_compiled_readers_with_their_dependents_and_its_test_readers_alone(self):
         sources = SOURCES | READING
         shown = self.LOCKS | self.MANIFESTS | {("HEAD", "Cargo.lock"): workspace_lock(version="0.2.0"),
                                                ("HEAD", "Cargo.toml"): manifest(version="0.2.0")}
-        for paths, reached in [(["deploy/helm/herald/Chart.yaml", "deny.toml"], frozenset()),
-                               (["deploy/spin/spin.toml"], {"herald-testing"}),
+        for paths, reached in [(["deny.toml"], frozenset()),
+                               (["deploy/helm/herald/Chart.yaml"], {"herald-testing"}),
+                               (["deploy/spin/spin.toml"], {"herald-ports", "herald-flows", "herald-wasm", "herald-testing"}),
                                (["Cargo.toml"], {"herald-wasm", "herald-core", "herald-ports"}),
                                (["Cargo.lock"], {"herald-store-sqlite", "herald-wasm", "herald-core", "herald-ports"})]:
             found = self.since(paths, shown, sources)
             self.assertEqual((found.whole, found.packages), (False, reached), paths)
-        self.assertEqual(self.since(["deploy/helm/herald/Chart.yaml"], {}, sources).why,
-                         "no crate changed since g1, so nothing is mutated")
+        self.assertEqual(self.since(["deploy/spin/spin.toml"], {}, sources).why,
+                         "changed since g1, with their dependents: herald-flows herald-ports herald-wasm; "
+                         "their tests reading what changed since g1: herald-testing")
+        self.assertEqual(self.since(["Cargo.lock"], shown, sources).why,
+                         "their tests reading what changed since g1: herald-store-sqlite herald-wasm; "
+                         "reading their own version, changed since g1: herald-core herald-ports")
+        self.assertEqual(self.since(["deny.toml"], {}, sources).why, "no crate changed since g1, so nothing is mutated")
 
-    def test_a_source_names_a_path_by_a_literal_leading_to_it_from_its_directory_its_crate_s_or_the_root(self):
+    def test_compiled_code_reads_a_file_by_a_literal_leading_to_it_from_its_own_directory(self):
         crates = mutated.members(METADATA)
-        for literal, read in [("../../Cargo.lock", True), ("../../../Cargo.lock", False), ("Cargo.lock", False),
-                              ("../../../../Cargo.lock", True), ("/Cargo.lock", False), ("../Cargo.lock", False)]:
+        for literal, read in [("../../../../Cargo.lock", True), ("../../Cargo.lock", False), ("Cargo.lock", False),
+                              ("/Cargo.lock", False), ("../../../../deploy", False)]:
             sources = {"crates/herald-core/src/queue/a.rs": f'include_str!("{literal}")'}
-            self.assertEqual(mutated.readers(sources, crates, "Cargo.lock"), {"herald-core"} if read else frozenset(), literal)
-        for literal, read in [("deploy/spin/spin.toml", True), ("./deploy/spin/spin.toml", True), ("spin/spin.toml", False),
-                              ("../../../deploy/spin/spin.toml", True), ("../../deploy/spin/spin.toml", True),
-                              ("../../../../deploy/spin/spin.toml", False)]:
+            self.assertEqual(mutated.readers(sources, crates, "Cargo.lock"),
+                             mutated.Readers(frozenset({"herald-core"} if read else ()), frozenset()), literal)
+        sources = {"crates/herald-core/src/kind.rs": 'Kind::new("deploy")', "crates/herald-core/src/x.rs": '"deploy/spin"'}
+        self.assertEqual(mutated.readers(sources, crates, "deploy/spin/spin.toml"), mutated.Readers(frozenset(), frozenset()))
+
+    def test_a_test_reads_a_file_by_a_literal_naming_it_or_a_directory_holding_it_from_its_directory_its_crate_s_or_the_root(self):
+        crates = mutated.members(METADATA)
+        for path, literal, read in [("Cargo.lock", "../../../Cargo.lock", True), ("Cargo.lock", "../../Cargo.lock", True),
+                                    ("Cargo.lock", "Cargo.lock", True), ("Cargo.lock", "../Cargo.lock", False),
+                                    ("Cargo.lock", "../..", False), ("deploy/spin/spin.toml", "deploy", True),
+                                    ("deploy/spin/spin.toml", "deploy/spin/", True), ("deploy/spin/spin.toml", "../../deploy", True),
+                                    ("deploy/spin/spin.toml", "../../../deploy/spin/spin.toml", True),
+                                    ("deploy/spin/spin.toml", "spin", False), ("deploy/spin/spin.toml", "deploy/worker", False),
+                                    ("deploy/spin/spin.toml", "../../../../deploy", False)]:
             sources = {"crates/herald-core/tests/a.rs": f'read("{literal}")'}
-            self.assertEqual(mutated.readers(sources, crates, "deploy/spin/spin.toml"), {"herald-core"} if read else frozenset(), literal)
+            self.assertEqual(mutated.readers(sources, crates, path),
+                             mutated.Readers(frozenset(), frozenset({"herald-core"} if read else ())), (path, literal))
+        both = {"crates/herald-core/tests/a.rs": '"Cargo.lock"', "crates/herald-core/src/a.rs": 'include_str!("../../../Cargo.lock")'}
+        self.assertEqual(mutated.readers(both, crates, "Cargo.lock"), mutated.Readers(frozenset({"herald-core"}), frozenset()))
+
+    def test_a_source_is_compiled_for_tests_alone_under_tests_or_in_a_module_gated_by_cfg_test(self):
+        directory = "crates/herald-core/"
+        for source, declaring, alone in [
+            ("tests/a/b.rs", {}, True),
+            ("src/queue/tests.rs", {"src/queue.rs": "#[cfg(test)]\nmod tests;\n"}, True),
+            ("src/queue/tests.rs", {"src/queue/mod.rs": "#[cfg(test)]\n#[path = \"tests.rs\"]\npub(crate) mod tests;\n"}, True),
+            ("src/queue/tests/view.rs", {"src/queue.rs": "#[cfg(test)]\nmod tests;\n"}, True),
+            ("src/tests/lambda.rs", {"src/main.rs": "#[cfg(test)]\nmod tests;\n"}, True),
+            ("src/tests.rs", {"src/lib.rs": "#[cfg(test)]\nmod tests;\n"}, True),
+            ("src/queue/tests.rs", {"src/queue.rs": "mod tests;\n"}, False),
+            ("src/queue/tests.rs", {}, False),
+            ("src/queue/view.rs", {"src/queue.rs": "#[cfg(test)]\nmod tests;\n"}, False),
+            ("src/tests_of.rs", {"src/lib.rs": "#[cfg(test)]\nmod tests;\n"}, False),
+            ("benches/a.rs", {}, False),
+        ]:
+            sources = {directory + name: text for name, text in declaring.items()}
+            self.assertEqual(mutated.tested(directory + source, directory, sources), alone, (source, declaring))
 
     def test_a_crate_reads_its_version_by_name_through_clap_or_through_a_macro_expanded_in_it(self):
         sources = SOURCES | {
@@ -593,6 +634,13 @@ class Repository(unittest.TestCase):
     def test_every_file_a_release_stamps_is_traced_or_unread(self):
         for path in release.STAMPED:
             self.assertTrue(path in mutated.TRACED or mutated.unread(path), path)
+
+    def test_every_source_shaped_as_a_test_module_is_gated_by_cfg_test(self):
+        crates = {f"crates/{path.name}/": path.name for path in (mutated.ROOT / "crates").iterdir() if (path / "Cargo.toml").is_file()}
+        sources = mutated.sources(crates)
+        shaped = [source for source in sources if "/src/" in source and (source.endswith("/tests.rs") or "/tests/" in source.split("/src/", 1)[1])]
+        self.assertGreater(len(shaped), 100)
+        self.assertEqual([source for source in shaped if not mutated.tested(source, mutated.home(source, crates), sources)], [])
 
     def test_every_named_file_is_in_the_repository(self):
         for path in mutated.NAMED_FILES:
