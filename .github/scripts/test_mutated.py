@@ -6,6 +6,7 @@ import unittest
 import unittest.mock
 
 import mutated
+import release
 
 ROOT = "/w"
 WHOLE = "[" + ",".join(str(index) for index in range(mutated.WHOLE_CUT.most)) + "]"
@@ -36,6 +37,79 @@ METADATA = {
 }
 
 
+REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
+
+
+def lock(*packages: dict, version: int = 4) -> str:
+    """A Cargo.lock of `version` locking `packages`."""
+    return f"version = {version}\n" + "".join(
+        "\n[[package]]\n" + "".join(f"{field} = {json.dumps(value)}\n" for field, value in entry.items()) for entry in packages
+    )
+
+
+def workspace_lock(version: str = "0.1.0", serde: dict | None = None, cc: bool = True) -> str:
+    """METADATA's members at `version`, locked with serde as `serde` says,
+    and with cc, which libsqlite depends on, or without it."""
+    def own(name: str, *on: str) -> dict:
+        return {"name": name, "version": version, "dependencies": list(on)}
+    return lock(
+        own("herald-core"),
+        own("herald-ports", "herald-core", "ryu"),
+        own("herald-flows", "herald-ports"),
+        own("herald-testing", "herald-core"),
+        own("herald-wasm", "herald-flows"),
+        own("herald-store-sqlite", "libsqlite"),
+        {"name": "ryu", "version": "1.0.0", "source": REGISTRY, "checksum": "a1", "dependencies": ["serde"]},
+        {"name": "serde", "version": "1.0.1", "source": REGISTRY, "checksum": "b2"} | (serde or {}),
+        {"name": "libsqlite", "version": "0.3.0", "source": REGISTRY, "checksum": "c3", "dependencies": ["cc"] if cc else []},
+        *([{"name": "cc", "version": "1.2.0", "source": REGISTRY, "checksum": "d4"}] if cc else []),
+    )
+
+
+def manifest(version: str = "0.1.0", serde: str = '"1"', more: str = "") -> str:
+    """A root Cargo.toml giving its members `version` and `serde` as a
+    workspace dependency, with `more` after."""
+    return (f'[workspace]\nresolver = "3"\nmembers = ["crates/*"]\n\n[workspace.package]\nversion = "{version}"\n'
+            f'edition = "2024"\n\n[workspace.dependencies]\nserde = {serde}\nryu = "1"\n{more}')
+
+
+MEMBER_MANIFESTS = {
+    ("HEAD", f"crates/{entry['name']}/Cargo.toml"): f'[package]\nname = "{entry["name"]}"\nversion.workspace = true\n' + {
+        "herald-testing": "\n[dev-dependencies]\nserde.workspace = true\n",
+        "herald-store-sqlite": "\n[target.'cfg(unix)'.dependencies]\nserde = { workspace = true }\n",
+        "herald-ports": '\n[dependencies]\nserde = { version = "1" }\nryu.workspace = true\n',
+        "herald-wasm": '\n[dependencies]\nserde = "1"\n',
+    }.get(entry["name"], "")
+    for entry in METADATA["packages"]
+}
+SOURCES = {
+    "crates/herald-core/src/itself.rs":
+        'macro_rules! version {\n    () => {\n        env!("CARGO_PKG_VERSION")\n    };\n}\n\n'
+        'macro_rules! repository {\n    () => { "https://example.org" };\n}\n',
+    "crates/herald-core/src/queue/tests.rs": 'const CHANGED: [&str; 3] = ["Cargo.lock", "Cargo.toml", "deploy/x.toml"];\n',
+    "crates/herald-ports/src/http.rs": 'const AGENT: &str = concat!("herald/", herald_core::version!());\n',
+    "crates/herald-flows/src/lib.rs": "const HOME: &str = herald_core::repository!();\n",
+}
+READING = {
+    "crates/herald-testing/src/hosting/tests.rs": 'const SPIN: &str = include_str!("../../../../deploy/spin/spin.toml");\n',
+    "crates/herald-store-sqlite/tests/lock.rs": 'const LOCK: &str = include_str!("../../../Cargo.lock");\n',
+    "crates/herald-wasm/tests/layers.rs": 'let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.toml");\n',
+}
+
+
+def tree(shown: dict[tuple[str, str], str] | None = None, sources: dict[str, str] | None = None) -> mutated.Tree:
+    """A tree whose files at each commit are `shown`, by the commit and the
+    path, and whose Rust sources are `sources`."""
+    def showing(revision: str, path: str) -> str:
+        if (revision, path) not in (shown or {}):
+            raise mutated.subprocess.CalledProcessError(128, ("git", "show", f"{revision}:{path}"))
+        return shown[revision, path]
+    return mutated.Tree(showing, lambda: dict(sources or {}))
+
+
+TREE = tree()
+
+
 class Members(unittest.TestCase):
     def test_each_member_is_named_by_its_directory(self):
         self.assertEqual(mutated.members(METADATA)["crates/herald-ports/"], "herald-ports")
@@ -51,14 +125,19 @@ class Changed(unittest.TestCase):
              "crates/herald-store-sqlite/tests/a.rs", "LICENSE-MIT", "CHANGELOG.md"],
             self.CRATES,
         )
-        self.assertEqual(found, {"herald-core", "herald-store-sqlite"})
+        self.assertEqual(found, mutated.Changes(frozenset({"herald-core", "herald-store-sqlite"}), frozenset()))
 
     def test_a_path_outside_every_crate_a_build_or_test_may_read_is_named(self):
-        for path in ["Cargo.lock", "Cargo.toml", ".docs/settings.md", "README.md", ".cargo/mutants.toml",
+        for path in [".docs/settings.md", "README.md", ".cargo/mutants.toml", "rust-toolchain.toml",
                      ".github/workflows/ci.yml", ".github/scripts/install-tool.sh", ".github/dogfood/herald.toml",
-                     "deploy/tests/fixture.mjs",
+                     "deploy/tests/fixture.mjs", "deploy/helm/herald/values.yaml", "crates/Cargo.toml",
                      "crates/herald-gone/src/lib.rs"]:
             self.assertEqual(mutated.changed(["crates/herald-core/src/lib.rs", path], self.CRATES), path)
+
+    def test_the_lockfile_the_root_manifest_and_the_named_files_are_traced(self):
+        traced = ["Cargo.lock", "Cargo.toml", "deny.toml", "deploy/helm/herald/Chart.yaml", "deploy/spin/spin.toml"]
+        found = mutated.changed(["crates/herald-ports/Cargo.toml", "fuzz/Cargo.lock", *traced], self.CRATES)
+        self.assertEqual(found, mutated.Changes(frozenset({"herald-ports"}), frozenset(traced)))
 
 
 class Dependents(unittest.TestCase):
@@ -81,18 +160,18 @@ class NearestGreen(unittest.TestCase):
 
 class Since(unittest.TestCase):
     def test_no_green_run_mutates_the_whole_workspace(self):
-        found = mutated.since(None, [], METADATA, mutated.NIGHTLY_BASIS)
+        found = mutated.since(None, [], METADATA, mutated.NIGHTLY_BASIS, TREE)
         self.assertTrue(found.whole)
         self.assertEqual(found.why, "no green scheduled run is found at this commit or an ancestor, so the whole workspace is mutated")
         self.assertEqual(found.outputs(), {"shards": "--workspace", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE, "total": "96", "wasm": "true", "wasi": "true", "fastly": "true"})
 
     def test_a_read_path_outside_the_crates_mutates_the_whole_workspace(self):
-        found = mutated.since("g1", ["crates/herald-core/src/lib.rs", "Cargo.lock"], METADATA, mutated.NIGHTLY_BASIS)
+        found = mutated.since("g1", ["crates/herald-core/src/lib.rs", "README.md"], METADATA, mutated.NIGHTLY_BASIS, TREE)
         self.assertTrue(found.whole)
-        self.assertIn("Cargo.lock changed since g1", found.why)
+        self.assertIn("README.md changed since g1", found.why)
 
     def test_the_changed_crates_and_their_dependents_are_mutated_the_runtimes_by_their_own_jobs(self):
-        found = mutated.since("g1", ["crates/herald-ports/src/lib.rs"], METADATA, mutated.NIGHTLY_BASIS)
+        found = mutated.since("g1", ["crates/herald-ports/src/lib.rs"], METADATA, mutated.NIGHTLY_BASIS, TREE)
         self.assertFalse(found.whole)
         self.assertEqual(
             found.outputs(),
@@ -104,13 +183,125 @@ class Since(unittest.TestCase):
 
     def test_a_crate_the_shards_exclude_whole_is_left_to_its_runtime_job(self):
         metadata = {"workspace_root": ROOT, "packages": [package("herald-wasi"), package("herald-spin")]}
-        found = mutated.since("g1", ["crates/herald-wasi/src/lib.rs", "crates/herald-spin/src/lib.rs"], metadata, mutated.NIGHTLY_BASIS)
+        found = mutated.since("g1", ["crates/herald-wasi/src/lib.rs", "crates/herald-spin/src/lib.rs"], metadata, mutated.NIGHTLY_BASIS, TREE)
         self.assertEqual(found.outputs(), {"shards": "", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE, "total": "96", "wasm": "false", "wasi": "true", "fastly": "false"})
 
     def test_nothing_changed_mutates_nothing(self):
-        found = mutated.since("g1", [".docs/decisions/0002-y.md"], METADATA, mutated.NIGHTLY_BASIS)
+        found = mutated.since("g1", [".docs/decisions/0002-y.md"], METADATA, mutated.NIGHTLY_BASIS, TREE)
         self.assertEqual(found.outputs(), {"shards": "", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE, "total": "96", "wasm": "false", "wasi": "false", "fastly": "false"})
         self.assertEqual(found.why, "no crate changed since g1, so nothing is mutated")
+
+
+class Traced(unittest.TestCase):
+    """What a change to the lockfile, the root manifest or a named file
+    reaches."""
+    LOCKS = {("g1", "Cargo.lock"): workspace_lock()}
+    MANIFESTS = {("g1", "Cargo.toml"): manifest()} | MEMBER_MANIFESTS
+    UNTOLD = "changed since g1, and what that reaches could not be told ("
+
+    @staticmethod
+    def since(paths: list[str], shown: dict[tuple[str, str], str], sources: dict[str, str] = SOURCES) -> mutated.Scope:
+        return mutated.since("g1", paths, METADATA, mutated.GATE_BASIS, tree(shown, sources))
+
+    def test_a_version_stamp_mutates_the_crates_reading_their_own_version_alone(self):
+        shown = self.LOCKS | self.MANIFESTS | {("HEAD", "Cargo.lock"): workspace_lock(version="0.2.0"),
+                                               ("HEAD", "Cargo.toml"): manifest(version="0.2.0")}
+        for stamped in [["Cargo.lock"], ["Cargo.toml"], ["Cargo.lock", "Cargo.toml"]]:
+            found = self.since(["CHANGELOG.md", *stamped, "deploy/helm/herald/Chart.yaml", "deploy/spin/spin.toml",
+                                "fuzz/Cargo.lock"], shown)
+            self.assertEqual((found.whole, found.packages), (False, {"herald-core", "herald-ports"}), stamped)
+            self.assertEqual(found.why, "reading their own version, changed since g1: herald-core herald-ports")
+
+    def test_an_external_package_changed_mutates_the_members_depending_on_it_and_their_dependents(self):
+        for serde in [{"version": "1.0.2"}, {"checksum": "e5"}, {"source": "git+https://example.org/serde#1"},
+                      {"dependencies": ["cc"]}]:
+            found = self.since(["Cargo.lock"], self.LOCKS | {("HEAD", "Cargo.lock"): workspace_lock(serde=serde)})
+            self.assertEqual((found.whole, found.packages), (False, {"herald-ports", "herald-flows", "herald-wasm"}), serde)
+            self.assertEqual(found.why, "changed since g1, with their dependents: herald-flows herald-ports herald-wasm")
+        found = self.since(["Cargo.lock"], self.LOCKS | {("HEAD", "Cargo.lock"): workspace_lock("0.2.0", {"version": "1.0.2"})})
+        self.assertEqual(found.packages, {"herald-core", "herald-ports", "herald-flows", "herald-wasm"})
+        self.assertEqual(found.why, "changed since g1, with their dependents: herald-flows herald-ports herald-wasm; "
+                                    "reading their own version, changed since g1: herald-core")
+
+    def test_a_package_removed_or_added_mutates_the_members_depending_on_the_one_that_held_it(self):
+        for before, after in [(True, False), (False, True)]:
+            found = self.since(["Cargo.lock"], {("g1", "Cargo.lock"): workspace_lock(cc=before),
+                                                ("HEAD", "Cargo.lock"): workspace_lock(cc=after)})
+            self.assertEqual((found.whole, found.packages), (False, {"herald-store-sqlite"}), after)
+
+    def test_a_workspace_dependency_changed_mutates_the_members_inheriting_it_and_their_dependents(self):
+        for after, reached in [(manifest(serde='{ version = "1", features = ["derive"] }'), {"herald-testing", "herald-store-sqlite"}),
+                               (manifest().replace('ryu = "1"', 'ryu = "1.1"'), {"herald-ports", "herald-flows", "herald-wasm"}),
+                               (manifest().replace('serde = "1"\n', ""), {"herald-testing", "herald-store-sqlite"}),
+                               (manifest(more='itoa = "1"\n'), frozenset())]:
+            found = self.since(["Cargo.toml"], self.MANIFESTS | {("HEAD", "Cargo.toml"): after})
+            self.assertEqual((found.whole, found.packages), (False, reached), after)
+
+    def test_anything_else_the_root_manifest_changes_mutates_the_whole_workspace(self):
+        for after in [manifest(more='\n[profile.release]\nlto = true\n'),
+                      manifest().replace('edition = "2024"', 'edition = "2021"'),
+                      manifest().replace('["crates/*"]', '["crates/*", "tools"]'),
+                      manifest(more='\n[patch.crates-io]\nserde = { path = "serde" }\n'),
+                      manifest(more='\n[workspace.lints.rust]\nunsafe_code = "forbid"\n')]:
+            found = self.since(["Cargo.toml"], self.MANIFESTS | {("HEAD", "Cargo.toml"): after})
+            self.assertTrue(found.whole, after)
+            self.assertEqual(found.why, f"Cargo.toml {self.UNTOLD}Cargo.toml changes more than its workspace's version and "
+                                        "dependencies), so the whole workspace is mutated")
+
+    def test_a_lockfile_or_manifest_that_cannot_be_read_mutates_the_whole_workspace(self):
+        good = workspace_lock()
+        twice = good + '\n[[package]]\nname = "cc"\nversion = "1.2.0"\nsource = "' + REGISTRY + '"\nchecksum = "d4"\n'
+        for path, after in [("Cargo.lock", "[[package]\nname ="), ("Cargo.lock", None),
+                            ("Cargo.lock", good.replace("version = 4", "version = 3", 1)),
+                            ("Cargo.lock", good.replace('"herald-core", "ryu"', '"herald-core", "ryu 9.9.9"')),
+                            ("Cargo.lock", twice), ("Cargo.lock", 'version = 4\npackage = "x"\n'),
+                            ("Cargo.lock", 'version = 4\n[[package]]\nname = "x"\n'),
+                            ("Cargo.lock", 'version = 4\n[[package]]\nname = "x"\nversion = "1"\ndependencies = [1]\n'),
+                            ("Cargo.toml", "[workspace\n"), ("Cargo.toml", 'workspace = 1\n')]:
+            shown = self.LOCKS | {("g1", "Cargo.toml"): manifest()} | ({("HEAD", path): after} if after is not None else {})
+            found = self.since([path], shown)
+            self.assertTrue(found.whole, after)
+            self.assertTrue(found.why.startswith(f"{path} {self.UNTOLD}"), found.why)
+        found = self.since(["Cargo.toml"], {("g1", "Cargo.toml"): manifest(), ("HEAD", "Cargo.toml"): manifest(version="0.2.0")})
+        self.assertTrue(found.whole)
+        self.assertIn("HEAD:crates/herald-core/Cargo.toml", found.why)
+
+    def test_a_named_file_mutates_the_members_whose_sources_lead_to_it_and_their_dependents(self):
+        sources = SOURCES | READING
+        shown = self.LOCKS | self.MANIFESTS | {("HEAD", "Cargo.lock"): workspace_lock(version="0.2.0"),
+                                               ("HEAD", "Cargo.toml"): manifest(version="0.2.0")}
+        for paths, reached in [(["deploy/helm/herald/Chart.yaml", "deny.toml"], frozenset()),
+                               (["deploy/spin/spin.toml"], {"herald-testing"}),
+                               (["Cargo.toml"], {"herald-wasm", "herald-core", "herald-ports"}),
+                               (["Cargo.lock"], {"herald-store-sqlite", "herald-wasm", "herald-core", "herald-ports"})]:
+            found = self.since(paths, shown, sources)
+            self.assertEqual((found.whole, found.packages), (False, reached), paths)
+        self.assertEqual(self.since(["deploy/helm/herald/Chart.yaml"], {}, sources).why,
+                         "no crate changed since g1, so nothing is mutated")
+
+    def test_a_source_names_a_path_by_a_literal_leading_to_it_from_its_directory_its_crate_s_or_the_root(self):
+        crates = mutated.members(METADATA)
+        for literal, read in [("../../Cargo.lock", True), ("../../../Cargo.lock", False), ("Cargo.lock", False),
+                              ("../../../../Cargo.lock", True), ("/Cargo.lock", False), ("../Cargo.lock", False)]:
+            sources = {"crates/herald-core/src/queue/a.rs": f'include_str!("{literal}")'}
+            self.assertEqual(mutated.readers(sources, crates, "Cargo.lock"), {"herald-core"} if read else frozenset(), literal)
+        for literal, read in [("deploy/spin/spin.toml", True), ("./deploy/spin/spin.toml", True), ("spin/spin.toml", False),
+                              ("../../../deploy/spin/spin.toml", True), ("../../deploy/spin/spin.toml", True),
+                              ("../../../../deploy/spin/spin.toml", False)]:
+            sources = {"crates/herald-core/tests/a.rs": f'read("{literal}")'}
+            self.assertEqual(mutated.readers(sources, crates, "deploy/spin/spin.toml"), {"herald-core"} if read else frozenset(), literal)
+
+    def test_a_crate_reads_its_version_by_name_through_clap_or_through_a_macro_expanded_in_it(self):
+        sources = SOURCES | {
+            "crates/herald-flows/src/agent.rs": 'macro_rules! agent [\n    () => { concat!("herald/", herald_core::version![]) };\n]\n',
+            "crates/herald-wasm/src/lib.rs": "const AGENT: &str = herald_flows::agent! {};\n",
+            "crates/herald-testing/src/cli.rs": '#[derive(Parser)]\n#[command(\n    name = "herald",\n    version,\n    about = "x"\n)]\nstruct Cli;\n',
+            "crates/herald-store-sqlite/src/cli.rs": '#[command(version = "1.0", about = "prints the version")]\nstruct Cli {\n'
+                                                     '    #[arg(long)]\n    version: bool,\n}\nconst X: &str = herald_core::repository!();\n',
+        }
+        self.assertEqual(mutated.version_readers(sources, mutated.members(METADATA)),
+                         {"herald-core", "herald-ports", "herald-flows", "herald-wasm", "herald-testing"})
+        self.assertEqual(mutated.definition("macro_rules! open { () => { x ", len("macro_rules! open")), "{ () => { x ")
 
 
 class FromGreen(unittest.TestCase):
@@ -119,7 +310,7 @@ class FromGreen(unittest.TestCase):
     TAGGED = "refs/tags/v0.2.0"
 
     def answering(self, scheduled: str | Exception, released: str | Exception, ancestry: str | Exception,
-                  diffs: dict[str, str | Exception]):
+                  diffs: dict[str, str | Exception], shown: dict[str, str] | None = None):
         asked = []
 
         def run(*command: str) -> str:
@@ -132,6 +323,8 @@ class FromGreen(unittest.TestCase):
             elif command[:3] == ("git", "diff", "--name-only"):
                 self.assertEqual(command[4], "HEAD")
                 out = diffs[command[3]]
+            elif command[:2] == ("git", "show"):
+                out = (shown or {})[command[2]]
             else:
                 self.assertEqual(command[:2], ("cargo", "metadata"))
                 out = json.dumps(METADATA)
@@ -146,10 +339,22 @@ class FromGreen(unittest.TestCase):
     def runs(*shas: str) -> str:
         return json.dumps({"total_count": len(shas), "workflow_runs": [{"head_sha": sha} for sha in shas]})
 
-    def gate(self, scheduled, released, ancestry, diffs=None):
-        asked, patched, environment = self.answering(scheduled, released, ancestry, diffs or {})
-        with patched, environment:
+    def gate(self, scheduled, released, ancestry, diffs=None, shown=None):
+        asked, patched, environment = self.answering(scheduled, released, ancestry, diffs or {}, shown)
+        sourced = unittest.mock.patch.object(mutated, "sources", lambda crates: SOURCES if crates == mutated.members(METADATA) else {})
+        with patched, environment, sourced:
             return asked, mutated.scope("push", "", self.TAGGED)
+
+    def test_a_gate_after_a_version_stamp_mutates_the_crates_reading_their_own_version(self):
+        shown = {"r1:Cargo.lock": workspace_lock(), "HEAD:Cargo.lock": workspace_lock(version="0.2.0"),
+                 "r1:Cargo.toml": manifest(), "HEAD:Cargo.toml": manifest(version="0.2.0")}
+        shown |= {f"{revision}:{path}": text for (revision, path), text in MEMBER_MANIFESTS.items()}
+        asked, found = self.gate(self.runs(), self.runs("r1"), "tag\nr1\n",
+                                 {"r1": "CHANGELOG.md\nCargo.lock\nCargo.toml\ndeploy/helm/herald/Chart.yaml\ndeploy/spin/spin.toml\n"},
+                                 shown)
+        self.assertEqual((found.whole, found.packages), (False, {"herald-core", "herald-ports"}))
+        self.assertIn(("git", "show", "r1:Cargo.lock"), asked)
+        self.assertIn(("git", "show", "HEAD:Cargo.lock"), asked)
 
     def test_a_gate_mutates_what_changed_since_the_nearest_ancestor_a_green_release_ran_at(self):
         asked, found = self.gate(self.runs("s9", "s1"), self.runs("r1", "r0"), "tag\nr1\nm\ns1\nr0\n",
@@ -384,6 +589,14 @@ class Repository(unittest.TestCase):
         for job in others:
             code = [line for line in job.splitlines() if not line.lstrip().startswith("#")]
             self.assertFalse([line for line in code if "mutants-scope" in line], code[0])
+
+    def test_every_file_a_release_stamps_is_traced_or_unread(self):
+        for path in release.STAMPED:
+            self.assertTrue(path in mutated.TRACED or mutated.unread(path), path)
+
+    def test_every_named_file_is_in_the_repository(self):
+        for path in mutated.NAMED_FILES:
+            self.assertTrue((mutated.ROOT / path).is_file(), path)
 
     def test_no_crate_names_a_path_held_unread(self):
         literal = re.compile(r'"(?:\.\./)*([^"\s]+)"')

@@ -1,6 +1,6 @@
 # ADR-0070: The nightly run mutates what changed, and the weekly run everything
 
-**Status:** Accepted
+**Status:** Accepted; decisions 2 and 3 amended in place on 2026-12-09, under which a change to Cargo.lock, the root Cargo.toml or a file the crates name mutates the crates it reaches, and a version changed the crates reading their own
 **Date:** 2026-11-21
 
 ## Context
@@ -24,6 +24,17 @@ mutates as the nightly run does, from the nearest ancestor of its tag where
 a whole-workspace mutation passed, a green scheduled run or an earlier
 green release, and the whole workspace where none is found; and every
 other job of the gate runs on every release.
+
+`release.py stamp` writes a release's version into the root `Cargo.toml`
+(`[workspace.package]`'s `version`), each member's entry in `Cargo.lock`,
+`deploy/helm/herald/Chart.yaml` and `deploy/spin/spin.toml`, so every
+release's commit changes paths outside the crates that a build or a test
+reads. `v0.2.1`'s gate (tag commit `602df2ee`, from `e42bf6ba`) mutated
+the whole workspace for its `Cargo.lock`: 26,028 mutants in 86 shards. The
+user decided: a release's gate, like the nightly run, mutates what a change
+to `Cargo.lock` or the root `Cargo.toml` reaches, a version stamp only the
+crates reading their own version, and a file the stamp writes only the
+crates reading it.
 
 ## Decision
 
@@ -60,6 +71,36 @@ other job of the gate runs on every release.
      nearest is the first of the run's commit and its ancestors, as
      `git rev-list --topo-order HEAD` lists them, each before its parents,
      that one of them ran at.
+   - **Outside the crates.** For the nightly run and a release's gate,
+     a change to:
+     - **`Cargo.lock`** mutates the members depending, directly or through
+       others, on a package the lock at the run's commit adds or locks
+       otherwise than the lock at the green run's, in its version, source,
+       checksum or dependencies; a package removed changes the dependencies
+       of the one that depended on it. The two locks are read with
+       `git show`, and the graph from the `dependencies` of the lock at the
+       run's commit, which covers every target and feature.
+     - **The root `Cargo.toml`'s `[workspace.dependencies]`** mutates the
+       members whose own manifest inherits an entry it adds, removes or
+       changes (`workspace = true`), as any kind of dependency, on any
+       target.
+     - **`Cargo.lock`, the root `Cargo.toml`, `deny.toml`,
+       `deploy/helm/herald/Chart.yaml` or `deploy/spin/spin.toml`** mutates
+       the members whose Rust sources name it by a string literal leading
+       to it from the source's directory, from the crate's, or, holding a
+       directory, from the root, as `include_str!` and a test's file read
+       name it; a member naming the root `Cargo.toml` reads `Cargo.lock`
+       too, as cargo does.
+     - **A version**, a member's `Cargo.lock` entry changed in its
+       `version` alone or `[workspace.package]`'s `version` for the members
+       inheriting it, mutates those of them whose code reads their own
+       version: their sources name `CARGO_PKG_VERSION`, have clap's derive
+       print it (`#[command(version)]`), or call a macro whose definition
+       does, a macro being expanded in the crate calling it.
+
+     Each but a version also mutates every member depending on what it
+     reaches, as a changed crate does; a version mutates only the crates
+     reading it.
    - **A push to `main`** mutates nothing, as before.
    - **Every event.** `mutants-scope` runs on every pull request, push,
      scheduled run, run started by hand and release gate, so it reports a
@@ -73,10 +114,17 @@ other job of the gate runs on every release.
    - **A change outside the crates.** When a path outside every crate
      changed, unless it is one that no build and no test reads: the ADRs,
      the other workflows and scripts under `.github/` (but not `ci.yml`,
-     `install-tool.sh` or the dogfood config), the fuzz harness, the
-     changelog, and the licences and hygiene configs. The script names
-     each of these, and its test refuses a crate source that names one of
-     them as a path.
+     `install-tool.sh` or the dogfood config), the fuzz harness and its
+     `Cargo.lock`, the changelog, and the licences and hygiene configs; or
+     one whose reach item 2 traces. The script names each of these, and
+     its test refuses a crate source that names an unread one as a path,
+     and a file `release.py stamp` writes that is neither.
+   - **A root manifest or a lock beyond what is traced.** When the root
+     `Cargo.toml` changes anything but `[workspace.package]`'s `version`
+     and `[workspace.dependencies]`, such as a profile, the lints, the
+     members or a patch; when `Cargo.lock` changes anything but its
+     packages; or when either, or a member's manifest, cannot be read, or
+     the lock names a dependency that is no one package it locks.
 4. **Nothing changed.** When the nightly run or a release's gate finds no
    changed crate, such as a release whose only change since the last is
    its `CHANGELOG.md` section, `mutants-scope` says so, the shards and the
@@ -154,4 +202,9 @@ other job of the gate runs on every release.
 | **A release's gate mutating the whole workspace** | 40 shards for `v0.1.0`, whose only change since `v0.1.0-rc.1`'s green whole-workspace gate was `CHANGELOG.md`, which no build and no test reads. |
 | **A release's gate mutating what changed since the last release alone** | The scheduled runs on `main` mutate the commits between releases every night; a gate counting only releases would mutate again what they passed. |
 | **A release counted green once its gate job passed, whatever the rest of its run** | Reading a run's jobs takes a request for each release run, where the listing already filters on the run's own conclusion; a release whose run failed after its gate passed is only left uncounted, so its mutation is done again, never skipped. |
+| **`Cargo.lock` and the root `Cargo.toml` held unread** | A dependency changed in either reaches the crates using it, and their mutants are killed or survive by it. |
+| **Every change to `Cargo.lock` or the root `Cargo.toml` mutating the whole workspace** | 26,028 mutants in 86 shards for each release, whose version stamp changes both even where no dependency changed. |
+| **The dependency graph from `cargo metadata`'s `resolve`** | It downloads every package to read its manifest; the lock's own `dependencies` are the resolved graph, over every target. |
+| **A version mutating the dependents of the crates reading it** | A dependent sees the version only through the crate reading it, whose mutants are mutated; the dependent's own code is the same. |
+| **The crates reading the version named in the script** | A crate starting or stopping to read it would go unnoticed; the sources say which do. |
 | **Since the last nightly run, green or not** | A red run's surviving mutants would not be mutated again until the weekly run. Comparing with the last green run mutates them again each night until they are killed. |

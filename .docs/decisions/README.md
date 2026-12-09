@@ -87,7 +87,7 @@ no separate requirements document, and there are no requirement IDs.
 | [0067](0067-a-view-shows-its-repositories-advisories-to-private-routes-alone.md) | A view shows its repositories' advisories to private routes alone | Accepted |
 | [0068](0068-an-operator-signed-in-at-the-forge-re-runs-a-planned-job-once.md) | An operator signed in at the forge re-runs a planned job once | Accepted; superseded in part by [0098](0098-a-chat-user-acts-on-the-forge-only-as-the-person-the-operator-names-signed-in-at-the-forge-through-an-offer-bound-to-its-post.md) |
 | [0069](0069-herald-s-commands-withhold-private-repositories-rows-unless-their-output-is-said-private.md) | herald's commands withhold private repositories' rows unless their output is said private | Accepted; extended by [0080](0080-a-poll-announces-a-milestone-overdue-by-its-own-clock-and-poll-and-announce-name-private-events-where-said-private.md) |
-| [0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md) | The nightly run mutates what changed, and the weekly run everything | Accepted |
+| [0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md) | The nightly run mutates what changed, and the weekly run everything | Accepted; decisions 2 and 3 amended in place on 2026-12-09 |
 | [0071](0071-a-source-names-its-repositories-areas-by-path-globs.md) | A source names its repositories' areas by path globs | Accepted |
 | [0072](0072-a-route-narrows-pull-request-events-by-the-areas-their-paths-fall-in.md) | A route narrows pull request events by the areas their paths fall in | Accepted |
 | [0073](0073-herald-reads-a-codeowners-file-as-its-forge-does.md) | herald reads a CODEOWNERS file as its forge does | Accepted |
