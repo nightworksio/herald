@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Downloads RELEASE's binary for the runner, checked and verified as
-# verified.sh does before it is extracted (ADR-0009, ADR-0101), and writes
-# its path as the step's `binary` output.
+# verified.sh does before it is extracted (ADR-0009, ADR-0101), into a
+# directory of its own under RUNNER_TEMP, so each use of the Action in a job
+# keeps its own binary, and writes its path as the step's `binary` output.
 set -euo pipefail
 
 refuse() {
@@ -19,7 +20,7 @@ case "$RUNNER_OS/$RUNNER_ARCH" in
   Windows/ARM64) archive=herald-aarch64-pc-windows-msvc.zip ;;
   *) refuse "herald has no binary for $RUNNER_OS on $RUNNER_ARCH" ;;
 esac
-directory="$RUNNER_TEMP/herald"
+directory=$(mktemp -d "$RUNNER_TEMP/herald.XXXXXX")
 bash "$(dirname "${BASH_SOURCE[0]}")/verified.sh" "$archive" "$directory" "$directory"
 binary="$directory/herald"
 if [[ "$RUNNER_OS" == Windows ]]; then
