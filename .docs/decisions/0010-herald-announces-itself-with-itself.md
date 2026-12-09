@@ -1,6 +1,6 @@
 # ADR-0010: herald announces itself with itself
 
-**Status:** Accepted; decision 2's check before announcing amended in place on 2026-12-05
+**Status:** Accepted; decision 2's check before announcing amended in place on 2026-12-05; decision 2's failed announcement announced again added in place on 2026-12-09
 **Date:** 2026-10-31
 
 ## Context
@@ -49,7 +49,9 @@ this repository. The release's own announcement goes to a private channel.
    - **What it announces.** It announces the release into `herald-test`,
      marked as a pre-release where it is one.
    - **A failed announcement.** A release whose check or own announcement
-     fails is a failed release workflow.
+     fails is a failed release workflow. Once the fault is fixed on `main`, a
+     dispatch of the release workflow naming the release announces it with
+     `main`'s Action (ADR-0012).
 
 3. **CI runs herald's own Action from the pull request's commit.**
    - **How.** On every pull request, a job runs `uses: ./` in Actions-only

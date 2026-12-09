@@ -1,6 +1,6 @@
 # ADR-0012: A release is drafted by the bot, signed by the maintainer, and published after the full gate
 
-**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's check before announcing and decision 4's `release` input and commit pins amended in place on 2026-12-05; decision 4's components extended with the build for a Spin host with neither SQLite nor models and the pieces writer in place on 2026-12-06
+**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's check before announcing and decision 4's `release` input and commit pins amended in place on 2026-12-05; decision 4's components extended with the build for a Spin host with neither SQLite nor models and the pieces writer in place on 2026-12-06; decision 3's announcing a published release again added in place on 2026-12-09
 **Date:** 2026-11-01
 
 ## Context
@@ -87,6 +87,14 @@ releases this way, and herald follows it.
      naming the release, `herald announce --from github --release vX.Y.Z`
      announces it (ADR-0010). A failed check or announcement fails the
      workflow.
+   - **announces again.** A published release whose own run did not
+     announce it is announced by a dispatch of the workflow with
+     `announce: vX.Y.Z`, once the fault is fixed on `main`. The tag is
+     checked as on its push, on whatever commit it is, and the release must
+     be published. `main`'s Action downloads the release's binary only where
+     its attestation names `release-build.yml` at that tag, which runs only
+     after the gate passed, so no release whose gate did not pass is
+     announced.
 
 4. **The Action runs a release line's newest release.** Called at a line's
    tag, such as `@v0.1`, the Action resolves it to the newest release on that
