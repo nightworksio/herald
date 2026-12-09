@@ -136,7 +136,7 @@ jobs:
             echo "HERALD_LIVE_LAMBDA_BIN=${directory}/lambda/herald"
             echo "HERALD_LIVE_SPIN_COMPONENT=${directory}/${component}"
           } >> "$GITHUB_ENV"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       # wrangler from the tools' lockfile; Spin pinned by version and SHA-256,
