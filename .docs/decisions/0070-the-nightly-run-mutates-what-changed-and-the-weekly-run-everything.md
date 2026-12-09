@@ -1,6 +1,6 @@
 # ADR-0070: The nightly run mutates what changed, and the weekly run everything
 
-**Status:** Accepted
+**Status:** Accepted; decisions 2 and 3 amended in place on 2026-12-09, under which a change to Cargo.lock, the root Cargo.toml or a file the crates read mutates the crates it reaches, and a version changed alone reaches none; decision 6's rate, its parallel shards and how a mutant builds, and decision 7's rates, amended in place on 2026-12-09
 **Date:** 2026-11-21
 
 ## Context
@@ -24,6 +24,18 @@ mutates as the nightly run does, from the nearest ancestor of its tag where
 a whole-workspace mutation passed, a green scheduled run or an earlier
 green release, and the whole workspace where none is found; and every
 other job of the gate runs on every release.
+
+`release.py stamp` writes a release's version into the root `Cargo.toml`
+(`[workspace.package]`'s `version`), each member's entry in `Cargo.lock`,
+`deploy/helm/herald/Chart.yaml` and `deploy/spin/spin.toml`, so every
+release's commit changes paths outside the crates that a build or a test
+reads. `v0.2.1`'s gate (tag commit `602df2ee`, from `e42bf6ba`) mutated
+the whole workspace for its `Cargo.lock`: 26,028 mutants in 86 shards. The
+user decided: a release's gate, like the nightly run, mutates what a change
+to `Cargo.lock` or the root `Cargo.toml` reaches, a version changed alone
+nothing, and a file the stamp writes only the crates reading it, with their
+dependents only where code compiled into a crate reads it, a crate's tests
+reading a file only where they pass it as a path.
 
 ## Decision
 
@@ -60,6 +72,50 @@ other job of the gate runs on every release.
      nearest is the first of the run's commit and its ancestors, as
      `git rev-list --topo-order HEAD` lists them, each before its parents,
      that one of them ran at.
+   - **Outside the crates.** For the nightly run and a release's gate,
+     a change to:
+     - **`Cargo.lock`** mutates the members depending, directly or through
+       others, on a package the lock at the run's commit adds or locks
+       otherwise than the lock at the green run's, in its version, source,
+       checksum or dependencies; a package removed changes the dependencies
+       of the one that depended on it. The two locks are read with
+       `git show`, and the graph from the `dependencies` of the lock at the
+       run's commit, which covers every target and feature.
+     - **The root `Cargo.toml`'s `[workspace.dependencies]`** mutates the
+       members whose own manifest inherits an entry it adds, removes or
+       changes (`workspace = true`), as any kind of dependency, on any
+       target.
+     - **`Cargo.lock`, the root `Cargo.toml`, `deny.toml`,
+       `deploy/helm/herald/Chart.yaml` or `deploy/spin/spin.toml`** mutates
+       the members reading it. A member reading the root `Cargo.toml`
+       reads `Cargo.lock` too, as cargo does.
+       - **Code compiled into a crate** reaches a file of the repository
+         only as the crate is built, the shipped binary having no
+         repository: it reads the file where a string literal in it leads
+         to the file from the source's directory, as `include_str!` and
+         `include_bytes!` resolve it.
+       - **A crate's tests**, a source under the crate's `tests/`, or a
+         `tests.rs` or a source under a `tests/` directory in its `src/`
+         whose module the declaring file gates with `#[cfg(test)]`, read as
+         they run, a directory walk among them: they read the file where a
+         string literal in them names it or a directory holding it, other
+         than the root, from the source's directory, the crate's, or the
+         root, a single segment such as `deploy` too, and is the first
+         argument of a call taking a path: `include_str!`,
+         `include_bytes!`, `PathBuf::from`, `Path::new`, `.join`,
+         `read_to_string`, `read_dir`, `fs::read`, `File::open`,
+         `canonicalize`, `current_dir` or `manifest_path`. A literal
+         elsewhere, such as a kind's name in `Kind::new("deploy")` or
+         `"Cargo.lock"` as a test's data, is no read.
+     - **A version** changed alone, a member's `Cargo.lock` entry changed
+       in its `version` alone or `[workspace.package]`'s `version`, reaches
+       no crate.
+
+     A package changed in `Cargo.lock`, a workspace dependency changed and
+     a file read by code compiled into a crate also mutate every member
+     depending on what they reach, as a changed crate does. A file read by
+     a crate's tests alone mutates that crate alone, as no dependent
+     compiles another crate's tests.
    - **A push to `main`** mutates nothing, as before.
    - **Every event.** `mutants-scope` runs on every pull request, push,
      scheduled run, run started by hand and release gate, so it reports a
@@ -73,10 +129,17 @@ other job of the gate runs on every release.
    - **A change outside the crates.** When a path outside every crate
      changed, unless it is one that no build and no test reads: the ADRs,
      the other workflows and scripts under `.github/` (but not `ci.yml`,
-     `install-tool.sh` or the dogfood config), the fuzz harness, the
-     changelog, and the licences and hygiene configs. The script names
-     each of these, and its test refuses a crate source that names one of
-     them as a path.
+     `install-tool.sh` or the dogfood config), the fuzz harness and its
+     `Cargo.lock`, the changelog, and the licences and hygiene configs; or
+     one whose reach item 2 traces. The script names each of these, and
+     its test refuses a crate source that names an unread one as a path,
+     and a file `release.py stamp` writes that is neither.
+   - **A root manifest or a lock beyond what is traced.** When the root
+     `Cargo.toml` changes anything but `[workspace.package]`'s `version`
+     and `[workspace.dependencies]`, such as a profile, the lints, the
+     members or a patch; when `Cargo.lock` changes anything but its
+     packages; or when either, or a member's manifest, cannot be read, or
+     the lock names a dependency that is no one package it locks.
 4. **Nothing changed.** When the nightly run or a release's gate finds no
    changed crate, such as a release whose only change since the last is
    its `CHANGELOG.md` section, `mutants-scope` says so, the shards and the
@@ -91,25 +154,36 @@ other job of the gate runs on every release.
    own arguments, a pull request's narrowed to its diff, and cuts as many
    shards as keep each inside its aim at the slowest rate seen, after four
    minutes of setup:
-   - **Every run but a pull request's:** 17 seconds a mutant, a shard
+   - **Every run but a pull request's:** 13 seconds a mutant, a shard
      aiming at 90 minutes, half its 180-minute limit, and at most 96
      shards; a scheduled run's run four at a time (`max-parallel`), any
-     other's twelve.
+     other's eighteen, of the 20 jobs a public repository's runners take
+     at once.
    - **A pull request:** 30 seconds a mutant, a shard aiming at 15
      minutes, and at most 12 shards, all run at once; a small change runs
      one.
    Where the mutants cannot be listed, the run takes the most shards;
    where none is listed, no shard runs and `mutants` passes.
+   - **How a mutant builds.** The shards and `mutants-wasm` build with
+     `CARGO_INCREMENTAL=1` and no debug information
+     (`CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`): a mutant
+     changes one expression of one crate, which an incremental build
+     recompiles in a fraction of a full one. `mutants-wasm`'s 144 mutants
+     took 54 minutes so against 80 without (runs 48360491541 and
+     48360483987), each with 100 caught and 44 unviable. ci's other jobs,
+     `mutants-compute` among them, keep `CARGO_INCREMENTAL=0`.
 7. **Where the rates come from.** Each shard's seconds from
    cargo-mutants' `Found` line to its summary, over its mutants, read from
    the job logs:
-   - **Every run but a pull request's:** the scheduled runs 44891794888
-     (2026-11-21; 4.10 to 6.59 seconds a mutant), 45008931805 (2026-11-22;
-     4.51 to 7.62), 45393470118 (2026-11-24; 5.49 to 7.64, and one shard
-     cancelled at 180 minutes, so slower than 7.72), 45602562982
-     (2026-11-25; three shards 6.11 to 6.72, nine cancelled, slower than
-     7.18) and 45805054961 (2026-11-26; eleven shards cancelled, slower
-     than 7.17). The slowest, 7.72, rounds up to 8.
+   - **Every run but a pull request's:** with `CARGO_INCREMENTAL=0`, a
+     shard of `v0.2.0`'s gate held 651 mutants for 2 hours 48 minutes,
+     15.5 seconds a mutant, which rounded up to 17. Shard 51 of 86 of the
+     whole workspace at 602df2ee, 303 mutants, run after its baseline:
+     with `CARGO_INCREMENTAL=0`, 10.9 and 14.6 seconds a mutant (release
+     run 48030789698 and run 48331488276); incremental and without debug
+     information, 6.0 and 8.0 (runs 48331510804 and 48349580787), each
+     with the same 219 caught and 84 unviable. The slowest incremental
+     rate over the fastest without, 0.74, times 17 rounds up to 13.
    - **A pull request:** the 101 shards with a mutant of the pull request
      runs 45530478612, 45557289174, 45800494724, 45852366772, 45859174772,
      45869363167, 45870522580, 45908553090 and 45910907079. A shard takes
@@ -154,4 +228,14 @@ other job of the gate runs on every release.
 | **A release's gate mutating the whole workspace** | 40 shards for `v0.1.0`, whose only change since `v0.1.0-rc.1`'s green whole-workspace gate was `CHANGELOG.md`, which no build and no test reads. |
 | **A release's gate mutating what changed since the last release alone** | The scheduled runs on `main` mutate the commits between releases every night; a gate counting only releases would mutate again what they passed. |
 | **A release counted green once its gate job passed, whatever the rest of its run** | Reading a run's jobs takes a request for each release run, where the listing already filters on the run's own conclusion; a release whose run failed after its gate passed is only left uncounted, so its mutation is done again, never skipped. |
+| **`Cargo.lock` and the root `Cargo.toml` held unread** | A dependency changed in either reaches the crates using it, and their mutants are killed or survive by it. |
+| **Every change to `Cargo.lock` or the root `Cargo.toml` mutating the whole workspace** | 26,028 mutants in 86 shards for each release, whose version stamp changes both even where no dependency changed. |
+| **The dependency graph from `cargo metadata`'s `resolve`** | It downloads every package to read its manifest; the lock's own `dependencies` are the resolved graph, over every target. |
+| **A version changed mutating the crates whose code reads their own version** | herald's own version reaches its tests only through `CARGO_PKG_VERSION`, which the test of `--version` reads too, and a recorded request or the gallery shows it as `«version»`; a version changed alone changes no test's outcome. |
+| **Every literal leading to a file counting as a read, with the reader's dependents** | A crate's tests are compiled for that crate alone, and its other code reaches no file of the repository but as it is built, through `include_str!` from its own directory; a test's literal reaching a file says nothing of the dependents. |
+| **A test's read counted only where a literal names the file itself** | A test walks a directory: `herald`'s `shipped()` in `tests/cli/examples.rs` reads every `.toml` under `deploy/` from `PathBuf::from("deploy")`. |
+| **Any test literal leading to a file or a directory holding it counting as a read** | Kind names such as `"deploy"` and paths a test uses as data such as `"Cargo.lock"` would count as reads of `deploy/` and the lock, so `v0.2.0`'s stamp would mutate ten crates whose tests read nothing it changes beside the three that do. |
+| **One `target/` built for the whole workspace and copied to every shard** (`--copy-target`) | A shard builds only the packages its mutants are in, and cargo resolves features over the packages a build selects, so a target built for `--workspace` is rebuilt in part: shard 51 at 602df2ee took 65 minutes after a 231-second build of the workspace and an 8.4 GB target (run 48331519012), against 59 and 79 minutes without. |
+| **`mutants-compute` building incrementally and without debug information** | Its 29 `herald-wasi` and 45 `herald-fastly` mutants took 19 and 5 minutes so against 14 and 4 without (runs 48360491541 and 48360483987), with the same 66 caught and 8 unviable. |
+| **A shard building no examples** (`--cargo-arg=--lib --cargo-arg=--bins --cargo-arg=--tests`) | Shard 51 at 602df2ee, incremental and without debug information, took 31 minutes without examples (run 48349587990) and 34 and 46 with them, inside the spread of the same run twice. |
 | **Since the last nightly run, green or not** | A red run's surviving mutants would not be mutated again until the weekly run. Comparing with the last green run mutates them again each night until they are killed. |
