@@ -245,7 +245,8 @@ jobs:
   # operating system and architecture the release ships a binary for. It
   # downloads the runner's binary, the Windows .zip through tar, checks it
   # against SHA256SUMS and its attested provenance, and runs it; the binary it
-  # ran names the release's version.
+  # names as its binary output, or where a release's Action has no outputs
+  # the one it downloaded into RUNNER_TEMP/herald, names the release's version.
   action:
     needs: release
     if: github.ref == 'refs/heads/main' && (inputs.services == '' || inputs.services == 'action')
@@ -282,7 +283,8 @@ jobs:
       - name: Write a config that polls nothing
         shell: bash
         run: printf 'version = 1\n\n[store]\nkind = "sqlite"\npath = "%s"\n' "${RUNNER_TEMP//\\//}/herald.sqlite" > "${RUNNER_TEMP}/herald.toml"
-      - uses: ./release # zizmor: ignore[self-repository]
+      - id: action
+        uses: ./release # zizmor: ignore[self-repository]
         with:
           command: poll
           config: ${{ runner.temp }}/herald.toml
@@ -291,10 +293,15 @@ jobs:
         shell: bash
         env:
           TAG: ${{ needs.release.outputs.tag }}
+          BINARY: ${{ steps.action.outputs.binary }}
         run: |
           set -euo pipefail
-          binary="${RUNNER_TEMP}/herald/herald"
-          [[ "$RUNNER_OS" == Windows ]] && binary="${binary}.exe"
+          binary="$BINARY"
+          if [[ -z "$binary" ]]; then
+            binary="${RUNNER_TEMP}/herald/herald"
+            [[ "$RUNNER_OS" == Windows ]] && binary="${binary}.exe"
+          fi
+          command -v cygpath > /dev/null && binary=$(cygpath --unix "$binary")
           said=$("$binary" --version)
           if [[ "$said" != "herald ${TAG#v}" ]]; then
             echo "::error::The Action ran a binary that says \"${said}\", not \"herald ${TAG#v}\""
