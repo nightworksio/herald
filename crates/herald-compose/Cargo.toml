@@ -51,6 +51,11 @@ herald-store-repo-variables.workspace = true
 herald-store-sqlite.workspace = true
 herald-testing = { workspace = true, optional = true }
 jiff.workspace = true
+lunarlight-clock.workspace = true
+lunarlight-crypto.workspace = true
+lunarlight-http.workspace = true
+lunarlight-secret.workspace = true
+lunarlight-store.workspace = true
 pulldown-cmark.workspace = true
 serde_json.workspace = true
 url.workspace = true

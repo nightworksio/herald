@@ -17,6 +17,7 @@ mod host_request;
 mod hosting;
 mod kinds;
 mod log;
+pub mod lunarlight;
 pub mod preview;
 mod public;
 mod reach;
