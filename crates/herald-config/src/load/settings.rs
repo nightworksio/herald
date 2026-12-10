@@ -11,10 +11,10 @@ use jiff::SignedDuration;
 use toml::Spanned;
 
 use super::{Loader, Value};
-use crate::config::{Announce, Cli, Doctor, HeldSessions, KeyCache, Log, Run, Server, Work};
+use crate::config::{Announce, Cli, Doctor, HeldSessions, KeyCache, Log, Root, Run, Server, Work};
 use crate::file::{
-    AnnounceFile, CliFile, DoctorFile, HttpFile, InboundFile, KeyCacheFile, LogFile, RenderFile,
-    RunFile, ServerFile, SessionsFile, WorkFile,
+    AnnounceFile, CliFile, DoctorFile, HttpFile, InboundFile, KeyCacheFile, LogFile, RedirectFile,
+    RenderFile, RootFile, RootName, RunFile, ServerFile, SessionsFile, WorkFile,
 };
 
 impl Loader<'_> {
@@ -139,6 +139,38 @@ impl Loader<'_> {
         None
     }
 
+    /// What `/` answers, as `[server] root` gives it: a redirect only to
+    /// an HTTPS address, or a plain HTTP one on a loopback host, naming no
+    /// user.
+    fn root(&mut self, root: Option<Spanned<RootFile>>) -> Root {
+        let Some(root) = root else {
+            return Root::Page;
+        };
+        let span = root.span();
+        match root.into_inner() {
+            RootFile::Named(RootName::Page) => Root::Page,
+            RootFile::Named(RootName::None) => Root::Nothing,
+            RootFile::Redirect(RedirectFile { redirect }) => {
+                let address = herald_core::Address::parse(&redirect).filter(|address| {
+                    herald_core::web_url(&redirect)
+                        && !address.names_a_user()
+                        && (address.scheme() == "https" || herald_ports::loopback(address.host()))
+                });
+                if let Some(address) = address {
+                    return Root::Redirect(address.written().to_owned());
+                }
+                self.error(
+                    &span,
+                    "server.root",
+                    format!(
+                        "\"{redirect}\" is no address to send / to; write an https:// address naming no user, or plain http:// on a loopback host"
+                    ),
+                );
+                Root::Page
+            }
+        }
+    }
+
     pub(super) fn server(&mut self, file: ServerFile, store: Option<&ConfiguredStore>) -> Server {
         let defaults = Server::default();
         let listen = file.listen.map_or(defaults.listen, |listen| {
@@ -195,10 +227,12 @@ impl Loader<'_> {
         });
         let count = |given: Option<NonZeroUsize>, default| given.map_or(default, NonZeroUsize::get);
         let url = file.url.and_then(|url| self.server_url(url));
+        let root = self.root(file.root);
         Server {
             listen,
             base,
             url,
+            root,
             jobs: count(file.jobs, defaults.jobs),
             queue: count(file.queue, count(file.jobs, defaults.jobs)),
             connections: count(file.connections, defaults.connections),

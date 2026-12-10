@@ -43,6 +43,30 @@ with each grant and every gap of it; `--online` also reads each peer's
 discovery document and says whether its answer holds for the keys pinned
 for it.
 
+## The page at the root
+
+Every host answers `GET /` under `[server] base` with herald's own page
+([ADR-0141](decisions/0141-the-root-of-herald-s-base-answers-a-page-linking-only-what-the-host-serves-to-anyone-a-redirect-or-nothing.md)): one HTML document with its style inline, no
+script, and nothing asked of another host, light or dark as the reader's
+system asks, in herald.build's design. It names the domain and links the
+discovery document and each feed where it is asked on `[federation]
+domain`, and each actor a route names as its one actor on the host asked,
+by its handle; elsewhere it names herald alone. It links nothing a config
+keeps private, and says only that a status page is served, where one is.
+herald's mark, the page's icon, is served at `/herald/mark.png` under the
+base.
+
+```toml
+[server]
+root = "page"                                 # where absent
+# root = "none"                               # a 404, as before
+# root = { redirect = "https://herald.build" } # a GET is answered 303
+```
+
+A redirect leads to an HTTPS address, or plain HTTP on a loopback host, and
+names no user. `herald doctor` names what `/` answers on each layer with an
+endpoint.
+
 ## A feed of herald's own
 
 A `herald` destination is a feed herald serves rather than posts to. Each

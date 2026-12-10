@@ -1,4 +1,5 @@
 import { denoKv } from "../host.mjs";
+import { FRONT, front } from "./front.mjs";
 import init, { kvConformance } from "./pkg-conformance/herald_wasm.js";
 
 const SECRET = "local-round-secret";
@@ -62,6 +63,7 @@ Deno.test("Deno's entry answers where it is told to listen, and runs a round ask
   }).spawn();
   try {
     const health = await up(base);
+    equal(await front(await fetch(`${base}/`)), FRONT);
     const round = (secret?: string) =>
       fetch(`${base}/herald/round/housekeep`, {
         method: "POST",

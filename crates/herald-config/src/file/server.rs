@@ -29,6 +29,13 @@ pub(crate) struct ServerFile {
     /// takes its place.
     #[schemars(with = "Option<String>")]
     pub(crate) url: Option<Spanned<String>>,
+    /// What `/` under `base` answers: `"page"` where absent, herald's own
+    /// page, naming herald and linking only what the host already serves to
+    /// anyone, its discovery document, feeds and actors; `"none"`, a 404, as
+    /// a path herald does not serve; or `{ redirect = "https://…" }`, a
+    /// redirect to that address, HTTPS, or plain HTTP on a loopback host.
+    #[schemars(with = "Option<RootFile>")]
+    pub(crate) root: Option<Spanned<RootFile>>,
     /// How many pieces of work it does at once, each an announcement, an
     /// activity or a command a request leaves; 8 where absent.
     pub(crate) jobs: Option<NonZeroUsize>,
@@ -75,6 +82,40 @@ pub(crate) struct ServerFile {
     /// How the work a request leaves keeps within its host's limits.
     #[serde(default)]
     pub(crate) work: WorkFile,
+}
+
+/// What `/` under the base answers.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(untagged)]
+#[serde(rename = "Root")]
+pub(crate) enum RootFile {
+    /// `"page"` where absent, herald's own page, naming herald and linking
+    /// only what the host already serves to anyone; or `"none"`, a 404, as
+    /// a path herald does not serve.
+    Named(RootName),
+    /// A `GET` of `/` sent on to another address, answered 303.
+    Redirect(RedirectFile),
+}
+
+/// herald's own page at `/`, or none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+#[serde(rename = "RootName")]
+pub(crate) enum RootName {
+    /// herald's own page.
+    Page,
+    /// No page: a 404.
+    None,
+}
+
+/// A redirect from `/` to another address.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[serde(rename = "RootRedirect")]
+pub(crate) struct RedirectFile {
+    /// The address `/` is sent to, such as `https://herald.build`: HTTPS,
+    /// or plain HTTP on a loopback host, naming no user.
+    pub(crate) redirect: String,
 }
 
 /// `[server.work]`: how the work a request leaves keeps within its host's

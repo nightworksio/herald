@@ -23,7 +23,9 @@ pub(crate) use apps::{AppFile, OidcFile};
 pub(crate) use federation::{FederationFile, PagesFile};
 pub(crate) use quiet::{QuietFile, QuietsFile, RouteQuietFile, UrgentFile};
 pub(crate) use records::{ActivityFile, Keep, RecordsFile};
-pub(crate) use server::{InboundFile, KeyCacheFile, ServerFile, SessionsFile, WorkFile};
+pub(crate) use server::{
+    InboundFile, KeyCacheFile, RedirectFile, RootFile, RootName, ServerFile, SessionsFile, WorkFile,
+};
 pub(crate) use status::{AccessFile, FlowFile, ProxyFile, SignInFile, StatusFile};
 pub(crate) use versions::{ChosenVersionsFile, VersionsFile};
 

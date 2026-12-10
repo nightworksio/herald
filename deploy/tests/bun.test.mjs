@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sqlite } from "../databases.mjs";
 import { serve } from "../node/server.mjs";
+import { FRONT, front } from "./front.mjs";
 import init, { sqlConformance } from "./pkg-conformance/herald_wasm.js";
 
 const SECRET = "local-round-secret";
@@ -24,6 +25,7 @@ test("herald serves on Bun, keeping its records in a SQLite file, and refuses a 
   const answered = async (response) => [response.status, await response.text()];
   const round = (secret) =>
     fetch(`${base}/herald/round/housekeep`, { method: "POST", headers: { authorization: `Bearer ${secret}` } });
+  const root = await front(await fetch(`${base}/`));
   const answers = [
     await answered(await fetch(`${base}/healthz`)),
     await answered(await round("other")),
@@ -31,6 +33,7 @@ test("herald serves on Bun, keeping its records in a SQLite file, and refuses a 
     await answered(await fetch(`${base}/inbox`, { method: "POST", body: "0".repeat(4097) })),
   ];
   await running.close();
+  expect(root).toEqual(FRONT);
   expect(answers).toEqual([
     [200, "herald is up"],
     [401, "herald does not take this request"],

@@ -26,6 +26,7 @@ mod peers;
 mod pressing;
 mod quiet;
 mod recalls;
+mod root;
 mod sessions;
 mod standings;
 mod status;
@@ -474,6 +475,7 @@ fn hosted(config: &Config, layer: &Layer, here: &Here, findings: &mut Findings) 
             );
         }
     }
+    root::rooted(config, &mut findings.notes);
     if !actors.is_empty()
         && layer.keyring == Memory::PerRequest
         && config.server.keys == KeyCache::Memory

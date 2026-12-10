@@ -135,6 +135,9 @@ pub(crate) fn gone() -> Answered {
 /// The header naming the methods a path takes.
 const ALLOW: &str = "allow";
 
+/// The header naming where a redirect leads.
+pub(super) const LOCATION: &str = "location";
+
 /// The refusal of a method a path does not take, naming the methods it
 /// takes, `allowed`.
 pub(crate) fn unmethodical(allowed: &str) -> Answered {

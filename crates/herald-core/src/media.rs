@@ -8,3 +8,5 @@ pub const FORM: &str = "application/x-www-form-urlencoded";
 pub const TEXT: &str = "text/plain; charset=utf-8";
 /// An HTML page, UTF-8.
 pub const HTML: &str = "text/html; charset=utf-8";
+/// A PNG image.
+pub const PNG: &str = "image/png";

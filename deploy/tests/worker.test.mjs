@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { test } from "node:test";
 import { Miniflare } from "miniflare";
+import { FRONT, front } from "./front.mjs";
 
 const DEPLOY = new URL("../", import.meta.url).pathname;
 const COMPATIBLE = "2026-07-01";
@@ -107,6 +108,7 @@ test("the Worker answers, keeping its records in D1 through one batch per transa
     const health = await worker.dispatchFetch("http://localhost/healthz");
     assert.equal(health.status, 200);
     assert.equal(await health.text(), "herald is up");
+    assert.deepEqual(await front(await worker.dispatchFetch("http://localhost/")), FRONT);
     const unheld = await worker.dispatchFetch("http://localhost/herald/round/housekeep", { method: "POST" });
     assert.equal(unheld.status, 401);
     const held = await ran(worker, "housekeep");

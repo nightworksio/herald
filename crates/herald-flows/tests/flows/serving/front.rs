@@ -1,0 +1,250 @@
+//! What `/` answers, as `[server] root` says: herald's page, linking only
+//! what the host already serves to anyone; a redirect; or no page. And
+//! herald's mark, served alike everywhere.
+
+use super::*;
+
+const STATUS_TOKEN: &str = "status-token";
+const PRIVATE_CHANNEL: &str = "1566200000000000200";
+const PROXY_PEER: &str = "10.0.0.2";
+
+fn loaded(text: &str) -> Config {
+    load(
+        "herald.toml",
+        text,
+        &|_| Err(String::new()),
+        &crate::harness::kinds(),
+    )
+    .unwrap()
+}
+
+fn full(extra: &str) -> String {
+    let routes = format!(
+        r#"[destinations.discord]
+kind = "discord"
+token = {{ secret = "HERALD_DISCORD_TOKEN" }}
+[destinations.releases]
+kind = "herald"
+[[routes]]
+id = "private-channel-route"
+sources = ["gate"]
+destination = "discord"
+channel = "{PRIVATE_CHANNEL}"
+template = "t"
+[[routes]]
+id = "fed"
+sources = ["gate"]
+destination = "releases"
+[[routes]]
+id = "projects"
+sources = ["gate"]
+destination = "fedi"
+template = "t"
+actor = "{{{{ event.project | replace('/', '_') }}}}"
+[apps.ci]"#
+    );
+    format!(
+        "{}[federation]\ndomain = \"herald.example\"\nkeys = [{{ secret = \"HERALD_KEY_NEW\" }}]\n[status]\nserve = true\naccess = \"proxy\"\ntokens = [\"sha256:{}\"]\n[status.proxy]\nheader = \"X-Forwarded-User\"\nfrom = [\"{PROXY_PEER}\"]\n{extra}",
+        config_text().replace("[apps.ci]", &routes),
+        herald_core::digest(STATUS_TOKEN)
+    )
+}
+
+fn world(extra: &str) -> World {
+    World::with(loaded(&full(extra)), Script::default())
+}
+
+fn on(host: &'static [(&'static str, &'static str)], path: &'static str) -> Inbound<'static> {
+    Inbound {
+        headers: host,
+        ..get(path)
+    }
+}
+
+fn header<'a>(answered: &'a Answered, name: &str) -> Option<&'a str> {
+    answered
+        .reply
+        .headers
+        .iter()
+        .find(|(named, _)| named == name)
+        .map(|(_, value)| value.as_str())
+}
+
+fn page(answered: &Answered) -> String {
+    let (status, kind, body) = said(answered);
+    assert_eq!((status, kind), (200, "text/html; charset=utf-8"), "{body}");
+    for (name, value) in herald_pages::FRONT_HEADERS {
+        assert_eq!(header(answered, name), Some(value), "{name}");
+    }
+    body
+}
+
+fn hrefs(page: &str) -> Vec<String> {
+    page.split(" href=\"")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('"').map(|(value, _)| value.to_owned()))
+        .collect()
+}
+
+#[test]
+fn the_page_on_the_instance_s_domain_links_only_what_the_domain_serves_to_anyone() {
+    let world = world("");
+    let shown = page(&world.answer(&get("/")));
+    let (status, _, document) = said(&world.answer(&get("/.well-known/herald")));
+    assert_eq!(status, 200, "{document}");
+    let document: serde_json::Value = serde_json::from_str(&document).unwrap();
+    let listed: Vec<&str> = document["feeds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|feed| feed["url"].as_str().unwrap())
+        .collect();
+    assert_eq!(listed, ["https://herald.example/herald/v1/feeds/releases"]);
+    assert_eq!(
+        hrefs(&shown),
+        [
+            "/herald/mark.png",
+            "https://herald.example/.well-known/herald",
+            listed[0],
+            "https://herald.example/users/deploys",
+            ACTOR,
+            "https://github.com/nightworksio/herald",
+        ]
+    );
+    assert!(shown.contains("<h1>herald.example</h1>"), "{shown}");
+    assert!(shown.contains(">@deploys@herald.example</a>"), "{shown}");
+    assert!(
+        shown.contains(">@php-mutation-gate@herald.example</a>"),
+        "{shown}"
+    );
+    assert!(shown.contains("status page is served here"), "{shown}");
+    for name in ["deploys", "php-mutation-gate"] {
+        let path = format!("/users/{name}");
+        let (status, _, body) = said(&world.answer(&get(&path)));
+        assert_eq!(status, 200, "{name}: {body}");
+        let query = format!("resource=acct:{name}@herald.example");
+        let fingered = world.answer(&Inbound {
+            query: Some(&query),
+            ..get("/.well-known/webfinger")
+        });
+        assert_eq!(fingered.reply.status, 200, "{name}");
+    }
+    for private in [
+        PRIVATE_CHANNEL,
+        "private-channel-route",
+        "discord",
+        "hunter2",
+        "HERALD_",
+        "event.project",
+        "cli/cli",
+        "night works",
+        "X-Forwarded-User",
+        PROXY_PEER,
+        &herald_core::digest(STATUS_TOKEN),
+        &herald_core::digest(APP_TOKEN),
+        "/herald/status",
+    ] {
+        assert!(!shown.contains(private), "{private}: {shown}");
+    }
+}
+
+#[test]
+fn a_page_on_another_host_names_and_links_nothing_of_the_instance() {
+    let world = world("");
+    let shown = page(&world.answer(&on(&[("Host", "other.example")], "/")));
+    assert_eq!(
+        hrefs(&shown),
+        ["/herald/mark.png", "https://github.com/nightworksio/herald"]
+    );
+    assert!(shown.contains("<h1>herald</h1>"), "{shown}");
+    assert!(!shown.contains("herald.example"), "{shown}");
+    assert!(
+        shown.contains("Nothing herald publishes is served at this address."),
+        "{shown}"
+    );
+    let unnamed = page(&world.answer(&on(&[], "/")));
+    assert_eq!(unnamed, shown);
+}
+
+#[test]
+fn a_page_on_an_actor_s_domain_with_no_instance_lists_its_actors_alone() {
+    let world = World::new(Script::default());
+    let shown = page(&world.answer(&get("/")));
+    assert_eq!(
+        hrefs(&shown),
+        [
+            "/herald/mark.png",
+            "https://herald.example/users/deploys",
+            ACTOR,
+            "https://github.com/nightworksio/herald",
+        ]
+    );
+    assert!(shown.contains("<h1>herald.example</h1>"), "{shown}");
+    assert!(!shown.contains("well-known"), "{shown}");
+    assert!(!shown.contains("status page"), "{shown}");
+}
+
+#[test]
+fn the_page_lies_under_the_base_and_takes_get_alone() {
+    let world = world("[server]\nbase = \"/tools\"\n");
+    for path in ["/tools", "/tools/"] {
+        let shown = page(&world.answer(&get(path)));
+        assert_eq!(hrefs(&shown)[0], "/tools/herald/mark.png", "{path}");
+    }
+    assert_eq!(world.answer(&get("/")).reply.status, 404);
+    let posted = world.answer(&Inbound {
+        method: "POST",
+        ..get("/tools/")
+    });
+    assert_eq!(posted.reply.status, 405);
+    assert_eq!(header(&posted, "allow"), Some("GET"));
+}
+
+#[test]
+fn a_root_set_to_none_answers_as_a_path_herald_does_not_serve() {
+    let world = world("[server]\nroot = \"none\"\n");
+    for method in ["GET", "POST"] {
+        let answered = world.answer(&Inbound { method, ..get("/") });
+        assert_eq!(
+            said(&answered),
+            (404, TEXT, "herald serves no such path here".to_owned()),
+            "{method}"
+        );
+    }
+}
+
+#[test]
+fn a_root_set_to_redirect_sends_a_get_to_its_address() {
+    let world = world("[server]\nroot = { redirect = \"https://herald.build\" }\n");
+    let sent = world.answer(&get("/"));
+    assert_eq!(sent.reply.status, 303);
+    assert_eq!(header(&sent, "location"), Some("https://herald.build/"));
+    let posted = world.answer(&Inbound {
+        method: "POST",
+        ..get("/")
+    });
+    assert_eq!(posted.reply.status, 405);
+    assert_eq!(header(&posted, "allow"), Some("GET"));
+}
+
+#[test]
+fn herald_s_mark_is_served_whatever_the_root_answers() {
+    let world = world("[server]\nroot = \"none\"\n");
+    let mark = world.answer(&on(&[], "/herald/mark.png"));
+    assert_eq!(
+        (
+            mark.reply.status,
+            mark.reply.kind,
+            mark.reply.body.as_slice()
+        ),
+        (200, "image/png", herald_pages::MARK_PNG)
+    );
+    for (name, value) in herald_pages::MARK_HEADERS {
+        assert_eq!(header(&mark, name), Some(value), "{name}");
+    }
+    let posted = world.answer(&Inbound {
+        method: "POST",
+        ..get("/herald/mark.png")
+    });
+    assert_eq!(posted.reply.status, 405);
+}

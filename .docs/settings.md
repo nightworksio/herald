@@ -2962,6 +2962,22 @@ How `herald server` listens, and what it takes on at once.
 | `server.listen` | string | The address and port it listens on; `--listen` and `HERALD_LISTEN` take its place. "127.0.0.1:8080" where absent, for a reverse proxy in front of it. |
 | `server.queue` | integer | How many pieces of work may wait for a place; a request leaving one while as many wait is answered 503. As many as `jobs` where absent. |
 | `server.read` | [Duration](#duration) | How long a connection may take to send a request's headers; "30s" where absent. |
+
+### `server.root`: `"page"` where absent, herald's own page, naming herald and linking only what the host already serves to anyone; or `"none"`, a 404, as a path herald does not serve
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `server.root` | [RootName](#rootname) | `"page"` where absent, herald's own page, naming herald and linking only what the host already serves to anyone; or `"none"`, a 404, as a path herald does not serve. |
+
+### `server.root`: A `GET` of `/` sent on to another address, answered 303
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `server.root` | table | A `GET` of `/` sent on to another address, answered 303. |
+| `server.root.redirect` | string | The address `/` is sent to, such as `https://herald.build`: HTTPS, or plain HTTP on a loopback host, naming no user. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `server.sessions` | table | How a session a destination holds waits before it connects again. |
 | `server.sessions.first_wait` | [Duration](#duration) | The first wait after a session fails to connect; "1s" where absent. |
 | `server.sessions.jitter` | boolean | Whether each wait is between half of it and all of it, so sessions that failed together do not all connect again at once; true where absent. |
@@ -4752,6 +4768,10 @@ How a rule acts on a flaky check.
 ### RoleLost
 
 What becomes of a pull request herald handed to the forge's queue once the person whose gesture it is no longer holds the queue's least role, with no cancel herald carries out standing.
+
+### RootName
+
+herald's own page at `/`, or none.
 
 ### Rotation
 

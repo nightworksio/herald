@@ -1,5 +1,6 @@
 // The component on wasmtime and on Spin, and the service on Viceroy, each
-// answering real requests: herald's health, a round without and with its secret.
+// answering real requests: herald's health, its page at /, a round without and
+// with its secret.
 // An activity whose key lies on a name resolving to loopback shows what each
 // reaches on others' behalf. A key id names no port, so the key's listener binds
 // 443, which needs net.ipv4.ip_unprivileged_port_start at 443 or below.
@@ -11,6 +12,7 @@ import { request } from "node:http";
 import { connect as connectTo, createServer } from "node:net";
 import { join, relative } from "node:path";
 import { after, before, test } from "node:test";
+import { FRONT, front } from "./front.mjs";
 
 const SECRET = "local-round-secret";
 const EGRESS = "deploy/tests/egress";
@@ -73,6 +75,7 @@ async function answers(base) {
   const health = await fetch(`${base}/healthz`);
   assert.equal(health.status, 200);
   assert.equal(await health.text(), "herald is up");
+  assert.deepEqual(await front(await fetch(`${base}/`)), FRONT);
   const unheld = await fetch(`${base}/herald/round/poll`, { method: "POST" });
   assert.equal(unheld.status, 401);
   for (const round of ["poll", "housekeep"]) {
@@ -222,6 +225,9 @@ test("the component says it is up from its config alone, before it opens a store
   const health = await fetch("http://127.0.0.1:8108/healthz");
   assert.equal(health.status, 200);
   assert.equal(await health.text(), "herald is up");
+  const mark = await fetch("http://127.0.0.1:8108/herald/mark.png");
+  assert.equal(mark.status, 200);
+  assert.equal(mark.headers.get("content-type"), "image/png");
   const round = await fetch("http://127.0.0.1:8108/herald/round/poll", {
     method: "POST",
     headers: { authorization: `Bearer ${SECRET}` },

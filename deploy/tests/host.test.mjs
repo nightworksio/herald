@@ -24,6 +24,7 @@ import {
   webStream,
 } from "../host.mjs";
 import { beside } from "../files.mjs";
+import { FRONT, front } from "./front.mjs";
 import { serve } from "../node/server.mjs";
 import { nodeStreams } from "../streams.mjs";
 import { guarded, vetted } from "../vetted.mjs";
@@ -89,6 +90,7 @@ test("herald serves on Node, keeping its records in a SQLite file", async () => 
   const { port } = running.server.address();
   const health = await fetch(`http://127.0.0.1:${port}/healthz`);
   const unknown = await fetch(`http://127.0.0.1:${port}/nowhere`);
+  const root = await front(await fetch(`http://127.0.0.1:${port}/`));
   const round = await fetch(`http://127.0.0.1:${port}/herald/round/housekeep`, {
     method: "POST",
     headers: { authorization: "Bearer local" },
@@ -99,6 +101,7 @@ test("herald serves on Node, keeping its records in a SQLite file", async () => 
     [round.status, await round.text()],
   ];
   await running.close();
+  assert.deepEqual(root, FRONT);
   assert.deepEqual(answers, [
     [200, "herald is up"],
     [404, "herald serves no such path here"],

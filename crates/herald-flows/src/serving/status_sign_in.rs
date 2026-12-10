@@ -22,7 +22,7 @@ use herald_ports::{
 };
 use jiff::{SignedDuration, Timestamp};
 
-use super::replies::{Answered, missing, refusal, replied, unmethodical};
+use super::replies::{Answered, LOCATION, missing, refusal, replied, unmethodical};
 use super::{Inbound, Serving};
 use crate::budget::Budgeted;
 use crate::status_link::{NAME, kept_key, unread};
@@ -285,7 +285,7 @@ async fn redirect<S: Store, C: Clock, G: Signer, V, H: Http, P, K>(
         answered
             .reply
             .headers
-            .push(("location".to_owned(), authorize));
+            .push((LOCATION.to_owned(), authorize));
         Ok(cookied(answered, cookie))
     };
     sent.await.unwrap_or_else(unboxed)

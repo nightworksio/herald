@@ -22,3 +22,5 @@ extend-ignore-re = ["\\b[0-9a-f]{7,40}\\b", "[A-Za-z0-9+/]{32,}={0,2}"]
 [default.extend-words]
 # GitLab's note events name what a note is on `noteable_type`.
 noteable = "noteable"
+# The root page's body face falls back to SIL's Charis, as herald.build's does.
+Charis = "Charis"

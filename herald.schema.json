@@ -10775,6 +10775,60 @@
         }
       ]
     },
+    "Root": {
+      "description": "What `/` under the base answers.",
+      "anyOf": [
+        {
+          "description": "`\"page\"` where absent, herald's own page, naming herald and linking\nonly what the host already serves to anyone; or `\"none\"`, a 404, as\na path herald does not serve.",
+          "$ref": "#/$defs/RootName"
+        },
+        {
+          "description": "A `GET` of `/` sent on to another address, answered 303.",
+          "$ref": "#/$defs/RootRedirect"
+        }
+      ]
+    },
+    "RootName": {
+      "description": "herald's own page at `/`, or none.",
+      "oneOf": [
+        {
+          "description": "herald's own page.",
+          "type": "string",
+          "const": "page"
+        },
+        {
+          "description": "No page: a 404.",
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "$ref": "#/$defs/Variable"
+        }
+      ]
+    },
+    "RootRedirect": {
+      "description": "A redirect from `/` to another address.",
+      "type": "object",
+      "properties": {
+        "redirect": {
+          "description": "The address `/` is sent to, such as `https://herald.build`: HTTPS,\nor plain HTTP on a loopback host, naming no user.",
+          "type": [
+            "string",
+            "object"
+          ],
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/Variable"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "redirect"
+      ]
+    },
     "Rotation": {
       "description": "Whether a peer's own signed statement may replace the keys pinned for\nit.",
       "oneOf": [
@@ -11384,6 +11438,10 @@
         "read": {
           "description": "How long a connection may take to send a request's headers; \"30s\"\nwhere absent.",
           "$ref": "#/$defs/Duration"
+        },
+        "root": {
+          "description": "What `/` under `base` answers: `\"page\"` where absent, herald's own\npage, naming herald and linking only what the host already serves to\nanyone, its discovery document, feeds and actors; `\"none\"`, a 404, as\na path herald does not serve; or `{ redirect = \"https://…\" }`, a\nredirect to that address, HTTPS, or plain HTTP on a loopback host.",
+          "$ref": "#/$defs/Root"
         },
         "sessions": {
           "description": "How a session a destination holds waits before it connects again.",

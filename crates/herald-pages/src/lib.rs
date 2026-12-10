@@ -1,7 +1,9 @@
-//! The operator's status page, rendered with no I/O: what herald did with
-//! each event and each press, newest first, as HTML with no script, as
-//! versioned JSON and with its own stylesheet, each served with headers
-//! that keep it uncached, unframed and unreferred (ADR-0099).
+//! The pages herald serves, rendered with no I/O: the operator's status
+//! page, what herald did with each event and each press, newest first, as
+//! HTML with no script, as versioned JSON and with its own stylesheet
+//! (ADR-0099); and the page at the root of its base, with herald's mark
+//! (ADR-0141). Each is served with headers that keep it unframed and
+//! unreferred.
 
 use std::collections::BTreeSet;
 
@@ -9,11 +11,13 @@ use herald_core::{ActivityDay, Happened, Happening, RefusedRequests, Routed, UNR
 use jiff::Timestamp;
 use serde::Serialize;
 
+mod front;
 mod html;
 mod link;
 mod proxy;
 mod sign_in;
 
+pub use front::{FRONT_HEADERS, Front, Listed, MARK, MARK_HEADERS, MARK_PNG};
 pub use html::escaped;
 pub use link::{LINK_LASTS, LINK_PURPOSE, Link};
 pub use proxy::{Unproxied, proxied};
@@ -54,7 +58,7 @@ pub const SIGN_IN_HEADERS: [(&str, &str); 6] = headers(
 
 /// The headers a reply at the page's paths carries, its content security
 /// policy `policy`.
-const fn headers(policy: &'static str) -> [(&'static str, &'static str); 6] {
+pub(crate) const fn headers(policy: &'static str) -> [(&'static str, &'static str); 6] {
     [
         ("content-security-policy", policy),
         ("referrer-policy", "no-referrer"),

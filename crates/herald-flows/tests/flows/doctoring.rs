@@ -909,3 +909,33 @@ mod teams;
 mod unhosted;
 mod unrouted;
 mod wrangler;
+
+#[test]
+fn a_layer_with_an_endpoint_names_what_its_root_answers() {
+    let rooted = |extra: &str, layer: &Layer| {
+        let config = loaded(&format!("{}{extra}", crate::serving::config_text()));
+        on(&config, layer, &Here::default())
+            .notes
+            .into_iter()
+            .filter(|note| note.starts_with("[server] root"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        rooted("", &server()),
+        [
+            "[server] root is \"page\", so / answers herald's page, naming herald and linking only what this host already serves to anyone: the discovery document, its feeds and the actors WebFinger finds; set root = \"none\" for a 404 there, or root = { redirect = \"https://…\" } to send it elsewhere."
+        ]
+    );
+    assert_eq!(
+        rooted("[server]\nbase = \"/tools\"\nroot = \"none\"\n", &worker()),
+        ["[server] root is \"none\", so /tools/ answers 404, as a path herald does not serve."]
+    );
+    assert_eq!(
+        rooted(
+            "[server]\nroot = { redirect = \"https://herald.build\" }\n",
+            &fastly()
+        ),
+        ["[server] root sends / to https://herald.build/."]
+    );
+    assert_eq!(rooted("", &actions()), Vec::<String>::new());
+}

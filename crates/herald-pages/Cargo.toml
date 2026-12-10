@@ -1,6 +1,6 @@
 [package]
 name = "herald-pages"
-description = "The operator's status page herald serves, rendered with no I/O: HTML with no script, versioned JSON and its stylesheet"
+description = "The pages herald serves, rendered with no I/O: the operator's status page as HTML with no script, versioned JSON and its stylesheet, and the page at its root with its mark"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,6 +15,9 @@ herald-core.workspace = true
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
 
 [lints]
 workspace = true

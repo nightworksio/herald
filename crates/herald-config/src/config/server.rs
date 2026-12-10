@@ -18,6 +18,8 @@ pub struct Server {
     pub base: String,
     /// herald's public address, where the config gives it.
     pub url: Option<String>,
+    /// What `/` under `base` answers.
+    pub root: Root,
     /// How many pieces of work it does at once.
     pub jobs: usize,
     /// How many pieces of work may wait for a place; a request leaving one
@@ -60,6 +62,19 @@ pub struct Server {
     pub sessions: HeldSessions,
     /// How the work a request leaves keeps within its host's limits.
     pub work: Work,
+}
+
+/// What `/` under the base answers (ADR-0141).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Root {
+    /// herald's own page, linking only what the host already serves to
+    /// anyone.
+    #[default]
+    Page,
+    /// Nothing: a 404, as a path herald does not serve.
+    Nothing,
+    /// A redirect to this address.
+    Redirect(String),
 }
 
 /// How the work a request leaves keeps within its host's limits: herald
@@ -195,6 +210,7 @@ impl Default for Server {
             listen: Self::LISTEN.to_owned(),
             base: String::new(),
             url: None,
+            root: Root::Page,
             jobs: Self::JOBS,
             queue: Self::JOBS,
             connections: Self::CONNECTIONS,
