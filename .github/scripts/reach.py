@@ -3,29 +3,30 @@ changes, with every member depending on one, and the members whose tests
 alone read a path it changes outside them. `mutated.py` mutates by it, and
 `heavy.py` runs ci's, fuzz's and codeql's heavy jobs by it.
 
-A path in a member's directory changes the member. Outside the members, a
-change to Cargo.lock reaches the members depending, directly or through
-others, on a package it adds or changes in its version, source, checksum or
-dependencies; a change to the root Cargo.toml's `[workspace.dependencies]`,
-the members inheriting an entry changed; a version changed alone, in a
-member's Cargo.lock entry or as `[workspace.package]`'s, reaches none. The
-Helm chart's `version` and `appVersion` and the Spin manifest's
-`[application]` version, which the release stamps with the crates', changed
-alone, change nothing. Cargo.lock, Cargo.toml, ci's workflow, its
-installer, deny.toml, a file under .docs/ or deploy/, Markdown outside
-.github/ and fuzz/, the dogfood configs and the Action's tests a crate
-names reach the members whose code compiled into the crate leads to it by
-a string literal from the source's directory, as `include_str!` does, with
-every member depending on one; and, alone, the members whose tests pass it
-or a directory holding it, other than the root, as the first argument of a
-call taking a path, from the source's directory, the crate's or the root,
-by a literal or a constant of the crate holding one, or whose sources name
-it by its whole path from the root, through a directory; cargo reads
-Cargo.lock with Cargo.toml. No build and no test reads the other files
-under .github/ and fuzz/, nor the licences and hygiene configs; any other
-path may reach a build or a test, and reaches everything. Where a run is
-measured since a green run, the green runs are read from the GitHub API
-and the nearest is the first of the commit and its ancestors one ran at."""
+A file the release stamps with the crates' version, changed in that version
+alone, is no change: the root Cargo.toml in `[workspace.package]`'s
+version, a Cargo.lock in the versions of the packages it builds from a
+path, the Helm chart in its `version` and `appVersion`, and the Spin
+manifest in its `[application]` version. A path in a member's directory
+changes the member. Outside the members, a change to Cargo.lock reaches the
+members depending, directly or through others, on a package it adds or
+changes in its version, source, checksum or dependencies; a change to the
+root Cargo.toml's `[workspace.dependencies]`, the members inheriting an
+entry changed. Cargo.lock, Cargo.toml, ci's workflow, its installer,
+deny.toml, a file under .docs/ or deploy/, Markdown outside .github/ and
+fuzz/, the dogfood configs and the Action's tests a crate names reach the
+members whose code compiled into the crate leads to it by a string literal
+from the source's directory, as `include_str!` does, with every member
+depending on one; and, alone, the members whose tests pass it or a
+directory holding it, other than the root, as the first argument of a call
+taking a path, from the source's directory, the crate's or the root, by a
+literal or a constant of the crate holding one, or whose sources name it by
+its whole path from the root, through a directory; cargo reads Cargo.lock
+with Cargo.toml. No build and no test reads the other files under .github/
+and fuzz/, nor the licences and hygiene configs; any other path may reach a
+build or a test, and reaches everything. Where a run is measured since a
+green run, the green runs are read from the GitHub API and the nearest is
+the first of the commit and its ancestors one ran at."""
 import json
 import pathlib
 import posixpath

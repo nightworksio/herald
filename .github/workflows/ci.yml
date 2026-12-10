@@ -416,11 +416,11 @@ jobs:
 
   # herald's own Action, built from this commit, announces a sample release
   # twice against the recorded-fixture server, and the second run must send
-  # nothing (ADR-0010), with each store, on every pull request the change
-  # reaches it in and in the release's gate. The
-  # Actions cache's prefix is this run's own, so a re-run starts from no
-  # records. It runs herald's arguments as args lines, and on a pull request
-  # refuses a write step asked by apply or by args (ADR-0009).
+  # nothing (ADR-0010), with each store, on every pull request whose change
+  # reaches it and in the release's gate. The Actions cache's prefix is this
+  # run's own, so a re-run starts from no records. It runs herald's arguments
+  # as args lines, and on a pull request refuses a write step asked by apply
+  # or by args (ADR-0009).
   dogfood-markers:
     name: dogfood markers
     needs: reach
