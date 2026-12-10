@@ -16,4 +16,4 @@ sqlite = []
 llm = []
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dependencies]
-wit-bindgen = "0.63"
+wit-bindgen = "0.64"
