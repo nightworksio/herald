@@ -122,6 +122,7 @@ crate.
    | `herald-core`: `pep440_prerelease` | `lunarlight-version`: `Pep440` |
    | `herald-compose`: `lunarlight`, the bridges | `lunarlight-secret`: `Secret`, `SecretText`; `lunarlight-clock`: `Clock`, `Timer`; `lunarlight-http`: `Method`, `Request`, `Response`; `lunarlight-store`: `Versionstamp`, `Stamped`, `Pair`, `Value`, `Answers`, `Statement`, `Answer`, `Dialect`; `lunarlight-crypto`: `Algorithm`, `Sealing` |
    | `herald-core`: `IdToken::read` | `lunarlight-crypto`: `jws::Compact` |
+   | `herald-keys`: `ed25519_of` | `lunarlight-crypto`: `PublicKey::from_spki` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:

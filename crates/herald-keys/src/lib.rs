@@ -6,16 +6,13 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_core::der::{BIT_STRING, INTEGER, NULL, RSA_ENCRYPTION, SEQUENCE};
+use lunarlight_crypto::{Material, PublicKey};
 
 /// The DER `AlgorithmIdentifier` of Ed25519.
 const ED25519: [u8; 7] = [0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70];
 
 /// The bytes of an Ed25519 public key.
 pub const ED25519_LENGTH: usize = 32;
-
-/// The bytes of an Ed25519 `SubjectPublicKeyInfo` before its key: the
-/// sequence, the algorithm and the bit string's header.
-const ED25519_PREFIX: usize = 12;
 
 /// A kind of public key a `SubjectPublicKeyInfo` holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,9 +50,10 @@ pub fn subject(public: Public, key: &[u8]) -> Vec<u8> {
 /// `spki` holds, where it holds one.
 #[must_use]
 pub fn ed25519_of(spki: &[u8]) -> Option<[u8; ED25519_LENGTH]> {
-    spki.strip_prefix(subject(Public::Ed25519, &[0; ED25519_LENGTH]).get(..ED25519_PREFIX)?)?
-        .try_into()
-        .ok()
+    match PublicKey::from_spki(spki).ok()?.material() {
+        Material::Ed25519(key) => Some(*key),
+        _ => None,
+    }
 }
 
 /// The PKCS#1 `RSAPublicKey` of the modulus `modulus` and the public
@@ -128,6 +126,8 @@ mod tests {
         );
         assert_eq!(ed25519_of(&subject(Public::Ed25519, &[7; 31])), None);
         assert_eq!(ed25519_of(&subject(Public::Rsa, &[7; 32])), None);
+        let rsa = rsa_public(&[0xC5; 256], &[1, 0, 1]);
+        assert_eq!(ed25519_of(&subject(Public::Rsa, &rsa)), None);
         assert_eq!(ed25519_of(&[0x30]), None);
     }
 
