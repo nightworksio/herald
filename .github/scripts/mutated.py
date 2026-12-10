@@ -10,21 +10,26 @@ changes in its version, source, checksum or dependencies, a package removed
 changing those of the one that depended on it; a change to the root
 Cargo.toml's `[workspace.dependencies]`, the members inheriting an entry
 changed; each with every crate depending on one. A change to Cargo.lock,
-Cargo.toml, deny.toml, the Helm chart's Chart.yaml or deploy/spin/spin.toml
-mutates the members whose code compiled into the crate names it by a string
-literal leading to it from the source's directory, as `include_str!` does,
-with every crate depending on one; and, alone, the members whose tests (a
-source under the crate's tests/, or a tests.rs or a source under a tests/
-directory in src/ whose module is gated by `#[cfg(test)]`) pass it or a
-directory holding it, other than the root, as the first argument of a call
-taking a path, such as `PathBuf::from`, `.join` or `include_str!`, from the
-source's directory, the crate's or the root; cargo reads Cargo.lock with
-Cargo.toml. A version changed, in a member's Cargo.lock entry alone or as
-`[workspace.package]`'s, reaches no crate by itself. Where no such run is
-found, a change outside the crates may reach a build or a test, the root
-Cargo.toml changes anything else, or Cargo.lock or a manifest cannot be
-read, they mutate the whole workspace too. A push to main mutates nothing.
-A run started by hand may name one shard, as K/N, and a regular expression
+Cargo.toml, ci's workflow, deny.toml, a file under .docs/ or deploy/,
+Markdown outside the directories held unread, the dogfood configs under
+.github/ or the Action's tests a crate names, mutates the members whose
+code compiled into the crate leads to it by a string literal from the
+source's directory, as `include_str!` does, with every crate depending on
+one; and, alone, the members whose tests (a source under the crate's
+tests/, or a tests.rs or a source under a tests/ directory in src/ whose
+module is gated by `#[cfg(test)]`) pass it or a directory holding it, other
+than the root, as the first argument of a call taking a path, such as
+`PathBuf::from`, `.join` or `include_str!`, from the source's directory, the
+crate's or the root, by a literal or a constant of the crate holding one,
+and whose sources name it by its whole path from the root, through a
+directory; cargo reads Cargo.lock with Cargo.toml. A version changed, in a
+member's Cargo.lock entry alone or as `[workspace.package]`'s, reaches no
+crate by itself, and ci's workflow changed only in what its jobs do no
+crate but its readers. Where no such run is found, a change outside the
+crates may reach a build or a test, the root Cargo.toml changes anything
+else, ci's workflow changes its top level or its jobs' names, or Cargo.lock,
+a manifest or the workflow cannot be read, they mutate the whole workspace
+too. A push to main mutates nothing. A run started by hand may name one shard, as K/N, and a regular expression
 of the mutants it mutates, as cargo-mutants' `--re` reads it (which keeps
 every mutant deleting a struct field); it then runs only those, and no
 runtime job. It runs on every event, and writes the scope to
@@ -83,32 +88,38 @@ class Cut(NamedTuple):
 
 WHOLE_CUT = Cut(seconds_per_mutant=13, minutes=90, most=96)
 PULL_REQUEST_CUT = Cut(seconds_per_mutant=30, minutes=15, most=12)
-UNREAD_DIRECTORIES = (".docs/decisions/", ".github/", "fuzz/")
-READ_INSIDE = (
-    ".github/workflows/ci.yml",
-    ".github/scripts/install-tool.sh",
+UNREAD_DIRECTORIES = (".github/", "fuzz/")
+READ_INSIDE = (".github/scripts/install-tool.sh",)
+FOLLOWED = (
+    ".docs/",
+    "deploy/",
+    ".github/dogfood/",
+    ".github/herald/",
     ".github/scripts/test_action.py",
     ".github/scripts/test_action_deno.py",
     ".github/scripts/test_action_deploy.py",
-    ".github/dogfood",
-    ".github/herald",
 )
+DOCUMENTATION = ".md"
 UNREAD_FILES = frozenset({
     ".editorconfig", ".gitattributes", ".gitignore", ".gitleaks.toml",
-    ".markdownlint.jsonc", ".sonarcloud.properties", "CODE_OF_CONDUCT.md",
-    "CHANGELOG.md", "CONTRIBUTING.md", "Containerfile", "LICENSE-APACHE", "LICENSE-MIT",
-    "SECURITY.md", "action.yml", "cliff.toml", "lychee.toml", "osv-scanner.toml",
-    "typos.toml",
+    ".markdownlint.jsonc", ".sonarcloud.properties", "Containerfile", "LICENSE-APACHE",
+    "LICENSE-MIT", "action.yml", "cliff.toml", "lychee.toml", "osv-scanner.toml", "typos.toml",
 })
 LOCK = "Cargo.lock"
 MANIFEST = "Cargo.toml"
-NAMED_FILES = frozenset({"deny.toml", "deploy/helm/herald/Chart.yaml", "deploy/spin/spin.toml"})
-TRACED = NAMED_FILES | {LOCK, MANIFEST}
+CI = f".github/workflows/{WORKFLOW}"
+NAMED_FILES = frozenset({"deny.toml"})
+TRACED = NAMED_FILES | {LOCK, MANIFEST, CI}
 DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
 PATH_CALLS = (
     "include_str!", "include_bytes!", "PathBuf::from", "Path::new", ".join", "read_to_string", "read_dir",
     "fs::read", "File::open", "canonicalize", "current_dir", "manifest_path",
 )
+CALLED = "|".join(re.escape(call) for call in PATH_CALLS)
+PATH_CALL = re.compile(rf'(?:{CALLED})\(\s*(?:r?"([^"\s]*)"|&?\s*(?:[A-Za-z_]\w*::)*([A-Z][A-Z0-9_]*)\s*[,)])')
+LITERAL = re.compile(r'(?="([^"\s]*)")')
+CONSTANT = re.compile(r'\bconst\s+([A-Z][A-Z0-9_]*)\s*:\s*&(?:\'static\s+)?str\s*=\s*r?"([^"\s]*)"')
+JOB = re.compile(r"  ([A-Za-z_][A-Za-z0-9_-]*):\s*(?:#.*)?")
 REFERENCE = re.compile(r"(\S+)(?: (\S+))?(?: \((\S+)\))?")
 TEST_MODULE = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod tests\s*;")
 
@@ -191,9 +202,20 @@ def members(metadata: dict) -> dict[str, str]:
 
 def unread(path: str) -> bool:
     """Whether no build and no test reads `path`."""
-    if path.startswith(READ_INSIDE):
+    if path.startswith(READ_INSIDE) or followed(path):
         return False
     return path in UNREAD_FILES or path.startswith(UNREAD_DIRECTORIES)
+
+
+def followed(path: str) -> bool:
+    """Whether the reach of `path`, outside every crate, is traced: the
+    lockfile, the root manifest, ci's workflow and the named files; the
+    documentation, the deployments and the Action's tests and configs
+    that only the crates' sources read; and Markdown outside the
+    directories held unread."""
+    if path in TRACED or path.startswith(FOLLOWED) or f"{path}/" in FOLLOWED:
+        return True
+    return path.endswith(DOCUMENTATION) and not path.startswith(UNREAD_DIRECTORIES)
 
 
 def home(path: str, crates: dict[str, str]) -> str | None:
@@ -216,7 +238,7 @@ def changed(paths: list[str], crates: dict[str, str]) -> Changes | str:
         directory = home(path, crates)
         if directory is not None:
             found.add(crates[directory])
-        elif path in TRACED:
+        elif followed(path):
             traced.add(path)
         elif not unread(path):
             return path
@@ -275,29 +297,88 @@ class Readers(NamedTuple):
     tested: frozenset[str]
 
 
-def readers(sources: dict[str, str], crates: dict[str, str], path: str) -> Readers:
-    """The workspace members whose sources read `path`, a file from the
-    root. Code compiled into a crate reads a file of the repository only as
-    it is built, by a string literal leading to the file from the source's
-    directory, as `include_str!` does. A crate's tests read it as they run,
-    by a string literal naming it or a directory holding it, but not the
-    root, from the source's directory, the crate's, or the root, where the
-    literal is the first argument of a call taking a path (`PATH_CALLS`)."""
-    holding = above(path)
-    names = "|".join(re.escape(posixpath.basename(name)) for name in sorted({path, *holding}))
-    quoted = rf'"((?:[^"\s]*/)?(?:{names})/?)"'
-    building = (re.compile(quoted), {path})
-    testing = (re.compile(rf'(?:{"|".join(re.escape(call) for call in PATH_CALLS)})\(\s*r?{quoted}'), {path, *holding})
-    compiled, tests = set(), set()
+class Reads(NamedTuple):
+    """What the members' sources read, by the path from the root each
+    leads to: `built`, a file code compiled into a member leads to;
+    `run`, a file or a directory its tests pass as a path; and `named`, a
+    file its sources name by its whole path from the root, through a
+    directory."""
+    built: dict[str, frozenset[str]]
+    run: dict[str, frozenset[str]]
+    named: dict[str, frozenset[str]]
+
+
+def indexed(sources: dict[str, str], crates: dict[str, str]) -> Reads:
+    """What `sources`, the members' Rust sources by their paths from the
+    root, read. Code compiled into a crate reads a file of the repository
+    only as it is built, by a string literal leading to the file from the
+    source's directory, as `include_str!` does. A crate's tests read as they
+    run: a file or a directory, other than the root, a string literal names
+    from the source's directory, the crate's or the root, where the
+    literal, or a constant of the crate holding one, is the first argument
+    of a call taking a path (`PATH_CALLS`); and a file a literal in any of
+    the crate's sources names by its whole path from the root, through a
+    directory, as a table of paths a test joins to the root does. A bare
+    name, such as "README.md", names a file of whichever directory the code
+    works in."""
+    held = constants(sources, crates)
+    built, run, named = defaultdict(set), defaultdict(set), defaultdict(set)
     for source, text in sources.items():
         directory = home(source, crates)
         if directory is None:
             continue
-        test = tested(source, directory, sources)
-        found, (pattern, reached) = (tests, testing) if test else (compiled, building)
-        if crates[directory] not in found and leads(pattern, text, bases(source, directory, test), reached):
-            found.add(crates[directory])
-    return Readers(frozenset(compiled), frozenset(tests - compiled))
+        crate, test = crates[directory], tested(source, directory, sources)
+        for literal in (found.group(1) for found in LITERAL.finditer(text)):
+            if not test:
+                built[posixpath.normpath(posixpath.join(posixpath.dirname(source), literal))].add(crate)
+            if "/" in literal.strip("/") and not literal.startswith(("/", "./", "../")):
+                named[posixpath.normpath(literal)].add(crate)
+        for literal in passed(text, held[directory]) if test else ():
+            for base in (posixpath.dirname(source), directory, "."):
+                run[posixpath.normpath(posixpath.join(base, literal))].add(crate)
+    return Reads(frozen(built), frozen(run), frozen(named))
+
+
+def constants(sources: dict[str, str], crates: dict[str, str]) -> defaultdict[str, defaultdict[str, set[str]]]:
+    """The string literals each member's constants of type `&str` hold, by
+    the member's directory and the constant's name."""
+    held = defaultdict(lambda: defaultdict(set))
+    for source, text in sources.items():
+        directory = home(source, crates)
+        for found in CONSTANT.finditer(text) if directory is not None else ():
+            held[directory][found.group(1)].add(found.group(2))
+    return held
+
+
+def passed(text: str, held: dict[str, set[str]]) -> list[str]:
+    """The literals `text` passes as the first argument of a call taking a
+    path, itself or through one of `held`, its crate's constants."""
+    return [
+        literal
+        for found in PATH_CALL.finditer(text)
+        for literal in ({found.group(1)} if found.group(1) is not None else held.get(found.group(2), set()))
+    ]
+
+
+def frozen(reads: dict[str, set[str]]) -> dict[str, frozenset[str]]:
+    return {path: frozenset(names) for path, names in reads.items()}
+
+
+def read_by(reads: Reads, path: str) -> Readers:
+    """The members `reads` shows reading `path`, a file from the root: by
+    code compiled into them, or by their tests alone, which read a
+    directory holding it too, but the root."""
+    compiled = reads.built.get(path, frozenset())
+    tests = set(reads.named.get(path, frozenset()))
+    for place in {path, *above(path)}:
+        tests |= reads.run.get(place, frozenset())
+    return Readers(compiled, frozenset(tests - compiled))
+
+
+def readers(sources: dict[str, str], crates: dict[str, str], path: str) -> Readers:
+    """The workspace members whose sources, `sources`, read `path`, a file
+    from the root, as `indexed` tells."""
+    return read_by(indexed(sources, crates), path)
 
 
 def above(path: str) -> set[str]:
@@ -307,20 +388,6 @@ def above(path: str) -> set[str]:
         holding.add(directory)
         directory = posixpath.dirname(directory)
     return holding
-
-
-def bases(source: str, directory: str, test: bool) -> tuple[str, ...]:
-    """Where a literal in `source`, of the member at `directory`, leads
-    from: a test's from its directory, the crate's or the root, other
-    code's from its own directory."""
-    return (posixpath.dirname(source), directory, ".") if test else (posixpath.dirname(source),)
-
-
-def leads(pattern: re.Pattern[str], text: str, bases: tuple[str, ...], reached: set[str]) -> bool:
-    """Whether a literal `pattern` finds in `text` leads, from one of
-    `bases`, to one of `reached`."""
-    return any(posixpath.normpath(posixpath.join(base, match.group(1))) in reached
-               for match in pattern.finditer(text) for base in bases)
 
 
 class Locked(NamedTuple):
@@ -447,8 +514,10 @@ def reached(green: str, traced: frozenset[str], crates: dict[str, str], tree: Tr
     """What the changes since `green` to `traced`, the paths outside the
     crates whose reach is traced, reach. Cargo reads Cargo.lock with
     Cargo.toml, so a crate reading the manifest reads the lock too."""
-    sources = tree.sources()
-    read = [readers(sources, crates, path) for path in traced | ({MANIFEST} if LOCK in traced else set())]
+    if CI in traced and outside_jobs(tree.shown(green, CI)) != outside_jobs(tree.shown("HEAD", CI)):
+        raise ValueError(f"{CI} changes more than what its jobs do")
+    reads = indexed(tree.sources(), crates)
+    read = [read_by(reads, path) for path in traced | ({MANIFEST} if LOCK in traced else set())]
     spread = {name for found in read for name in found.compiled}
     tests = {name for found in read for name in found.tested}
     if LOCK in traced:
@@ -461,6 +530,30 @@ def reached(green: str, traced: frozenset[str], crates: dict[str, str], tree: Tr
                 if inherited(tomllib.loads(tree.shown("HEAD", directory + MANIFEST))) & entries
             }
     return Reach(frozenset(spread), frozenset(tests))
+
+
+def outside_jobs(workflow: str) -> tuple[tuple[str, ...], frozenset[str]]:
+    """What `workflow`, a GitHub Actions workflow, says outside what its
+    jobs do: each line of its top level but its `jobs:`, and the names of
+    its jobs. Blank lines and comments say nothing. A ValueError where it
+    holds no `jobs:`."""
+    top, jobs, inside, held = [], set(), False, False
+    for line in workflow.splitlines():
+        content = line.rstrip()
+        if not content.strip() or content.lstrip().startswith("#"):
+            continue
+        if not content[0].isspace():
+            inside = content.split(" #", 1)[0] == "jobs:"
+            held = held or inside
+            if not inside:
+                top.append(content)
+        elif not inside:
+            top.append(content)
+        elif job := JOB.fullmatch(content):
+            jobs.add(job.group(1))
+    if not held:
+        raise ValueError(f"{CI} holds no jobs")
+    return tuple(top), frozenset(jobs)
 
 
 def nearest_green(runs: list[dict], ancestry: list[str]) -> str | None:

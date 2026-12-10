@@ -3,9 +3,14 @@
 
 Usage:
   release.py next       the version the commits since the last tag make, or
-                        VERSION where given; writes version=, line= and
-                        prerelease= lines to $GITHUB_OUTPUT
-  release.py prepend    puts the section on stdin at the top of CHANGELOG.md
+                        VERSION where given; writes version=, line=,
+                        prerelease=, since= (the nearest tag published as a
+                        release), unpublished= (the tags after it never
+                        published) and ignored= (git-cliff's pattern for
+                        them) lines to $GITHUB_OUTPUT
+  release.py prepend    puts the section on stdin at the top of CHANGELOG.md,
+                        in place of the sections of the UNPUBLISHED tags,
+                        which it names
   release.py notes      prints TAG's section of CHANGELOG.md
   release.py stamp      sets VERSION as the version of the workspace, its
                         crates in each Cargo.lock, the Helm chart and the
@@ -155,16 +160,58 @@ def next_version(last: str | None, messages: list[str], given: str) -> str:
     return f"{major}.{minor + 1}.0"
 
 
-def prepend(changelog: str, section: str) -> str:
-    """The changelog with a version's section above every earlier one, below the header.
+def published_since(tags: list[str], published: set[str]) -> tuple[str | None, list[str]]:
+    """The nearest of `tags`, the version tags the release is drafted after,
+    that is published as a release, and the tags after it, oldest first,
+    that never were. A tag stays once pushed, so a release whose tag was
+    pushed but never published leaves its version taken and its changes
+    to the next release. With none published, none is folded."""
+    newest = sorted(tags, key=ordered, reverse=True)
+    since = next((tag for tag in newest if tag in published), None)
+    return since, newest[: newest.index(since)][::-1] if since is not None else []
+
+
+def ordered(version: str) -> tuple[int, int, int, bool, str]:
+    """`version`'s place among versions: a pre-release before its release."""
+    major, minor, patch, pre = parse(version)
+    return major, minor, patch, not pre, pre
+
+
+def ignored(unpublished: list[str]) -> str:
+    """The regular expression git-cliff's `--ignore-tags` reads, folding
+    `unpublished` into the next version's section; empty for none."""
+    return f"^({'|'.join(re.escape(tag) for tag in unpublished)})$" if unpublished else ""
+
+
+def prepend(changelog: str, section: str, unpublished: tuple[str, ...] = ()) -> str:
+    """The changelog with a version's section above every earlier one, below
+    the header, in place of the sections of `unpublished`, the tags pushed
+    but never published, whose changes it holds, which it names.
 
     A changelog with no text takes the header first.
     """
+    for tag in unpublished:
+        changelog = without(changelog, tag)
+    if unpublished:
+        versions = [spelled(tag) for tag in unpublished]
+        named = versions[0] if len(versions) == 1 else f"{', '.join(versions[:-1])} and {versions[-1]}"
+        was, its = ("was", "its") if len(versions) == 1 else ("were", "their")
+        heading, _, rest = section.strip("\n").partition("\n")
+        section = f"{heading}\n\n{named} {was} tagged but not published; this release holds {its} changes.\n{rest}"
     lines = (changelog if changelog.strip() else HEADER).splitlines(keepends=True)
     first = next((index for index, line in enumerate(lines) if line.startswith("## ")), len(lines))
     head = "".join(lines[:first]).rstrip("\n") + "\n\n"
     rest = "".join(lines[first:])
     return head + section.strip("\n") + "\n" + ("\n" + rest if rest else "")
+
+
+def without(changelog: str, version: str) -> str:
+    """The changelog without `version`'s section, where it holds one."""
+    heading = re.compile(rf"^## \[{re.escape(spelled(version))}\].*\n", re.MULTILINE).search(changelog)
+    if heading is None:
+        return changelog
+    following = re.compile(r"^## ", re.MULTILINE).search(changelog, heading.end())
+    return changelog[: heading.start()] + (changelog[following.start() :] if following else "")
 
 
 def notes(changelog: str, version: str) -> str:
@@ -385,11 +432,14 @@ def _released(version: str) -> dict[str, str]:
 def _next() -> None:
     last = _last_tag()
     version = next_version(last, _messages(last), os.environ.get("VERSION", ""))
-    _write_outputs({"version": version, **_released(version)})
+    since, unpublished = published_since(_tags(), _published())
+    _write_outputs({"version": version, **_released(version), "since": since or "", "unpublished": " ".join(unpublished),
+                    "ignored": ignored(unpublished)})
 
 
 def _prepend() -> None:
-    _write_file(CHANGELOG, prepend(_read_file(CHANGELOG), sys.stdin.read()))
+    unpublished = tuple(os.environ.get("UNPUBLISHED", "").split())
+    _write_file(CHANGELOG, prepend(_read_file(CHANGELOG), sys.stdin.read(), unpublished))
 
 
 def _notes() -> None:
@@ -465,6 +515,23 @@ def _last_tag() -> str | None:
         check=False,
     )
     return found.stdout.strip() if found.returncode == 0 else None
+
+
+def _tags() -> list[str]:
+    """The version tags HEAD holds."""
+    listed = subprocess.run(["git", "tag", "--merged", "HEAD", "--list", "v*"], capture_output=True, text=True, check=True)
+    return [tag for tag in listed.stdout.split() if VERSION.match(tag)]
+
+
+def _published() -> set[str]:
+    """The tags of the repository's published releases."""
+    listed = subprocess.run(
+        ["gh", "api", "--paginate", f"repos/{os.environ['GITHUB_REPOSITORY']}/releases", "--jq", ".[] | select(.draft | not) | .tag_name"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return set(listed.stdout.split())
 
 
 def _messages(last: str | None) -> list[str]:
