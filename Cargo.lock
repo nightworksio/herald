@@ -1252,6 +1252,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-store",
@@ -2661,6 +2662,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-egress"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
+dependencies = [
+ "base16ct",
+ "lunarlight-http",
+ "lunarlight-ip",
+ "lunarlight-port",
+ "lunarlight-secret",
+ "url",
+]
+
+[[package]]
 name = "lunarlight-http"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
@@ -2672,6 +2686,11 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-secret",
 ]
+
+[[package]]
+name = "lunarlight-ip"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
 
 [[package]]
 name = "lunarlight-named"

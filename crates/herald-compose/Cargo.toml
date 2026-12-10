@@ -53,6 +53,7 @@ herald-testing = { workspace = true, optional = true }
 jiff.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
+lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-store.workspace = true

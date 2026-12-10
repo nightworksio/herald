@@ -123,6 +123,7 @@ crate.
    | `herald-compose`: `lunarlight`, the bridges | `lunarlight-secret`: `Secret`, `SecretText`; `lunarlight-clock`: `Clock`, `Timer`; `lunarlight-http`: `Method`, `Request`, `Response`; `lunarlight-store`: `Versionstamp`, `Stamped`, `Pair`, `Value`, `Answers`, `Statement`, `Answer`, `Dialect`; `lunarlight-crypto`: `Algorithm`, `Sealing` |
    | `herald-core`: `IdToken::read` | `lunarlight-crypto`: `jws::Compact` |
    | `herald-keys`: `ed25519_of` | `lunarlight-crypto`: `PublicKey::from_spki` |
+   | `herald-compose`: `public` | `lunarlight-egress`: `outward::internal` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -160,6 +161,17 @@ crate.
      why. Bedrock's and Amazon SES's regions and endpoints were already
      checked at load by stricter rules, and the services herald signs for
      are its own constants. Decided on 2026-12-10.
+   - `public`: an address is refused where Lunarlight's egress rule or
+     herald's own former rule refuses it. Where the two disagree, each is
+     refused. Decided on 2026-12-10:
+
+     | Address | herald's former rule | Lunarlight's rule | `public` |
+     |---------|----------------------|-------------------|----------|
+     | `192.88.99.2` | public | refused | refused |
+     | `168.63.129.16` | public | refused | refused |
+     | either of them carried in a mapped, translated, NAT64 or 6to4 IPv6 address | public | refused | refused |
+     | an IPv4-compatible address in `::/96` carrying a public IPv4 address, such as `::93.184.216.34` | refused | public | refused |
+     | an ISATAP address carrying an IPv4 address Lunarlight refuses, such as `2606:4700::200:5efe:10.0.0.1` | public | refused | refused |
 
 ## Alternatives considered
 

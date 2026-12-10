@@ -67,6 +67,7 @@ herald-wire = { path = "crates/herald-wire" }
 lunarlight-aws = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
 lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
 lunarlight-crypto = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
+lunarlight-egress = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
 lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
 lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
 lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
