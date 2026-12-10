@@ -1,0 +1,131 @@
+# ADR-0143: herald takes Lunarlight components behind its own APIs
+
+**Status:** Accepted; amends [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md) decision 1 (the MSRV) and [ADR-0138](0138-herald-may-depend-on-crates-under-the-hippocratic-license-3-0.md) decision 2; extends [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md) decision 6
+**Date:** 2026-12-10
+
+## Context
+
+Lunarlight is NightWorksIO's workspace of Rust components, at
+`https://github.com/nightworksio/lunarlight`, a public repository. Many of
+its components were lifted from herald: secrets, HTTP, retry, AWS signing,
+feeds, markup, mail and others. Read at Lunarlight's `main`, `14dd79fd`:
+
+- Every manifest names `license = "LicenseRef-Hippocratic-3.0"`, directly or
+  from its workspace. None names a licence file.
+- The workspace's `rust-version` is 1.98, and `rust-toolchain.toml` pins
+  1.99.1, as herald's does. Cargo refuses a dependency whose `rust-version`
+  is above the toolchain building it, so a job on herald's MSRV, 1.95,
+  could not build a Lunarlight crate.
+- Lunarlight's types are close to herald's but not the same. Its `Secret`
+  shows as `[REDACTED:NAME]` where herald's shows as `«secret:NAME»`
+  (ADR-0007).
+- Its branch store, `lunarlight-store-forge`, writes a stamp of its own
+  before each value, which no record on herald's branches holds.
+- `promote.yml` moves `main` forward, a fast-forward or nothing, to a commit
+  on `next` once its `ci`, `php` and `security` workflows have passed on it.
+
+herald's deployments keep data in herald's formats: the records on a
+branch (ADR-0005, ADR-0090, ADR-0103), their seal (ADR-0005), the status
+page's signed links (ADR-0099 decision 6) and the recorded fixtures
+(ADR-0008 decision 6).
+
+herald's supply chain (ADR-0007 decision 6) pins every action by a full
+commit SHA and every image by its digest. A crate is held by `Cargo.lock`,
+which every CI job reads with `--locked`, and `cargo-deny` refuses a git
+source its `deny.toml` does not allow. Dependabot's cargo groups take every
+crate.
+
+## Decision
+
+1. **herald's surface stays herald's.** A Lunarlight component does the
+   work under a herald module, which keeps its public items, its types, its
+   error enums and their wording, its `Debug`, serde and schemars impls,
+   and the `«secret:NAME»` marker. A Lunarlight error reaches herald's
+   output only as herald's own error, chosen by the Lunarlight error's
+   kind, never through its `Display`. Where herald's ports and Lunarlight's
+   differ, herald converts between them and keeps its own.
+
+2. **herald's stored and signed formats stay herald's code.** The records
+   on a branch, the record seal, the status page's signed links and the
+   recorded fixtures are written and read by herald's own code. What herald
+   stores, signs, sends or publishes is byte for byte what it was before a
+   swap. Where no test of herald's pins those bytes, the swap adds one.
+
+3. **One swap per pull request, with herald's tests unchanged.** A pull
+   request moves one concern onto Lunarlight, and every test herald already
+   has passes in it unchanged. New tests, of the conversions or of the bytes
+   a swap keeps, are allowed. A test that would have to change stops the
+   swap: Lunarlight gains the behaviour first, or herald keeps its code and
+   the pull request says why.
+
+4. **The dependency is one revision of Lunarlight that its promote flow
+   checked.**
+   - **Declared.** Each Lunarlight crate herald takes is one line of the
+     root `[workspace.dependencies]`, with
+     `git = "https://github.com/nightworksio/lunarlight"` and `rev =` a full
+     commit hash, every line on the same `rev`. `Cargo.lock` records the
+     commit, and CI builds it with `--locked`.
+   - **Checked.** The revision is a commit Lunarlight's promote flow moved
+     `main` to, after `ci`, `php` and `security` passed on it. The pull
+     request that sets or moves the revision names that promote run, and
+     the commit is reachable from Lunarlight's `main`.
+   - **Moved.** The revision moves forward only, in a pull request of its
+     own, `build(deps): Lunarlight <short hash>`, never inside a swap.
+     Dependabot ignores `lunarlight-*`.
+
+5. **Sources and licences.** `deny.toml`'s `[sources] allow-git` names
+   Lunarlight's repository alone, and `unknown-git` stays `deny`. A
+   Lunarlight crate's licence is the identifier its manifest names, which
+   ADR-0138 allows, so it needs no `[[licenses.clarify]]` entry. The pull
+   request that makes a shipped build link a Lunarlight crate names it in
+   the README's Licence section (ADR-0138 decision 3).
+
+6. **herald's MSRV is no lower than Lunarlight's.** herald's `rust-version`
+   is 1.98, Lunarlight's, and the `msrv` job tests on it (ADR-0008
+   decision 1). A revision that raises Lunarlight's `rust-version` raises
+   herald's in the same pull request.
+
+7. **A Lunarlight crate is placed like any crate from outside the
+   workspace** (ADR-0027). The pull request that names one adds it to the
+   allow list of each layer that names it, and the runtime rule holds for
+   every crate it reaches.
+
+8. **The facades are listed here.** The table names each herald module
+   whose work a Lunarlight crate does. The pull request that makes a module
+   a facade adds its row. The table is empty: herald depends on no
+   Lunarlight crate.
+
+   | herald module | Lunarlight crate |
+   |---------------|------------------|
+
+## Alternatives considered
+
+| Option | Why it lost |
+|--------|-------------|
+| **herald moves onto Lunarlight's types and marker** | Read at `c762ad8d`: `Secret::new` appears 459 times in 209 Rust files, and `«secret:` 835 times in 132 tracked files, tests and fixtures among them. Moving rewrites the tests that hold herald's behaviour in the same change that moves the behaviour, so neither proves the other. |
+| **Lunarlight's formats for records, seals, links and fixtures** | Records already on deployments' branches, links already sent and fixtures already recorded would stop reading back. |
+| **`branch = "main"` in place of `rev`** | `cargo update` would then move the commit to whatever `main` holds, in any pull request that updates the lock. A `rev` moves only in the pull request that names it. |
+| **A path dependency, a submodule or vendored copies** | A path needs a checkout of Lunarlight beside herald's in every job and every clone; a submodule adds a second pin beside `Cargo.lock`; vendored copies drift from Lunarlight unseen. |
+| **Dependabot moves the revision** | It offers the newest commit on Lunarlight's `main`, without the promote run that checked it, and its cargo group would fold the move into the week's patch updates. |
+| **Lunarlight lowers `rust-version` for the crates herald takes** | Lunarlight would test two floors for one workspace, with a second MSRV job. |
+| **One ADR per swap** | A swap changes no behaviour of herald's: it is a facade under decisions 1 to 3, and its row in decision 8 records it. |
+
+## Consequences
+
+- A fix to a concern a facade covers is a Lunarlight commit through its
+  promote flow, then a pull request here that moves the revision.
+- herald's MSRV follows Lunarlight's.
+- `cargo deny` warns that the allowed git source is not encountered while
+  herald depends on no Lunarlight crate.
+- `cargo-deny` checks a Lunarlight crate's licence by the identifier its
+  manifest names, not by the text of Lunarlight's `LICENSE.md`.
+
+## Related
+
+- [ADR-0001](0001-a-sans-io-core-behind-ports.md): the ports a facade keeps
+- [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md): the records and their seal
+- [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md): the secret marker and the pinned supply chain
+- [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md): the MSRV and the recorded fixtures
+- [ADR-0027](0027-the-layer-rules-place-every-crate-and-ship-no-fakes.md): where a crate from outside the workspace may be named
+- [ADR-0099](0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md): the status page's signed links
+- [ADR-0138](0138-herald-may-depend-on-crates-under-the-hippocratic-license-3-0.md): the Hippocratic License 3.0

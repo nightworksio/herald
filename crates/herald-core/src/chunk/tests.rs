@@ -265,7 +265,7 @@ fn the_longest_count_is_found_in_tries_logarithmic_in_the_count() {
                 count <= fitting
             });
             assert_eq!(found, fitting);
-            let bits = usize::BITS - available.leading_zeros();
+            let bits = available.bit_width();
             assert!(
                 tries.get() <= 2 * bits + 1,
                 "{available} {fitting}: {}",
