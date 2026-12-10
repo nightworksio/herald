@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { test } from "node:test";
 import { Miniflare } from "miniflare";
 
@@ -7,6 +8,20 @@ const COMPATIBLE = "2026-07-01";
 const SECRET = "local-round-secret";
 const HOUSEKEEP = "17 * * * *";
 const POLL = "*/5 * * * *";
+const APPLICATION = "1200000000000000001";
+const interacting = (store) => `version = 1
+[store]
+kind = "${store}"
+[destinations.discord]
+kind = "discord"
+token = { secret = "HERALD_DISCORD_TOKEN" }
+[destinations.discord.interactions]
+application = "${APPLICATION}"
+key = { env = "HERALD_DISCORD_PUBLIC_KEY" }
+via = "http"
+guild = "1200000000000000002"
+commands = ["latest"]
+`;
 const D1 = 'version = 1\n[store]\nkind = "d1"\n[sources.news]\nkind = "feed"\nurl = "https://feed.invalid/feed.xml"\n';
 const POLLED = /^news: stopped: the host could not be reached: .*\. The next poll asks again\. 1 of its polls in a row failed; the run fails once 3 do\.\n$/;
 
@@ -112,6 +127,33 @@ test("the Worker keeps its records in its Durable Object's SQLite storage, reach
     assert.deepEqual(await storage.exec("SELECT layout FROM herald_meta"), [{ layout: 2 }]);
   });
 });
+
+for (const store of ["durable-object", "d1"]) {
+  test(`each request reaches a ${store} store anew, so Discord's endpoint check passes on every request after the first`, async () => {
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    const key = publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
+    const { worker } = shipped(interacting(store), { bindings: { HERALD_DISCORD_PUBLIC_KEY: key, HERALD_DISCORD_TOKEN: "bot-token" } });
+    await within(worker, async () => {
+      for (const id of ["1200000000000000003", "1200000000000000004"]) {
+        const body = JSON.stringify({ id, application_id: APPLICATION, type: 1, token: "t", version: 1 });
+        const stamp = String(Math.floor(Date.now() / 1000));
+        const posted = (signature) =>
+          worker.dispatchFetch("http://localhost/interactions/discord", {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-signature-ed25519": signature, "x-signature-timestamp": stamp },
+            body,
+          });
+        const forged = await posted(sign(null, Buffer.from(`${stamp}{}`), privateKey).toString("hex"));
+        assert.equal(await forged.text(), "herald does not take this request");
+        assert.equal(forged.status, 401);
+        const ping = await posted(sign(null, Buffer.from(stamp + body), privateKey).toString("hex"));
+        assert.equal(await ping.text(), '{"type":1}');
+        assert.equal(ping.status, 200);
+        assert.equal(ping.headers.get("content-type"), "application/json");
+      }
+    });
+  });
+}
 
 test("a cron runs the round it names, and each holds the sessions on the object herald keeps them on", async () => {
   const { worker, said } = shipped(D1);

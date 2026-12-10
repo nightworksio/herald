@@ -48,6 +48,10 @@ function bound(env, at) {
   return binding;
 }
 
+function reached(objects, name) {
+  return { transaction: (statements) => objects.get(objects.idFromName(name)).transaction(statements) };
+}
+
 function host(env, storage) {
   return envHost(env, {
     by: "a Worker",
@@ -56,10 +60,7 @@ function host(env, storage) {
     ai: (binding) => bound(env, { binding }),
     sql: {
       d1: (at) => d1(bound(env, at)),
-      "durable-object": (at) => {
-        const objects = bound(env, at);
-        return storage ?? objects.get(objects.idFromName(at.object));
-      },
+      "durable-object": (at) => storage ?? reached(bound(env, at), at.object),
     },
   });
 }
