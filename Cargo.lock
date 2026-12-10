@@ -1151,7 +1151,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "herald"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -1200,7 +1200,7 @@ dependencies = [
 
 [[package]]
 name = "herald-arch"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "cargo_metadata",
  "tempfile",
@@ -1208,7 +1208,7 @@ dependencies = [
 
 [[package]]
 name = "herald-aws"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-ports",
@@ -1219,7 +1219,7 @@ dependencies = [
 
 [[package]]
 name = "herald-compose"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "async-lock",
  "base64 0.23.1",
@@ -1265,7 +1265,7 @@ dependencies = [
 
 [[package]]
 name = "herald-config"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-aws",
  "herald-core",
@@ -1307,7 +1307,7 @@ dependencies = [
 
 [[package]]
 name = "herald-core"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "jiff",
@@ -1326,7 +1326,7 @@ dependencies = [
 
 [[package]]
 name = "herald-crypto"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -1346,7 +1346,7 @@ dependencies = [
 
 [[package]]
 name = "herald-dest-discord"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1361,7 +1361,7 @@ dependencies = [
 
 [[package]]
 name = "herald-dest-email"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "herald-aws",
@@ -1381,7 +1381,7 @@ dependencies = [
 
 [[package]]
 name = "herald-dest-fediverse"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1397,7 +1397,7 @@ dependencies = [
 
 [[package]]
 name = "herald-dest-herald"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1413,7 +1413,7 @@ dependencies = [
 
 [[package]]
 name = "herald-dest-matrix"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1428,7 +1428,7 @@ dependencies = [
 
 [[package]]
 name = "herald-dest-slack"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1444,7 +1444,7 @@ dependencies = [
 
 [[package]]
 name = "herald-dest-teams"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1461,7 +1461,7 @@ dependencies = [
 
 [[package]]
 name = "herald-environment"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-ports",
  "jiff",
@@ -1470,7 +1470,7 @@ dependencies = [
 
 [[package]]
 name = "herald-fastly"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "fastly",
  "herald-compose",
@@ -1489,7 +1489,7 @@ dependencies = [
 
 [[package]]
 name = "herald-flows"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "futures-util",
@@ -1540,7 +1540,7 @@ dependencies = [
 
 [[package]]
 name = "herald-keys"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "herald-core",
@@ -1548,7 +1548,7 @@ dependencies = [
 
 [[package]]
 name = "herald-kinds"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-ports",
@@ -1560,7 +1560,7 @@ dependencies = [
 
 [[package]]
 name = "herald-live"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "jiff",
@@ -1577,7 +1577,7 @@ dependencies = [
 
 [[package]]
 name = "herald-models"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-ports",
@@ -1587,7 +1587,7 @@ dependencies = [
 
 [[package]]
 name = "herald-native"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "futures-util",
@@ -1617,7 +1617,7 @@ dependencies = [
 
 [[package]]
 name = "herald-oauth"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "herald-core",
@@ -1631,7 +1631,7 @@ dependencies = [
 
 [[package]]
 name = "herald-pages"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "herald-core",
@@ -1642,7 +1642,7 @@ dependencies = [
 
 [[package]]
 name = "herald-peers"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "herald-core",
@@ -1654,11 +1654,11 @@ dependencies = [
 
 [[package]]
 name = "herald-pieces"
-version = "0.2.1"
+version = "0.2.2"
 
 [[package]]
 name = "herald-pieces-writer"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-pieces",
@@ -1668,7 +1668,7 @@ dependencies = [
 
 [[package]]
 name = "herald-ports"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "aho-corasick",
  "herald-core",
@@ -1679,7 +1679,7 @@ dependencies = [
 
 [[package]]
 name = "herald-records"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "herald-core",
@@ -1695,7 +1695,7 @@ dependencies = [
 
 [[package]]
 name = "herald-server"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "futures-util",
  "herald-compose",
@@ -1717,7 +1717,7 @@ dependencies = [
 
 [[package]]
 name = "herald-sources-app"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-wire",
@@ -1730,7 +1730,7 @@ dependencies = [
 
 [[package]]
 name = "herald-sources-feed"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1748,7 +1748,7 @@ dependencies = [
 
 [[package]]
 name = "herald-sources-forge"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1766,7 +1766,7 @@ dependencies = [
 
 [[package]]
 name = "herald-sources-herald"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1782,7 +1782,7 @@ dependencies = [
 
 [[package]]
 name = "herald-sources-registry"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1799,14 +1799,14 @@ dependencies = [
 
 [[package]]
 name = "herald-spin"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "wit-bindgen 0.63.0",
 ]
 
 [[package]]
 name = "herald-store-actions-cache"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "herald-core",
@@ -1822,7 +1822,7 @@ dependencies = [
 
 [[package]]
 name = "herald-store-d1"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1835,7 +1835,7 @@ dependencies = [
 
 [[package]]
 name = "herald-store-deno-kv"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1848,7 +1848,7 @@ dependencies = [
 
 [[package]]
 name = "herald-store-durable-object"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1861,7 +1861,7 @@ dependencies = [
 
 [[package]]
 name = "herald-store-dynamodb"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-aws",
  "herald-core",
@@ -1877,7 +1877,7 @@ dependencies = [
 
 [[package]]
 name = "herald-store-fastly-kv"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1891,7 +1891,7 @@ dependencies = [
 
 [[package]]
 name = "herald-store-forgejo-branch"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "herald-core",
@@ -1908,7 +1908,7 @@ dependencies = [
 
 [[package]]
 name = "herald-store-git-branch"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "herald-core",
@@ -1925,7 +1925,7 @@ dependencies = [
 
 [[package]]
 name = "herald-store-gitlab-branch"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "herald-core",
@@ -1942,7 +1942,7 @@ dependencies = [
 
 [[package]]
 name = "herald-store-markers"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1956,7 +1956,7 @@ dependencies = [
 
 [[package]]
 name = "herald-store-postgres"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1969,7 +1969,7 @@ dependencies = [
 
 [[package]]
 name = "herald-store-repo-variables"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1986,7 +1986,7 @@ dependencies = [
 
 [[package]]
 name = "herald-store-sqlite"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-core",
  "herald-kinds",
@@ -1999,7 +1999,7 @@ dependencies = [
 
 [[package]]
 name = "herald-testing"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "futures-util",
  "herald-core",
@@ -2012,7 +2012,7 @@ dependencies = [
 
 [[package]]
 name = "herald-wasi"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "herald-compose",
  "herald-config",
@@ -2035,7 +2035,7 @@ dependencies = [
 
 [[package]]
 name = "herald-wasm"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "herald-compose",
@@ -2057,7 +2057,7 @@ dependencies = [
 
 [[package]]
 name = "herald-wire"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "herald-core",

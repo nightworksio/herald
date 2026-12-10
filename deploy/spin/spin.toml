@@ -2,7 +2,7 @@ spin_manifest_version = 2
 
 [application]
 name = "herald"
-version = "0.2.1"
+version = "0.2.2"
 
 [variables]
 herald_round_secret = { default = "", secret = true }

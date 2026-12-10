@@ -4,6 +4,14 @@ Every release of nightworksio/herald. The layout is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-10
+
+### Fixed
+
+- **store:** A git-branch run reads each record it wrote at the commit its write made (#285)
+- **worker:** Each store transaction reaches the Durable Object through a stub made in its own request, so a request after an isolate's first is answered (#286)
+- **store:** The repo-variables store's App token is minted with actions_variables: write (#287)
+
 ## [0.2.1] - 2026-12-09
 
 ### Fixed
