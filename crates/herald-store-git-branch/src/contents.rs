@@ -1,4 +1,5 @@
 use std::sync::atomic::Ordering;
+use std::sync::{MutexGuard, PoisonError};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -10,6 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::store::{BranchRecords, GitBranch};
+use crate::written::Written;
 
 /// What a file is, among a tree's entries.
 const BLOB: &str = "blob";
@@ -39,6 +41,11 @@ struct Listed {
 #[derive(Deserialize)]
 struct Made {
     sha: String,
+}
+
+#[derive(Deserialize)]
+struct Committed {
+    commit: Made,
 }
 
 impl GitBranch {
@@ -116,6 +123,27 @@ impl GitBranch {
     }
 }
 
+impl<H> BranchRecords<H> {
+    fn written(&self) -> MutexGuard<'_, Written> {
+        self.written.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn committed(
+        &self,
+        path: &str,
+        answered: Result<Response, StoreError>,
+    ) -> Result<Response, StoreError> {
+        let commit = answered
+            .as_ref()
+            .ok()
+            .filter(|response| response.succeeded())
+            .and_then(|response| serde_json::from_slice::<Committed>(&response.body).ok())
+            .map(|committed| committed.commit.sha);
+        self.written().wrote(path, commit);
+        answered
+    }
+}
+
 impl<H: Http> RecordBackend for BranchRecords<H> {
     fn one_at_a_time(&self) -> bool {
         true
@@ -123,7 +151,9 @@ impl<H: Http> RecordBackend for BranchRecords<H> {
 
     async fn read(&self, path: &str) -> Result<Option<Blob>, StoreError> {
         let branch = &self.branch;
-        let request = branch.contents(Method::Get, &format!("{path}?ref={}", branch.branch));
+        let reference = self.written().read_at(path);
+        let reference = reference.as_deref().unwrap_or(&branch.branch);
+        let request = branch.contents(Method::Get, &format!("{path}?ref={reference}"));
         let response = branch.send(&self.http, request).await?;
         if response.status == status::NOT_FOUND {
             return Ok(None);
@@ -144,10 +174,9 @@ impl<H: Http> RecordBackend for BranchRecords<H> {
 
     async fn list(&self, directory: &str) -> Result<Vec<String>, StoreError> {
         let branch = &self.branch;
-        let request = branch.request(
-            Method::Get,
-            &format!("/git/trees/{}:{directory}", branch.branch),
-        );
+        let reference = self.written().listed_at(directory);
+        let reference = reference.as_deref().unwrap_or(&branch.branch);
+        let request = branch.request(Method::Get, &format!("/git/trees/{reference}:{directory}"));
         let response = branch.send(&self.http, request).await?;
         if response.status == status::NOT_FOUND {
             return Ok(Vec::new());
@@ -190,7 +219,7 @@ impl<H: Http> RecordBackend for BranchRecords<H> {
             self.branched.store(true, Ordering::Relaxed);
         }
         let put = branch.contents(Method::Put, path).body(body.to_string());
-        let response = branch.send(&self.http, put).await?;
+        let response = self.committed(path, branch.send(&self.http, put).await)?;
         match response.status {
             _ if response.succeeded() => Ok(Wrote::Written),
             status::CONFLICT | status::UNPROCESSABLE => Ok(Wrote::Conflict),
@@ -206,7 +235,7 @@ impl<H: Http> RecordBackend for BranchRecords<H> {
             "branch": branch.branch,
         });
         let request = branch.contents(Method::Delete, path).body(body.to_string());
-        let response = branch.send(&self.http, request).await?;
+        let response = self.committed(path, branch.send(&self.http, request).await)?;
         match response.status {
             status::OK | status::NOT_FOUND => Ok(Wrote::Written),
             status::CONFLICT | status::UNPROCESSABLE => Ok(Wrote::Conflict),

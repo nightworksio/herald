@@ -23,10 +23,14 @@ mod conformance {
 
     const PREFIX: &str = "https://api.github.com/repos/o/r";
 
+    type Files = BTreeMap<String, (String, String)>;
+
     #[derive(Debug, Default)]
     struct Model {
         branch: bool,
-        files: BTreeMap<String, (String, String)>,
+        files: Files,
+        commits: BTreeMap<String, Files>,
+        stale: Option<Files>,
         made: u64,
         requests: Vec<String>,
         race: u32,
@@ -60,25 +64,43 @@ mod conformance {
             format!("sha{}", self.made)
         }
 
+        fn at(&self, reference: &str) -> Option<&Files> {
+            match reference {
+                "herald-state" => Some(self.stale.as_ref().unwrap_or(&self.files)),
+                commit => self.commits.get(commit),
+            }
+        }
+
+        fn committed(&mut self, before: Files) -> String {
+            let commit = self.sha();
+            self.commits.insert(commit.clone(), self.files.clone());
+            if self.stale.is_some() {
+                self.stale = Some(before);
+            }
+            commit
+        }
+
         fn get(&self, path: &str) -> Response {
-            let Some(path) = path.strip_suffix("?ref=herald-state") else {
+            let Some((path, reference)) = path.split_once("?ref=") else {
                 return answer(400, &json!({}));
             };
-            if !self.branch {
+            let Some(files) = self.at(reference).filter(|_| self.branch) else {
                 return answer(404, &json!({}));
-            }
-            if let Some((sha, content)) = self.files.get(path) {
+            };
+            if let Some((sha, content)) = files.get(path) {
                 return answer(200, &json!({ "sha": sha, "content": content }));
             }
             answer(404, &json!({}))
         }
 
         fn tree(&self, reference: &str) -> Response {
-            let Some(directory) = reference.strip_prefix("herald-state:") else {
+            let Some((files, directory)) = reference
+                .split_once(':')
+                .and_then(|(reference, directory)| Some((self.at(reference)?, directory)))
+            else {
                 return answer(400, &json!({}));
             };
-            let inside: Vec<Value> = self
-                .files
+            let inside: Vec<Value> = files
                 .keys()
                 .filter_map(|file| file.strip_prefix(&format!("{directory}/")))
                 .map(|name| json!({ "path": name, "type": "blob" }))
@@ -114,8 +136,13 @@ mod conformance {
                 _ => {
                     let sha = self.sha();
                     let content = body["content"].as_str().unwrap_or_default().to_owned();
-                    self.files.insert(path.to_owned(), (sha, content));
-                    answer(201, &json!({ "content": {} }))
+                    let before = self.files.clone();
+                    self.files.insert(path.to_owned(), (sha.clone(), content));
+                    let commit = self.committed(before);
+                    answer(
+                        201,
+                        &json!({ "content": { "sha": sha }, "commit": { "sha": commit } }),
+                    )
                 }
             }
         }
@@ -127,8 +154,13 @@ mod conformance {
                     answer(409, &json!({}))
                 }
                 Some(_) => {
+                    let before = self.files.clone();
                     self.files.remove(path);
-                    answer(200, &json!({}))
+                    let commit = self.committed(before);
+                    answer(
+                        200,
+                        &json!({ "content": null, "commit": { "sha": commit } }),
+                    )
                 }
             }
         }
@@ -312,6 +344,87 @@ mod conformance {
             Err(StoreError::Unavailable {
                 reason: "pins/r.json kept changing while herald wrote it".to_owned()
             })
+        );
+    }
+
+    fn lagging() -> GitHub {
+        GitHub {
+            model: Mutex::new(Model {
+                branch: true,
+                stale: Some(Files::new()),
+                ..Model::default()
+            }),
+        }
+    }
+
+    #[test]
+    fn a_run_reads_what_it_wrote_though_the_branch_still_answers_the_record_before() {
+        let github = lagging();
+        let store = GitBranch::new("o/r", Secret::new("GITHUB_TOKEN", "hunter2"), None, None)
+            .store(&github);
+        let entry = herald_core::Entry::new(key());
+        let versions: Vec<_> = [None, Some(1), Some(2)]
+            .into_iter()
+            .map(|expected| {
+                pollster::block_on(store.put_entry(&entry, expected.map(herald_ports::Version)))
+            })
+            .collect();
+        assert_eq!(
+            versions,
+            [1, 2, 3].map(
+                |version| Ok(herald_ports::Written::Written(herald_ports::Version(
+                    version
+                )))
+            )
+        );
+        pollster::block_on(store.put_pinned(&RouteId::new("r"), "1")).unwrap();
+        assert_eq!(
+            pollster::block_on(herald_records::RecordBackend::list(store.records(), "pins")),
+            Ok(vec!["pins/r.json".to_owned()])
+        );
+        assert_eq!(
+            reads_of(&github, &format!("ledger/{}.json", key())),
+            ["herald-state", "sha2", "sha4"]
+        );
+    }
+
+    fn reads_of(github: &GitHub, path: &str) -> Vec<String> {
+        let read = format!("GET /contents/{path}?ref=");
+        github
+            .model
+            .lock()
+            .unwrap()
+            .requests
+            .iter()
+            .filter_map(|request| request.strip_prefix(&read))
+            .map(ToOwned::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn a_write_that_made_no_commit_sends_the_next_read_to_the_branch() {
+        let github = GitHub {
+            model: Mutex::new(Model {
+                branch: true,
+                ..Model::default()
+            }),
+        };
+        let store = GitBranch::new("o/r", Secret::new("GITHUB_TOKEN", "hunter2"), None, None)
+            .store(&github);
+        pollster::block_on(store.put_pinned(&RouteId::new("r"), "1")).unwrap();
+        github.model.lock().unwrap().race = 1;
+        pollster::block_on(store.put_pinned(&RouteId::new("r"), "2")).unwrap();
+        assert_eq!(
+            reads_of(&github, "pins/r.json"),
+            ["herald-state", "sha2", "herald-state"]
+        );
+        pollster::block_on(store.put_pinned(&RouteId::new("s"), "1")).unwrap();
+        github.model.lock().unwrap().fail = Some(("PUT".to_owned(), 201, "{}".to_owned()));
+        pollster::block_on(store.put_pinned(&RouteId::new("s"), "2")).unwrap();
+        pollster::block_on(store.put_pinned(&RouteId::new("s"), "3")).unwrap();
+        assert_eq!(
+            reads_of(&github, "pins/s.json"),
+            ["herald-state", "sha6", "herald-state"]
         );
     }
 

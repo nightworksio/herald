@@ -1,9 +1,11 @@
-use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 
 use herald_ports::{Http, Secret};
 use herald_records::RecordStore;
 use herald_wire::github;
+
+use crate::written::Written;
 
 /// The branch the records are kept on.
 const BRANCH: &str = "herald-state";
@@ -44,6 +46,7 @@ impl GitBranch {
             branch: self,
             http,
             branched: Arc::default(),
+            written: Arc::default(),
         })
     }
 }
@@ -56,6 +59,7 @@ pub struct BranchRecords<H> {
     pub(crate) http: H,
     /// Whether the run has found the branch there, or made it.
     pub(crate) branched: Arc<AtomicBool>,
+    pub(crate) written: Arc<Mutex<Written>>,
 }
 
 /// The store a [`GitBranch`] keeps.
