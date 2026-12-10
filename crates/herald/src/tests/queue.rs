@@ -91,6 +91,20 @@ fn a_view_is_printed_as_a_table_or_as_json() {
 }
 
 #[test]
+fn a_view_is_read_with_no_secret_of_a_destination_set() {
+    let mut setup = setup(&viewed());
+    setup.vars.remove("HERALD_DISCORD_TOKEN");
+    let world = World::default();
+    listed(&world);
+    let table = herald(&setup, &world, &["queue", "mine", "--private"]);
+    assert_eq!((table.code, table.err.as_str()), (DONE, ""));
+    assert_eq!(
+        table.out.lines().next(),
+        Some("mine: 4 open pull requests, 4 stale")
+    );
+}
+
+#[test]
 fn a_view_the_config_does_not_name_is_refused_and_the_views_named() {
     let setup = setup(&viewed());
     let world = World::default();

@@ -245,7 +245,7 @@ impl Config {
         let destinations = self
             .destinations
             .values()
-            .filter(|_| uses.announces())
+            .filter(|_| self.reaches_destinations(uses))
             .flat_map(|destination| {
                 let mut named: Vec<&SecretRef> = self.credential(destination).into_iter().collect();
                 named.extend(destination.reads());
@@ -256,7 +256,9 @@ impl Config {
             });
         let sources = self.sources_used(uses).flat_map(|(_, source)| match uses {
             Uses::Serves => source.secret_refs(),
-            Uses::Merges | Uses::Announces => source.token().into_iter().collect(),
+            Uses::Merges | Uses::Announces | Uses::Reads | Uses::Keeps => {
+                source.token().into_iter().collect()
+            }
             Uses::Polls => source
                 .token()
                 .into_iter()
@@ -302,20 +304,34 @@ impl Config {
             .chain(sources)
             .chain(apps)
             .chain(instance)
-            .chain(self.marker_key.as_ref().filter(|_| uses.announces()))
+            .chain(
+                self.marker_key
+                    .as_ref()
+                    .filter(|_| self.reaches_destinations(uses)),
+            )
             .chain(status)
             .map(|named| named.secret.as_str())
             .chain(pages)
             .collect()
     }
 
+    /// Whether a run that `uses` the config reaches its destinations: where
+    /// it announces, and where it reads what herald keeps in herald's own
+    /// posts, its store being them. A run that merges reads only the
+    /// actions herald keeps, which herald's own posts never hold.
+    #[must_use]
+    pub fn reaches_destinations(&self, uses: Uses) -> bool {
+        uses.announces() || (self.store.reads_posts() && matches!(uses, Uses::Reads | Uses::Keeps))
+    }
+
     /// Each source a run that `uses` the config reads: every one where it
-    /// polls or serves, each a merge queue merges in where it merges, none
-    /// where it announces.
+    /// polls, serves or reads its sources, each a merge queue merges in
+    /// where it merges, none where it announces or reads what herald keeps
+    /// alone.
     pub fn sources_used(&self, uses: Uses) -> impl Iterator<Item = (&SourceName, &Source)> {
         self.sources.iter().filter(move |(name, _)| match uses {
-            Uses::Announces => false,
-            Uses::Polls | Uses::Serves => true,
+            Uses::Announces | Uses::Keeps => false,
+            Uses::Polls | Uses::Serves | Uses::Reads => true,
             Uses::Merges => self
                 .merge_queues
                 .values()

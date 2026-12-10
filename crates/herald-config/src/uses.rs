@@ -18,22 +18,43 @@ pub enum Uses {
     /// reads as, alone; a step reads its queue's write credential as it
     /// takes it (ADR-0087).
     Merges,
+    /// A command that reads its sources and what herald keeps, and
+    /// announces nothing: each source's token, or the private key of the
+    /// GitHub App it reads as, and each model's key.
+    Reads,
+    /// A command that reads or writes what herald keeps, and reads no
+    /// source and announces nothing: no secret beside its store's.
+    Keeps,
 }
 
 impl Uses {
     /// Every use, once each.
-    pub const ALL: [Self; 4] = [Self::Announces, Self::Polls, Self::Serves, Self::Merges];
+    pub const ALL: [Self; 6] = [
+        Self::Announces,
+        Self::Polls,
+        Self::Serves,
+        Self::Merges,
+        Self::Reads,
+        Self::Keeps,
+    ];
 
     /// Whether a run that so uses the config may announce: reach its
     /// destinations, sign markers and write the instance's documents.
     #[must_use]
     pub const fn announces(self) -> bool {
-        !matches!(self, Self::Merges)
+        matches!(self, Self::Announces | Self::Polls | Self::Serves)
     }
 
     /// Whether a run that so uses the config asks its models.
     #[must_use]
     pub const fn asks(self) -> bool {
+        matches!(self, Self::Polls | Self::Serves | Self::Reads)
+    }
+
+    /// Whether a run that so uses the config registers a webhook on each
+    /// member of an owner source that has none.
+    #[must_use]
+    pub const fn registers(self) -> bool {
         matches!(self, Self::Polls | Self::Serves)
     }
 }

@@ -336,11 +336,20 @@ const PAGES: &str = "[federation]\ndomain = \"owner.example\"\nkeys = [{ secret 
 #[test]
 fn every_use_a_run_may_have_is_listed_once() {
     let listed = |uses: Uses| match uses {
-        Uses::Announces | Uses::Polls | Uses::Serves | Uses::Merges => uses,
+        Uses::Announces | Uses::Polls | Uses::Serves | Uses::Merges | Uses::Reads | Uses::Keeps => {
+            uses
+        }
     };
     assert_eq!(
         Uses::ALL.map(listed),
-        [Uses::Announces, Uses::Polls, Uses::Serves, Uses::Merges]
+        [
+            Uses::Announces,
+            Uses::Polls,
+            Uses::Serves,
+            Uses::Merges,
+            Uses::Reads,
+            Uses::Keeps
+        ]
     );
     let config = loaded(&format!(
         "{REPO}token = {{ secret = \"HERALD_READ\" }}\n{PAGES}"

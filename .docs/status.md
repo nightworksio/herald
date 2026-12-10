@@ -133,6 +133,12 @@ an event:
 - `--link` prints a link to the status page in place of the entries, and
   `--new-key` replaces the key links are signed under first; either takes
   no other flag (see below).
+- It reads no secret beside its store's, with or without `--link`,
+  `--new-key` or `--format json`: a destination's credential or a source's
+  token that is not set where it runs does not stop it
+  ([ADR-0006](decisions/0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md)
+  decision 7). Where the store is herald's own posts, it reads each
+  destination's credential and the marker key as its store's.
 
 ## The status page
 

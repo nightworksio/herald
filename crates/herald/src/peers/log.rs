@@ -67,7 +67,7 @@ pub(crate) async fn log(
         vars,
         connect,
         Hosting::Actions,
-        Uses::Polls,
+        Uses::Keeps,
         place(vars),
     )
     .await?;

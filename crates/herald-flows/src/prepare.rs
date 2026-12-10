@@ -883,9 +883,12 @@ async fn served(
 /// `secrets` and `signer`, with what else a run that `uses` it needs: each
 /// source's token where it polls, and where it serves, each destination's
 /// commands and each source's webhook secret. A run that merges resolves
-/// no route, and the token of each source a merge queue merges in alone.
-/// Every secret the run needs beside its store's is read first, and every
-/// one that cannot be is named at once.
+/// no route, and the token of each source a merge queue merges in alone; a
+/// command that reads its sources resolves each source's token and each
+/// model's key and no route, and one that reads what herald keeps resolves
+/// nothing, each a route where its store is herald's own posts. Every
+/// secret the run needs beside its store's is read first, and every one
+/// that cannot be is named at once.
 ///
 /// # Errors
 ///
@@ -898,7 +901,7 @@ pub async fn prepare<S: Secrets, G: Signer>(
     uses: Uses,
 ) -> Result<Prepared, PrepareError> {
     let read = read(config, secrets, uses).await?;
-    let (resolved, routes) = if uses.announces() {
+    let (resolved, routes) = if config.reaches_destinations(uses) {
         let resolved = destination_secrets(config, &read, signer).await?;
         let routes = prepared_routes(config, &resolved)?;
         (resolved, routes)
@@ -922,7 +925,8 @@ pub async fn prepare<S: Secrets, G: Signer>(
                 && (route.route.filter.sources.contains(name)
                     || source.names_route(&route.route.id))
         });
-        let hook = match (source.registering(), &config.server.url) {
+        let url = config.server.url.as_ref().filter(|_| uses.registers());
+        let hook = match (source.registering(), url) {
             (Registering::Never, _) | (_, None) => None,
             (registering, Some(url)) => Some((
                 format!("{}{HOOKS}{}", url.trim_end_matches('/'), name.as_str()),

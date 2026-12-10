@@ -31,7 +31,7 @@ pub(in crate::tests) fn kept(setup: &Setup, world: &World, held: PeerKeys) {
             &setup.vars,
             &connector,
             Hosting::Actions,
-            Uses::Polls,
+            Uses::Keeps,
             "test",
         )
         .await

@@ -96,7 +96,7 @@ fn written(setup: &Setup, world: &World, days: Vec<AuditDay>) {
             &setup.vars,
             &connector,
             Hosting::Actions,
-            Uses::Polls,
+            Uses::Keeps,
             "test",
         )
         .await

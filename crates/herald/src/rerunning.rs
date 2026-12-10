@@ -116,7 +116,7 @@ pub(crate) async fn rerunning(
         vars,
         connect,
         Hosting::Actions,
-        Uses::Polls,
+        Uses::Reads,
         "rerun",
     )
     .await?;

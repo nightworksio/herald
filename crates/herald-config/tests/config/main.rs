@@ -97,6 +97,8 @@ mod unfilled;
 #[cfg(test)]
 mod unknown;
 #[cfg(test)]
+mod uses;
+#[cfg(test)]
 mod variables;
 #[cfg(test)]
 mod views;

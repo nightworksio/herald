@@ -1,6 +1,6 @@
 # ADR-0006: One `herald.toml`, with sandboxed templates and a published JSON Schema, validated before anything posts
 
-**Status:** Accepted; decision 1's one file extended with preset tables by [ADR-0092](0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md); decision 4's values read from the environment and decision 7's routes kept off and values still to fill amended in place on 2026-12-05
+**Status:** Accepted; decision 1's one file extended with preset tables by [ADR-0092](0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md); decision 4's values read from the environment and decision 7's routes kept off and values still to fill amended in place on 2026-12-05; decision 7's secrets each command reads amended in place on 2026-12-10
 **Date:** 2026-10-31
 
 ## Context
@@ -151,7 +151,20 @@ template.
    - checks the parts with fixed limits against the destination's `Profile`:
      titles, thread names and Mastodon's character limit for a single post;
    - checks that every secret the run will need is named, and resolves each
-     one before the first request.
+     one before the first request. A run reads the secrets its own work
+     needs and no other: one that announces reads each destination's
+     credential and the marker key, one that polls each source's token
+     besides, and one that serves every secret the config names. A command
+     that reads its sources and announces nothing (`herald queue`,
+     `herald rerun`, `herald approve-token` and `herald setup merge-queue`)
+     reads each source's token, or the private key of the GitHub App it
+     reads as, and each model's key. A command that reads or writes what
+     herald keeps, and reads no source and announces nothing
+     (`herald status`, its `--link` and `--new-key` among them,
+     `herald peer log`, `herald peer add` and `herald orphans`), reads no
+     secret beside its store's, and each destination's credential and the
+     marker key besides where its store is herald's own posts.
+     `herald doctor` names each secret the config names that is not set.
 
    `herald preview` renders a route's templates against a sample event, or an
    event file, and prints them as each destination would show them.
