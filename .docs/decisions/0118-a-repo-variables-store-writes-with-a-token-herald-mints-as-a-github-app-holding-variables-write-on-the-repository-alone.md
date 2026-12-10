@@ -1,6 +1,6 @@
 # ADR-0118: A repo-variables store writes with a token herald mints as a GitHub App, holding Variables: write on the repository alone
 
-**Status:** Accepted; extends [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md) decision 6's `repo-variables` store and [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 4
+**Status:** Accepted; extends [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md) decision 6's `repo-variables` store and [ADR-0041](0041-an-owner-learns-of-its-repositories-by-push-and-reads-as-a-github-app.md) decision 4; decision 2's permission name amended in place on 2026-12-10
 **Date:** 2026-12-06
 
 ## Context
@@ -27,8 +27,11 @@ revokes any that GitHub answers holding more (ADR-0068, ADR-0087).
    else the config is refused.
 2. **Each token holds Variables: write on the one repository.** herald
    mints the App's installation token for the store's repository with
-   `permissions: {"variables": "write"}` and `repositories: [<name>]`. A
-   token GitHub answers holding any other permission or repository is
+   `permissions: {"actions_variables": "write"}` and
+   `repositories: [<name>]`; `actions_variables` is GitHub's name for the
+   Variables repository permission
+   ([Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)).
+   A token GitHub answers holding any other permission or repository is
    revoked at once and never written with; the store is then
    unavailable, saying why.
 3. **Minted as the store writes, kept in memory.** Each request the store

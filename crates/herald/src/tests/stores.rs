@@ -543,7 +543,7 @@ fn written_as_an_app(permissions: &str) -> (Setup, World) {
 
 #[test]
 fn a_release_is_announced_once_through_variables_written_with_a_token_minted_for_them_alone() {
-    let (setup, world) = written_as_an_app(r#"{"variables":"write","metadata":"read"}"#);
+    let (setup, world) = written_as_an_app(r#"{"actions_variables":"write","metadata":"read"}"#);
     discord(
         &world,
         &[(
@@ -569,12 +569,12 @@ fn a_release_is_announced_once_through_variables_written_with_a_token_minted_for
 
 #[test]
 fn a_token_minted_holding_more_than_variables_write_is_revoked_and_never_written_with() {
-    let (setup, world) = written_as_an_app(r#"{"variables":"write","secrets":"write"}"#);
+    let (setup, world) = written_as_an_app(r#"{"actions_variables":"write","secrets":"write"}"#);
     let run = herald(&setup, &world, &ANNOUNCE);
     let said = format!("{}{}", run.out, run.err);
     assert_ne!(run.code, DONE, "{said}");
     assert!(
-        said.contains("holds other than variables: write on the one repository"),
+        said.contains("holds other than actions_variables: write on the one repository"),
         "{said}"
     );
     let state = world.state.lock().unwrap();

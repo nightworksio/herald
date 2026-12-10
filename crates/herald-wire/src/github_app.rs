@@ -129,7 +129,7 @@ pub const MERGE_PERMISSIONS: Mint = Mint {
 /// What the repo-variables store's token is minted with: the repository's
 /// Actions variables written, and nothing else (ADR-0118).
 pub const VARIABLES_PERMISSIONS: Mint = Mint {
-    permissions: &[("variables", "write")],
+    permissions: &[("actions_variables", "write")],
     titled: "Variables: write",
 };
 /// What an import storing a hook's URL as an Actions secret asks: the
@@ -394,7 +394,7 @@ pub fn storing(name: &str) -> Narrowed {
 }
 
 /// A token for the repo-variables store's records in `name`, without its
-/// owner: `variables: write` and nothing else (ADR-0118).
+/// owner: `actions_variables: write` and nothing else (ADR-0118).
 #[must_use]
 pub fn keeping_variables(name: &str) -> Narrowed {
     Narrowed::of(VARIABLES_PERMISSIONS.permissions, name)
