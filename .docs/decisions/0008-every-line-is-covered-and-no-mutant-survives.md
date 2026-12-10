@@ -126,7 +126,7 @@ on their platform.
      a record of another form and a number two records hold. No file in
      the repository indexes the records: the same script generates their
      index, by number, title and status, as `decisions.html` on the
-     gallery's site ([ADR-0095](0095-preview-renders-every-kind-as-its-destination-sends-it-reading-nothing-and-a-gallery-is-generated-from-it.md)
+     gallery's site, whose front page links it ([ADR-0095](0095-preview-renders-every-kind-as-its-destination-sends-it-reading-nothing-and-a-gallery-is-generated-from-it.md)
      decision 6), deployed from `main`, so no one file is edited by every
      pull request that adds or amends a record.
    - **Hygiene.** CI runs typos, lychee, markdownlint, actionlint and zizmor

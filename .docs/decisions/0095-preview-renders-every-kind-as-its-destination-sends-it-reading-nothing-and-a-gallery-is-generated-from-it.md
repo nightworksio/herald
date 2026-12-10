@@ -87,9 +87,9 @@ Markdown; it has no website.
    so `main` stays green until Pages is switched on. The site holds
    only generated pages and herald's own stylesheet: no script, no
    analytics, no third-party asset. Beside the gallery it holds the index
-   of the decision records, `decisions.html` (ADR-0008 decision 8), and
-   the workflow builds and deploys on a change to the records as on one
-   to the gallery's pages.
+   of the decision records, `decisions.html` (ADR-0008 decision 8), which
+   the site's front page links at its end, and the workflow builds and
+   deploys on a change to the records as on one to the gallery's pages.
 
 ## Alternatives
 
