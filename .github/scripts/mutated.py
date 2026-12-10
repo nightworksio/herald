@@ -119,7 +119,7 @@ CALLED = "|".join(re.escape(call) for call in PATH_CALLS)
 PATH_CALL = re.compile(rf'(?:{CALLED})\(\s*(?:r?"([^"\s]*)"|&?\s*(?:[A-Za-z_]\w*::)*([A-Z][A-Z0-9_]*)\s*[,)])')
 LITERAL = re.compile(r'(?="([^"\s]*)")')
 CONSTANT = re.compile(r'\bconst\s+([A-Z][A-Z0-9_]*)\s*:\s*&(?:\'static\s+)?str\s*=\s*r?"([^"\s]*)"')
-JOB = re.compile(r"  ([A-Za-z_][A-Za-z0-9_-]*):\s*(?:#.*)?")
+JOB = re.compile(r" {2}([A-Za-z_][A-Za-z0-9_-]*):\s*(?:#.*)?")
 REFERENCE = re.compile(r"(\S+)(?: (\S+))?(?: \((\S+)\))?")
 TEST_MODULE = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod tests\s*;")
 
@@ -322,21 +322,41 @@ def indexed(sources: dict[str, str], crates: dict[str, str]) -> Reads:
     name, such as "README.md", names a file of whichever directory the code
     works in."""
     held = constants(sources, crates)
-    built, run, named = defaultdict(set), defaultdict(set), defaultdict(set)
+    reads = (defaultdict(set), defaultdict(set), defaultdict(set))
     for source, text in sources.items():
         directory = home(source, crates)
         if directory is None:
             continue
-        crate, test = crates[directory], tested(source, directory, sources)
-        for literal in (found.group(1) for found in LITERAL.finditer(text)):
-            if not test:
-                built[posixpath.normpath(posixpath.join(posixpath.dirname(source), literal))].add(crate)
-            if "/" in literal.strip("/") and not literal.startswith(("/", "./", "../")):
-                named[posixpath.normpath(literal)].add(crate)
-        for literal in passed(text, held[directory]) if test else ():
-            for base in (posixpath.dirname(source), directory, "."):
-                run[posixpath.normpath(posixpath.join(base, literal))].add(crate)
-    return Reads(frozen(built), frozen(run), frozen(named))
+        for found, paths in zip(reads, read_in(source, text, directory, sources, held[directory])):
+            for path in paths:
+                found[path].add(crates[directory])
+    return Reads(*(frozen(found) for found in reads))
+
+
+class Paths(NamedTuple):
+    """The paths from the root one source reads, as `Reads` holds them."""
+    built: frozenset[str]
+    run: frozenset[str]
+    named: frozenset[str]
+
+
+def read_in(source: str, text: str, directory: str, sources: dict[str, str], held: dict[str, set[str]]) -> Paths:
+    """The paths from the root `text`, the source `source` of the member at
+    `directory`, reads, as `indexed` tells; `held`, its crate's constants."""
+    literals = [found.group(1) for found in LITERAL.finditer(text)]
+    named = frozenset(posixpath.normpath(literal) for literal in literals if from_root(literal))
+    if tested(source, directory, sources):
+        bases = (posixpath.dirname(source), directory, ".")
+        run = frozenset(posixpath.normpath(posixpath.join(base, literal)) for literal in passed(text, held) for base in bases)
+        return Paths(frozenset(), run, named)
+    built = frozenset(posixpath.normpath(posixpath.join(posixpath.dirname(source), literal)) for literal in literals)
+    return Paths(built, frozenset(), named)
+
+
+def from_root(literal: str) -> bool:
+    """Whether `literal` names a path by its whole way from the root,
+    through a directory."""
+    return "/" in literal.strip("/") and not literal.startswith(("/", "./", "../"))
 
 
 def constants(sources: dict[str, str], crates: dict[str, str]) -> defaultdict[str, defaultdict[str, set[str]]]:
