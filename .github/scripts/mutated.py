@@ -10,7 +10,7 @@ changes in its version, source, checksum or dependencies, a package removed
 changing those of the one that depended on it; a change to the root
 Cargo.toml's `[workspace.dependencies]`, the members inheriting an entry
 changed; each with every crate depending on one. A change to Cargo.lock,
-Cargo.toml, ci's workflow, deny.toml, a file under .docs/ or deploy/,
+Cargo.toml, ci's workflow, its installer, deny.toml, a file under .docs/ or deploy/,
 Markdown outside the directories held unread, the dogfood configs under
 .github/ or the Action's tests a crate names, mutates the members whose
 code compiled into the crate leads to it by a string literal from the
@@ -24,16 +24,18 @@ crate's or the root, by a literal or a constant of the crate holding one,
 and whose sources name it by its whole path from the root, through a
 directory; cargo reads Cargo.lock with Cargo.toml. A version changed, in a
 member's Cargo.lock entry alone or as `[workspace.package]`'s, reaches no
-crate by itself, and ci's workflow changed only in what its jobs do no
-crate but its readers. Where no such run is found, a change outside the
-crates may reach a build or a test, the root Cargo.toml changes anything
-else, ci's workflow changes its top level or its jobs' names, or Cargo.lock,
-a manifest or the workflow cannot be read, they mutate the whole workspace
-too. A push to main mutates nothing. A run started by hand may name one shard, as K/N, and a regular expression
-of the mutants it mutates, as cargo-mutants' `--re` reads it (which keeps
-every mutant deleting a struct field); it then runs only those, and no
-runtime job. It runs on every event, and writes the scope to
-$GITHUB_OUTPUT: `shards` (the cargo-mutants arguments naming what the shards
+crate by itself, nor does ci's workflow changed only in what its jobs do,
+or its installer but in a pin of a tool the mutants jobs install, beyond
+its readers. Where no such run is found, a change outside the crates may
+reach a build or a test, the root Cargo.toml changes anything else, ci's
+workflow changes its top level or its jobs' names, the installer a pin of
+a tool the mutants jobs install, or Cargo.lock, a manifest, the workflow or
+the installer cannot be read, they mutate the whole workspace too. A push
+to main mutates nothing. A run started by hand may name one shard, as K/N,
+and a regular expression of the mutants it mutates, as cargo-mutants'
+`--re` reads it (which keeps every mutant deleting a struct field); it then
+runs only those, and no runtime job. It runs on every event, and writes the
+scope to $GITHUB_OUTPUT: `shards` (the cargo-mutants arguments naming what the shards
 mutate, empty for nothing), `excluded` (the cargo-mutants arguments naming
 what they leave to the runtime jobs), `examined` (the regular expression of
 the mutants the shards mutate, empty for every one), `matrix` (the shards'
@@ -89,7 +91,6 @@ class Cut(NamedTuple):
 WHOLE_CUT = Cut(seconds_per_mutant=13, minutes=90, most=96)
 PULL_REQUEST_CUT = Cut(seconds_per_mutant=30, minutes=15, most=12)
 UNREAD_DIRECTORIES = (".github/", "fuzz/")
-READ_INSIDE = (".github/scripts/install-tool.sh",)
 FOLLOWED = (
     ".docs/",
     "deploy/",
@@ -108,8 +109,10 @@ UNREAD_FILES = frozenset({
 LOCK = "Cargo.lock"
 MANIFEST = "Cargo.toml"
 CI = f".github/workflows/{WORKFLOW}"
+INSTALLER = ".github/scripts/install-tool.sh"
+MUTATING = "mutants"
 NAMED_FILES = frozenset({"deny.toml"})
-TRACED = NAMED_FILES | {LOCK, MANIFEST, CI}
+TRACED = NAMED_FILES | {LOCK, MANIFEST, CI, INSTALLER}
 DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
 PATH_CALLS = (
     "include_str!", "include_bytes!", "PathBuf::from", "Path::new", ".join", "read_to_string", "read_dir",
@@ -120,6 +123,8 @@ PATH_CALL = re.compile(rf'(?:{CALLED})\(\s*(?:r?"([^"\s]*)"|&?\s*(?:[A-Za-z_]\w*
 LITERAL = re.compile(r'(?="([^"\s]*)")')
 CONSTANT = re.compile(r'\bconst\s+([A-Z][A-Z0-9_]*)\s*:\s*&(?:\'static\s+)?str\s*=\s*r?"([^"\s]*)"')
 JOB = re.compile(r" {2}([A-Za-z_][A-Za-z0-9_-]*):\s*(?:#.*)?")
+INSTALLS = re.compile(r"install-tool\.sh\s+([A-Za-z0-9_-]+)")
+PIN = re.compile(r" {2}([^\s#*][^#]*)\)")
 REFERENCE = re.compile(r"(\S+)(?: (\S+))?(?: \((\S+)\))?")
 TEST_MODULE = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod tests\s*;")
 
@@ -202,16 +207,16 @@ def members(metadata: dict) -> dict[str, str]:
 
 def unread(path: str) -> bool:
     """Whether no build and no test reads `path`."""
-    if path.startswith(READ_INSIDE) or followed(path):
+    if followed(path):
         return False
     return path in UNREAD_FILES or path.startswith(UNREAD_DIRECTORIES)
 
 
 def followed(path: str) -> bool:
     """Whether the reach of `path`, outside every crate, is traced: the
-    lockfile, the root manifest, ci's workflow and the named files; the
-    documentation, the deployments and the Action's tests and configs
-    that only the crates' sources read; and Markdown outside the
+    lockfile, the root manifest, ci's workflow, its installer and the named
+    files; the documentation, the deployments and the Action's tests and
+    configs that only the crates' sources read; and Markdown outside the
     directories held unread."""
     if path in TRACED or path.startswith(FOLLOWED) or f"{path}/" in FOLLOWED:
         return True
@@ -534,8 +539,7 @@ def reached(green: str, traced: frozenset[str], crates: dict[str, str], tree: Tr
     """What the changes since `green` to `traced`, the paths outside the
     crates whose reach is traced, reach. Cargo reads Cargo.lock with
     Cargo.toml, so a crate reading the manifest reads the lock too."""
-    if CI in traced and outside_jobs(tree.shown(green, CI)) != outside_jobs(tree.shown("HEAD", CI)):
-        raise ValueError(f"{CI} changes more than what its jobs do")
+    steady(green, traced, tree)
     reads = indexed(tree.sources(), crates)
     read = [read_by(reads, path) for path in traced | ({MANIFEST} if LOCK in traced else set())]
     spread = {name for found in read for name in found.compiled}
@@ -552,12 +556,25 @@ def reached(green: str, traced: frozenset[str], crates: dict[str, str], tree: Tr
     return Reach(frozenset(spread), frozenset(tests))
 
 
-def outside_jobs(workflow: str) -> tuple[tuple[str, ...], frozenset[str]]:
-    """What `workflow`, a GitHub Actions workflow, says outside what its
-    jobs do: each line of its top level but its `jobs:`, and the names of
-    its jobs. Blank lines and comments say nothing. A ValueError where it
-    holds no `jobs:`."""
-    top, jobs, inside, held = [], set(), False, False
+def steady(green: str, traced: frozenset[str], tree: Tree) -> None:
+    """A ValueError where `traced` holds ci's workflow, changed since
+    `green` beyond what its jobs do, or its installer, changed since in the
+    pin of a tool the mutants jobs install."""
+    if CI in traced and outside_jobs(tree.shown(green, CI)) != outside_jobs(tree.shown("HEAD", CI)):
+        raise ValueError(f"{CI} changes more than what its jobs do")
+    if INSTALLER in traced:
+        tools = mutating_tools(tree.shown(green, CI)) | mutating_tools(tree.shown("HEAD", CI))
+        before, after = pins(tree.shown(green, INSTALLER)), pins(tree.shown("HEAD", INSTALLER))
+        moved = sorted(tool for tool in tools if tool not in after or before.get(tool) != after[tool])
+        if moved:
+            raise ValueError(f"{INSTALLER} changes the pin of {' '.join(moved)}, which the mutants jobs install")
+
+
+def sections(workflow: str) -> tuple[list[str], dict[str, list[str]]]:
+    """`workflow`, a GitHub Actions workflow: each line of its top level but
+    its `jobs:`, and each job's lines by its name. Blank lines and comments
+    say nothing. A ValueError where it holds no `jobs:`."""
+    top, jobs, job, inside, held = [], {}, None, False, False
     for line in workflow.splitlines():
         content = line.rstrip()
         if not content.strip() or content.lstrip().startswith("#"):
@@ -565,15 +582,51 @@ def outside_jobs(workflow: str) -> tuple[tuple[str, ...], frozenset[str]]:
         if not content[0].isspace():
             inside = content.split(" #", 1)[0] == "jobs:"
             held = held or inside
-            if not inside:
-                top.append(content)
-        elif not inside:
+        if not inside:
             top.append(content)
-        elif job := JOB.fullmatch(content):
-            jobs.add(job.group(1))
+        elif named := JOB.fullmatch(content):
+            job = jobs.setdefault(named.group(1), [])
+        elif job is not None:
+            job.append(content)
     if not held:
         raise ValueError(f"{CI} holds no jobs")
+    return top, jobs
+
+
+def outside_jobs(workflow: str) -> tuple[tuple[str, ...], frozenset[str]]:
+    """What `workflow` says outside what its jobs do: its top level, and the
+    names of its jobs."""
+    top, jobs = sections(workflow)
     return tuple(top), frozenset(jobs)
+
+
+def mutating_tools(workflow: str) -> frozenset[str]:
+    """The tools `workflow`'s mutants jobs install with the installer."""
+    _, jobs = sections(workflow)
+    return frozenset(
+        found.group(1)
+        for name, lines in jobs.items() if name.startswith(MUTATING)
+        for line in lines for found in INSTALLS.finditer(line)
+    )
+
+
+def pins(installer: str) -> dict[str, tuple[str, ...]]:
+    """Each tool `installer`, install-tool.sh, pins, with the lines of its
+    branch of the script's `case "$tool"`."""
+    pinned, tools, branch, inside = {}, (), [], False
+    for line in installer.splitlines():
+        if line == 'case "$tool" in':
+            inside = True
+        elif line == "esac":
+            inside = False
+        elif inside and (label := PIN.fullmatch(line)):
+            tools, branch = tuple(tool.strip() for tool in label.group(1).split("|")), []
+        elif inside and line == "    ;;":
+            pinned |= dict.fromkeys(tools, tuple(branch))
+            tools = ()
+        elif inside:
+            branch.append(line)
+    return pinned
 
 
 def nearest_green(runs: list[dict], ancestry: list[str]) -> str | None:

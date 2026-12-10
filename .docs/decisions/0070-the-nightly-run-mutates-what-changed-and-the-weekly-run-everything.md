@@ -1,6 +1,6 @@
 # ADR-0070: The nightly run mutates what changed, and the weekly run everything
 
-**Status:** Accepted; decisions 2 and 3 amended in place on 2026-12-09, under which a change to Cargo.lock, the root Cargo.toml or a file the crates read mutates the crates it reaches, and a version changed alone reaches none; decision 6's rate, its parallel shards and how a mutant builds, and decision 7's rates, amended in place on 2026-12-09; decisions 2 and 3 amended in place on 2026-12-10, under which the documentation, the deployments, the dogfood configs and the Action's tests the crates read, and `ci.yml`, mutate the crates reading them, and `ci.yml` the whole workspace only where its top level or its jobs' names change
+**Status:** Accepted; decisions 2 and 3 amended in place on 2026-12-09, under which a change to Cargo.lock, the root Cargo.toml or a file the crates read mutates the crates it reaches, and a version changed alone reaches none; decision 6's rate, its parallel shards and how a mutant builds, and decision 7's rates, amended in place on 2026-12-09; decisions 2 and 3 amended in place on 2026-12-10, under which the documentation, the deployments, the dogfood configs and the Action's tests the crates read, and `ci.yml`, mutate the crates reading them, `ci.yml` the whole workspace only where its top level or its jobs' names change, and `install-tool.sh` only where the pin of a tool the mutants jobs install changes
 **Date:** 2026-11-21
 
 ## Context
@@ -49,7 +49,13 @@ The user decided: the documentation, the deployments, and the dogfood
 configs and the Action's tests the crates read, mutate the crates reading
 them, as the files the stamp writes do, a test reading through a constant
 or a table of paths joined to the root included; and `ci.yml` mutates the
-whole workspace only where its top level or its jobs' names change. From
+whole workspace only where its top level or its jobs' names change.
+Installing `cargo-auditable` on `windows-11-arm` then failed, as its image
+(windows-11-vs2026-arm64 20261207.238.1) holds no `unzip` in Git Bash
+(rehearse run 48631627609), and `install-tool.sh` extracts a zip with
+7-Zip where `unzip` is missing. The user decided: `install-tool.sh`
+mutates the whole workspace only where the pin of a tool the mutants jobs
+install changes. From
 `602df2ee`, the gate at `c762ad8d` then mutates 20 crates, 13,806 mutants
 of them in 35 shards (`cargo mutants --list`), with the runtime jobs.
 
@@ -148,6 +154,14 @@ of them in 35 shards (`cargo mutants --list`), with the runtime jobs.
        mutant's outcome, and the mutants jobs' settings change how mutation
        runs, as its parallelism and incremental builds did, with the same
        caught and unviable mutants (decisions 6 and 7).
+     - **`install-tool.sh`** reaches nothing but its readers where the
+       branch of its `case "$tool"` pinning each tool the mutants jobs
+       install is the same at both commits: the tools a mutants job
+       (`mutants-*`) names on an `install-tool.sh <tool>` line of `ci.yml`
+       at either commit, today `cargo-mutants`, `cargo-nextest`,
+       `wasm-bindgen-test-runner`, `wasmtime` and `viceroy`. Another
+       tool's pin, or the download, the checksum and the extraction every
+       tool shares, can fail an install but not change a mutant's outcome.
      - **A version** changed alone, a member's `Cargo.lock` entry changed
        in its `version` alone or `[workspace.package]`'s `version`, reaches
        no crate.
@@ -169,8 +183,7 @@ of them in 35 shards (`cargo mutants --list`), with the runtime jobs.
      paths changed cannot be read.
    - **A change outside the crates.** When a path outside every crate
      changed, unless it is one that no build and no test reads: the
-     workflows and scripts under `.github/` (but not `install-tool.sh`, or
-     what item 2 traces), the fuzz harness and its `Cargo.lock`, and the
+     workflows and scripts under `.github/` (but not what item 2 traces), the fuzz harness and its `Cargo.lock`, and the
      licences and hygiene configs; or one whose reach item 2 traces. The
      script names each of these, and its tests refuse a crate source that
      names an unread one as a path, a file `release.py stamp` writes that
@@ -181,6 +194,9 @@ of them in 35 shards (`cargo mutants --list`), with the runtime jobs.
    - **`ci.yml` beyond what its jobs do.** When its top level, such as
      `on`, `env`, `defaults`, `permissions` or `concurrency`, or its jobs'
      names change, or it holds no `jobs:` or cannot be read.
+   - **`install-tool.sh` beyond the shared code.** When the pin of a tool
+     the mutants jobs install changes, or is gone, or either file cannot be
+     read.
    - **A root manifest or a lock beyond what is traced.** When the root
      `Cargo.toml` changes anything but `[workspace.package]`'s `version`
      and `[workspace.dependencies]`, such as a profile, the lints, the
@@ -284,6 +300,8 @@ of them in 35 shards (`cargo mutants --list`), with the runtime jobs.
 | **A bare name counting as a read of the root's file** | `herald-compose`'s gallery names its index `"README.md"` and `herald-store-git-branch` a branch's, so each change to the root's `README.md` would mutate both. |
 | **`ci.yml` mutating the whole workspace on every change** | Each action pin a bot bumps, in jobs that run no mutant, would send the next nightly run and gate to the whole workspace, as #280's `setup-node` bump and #283's shard settings each would have sent `v0.2.2`'s. |
 | **`ci.yml` held unread** | Its top level, such as `on`, `env` and `defaults`, reaches every job, the mutants jobs and the tests they run among them. |
+| **`install-tool.sh` mutating the whole workspace on every change** | Teaching it to extract a zip with 7-Zip for `windows-11-arm`'s release build would send the `0.2.3` gate to the whole workspace, though no mutants job installs a zip. |
+| **Working around the missing `unzip` in `release-build.yml`'s Windows jobs** | The shared installer would still assume a tool a runner lacks, and each workflow installing a zip would need its own workaround. |
 | **Only a change confined to the mutants jobs and `mutants-scope` reaching nothing** | A change to a job that runs no mutant, such as #280's `setup-node` bump in `audit`, `wasm` and `compute`, would mutate the whole workspace, though such a job cannot change a mutant's outcome. |
 | **Only a change confined to the jobs running no mutant reaching nothing** | Tuning the shards, such as #283's parallelism and incremental builds, would mutate the whole workspace each time, though it keeps every mutant's outcome (decision 7). |
 | **Every literal leading to a file counting as a read, with the reader's dependents** | A crate's tests are compiled for that crate alone, and its other code reaches no file of the repository but as it is built, through `include_str!` from its own directory; a test's literal reaching a file says nothing of the dependents. |

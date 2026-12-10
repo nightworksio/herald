@@ -133,12 +133,12 @@ class Changed(unittest.TestCase):
 
     def test_a_path_outside_every_crate_a_build_or_test_may_read_is_named(self):
         for path in [".cargo/mutants.toml", "rust-toolchain.toml", ".config/nextest.toml", "clippy.toml",
-                     ".github/scripts/install-tool.sh", "herald.schema.json", "crates/Cargo.toml",
+                     "herald.schema.json", "crates/Cargo.toml",
                      "crates/herald-gone/src/lib.rs"]:
             self.assertEqual(mutated.changed(["crates/herald-core/src/lib.rs", path], self.CRATES), path)
 
-    def test_the_lockfile_the_root_manifest_ci_s_workflow_and_the_named_files_are_traced(self):
-        traced = ["Cargo.lock", "Cargo.toml", "deny.toml", ".github/workflows/ci.yml"]
+    def test_the_lockfile_the_root_manifest_ci_s_workflow_its_installer_and_the_named_files_are_traced(self):
+        traced = ["Cargo.lock", "Cargo.toml", "deny.toml", ".github/workflows/ci.yml", ".github/scripts/install-tool.sh"]
         found = mutated.changed(["crates/herald-ports/Cargo.toml", "fuzz/Cargo.lock", *traced], self.CRATES)
         self.assertEqual(found, mutated.Changes(frozenset({"herald-ports"}), frozenset(traced)))
 
@@ -372,6 +372,43 @@ jobs:
 """
 
 
+CI_INSTALLING = CI_WORKFLOW + """  mutants-wasm:
+    steps:
+      - run: .github/scripts/install-tool.sh cargo-mutants
+      - run: .github/scripts/install-tool.sh wasm-bindgen-test-runner
+  wasm:
+    steps:
+      - run: .github/scripts/install-tool.sh deno
+"""
+INSTALLER = """#!/usr/bin/env bash
+set -euo pipefail
+
+tool="$1"
+
+case "$tool" in
+  cargo-mutants)
+    version="27.1.0"
+    sha256="aa"
+    ;;
+  wasm-bindgen | wasm-bindgen-test-runner)
+    version="0.2.100"
+    sha256="bb"
+    ;;
+  deno)
+    version="2.5.0"
+    sha256="cc"
+    ;;
+  *)
+    exit 2
+    ;;
+esac
+
+case "$archive" in
+  *.zip) unzip -o -j "$archive" "$member" -d "$into" ;;
+esac
+"""
+
+
 class Followed(unittest.TestCase):
     """What a change to the documentation, the deployments, ci's workflow
     and what only the crates read of .github reaches."""
@@ -438,6 +475,36 @@ class Followed(unittest.TestCase):
             self.assertTrue(found.whole, after)
             self.assertTrue(found.why.startswith(f"{mutated.CI} changed since g1, and what that reaches could not be told ("), found.why)
         self.assertTrue(self.since([mutated.CI], {}, {("g1", mutated.CI): CI_WORKFLOW}).whole)
+
+    def installed(self, after: str, workflow: str = CI_INSTALLING) -> mutated.Scope:
+        return self.since([mutated.INSTALLER], {}, {("g1", mutated.CI): workflow, ("HEAD", mutated.CI): workflow,
+                                                    ("g1", mutated.INSTALLER): INSTALLER, ("HEAD", mutated.INSTALLER): after})
+
+    def test_the_installer_reaches_nothing_where_no_tool_the_mutants_jobs_install_is_pinned_otherwise(self):
+        for after in [INSTALLER.replace('unzip -o -j "$archive" "$member" -d "$into"', 'unzipped "$into"'),
+                      INSTALLER.replace('"2.5.0"', '"2.6.0"'),
+                      INSTALLER.replace("    exit 2\n", "    echo none >&2\n    exit 2\n"),
+                      INSTALLER.replace("set -euo pipefail\n", "set -euo pipefail\n\nunzipped() {\n  unzip \"$@\"\n}\n")]:
+            found = self.installed(after)
+            self.assertEqual((found.whole, found.packages), (False, frozenset()), after)
+
+    def test_the_installer_mutates_the_whole_workspace_where_a_tool_the_mutants_jobs_install_is_pinned_otherwise(self):
+        for after, moved in [(INSTALLER.replace('"27.1.0"', '"27.2.0"'), "cargo-mutants"),
+                             (INSTALLER.replace('"bb"', '"bd"'), "wasm-bindgen-test-runner"),
+                             (INSTALLER.replace("  cargo-mutants)\n", "  cargo-mutant)\n"), "cargo-mutants")]:
+            found = self.installed(after)
+            self.assertTrue(found.whole, after)
+            self.assertIn(f"{mutated.INSTALLER} changes the pin of {moved}, which the mutants jobs install", found.why)
+        found = self.installed(INSTALLER.replace('"2.5.0"', '"2.6.0"'), CI_INSTALLING.replace("  wasm:\n", "  mutants-deno:\n"))
+        self.assertTrue(found.whole)
+        self.assertTrue(self.since([mutated.INSTALLER], {}, {("g1", mutated.INSTALLER): INSTALLER}).whole)
+
+    def test_the_mutants_jobs_tools_and_the_installer_s_pins_are_read_from_their_texts(self):
+        self.assertEqual(mutated.mutating_tools(CI_INSTALLING), {"cargo-mutants", "wasm-bindgen-test-runner"})
+        pinned = mutated.pins(INSTALLER)
+        self.assertEqual(set(pinned), {"cargo-mutants", "wasm-bindgen", "wasm-bindgen-test-runner", "deno"})
+        self.assertEqual(pinned["cargo-mutants"], ('    version="27.1.0"', '    sha256="aa"'))
+        self.assertEqual(pinned["wasm-bindgen"], pinned["wasm-bindgen-test-runner"])
 
     def test_what_a_workflow_says_outside_what_its_jobs_do_is_its_top_level_and_its_jobs_names(self):
         top, jobs = mutated.outside_jobs(CI_WORKFLOW)
@@ -749,10 +816,16 @@ class Repository(unittest.TestCase):
         self.assertGreater(len(shaped), 100)
         self.assertEqual([source for source in shaped if not mutated.tested(source, mutated.home(source, crates), sources)], [])
 
+    def test_the_mutants_jobs_install_their_tools_with_the_installer_which_pins_each(self):
+        workflow = (mutated.ROOT / mutated.CI).read_text(encoding="utf-8")
+        tools = mutated.mutating_tools(workflow)
+        self.assertEqual(tools, {"cargo-mutants", "cargo-nextest", "wasm-bindgen-test-runner", "wasmtime", "viceroy"})
+        self.assertLessEqual(tools, set(mutated.pins((mutated.ROOT / mutated.INSTALLER).read_text(encoding="utf-8"))))
+
     def test_every_named_file_and_followed_place_is_in_the_repository(self):
-        for path in mutated.NAMED_FILES | {mutated.CI}:
+        for path in mutated.NAMED_FILES | {mutated.CI, mutated.INSTALLER}:
             self.assertTrue((mutated.ROOT / path).is_file(), path)
-        for place in mutated.FOLLOWED + mutated.READ_INSIDE:
+        for place in mutated.FOLLOWED:
             self.assertTrue((mutated.ROOT / place).exists(), place)
 
     def test_each_way_a_crate_reads_a_document_or_a_followed_file_is_seen(self):
