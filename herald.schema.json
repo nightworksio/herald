@@ -11381,7 +11381,7 @@
           "$ref": "#/$defs/Duration"
         },
         "base": {
-          "description": "The path every endpoint is served under, for a reverse proxy that\nserves herald beside other things, as \"/herald\"; the root where\nabsent. herald's ActivityPub actors' ids are under it too.",
+          "description": "The path every endpoint is served under, for a reverse proxy that\nserves herald beside other things, as \"/herald\"; the root where\nabsent. herald's ActivityPub actors' ids are under it too, and so\nare its `/.well-known/` documents: the site serving the host's root\nforwards `/.well-known/herald`, `/.well-known/webfinger` and\n`/.well-known/nodeinfo` to them, as `herald doctor` notes.",
           "type": [
             "string",
             "object"

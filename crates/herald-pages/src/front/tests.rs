@@ -88,6 +88,7 @@ fn the_page_names_the_domain_and_links_what_it_is_given_and_nothing_else() {
         [
             "/herald/mark.png",
             "https://herald.example/herald/.well-known/herald",
+            "/herald/releases/releases",
             "https://herald.example/herald/v1/feeds/releases",
             "https://herald.example/herald/users/gate",
             "https://github.com/nightworksio/herald",
@@ -226,5 +227,81 @@ fn an_entry_s_notes_show_raw_html_as_text_and_load_nothing() {
 fn a_page_with_no_entries_tells_no_announcements() {
     let page = shown().html();
     assert!(!page.contains("Announced"), "{page}");
+    assert!(!page.contains("<article"), "{page}");
+}
+
+#[test]
+fn the_page_links_every_announcement_a_page_at_a_time() {
+    let page = Front {
+        told: vec![told("herald 1.2.0", None, "")],
+        ..shown()
+    }
+    .html();
+    assert!(
+        page.contains("<a href=\"/herald/releases\">Every announcement</a>"),
+        "{page}"
+    );
+}
+
+fn archive(older: Option<u64>, told: Vec<Told>) -> String {
+    Archive {
+        base: "/herald",
+        domain: "herald.example",
+        feeds: &["releases", "night works"],
+        feed: "night works",
+        json: "https://herald.example/herald/v1/feeds/night%20works".to_owned(),
+        told,
+        older,
+    }
+    .html()
+}
+
+#[test]
+fn an_archive_page_names_its_feed_among_the_others_and_leads_to_the_older_entries() {
+    let page = archive(Some(41), vec![told("herald 1.2.0", None, "Fixed.")]);
+    assert!(
+        page.contains("<title>night works | herald.example | herald</title>"),
+        "{page}"
+    );
+    assert!(
+        page.contains("<li><a href=\"/herald/releases/releases\">releases</a></li>"),
+        "{page}"
+    );
+    assert!(
+        page.contains("<li><a href=\"/herald/releases/night%20works\" aria-current=\"page\">night works</a></li>"),
+        "{page}"
+    );
+    assert!(
+        page.contains("<h2 id=\"announced\">night works</h2>"),
+        "{page}"
+    );
+    assert!(page.contains("<h3>herald 1.2.0</h3>"), "{page}");
+    assert!(
+        page.contains(
+            "<a href=\"/herald/releases/night%20works?before=41\" rel=\"next\">Older entries</a>"
+        ),
+        "{page}"
+    );
+    assert!(
+        page.contains("<a href=\"/herald/\">The front page</a>"),
+        "{page}"
+    );
+    assert!(
+        page.contains(
+            "<a href=\"https://herald.example/herald/v1/feeds/night%20works\">This feed as JSON</a>"
+        ),
+        "{page}"
+    );
+    assert!(!page.contains("<script"), "{page}");
+}
+
+#[test]
+fn the_last_page_of_an_archive_says_so_and_leads_nowhere_older() {
+    let page = archive(None, Vec::new());
+    assert!(
+        page.contains("This page of the feed holds no public entry."),
+        "{page}"
+    );
+    assert!(!page.contains("Older entries"), "{page}");
     assert!(!page.contains("<article"), "{page}");
 }

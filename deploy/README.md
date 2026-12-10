@@ -67,7 +67,12 @@ beside it, reading `compose/herald.postgres.toml`. Its
 `secrets/HERALD_POSTGRES_URL` is
 `postgres://herald:<password>@postgres/herald?sslmode=disable`, with the
 password `secrets/POSTGRES_PASSWORD` holds. The port is published on
-`127.0.0.1` alone, for a reverse proxy in front of it to reach.
+`127.0.0.1` alone, for a reverse proxy in front of it to reach. A proxy
+that serves herald beside a site of its own under `[server] base` forwards
+the host's root `/.well-known/herald`, `/.well-known/webfinger` and
+`/.well-known/nodeinfo` to herald as well, as
+[`.docs/federation.md`](../.docs/federation.md#on-a-shared-site-under-a-base)
+shows.
 
 ```sh
 docker run --rm ghcr.io/nightworksio/herald:0 init | head -n 1 | cut -d= -f2- > secrets/HERALD_MARKER_SECRET

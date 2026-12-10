@@ -945,3 +945,30 @@ fn a_layer_with_an_endpoint_names_what_its_root_answers() {
     );
     assert_eq!(rooted("", &actions()), Vec::<String>::new());
 }
+
+#[test]
+fn a_base_with_an_actor_or_an_instance_is_named_with_what_the_host_s_root_forwards() {
+    let forwarded = |extra: &str, text: &str| {
+        let config = loaded(&format!("{text}{extra}"));
+        on(&config, &server(), &Here::default())
+            .notes
+            .into_iter()
+            .filter(|note| note.starts_with("[server] base"))
+            .collect::<Vec<_>>()
+    };
+    let served = crate::serving::config_text();
+    assert_eq!(
+        forwarded("[server]\nbase = \"/herald\"\n", &served),
+        [
+            "[server] base is /herald, so the discovery document, WebFinger and NodeInfo are served at /herald/.well-known/herald, /herald/.well-known/webfinger and /herald/.well-known/nodeinfo; other heralds and the fediverse ask the host's own /.well-known/, so have the site serving the host's root forward /.well-known/herald, /.well-known/webfinger and /.well-known/nodeinfo to them, as .docs/federation.md shows."
+        ]
+    );
+    assert_eq!(forwarded("", &served), Vec::<String>::new());
+    assert_eq!(
+        forwarded(
+            "[server]\nbase = \"/herald\"\n",
+            "version = 1\n[store]\nkind = \"sqlite\"\n"
+        ),
+        Vec::<String>::new()
+    );
+}

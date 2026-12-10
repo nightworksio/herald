@@ -32,3 +32,6 @@ summary { cursor: pointer; font: italic 0.9375rem / 1.4 var(--text); }
 .notes p, .notes ul, .notes ol, .notes pre { margin: var(--u) 0; }
 .notes pre { overflow-x: auto; padding: var(--u); border: var(--t) solid var(--rule); }
 .notes code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; }
+.feeds { display: flex; flex-wrap: wrap; gap: var(--u) calc(var(--c) * 2); margin-top: calc(var(--c) * 2); padding: 0; list-style: none; font: calc(var(--t) * 12) / calc(var(--t) * 20) var(--crier); text-transform: uppercase; }
+.feeds a { text-decoration: none; }
+.feeds a[aria-current] { background: var(--ink); color: var(--paper); padding: 0 var(--u); }

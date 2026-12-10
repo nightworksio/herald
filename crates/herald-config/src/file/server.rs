@@ -20,7 +20,10 @@ pub(crate) struct ServerFile {
     pub(crate) listen: Option<Spanned<String>>,
     /// The path every endpoint is served under, for a reverse proxy that
     /// serves herald beside other things, as "/herald"; the root where
-    /// absent. herald's ActivityPub actors' ids are under it too.
+    /// absent. herald's ActivityPub actors' ids are under it too, and so
+    /// are its `/.well-known/` documents: the site serving the host's root
+    /// forwards `/.well-known/herald`, `/.well-known/webfinger` and
+    /// `/.well-known/nodeinfo` to them, as `herald doctor` notes.
     #[schemars(with = "Option<String>")]
     pub(crate) base: Option<Spanned<String>>,
     /// herald's public address as forges and platforms reach it, such as

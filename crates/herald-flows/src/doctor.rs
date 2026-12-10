@@ -476,6 +476,7 @@ fn hosted(config: &Config, layer: &Layer, here: &Here, findings: &mut Findings) 
         }
     }
     root::rooted(config, &mut findings.notes);
+    root::forwarded(config, &mut findings.notes);
     if !actors.is_empty()
         && layer.keyring == Memory::PerRequest
         && config.server.keys == KeyCache::Memory

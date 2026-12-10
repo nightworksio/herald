@@ -14,7 +14,7 @@ use super::actors::{actor, counted, documented, domain, fingered, inboxed, noted
 use super::apps::{posted, standing};
 use super::discovery::{discovered, nodeinfo, nodeinfo_links};
 use super::feeds::{api, signed};
-use super::front::{pictured, rooted};
+use super::front::{archived, asked, pictured, rooted};
 use super::handing::handed;
 use super::replies::{Answered, Reply, gone, missing, refusal, text_reply, unmethodical};
 use super::webhooks::{app_hooked, hooked};
@@ -79,9 +79,9 @@ pub fn under<'a>(base: &str, path: &'a str) -> Option<&'a str> {
 /// The reply to `inbound`, and the work it leaves: health, forge webhooks,
 /// herald's ActivityPub actors, their Notes, inboxes and WebFinger
 /// (ADR-0002), the store a Worker keeps where this run serves it
-/// (ADR-0119), and `/` with herald's mark (ADR-0141). Every webhook and
-/// activity is verified and admitted before it is parsed (ADR-0007,
-/// ADR-0013), and its work is left for after the reply.
+/// (ADR-0119), and `/`, each feed's archive and herald's mark (ADR-0141).
+/// Every webhook and activity is verified and admitted before it is parsed
+/// (ADR-0007, ADR-0013), and its work is left for after the reply.
 pub async fn answer<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http, K: Keyring>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
@@ -97,6 +97,9 @@ pub async fn answer<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http
     }
     if let Some(answered) = fixed(inbound.method, path) {
         return answered;
+    }
+    if let Some(name) = asked(path) {
+        return archived(serving, inbound, name).await;
     }
     match (inbound.method, path) {
         (_, ROOT) => rooted(serving, inbound).await,

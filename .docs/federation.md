@@ -43,6 +43,47 @@ with each grant and every gap of it; `--online` also reads each peer's
 discovery document and says whether its answer holds for the keys pinned
 for it.
 
+## On a shared site, under a base
+
+`[server] base`, such as `"/herald"`, serves every endpoint under that path,
+the `/.well-known/` documents too: the discovery document at
+`/herald/.well-known/herald`, WebFinger at `/herald/.well-known/webfinger` and
+NodeInfo at `/herald/.well-known/nodeinfo`. Other heralds and fediverse
+servers ask the host's own `/.well-known/`, so the site serving the host's
+root forwards those three to herald, and `herald doctor` notes it on each
+layer with an endpoint where a base is set and herald serves an instance or
+an actor. With nginx in front, beside the site's own `location /`:
+
+```nginx
+location /herald/ {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+}
+location ~ ^/\.well-known/(herald|webfinger|nodeinfo)$ {
+    proxy_pass http://127.0.0.1:8080/herald/.well-known/$1$is_args$args;
+    proxy_set_header Host $host;
+}
+```
+
+With Caddy:
+
+```caddyfile
+example.org {
+    @herald path /herald/* /.well-known/herald /.well-known/webfinger /.well-known/nodeinfo
+    handle @herald {
+        rewrite /.well-known/* /herald{path}
+        reverse_proxy 127.0.0.1:8080
+    }
+    handle {
+        root * /srv/www
+        file_server
+    }
+}
+```
+
+Each answer names the base in its URLs, so a peer that reads the forwarded
+document reaches herald under the base from there on.
+
 ## The page at the root
 
 Every host answers `GET /` under `[server] base` with herald's own page
@@ -55,7 +96,9 @@ by its handle; elsewhere it names herald alone. On the federation domain
 it also tells the newest entries those feeds list, newest first, with each
 one's project, day, link and notes, the notes rendered from Markdown with raw
 HTML shown as text and images linked rather than loaded; only a public
-event's envelope is told. It links nothing a config
+event's envelope is told. Each feed's archive, at `/releases/<name>`, pages
+back through its public entries as `/v1/feeds/<name>?before=` does, and
+`/releases` is the first feed's. It links nothing a config
 keeps private, and says only that a status page is served, where one is.
 The page shows herald.build's crab, served at `/crab.png`; herald's
 mark, the page's icon and every ActivityPub actor's avatar (`icon`), is

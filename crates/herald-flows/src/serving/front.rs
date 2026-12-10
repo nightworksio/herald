@@ -19,6 +19,9 @@ use super::{Inbound, Serving};
 use crate::acting::Found;
 
 mod announced;
+mod archive;
+
+pub(super) use archive::{archived, asked};
 
 /// The image `png`, herald's mark or its crab, served alike on every host.
 pub(super) fn pictured(png: &'static [u8]) -> Answered {

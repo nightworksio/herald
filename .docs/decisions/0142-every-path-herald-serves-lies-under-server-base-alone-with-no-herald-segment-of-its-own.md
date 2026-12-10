@@ -40,7 +40,10 @@ segment.
    `/api/projects/…`, `/hand-over/…`, `/inbox` and `/users/…` stay where they
    were under the base.
 2. **`/.well-known/…` stays where it is**, under the base as before: this
-   decision moves no `.well-known` document.
+   decision moves no `.well-known` document. Where a base is set, the site
+   serving the host's root forwards `/.well-known/herald`,
+   `/.well-known/webfinger` and `/.well-known/nodeinfo` to herald, as
+   `herald doctor` notes and `.docs/federation.md` shows.
 3. **Every URL herald writes follows**: the discovery document's `api` and
    feed URLs, actor ids, WebFinger, NodeInfo, a static log's files, a
    `herald-push` destination's inbox, `herald status --link`, the store

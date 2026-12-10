@@ -65,9 +65,17 @@ on `packages/themes/pixel-base`.
    nothing and the page still answers. The notes are the event's Markdown
    body, written by herald's own converter: raw HTML shown as text, a link
    kept only to the web or mail and showing its address, and an image linked
-   rather than shown, so the page loads nothing more. Older entries are in
-   each feed it links.
-4. **The page is one self-contained document.** Its style is inline, allowed
+   rather than shown, so the page loads nothing more. It links every
+   announcement, in each feed's archive.
+4. **Each feed has an archive at `/releases/<name>` under the base**, and
+   `/releases` is the first feed's, served wherever the page is and on the
+   instance's domain alone. A page of it reads the feed as
+   `/v1/feeds/<name>?before=` reads it, the feed's own page size at a time,
+   and tells its entries as the page does, public events alone; its link to
+   older entries carries the same `before`. It names every feed the
+   discovery document lists, and links the page and the feed's JSON. Any
+   other name, cursor or host is answered 404; another method, 405.
+5. **The page is one self-contained document.** Its style is inline, allowed
    by its SHA-256 in the page's `Content-Security-Policy`:
    `default-src 'none'; style-src 'sha256-…'; font-src data:; img-src 'self';
    frame-ancestors 'none'; base-uri 'none'; form-action 'none'`, with the
@@ -75,7 +83,7 @@ on `packages/themes/pixel-base`.
    ([ADR-0099](0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md)).
    It runs no script and asks no other host for anything. It is light or
    dark as the reader's system asks, night where it asks nothing.
-5. **The page takes herald.build's design from the theme's source.** Its
+6. **The page takes herald.build's design from the theme's source.** Its
    colours are the broadsheet theme's `NIGHT` and `MORNING` tokens
    (`src/index.ts`); its body face is the theme's `fontBody` stack at
    1.125rem and leading 1.6; its headings are the pixel base's Crier face,
@@ -84,7 +92,7 @@ on `packages/themes/pixel-base`.
    cut for plain screens beside it as the pixel base has it (`src/base.css`);
    links, focus, the folio's double rule, the rules between sections and the
    imprint's footer are the theme's.
-6. **herald's mark and its crab are served under the base** on every host,
+7. **herald's mark and its crab are served under the base** on every host,
    whatever `root` says, and before a host that composes herald per request
    opens a store, each kept a day. The mark, `/mark.png`, is the crab
    and its trumpet on its night sky, 256 pixels square, 813 bytes: the page's
@@ -93,12 +101,16 @@ on `packages/themes/pixel-base`.
    herald.build's masthead stands on its wall, at one pixel a cell with the
    rest transparent, 49 by 43 pixels and 613 bytes: the page shows it at three
    screen pixels a cell, drawn pixelated, as the masthead's scene is.
-7. **herald's ActivityPub actors carry the mark as their avatar.** Each
+8. **herald's ActivityPub actors carry the mark as their avatar.** Each
    actor's document names `icon`, an `Image` of `mediaType` `image/png` at
    `https://<domain><base>/mark.png`, which the host serving the
    actor serves.
-8. **`herald doctor` names what `/` answers** on each layer with an endpoint,
-   as a note.
+9. **`herald doctor` names what `/` answers** on each layer with an endpoint,
+   as a note, and, where `[server] base` is set and herald serves an
+   instance or an actor, that the `/.well-known/` documents lie under the
+   base, for the site serving the host's root to forward
+   `/.well-known/herald`, `/.well-known/webfinger` and
+   `/.well-known/nodeinfo` to them.
 
 ## Alternatives considered
 
@@ -116,7 +128,7 @@ on `packages/themes/pixel-base`.
 
 ## Consequences
 
-- Every host's binary carries the page's style, 7.5 KB with both cuts of
+- Every host's binary carries the page's style, 7.9 KB with both cuts of
   Crier, the mark, 813 bytes, and the crab, 613 bytes.
 - A fediverse server shows each actor with herald's mark, read from the
   actor's own domain; an actor whose domain does not reach herald shows none.

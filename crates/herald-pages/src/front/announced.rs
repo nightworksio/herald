@@ -9,6 +9,7 @@ use std::fmt::Write as _;
 use herald_core::{Bullet, Emphases, Escape, Fences, Heading, Links, Markup, convert};
 use jiff::Timestamp;
 
+use super::RELEASES;
 use crate::html::escaped;
 
 /// How an entry's notes are written: HTML beside a plain body the page
@@ -49,12 +50,22 @@ pub struct Told {
 }
 
 /// The section telling `told`, newest first, the first one's notes open,
-/// and where the older ones are; nothing where there is none.
-pub(super) fn announced(out: &mut String, told: &[Told]) {
+/// and where every older one is, under `base`; nothing where there is none.
+pub(super) fn announced(out: &mut String, told: &[Told], base: &str) {
     if told.is_empty() {
         return;
     }
     out.push_str("<section aria-labelledby=\"announced\"><h2 id=\"announced\">Announced</h2>\n");
+    entries(out, told);
+    let _ = writeln!(
+        out,
+        "<p class=\"soft\"><a href=\"{}\">Every announcement</a>, a page at a time.</p></section>",
+        escaped(&format!("{base}{RELEASES}"))
+    );
+}
+
+/// Each of `told`, newest first, the first one's notes open.
+pub(super) fn entries(out: &mut String, told: &[Told]) {
     for (at, entry) in told.iter().enumerate() {
         let title = escaped(&entry.title);
         let heading = entry.link.as_ref().map_or_else(
@@ -81,5 +92,4 @@ pub(super) fn announced(out: &mut String, told: &[Told]) {
         }
         out.push_str("</article>\n");
     }
-    out.push_str("<p class=\"soft\">Older entries are listed by each feed below.</p></section>\n");
 }

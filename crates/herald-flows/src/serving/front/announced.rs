@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use herald_core::DestinationName;
 use herald_pages::Told;
-use herald_peers::feed::shown;
+use herald_peers::feed::{Shown, shown};
 use herald_ports::{Published as _, Store};
 
 use super::super::Serving;
@@ -40,13 +40,18 @@ pub(super) async fn told<S: Store, C, G, V, H, P, K>(
         .into_iter()
         .filter(|(_, entry)| seen.insert(entry.identity.clone()))
         .take(most)
-        .map(|(feed, entry)| Told {
-            feed: feed.to_owned(),
-            project: entry.project,
-            title: entry.title,
-            occurred: entry.occurred,
-            link: entry.link,
-            notes: entry.body,
-        })
+        .map(|(feed, entry)| told_of(feed, entry))
         .collect()
+}
+
+/// `entry`, listed by the feed `feed`, as the page tells it.
+pub(super) fn told_of(feed: &str, entry: Shown) -> Told {
+    Told {
+        feed: feed.to_owned(),
+        project: entry.project,
+        title: entry.title,
+        occurred: entry.occurred,
+        link: entry.link,
+        notes: entry.body,
+    }
 }

@@ -26,6 +26,7 @@ kind = "discord"
 token = {{ secret = "HERALD_DISCORD_TOKEN" }}
 [destinations.releases]
 kind = "herald"
+page = 2
 [[routes]]
 id = "private-channel-route"
 sources = ["gate"]
@@ -106,6 +107,7 @@ fn the_page_on_the_instance_s_domain_links_only_what_the_domain_serves_to_anyone
         [
             "/mark.png",
             "https://herald.example/.well-known/herald",
+            "/releases/releases",
             listed[0],
             "https://herald.example/users/deploys",
             ACTOR,
@@ -403,4 +405,92 @@ fn a_feed_the_store_cannot_read_tells_nothing_and_the_page_still_answers() {
     world.store.fault = Fault::ReadsFeeds;
     let shown = page(&world.answer(&get("/")));
     assert!(!shown.contains("<article"), "{shown}");
+}
+
+fn archived(world: &World, target: &str) -> String {
+    let (path, query) = target
+        .split_once('?')
+        .map_or((target, None), |(path, query)| (path, Some(query)));
+    page(&world.answer(&Inbound { query, ..get(path) }))
+}
+
+#[test]
+fn each_feed_s_archive_pages_back_through_its_public_entries_alone() {
+    let world = world("");
+    announced(&world);
+    let first = archived(&world, "/releases/releases");
+    assert_eq!(first, archived(&world, "/releases"));
+    assert_eq!(first.matches("<article").count(), 1, "{first}");
+    assert!(first.contains(">herald 1.1.0</a>"), "{first}");
+    assert!(
+        first.contains("<a href=\"/releases/releases?before=4\" rel=\"next\">Older entries</a>"),
+        "{first}"
+    );
+    let second = archived(&world, "/releases/releases?before=4");
+    assert!(
+        second.contains("This page of the feed holds no public entry."),
+        "{second}"
+    );
+    assert!(second.contains("?before=2\" rel=\"next\""), "{second}");
+    let third = archived(&world, "/releases/releases?before=2");
+    assert!(third.contains(">herald 1.0.0</a>"), "{third}");
+    assert!(!third.contains("Older entries"), "{third}");
+    for shown in [&first, &second, &third] {
+        for unshown in [
+            "private 2.0.0",
+            "internal 3.0.0",
+            "unlisted 9.0.0",
+            "releases/v0",
+        ] {
+            assert!(!shown.contains(unshown), "{unshown}: {shown}");
+        }
+    }
+    let front = page(&world.answer(&get("/")));
+    assert!(
+        front.contains("<a href=\"/releases\">Every announcement</a>"),
+        "{front}"
+    );
+    assert!(
+        front.contains("<a href=\"/releases/releases\">releases</a>"),
+        "{front}"
+    );
+}
+
+#[test]
+fn an_archive_is_served_only_of_a_listed_feed_on_the_instance_s_domain_beside_the_page() {
+    let world = world("");
+    announced(&world);
+    for (method, host, path, status) in [
+        ("GET", "herald.example", "/releases/unlisted", 404),
+        ("GET", "herald.example", "/releases/nothing", 404),
+        ("GET", "herald.example", "/releases/releases?before=x", 404),
+        ("GET", "other.example", "/releases", 404),
+        ("GET", "herald.example", "/releasesx", 404),
+        ("POST", "herald.example", "/releases", 405),
+    ] {
+        let headers: &[(&str, &str)] = &[("Host", host)];
+        let (path, query) = path
+            .split_once('?')
+            .map_or((path, None), |(path, query)| (path, Some(query)));
+        let answered = world.answer(&Inbound {
+            method,
+            path,
+            query,
+            headers,
+            body: &[],
+            peer: None,
+        });
+        assert_eq!(answered.reply.status, status, "{method} {host} {path}");
+    }
+    for root in ["\"none\"", "{ redirect = \"https://herald.build\" }"] {
+        let elsewhere = world(&format!("[server]\nroot = {root}\n"));
+        assert_eq!(
+            elsewhere.answer(&get("/releases")).reply.status,
+            404,
+            "{root}"
+        );
+    }
+    let mut broken = world("");
+    broken.store.fault = Fault::ReadsFeeds;
+    assert_eq!(broken.answer(&get("/releases")).reply.status, 503);
 }

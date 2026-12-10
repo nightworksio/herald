@@ -18,7 +18,8 @@ mod proxy;
 mod sign_in;
 
 pub use front::{
-    CRAB, CRAB_PNG, FRONT_HEADERS, Front, IMAGE_HEADERS, Listed, MARK, MARK_PNG, Told,
+    Archive, CRAB, CRAB_PNG, FRONT_HEADERS, Front, IMAGE_HEADERS, Listed, MARK, MARK_PNG, RELEASES,
+    Told, archived,
 };
 pub use html::escaped;
 pub use link::{LINK_LASTS, LINK_PURPOSE, Link};

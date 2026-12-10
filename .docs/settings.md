@@ -2941,7 +2941,7 @@ How `herald server` listens, and what it takes on at once.
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `server.accept_pause` | [Duration](#duration) | How long the server waits after a connection could not be accepted; "100ms" where absent. |
-| `server.base` | string | The path every endpoint is served under, for a reverse proxy that serves herald beside other things, as "/herald"; the root where absent. herald's ActivityPub actors' ids are under it too. |
+| `server.base` | string | The path every endpoint is served under, for a reverse proxy that serves herald beside other things, as "/herald"; the root where absent. herald's ActivityPub actors' ids are under it too, and so are its `/.well-known/` documents: the site serving the host's root forwards `/.well-known/herald`, `/.well-known/webfinger` and `/.well-known/nodeinfo` to them, as `herald doctor` notes. |
 | `server.body` | [Size](#size) | The most an inbound request's body may hold; "1MiB" where absent, and at most "4MiB". |
 | `server.busy_retry` | [Duration](#duration) | How long a request whose work found no place is asked to wait, in its `Retry-After`; "30s" where absent. |
 | `server.completions` | integer | How many autocompletions a session answers at once; one arriving while as many are answered is dropped. 4 where absent. |

@@ -5,13 +5,15 @@
 
 use std::fmt::Write as _;
 
-use herald_core::itself;
+use herald_core::{Escaping, itself};
 
 use crate::html::escaped;
 
 mod announced;
+mod archive;
 
 pub use announced::Told;
+pub use archive::{Archive, RELEASES};
 
 pub use herald_core::itself::MARK;
 
@@ -39,7 +41,7 @@ const STYLE: &str = include_str!("front.css");
 /// its SHA-256, the letters that style carries, and images from herald
 /// alone.
 pub const FRONT_HEADERS: [(&str, &str); 6] = crate::headers(
-    "default-src 'none'; style-src 'sha256-hfE3FcyV9pu8hQMUNnSCIhf9Zqhy2uoz2Uu+bLGFD0c='; font-src data:; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "default-src 'none'; style-src 'sha256-4j5Xp7WsuiilL7je7o+dDStTD+U4ckAXbz05mYr/lZc='; font-src data:; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 );
 
 /// A link the page lists: what it reads as, and where it leads.
@@ -77,29 +79,8 @@ impl Front<'_> {
     /// The page as an HTML document.
     #[must_use]
     pub fn html(&self) -> String {
-        let mark = escaped(&format!("{}{MARK}", self.base));
-        let crab = escaped(&format!("{}{CRAB}", self.base));
-        let (heading, title) = self.domain.map_or_else(
-            || (itself::NAME.to_owned(), itself::NAME.to_owned()),
-            |domain| {
-                (
-                    escaped(domain),
-                    format!("{} | {}", escaped(domain), itself::NAME),
-                )
-            },
-        );
-        let mut out = format!(
-            "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
-             <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-             <meta name=\"referrer\" content=\"no-referrer\">\
-             <meta name=\"color-scheme\" content=\"dark light\">\
-             <title>{title}</title><link rel=\"icon\" type=\"image/png\" href=\"{mark}\">\
-             <style>{STYLE}</style></head>\n<body><main><header>\
-             <img src=\"{crab}\" alt=\"\" width=\"147\" height=\"129\"><h1>{heading}</h1></header>\n\
-             <p class=\"folio\">Served by {}, which announces what happened to the places people gather.</p>\n",
-            itself::NAME,
-        );
-        announced::announced(&mut out, &self.told);
+        let mut out = opened(self.base, self.domain, None);
+        announced::announced(&mut out, &self.told, self.base);
         if let Some(discovery) = &self.discovery {
             let _ = writeln!(
                 out,
@@ -108,15 +89,21 @@ impl Front<'_> {
                 escaped(discovery)
             );
         }
-        listed(
-            &mut out,
-            (
-                "feeds",
-                "Feeds",
-                "Each lists what it publishes, newest first.",
-            ),
-            &self.feeds,
-        );
+        if !self.feeds.is_empty() {
+            out.push_str(
+                "<section aria-labelledby=\"feeds\"><h2 id=\"feeds\">Feeds</h2><p>Each lists what it publishes, newest first, a page at a time, and as JSON for other heralds.</p><ul>",
+            );
+            for feed in &self.feeds {
+                let _ = write!(
+                    out,
+                    "<li><a href=\"{}\">{}</a> · <a href=\"{}\">JSON</a></li>",
+                    escaped(&archived(self.base, &feed.text)),
+                    escaped(&feed.text),
+                    escaped(&feed.href)
+                );
+            }
+            out.push_str("</ul></section>\n");
+        }
         listed(
             &mut out,
             (
@@ -136,15 +123,53 @@ impl Front<'_> {
                 "<p class=\"soft\">Its operator's status page is served here, and opens only to those the operator lets in.</p>\n",
             );
         }
-        let _ = writeln!(
-            out,
-            "</main><footer><div><h2>{name}</h2><p>Free software, MIT or Apache 2.0, you choose: \
-             <a href=\"{}\">{name} on GitHub</a>.</p></div></footer></body></html>",
-            herald_core::repository!(),
-            name = itself::NAME,
-        );
+        closed(&mut out);
         out
     }
+}
+
+/// Where the archive of the feed `name` is, under `base`.
+#[must_use]
+pub fn archived(base: &str, name: &str) -> String {
+    format!("{base}{RELEASES}/{}", Escaping::UNRESERVED.escape(name))
+}
+
+/// A page's opening under `base`, through its folio: its head, its style,
+/// and its header naming `domain`, or herald where none is named, its
+/// title led by `part` where one is given.
+fn opened(base: &str, domain: Option<&str>, part: Option<&str>) -> String {
+    let mark = escaped(&format!("{base}{MARK}"));
+    let crab = escaped(&format!("{base}{CRAB}"));
+    let heading = domain.map_or_else(|| itself::NAME.to_owned(), escaped);
+    let title = part
+        .into_iter()
+        .chain(domain)
+        .chain([itself::NAME])
+        .map(escaped)
+        .collect::<Vec<_>>()
+        .join(" | ");
+    format!(
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
+         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
+         <meta name=\"referrer\" content=\"no-referrer\">\
+         <meta name=\"color-scheme\" content=\"dark light\">\
+         <title>{title}</title><link rel=\"icon\" type=\"image/png\" href=\"{mark}\">\
+         <style>{STYLE}</style></head>\n<body><main><header>\
+         <img src=\"{crab}\" alt=\"\" width=\"147\" height=\"129\"><h1>{heading}</h1></header>\n\
+         <p class=\"folio\">Served by {}, which announces what happened to the places people gather.</p>\n",
+        itself::NAME,
+    )
+}
+
+/// A page's close: its imprint.
+fn closed(out: &mut String) {
+    let _ = writeln!(
+        out,
+        "</main><footer><div><h2>{name}</h2><p>Free software, MIT or Apache 2.0, you choose: \
+         <a href=\"{}\">{name} on GitHub</a>.</p></div></footer></body></html>",
+        herald_core::repository!(),
+        name = itself::NAME,
+    );
 }
 
 /// The section `id`, headed `heading` and told by `told`, listing
