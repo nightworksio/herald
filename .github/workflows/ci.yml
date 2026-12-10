@@ -1,6 +1,7 @@
 # The Rust gates: formatting, clippy, the suite with the architecture tests,
 # coverage, the dependency audits, the oldest supported toolchain, the wasm
-# build of the core, and mutation testing in shards (ADR-0008).
+# build of the core, and mutation testing in shards (ADR-0008). The heavy
+# jobs run where the change reaches what they build or read (ADR-0145).
 name: ci
 
 on:
@@ -107,11 +108,45 @@ jobs:
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: cargo nextest run --workspace --locked --profile ci
 
+  # Which heavy jobs run: on a pull request, those its diff reaches; on a
+  # push to main, those the change since the nearest green push or scheduled
+  # run on main reaches; on every other run, all of them (ADR-0145). A heavy
+  # job runs whatever this says where it fails.
+  reach:
+    if: *whole-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      compute: ${{ steps.reach.outputs.compute }}
+      wasm: ${{ steps.reach.outputs.wasm }}
+      image: ${{ steps.reach.outputs.image }}
+      msrv: ${{ steps.reach.outputs.msrv }}
+      coverage: ${{ steps.reach.outputs.coverage }}
+      dogfood: ${{ steps.reach.outputs.dogfood }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: reach
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/heavy.py ci
+
   # Every line of the workspace, less the platform-only entry points that the
   # serverless smoke tests run (ADR-0008) and the live checks, which run in
-  # live.yml against the real services (ADR-0120).
+  # live.yml against the real services (ADR-0120). It runs whole or not at
+  # all: a member's lines are covered by its dependents' tests too.
   coverage:
-    if: *whole-run
+    needs: reach
+    if: ${{ !cancelled() && !inputs.shard && !inputs.mutants && needs.reach.outputs.coverage != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services: *postgres
@@ -184,7 +219,8 @@ jobs:
   # RUSTUP_TOOLCHAIN takes precedence over rust-toolchain.toml, which would
   # otherwise hand this job the pinned toolchain.
   msrv:
-    if: *whole-run
+    needs: reach
+    if: ${{ !cancelled() && !inputs.shard && !inputs.mutants && needs.reach.outputs.msrv != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -232,7 +268,8 @@ jobs:
   # stores passes the conformance suite of its port, and the SQLite and
   # Postgres databases keep their waits.
   wasm:
-    if: *whole-run
+    needs: reach
+    if: ${{ !cancelled() && !inputs.shard && !inputs.mutants && needs.reach.outputs.wasm != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services: *postgres
@@ -278,7 +315,8 @@ jobs:
   # its host, Spin's databases included, which pass the store conformance;
   # the spin-postgres build joins the pieces the pieces writer keeps.
   compute:
-    if: *whole-run
+    needs: reach
+    if: ${{ !cancelled() && !inputs.shard && !inputs.mutants && needs.reach.outputs.compute != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services: *postgres
@@ -346,7 +384,8 @@ jobs:
   # under Compose with SQLite and with Postgres, and on a kind cluster from
   # the manifests and from the chart (ADR-0009).
   image:
-    if: *whole-run
+    needs: reach
+    if: ${{ !cancelled() && !inputs.shard && !inputs.mutants && needs.reach.outputs.image != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -377,32 +416,30 @@ jobs:
 
   # herald's own Action, built from this commit, announces a sample release
   # twice against the recorded-fixture server, and the second run must send
-  # nothing (ADR-0010), on every pull request and in the release's gate. The
+  # nothing (ADR-0010), with each store, on every pull request the change
+  # reaches it in and in the release's gate. The
   # Actions cache's prefix is this run's own, so a re-run starts from no
   # records. It runs herald's arguments as args lines, and on a pull request
   # refuses a write step asked by apply or by args (ADR-0009).
-  dogfood:
-    name: dogfood ${{ matrix.store }}
-    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
+  dogfood-markers:
+    name: dogfood markers
+    needs: reach
+    if: &dogfood ${{ !cancelled() && (github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')) && needs.reach.outputs.dogfood != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        store: [markers, actions-cache]
-    steps:
+    env:
+      DOGFOOD_STORE: markers
+    steps: &dogfood-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Start the recorded-fixture server
-        env:
-          STORE: ${{ matrix.store }}
         run: |
           set -euo pipefail
           sed "s/prefix = \"dogfood\"/prefix = \"dogfood-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"/" \
-            ".github/dogfood/${STORE}.toml" > "${RUNNER_TEMP}/herald.toml"
-          nohup python3 .github/scripts/fixture_server.py ".github/dogfood/${STORE}.json" 8787 \
+            ".github/dogfood/${DOGFOOD_STORE}.toml" > "${RUNNER_TEMP}/herald.toml"
+          nohup python3 .github/scripts/fixture_server.py ".github/dogfood/${DOGFOOD_STORE}.json" 8787 \
             > "${RUNNER_TEMP}/fixtures.log" 2>&1 &
           for _ in $(seq 50); do
             if curl -s -o /dev/null http://127.0.0.1:8787/__done; then
@@ -431,7 +468,7 @@ jobs:
           config: ${{ runner.temp }}/herald.toml
           tag: v0.0.0-dogfood
       - name: Dry-run the merge queues as herald's arguments, one to a line
-        if: matrix.store == 'markers'
+        if: env.DOGFOOD_STORE == 'markers'
         uses: ./ # zizmor: ignore[self-repository]
         env:
           HERALD_DISCORD_TOKEN: ci-discord-token
@@ -483,6 +520,16 @@ jobs:
             exit 1
           fi
           tail -n 1 "${RUNNER_TEMP}/fixtures.log"
+
+  dogfood-actions-cache:
+    name: dogfood actions-cache
+    needs: reach
+    if: *dogfood
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOGFOOD_STORE: actions-cache
+    steps: *dogfood-steps
 
   # What the mutants jobs mutate: a pull request its diff; the nightly run
   # the crates changed since the nearest ancestor a green scheduled run on
