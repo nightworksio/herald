@@ -166,14 +166,17 @@ pub(crate) fn on_actions(vars: &BTreeMap<String, String>) -> bool {
 }
 
 /// On GitHub Actions, every secret the run may resolve masked before
-/// anything else is printed, each of its lines on its own as well
+/// anything else is printed, each of its lines on its own as well, each as
+/// the exact value the runner reads back from the command: escaped as
+/// [`escaped`] escapes it and kept from [`say`], which would drop a
+/// control or format character the value holds and so mask another value
 /// (ADR-0007).
 pub(crate) fn masked(hidden: &[Secret], vars: &BTreeMap<String, String>, out: &mut dyn Write) {
     if !on_actions(vars) {
         return;
     }
     for secret in hidden {
-        say(out, &format!("::add-mask::{}", escaped(secret.expose())));
+        let _ = writeln!(out, "::add-mask::{}", escaped(secret.expose()));
     }
 }
 
@@ -279,8 +282,8 @@ pub(crate) fn say_json(to: &mut dyn Write, json: &str) {
     let _ = writeln!(to, "{shown}");
 }
 
-/// `message` as one workflow command's message: a line break would start
-/// another command.
+/// `message` as one workflow command's message, escaped as GitHub's
+/// runner unescapes it: a line break would start another command.
 pub(crate) fn escaped(message: &str) -> String {
     message
         .replace('%', "%25")

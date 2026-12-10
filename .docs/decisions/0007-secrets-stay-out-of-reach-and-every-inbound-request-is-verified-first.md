@@ -1,6 +1,6 @@
 # ADR-0007: Secrets stay out of argv, templates and logs, every inbound request is verified before it is parsed, and the supply chain is pinned and signed
 
-**Status:** Accepted; what the scrubber knows, and the least length it scrubs, superseded in part by [ADR-0089](0089-herald-s-log-takes-a-level-and-a-format-and-every-secret-herald-resolves-or-sends-is-scrubbed.md); decision 3's inbound table extended with the Teams bot by [ADR-0093](0093-a-teams-destination-posts-by-workflow-webhook-or-as-a-bot-in-every-cloud-and-the-bot-takes-commands.md); the signed supply chain extended by [ADR-0101](0101-every-release-file-carries-a-github-attestation-and-an-sbom-built-and-attested-in-a-reusable-workflow.md); the allowed git source extended by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
+**Status:** Accepted; what the scrubber knows, and the least length it scrubs, superseded in part by [ADR-0089](0089-herald-s-log-takes-a-level-and-a-format-and-every-secret-herald-resolves-or-sends-is-scrubbed.md); decision 3's inbound table extended with the Teams bot by [ADR-0093](0093-a-teams-destination-posts-by-workflow-webhook-or-as-a-bot-in-every-cloud-and-the-bot-takes-commands.md); the signed supply chain extended by [ADR-0101](0101-every-release-file-carries-a-github-attestation-and-an-sbom-built-and-attested-in-a-reusable-workflow.md); the allowed git source extended by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md); decision 1's masking amended in place on 2026-12-10
 **Date:** 2026-10-31
 
 ## Context
@@ -30,7 +30,14 @@ part of theirs.
      `Display` print its name and never its value. The type is the only way
      to hold one.
    - **Masking.** On Actions, herald masks every secret it resolves before its
-     first output.
+     first output, and each line of a value that spans lines on its own as
+     well. Each is registered with an `add-mask` workflow command holding its
+     exact value, escaped only as GitHub's runner unescapes a command's data
+     (`%` as `%25`, a carriage return as `%0D`, a line feed as `%0A`). No
+     character a printed line drops is dropped from it, so a value holding a
+     tab, another control character or a format character is masked as
+     itself. A value that is empty or only white space is not registered, as
+     the runner masks no such value.
    - **Redaction.** Every error, log line and dry run redacts secrets by name,
      as `«secret:HERALD_DISCORD_TOKEN»`. Credentials that travel in a URL, a
      webhook's path or query, are redacted the same way.

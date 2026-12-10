@@ -474,6 +474,59 @@ fn on_actions_every_secret_is_masked_before_anything_is_printed() {
     assert!(!local.out.contains("add-mask"), "{}", local.out);
 }
 
+fn runner_read(data: &str) -> String {
+    data.replace("%0D", "\r")
+        .replace("%0A", "\n")
+        .replace("%25", "%")
+}
+
+#[test]
+fn on_actions_each_secret_is_masked_as_the_exact_value_the_runner_reads_back() {
+    let cases: [(&str, char, &[&str]); 7] = [
+        ("tab\tand\u{1b}escape", '\t', &[]),
+        ("zero\u{200b}width", '\u{200b}', &[]),
+        ("byte\u{feff}order", '\u{feff}', &[]),
+        ("soft\u{ad}hyphen", '\u{ad}', &[]),
+        ("right\u{202e}to-left", '\u{202e}', &[]),
+        ("tag\u{e0041}character", '\u{e0041}', &[]),
+        (
+            "100% \r carriage\nline %0A literal",
+            '\r',
+            &["100% \r carriage", "line %0A literal"],
+        ),
+    ];
+    for (value, dropped, lines) in cases {
+        let mut setup = setup(CONFIG);
+        setup
+            .vars
+            .insert("GITHUB_ACTIONS".to_owned(), "true".to_owned());
+        setup
+            .vars
+            .insert("HERALD_DISCORD_TOKEN".to_owned(), value.to_owned());
+        setup
+            .vars
+            .insert("GITHUB_EVENT_NAME".to_owned(), "push".to_owned());
+        let run = herald(&setup, &World::default(), &ANNOUNCE);
+        let mut read: Vec<String> = run
+            .out
+            .split(['\r', '\n'])
+            .filter_map(|line| line.strip_prefix("::add-mask::"))
+            .map(runner_read)
+            .filter(|data| !["github-token", "store-key"].contains(&data.as_str()))
+            .collect();
+        read.sort_unstable();
+        let mut meant: Vec<&str> = std::iter::once(value)
+            .chain(lines.iter().copied())
+            .collect();
+        meant.sort_unstable();
+        assert_eq!(read, meant, "{value:?}");
+        let mut said = Vec::new();
+        crate::output::say(&mut said, value);
+        let said = String::from_utf8(said).unwrap();
+        assert!(!said.trim_end_matches('\n').contains(dropped), "{said:?}");
+    }
+}
+
 /// `world`'s forge answering for the tag `v1`, a lightweight one with no
 /// Release.
 fn with_tag(world: &World) {
