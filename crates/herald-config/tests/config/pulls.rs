@@ -37,7 +37,7 @@ fn a_source_naming_a_peer_pulls_the_feed_served_where_the_peer_is() {
             .unwrap();
     assert_eq!(
         api(&config, "up"),
-        "https://herald.example/h/herald/v1/feeds/releases"
+        "https://herald.example/h/v1/feeds/releases"
     );
     assert_eq!(
         loaded("[sources.up]\nkind = \"herald\"\npeer = \"elsewhere\"\nfeed = \"releases\"\n")
@@ -59,7 +59,7 @@ fn a_static_log_is_read_from_a_peer_whose_keys_rotate_by_hand_only() {
 
 #[test]
 fn a_source_pinning_its_own_keys_pins_none_a_peer_pins_or_revoked() {
-    let url = "url = \"https://other.example/herald/v1/feeds/releases\"";
+    let url = "url = \"https://other.example/v1/feeds/releases\"";
     let config = loaded(&format!(
         "[sources.other]\nkind = \"herald\"\n{url}\nkeys = [\"{}\"]\n",
         key(2)
@@ -67,7 +67,7 @@ fn a_source_pinning_its_own_keys_pins_none_a_peer_pins_or_revoked() {
     .unwrap();
     assert_eq!(
         api(&config, "other"),
-        "https://other.example/herald/v1/feeds/releases"
+        "https://other.example/v1/feeds/releases"
     );
     let pinned = loaded(&format!(
         "[sources.other]\nkind = \"herald\"\n{url}\nkeys = [\"{}\"]\n",

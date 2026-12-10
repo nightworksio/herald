@@ -90,10 +90,7 @@ fn a_push_is_signed_by_the_instance_s_newest_key_to_the_peer_it_names() {
     );
     assert_eq!(
         pushed(&config),
-        (
-            "https://peer.example/h/herald/v1/inbox/releases".to_owned(),
-            false
-        )
+        ("https://peer.example/h/v1/inbox/releases".to_owned(), false)
     );
 }
 

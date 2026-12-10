@@ -49,7 +49,7 @@ peer = "org"
 feed = "releases"
 [sources.pinned]
 kind = "herald"
-url = "https://pinned.example/herald/v1/feeds/releases"
+url = "https://pinned.example/v1/feeds/releases"
 keys = ["{pinned}"]
 static = true
 [[routes]]
@@ -127,20 +127,20 @@ fn doctor_shows_the_instance_among_its_peers_as_json() {
     assert_eq!(federation["peers"][1]["private"], false);
     assert_eq!(
         federation["feeds"],
-        json!([{ "name": "feed", "url": "https://herald.example/herald/v1/feeds/feed", "served": false }])
+        json!([{ "name": "feed", "url": "https://herald.example/v1/feeds/feed", "served": false }])
     );
     assert_eq!(
         federation["pushes"],
         json!([{
             "name": "mirror",
             "peer": "org",
-            "inbox": "https://herald.peer.example/herald/v1/inbox/up.stream",
+            "inbox": "https://herald.peer.example/v1/inbox/up.stream",
             "private": true,
             "id_token": false,
         }, {
             "name": "quietly",
             "peer": "quiet",
-            "inbox": "https://quiet.peer.example/herald/v1/inbox/up",
+            "inbox": "https://quiet.peer.example/v1/inbox/up",
             "private": false,
             "id_token": true,
         }])
@@ -234,9 +234,9 @@ fn doctor_shows_the_instance_among_its_peers_as_lines_and_reads_each_peer_online
             format!(
                 "peers.quiet: https://quiet.peer.example, pinning {older}, rotation manual, rate 120/m, most 2MiB, no private event goes to it."
             ),
-            "destinations.feed: the feed https://herald.example/herald/v1/feeds/feed, not served on this layer.".to_owned(),
-            "destinations.mirror: pushes to peers.org at https://herald.peer.example/herald/v1/inbox/up.stream, private events too.".to_owned(),
-            "destinations.quietly: pushes to peers.quiet at https://quiet.peer.example/herald/v1/inbox/up, public events alone, presenting the run's ID token.".to_owned(),
+            "destinations.feed: the feed https://herald.example/v1/feeds/feed, not served on this layer.".to_owned(),
+            "destinations.mirror: pushes to peers.org at https://herald.peer.example/v1/inbox/up.stream, private events too.".to_owned(),
+            "destinations.quietly: pushes to peers.quiet at https://quiet.peer.example/v1/inbox/up, public events alone, presenting the run's ID token.".to_owned(),
             "apps.api: takes ID tokens of https://api-issuer.example meant for https://herald.example/api.".to_owned(),
             "apps.runs: takes ID tokens of https://issuer.example meant for https://herald.example, standing for runs-ci.".to_owned(),
             "sources.inbox: pulls no feed, and takes pushes.".to_owned(),
@@ -272,7 +272,7 @@ fn doctor_shows_the_instance_among_its_peers_as_lines_and_reads_each_peer_online
         "{report}"
     );
     let unnamed = setup_of(&format!(
-        "{CONFIG}[sources.pinned]\nkind = \"herald\"\nurl = \"https://pinned.example/herald/v1/feeds/releases\"\nkeys = [\"{}\"]\n",
+        "{CONFIG}[sources.pinned]\nkind = \"herald\"\nurl = \"https://pinned.example/v1/feeds/releases\"\nkeys = [\"{}\"]\n",
         ed25519_public(&PINNED)
     ));
     let lines = herald(&unnamed, &world, &["doctor"]);

@@ -116,8 +116,8 @@ pub struct Limits<'a> {
     pub accept_pause: Duration,
     /// Where a host's own timers ask for rounds, where they do.
     pub timers: Option<HostTimers<'a>>,
-    /// The secret a request for a round at `/herald/round/<kind>` carries;
-    /// with none, no request runs a round.
+    /// The secret a request for a round at `/round/<kind>` under the base
+    /// carries; with none, no request runs a round.
     pub secret: Option<&'a Secret>,
 }
 
@@ -374,7 +374,9 @@ where
         },
         None => request.uri().path().to_owned(),
     };
-    if let Some(round) = Round::named(request.method().as_str(), &path) {
+    if let Some(round) = herald_flows::under(&serving.config.server.base, &path)
+        .and_then(|under| Round::named(request.method().as_str(), under))
+    {
         let authorization = request
             .headers()
             .get(AUTHORIZATION)

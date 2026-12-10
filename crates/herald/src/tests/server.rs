@@ -246,7 +246,7 @@ async fn rounded(port: u16, secret: &str, answer: &RefCell<String>) {
         .await
         .unwrap();
     let request = format!(
-        "POST /herald/round/housekeep HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {secret}\r\nContent-Length: 0\r\n\r\n"
+        "POST /round/housekeep HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {secret}\r\nContent-Length: 0\r\n\r\n"
     );
     stream.write_all(request.as_bytes()).await.unwrap();
     let mut read = String::new();

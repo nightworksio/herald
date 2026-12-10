@@ -10,9 +10,9 @@ pub const ROUND_SECRET: &str = "HERALD_ROUND_SECRET";
 pub const RAN: &str = "the round ran";
 
 /// A scheduled round a host with no timer of its own asks for over HTTP:
-/// `POST /herald/round/poll`, `/herald/round/report`,
-/// `/herald/round/merge` or `/herald/round/housekeep`, carrying the secret
-/// as a bearer token.
+/// `POST /round/poll`, `/round/report`, `/round/merge` or
+/// `/round/housekeep` under `[server] base`, carrying the secret as a
+/// bearer token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Round {
     /// Every source polled, then every report due announced.
@@ -36,14 +36,14 @@ pub fn unasked() -> String {
 }
 
 impl Round {
-    /// The round `path` names, where it names one.
+    /// The round `path`, under the base, names, where it names one.
     #[must_use]
     pub fn named(method: &str, path: &str) -> Option<Self> {
         match (method, path) {
-            ("POST", "/herald/round/poll") => Some(Self::Poll),
-            ("POST", "/herald/round/report") => Some(Self::Report),
-            ("POST", "/herald/round/merge") => Some(Self::Merge),
-            ("POST", "/herald/round/housekeep") => Some(Self::Housekeep),
+            ("POST", "/round/poll") => Some(Self::Poll),
+            ("POST", "/round/report") => Some(Self::Report),
+            ("POST", "/round/merge") => Some(Self::Merge),
+            ("POST", "/round/housekeep") => Some(Self::Housekeep),
             _ => None,
         }
     }
@@ -73,24 +73,15 @@ mod tests {
 
     #[test]
     fn a_round_is_named_by_its_path_and_only_on_a_post() {
+        assert_eq!(Round::named("POST", "/round/poll"), Some(Round::Poll));
+        assert_eq!(Round::named("POST", "/round/report"), Some(Round::Report));
+        assert_eq!(Round::named("POST", "/round/merge"), Some(Round::Merge));
         assert_eq!(
-            Round::named("POST", "/herald/round/poll"),
-            Some(Round::Poll)
-        );
-        assert_eq!(
-            Round::named("POST", "/herald/round/report"),
-            Some(Round::Report)
-        );
-        assert_eq!(
-            Round::named("POST", "/herald/round/merge"),
-            Some(Round::Merge)
-        );
-        assert_eq!(
-            Round::named("POST", "/herald/round/housekeep"),
+            Round::named("POST", "/round/housekeep"),
             Some(Round::Housekeep)
         );
-        assert_eq!(Round::named("GET", "/herald/round/poll"), None);
-        assert_eq!(Round::named("POST", "/herald/round/other"), None);
+        assert_eq!(Round::named("GET", "/round/poll"), None);
+        assert_eq!(Round::named("POST", "/round/other"), None);
     }
 
     #[test]

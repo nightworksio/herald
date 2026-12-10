@@ -91,7 +91,7 @@ test("herald serves on Node, keeping its records in a SQLite file", async () => 
   const health = await fetch(`http://127.0.0.1:${port}/healthz`);
   const unknown = await fetch(`http://127.0.0.1:${port}/nowhere`);
   const root = await front(await fetch(`http://127.0.0.1:${port}/`));
-  const round = await fetch(`http://127.0.0.1:${port}/herald/round/housekeep`, {
+  const round = await fetch(`http://127.0.0.1:${port}/round/housekeep`, {
     method: "POST",
     headers: { authorization: "Bearer local" },
   });

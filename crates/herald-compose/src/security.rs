@@ -52,8 +52,8 @@ pub const NEVER: &[(&str, &str, &str)] = &[
 const TOKENS: &str = "\n## The status and store tokens\n\n\
      | Token | Sent as | What it opens |\n\
      |-------|---------|---------------|\n\
-     | each token whose SHA-256 `[status] tokens` holds, as `herald token status` prints it | `Authorization: Bearer <token>` | `/herald/status.json`, the status page's JSON, and nothing else (ADR-0099) |\n\
-     | each token whose SHA-256 `[store] tokens` holds, as `herald token store` prints it, on a `d1` or `durable-object` store | `Authorization: Bearer <token>` | the Worker's `/herald/store`, where it runs the statements herald keeps its records with: whoever holds one reads and writes every record above, sealed ones as sealed, as a run of herald does, and reaches what `herald queue`, `herald status`, `herald rerun --apply` and `herald peer log` reach; with none, the Worker serves no store endpoint (ADR-0119) |\n";
+     | each token whose SHA-256 `[status] tokens` holds, as `herald token status` prints it | `Authorization: Bearer <token>` | `/status.json`, the status page's JSON, and nothing else (ADR-0099) |\n\
+     | each token whose SHA-256 `[store] tokens` holds, as `herald token store` prints it, on a `d1` or `durable-object` store | `Authorization: Bearer <token>` | the Worker's `/store`, where it runs the statements herald keeps its records with: whoever holds one reads and writes every record above, sealed ones as sealed, as a run of herald does, and reaches what `herald queue`, `herald status`, `herald rerun --apply` and `herald peer log` reach; with none, the Worker serves no store endpoint (ADR-0119) |\n";
 /// Where a secret is read, and where each credential the Action's deploy
 /// takes goes: each claim, the test that holds it and the file the test is
 /// in.

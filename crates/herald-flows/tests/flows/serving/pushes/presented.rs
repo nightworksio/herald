@@ -243,7 +243,7 @@ fn a_run_s_push_that_does_not_hold_is_refused_and_kept_only_once_counted() {
     );
     let elsewhere = presented(
         &world,
-        "/herald/v1/inbox/other",
+        "/v1/inbox/other",
         &token(),
         &release_of("github.com/42/v1"),
     );

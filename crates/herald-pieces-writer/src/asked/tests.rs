@@ -1,7 +1,7 @@
 use super::*;
 
 const HELD: &str = "0123456789abcdef0123456789abcdef";
-const PATH: &str = "/herald/pieces/HERALD_APP_KEY";
+const PATH: &str = "/pieces/HERALD_APP_KEY";
 
 fn bearing(token: &str) -> String {
     format!("Bearer {token}")
@@ -103,24 +103,23 @@ fn a_path_that_names_no_secret_is_not_found() {
         "/",
         ROUTE,
         "/herald/pieces",
-        "/herald/round/poll",
-        "/herald/pieces/HERALD-APP-KEY",
-        "/herald/pieces/HERALD_APP_KEY/1",
-        "/herald/pieces/HERALD_APP_KEY?x=1",
+        "/round/poll",
+        "/pieces/HERALD-APP-KEY",
+        "/pieces/HERALD_APP_KEY/1",
+        "/pieces/HERALD_APP_KEY?x=1",
         longer.as_str(),
     ] {
         assert_eq!(
             asked("DELETE", path, Some(&authorization), Some(HELD), b""),
             Err(Refused {
                 status: 404,
-                reason:
-                    "the writer answers /herald/pieces/<NAME> alone, NAME in letters, digits and _"
-                        .to_owned(),
+                reason: "the writer answers /pieces/<NAME> alone, NAME in letters, digits and _"
+                    .to_owned(),
             }),
             "{path}"
         );
     }
-    for path in [longest.as_str(), "/herald/pieces/key_2", "/herald/pieces/a"] {
+    for path in [longest.as_str(), "/pieces/key_2", "/pieces/a"] {
         assert_eq!(
             status_of(asked("DELETE", path, Some(&authorization), Some(HELD), b"")),
             200,

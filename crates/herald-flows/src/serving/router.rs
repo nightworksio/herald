@@ -239,13 +239,13 @@ mod tests {
         assert_eq!(uncomposed("GET", "/herald/healthz", "/herald"), Some(up));
         assert_eq!(uncomposed("GET", "/healthz", "/herald"), None);
         assert_eq!(uncomposed("GET", "/heraldhealthz", "/herald"), None);
-        let mark = uncomposed("GET", "/herald/herald/mark.png?v=1", "/herald").unwrap();
+        let mark = uncomposed("GET", "/herald/mark.png?v=1", "/herald").unwrap();
         assert_eq!(
             (mark.status, mark.kind, mark.body.as_slice()),
             (200, "image/png", herald_pages::MARK_PNG)
         );
-        assert_eq!(uncomposed("POST", "/herald/mark.png", ""), None);
-        let crab = uncomposed("GET", "/herald/crab.png", "").unwrap();
+        assert_eq!(uncomposed("POST", "/mark.png", ""), None);
+        let crab = uncomposed("GET", "/crab.png", "").unwrap();
         assert_eq!(
             (crab.kind, crab.body.as_slice()),
             ("image/png", herald_pages::CRAB_PNG)

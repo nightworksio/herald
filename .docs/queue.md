@@ -541,7 +541,7 @@ A window begins at `at`, then each `every` after it until the day ends. A
 report's name is a source a route names: no source, app, other report or
 rule may share it.
 Each poll announces every report whose window began, after its sources;
-`POST /herald/round/report` announces the reports alone, for a host that
+`POST /round/report` announces the reports alone, for a host that
 times them apart. A report of a window is announced once: its identity is
 `report/<name>/<window start>`, and herald remembers the window once no
 route stopped.

@@ -1,6 +1,6 @@
 # ADR-0044: An instance is found by its discovery document, and `[federation]` holds its identity
 
-**Status:** Accepted; its feeds and signed answers extended by [ADR-0046](0046-a-herald-feed-publishes-each-public-event-as-a-proved-envelope-and-the-api-signs-every-answer.md), its peers and `[federation]`'s revoked keys and field bound by [ADR-0047](0047-a-peer-is-pinned-by-the-keys-its-operator-confirms.md), and the page at the root of herald's base linking it by [ADR-0141](0141-the-root-of-herald-s-base-answers-a-page-linking-only-what-the-host-serves-to-anyone-a-redirect-or-nothing.md)
+**Status:** Accepted; its feeds and signed answers extended by [ADR-0046](0046-a-herald-feed-publishes-each-public-event-as-a-proved-envelope-and-the-api-signs-every-answer.md), its peers and `[federation]`'s revoked keys and field bound by [ADR-0047](0047-a-peer-is-pinned-by-the-keys-its-operator-confirms.md), and the page at the root of herald's base linking it by [ADR-0141](0141-the-root-of-herald-s-base-answers-a-page-linking-only-what-the-host-serves-to-anyone-a-redirect-or-nothing.md); its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own
 **Date:** 2026-11-17
 
 ## Context

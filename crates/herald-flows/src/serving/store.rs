@@ -1,4 +1,4 @@
-//! The database of the store a Worker keeps, served at `/herald/store` to
+//! The database of the store a Worker keeps, served at `/store` to
 //! a token `[store] tokens` holds, so the CLI reaches the store through the
 //! Worker: each request one transaction of the statements herald keeps its
 //! records with, run in the Worker's own database, and every reply

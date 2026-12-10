@@ -466,7 +466,7 @@ pub(crate) fn token(token: Option<String>, out: &mut dyn Write, err: &mut dyn Wr
     say(out, &format!("The status page's token: {token}"));
     say(
         out,
-        "Give it to the reader of /herald/status.json as its bearer token, and keep its hash in herald.toml under [status]:",
+        "Give it to the reader of /status.json as its bearer token, and keep its hash in herald.toml under [status]:",
     );
     say(out, &format!("tokens = [\"sha256:{}\"]", digest(&token)));
     say(

@@ -1,0 +1,85 @@
+//! What the page tells of each entry the instance's feeds list: its title
+//! linked where it names a link, its project, its day and its feed, and its
+//! notes, Markdown rendered as HTML that shows its raw HTML as text, keeps
+//! only web and mail links, shows each link's address, and links an image
+//! rather than showing it (ADR-0141).
+
+use std::fmt::Write as _;
+
+use herald_core::{Bullet, Emphases, Escape, Fences, Heading, Links, Markup, convert};
+use jiff::Timestamp;
+
+use crate::html::escaped;
+
+/// How an entry's notes are written: HTML beside a plain body the page
+/// does not show.
+const NOTES: Markup = Markup {
+    escape: Escape::Neutral,
+    links: Links::Spelled,
+    heading: Heading::Bare,
+    marks: Emphases {
+        emphasis: "",
+        strong: "",
+        strike: "",
+    },
+    fences: Fences::None,
+    bullet: Bullet::Symbol('-'),
+    html: true,
+    pills: None,
+};
+
+/// How an entry's day is written.
+const DAY: &str = "%-d %B %Y";
+
+/// One entry a feed of the instance lists.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Told {
+    /// The feed that lists it.
+    pub feed: String,
+    /// Its project.
+    pub project: String,
+    /// Its title.
+    pub title: String,
+    /// When it happened.
+    pub occurred: Timestamp,
+    /// Where it leads: its release, else its first link.
+    pub link: Option<String>,
+    /// Its notes, as Markdown.
+    pub notes: String,
+}
+
+/// The section telling `told`, newest first, the first one's notes open,
+/// and where the older ones are; nothing where there is none.
+pub(super) fn announced(out: &mut String, told: &[Told]) {
+    if told.is_empty() {
+        return;
+    }
+    out.push_str("<section aria-labelledby=\"announced\"><h2 id=\"announced\">Announced</h2>\n");
+    for (at, entry) in told.iter().enumerate() {
+        let title = escaped(&entry.title);
+        let heading = entry.link.as_ref().map_or_else(
+            || title.clone(),
+            |link| format!("<a href=\"{}\">{title}</a>", escaped(link)),
+        );
+        let _ = write!(
+            out,
+            "<article><h3>{heading}</h3><p class=\"byline\">{} · <time datetime=\"{}\">{}</time> · in {}</p>",
+            escaped(&entry.project),
+            entry.occurred,
+            entry.occurred.strftime(DAY),
+            escaped(&entry.feed),
+        );
+        if let Some(notes) = convert(&entry.notes, NOTES)
+            .html
+            .filter(|notes| !notes.is_empty())
+        {
+            let open = if at == 0 { " open" } else { "" };
+            let _ = write!(
+                out,
+                "<details{open}><summary>Notes</summary><div class=\"notes\">{notes}</div></details>"
+            );
+        }
+        out.push_str("</article>\n");
+    }
+    out.push_str("<p class=\"soft\">Older entries are listed by each feed below.</p></section>\n");
+}

@@ -100,11 +100,11 @@ fn the_page_on_the_instance_s_domain_links_only_what_the_domain_serves_to_anyone
         .iter()
         .map(|feed| feed["url"].as_str().unwrap())
         .collect();
-    assert_eq!(listed, ["https://herald.example/herald/v1/feeds/releases"]);
+    assert_eq!(listed, ["https://herald.example/v1/feeds/releases"]);
     assert_eq!(
         hrefs(&shown),
         [
-            "/herald/mark.png",
+            "/mark.png",
             "https://herald.example/.well-known/herald",
             listed[0],
             "https://herald.example/users/deploys",
@@ -143,7 +143,7 @@ fn the_page_on_the_instance_s_domain_links_only_what_the_domain_serves_to_anyone
         PROXY_PEER,
         &herald_core::digest(STATUS_TOKEN),
         &herald_core::digest(APP_TOKEN),
-        "/herald/status",
+        "/status",
     ] {
         assert!(!shown.contains(private), "{private}: {shown}");
     }
@@ -155,7 +155,7 @@ fn a_page_on_another_host_names_and_links_nothing_of_the_instance() {
     let shown = page(&world.answer(&on(&[("Host", "other.example")], "/")));
     assert_eq!(
         hrefs(&shown),
-        ["/herald/mark.png", "https://github.com/nightworksio/herald"]
+        ["/mark.png", "https://github.com/nightworksio/herald"]
     );
     assert!(shown.contains("<h1>herald</h1>"), "{shown}");
     assert!(!shown.contains("herald.example"), "{shown}");
@@ -174,7 +174,7 @@ fn a_page_on_an_actor_s_domain_with_no_instance_lists_its_actors_alone() {
     assert_eq!(
         hrefs(&shown),
         [
-            "/herald/mark.png",
+            "/mark.png",
             "https://herald.example/users/deploys",
             ACTOR,
             "https://github.com/nightworksio/herald",
@@ -206,11 +206,7 @@ actor = "deploys"
     let shown = page(&world.answer(&get("/")));
     assert_eq!(
         hrefs(&shown),
-        [
-            "/herald/mark.png",
-            ACTOR,
-            "https://github.com/nightworksio/herald",
-        ]
+        ["/mark.png", ACTOR, "https://github.com/nightworksio/herald",]
     );
 }
 
@@ -219,7 +215,7 @@ fn the_page_lies_under_the_base_and_takes_get_alone() {
     let world = world("[server]\nbase = \"/tools\"\n");
     for path in ["/tools", "/tools/"] {
         let shown = page(&world.answer(&get(path)));
-        assert_eq!(hrefs(&shown)[0], "/tools/herald/mark.png", "{path}");
+        assert_eq!(hrefs(&shown)[0], "/tools/mark.png", "{path}");
     }
     assert_eq!(world.answer(&get("/")).reply.status, 404);
     let posted = world.answer(&Inbound {
@@ -260,7 +256,7 @@ fn a_root_set_to_redirect_sends_a_get_to_its_address() {
 #[test]
 fn herald_s_mark_and_crab_are_served_whatever_the_root_answers() {
     let world = world("[server]\nroot = \"none\"\n");
-    let mark = world.answer(&on(&[], "/herald/mark.png"));
+    let mark = world.answer(&on(&[], "/mark.png"));
     assert_eq!(
         (
             mark.reply.status,
@@ -272,7 +268,7 @@ fn herald_s_mark_and_crab_are_served_whatever_the_root_answers() {
     for (name, value) in herald_pages::IMAGE_HEADERS {
         assert_eq!(header(&mark, name), Some(value), "{name}");
     }
-    let crab = world.answer(&on(&[], "/herald/crab.png"));
+    let crab = world.answer(&on(&[], "/crab.png"));
     assert_eq!(
         (
             crab.reply.status,
@@ -281,7 +277,7 @@ fn herald_s_mark_and_crab_are_served_whatever_the_root_answers() {
         ),
         (200, "image/png", herald_pages::CRAB_PNG)
     );
-    for path in ["/herald/mark.png", "/herald/crab.png"] {
+    for path in ["/mark.png", "/crab.png"] {
         let posted = world.answer(&Inbound {
             method: "POST",
             ..get(path)
@@ -301,9 +297,110 @@ fn an_actor_s_avatar_is_herald_s_mark_as_the_host_serves_it() {
         serde_json::json!({
             "type": "Image",
             "mediaType": "image/png",
-            "url": "https://herald.example/herald/mark.png",
+            "url": "https://herald.example/mark.png",
         })
     );
-    let icon = world.answer(&get("/herald/mark.png"));
+    let icon = world.answer(&get("/mark.png"));
     assert_eq!((icon.reply.status, icon.reply.kind), (200, "image/png"));
+}
+
+fn envelope(identity: &str, title: &str, visibility: &str, occurred: &str) -> serde_json::Value {
+    serde_json::json!({
+        "type": "herald:Event",
+        "visibility": visibility,
+        "identity": identity,
+        "kind": "release",
+        "project": "nightworksio/herald",
+        "title": title,
+        "body": format!("## {title}\n\n- notes of {title}"),
+        "links": { "release": format!("https://github.com/nightworksio/herald/releases/{identity}") },
+        "occurred": occurred,
+    })
+}
+
+fn fed(world: &World, feed: &str, envelopes: Vec<serde_json::Value>) {
+    use herald_ports::Published as _;
+    let feed_of = envelopes
+        .into_iter()
+        .fold(herald_core::Feed::default(), |kept, envelope| {
+            kept.entered(envelope, 100)
+        });
+    pollster::block_on(world.store.inner.put_feed(
+        &herald_core::DestinationName::new(feed),
+        &feed_of,
+        None,
+    ))
+    .unwrap();
+}
+
+fn announced(world: &World) {
+    fed(
+        world,
+        "releases",
+        vec![
+            envelope("v1", "herald 1.0.0", "public", "2026-12-01T10:00:00Z"),
+            envelope("v2", "private 2.0.0", "private", "2026-12-02T10:00:00Z"),
+            envelope("v3", "internal 3.0.0", "internal", "2026-12-03T10:00:00Z"),
+            serde_json::json!({ "type": "herald:Tombstone", "identity": "v0", "deleted": "2026-12-04T10:00:00Z" }),
+            envelope("v4", "herald 1.1.0", "public", "2026-12-05T10:00:00Z"),
+        ],
+    );
+    fed(
+        world,
+        "unlisted",
+        vec![envelope(
+            "v9",
+            "unlisted 9.0.0",
+            "public",
+            "2026-12-09T10:00:00Z",
+        )],
+    );
+}
+
+#[test]
+fn the_page_tells_the_newest_public_entries_of_the_feeds_the_discovery_document_lists() {
+    let world = world("");
+    let before = page(&world.answer(&get("/")));
+    assert!(!before.contains("<article"), "{before}");
+    announced(&world);
+    let shown = page(&world.answer(&get("/")));
+    assert!(
+        shown.contains(
+            "<a href=\"https://github.com/nightworksio/herald/releases/v4\">herald 1.1.0</a>"
+        ),
+        "{shown}"
+    );
+    assert!(shown.contains(">herald 1.0.0</a>"), "{shown}");
+    assert!(
+        shown.find("herald 1.1.0") < shown.find("herald 1.0.0"),
+        "{shown}"
+    );
+    assert!(shown.contains("<h2>herald 1.1.0</h2>"), "{shown}");
+    for unshown in [
+        "private 2.0.0",
+        "internal 3.0.0",
+        "unlisted 9.0.0",
+        "releases/v0",
+    ] {
+        assert!(!shown.contains(unshown), "{unshown}: {shown}");
+    }
+    let first = world("[server]\nroot = { entries = 1 }\n");
+    announced(&first);
+    let one = page(&first.answer(&get("/")));
+    assert_eq!(one.matches("<article").count(), 1, "{one}");
+    assert!(one.contains("herald 1.1.0"), "{one}");
+    let links = world("[server]\nroot = { entries = 0 }\n");
+    announced(&links);
+    let bare = page(&links.answer(&get("/")));
+    assert!(!bare.contains("<article"), "{bare}");
+    assert!(bare.contains("/v1/feeds/releases"), "{bare}");
+}
+
+#[test]
+fn a_feed_the_store_cannot_read_tells_nothing_and_the_page_still_answers() {
+    let mut world = world("");
+    announced(&world);
+    world.store.fault = Fault::ReadsFeeds;
+    let shown = page(&world.answer(&get("/")));
+    assert!(!shown.contains("<article"), "{shown}");
 }

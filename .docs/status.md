@@ -146,9 +146,9 @@ Every host answering herald's requests serves the record as a page where
 `[status] serve = true`, off where absent
 ([ADR-0099](decisions/0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md)):
 
-- `GET /herald/status` is the page, server-rendered HTML with no script;
-  `GET /herald/status.json` its JSON, `{"version": 1, "at": ..., "entries": [...], "unshown": N, "uncounted": N, "refused": [...]}`;
-  `GET /herald/status.css` its stylesheet. Each lies under `[server] base`,
+- `GET /status` is the page, server-rendered HTML with no script;
+  `GET /status.json` its JSON, `{"version": 1, "at": ..., "entries": [...], "unshown": N, "uncounted": N, "refused": [...]}`;
+  `GET /status.css` its stylesheet. Each lies under `[server] base`,
   takes `GET` alone, and answers as no page where `serve` is off.
 - It shows the newest `[status] most` entries (200 where absent), private
   ones among them, one row for each route of an event. A press is shown by
@@ -198,7 +198,7 @@ Every host answering herald's requests serves the record as a page where
     sign-in holds.
   - `"redirect"`: the forge's own sign-in page, asked with a `state` the
     pending sign-in holds and a PKCE S256 challenge. The forge sends the
-    viewer back to `/herald/status/signed-in` under `[server] url`, the
+    viewer back to `/status/signed-in` under `[server] url`, the
     callback URL the application names; herald checks the state, exchanges
     the code with the verifier and the client secret `client_secret` names,
     and answers a page that opens the status page alone. It needs `[server]

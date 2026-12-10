@@ -17,7 +17,9 @@ mod link;
 mod proxy;
 mod sign_in;
 
-pub use front::{CRAB, CRAB_PNG, FRONT_HEADERS, Front, IMAGE_HEADERS, Listed, MARK, MARK_PNG};
+pub use front::{
+    CRAB, CRAB_PNG, FRONT_HEADERS, Front, IMAGE_HEADERS, Listed, MARK, MARK_PNG, Told,
+};
 pub use html::escaped;
 pub use link::{LINK_LASTS, LINK_PURPOSE, Link};
 pub use proxy::{Unproxied, proxied};
@@ -27,13 +29,13 @@ pub use sign_in::{
 };
 
 /// Where the page is served, under the server's base.
-pub const PAGE: &str = "/herald/status";
+pub const PAGE: &str = "/status";
 
 /// Where the page's JSON is served, under the server's base.
-pub const JSON: &str = "/herald/status.json";
+pub const JSON: &str = "/status.json";
 
 /// Where the page's stylesheet is served, under the server's base.
-pub const STYLESHEET: &str = "/herald/status.css";
+pub const STYLESHEET: &str = "/status.css";
 
 /// The page's stylesheet as the page links it, beside the page.
 pub const LINKED: &str = "status.css";

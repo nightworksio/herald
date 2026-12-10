@@ -208,7 +208,7 @@ fn each_mistake_in_a_sign_in_is_named_by_its_key() {
             format!(
                 "{SIGN_IN}flows = [\"redirect\"]\nclient_secret = {{ secret = \"HERALD_STATUS_SECRET\" }}\n"
             ),
-            "status.sign_in.flows: the redirect sends the viewer back to /herald/status/signed-in under [server] url",
+            "status.sign_in.flows: the redirect sends the viewer back to /status/signed-in under [server] url",
         ),
         (
             format!("{SIGN_IN}client_secret = {{ secret = \"HERALD_STATUS_SECRET\" }}\n"),

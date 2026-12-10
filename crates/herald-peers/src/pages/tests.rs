@@ -11,7 +11,7 @@ const INSTANCE: Instance<'static> = Instance {
     repository: "https://github.com/nightworksio/herald",
 };
 
-const HEAD: &str = "https://owner.example/log/herald/v1/feeds/releases";
+const HEAD: &str = "https://owner.example/log/v1/feeds/releases";
 
 const LOG: Log = Log {
     sequence: 7,
@@ -43,8 +43,8 @@ fn a_feed_s_pages_are_its_buckets_newest_first_the_newest_at_the_feed_s_url() {
         urls,
         [
             HEAD,
-            "https://owner.example/log/herald/v1/pages/releases/1",
-            "https://owner.example/log/herald/v1/pages/releases/0",
+            "https://owner.example/log/v1/pages/releases/1",
+            "https://owner.example/log/v1/pages/releases/0",
         ]
     );
     assert_eq!(
@@ -90,7 +90,7 @@ fn an_empty_feed_is_one_page_listing_nothing_and_a_page_size_of_none_is_one() {
     assert_eq!(single[1].url, INSTANCE.page_of("releases", 2));
     assert_eq!(
         INSTANCE.page_of("a b", 4),
-        "https://owner.example/log/herald/v1/pages/a%20b/4"
+        "https://owner.example/log/v1/pages/a%20b/4"
     );
 }
 
@@ -281,7 +281,7 @@ fn each_reason_a_log_is_not_read_says_what_is_wrong() {
         ),
         (
             Unsigned::Unlisted(HEAD.to_owned()),
-            "the static log lists no feed at https://owner.example/log/herald/v1/feeds/releases",
+            "the static log lists no feed at https://owner.example/log/v1/feeds/releases",
         ),
     ] {
         assert_eq!(why.to_string(), said);

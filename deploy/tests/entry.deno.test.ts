@@ -65,7 +65,7 @@ Deno.test("Deno's entry answers where it is told to listen, and runs a round ask
     const health = await up(base);
     equal(await front(await fetch(`${base}/`)), FRONT);
     const round = (secret?: string) =>
-      fetch(`${base}/herald/round/housekeep`, {
+      fetch(`${base}/round/housekeep`, {
         method: "POST",
         headers: secret ? { authorization: `Bearer ${secret}` } : {},
       });

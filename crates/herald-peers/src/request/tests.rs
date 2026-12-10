@@ -3,7 +3,7 @@ use crate::digest::content_digest;
 use crate::keys::method;
 use crate::message::{Covered, Unsigned};
 
-const URL: &str = "https://herald.example/herald/v1/inbox/releases";
+const URL: &str = "https://herald.example/v1/inbox/releases";
 const BODY: &[u8] = b"{\"version\":1}";
 const NOW: i64 = 1_800_000_000;
 

@@ -1,6 +1,6 @@
 # ADR-0119: The CLI reaches a store a Worker keeps through the Worker's store endpoint, with a store token
 
-**Status:** Accepted; extends [ADR-0017](0017-herald-runs-wherever-code-runs-from-one-native-binary-and-one-wasm-module.md) decision 5's `d1` and `durable-object` stores and [ADR-0002](0002-three-layers-of-support-and-a-doctor-that-names-the-gaps.md)'s doctor
+**Status:** Accepted; extends [ADR-0017](0017-herald-runs-wherever-code-runs-from-one-native-binary-and-one-wasm-module.md) decision 5's `d1` and `durable-object` stores and [ADR-0002](0002-three-layers-of-support-and-a-doctor-that-names-the-gaps.md)'s doctor; its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own
 **Date:** 2026-12-06
 
 ## Context

@@ -169,7 +169,7 @@ pub(crate) fn token(token: Option<String>, out: &mut dyn Write, err: &mut dyn Wr
     say(out, &format!("tokens = [\"sha256:{}\"]", digest(&token)));
     say(
         out,
-        "Whoever holds it reads and writes every record the Worker's store keeps, at its /herald/store. herald prints it only this once, and keeps nothing but its hash.",
+        "Whoever holds it reads and writes every record the Worker's store keeps, at its /store. herald prints it only this once, and keeps nothing but its hash.",
     );
     DONE
 }

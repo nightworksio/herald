@@ -68,7 +68,7 @@ fn rfc_9421_s_ed25519_example_signs_as_the_rfc_shows() {
 fn request(fields: &[(String, String)]) -> Message<'_> {
     Message {
         method: "POST",
-        url: "https://peer.example/herald/v1/inbox",
+        url: "https://peer.example/v1/inbox",
         status: None,
         fields,
     }
@@ -106,7 +106,7 @@ fn a_request_herald_signs_is_checked_by_its_verifier_and_a_changed_one_is_not() 
     assert_eq!(shown.meets(demands), Ok(()));
     assert!(verify(&public(&key), &shown.base, &shown.signature));
     let posted_elsewhere = Message {
-        url: "https://peer.example/herald/v1/other",
+        url: "https://peer.example/v1/other",
         ..request(&fields)
     };
     let moved = presented(&posted_elsewhere, FIELD_MOST).unwrap();

@@ -7,6 +7,6 @@ export async function front(response) {
     status: response.status,
     type: response.headers.get("content-type"),
     policy: (response.headers.get("content-security-policy") ?? "").startsWith("default-src 'none'; style-src 'sha256-"),
-    icon: page.includes('<link rel="icon" type="image/png" href="/herald/mark.png">'),
+    icon: page.includes('<link rel="icon" type="image/png" href="/mark.png">'),
   };
 }

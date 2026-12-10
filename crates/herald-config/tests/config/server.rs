@@ -58,7 +58,7 @@ fn a_config_without_a_server_table_serves_with_the_defaults() {
     );
     assert_eq!(config.server.keys, KeyCache::Memory);
     assert_eq!(config.server.url, None);
-    assert_eq!(config.server.root, Root::Page);
+    assert_eq!(config.server.root, Root::Page { entries: 10 });
     assert!(!config.server.keys_in_store());
     assert_eq!(config.server.keys_refreshed.as_secs(), 3_600);
     assert_eq!(config.server.keys_reread.as_secs(), 60);
@@ -440,7 +440,9 @@ fn root(written: &str) -> Root {
 
 #[test]
 fn the_root_answers_herald_s_page_none_or_a_redirect_to_a_web_address() {
-    assert_eq!(root("\"page\""), Root::Page);
+    assert_eq!(root("\"page\""), Root::Page { entries: 10 });
+    assert_eq!(root("{ entries = 0 }"), Root::Page { entries: 0 });
+    assert_eq!(root("{ entries = 80 }"), Root::Page { entries: 80 });
     assert_eq!(root("\"none\""), Root::Nothing);
     for (written, kept) in [
         ("https://herald.build", "https://herald.build/"),
@@ -479,9 +481,16 @@ fn a_redirect_from_the_root_to_no_safe_web_address_is_named() {
             "{written}: {wrong}"
         );
     }
+    let many = errors(&format!("{EXAMPLE}\n[server]\nroot = {{ entries = 81 }}\n"));
+    assert!(
+        many.contains("server.root.entries: the page tells at most 80 entries, a feed's longest page; make entries at most that"),
+        "{many}"
+    );
     for written in [
         "\"pages\"",
         "{ redirect = \"https://a.example\", code = 301 }",
+        "{ entries = 3, redirect = \"https://a.example\" }",
+        "{ entries = -1 }",
         "true",
     ] {
         let wrong = errors(&format!("{EXAMPLE}\n[server]\nroot = {written}\n"));

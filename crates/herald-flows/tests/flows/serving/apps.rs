@@ -296,8 +296,8 @@ fn the_app_api_serves_no_board_or_report_so_its_surface_is_never_advised() {
         "/api/projects/herald/advisories",
         "/api/views/queue",
         "/api/reports/daily",
-        "/herald/v1/views/queue",
-        "/herald/v1/reports/daily",
+        "/v1/views/queue",
+        "/v1/reports/daily",
     ] {
         let asked = Inbound {
             method: "GET",

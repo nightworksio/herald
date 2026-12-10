@@ -65,16 +65,34 @@ pub struct Server {
 }
 
 /// What `/` under the base answers (ADR-0141).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Root {
-    /// herald's own page, linking only what the host already serves to
-    /// anyone.
-    #[default]
-    Page,
+    /// herald's own page, telling as many of the newest entries the
+    /// instance's feeds list as `entries` says, and linking only what the
+    /// host already serves to anyone.
+    Page {
+        /// How many of the newest entries it tells; none, its links alone.
+        entries: usize,
+    },
     /// Nothing: a 404, as a path herald does not serve.
     Nothing,
     /// A redirect to this address.
     Redirect(String),
+}
+
+impl Root {
+    /// How many entries the page tells where the config says nothing.
+    pub const ENTRIES: usize = 10;
+    /// The most entries the page may tell: a feed's longest page.
+    pub const ENTRIES_MOST: usize = herald_peers::feed::PAGE_MOST;
+}
+
+impl Default for Root {
+    fn default() -> Self {
+        Self::Page {
+            entries: Self::ENTRIES,
+        }
+    }
 }
 
 /// How the work a request leaves keeps within its host's limits: herald
@@ -210,7 +228,7 @@ impl Default for Server {
             listen: Self::LISTEN.to_owned(),
             base: String::new(),
             url: None,
-            root: Root::Page,
+            root: Root::default(),
             jobs: Self::JOBS,
             queue: Self::JOBS,
             connections: Self::CONNECTIONS,

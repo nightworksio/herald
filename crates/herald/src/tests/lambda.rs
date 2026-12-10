@@ -329,7 +329,7 @@ fn a_round_asked_with_its_secret_runs_and_says_what_it_did() {
     let round = json!({
         "version": "2.0",
         "requestContext": { "http": { "method": "POST" } },
-        "rawPath": "/herald/round/poll",
+        "rawPath": "/round/poll",
         "rawQueryString": "",
         "headers": { "authorization": "Bearer round-secret" },
         "isBase64Encoded": false,
@@ -520,7 +520,7 @@ fn the_root_is_herald_s_page_and_the_mark_is_handed_back_as_base64() {
             "isBase64Encoded": false,
         })
     };
-    invoked(&world, vec![asked("/"), asked("/herald/mark.png")]);
+    invoked(&world, vec![asked("/"), asked("/mark.png")]);
     herald(&function(CONFIG, true), &world, &LAMBDA);
     let given = given(&world);
     let page = &given[0].1;
@@ -536,7 +536,7 @@ fn the_root_is_herald_s_page_and_the_mark_is_handed_back_as_base64() {
         page["body"]
             .as_str()
             .unwrap()
-            .contains("href=\"/herald/mark.png\""),
+            .contains("href=\"/mark.png\""),
         "{page}"
     );
     let mark = &given[1].1;

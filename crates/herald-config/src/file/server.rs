@@ -30,10 +30,12 @@ pub(crate) struct ServerFile {
     #[schemars(with = "Option<String>")]
     pub(crate) url: Option<Spanned<String>>,
     /// What `/` under `base` answers: `"page"` where absent, herald's own
-    /// page, naming herald and linking only what the host already serves to
-    /// anyone, its discovery document, feeds and actors; `"none"`, a 404, as
-    /// a path herald does not serve; or `{ redirect = "https://…" }`, a
-    /// redirect to that address, HTTPS, or plain HTTP on a loopback host.
+    /// page, naming herald, telling the newest 10 entries its feeds list and
+    /// linking only what the host already serves to anyone, its discovery
+    /// document, feeds and actors; `{ entries = N }`, the page telling the
+    /// newest `N`, from 0, links alone, to 80; `"none"`, a 404, as a path
+    /// herald does not serve; or `{ redirect = "https://…" }`, a redirect to
+    /// that address, HTTPS, or plain HTTP on a loopback host.
     #[schemars(with = "Option<RootFile>")]
     pub(crate) root: Option<Spanned<RootFile>>,
     /// How many pieces of work it does at once, each an announcement, an
@@ -89,12 +91,27 @@ pub(crate) struct ServerFile {
 #[serde(untagged)]
 #[serde(rename = "Root")]
 pub(crate) enum RootFile {
-    /// `"page"` where absent, herald's own page, naming herald and linking
-    /// only what the host already serves to anyone; or `"none"`, a 404, as
-    /// a path herald does not serve.
+    /// `"page"` where absent, herald's own page, telling the newest 10
+    /// entries its feeds list and linking only what the host already serves
+    /// to anyone; or `"none"`, a 404, as a path herald does not serve.
     Named(RootName),
+    /// herald's own page, telling as many of the newest entries its feeds
+    /// list as this says.
+    Page(PageFile),
     /// A `GET` of `/` sent on to another address, answered 303.
     Redirect(RedirectFile),
+}
+
+/// herald's own page at `/`, and how many entries it tells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[serde(rename = "RootPage")]
+pub(crate) struct PageFile {
+    /// How many of the newest entries the instance's feeds list the page
+    /// tells, newest first, each with its notes: from 0, the page's links
+    /// alone, to 80.
+    #[schemars(range(max = crate::config::Root::ENTRIES_MOST))]
+    pub(crate) entries: usize,
 }
 
 /// herald's own page at `/`, or none.

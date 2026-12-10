@@ -88,7 +88,7 @@ a route the config no longer has has its records forgotten.
 - `herald server` wakes when the earliest record it holds falls due.
 - A serverless host announces at its platform's next scheduled round.
 - `wasi:http`, Spin and Fastly announce at the next
-  `POST /herald/round/*`.
+  `POST /round/*`.
 - Actions announces at the next scheduled `herald poll` or
   `herald housekeep` run, or the next run for an event.
 

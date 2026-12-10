@@ -26,7 +26,7 @@ pub(crate) mod tombstones;
 
 pub(crate) const PEER: &str = "https://peer.example";
 pub(crate) const DOMAIN: &str = "peer.example";
-pub(crate) const FEED: &str = "https://peer.example/herald/v1/feeds/releases";
+pub(crate) const FEED: &str = "https://peer.example/v1/feeds/releases";
 pub(crate) const DISCOVERY: &str = "https://peer.example/.well-known/herald";
 pub(crate) const OLD: [u8; 32] = [7; 32];
 pub(crate) const NEW: [u8; 32] = [8; 32];

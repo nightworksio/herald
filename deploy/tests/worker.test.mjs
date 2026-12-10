@@ -61,7 +61,7 @@ async function within(worker, check) {
 }
 
 async function ran(worker, round) {
-  return worker.dispatchFetch(`http://localhost/herald/round/${round}`, {
+  return worker.dispatchFetch(`http://localhost/round/${round}`, {
     method: "POST",
     headers: { authorization: `Bearer ${SECRET}` },
   });
@@ -109,7 +109,7 @@ test("the Worker answers, keeping its records in D1 through one batch per transa
     assert.equal(health.status, 200);
     assert.equal(await health.text(), "herald is up");
     assert.deepEqual(await front(await worker.dispatchFetch("http://localhost/")), FRONT);
-    const unheld = await worker.dispatchFetch("http://localhost/herald/round/housekeep", { method: "POST" });
+    const unheld = await worker.dispatchFetch("http://localhost/round/housekeep", { method: "POST" });
     assert.equal(unheld.status, 401);
     const held = await ran(worker, "housekeep");
     assert.equal(held.status, 200);

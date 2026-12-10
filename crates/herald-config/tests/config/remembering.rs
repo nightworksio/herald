@@ -191,7 +191,7 @@ body = "{{ event.body }}"
 
 fn pulling(store: &str, source: &str) -> Result<(), String> {
     let text = format!(
-        "version = 1\n[store]\n{store}\n[sources.up]\nkind = \"herald\"\nurl = \"https://herald.example/herald/v1/feeds/releases\"\nkeys = [\"{}\"]\n{source}\n",
+        "version = 1\n[store]\n{store}\n[sources.up]\nkind = \"herald\"\nurl = \"https://herald.example/v1/feeds/releases\"\nkeys = [\"{}\"]\n{source}\n",
         herald_peers::multibase::ed25519_public(&[1; 32])
     );
     load(

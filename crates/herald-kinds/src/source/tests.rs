@@ -856,12 +856,12 @@ impl crate::Pull for Empty {
 fn a_pull_reaches_its_feed_s_origin_alone_and_checks_nothing_of_its_own() {
     let http = crate::reach::tests::Silent;
     let pull = Polling::Pull(Arc::new(Empty(
-        "https://peer.example/herald/v1/feeds/releases".to_owned(),
+        "https://peer.example/v1/feeds/releases".to_owned(),
     )));
-    assert_eq!(pull.api(), "https://peer.example/herald/v1/feeds/releases");
+    assert_eq!(pull.api(), "https://peer.example/v1/feeds/releases");
     assert_eq!(
         pull.base(),
-        Base::At("https://peer.example/herald/v1/feeds/releases")
+        Base::At("https://peer.example/v1/feeds/releases")
     );
     assert_eq!(pollster::block_on(pull.probed(&http)), Vec::new());
     let plain = Plain { token: None };

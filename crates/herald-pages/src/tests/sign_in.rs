@@ -201,29 +201,26 @@ fn the_sign_in_pages_post_and_link_under_the_base_and_escape_every_value() {
     let linked = Linked { base: "/b\"" };
     let both = linked.sign_in((true, true));
     assert!(
-        both.contains("<form method=\"post\" action=\"/b&quot;/herald/status/device\">"),
+        both.contains("<form method=\"post\" action=\"/b&quot;/status/device\">"),
         "{both}"
     );
     assert!(
-        both.contains("<a href=\"/b&quot;/herald/status/redirect\">"),
+        both.contains("<a href=\"/b&quot;/status/redirect\">"),
         "{both}"
     );
-    assert!(
-        both.contains("href=\"/b&quot;/herald/status.css\""),
-        "{both}"
-    );
+    assert!(both.contains("href=\"/b&quot;/status.css\""), "{both}");
     assert!(
         !both.contains("<script") && !both.contains("http-equiv"),
         "{both}"
     );
     let device = Linked { base: "" }.sign_in((true, false));
     assert!(
-        device.contains("/herald/status/device") && !device.contains("redirect"),
+        device.contains("/status/device") && !device.contains("redirect"),
         "{device}"
     );
     let redirect = Linked { base: "" }.sign_in((false, true));
     assert!(
-        !redirect.contains("<form") && redirect.contains("/herald/status/redirect"),
+        !redirect.contains("<form") && redirect.contains("/status/redirect"),
         "{redirect}"
     );
     let shown = Linked { base: "" }.device(
@@ -232,10 +229,7 @@ fn the_sign_in_pages_post_and_link_under_the_base_and_escape_every_value() {
         false,
     );
     assert!(shown.contains("<code>&lt;CODE&gt;</code>"), "{shown}");
-    assert!(
-        shown.contains("action=\"/herald/status/device/done\""),
-        "{shown}"
-    );
+    assert!(shown.contains("action=\"/status/device/done\""), "{shown}");
     assert!(
         shown.contains("name=\"token\" value=\"tok&quot;en\""),
         "{shown}"
@@ -248,17 +242,17 @@ fn the_sign_in_pages_post_and_link_under_the_base_and_escape_every_value() {
     );
     let signed = Linked { base: "/b" }.signed_in();
     assert!(
-        signed.contains("<meta http-equiv=\"refresh\" content=\"0;url=/b/herald/status\">"),
+        signed.contains("<meta http-equiv=\"refresh\" content=\"0;url=/b/status\">"),
         "{signed}"
     );
-    assert!(signed.contains("<a href=\"/b/herald/status\">"), "{signed}");
+    assert!(signed.contains("<a href=\"/b/status\">"), "{signed}");
     assert_eq!(
         (DEVICE, DONE, REDIRECT, SIGNED_IN, COOKIE),
         (
-            "/herald/status/device",
-            "/herald/status/device/done",
-            "/herald/status/redirect",
-            "/herald/status/signed-in",
+            "/status/device",
+            "/status/device/done",
+            "/status/redirect",
+            "/status/signed-in",
             "__Host-herald-status"
         )
     );

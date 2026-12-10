@@ -18,6 +18,8 @@ use super::replies::{Answered, LOCATION, headed, missing, replied, text_reply, u
 use super::{Inbound, Serving};
 use crate::acting::Found;
 
+mod announced;
+
 /// The image `png`, herald's mark or its crab, served alike on every host.
 pub(super) fn pictured(png: &'static [u8]) -> Answered {
     headed(replied(status::OK, media::PNG, png), &IMAGE_HEADERS)
@@ -34,24 +36,26 @@ pub(super) async fn rooted<S: Store, C: Clock, G, V, H, P, K>(
             text_reply(status::SEE_OTHER, "herald answers this address elsewhere"),
             &[(LOCATION, to.as_str())],
         ),
-        (Root::Page, "GET") => headed(
+        (Root::Page { entries }, "GET") => headed(
             replied(
                 status::OK,
                 media::HTML,
-                front(serving, inbound).await.html(),
+                front(serving, inbound, *entries).await.html(),
             ),
             &FRONT_HEADERS,
         ),
-        (Root::Page | Root::Redirect(_), _) => unmethodical(allowed::GET),
+        (Root::Page { .. } | Root::Redirect(_), _) => unmethodical(allowed::GET),
     }
 }
 
 /// What the page shows on the host `inbound` asks: the instance's
-/// discovery document and its feeds where the host is the instance's
-/// domain, and each actor served there by a route's own name.
+/// discovery document, its feeds and their newest `entries` entries where
+/// the host is the instance's domain, and each actor served there by a
+/// route's own name.
 async fn front<'a, S: Store, C: Clock, G, V, H, P, K>(
     serving: &Serving<'a, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
+    entries: usize,
 ) -> Front<'a> {
     let host = inbound.host();
     let instance = instance(serving, host);
@@ -59,11 +63,13 @@ async fn front<'a, S: Store, C: Clock, G, V, H, P, K>(
     let domain = instance
         .map(|instance| instance.domain)
         .or_else(|| actors.first().map(|(domain, _)| *domain));
+    let names = instance.map_or_else(Vec::new, |_| feeds(serving));
+    let told = announced::told(serving, &names, entries).await;
     let feeds = instance.map_or_else(Vec::new, |instance| {
-        feeds(serving)
-            .into_iter()
+        names
+            .iter()
             .map(|name| Listed {
-                text: name.to_owned(),
+                text: (*name).to_owned(),
                 href: instance.feed(name),
             })
             .collect()
@@ -74,6 +80,7 @@ async fn front<'a, S: Store, C: Clock, G, V, H, P, K>(
         discovery: instance.map(|instance| instance.discovery()),
         feeds,
         actors: actors.into_iter().map(|(_, listed)| listed).collect(),
+        told,
         status: serving.config.status.serve,
     }
 }

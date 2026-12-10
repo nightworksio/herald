@@ -19,7 +19,7 @@ fn viewer(forge: Forge, api: Option<&str>, web: Option<&str>) -> Arc<dyn Viewer>
 }
 
 const ASKED: Authorizing<'static> = Authorizing {
-    callback: "https://herald.example/herald/status/signed-in",
+    callback: "https://herald.example/status/signed-in",
     state: "st&te",
     challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
 };
@@ -31,7 +31,7 @@ fn a_viewer_is_sent_to_the_forge_s_authorize_page_with_the_state_and_a_pkce_chal
     assert_eq!(github.api(), "https://api.github.com");
     assert_eq!(
         github.authorize(ASKED).unwrap(),
-        "https://github.com/login/oauth/authorize?client_id=Iv23liStatus&redirect_uri=https%3A%2F%2Fherald.example%2Fherald%2Fstatus%2Fsigned-in&state=st%26te&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256"
+        "https://github.com/login/oauth/authorize?client_id=Iv23liStatus&redirect_uri=https%3A%2F%2Fherald.example%2Fstatus%2Fsigned-in&state=st%26te&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256"
     );
     let signing = github.signing().unwrap();
     assert_eq!(
@@ -139,7 +139,7 @@ fn a_code_is_exchanged_with_the_client_secret_and_the_verifier_for_the_viewer_s_
         assert_eq!(request.url.redacted(), token_url);
         assert_eq!(
             String::from_utf8(request.body.clone()).unwrap(),
-            "client_id=Iv23liStatus&client_secret=client-secret-value&code=c%26de&redirect_uri=https%3A%2F%2Fherald.example%2Fherald%2Fstatus%2Fsigned-in&code_verifier=verifier-value&grant_type=authorization_code"
+            "client_id=Iv23liStatus&client_secret=client-secret-value&code=c%26de&redirect_uri=https%3A%2F%2Fherald.example%2Fstatus%2Fsigned-in&code_verifier=verifier-value&grant_type=authorization_code"
         );
         let refused = |http: &ScriptedHttp| {
             pollster::block_on(viewer.exchanged(http, exchanging))

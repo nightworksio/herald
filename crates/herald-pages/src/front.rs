@@ -9,13 +9,17 @@ use herald_core::itself;
 
 use crate::html::escaped;
 
+mod announced;
+
+pub use announced::Told;
+
 pub use herald_core::itself::MARK;
 
 /// herald's mark, the crab and its trumpet, as a PNG 256 pixels square.
 pub const MARK_PNG: &[u8] = include_bytes!("mark.png");
 
 /// Where the crab the page shows is served, under the server's base.
-pub const CRAB: &str = "/herald/crab.png";
+pub const CRAB: &str = "/crab.png";
 
 /// The crab and its trumpet cut out, as herald.build's masthead draws it:
 /// one pixel a cell, the rest transparent.
@@ -35,7 +39,7 @@ const STYLE: &str = include_str!("front.css");
 /// its SHA-256, the letters that style carries, and images from herald
 /// alone.
 pub const FRONT_HEADERS: [(&str, &str); 6] = crate::headers(
-    "default-src 'none'; style-src 'sha256-JojE1QGHy85lG2EiDc3HtlmncgGC3+Zi/1sXkg8aLPo='; font-src data:; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "default-src 'none'; style-src 'sha256-hfE3FcyV9pu8hQMUNnSCIhf9Zqhy2uoz2Uu+bLGFD0c='; font-src data:; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 );
 
 /// A link the page lists: what it reads as, and where it leads.
@@ -63,6 +67,8 @@ pub struct Front<'a> {
     pub feeds: Vec<Listed>,
     /// Each actor served on the domain, by its handle.
     pub actors: Vec<Listed>,
+    /// The newest entries the feeds list, newest first.
+    pub told: Vec<Told>,
     /// Whether the host serves the operator's status page.
     pub status: bool,
 }
@@ -93,6 +99,7 @@ impl Front<'_> {
              <p class=\"folio\">Served by {}, which announces what happened to the places people gather.</p>\n",
             itself::NAME,
         );
+        announced::announced(&mut out, &self.told);
         if let Some(discovery) = &self.discovery {
             let _ = writeln!(
                 out,

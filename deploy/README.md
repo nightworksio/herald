@@ -23,10 +23,10 @@ holding sessions and each Workers AI model's `[ai]` binding
 | Node and Bun | `node/` | `sqlite`, `postgres`, `deno-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | the config's `[schedule]` |
 | AWS Lambda | `lambda/` | `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | an EventBridge schedule |
 | Azure Functions | `azure/` | `sqlite`, `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | timer triggers |
-| `wasmtime serve`, wasmCloud and other `wasi:http` hosts | `component/` | `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
-| Spin | `spin/` | `sqlite`, `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
-| Spin with neither SQLite nor models, as Akamai Functions | `spin/spin-postgres.toml` | `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
-| Fastly Compute | `fastly/` | `fastly-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /herald/round/*` |
+| `wasmtime serve`, wasmCloud and other `wasi:http` hosts | `component/` | `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /round/*` |
+| Spin | `spin/` | `sqlite`, `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /round/*` |
+| Spin with neither SQLite nor models, as Akamai Functions | `spin/spin-postgres.toml` | `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /round/*` |
+| Fastly Compute | `fastly/` | `fastly-kv`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | `POST /round/*` |
 | A container, Compose, Kubernetes and Helm | `compose/`, `kubernetes/`, `helm/herald/` | `sqlite`, `postgres`, `dynamodb`, `git-branch`, `forgejo-branch`, `gitlab-branch`, `markers`, `repo-variables` | the config's `[schedule]` |
 
 On every host that keeps `sqlite`, a transaction waits up to the store's
@@ -205,7 +205,7 @@ deploy it [from the Action](#from-the-action).
 - `[store] kind = "durable-object"` keeps records in the `HeraldObject`
   Durable Object's SQLite storage, through the `HERALD` binding.
 - Where `[store] tokens` holds a token, as `herald token store` prints it,
-  the Worker serves either store's database at `/herald/store`, running only
+  the Worker serves either store's database at `/store`, running only
   the statements herald keeps its records with; with none, it serves no
   such path. The CLI reaches the store there: set `[server] url` to the
   Worker's address and `HERALD_STORE_TOKEN`, or the secret `[store] token`
@@ -291,10 +291,10 @@ Put the `herald` binary from the release's
 
 ## Asking for a round over HTTP
 
-Every host runs a round when asked over HTTP: `POST /herald/round/poll`,
-`/herald/round/report`, `/herald/round/merge` or `/herald/round/housekeep`, carrying
+Every host runs a round when asked over HTTP: `POST /round/poll`,
+`/round/report`, `/round/merge` or `/round/housekeep`, carrying
 `Authorization: Bearer` and the secret `HERALD_ROUND_SECRET`. A poll announces
-every report whose window began after its sources; `/herald/round/report`
+every report whose window began after its sources; `/round/report`
 announces the reports alone, for a host that times them apart. With that secret unset, no request runs a round. The
 `wasi:http` component, Spin and Fastly Compute have no timer of their own, so
 call them this way from any scheduler.
@@ -304,7 +304,7 @@ call them this way from any scheduler.
 A merge round takes the steps of herald's own merge queues ([`.docs/merging.md`](../.docs/merging.md)) with
 `applied_by = "rounds"`, and, on the host serving herald's endpoint, those
 with `"server"`. Every poll round is followed by a merge round, and `POST
-/herald/round/merge` asks for one alone. A webhook of a `"server"` queue's
+/round/merge` asks for one alone. A webhook of a `"server"` queue's
 source also wakes its steps, each host by its own deferral:
 
 | Host | What a webhook wakes |
@@ -425,7 +425,7 @@ The pieces writer writes them. It is a component of its own,
 `cargo build --release --target wasm32-wasip2 -p herald-pieces-writer`).
 Akamai Functions keeps a key-value store to one application, so the writer
 runs in herald's: `spin/spin-postgres-pieces.toml` is `spin-postgres.toml`
-with the writer added at `/herald/pieces/...`. herald itself writes no piece.
+with the writer added at `/pieces/...`. herald itself writes no piece.
 Deploy the writer only while the pieces are set up:
 
 1. Deploy herald with the writer, its own secret a fresh random value of at
@@ -441,7 +441,7 @@ Deploy the writer only while the pieces are set up:
 
    ```sh
    curl --fail-with-body -X PUT -H "Authorization: Bearer ${writer}" \
-     --data-binary @app-key.pem https://<app>/herald/pieces/HERALD_APP_KEY
+     --data-binary @app-key.pem https://<app>/pieces/HERALD_APP_KEY
    ```
 
    The writer answers `HERALD_APP_KEY is kept in 2 pieces`. It sets each
@@ -456,7 +456,7 @@ Deploy the writer only while the pieces are set up:
 The writer answers nothing while its secret is unset or shorter than 32
 characters, and refuses a request that does not hold it as
 `Authorization: Bearer`, compared in constant time. It answers `PUT` and
-`DELETE` on `/herald/pieces/<NAME>` alone, `NAME` in letters, digits and `_`,
+`DELETE` on `/pieces/<NAME>` alone, `NAME` in letters, digits and `_`,
 and refuses a value that is empty or longer than 16 pieces hold.
 
 A model with `kind = "spin"` is asked through Spin's `llm` interface, in a

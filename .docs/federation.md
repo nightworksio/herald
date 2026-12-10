@@ -51,15 +51,20 @@ script, and nothing asked of another host, light or dark as the reader's
 system asks, in herald.build's design. It names the domain and links the
 discovery document and each feed where it is asked on `[federation]
 domain`, and each actor a route names as its one actor on the host asked,
-by its handle; elsewhere it names herald alone. It links nothing a config
+by its handle; elsewhere it names herald alone. On the federation domain
+it also tells the newest entries those feeds list, newest first, with each
+one's project, day, link and notes, the notes rendered from Markdown with raw
+HTML shown as text and images linked rather than loaded; only a public
+event's envelope is told. It links nothing a config
 keeps private, and says only that a status page is served, where one is.
-The page shows herald.build's crab, served at `/herald/crab.png`; herald's
+The page shows herald.build's crab, served at `/crab.png`; herald's
 mark, the page's icon and every ActivityPub actor's avatar (`icon`), is
-served at `/herald/mark.png`, both under the base.
+served at `/mark.png`, both under the base.
 
 ```toml
 [server]
-root = "page"                                 # where absent
+root = "page"                                 # where absent: 10 entries
+# root = { entries = 0 }                      # its links alone, up to 80
 # root = "none"                               # a 404, as before
 # root = { redirect = "https://herald.build" } # a GET is answered 303
 ```
@@ -75,7 +80,7 @@ event a route takes is published as an envelope of what of it is public
 (its identity, kind, project, title, body, links, the attributes its kind
 declares, when it happened, and its forge, host and repository), proved by
 the newest `[federation]` key, and listed newest first at
-`/herald/v1/feeds/<destination>` on the federation domain:
+`/v1/feeds/<destination>` on the federation domain:
 
 ```toml
 [destinations.releases]
@@ -91,7 +96,7 @@ destination = "releases"
 - The feed keeps the newest `keep` envelopes (1000, at most 4000, fewer where the store's records hold fewer), lists `page` of them a page (20, at most 80), each `?before=<sequence>` the next, and tags each page for `If-None-Match`. An envelope takes at most `envelope` (`"16KiB"`, at most `"64KiB"`), and a longer event's body is cut, marked `"cut": true`.
 - An edited or late Release enters again first, under a new sequence, in place of its older envelope.
 - Only an event herald sees as public enters. Where a published event is no longer public, its envelope gives way to a tombstone. A route declared `private` to a feed does not load unless `[doctor] private_to_public = "warn"`.
-- Every answer under `/herald/v1`, and the discovery document, carries an HTTP message signature by the newest key over its status, type, `Content-Digest`, tag, and the method and URL asked, valid for `[federation] signed_for` (`"5m"`, at most `"20m"`).
+- Every answer under `/v1`, and the discovery document, carries an HTTP message signature by the newest key over its status, type, `Content-Digest`, tag, and the method and URL asked, valid for `[federation] signed_for` (`"5m"`, at most `"20m"`).
 - The markers store keeps no feed, and a feed needs `[federation]`'s `domain` and `keys`. The discovery document and NodeInfo list each feed.
 
 ## Peers
@@ -185,7 +190,7 @@ peers = { herald-example-net = { actions = ["push"], until = "2027-06-01T00:00:0
 ```
 
 - A grant names `actions` (`"push"`), `until` (an RFC 3339 string or a TOML datetime with its offset; never where absent) and `namespaces`, the identities the peer may give as they are, as a pulled source's `namespaces` does for its peer. herald.toml does not load unless the peer's `grants` and the source's `peers` name the same grant. A source naming neither `peer` and `feed` nor `url` takes only what the peers it grants push, and pins no keys of its own.
-- The peer posts one envelope or tombstone to `POST /herald/v1/inbox/<source>`. herald keeps nothing of a request before one of its sender's rates counts it. It reads the body only once it carries an RFC 9421 signature by a key that stands for a peer over `@method`, `@target-uri`, `content-type` and `Content-Digest`, created and expiring within `[server] inbound.replay_window` of now, with a nonce, and the body is no larger than that peer's `most`; then the digest must name the body and the signature hold. Then its nonce is looked up, writing nothing: a nonce seen before counts only against the peer's replays (`[federation] replay_rate`, `"120/m"`, at most `"480/m"`), so a captured request replayed spends none of the peer's own rate, and a new one counts against the peer's `rate` however it is answered after, its nonce kept even where it is refused past the rate, so no signed request is taken twice before it expires. Two pushes racing with one nonce are taken once. Past either rate, `429`, and only the first of the window is audited. A peer has at most `[federation] refused_nonces` (2400, at most 9600) nonces of requests refused past its rate kept every 20 minutes; past them herald holds it, taking nothing of it and keeping nothing more until every request it made has expired, and audits the hold once. `herald doctor` names the setting wherever a peer is granted a push. The source must grant the peer `push` until later than now. The envelope is then taken as a pull of the peer takes it: under `herald/<peer>/`, but where the peer's grant gives its identity as it is, its proof holding for the instance that made it, newer than the source's, within `peer_share`. Its proof is kept in the source's cursor before herald answers `202`; its event is then announced, or its tombstone withdraws, as a pulled one would.
+- The peer posts one envelope or tombstone to `POST /v1/inbox/<source>`. herald keeps nothing of a request before one of its sender's rates counts it. It reads the body only once it carries an RFC 9421 signature by a key that stands for a peer over `@method`, `@target-uri`, `content-type` and `Content-Digest`, created and expiring within `[server] inbound.replay_window` of now, with a nonce, and the body is no larger than that peer's `most`; then the digest must name the body and the signature hold. Then its nonce is looked up, writing nothing: a nonce seen before counts only against the peer's replays (`[federation] replay_rate`, `"120/m"`, at most `"480/m"`), so a captured request replayed spends none of the peer's own rate, and a new one counts against the peer's `rate` however it is answered after, its nonce kept even where it is refused past the rate, so no signed request is taken twice before it expires. Two pushes racing with one nonce are taken once. Past either rate, `429`, and only the first of the window is audited. A peer has at most `[federation] refused_nonces` (2400, at most 9600) nonces of requests refused past its rate kept every 20 minutes; past them herald holds it, taking nothing of it and keeping nothing more until every request it made has expired, and audits the hold once. `herald doctor` names the setting wherever a peer is granted a push. The source must grant the peer `push` until later than now. The envelope is then taken as a pull of the peer takes it: under `herald/<peer>/`, but where the peer's grant gives its identity as it is, its proof holding for the instance that made it, newer than the source's, within `peer_share`. Its proof is kept in the source's cursor before herald answers `202`; its event is then announced, or its tombstone withdraws, as a pulled one would.
 - The answers are fixed: `202` taken (and for an envelope no newer than the proof kept), `401` not signed by a peer's key, its signature not holding, or its nonce seen before, `403` not granted, the grant ended, or the envelope not one the source takes, `413` larger than the peer may send, `429` past the peer's `rate`, `503` the store cannot answer. Why goes to the log and the audit, never into the answer.
 - Each signed request is kept in the audit of its peer's UTC day, or of `-` for one naming a key no peer holds or whose signature does not hold, within `[federation] stranger_rate` (`"120/m"`, at most `"480/m"`; the rest, and one with no readable signature, are only logged), so no one but the peer writes in its name or spends its rate: when, the peer or the key id it named, the action, the resource, the status and why, never its body; at most 1000 a day, the rest counted. `[federation] keep_audit` (`"90d"`, at most `"365d"`) is how long each day is kept. `herald peer log [name] [--since <day, time or 7d>] [--limit 1000] [--format json]` shows them newest first.
 - `herald doctor` names what each peer may do with each resource and until when, each grant that never ends, and each that has ended or ends within `[federation] grants_ending` (`"7d"`, at most `"90d"`).
@@ -207,7 +212,7 @@ sources = ["releases"]
 destination = "mirror"
 ```
 
-- `peer` names a peer of `[peers]`; `inbox` the peer's source, whose inbox is `<url>/herald/v1/inbox/<inbox>`. `envelope` is the most bytes one envelope takes (`"16KiB"`, at most `"64KiB"`), the body cut to fit; `waits` how long it waits where the inbox answers that it is unwell or limited and names no wait.
+- `peer` names a peer of `[peers]`; `inbox` the peer's source, whose inbox is `<url>/v1/inbox/<inbox>`. `envelope` is the most bytes one envelope takes (`"16KiB"`, at most `"64KiB"`), the body cut to fit; `waits` how long it waits where the inbox answers that it is unwell or limited and names no wait.
 - Each event is pushed as an envelope proved by the instance's newest key, in a request that key signs over `@method`, `@target-uri`, `content-type` and `Content-Digest`, with a nonce, lasting `[federation] signed_for`. `[federation]` must name the domain and keys, and the store must keep records: the route's ledger records each push, so an event is pushed once for each revision and an edit again. A wait the inbox asks for is kept, and any other refusal stops the route; either is tried again as any destination's step is.
 - An event the routing sees as other than public is pushed only to a peer with `private = true`, its envelope naming who may see it; to any other peer it is left out, and withdrawn by a pushed tombstone where it was pushed before. A route declared private does not load to a peer taking no private events, unless `[doctor] private_to_public = "warn"`.
 - A release withdrawn (`withdraw = "delete"`) is withdrawn from the peer by a pushed tombstone, and a re-created release pushed again.

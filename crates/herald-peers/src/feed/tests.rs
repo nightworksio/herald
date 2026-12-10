@@ -255,18 +255,18 @@ fn a_feed_lives_under_the_api() {
     };
     assert_eq!(
         based.feed("releases"),
-        "https://herald.example/b/herald/v1/feeds/releases"
+        "https://herald.example/b/v1/feeds/releases"
     );
     assert_eq!(
         based.feed("night works/1"),
-        "https://herald.example/b/herald/v1/feeds/night%20works%2F1"
+        "https://herald.example/b/v1/feeds/night%20works%2F1"
     );
 }
 
 #[test]
 fn a_page_lists_its_envelopes_newest_first_and_links_the_next() {
     let (newer, older) = (json!({ "n": 2 }), json!({ "n": 1 }));
-    let feed = "https://herald.example/herald/v1/feeds/releases";
+    let feed = "https://herald.example/v1/feeds/releases";
     let page = Page {
         feed,
         before: None,
@@ -365,10 +365,7 @@ fn a_listed_envelope_shows_what_it_carries_whatever_its_proof() {
 #[test]
 fn a_feed_s_url_names_the_instance_it_is_served_by() {
     let url = feed_of("https://herald.example/h", "releases/all");
-    assert_eq!(
-        url,
-        "https://herald.example/h/herald/v1/feeds/releases%2Fall"
-    );
+    assert_eq!(url, "https://herald.example/h/v1/feeds/releases%2Fall");
     assert_eq!(
         feed_at(&url),
         Some(FeedAt {
@@ -378,18 +375,18 @@ fn a_feed_s_url_names_the_instance_it_is_served_by() {
         })
     );
     assert_eq!(
-        feed_at("https://herald.example/herald/v1/feeds/releases/"),
+        feed_at("https://herald.example/v1/feeds/releases/"),
         Some(FeedAt {
-            feed: "https://herald.example/herald/v1/feeds/releases".to_owned(),
+            feed: "https://herald.example/v1/feeds/releases".to_owned(),
             instance: "https://herald.example".to_owned(),
             domain: "herald.example".to_owned(),
         })
     );
     for other in [
-        "https://herald.example/herald/v1/feeds/",
-        "https://herald.example/herald/v1/feeds/a/b",
-        "https://herald.example/herald/v1/releases",
-        "http://herald.example/herald/v1/feeds/releases",
+        "https://herald.example/v1/feeds/",
+        "https://herald.example/v1/feeds/a/b",
+        "https://herald.example/v1/releases",
+        "http://herald.example/v1/feeds/releases",
     ] {
         assert_eq!(feed_at(other), None, "{other}");
     }

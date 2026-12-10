@@ -125,7 +125,7 @@ fn an_actor_served_under_a_base_names_every_id_under_it_and_keeps_its_handle() {
     );
     assert_eq!(
         document["icon"]["url"],
-        "https://herald.example/herald/herald/mark.png"
+        "https://herald.example/herald/mark.png"
     );
 }
 
@@ -309,7 +309,7 @@ fn its_documents_name_the_actor_its_key_and_its_inboxes() {
         serde_json::json!({
             "type": "Image",
             "mediaType": "image/png",
-            "url": "https://herald.example/herald/mark.png",
+            "url": "https://herald.example/mark.png",
         })
     );
     assert_eq!(

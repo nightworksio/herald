@@ -76,10 +76,10 @@ async function answers(base) {
   assert.equal(health.status, 200);
   assert.equal(await health.text(), "herald is up");
   assert.deepEqual(await front(await fetch(`${base}/`)), FRONT);
-  const unheld = await fetch(`${base}/herald/round/poll`, { method: "POST" });
+  const unheld = await fetch(`${base}/round/poll`, { method: "POST" });
   assert.equal(unheld.status, 401);
   for (const round of ["poll", "housekeep"]) {
-    const held = await fetch(`${base}/herald/round/${round}`, {
+    const held = await fetch(`${base}/round/${round}`, {
       method: "POST",
       headers: { authorization: `Bearer ${SECRET}` },
     });
@@ -225,15 +225,15 @@ test("the component says it is up from its config alone, before it opens a store
   const health = await fetch("http://127.0.0.1:8108/healthz");
   assert.equal(health.status, 200);
   assert.equal(await health.text(), "herald is up");
-  const mark = await fetch("http://127.0.0.1:8108/herald/mark.png");
+  const mark = await fetch("http://127.0.0.1:8108/mark.png");
   assert.equal(mark.status, 200);
   assert.equal(mark.headers.get("content-type"), "image/png");
-  const round = await fetch("http://127.0.0.1:8108/herald/round/poll", {
+  const round = await fetch("http://127.0.0.1:8108/round/poll", {
     method: "POST",
     headers: { authorization: `Bearer ${SECRET}` },
   });
   assert.equal(round.status, 500);
-  const head = await raw(8108, "HEAD /herald/round/poll HTTP/1.1\r\nHost: herald.example\r\nConnection: close\r\n\r\n");
+  const head = await raw(8108, "HEAD /round/poll HTTP/1.1\r\nHost: herald.example\r\nConnection: close\r\n\r\n");
   const [lines, rest] = head.split("\r\n\r\n");
   assert.match(lines, /^HTTP\/1\.1 500/);
   assert.match(lines, /content-length: [1-9]/i);
@@ -293,13 +293,13 @@ test("on Spin without SQLite the writer keeps a secret in pieces, which herald j
   );
   await up(base);
   const written = (method, value, token = WRITER_SECRET) =>
-    fetch(`${base}/herald/pieces/HERALD_ROUND_SECRET`, {
+    fetch(`${base}/pieces/HERALD_ROUND_SECRET`, {
       method,
       headers: { authorization: `Bearer ${token}` },
       body: value,
     });
   const round = (secret) =>
-    fetch(`${base}/herald/round/poll`, { method: "POST", headers: { authorization: `Bearer ${secret}` } });
+    fetch(`${base}/round/poll`, { method: "POST", headers: { authorization: `Bearer ${secret}` } });
   const longer = "l".repeat(2500);
   const shorter = "s".repeat(1500);
   const unheld = await written("PUT", longer, "not-the-writer-secret-but-as-long-as-it");

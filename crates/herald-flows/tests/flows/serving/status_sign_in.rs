@@ -144,7 +144,7 @@ fn body(answered: &Answered) -> String {
 /// The device flow begun, and the cookie and the form's token it answers
 /// with.
 fn begun(world: &World) -> (String, String) {
-    let shown = world.answer(&posted("/herald/status/device", &[HOST, SAME], b""));
+    let shown = world.answer(&posted("/status/device", &[HOST, SAME], b""));
     assert_eq!(shown.reply.status, 200, "{shown:?}");
     (
         cookie(&shown),
@@ -155,7 +155,7 @@ fn begun(world: &World) -> (String, String) {
 fn done(world: &World, cookie: &str, token: &str) -> Answered {
     let form = format!("token={token}");
     world.answer(&posted(
-        "/herald/status/device/done",
+        "/status/device/done",
         &[HOST, SAME, ("Cookie", cookie)],
         form.as_bytes(),
     ))
@@ -164,7 +164,7 @@ fn done(world: &World, cookie: &str, token: &str) -> Answered {
 fn page(world: &World, cookie: &str) -> Answered {
     world.answer(&Inbound {
         headers: &[HOST, ("Cookie", cookie)],
-        ..get("/herald/status")
+        ..get("/status")
     })
 }
 
@@ -186,18 +186,12 @@ fn a_viewer_signs_in_by_the_device_flow_and_sees_the_presses_and_events_of_repos
     let offered = page(&world, "");
     assert_eq!(offered.reply.status, 200);
     let offering = body(&offered);
-    assert!(
-        offering.contains("action=\"/herald/status/device\""),
-        "{offering}"
-    );
-    assert!(
-        offering.contains("href=\"/herald/status/redirect\""),
-        "{offering}"
-    );
+    assert!(offering.contains("action=\"/status/device\""), "{offering}");
+    assert!(offering.contains("href=\"/status/redirect\""), "{offering}");
     for (name, value) in SIGN_IN_HEADERS {
         assert_eq!(header(&offered, name), Some(value), "{name}");
     }
-    let shown = world.answer(&posted("/herald/status/device", &[HOST, SAME], b""));
+    let shown = world.answer(&posted("/status/device", &[HOST, SAME], b""));
     let set = header(&shown, "set-cookie").unwrap();
     assert!(set.starts_with(&format!("{COOKIE}=p.")), "{set}");
     assert!(
@@ -214,7 +208,7 @@ fn a_viewer_signs_in_by_the_device_flow_and_sees_the_presses_and_events_of_repos
     assert!(body(&waiting).contains("The forge has not seen the code entered yet."));
     let signed = done(&world, &cookie, &token);
     assert_eq!(signed.reply.status, 200, "{signed:?}");
-    assert!(body(&signed).contains("http-equiv=\"refresh\" content=\"0;url=/herald/status\""));
+    assert!(body(&signed).contains("http-equiv=\"refresh\" content=\"0;url=/status\""));
     let set = header(&signed, "set-cookie").unwrap();
     assert!(set.starts_with(&format!("{COOKIE}=v.")), "{set}");
     assert!(
@@ -259,11 +253,11 @@ fn a_viewer_signs_in_by_the_redirect_with_a_state_and_pkce_and_comes_back_to_the
         ("/repos/cli/other", 200, ADMIN),
     ]);
     let world = signing_in("[\"redirect\"]", script.clone());
-    let sent = world.answer(&get("/herald/status/redirect"));
+    let sent = world.answer(&get("/status/redirect"));
     assert_eq!(sent.reply.status, 303);
     let location = header(&sent, "location").unwrap();
     assert!(
-        location.starts_with("https://github.com/login/oauth/authorize?client_id=Iv23liStatus&redirect_uri=https%3A%2F%2Fherald.example%2Fherald%2Fstatus%2Fsigned-in&state="),
+        location.starts_with("https://github.com/login/oauth/authorize?client_id=Iv23liStatus&redirect_uri=https%3A%2F%2Fherald.example%2Fstatus%2Fsigned-in&state="),
         "{location}"
     );
     let state = between(location, "&state=", "&");
@@ -278,11 +272,11 @@ fn a_viewer_signs_in_by_the_redirect_with_a_state_and_pkce_and_comes_back_to_the
     let back = world.answer(&Inbound {
         query: Some(&query),
         headers: &[HOST, ("Cookie", &pending)],
-        ..get("/herald/status/signed-in")
+        ..get("/status/signed-in")
     });
     assert_eq!(back.reply.status, 200, "{back:?}");
     let exchanged = String::from_utf8(script.bodies()[0].clone()).unwrap();
-    assert!(exchanged.contains("client_secret=client-secret-value&code=the-code&redirect_uri=https%3A%2F%2Fherald.example%2Fherald%2Fstatus%2Fsigned-in&code_verifier="), "{exchanged}");
+    assert!(exchanged.contains("client_secret=client-secret-value&code=the-code&redirect_uri=https%3A%2F%2Fherald.example%2Fstatus%2Fsigned-in&code_verifier="), "{exchanged}");
     let ended = format!("{exchanged}&");
     let verifier = between(&ended, "code_verifier=", "&");
     assert_eq!(herald_core::challenge(verifier), challenge);
@@ -292,7 +286,7 @@ fn a_viewer_signs_in_by_the_redirect_with_a_state_and_pkce_and_comes_back_to_the
     let again = world.answer(&Inbound {
         query: Some(&query),
         headers: &[HOST, ("Cookie", &pending)],
-        ..get("/herald/status/signed-in")
+        ..get("/status/signed-in")
     });
     assert_eq!(again.reply.status, 403);
 }
@@ -309,14 +303,14 @@ fn a_sign_in_posted_from_another_site_is_refused_before_the_forge_is_asked() {
         &[HOST, ("Origin", "https://evil.example")],
         &[HOST, ("Origin", "null")],
     ] {
-        let answered = world.answer(&posted("/herald/status/device", headers, b""));
+        let answered = world.answer(&posted("/status/device", headers, b""));
         assert_eq!(why(&answered), (403, Some(refused)), "{headers:?}");
-        let done = world.answer(&posted("/herald/status/device/done", headers, b""));
+        let done = world.answer(&posted("/status/device/done", headers, b""));
         assert_eq!(why(&done), (403, Some(refused)), "{headers:?}");
     }
     assert_eq!(script.seen(), Vec::<String>::new());
     let origin = world.answer(&posted(
-        "/herald/status/device",
+        "/status/device",
         &[HOST, ("Origin", "https://herald.example")],
         b"",
     ));
@@ -341,7 +335,7 @@ fn a_done_press_with_no_pending_sign_in_of_its_own_or_another_token_signs_nobody
         why(&done(&world, "theme=dark", &token)),
         (403, Some(UNPENDING))
     );
-    let redirected = world.answer(&get("/herald/status/redirect"));
+    let redirected = world.answer(&get("/status/redirect"));
     assert_eq!(
         why(&done(&world, &self::cookie(&redirected), &token)),
         (403, Some(UNPENDING))
@@ -427,7 +421,7 @@ fn a_redirect_back_with_no_pending_sign_in_another_state_or_no_code_signs_nobody
         world.answer(&Inbound {
             query: Some(query),
             headers: &[HOST, ("Cookie", cookie)],
-            ..get("/herald/status/signed-in")
+            ..get("/status/signed-in")
         })
     };
     assert_eq!(why(&back("code=c&state=s", "")), (403, Some(UNPENDING)));
@@ -436,7 +430,7 @@ fn a_redirect_back_with_no_pending_sign_in_another_state_or_no_code_signs_nobody
         why(&back("code=c&state=s", &device)),
         (403, Some(UNPENDING))
     );
-    let sent = world.answer(&get("/herald/status/redirect"));
+    let sent = world.answer(&get("/status/redirect"));
     let state = between(header(&sent, "location").unwrap(), "&state=", "&").to_owned();
     let pending = cookie(&sent);
     let unstated = "the forge sent the viewer back with no state, or not the pending sign-in's";
@@ -460,7 +454,7 @@ fn a_redirect_back_with_no_pending_sign_in_another_state_or_no_code_signs_nobody
     );
     let unqueried = world.answer(&Inbound {
         headers: &[HOST, ("Cookie", &pending)],
-        ..get("/herald/status/signed-in")
+        ..get("/status/signed-in")
     });
     assert_eq!(why(&unqueried), (403, Some(unstated)));
 }
@@ -509,7 +503,7 @@ fn any_other_failed_read_of_a_repository_signs_nobody_in() {
 /// The viewer sent to the forge's authorize page and sent back with a code
 /// and the state the pending sign-in holds.
 fn redirected_back(world: &World) -> Answered {
-    let sent = world.answer(&get("/herald/status/redirect"));
+    let sent = world.answer(&get("/status/redirect"));
     let query = format!(
         "code=c&state={}",
         between(header(&sent, "location").unwrap(), "&state=", "&")
@@ -518,7 +512,7 @@ fn redirected_back(world: &World) -> Answered {
     world.answer(&Inbound {
         query: Some(&query),
         headers: &[HOST, ("Cookie", &pending)],
-        ..get("/herald/status/signed-in")
+        ..get("/status/signed-in")
     })
 }
 
@@ -575,7 +569,7 @@ fn a_viewer_s_cookie_signed_under_another_key_for_another_source_or_ended_shows_
         ("/repos/cli/other", 200, PUSH),
     ]);
     let mut world = signing_in(BOTH, script);
-    let sent = world.answer(&get("/herald/status/redirect"));
+    let sent = world.answer(&get("/status/redirect"));
     let query = format!(
         "code=c&state={}",
         between(header(&sent, "location").unwrap(), "&state=", "&")
@@ -584,7 +578,7 @@ fn a_viewer_s_cookie_signed_under_another_key_for_another_source_or_ended_shows_
     let back = world.answer(&Inbound {
         query: Some(&query),
         headers: &[HOST, ("Cookie", &pending)],
-        ..get("/herald/status/signed-in")
+        ..get("/status/signed-in")
     });
     let viewed = cookie(&back);
     let offering = "Sign in with a code";
@@ -641,16 +635,16 @@ fn each_way_a_sign_in_cannot_be_begun_is_refused_and_named() {
     randomless.broken = Broken::Random;
     let randomless_why = "the system's random generator failed, so no sign-in was begun";
     assert_eq!(
-        why(&randomless.answer(&posted("/herald/status/device", &[HOST, SAME], b""))),
+        why(&randomless.answer(&posted("/status/device", &[HOST, SAME], b""))),
         (503, Some(randomless_why))
     );
     assert_eq!(
-        why(&randomless.answer(&get("/herald/status/redirect"))),
+        why(&randomless.answer(&get("/status/redirect"))),
         (503, Some(randomless_why))
     );
-    let first = world.answer(&posted("/herald/status/device", &[HOST, SAME], b""));
+    let first = world.answer(&posted("/status/device", &[HOST, SAME], b""));
     assert_eq!(first.reply.status, 200);
-    let unscripted = world.answer(&posted("/herald/status/device", &[HOST, SAME], b""));
+    let unscripted = world.answer(&posted("/status/device", &[HOST, SAME], b""));
     assert!(
         unscripted
             .refused
@@ -664,7 +658,7 @@ fn each_way_a_sign_in_cannot_be_begun_is_refused_and_named() {
     );
     keyless.store.fault = Fault::KeepsNoLinkKey;
     assert_eq!(
-        why(&keyless.answer(&posted("/herald/status/device", &[HOST, SAME], b""))),
+        why(&keyless.answer(&posted("/status/device", &[HOST, SAME], b""))),
         (
             403,
             Some(
@@ -673,10 +667,7 @@ fn each_way_a_sign_in_cannot_be_begun_is_refused_and_named() {
         )
     );
     keyless.store.fault = Fault::WritesLinkKey;
-    assert_eq!(
-        keyless.answer(&get("/herald/status/redirect")).reply.status,
-        503
-    );
+    assert_eq!(keyless.answer(&get("/status/redirect")).reply.status, 503);
 }
 
 #[test]
@@ -694,11 +685,11 @@ fn a_sign_in_on_a_host_reading_no_secrets_or_naming_what_the_config_lacks_is_ref
     .unwrap();
     let unpressed = World::with(config.clone(), Script::default());
     assert_eq!(
-        why(&unpressed.answer(&get("/herald/status/redirect"))),
+        why(&unpressed.answer(&get("/status/redirect"))),
         (403, Some("this host signs no viewer in at the forge"))
     );
     let mut world = World::with(config, Script::default()).pressing();
-    let sent = world.answer(&get("/herald/status/redirect"));
+    let sent = world.answer(&get("/status/redirect"));
     let query = format!(
         "code=c&state={}",
         between(header(&sent, "location").unwrap(), "&state=", "&")
@@ -708,7 +699,7 @@ fn a_sign_in_on_a_host_reading_no_secrets_or_naming_what_the_config_lacks_is_ref
         world.answer(&Inbound {
             query: Some(&query),
             headers: &[HOST, ("Cookie", &pending)],
-            ..get("/herald/status/signed-in")
+            ..get("/status/signed-in")
         })
     };
     let herald_config::StatusAccess::SignIn(sign_in) = &mut world.config.status.access else {
@@ -735,7 +726,7 @@ fn a_sign_in_on_a_host_reading_no_secrets_or_naming_what_the_config_lacks_is_ref
     );
     world.config.server.url = None;
     assert_eq!(
-        why(&world.answer(&get("/herald/status/redirect"))),
+        why(&world.answer(&get("/status/redirect"))),
         (
             503,
             Some(
@@ -747,16 +738,13 @@ fn a_sign_in_on_a_host_reading_no_secrets_or_naming_what_the_config_lacks_is_ref
         panic!("{:?}", world.config.status.access);
     };
     sign_in.client_id = "Iv23 li".to_owned();
-    assert_eq!(
-        world.answer(&get("/herald/status/redirect")).reply.status,
-        503
-    );
+    assert_eq!(world.answer(&get("/status/redirect")).reply.status, 503);
     let herald_config::StatusAccess::SignIn(sign_in) = &mut world.config.status.access else {
         panic!("{:?}", world.config.status.access);
     };
     sign_in.source = herald_core::SourceName::new("nowhere");
     assert_eq!(
-        why(&world.answer(&get("/herald/status/redirect"))),
+        why(&world.answer(&get("/status/redirect"))),
         (
             503,
             Some("the status page's sign-in names no forge source of this config")
@@ -768,10 +756,10 @@ fn a_sign_in_on_a_host_reading_no_secrets_or_naming_what_the_config_lacks_is_ref
 fn each_sign_in_path_takes_its_own_method_and_only_where_its_flow_is_offered() {
     let world = signing_in(BOTH, Script::default());
     for (path, takes) in [
-        ("/herald/status/device", "POST"),
-        ("/herald/status/device/done", "POST"),
-        ("/herald/status/redirect", "GET"),
-        ("/herald/status/signed-in", "GET"),
+        ("/status/device", "POST"),
+        ("/status/device/done", "POST"),
+        ("/status/redirect", "GET"),
+        ("/status/signed-in", "GET"),
     ] {
         let method = if takes == "GET" { "POST" } else { "GET" };
         let answered = world.answer(&Inbound {
@@ -781,32 +769,20 @@ fn each_sign_in_path_takes_its_own_method_and_only_where_its_flow_is_offered() {
         assert_eq!(allowed(&answered), Some(takes), "{path}");
     }
     let device = signing_in("[\"device\"]", Script::default());
-    assert_eq!(
-        device.answer(&get("/herald/status/redirect")).reply.status,
-        404
-    );
+    assert_eq!(device.answer(&get("/status/redirect")).reply.status, 404);
     assert!(!body(&page(&device, "")).contains("redirect"));
     let redirect = signing_in("[\"redirect\"]", Script::default());
-    let unoffered = redirect.answer(&posted("/herald/status/device", &[HOST, SAME], b""));
+    let unoffered = redirect.answer(&posted("/status/device", &[HOST, SAME], b""));
     assert_eq!(unoffered.reply.status, 404);
-    let done = redirect.answer(&posted("/herald/status/device/done", &[HOST, SAME], b""));
+    let done = redirect.answer(&posted("/status/device/done", &[HOST, SAME], b""));
     assert_eq!(done.reply.status, 404);
-    assert_eq!(
-        device.answer(&get("/herald/status/signed-in")).reply.status,
-        404
-    );
-    assert_eq!(
-        redirect.answer(&get("/herald/status.css")).reply.status,
-        200
-    );
+    assert_eq!(device.answer(&get("/status/signed-in")).reply.status, 404);
+    assert_eq!(redirect.answer(&get("/status.css")).reply.status, 200);
     let mut linked = signing_in(BOTH, Script::default());
     linked.config.status.access = herald_config::StatusAccess::Link;
-    assert_eq!(
-        linked.answer(&get("/herald/status/redirect")).reply.status,
-        404
-    );
+    assert_eq!(linked.answer(&get("/status/redirect")).reply.status, 404);
     linked.config.status.serve = false;
-    assert_eq!(linked.answer(&get("/herald/status")).reply.status, 404);
+    assert_eq!(linked.answer(&get("/status")).reply.status, 404);
 }
 
 #[test]
@@ -844,7 +820,7 @@ fn a_sign_in_whose_record_key_or_cookie_cannot_be_read_written_or_signed_signs_n
     assert_eq!(unrecorded.reply.status, 200, "{unrecorded:?}");
     world.store.fault = Fault::Nothing;
     world.broken = Broken::Seal;
-    let unsealed = world.answer(&get("/herald/status/redirect"));
+    let unsealed = world.answer(&get("/status/redirect"));
     assert!(
         why(&unsealed)
             .1

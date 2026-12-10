@@ -13,8 +13,8 @@ use toml::Spanned;
 use super::{Loader, Value};
 use crate::config::{Announce, Cli, Doctor, HeldSessions, KeyCache, Log, Root, Run, Server, Work};
 use crate::file::{
-    AnnounceFile, CliFile, DoctorFile, HttpFile, InboundFile, KeyCacheFile, LogFile, RedirectFile,
-    RenderFile, RootFile, RootName, RunFile, ServerFile, SessionsFile, WorkFile,
+    AnnounceFile, CliFile, DoctorFile, HttpFile, InboundFile, KeyCacheFile, LogFile, PageFile,
+    RedirectFile, RenderFile, RootFile, RootName, RunFile, ServerFile, SessionsFile, WorkFile,
 };
 
 impl Loader<'_> {
@@ -144,12 +144,25 @@ impl Loader<'_> {
     /// user.
     fn root(&mut self, root: Option<Spanned<RootFile>>) -> Root {
         let Some(root) = root else {
-            return Root::Page;
+            return Root::default();
         };
         let span = root.span();
         match root.into_inner() {
-            RootFile::Named(RootName::Page) => Root::Page,
+            RootFile::Named(RootName::Page) => Root::default(),
             RootFile::Named(RootName::None) => Root::Nothing,
+            RootFile::Page(PageFile { entries }) => {
+                if entries > Root::ENTRIES_MOST {
+                    self.error(
+                        &span,
+                        "server.root.entries",
+                        format!(
+                            "the page tells at most {} entries, a feed's longest page; make entries at most that",
+                            Root::ENTRIES_MOST
+                        ),
+                    );
+                }
+                Root::Page { entries }
+            }
             RootFile::Redirect(RedirectFile { redirect }) => {
                 let address = herald_core::Address::parse(&redirect).filter(|address| {
                     herald_core::web_url(&redirect)
@@ -166,7 +179,7 @@ impl Loader<'_> {
                         "\"{redirect}\" is no address to send / to; write an https:// address naming no user, or plain http:// on a loopback host"
                     ),
                 );
-                Root::Page
+                Root::default()
             }
         }
     }

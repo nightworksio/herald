@@ -346,9 +346,9 @@ fn merged(rounds: &Rounds) -> String {
                 cadence.by, cadence.poll
             ),
         },
-        Rounds::Asked => format!(
-            "as POST /herald/round/poll or /herald/round/merge asks for one, carrying {ROUND_SECRET}"
-        ),
+        Rounds::Asked => {
+            format!("as POST /round/poll or /round/merge asks for one, carrying {ROUND_SECRET}")
+        }
     }
 }
 

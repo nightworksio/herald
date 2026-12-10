@@ -92,7 +92,7 @@ fn each_layer_says_when_it_announces_what_quiet_hours_held() {
         ),
         (
             Rounds::Asked,
-            "On the actions layer, what a route's quiet hours held is announced at the first POST /herald/round/poll, /herald/round/report or /herald/round/housekeep after they end.",
+            "On the actions layer, what a route's quiet hours held is announced at the first POST /round/poll, /round/report or /round/housekeep after they end.",
         ),
     ] {
         let notes = notes(&quiet, rounds);

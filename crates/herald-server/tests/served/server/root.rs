@@ -49,8 +49,8 @@ async fn the_root_is_herald_s_page_with_its_policy_and_the_mark_is_a_png() {
             "{name}: {page}"
         );
     }
-    assert!(page.contains("href=\"/herald/mark.png\""), "{page}");
-    let mark = answered(b"GET /herald/mark.png HTTP/1.1\r\nHost: x\r\n\r\n").await;
+    assert!(page.contains("href=\"/mark.png\""), "{page}");
+    let mark = answered(b"GET /mark.png HTTP/1.1\r\nHost: x\r\n\r\n").await;
     let head = String::from_utf8_lossy(&mark[..mark.len() - herald_pages::MARK_PNG.len()]);
     assert!(head.starts_with("HTTP/1.1 200 OK\r\n"), "{head}");
     assert!(head.contains("content-type: image/png\r\n"), "{head}");

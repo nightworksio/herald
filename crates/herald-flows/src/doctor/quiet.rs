@@ -44,7 +44,7 @@ pub(super) fn released(config: &Config, layer: &Layer, notes: &mut Vec<String>) 
             ),
         },
         Rounds::Asked => format!(
-            "On the {name} layer, what a route's quiet hours held is announced at the first POST /herald/round/poll, /herald/round/report or /herald/round/housekeep after they end."
+            "On the {name} layer, what a route's quiet hours held is announced at the first POST /round/poll, /round/report or /round/housekeep after they end."
         ),
     });
 }

@@ -24,7 +24,7 @@ test("herald serves on Bun, keeping its records in a SQLite file, and refuses a 
   const base = `http://127.0.0.1:${running.server.address().port}`;
   const answered = async (response) => [response.status, await response.text()];
   const round = (secret) =>
-    fetch(`${base}/herald/round/housekeep`, { method: "POST", headers: { authorization: `Bearer ${secret}` } });
+    fetch(`${base}/round/housekeep`, { method: "POST", headers: { authorization: `Bearer ${secret}` } });
   const root = await front(await fetch(`${base}/`));
   const answers = [
     await answered(await fetch(`${base}/healthz`)),

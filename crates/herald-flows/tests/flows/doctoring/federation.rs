@@ -146,7 +146,7 @@ fn doctor_shows_the_instance_s_feeds_pushes_and_herald_sources() {
         shown.feeds,
         [FeedShown {
             name: "feed".to_owned(),
-            url: "https://herald.example/herald/v1/feeds/feed".to_owned(),
+            url: "https://herald.example/v1/feeds/feed".to_owned(),
             served: false,
         }]
     );
@@ -155,7 +155,7 @@ fn doctor_shows_the_instance_s_feeds_pushes_and_herald_sources() {
         [PushShown {
             name: "mirror".to_owned(),
             peer: "org".to_owned(),
-            inbox: "https://herald.peer.example/herald/v1/inbox/up".to_owned(),
+            inbox: "https://herald.peer.example/v1/inbox/up".to_owned(),
             private: true,
             id_token: false,
         }]

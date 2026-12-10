@@ -24,7 +24,7 @@ pub const NAME: &str = "herald";
 
 /// Where herald's mark, the PNG it is known by, is served under the
 /// server's base (ADR-0141).
-pub const MARK: &str = "/herald/mark.png";
+pub const MARK: &str = "/mark.png";
 
 /// How a recorded request or the gallery shows herald's version, so neither
 /// changes with the version that sent it.

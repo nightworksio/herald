@@ -685,7 +685,7 @@ fn a_request_is_answered_or_runs_the_round_it_holds_the_secret_for() {
     let health = reach(&unset, &asked("GET", "/healthz?x=1", None));
     assert_eq!(health.reply.status, 200);
     assert_eq!(health.said, Vec::<String>::new());
-    let round = asked("POST", "/herald/round/poll", Some("Bearer s3cret"));
+    let round = asked("POST", "/round/poll", Some("Bearer s3cret"));
     assert_eq!(reach(&unset, &round).reply.status, 401);
     let host = Hosting {
         secrets: FakeSecrets::default().with("HERALD_ROUND_SECRET", "s3cret"),
@@ -699,7 +699,7 @@ fn a_request_is_answered_or_runs_the_round_it_holds_the_secret_for() {
         "test",
     ))
     .unwrap();
-    let unheld = reach(&composed, &asked("POST", "/herald/round/poll", None));
+    let unheld = reach(&composed, &asked("POST", "/round/poll", None));
     assert_eq!(
         (unheld.reply.status, unheld.refused.as_deref()),
         (401, Some(herald_flows::round::unasked().as_str()))
@@ -707,11 +707,7 @@ fn a_request_is_answered_or_runs_the_round_it_holds_the_secret_for() {
     for round in ["poll", "report", "merge", "housekeep"] {
         let held = reach(
             &composed,
-            &asked(
-                "POST",
-                &format!("/herald/round/{round}"),
-                Some("Bearer s3cret"),
-            ),
+            &asked("POST", &format!("/round/{round}"), Some("Bearer s3cret")),
         );
         assert_eq!(held.reply.status, 200, "{round}");
         assert_eq!(held.reply.body, b"the round ran");

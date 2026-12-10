@@ -16,17 +16,17 @@ use serde::{Deserialize, Serialize};
 use crate::html::escaped;
 
 /// Where a viewer asks for a device code, under the server's base.
-pub const DEVICE: &str = "/herald/status/device";
+pub const DEVICE: &str = "/status/device";
 
 /// Where a viewer says they entered their code, under the server's base.
-pub const DONE: &str = "/herald/status/device/done";
+pub const DONE: &str = "/status/device/done";
 
 /// Where a viewer is sent to the forge's authorize page, under the
 /// server's base.
-pub const REDIRECT: &str = "/herald/status/redirect";
+pub const REDIRECT: &str = "/status/redirect";
 
 /// Where the forge sends a viewer back, under the server's base.
-pub const SIGNED_IN: &str = "/herald/status/signed-in";
+pub const SIGNED_IN: &str = "/status/signed-in";
 
 /// The cookie's name: `__Host-`, so it is set only over https, by the host
 /// itself, for every path.

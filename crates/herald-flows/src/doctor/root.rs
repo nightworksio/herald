@@ -7,8 +7,11 @@ use herald_config::{Config, Root};
 pub(super) fn rooted(config: &Config, notes: &mut Vec<String>) {
     let path = format!("{}/", config.server.base);
     notes.push(match &config.server.root {
-        Root::Page => format!(
-            "[server] root is \"page\", so {path} answers herald's page, naming herald and linking only what this host already serves to anyone: the discovery document, its feeds and the actors WebFinger finds; set root = \"none\" for a 404 there, or root = {{ redirect = \"https://…\" }} to send it elsewhere."
+        Root::Page { entries: 0 } => format!(
+            "[server] root is the page with no entries, so {path} answers herald's page linking only what this host already serves to anyone: the discovery document, its feeds and the actors WebFinger finds."
+        ),
+        Root::Page { entries } => format!(
+            "[server] root is the page, so {path} answers herald's page, telling the newest {entries} entries the instance's feeds list and linking only what this host already serves to anyone: the discovery document, its feeds and the actors WebFinger finds; set root = {{ entries = 0 }} for its links alone, \"none\" for a 404 there, or {{ redirect = \"https://…\" }} to send it elsewhere."
         ),
         Root::Nothing => format!(
             "[server] root is \"none\", so {path} answers 404, as a path herald does not serve."

@@ -291,7 +291,7 @@ fn each_layer_says_what_asks_it_for_rounds_and_where_the_schedule_disagrees() {
     assert!(notes(&schedule("poll = \"5m\""), actions()).contains(&workflow));
     assert!(notes(&schedule("housekeep = \"1h\""), actions()).contains(&workflow));
     assert!(!notes(&config(""), actions()).contains(&workflow));
-    let asked = "On the fastly layer, a round runs only when a request holding the round secret asks for it at POST /herald/round/poll, /herald/round/report or /herald/round/housekeep; have a scheduler send them";
+    let asked = "On the fastly layer, a round runs only when a request holding the round secret asks for it at POST /round/poll, /round/report or /round/housekeep; have a scheduler send them";
     assert!(notes(&config(""), fastly()).contains(&format!("{asked}.")));
     assert!(
         notes(&schedule("poll = \"5m\""), fastly()).contains(&format!(
@@ -923,7 +923,13 @@ fn a_layer_with_an_endpoint_names_what_its_root_answers() {
     assert_eq!(
         rooted("", &server()),
         [
-            "[server] root is \"page\", so / answers herald's page, naming herald and linking only what this host already serves to anyone: the discovery document, its feeds and the actors WebFinger finds; set root = \"none\" for a 404 there, or root = { redirect = \"https://…\" } to send it elsewhere."
+            "[server] root is the page, so / answers herald's page, telling the newest 10 entries the instance's feeds list and linking only what this host already serves to anyone: the discovery document, its feeds and the actors WebFinger finds; set root = { entries = 0 } for its links alone, \"none\" for a 404 there, or { redirect = \"https://…\" } to send it elsewhere."
+        ]
+    );
+    assert_eq!(
+        rooted("[server]\nroot = { entries = 0 }\n", &server()),
+        [
+            "[server] root is the page with no entries, so / answers herald's page linking only what this host already serves to anyone: the discovery document, its feeds and the actors WebFinger finds."
         ]
     );
     assert_eq!(

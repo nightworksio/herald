@@ -30,7 +30,10 @@ on `packages/themes/pixel-base`.
 
 1. **`[server] root` says what `/` under the base answers**, on every host,
    through the one router every host answers by:
-   - `"page"`, where absent: herald's own page.
+   - `"page"`, where absent: herald's own page, telling the newest 10
+     entries.
+   - `{ entries = N }`: the page telling the newest `N`, from 0, its links
+     alone, to 80, a feed's longest page; more does not load.
    - `"none"`: a 404, as a path herald does not serve, for any method.
    - `{ redirect = "<address>" }`: a `GET` is answered 303 with `Location`
      the address, as WHATWG writes it. The address is HTTPS, or plain HTTP on
@@ -49,7 +52,22 @@ on `packages/themes/pixel-base`.
    host it names herald alone. It says whether the status page is served
    there, and links nothing of it. It never reads the Host header into the
    page: the domain shown is the config's own, equal to the host asked.
-3. **The page is one self-contained document.** Its style is inline, allowed
+3. **The page tells what the instance announced, as its feeds serve it.**
+   Where the host is `[federation] domain`, it reads each feed the discovery
+   document lists as that feed's own page does, one read of the store a
+   feed, and tells the newest entries across them, newest first, each event
+   once: its title, linked to its release where it names one and else to its
+   first link, each a web address; its project, its day and its feed; and
+   its notes, newest open and the rest folded, in `<details>`, which needs no
+   script. It tells only an envelope of an event whose `visibility` is
+   `public`, never a tombstone, an event not public, or a feed the
+   discovery document does not list; a feed the store cannot read tells
+   nothing and the page still answers. The notes are the event's Markdown
+   body, written by herald's own converter: raw HTML shown as text, a link
+   kept only to the web or mail and showing its address, and an image linked
+   rather than shown, so the page loads nothing more. Older entries are in
+   each feed it links.
+4. **The page is one self-contained document.** Its style is inline, allowed
    by its SHA-256 in the page's `Content-Security-Policy`:
    `default-src 'none'; style-src 'sha256-…'; font-src data:; img-src 'self';
    frame-ancestors 'none'; base-uri 'none'; form-action 'none'`, with the
@@ -57,7 +75,7 @@ on `packages/themes/pixel-base`.
    ([ADR-0099](0099-herald-keeps-what-it-did-with-each-event-never-what-the-event-said-and-shows-it-to-the-operator-alone.md)).
    It runs no script and asks no other host for anything. It is light or
    dark as the reader's system asks, night where it asks nothing.
-4. **The page takes herald.build's design from the theme's source.** Its
+5. **The page takes herald.build's design from the theme's source.** Its
    colours are the broadsheet theme's `NIGHT` and `MORNING` tokens
    (`src/index.ts`); its body face is the theme's `fontBody` stack at
    1.125rem and leading 1.6; its headings are the pixel base's Crier face,
@@ -66,20 +84,20 @@ on `packages/themes/pixel-base`.
    cut for plain screens beside it as the pixel base has it (`src/base.css`);
    links, focus, the folio's double rule, the rules between sections and the
    imprint's footer are the theme's.
-5. **herald's mark and its crab are served under the base** on every host,
+6. **herald's mark and its crab are served under the base** on every host,
    whatever `root` says, and before a host that composes herald per request
-   opens a store, each kept a day. The mark, `/herald/mark.png`, is the crab
+   opens a store, each kept a day. The mark, `/mark.png`, is the crab
    and its trumpet on its night sky, 256 pixels square, 813 bytes: the page's
-   icon. The crab, `/herald/crab.png`, is the same crab cut out, drawn from
+   icon. The crab, `/crab.png`, is the same crab cut out, drawn from
    the rows of the broadsheet theme's `crab` drawing (`src/art.ts`), the one
    herald.build's masthead stands on its wall, at one pixel a cell with the
    rest transparent, 49 by 43 pixels and 613 bytes: the page shows it at three
    screen pixels a cell, drawn pixelated, as the masthead's scene is.
-6. **herald's ActivityPub actors carry the mark as their avatar.** Each
+7. **herald's ActivityPub actors carry the mark as their avatar.** Each
    actor's document names `icon`, an `Image` of `mediaType` `image/png` at
-   `https://<domain><base>/herald/mark.png`, which the host serving the
+   `https://<domain><base>/mark.png`, which the host serving the
    actor serves.
-7. **`herald doctor` names what `/` answers** on each layer with an endpoint,
+8. **`herald doctor` names what `/` answers** on each layer with an endpoint,
    as a note.
 
 ## Alternatives considered
@@ -89,6 +107,7 @@ on `packages/themes/pixel-base`.
 | **The page from the Host header alone** | A request names any host it likes; the page would echo it, and a shared cache could keep the echo. |
 | **The page on every host listing the instance's domain** | The discovery document is served on the domain alone, so another host's page would tie an address to the instance that the address does not itself publish. |
 | **Listing each project's own actor** | A project's actor is named from a source's or a member's project, which may be private; WebFinger finds such an actor by name, and listing them would enumerate them. |
+| **Entries read from the ledger or the activity record** | Both hold private events; the feed holds only what herald publishes, already chosen and withdrawn as public. |
 | **A redirect answered 301 or 308** | A browser keeps a permanent redirect, so an operator who changes `root` would not be followed. |
 | **The mark inline as a data URI** | Another place, such as an actor's icon, could not name it by URL; served at a path it is cached once. |
 | **The square mark at the head of the page** | herald.build shows the crab cut out on its paper; the mark's own night sky is a dark tile on the morning edition. |
@@ -97,7 +116,7 @@ on `packages/themes/pixel-base`.
 
 ## Consequences
 
-- Every host's binary carries the page's style, 6.7 KB with both cuts of
+- Every host's binary carries the page's style, 7.5 KB with both cuts of
   Crier, the mark, 813 bytes, and the crab, 613 bytes.
 - A fediverse server shows each actor with herald's mark, read from the
   actor's own domain; an actor whose domain does not reach herald shows none.
@@ -105,6 +124,8 @@ on `packages/themes/pixel-base`.
   domain has its own site writes `root = { redirect = "https://…" }`.
 - The Helm chart takes `server.root` as `"page"`, `"none"` or a map
   `{ redirect: … }`, written as `[server.root]`.
+- A page on the instance's domain reads the store once for each feed it
+  lists, as a request for each feed's page does.
 - The page changes with the config: a feed or an actor added is listed on the
   next request.
 

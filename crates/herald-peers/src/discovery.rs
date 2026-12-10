@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use crate::keys::{KeySet, Rotation, Unkeyed, Unrotated, WELL_KNOWN, rotation};
 
 /// Where herald's API lives, under its base.
-pub const API: &str = "/herald/v1";
+pub const API: &str = "/v1";
 /// Where a herald source's inbox lives under the API, before its name.
 pub const INBOX: &str = "/inbox/";
 /// The version of the API the discovery document describes.
