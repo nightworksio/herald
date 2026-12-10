@@ -21,8 +21,18 @@ feeds, markup, mail and others. Read at Lunarlight's `main`, `14dd79fd`:
   (ADR-0007).
 - Its branch store, `lunarlight-store-forge`, writes a stamp of its own
   before each value, which no record on herald's branches holds.
-- `promote.yml` moves `main` forward, a fast-forward or nothing, to a commit
-  on `next` once its `ci`, `php` and `security` workflows have passed on it.
+- `promote.yml` moves `main` forward, a fast-forward or nothing, to the
+  newest commit on `next` where the `ci`, `php` and `security` workflows
+  have passed.
+
+Lunarlight's `main` is held by two rulesets. "main: history kept" (29226004)
+refuses deletion and non-fast-forward updates, with no bypass. "main: moved
+by promote" (29226006) restricts updates, with the repository's admin role
+as its one bypass: the promote flow pushes with a fine-grained token, which
+a ruleset cannot name as a bypass actor. An admin can therefore still push
+to `main` directly, and that push is not a promote run. Commits on `main`
+from before the rulesets were not moved there by a promote run, and some of
+them failed `ci`.
 
 herald's deployments keep data in herald's formats: the records on a
 branch (ADR-0005, ADR-0090, ADR-0103), their seal (ADR-0005), the status
@@ -65,10 +75,11 @@ crate.
      `git = "https://github.com/nightworksio/lunarlight"` and `rev =` a full
      commit hash, every line on the same `rev`. `Cargo.lock` records the
      commit, and CI builds it with `--locked`.
-   - **Checked.** The revision is a commit Lunarlight's promote flow moved
-     `main` to, after `ci`, `php` and `security` passed on it. The pull
-     request that sets or moves the revision names that promote run, and
-     the commit is reachable from Lunarlight's `main`.
+   - **Checked.** The revision is a commit on Lunarlight's `main` that a
+     promote run moved `main` to, after `ci`, `php` and `security` passed on
+     it. The pull request that sets or moves the revision names that
+     promote run, which is the proof: being on `main` alone is not, since an
+     admin push or a commit from before the rulesets is on `main` too.
    - **Moved.** The revision moves forward only, in a pull request of its
      own, `build(deps): Lunarlight <short hash>`, never inside a swap.
      Dependabot ignores `lunarlight-*`.
@@ -107,6 +118,7 @@ crate.
 | **`branch = "main"` in place of `rev`** | `cargo update` would then move the commit to whatever `main` holds, in any pull request that updates the lock. A `rev` moves only in the pull request that names it. |
 | **A path dependency, a submodule or vendored copies** | A path needs a checkout of Lunarlight beside herald's in every job and every clone; a submodule adds a second pin beside `Cargo.lock`; vendored copies drift from Lunarlight unseen. |
 | **Dependabot moves the revision** | It offers the newest commit on Lunarlight's `main`, without the promote run that checked it, and its cargo group would fold the move into the week's patch updates. |
+| **Being on Lunarlight's `main` as the whole proof** | The admin role can push to `main` past the rulesets, and `main` holds commits from before them that failed `ci`. If the promote flow pushed with a deploy key, the ruleset could name that key as its one bypass in place of the admin role, and a commit on `main` past the rulesets' start would then be one the flow moved it to. |
 | **Lunarlight lowers `rust-version` for the crates herald takes** | Lunarlight would test two floors for one workspace, with a second MSRV job. |
 | **One ADR per swap** | A swap changes no behaviour of herald's: it is a facade under decisions 1 to 3, and its row in decision 8 records it. |
 
