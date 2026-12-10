@@ -1175,6 +1175,7 @@ dependencies = [
  "herald-wire",
  "jiff",
  "jsonschema",
+ "lunarlight-ci",
  "pollster",
  "rpassword",
  "same-file",
@@ -2636,6 +2637,20 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
 
 [[package]]
+name = "lunarlight-ci"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
+dependencies = [
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-lines",
+ "lunarlight-secret",
+ "lunarlight-shown",
+ "lunarlight-yaml",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-clock"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
@@ -2693,6 +2708,11 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
 
 [[package]]
+name = "lunarlight-lines"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
+
+[[package]]
 name = "lunarlight-named"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
@@ -2713,6 +2733,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-shown"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
+dependencies = [
+ "lunarlight-lines",
+]
+
+[[package]]
 name = "lunarlight-store"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
@@ -2725,6 +2753,15 @@ dependencies = [
 name = "lunarlight-version"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
+
+[[package]]
+name = "lunarlight-yaml"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
+dependencies = [
+ "lunarlight-lines",
+ "saphyr-parser",
+]
 
 [[package]]
 name = "macro-string"
@@ -3542,6 +3579,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
+]
+
+[[package]]
+name = "saphyr-parser"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8af5472a0fd13242ab1e30a2ae6290d5b875a095dd17b21c26d01d556cf766bd"
+dependencies = [
+ "arraydeque",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

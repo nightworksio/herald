@@ -285,8 +285,5 @@ pub(crate) fn say_json(to: &mut dyn Write, json: &str) {
 /// `message` as one workflow command's message, escaped as GitHub's
 /// runner unescapes it: a line break would start another command.
 pub(crate) fn escaped(message: &str) -> String {
-    message
-        .replace('%', "%25")
-        .replace('\r', "%0D")
-        .replace('\n', "%0A")
+    lunarlight_ci::escape_message(message)
 }

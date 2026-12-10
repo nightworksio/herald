@@ -43,6 +43,7 @@ herald-store-actions-cache.workspace = true
 herald-store-sqlite.workspace = true
 herald-wire.workspace = true
 jiff.workspace = true
+lunarlight-ci.workspace = true
 rpassword.workspace = true
 same-file.workspace = true
 schemars.workspace = true
