@@ -93,6 +93,27 @@ class Changelog(unittest.TestCase):
         second = release.prepend(release.prepend("", section), "## [0.2.0] - 2026-11-02\n\n- Two\n")
         self.assertEqual(second, release.HEADER + "\n## [0.2.0] - 2026-11-02\n\n- Two\n\n" + section)
 
+    def test_a_section_takes_the_place_of_the_tags_never_published_and_names_them(self):
+        section = "## [0.3.0] - 2026-11-03\n\n### Added\n\n- **store:** Something (#70)\n- A fix (#71)\n"
+        written = release.prepend(CHANGELOG, section, ("v0.2.0",))
+        self.assertEqual(written, CHANGELOG.replace(
+            "## [0.2.0] - 2026-11-02\n\n### Added\n\n- **store:** Something (#70)\n\n",
+            "## [0.3.0] - 2026-11-03\n\n0.2.0 was tagged but not published; this release holds its changes.\n\n"
+            "### Added\n\n- **store:** Something (#70)\n- A fix (#71)\n\n"))
+        both = release.prepend(CHANGELOG, section, ("v0.2.0-rc.1", "v0.2.0"))
+        self.assertIn("\n0.2.0-rc.1 and 0.2.0 were tagged but not published; this release holds their changes.\n\n### Added\n", both)
+        self.assertNotIn("## [0.2.0", both)
+        self.assertIn("\n- A fix (#71)\n\n## [0.1.0] - 2026-10-31\n", both)
+        three = release.prepend(CHANGELOG, section, ("v0.1.1", "v0.1.2", "v0.1.3"))
+        self.assertIn("\n0.1.1, 0.1.2 and 0.1.3 were tagged but not published;", three)
+        self.assertEqual(release.prepend(CHANGELOG, section, ()), release.prepend(CHANGELOG, section))
+
+    def test_a_section_is_removed_alone_where_the_changelog_holds_it(self):
+        self.assertEqual(release.without(CHANGELOG, "v0.1.0"), CHANGELOG[: CHANGELOG.index("## [0.1.0]")])
+        self.assertEqual(release.without(CHANGELOG, "v0.1.1"), CHANGELOG)
+        self.assertNotIn("rc.1", release.without(CHANGELOG, "0.2.0-rc.1"))
+        self.assertIn("## [0.2.0] - 2026-11-02", release.without(CHANGELOG, "0.2.0-rc.1"))
+
     def test_the_notes_are_the_tags_section_without_its_heading(self):
         self.assertEqual(release.notes(CHANGELOG, "v0.2.0"), "### Added\n\n- **store:** Something (#70)\n")
         self.assertEqual(release.notes(CHANGELOG, "v0.2.0-rc.1"), "### Added\n\n- A candidate (#69)\n")
@@ -103,6 +124,32 @@ class Changelog(unittest.TestCase):
             release.notes(CHANGELOG, "v0.1.1")
         with self.assertRaises(release.Refused):
             release.notes("## [2.0.0] - 2026-10-03\n\n## [1.0.0]\n", "v2.0.0")
+
+
+class Published(unittest.TestCase):
+    TAGS = ["v0.2.2", "v0.1.0", "v0.2.0-rc.1", "v0.2.1", "v0.2.0"]
+
+    def test_the_nearest_published_tag_and_the_ones_after_it_never_published_are_found(self):
+        published = {"v0.1.0", "v0.2.0-rc.1", "v0.2.0", "v0.2.1"}
+        self.assertEqual(release.published_since(self.TAGS, published), ("v0.2.1", ["v0.2.2"]))
+        self.assertEqual(release.published_since(self.TAGS, published | {"v0.2.2"}), ("v0.2.2", []))
+        self.assertEqual(release.published_since(self.TAGS, {"v0.1.0", "v0.2.0-rc.1"}), ("v0.2.0-rc.1", ["v0.2.0", "v0.2.1", "v0.2.2"]))
+
+    def test_with_no_tag_published_nothing_is_folded(self):
+        self.assertEqual(release.published_since(self.TAGS, set()), (None, []))
+        self.assertEqual(release.published_since([], set()), (None, []))
+
+    def test_the_tags_never_published_are_ignored_by_an_anchored_pattern(self):
+        self.assertEqual(release.ignored([]), "")
+        self.assertEqual(release.ignored(["v0.2.2"]), r"^(v0\.2\.2)$")
+        self.assertEqual(release.ignored(["v0.2.2", "v0.3.0-rc.1"]), r"^(v0\.2\.2|v0\.3\.0\-rc\.1)$")
+
+    def test_the_draft_folds_the_tags_never_published_into_its_section(self):
+        workflow = (pathlib.Path(__file__).resolve().parents[1] / "workflows" / "release.yml").read_text(encoding="utf-8")
+        draft = workflow[workflow.index("  draft:"):workflow.index("  verify:")]
+        self.assertIn("GH_TOKEN: ${{ github.token }}", draft)
+        self.assertIn('read=(--ignore-tags "${IGNORED}" "${SINCE}..HEAD")', draft)
+        self.assertIn("UNPUBLISHED: ${{ steps.version.outputs.unpublished }}", draft)
 
 
 class Line(unittest.TestCase):

@@ -1,6 +1,6 @@
 # ADR-0051: A forge source announces its security alerts to private places
 
-**Status:** Accepted
+**Status:** Accepted; decision 9's note on narrowing `alerts.tools` amended in place on 2026-12-10
 **Date:** 2026-11-18
 
 ## Context
@@ -69,8 +69,9 @@ matters more than for any kind herald announced before. A route's
 8. **An alert's event is built from an allowlist.** Only the attributes
    above are read; a secret's value is never parsed.
 9. **Doctor names what a source cannot hear.** GitHub's alerts need the
-   tool enabled and a token or App that may read them; GitLab's need
-   Ultimate; a source without a webhook misses reopenings and late
+   tool enabled and a token or App that may read them, and a GitHub
+   source giving no `alerts.tools` is told to narrow it to the tools its
+   repositories have enabled; GitLab's need Ultimate; a source without a webhook misses reopenings and late
    closings; an owner source announcing alerts polls every member.
 
 ## Consequences

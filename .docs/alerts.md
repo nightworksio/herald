@@ -113,4 +113,5 @@ event, so `announce --from github` has no alerts to read.
 - GitLab raises vulnerabilities on GitLab Ultimate, to a token whose user
   may read them.
 
-Doctor names each of these for a source announcing alerts.
+Doctor names each of these for a source announcing alerts, and the
+narrowing only where `alerts.tools` is not given.
