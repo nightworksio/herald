@@ -10,7 +10,7 @@ use tokio::time::{Instant, timeout, timeout_at};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{Connector, MaybeTlsStream, WebSocketStream};
 
-use crate::http::{BuildError, tls};
+use crate::http::{BuildError, provider, tls};
 
 /// `Sockets` over `tokio-tungstenite` with rustls and the Mozilla roots,
 /// opening `wss` connections under the domains it is given alone, and plain
@@ -46,7 +46,7 @@ impl NativeSockets {
     ) -> Result<Self, BuildError> {
         Ok(Self {
             reach: SocketReach::under(domains),
-            tls: Arc::new(tls(rustls::crypto::ring::default_provider())?),
+            tls: Arc::new(tls(provider())?),
             silence,
         })
     }

@@ -4,8 +4,9 @@ name: rehearse
 # the six targets, the components and the wasm archives with cargo auditable,
 # writes and checks every SBOM, and builds the image and the chart, pushing,
 # attesting and signing nothing. It runs on each pull request that changes
-# how a release is built, and weekly, so a target that stops building is
-# found before a tag.
+# how a release is built, weekly, and when dispatched on a branch whose change
+# reaches what a release compiles by another path, so a target that stops
+# building is found before a tag.
 
 on:
   pull_request:
@@ -22,6 +23,7 @@ on:
       - rust-toolchain.toml
   schedule:
     - cron: "41 4 * * 3"
+  workflow_dispatch:
 
 permissions: {}
 

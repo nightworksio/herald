@@ -173,12 +173,13 @@ pub(crate) fn form(pairs: &[(&str, &str)]) -> String {
 
 fn client() -> Result<Client, Failure> {
     let roots: RootCertStore = webpki_roots::TLS_SERVER_ROOTS.iter().cloned().collect();
-    let tls =
-        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .with_safe_default_protocol_versions()
-            .map_err(|error| Failure::new(format!("TLS could not be set up: {error}")))?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
+    let tls = ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::aws_lc_rs::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .map_err(|error| Failure::new(format!("TLS could not be set up: {error}")))?
+    .with_root_certificates(roots)
+    .with_no_client_auth();
     Client::builder()
         .tls_backend_preconfigured(tls)
         .user_agent(USER_AGENT)

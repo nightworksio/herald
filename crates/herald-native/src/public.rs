@@ -8,7 +8,7 @@ use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use rustls::ClientConfig;
 use url::Url;
 
-use crate::http::{BuildError, client, duration, sent, tls};
+use crate::http::{BuildError, client, duration, provider, sent, tls};
 
 /// The most a connection to a host reached on others' behalf may take to
 /// open.
@@ -85,7 +85,7 @@ impl PublicHttp {
     ///
     /// When TLS or the client cannot be set up.
     pub fn new(outbound: &Outbound) -> Result<Self, BuildError> {
-        let tls = tls(rustls::crypto::ring::default_provider())?;
+        let tls = tls(provider())?;
         Self::built(
             public,
             "https",
