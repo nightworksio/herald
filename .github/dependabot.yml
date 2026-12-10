@@ -1,100 +1,74 @@
-# In every ecosystem a release waits seven days before it is offered, so a
-# revision pulled shortly after publication is one somebody else has already
-# run. Security updates are never held by a cooldown.
+# Every ecosystem's updates arrive together in one pull request each Monday,
+# so CI runs once for the week. In every ecosystem a release waits seven days
+# before it is offered, so a revision pulled shortly after publication is one
+# somebody else has already run. Security updates are never held by a cooldown.
 
 version: 2
+
+multi-ecosystem-groups:
+  weekly:
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build
+      include: scope
 
 updates:
   - package-ecosystem: cargo
     directory: /
+    multi-ecosystem-group: weekly
+    patterns: ['*']
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
     # Lunarlight's crates move only to a commit on Lunarlight's main, by hand
     # (ADR-0143).
     ignore:
       - dependency-name: 'lunarlight-*'
-    groups:
-      cargo:
-        patterns: ['*']
-        update-types: ['minor', 'patch']
-    commit-message:
-      prefix: build
-      include: scope
 
   - package-ecosystem: cargo
     directory: /fuzz
+    multi-ecosystem-group: weekly
+    patterns: ['*']
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
     # Lunarlight's crates move only to a commit on Lunarlight's main, by hand
     # (ADR-0143).
     ignore:
       - dependency-name: 'lunarlight-*'
-    groups:
-      fuzz:
-        patterns: ['*']
-        update-types: ['minor', 'patch']
-    commit-message:
-      prefix: build
-      include: scope
 
   - package-ecosystem: npm
     directory: /deploy/tests
+    multi-ecosystem-group: weekly
+    patterns: ['*']
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
-    groups:
-      npm:
-        patterns: ['*']
-        update-types: ['minor', 'patch']
-    commit-message:
-      prefix: build
-      include: scope
 
   - package-ecosystem: npm
     directory: /deploy/tools
+    multi-ecosystem-group: weekly
+    patterns: ['*']
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
-    groups:
-      npm:
-        patterns: ['*']
-        update-types: ['minor', 'patch']
-    commit-message:
-      prefix: build
-      include: scope
 
   - package-ecosystem: github-actions
     directory: /
+    multi-ecosystem-group: weekly
+    patterns: ['*']
     schedule:
-      interval: daily
-      time: "05:00"
-      timezone: Europe/Amsterdam
+      interval: weekly
+      day: monday
     cooldown:
       default-days: 7
-    groups:
-      # `init`, `analyze` and `upload-sarif` are one action, and CodeQL refuses
-      # a run whose parts are different revisions of it.
-      codeql:
-        patterns: ['github/codeql-action*']
-        update-types: ['major', 'minor', 'patch']
-      actions:
-        patterns: ['*']
-        # Majors left out, so each arrives on its own.
-        update-types: ['minor', 'patch']
-    commit-message:
-      prefix: build
-      include: scope
