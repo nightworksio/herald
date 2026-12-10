@@ -180,3 +180,22 @@ fn the_site_is_each_page_as_html_under_herald_s_stylesheet_its_links_to_pages_re
     assert_eq!(built[2], pages[2]);
     assert!(!built.iter().any(|page| page.text.contains("<script")));
 }
+
+#[test]
+fn the_site_s_index_alone_ends_in_a_link_to_the_decisions() {
+    let pages = [
+        Page {
+            path: INDEX.to_owned(),
+            text: "# Gallery\n".to_owned(),
+        },
+        Page {
+            path: "slack.md".to_owned(),
+            text: "# slack\n".to_owned(),
+        },
+    ];
+    let built = site(&pages);
+    assert!(built[0].text.ends_with(
+        "<p><a href=\"decisions.html\">herald's decisions</a>: every architecture decision record, by number, title and status.</p>\n</body>\n</html>\n"
+    ));
+    assert!(!built[1].text.contains("decisions.html"));
+}

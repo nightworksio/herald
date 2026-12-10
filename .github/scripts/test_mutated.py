@@ -125,22 +125,30 @@ class Changed(unittest.TestCase):
 
     def test_a_path_in_a_crate_names_it_and_an_unread_one_names_nothing(self):
         found = mutated.changed(
-            ["crates/herald-core/src/lib.rs", ".docs/decisions/0001-x.md", ".github/workflows/hygiene.yml",
-             "crates/herald-store-sqlite/tests/a.rs", "LICENSE-MIT", "CHANGELOG.md"],
+            ["crates/herald-core/src/lib.rs", ".github/workflows/hygiene.yml", ".github/workflows/README.md",
+             "crates/herald-store-sqlite/tests/a.rs", "LICENSE-MIT", "fuzz/README.md", "action.yml"],
             self.CRATES,
         )
         self.assertEqual(found, mutated.Changes(frozenset({"herald-core", "herald-store-sqlite"}), frozenset()))
 
     def test_a_path_outside_every_crate_a_build_or_test_may_read_is_named(self):
-        for path in [".docs/settings.md", "README.md", ".cargo/mutants.toml", "rust-toolchain.toml",
-                     ".github/workflows/ci.yml", ".github/scripts/install-tool.sh", ".github/dogfood/herald.toml",
-                     "deploy/tests/fixture.mjs", "deploy/helm/herald/values.yaml", "crates/Cargo.toml",
+        for path in [".cargo/mutants.toml", "rust-toolchain.toml", ".config/nextest.toml", "clippy.toml",
+                     "herald.schema.json", "crates/Cargo.toml",
                      "crates/herald-gone/src/lib.rs"]:
             self.assertEqual(mutated.changed(["crates/herald-core/src/lib.rs", path], self.CRATES), path)
 
-    def test_the_lockfile_the_root_manifest_and_the_named_files_are_traced(self):
-        traced = ["Cargo.lock", "Cargo.toml", "deny.toml", "deploy/helm/herald/Chart.yaml", "deploy/spin/spin.toml"]
+    def test_the_lockfile_the_root_manifest_ci_s_workflow_its_installer_and_the_named_files_are_traced(self):
+        traced = ["Cargo.lock", "Cargo.toml", "deny.toml", ".github/workflows/ci.yml", ".github/scripts/install-tool.sh"]
         found = mutated.changed(["crates/herald-ports/Cargo.toml", "fuzz/Cargo.lock", *traced], self.CRATES)
+        self.assertEqual(found, mutated.Changes(frozenset({"herald-ports"}), frozenset(traced)))
+
+    def test_the_documentation_the_deployments_and_what_only_the_crates_read_of_github_are_traced(self):
+        traced = [".docs/settings.md", ".docs/decisions/0001-x.md", ".docs/gallery/slack/a.svg", ".docs/brand/gen.py",
+                  "README.md", "CHANGELOG.md", "SECURITY.md", "crates/README.md", "deploy/README.md",
+                  "deploy/tests/fixture.mjs", "deploy/helm/herald/Chart.yaml", "deploy/spin/spin.toml",
+                  ".github/dogfood/herald.toml", ".github/herald/ci.toml", ".github/scripts/test_action_deploy.py"]
+        found = mutated.changed(["crates/herald-ports/src/lib.rs", ".github/scripts/test_action_download.py", *traced],
+                                self.CRATES)
         self.assertEqual(found, mutated.Changes(frozenset({"herald-ports"}), frozenset(traced)))
 
 
@@ -170,9 +178,9 @@ class Since(unittest.TestCase):
         self.assertEqual(found.outputs(), {"shards": "--workspace", "excluded": EXCLUDING, "examined": "", "matrix": WHOLE, "total": "96", "wasm": "true", "wasi": "true", "fastly": "true"})
 
     def test_a_read_path_outside_the_crates_mutates_the_whole_workspace(self):
-        found = mutated.since("g1", ["crates/herald-core/src/lib.rs", "README.md"], METADATA, mutated.NIGHTLY_BASIS, TREE)
+        found = mutated.since("g1", ["crates/herald-core/src/lib.rs", "rust-toolchain.toml"], METADATA, mutated.NIGHTLY_BASIS, TREE)
         self.assertTrue(found.whole)
-        self.assertIn("README.md changed since g1", found.why)
+        self.assertEqual(found.why, "rust-toolchain.toml changed since g1 and may reach a build or a test, so the whole workspace is mutated")
 
     def test_the_changed_crates_and_their_dependents_are_mutated_the_runtimes_by_their_own_jobs(self):
         found = mutated.since("g1", ["crates/herald-ports/src/lib.rs"], METADATA, mutated.NIGHTLY_BASIS, TREE)
@@ -342,6 +350,170 @@ class Traced(unittest.TestCase):
             self.assertEqual(mutated.readers(sources, crates, "deploy/spin/spin.toml"), mutated.Readers(frozenset(), frozenset()), form)
 
 
+CI_WORKFLOW = """name: ci
+
+on:
+  schedule:
+    - cron: "17 2 * * 0-5"
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@a # v7.1.0
+  mutants-shard:
+    strategy:
+      max-parallel: 12
+    steps:
+      - run: .github/scripts/mutants-shard.sh
+"""
+
+
+CI_INSTALLING = CI_WORKFLOW + """  mutants-wasm:
+    steps:
+      - run: .github/scripts/install-tool.sh cargo-mutants
+      - run: .github/scripts/install-tool.sh wasm-bindgen-test-runner
+  wasm:
+    steps:
+      - run: .github/scripts/install-tool.sh deno
+"""
+INSTALLER = """#!/usr/bin/env bash
+set -euo pipefail
+
+tool="$1"
+
+case "$tool" in
+  cargo-mutants)
+    version="27.1.0"
+    sha256="aa"
+    ;;
+  wasm-bindgen | wasm-bindgen-test-runner)
+    version="0.2.100"
+    sha256="bb"
+    ;;
+  deno)
+    version="2.5.0"
+    sha256="cc"
+    ;;
+  *)
+    exit 2
+    ;;
+esac
+
+case "$archive" in
+  *.zip) unzip -o -j "$archive" "$member" -d "$into" ;;
+esac
+"""
+
+
+class Followed(unittest.TestCase):
+    """What a change to the documentation, the deployments, ci's workflow
+    and what only the crates read of .github reaches."""
+    CRATES = mutated.members(METADATA)
+
+    @staticmethod
+    def since(paths: list[str], sources: dict[str, str], shown: dict[tuple[str, str], str] | None = None) -> mutated.Scope:
+        return mutated.since("g1", paths, METADATA, mutated.GATE_BASIS, tree(shown, sources))
+
+    def test_a_document_mutates_its_compiled_readers_with_their_dependents_and_its_test_readers_alone(self):
+        sources = {
+            "crates/herald-ports/src/guide.rs": 'pub const GUIDE: &str = include_str!("../../../.docs/first-run.md");\n',
+            "crates/herald-store-sqlite/tests/settings.rs": 'let settings = include_str!("../../../.docs/settings.md");\n',
+            "crates/herald-testing/tests/deploy.rs": 'let readme = Path::new("deploy/README.md");\n',
+        }
+        for paths, reached in [([".docs/first-run.md"], {"herald-ports", "herald-flows", "herald-wasm"}),
+                               ([".docs/settings.md"], {"herald-store-sqlite"}),
+                               (["deploy/README.md", "deploy/tests/fixture.mjs"], {"herald-testing"}),
+                               ([".docs/decisions/0001-x.md", "README.md", "CHANGELOG.md", ".github/herald/ci.toml"], set())]:
+            found = self.since(paths, sources)
+            self.assertEqual((found.whole, found.packages), (False, reached), paths)
+
+    def test_a_test_reads_by_a_constant_of_its_crate_holding_a_literal_passed_as_a_path(self):
+        held = {"crates/herald-core/src/gallery.rs": 'pub const GALLERY: &str = ".docs/gallery";\n'
+                                                     "pub(crate) const SHOWN: usize = 40;\n"}
+        for form, read in [("Path::new(root).join(GALLERY)", True), ("root.join(super::GALLERY)", True),
+                           ("root.join(&crate::gallery::GALLERY)", True), ("read_dir(GALLERY)", True),
+                           ("root.join(SHOWN)", False), ("root.join(OTHER)", False), ("named(GALLERY)", False)]:
+            sources = held | {"crates/herald-core/tests/gallery.rs": f'let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");\n{form};\n'}
+            self.assertEqual(mutated.readers(sources, self.CRATES, ".docs/gallery/slack/a.svg"),
+                             mutated.Readers(frozenset(), frozenset({"herald-core"} if read else ())), form)
+        elsewhere = {"crates/herald-ports/src/gallery.rs": 'pub const GALLERY: &str = ".docs/gallery";\n',
+                     "crates/herald-core/tests/gallery.rs": "root.join(GALLERY);\n"}
+        self.assertEqual(mutated.readers(elsewhere, self.CRATES, ".docs/gallery/slack/a.svg"), mutated.Readers(frozenset(), frozenset()))
+
+    def test_a_literal_naming_a_file_by_its_whole_path_from_the_root_is_read_by_the_crate_s_tests(self):
+        for literal, read in [(".github/scripts/test_action_deploy.py", True), ("./.github/scripts/test_action_deploy.py", False),
+                              ("../.github/scripts/test_action_deploy.py", False), ("/.github/scripts/test_action_deploy.py", False),
+                              (".github/scripts", False), ("test_action_deploy.py", False)]:
+            sources = {"crates/herald-core/src/claims.rs": f'const CLAIMS: &[(&str, &str)] = &[("a claim", "{literal}")];\n'}
+            self.assertEqual(mutated.readers(sources, self.CRATES, ".github/scripts/test_action_deploy.py"),
+                             mutated.Readers(frozenset(), frozenset({"herald-core"} if read else ())), literal)
+        guides = {"crates/herald-core/tests/guides.rs": 'for (guide, blocks) in [(".docs/runs.md", 1)] { read(Path::new(guide)); }\n'}
+        self.assertEqual(mutated.readers(guides, self.CRATES, ".docs/runs.md"), mutated.Readers(frozenset(), frozenset({"herald-core"})))
+        sources = {"crates/herald-core/src/gallery.rs": 'pub const INDEX: &str = "README.md";\n'}
+        self.assertEqual(mutated.readers(sources, self.CRATES, "README.md"), mutated.Readers(frozenset(), frozenset()))
+
+    def test_ci_s_workflow_reaches_its_readers_alone_where_only_what_its_jobs_do_changes(self):
+        sources = {"crates/herald-testing/tests/workflow.rs": 'let ci = include_str!("../../../.github/workflows/ci.yml");\n'}
+        for after in [CI_WORKFLOW.replace("max-parallel: 12", "max-parallel: 18"),
+                      CI_WORKFLOW.replace("setup-node@a # v7.1.0", "setup-node@b # v7.2.0"),
+                      CI_WORKFLOW.replace("jobs:\n", "jobs:\n  # The audit.\n").replace("name: ci\n", "# ci.\nname: ci\n\n")]:
+            found = self.since([mutated.CI], sources, {("g1", mutated.CI): CI_WORKFLOW, ("HEAD", mutated.CI): after})
+            self.assertEqual((found.whole, found.packages), (False, {"herald-testing"}), after)
+
+    def test_ci_s_workflow_mutates_the_whole_workspace_where_its_top_level_or_its_jobs_names_change(self):
+        for after in [CI_WORKFLOW.replace("CARGO_TERM_COLOR: always", "CARGO_TERM_COLOR: always\n  RUSTFLAGS: -Cdebuginfo=0"),
+                      CI_WORKFLOW.replace('"17 2 * * 0-5"', '"17 3 * * 0-5"'),
+                      CI_WORKFLOW.replace("  audit:", "  audited:"),
+                      CI_WORKFLOW + "  mutants-more:\n    steps: []\n",
+                      CI_WORKFLOW + "permissions: {}\n",
+                      "name: ci\n"]:
+            found = self.since([mutated.CI], {}, {("g1", mutated.CI): CI_WORKFLOW, ("HEAD", mutated.CI): after})
+            self.assertTrue(found.whole, after)
+            self.assertTrue(found.why.startswith(f"{mutated.CI} changed since g1, and what that reaches could not be told ("), found.why)
+        self.assertTrue(self.since([mutated.CI], {}, {("g1", mutated.CI): CI_WORKFLOW}).whole)
+
+    def installed(self, after: str, workflow: str = CI_INSTALLING) -> mutated.Scope:
+        return self.since([mutated.INSTALLER], {}, {("g1", mutated.CI): workflow, ("HEAD", mutated.CI): workflow,
+                                                    ("g1", mutated.INSTALLER): INSTALLER, ("HEAD", mutated.INSTALLER): after})
+
+    def test_the_installer_reaches_nothing_where_no_tool_the_mutants_jobs_install_is_pinned_otherwise(self):
+        for after in [INSTALLER.replace('unzip -o -j "$archive" "$member" -d "$into"', 'unzipped "$into"'),
+                      INSTALLER.replace('"2.5.0"', '"2.6.0"'),
+                      INSTALLER.replace("    exit 2\n", "    echo none >&2\n    exit 2\n"),
+                      INSTALLER.replace("set -euo pipefail\n", "set -euo pipefail\n\nunzipped() {\n  unzip \"$@\"\n}\n")]:
+            found = self.installed(after)
+            self.assertEqual((found.whole, found.packages), (False, frozenset()), after)
+
+    def test_the_installer_mutates_the_whole_workspace_where_a_tool_the_mutants_jobs_install_is_pinned_otherwise(self):
+        for after, moved in [(INSTALLER.replace('"27.1.0"', '"27.2.0"'), "cargo-mutants"),
+                             (INSTALLER.replace('"bb"', '"bd"'), "wasm-bindgen-test-runner"),
+                             (INSTALLER.replace("  cargo-mutants)\n", "  cargo-mutant)\n"), "cargo-mutants")]:
+            found = self.installed(after)
+            self.assertTrue(found.whole, after)
+            self.assertIn(f"{mutated.INSTALLER} changes the pin of {moved}, which the mutants jobs install", found.why)
+        found = self.installed(INSTALLER.replace('"2.5.0"', '"2.6.0"'), CI_INSTALLING.replace("  wasm:\n", "  mutants-deno:\n"))
+        self.assertTrue(found.whole)
+        self.assertTrue(self.since([mutated.INSTALLER], {}, {("g1", mutated.INSTALLER): INSTALLER}).whole)
+
+    def test_the_mutants_jobs_tools_and_the_installer_s_pins_are_read_from_their_texts(self):
+        self.assertEqual(mutated.mutating_tools(CI_INSTALLING), {"cargo-mutants", "wasm-bindgen-test-runner"})
+        pinned = mutated.pins(INSTALLER)
+        self.assertEqual(set(pinned), {"cargo-mutants", "wasm-bindgen", "wasm-bindgen-test-runner", "deno"})
+        self.assertEqual(pinned["cargo-mutants"], ('    version="27.1.0"', '    sha256="aa"'))
+        self.assertEqual(pinned["wasm-bindgen"], pinned["wasm-bindgen-test-runner"])
+
+    def test_what_a_workflow_says_outside_what_its_jobs_do_is_its_top_level_and_its_jobs_names(self):
+        top, jobs = mutated.outside_jobs(CI_WORKFLOW)
+        self.assertEqual(jobs, {"audit", "mutants-shard"})
+        self.assertEqual(top, ("name: ci", "on:", "  schedule:", '    - cron: "17 2 * * 0-5"', "env:", "  CARGO_TERM_COLOR: always"))
+        with self.assertRaises(ValueError):
+            mutated.outside_jobs("name: ci\non: push\n")
+
+
 class FromGreen(unittest.TestCase):
     """A release's gate and the nightly run, from the runs GitHub lists and
     this clone's history."""
@@ -405,6 +577,11 @@ class FromGreen(unittest.TestCase):
     def test_a_gate_mutates_what_changed_since_a_nearer_green_scheduled_run(self):
         _, found = self.gate(self.runs("s1"), self.runs("r1"), "tag\ns1\nr1\n", {"s1": "crates/herald-store-sqlite/src/lib.rs\n"})
         self.assertEqual((found.whole, found.packages), (False, {"herald-store-sqlite"}))
+
+    def test_a_gate_passes_over_a_tag_whose_release_run_did_not_succeed(self):
+        self.assertIn("event=push&status=success", mutated.RELEASED)
+        _, found = self.gate(self.runs(), self.runs("r1"), "tag\nunpublished\nr1\n", {"r1": "crates/herald-store-sqlite/src/lib.rs\n"})
+        self.assertEqual(found.why, "changed since r1, with their dependents: herald-store-sqlite")
 
     def test_a_gate_whose_only_change_is_the_changelog_mutates_nothing(self):
         _, found = self.gate(self.runs(), self.runs("r1"), "tag\nr1\n", {"r1": "CHANGELOG.md\n"})
@@ -630,7 +807,7 @@ class Repository(unittest.TestCase):
 
     def test_every_file_a_release_stamps_is_traced_or_unread(self):
         for path in release.STAMPED:
-            self.assertTrue(path in mutated.TRACED or mutated.unread(path), path)
+            self.assertTrue(mutated.followed(path) or mutated.unread(path), path)
 
     def test_every_source_shaped_as_a_test_module_is_gated_by_cfg_test(self):
         crates = {f"crates/{path.name}/": path.name for path in (mutated.ROOT / "crates").iterdir() if (path / "Cargo.toml").is_file()}
@@ -639,9 +816,47 @@ class Repository(unittest.TestCase):
         self.assertGreater(len(shaped), 100)
         self.assertEqual([source for source in shaped if not mutated.tested(source, mutated.home(source, crates), sources)], [])
 
-    def test_every_named_file_is_in_the_repository(self):
-        for path in mutated.NAMED_FILES:
+    def test_the_mutants_jobs_install_their_tools_with_the_installer_which_pins_each(self):
+        workflow = (mutated.ROOT / mutated.CI).read_text(encoding="utf-8")
+        tools = mutated.mutating_tools(workflow)
+        self.assertEqual(tools, {"cargo-mutants", "cargo-nextest", "wasm-bindgen-test-runner", "wasmtime", "viceroy"})
+        self.assertLessEqual(tools, set(mutated.pins((mutated.ROOT / mutated.INSTALLER).read_text(encoding="utf-8"))))
+
+    def test_every_named_file_and_followed_place_is_in_the_repository(self):
+        for path in mutated.NAMED_FILES | {mutated.CI, mutated.INSTALLER}:
             self.assertTrue((mutated.ROOT / path).is_file(), path)
+        for place in mutated.FOLLOWED:
+            self.assertTrue((mutated.ROOT / place).exists(), place)
+
+    def test_each_way_a_crate_reads_a_document_or_a_followed_file_is_seen(self):
+        crates = {f"crates/{path.name}/": path.name for path in (mutated.ROOT / "crates").iterdir() if (path / "Cargo.toml").is_file()}
+        reads = mutated.indexed(mutated.sources(crates), crates)
+        for path, reader in [(".docs/settings.md", "herald-records"), (".docs/settings.md", "herald-config"),
+                             (".docs/security.md", "herald-compose"), (".docs/first-run.md", "herald"),
+                             (".docs/gallery/README.md", "herald-compose"), ("deploy/README.md", "herald-compose"),
+                             (".github/herald/ci.toml", "herald"), (".github/dogfood/herald.toml", "herald"),
+                             (".github/scripts/test_action_deploy.py", "herald-compose"), (mutated.CI, "herald")]:
+            found = mutated.read_by(reads, path)
+            self.assertIn(reader, found.compiled | found.tested, path)
+
+    def test_every_literal_a_crate_holds_naming_the_documentation_is_seen_as_a_read(self):
+        crates = {f"crates/{path.name}/": path.name for path in (mutated.ROOT / "crates").iterdir() if (path / "Cargo.toml").is_file()}
+        sources = mutated.sources(crates)
+        reads = mutated.indexed(sources, crates)
+        files = [path.relative_to(mutated.ROOT).as_posix() for path in (mutated.ROOT / ".docs").rglob("*") if path.is_file()]
+        unseen = []
+        for source, text in sources.items():
+            crate = crates[mutated.home(source, crates)]
+            for found in mutated.LITERAL.finditer(text):
+                literal = found.group(1)
+                named = literal[literal.find(".docs"):].rstrip("/") if ".docs" in literal and "://" not in literal else None
+                if named is None:
+                    continue
+                held = [path for path in files if path == named or path.startswith(f"{named}/")]
+                read = [path for path in held if crate in mutated.read_by(reads, path).compiled | mutated.read_by(reads, path).tested]
+                if not read:
+                    unseen.append(f"{source}: {literal}")
+        self.assertEqual(unseen, [])
 
     def test_no_crate_names_a_path_held_unread(self):
         literal = re.compile(r'"(?:\.\./)*([^"\s]+)"')

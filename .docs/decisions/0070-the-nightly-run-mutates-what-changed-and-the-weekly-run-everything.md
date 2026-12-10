@@ -1,6 +1,6 @@
 # ADR-0070: The nightly run mutates what changed, and the weekly run everything
 
-**Status:** Accepted; decisions 2 and 3 amended in place on 2026-12-09, under which a change to Cargo.lock, the root Cargo.toml or a file the crates read mutates the crates it reaches, and a version changed alone reaches none; decision 6's rate, its parallel shards and how a mutant builds, and decision 7's rates, amended in place on 2026-12-09
+**Status:** Accepted; decisions 2 and 3 amended in place on 2026-12-09, under which a change to Cargo.lock, the root Cargo.toml or a file the crates read mutates the crates it reaches, and a version changed alone reaches none; decision 6's rate, its parallel shards and how a mutant builds, and decision 7's rates, amended in place on 2026-12-09; decisions 2 and 3 amended in place on 2026-12-10, under which the documentation, the deployments, the dogfood configs and the Action's tests the crates read, and `ci.yml`, mutate the crates reading them, `ci.yml` the whole workspace only where its top level or its jobs' names change, and `install-tool.sh` only where the pin of a tool the mutants jobs install changes
 **Date:** 2026-11-21
 
 ## Context
@@ -36,6 +36,28 @@ to `Cargo.lock` or the root `Cargo.toml` reaches, a version changed alone
 nothing, and a file the stamp writes only the crates reading it, with their
 dependents only where code compiled into a crate reads it, a crate's tests
 reading a file only where they pass it as a path.
+
+`v0.2.2`'s gate (tag commit `c762ad8d`, from `602df2ee`, run 48617666484)
+mutated the whole workspace, 26,040 mutants in 66 shards, and was
+cancelled. Its log named `.docs/first-run.md`, one line of which #287
+changed, as a path that may reach a build or a test; six more such paths
+had changed since `602df2ee`: `deploy/README.md`, `deploy/worker/worker.mjs`,
+`deploy/tests/worker.test.mjs`, `.github/herald/ci.toml`,
+`.github/scripts/test_action_deploy.py` and `ci.yml`, whose changes were
+the shards' parallelism and build settings and four jobs' action pins.
+The user decided: the documentation, the deployments, and the dogfood
+configs and the Action's tests the crates read, mutate the crates reading
+them, as the files the stamp writes do, a test reading through a constant
+or a table of paths joined to the root included; and `ci.yml` mutates the
+whole workspace only where its top level or its jobs' names change.
+Installing `cargo-auditable` on `windows-11-arm` then failed, as its image
+(windows-11-vs2026-arm64 20261207.238.1) holds no `unzip` in Git Bash
+(rehearse run 48631627609), and `install-tool.sh` extracts a zip with
+7-Zip where `unzip` is missing. The user decided: `install-tool.sh`
+mutates the whole workspace only where the pin of a tool the mutants jobs
+install changes. From
+`602df2ee`, the gate at `c762ad8d` then mutates 20 crates, 13,806 mutants
+of them in 35 shards (`cargo mutants --list`), with the runtime jobs.
 
 ## Decision
 
@@ -85,9 +107,15 @@ reading a file only where they pass it as a path.
        members whose own manifest inherits an entry it adds, removes or
        changes (`workspace = true`), as any kind of dependency, on any
        target.
-     - **`Cargo.lock`, the root `Cargo.toml`, `deny.toml`,
-       `deploy/helm/herald/Chart.yaml` or `deploy/spin/spin.toml`** mutates
-       the members reading it. A member reading the root `Cargo.toml`
+     - **`Cargo.lock`, the root `Cargo.toml`, `ci.yml`, `deny.toml`, a
+       file under `.docs/` or `deploy/`, a Markdown file outside `.github/`
+       and `fuzz/`, the configs under `.github/dogfood/` and
+       `.github/herald/`, or the Action's tests `test_action.py`,
+       `test_action_deno.py` and `test_action_deploy.py`** mutates the
+       members reading it. Of what the mutants jobs run, only the crates'
+       sources read these: no tool reads Markdown, the deployments run in
+       other jobs, and the configs and the Action's tests in the crates'
+       tests and other workflows. A member reading the root `Cargo.toml`
        reads `Cargo.lock` too, as cargo does.
        - **Code compiled into a crate** reaches a file of the repository
          only as the crate is built, the shipped binary having no
@@ -104,9 +132,36 @@ reading a file only where they pass it as a path.
          argument of a call taking a path: `include_str!`,
          `include_bytes!`, `PathBuf::from`, `Path::new`, `.join`,
          `read_to_string`, `read_dir`, `fs::read`, `File::open`,
-         `canonicalize`, `current_dir` or `manifest_path`. A literal
-         elsewhere, such as a kind's name in `Kind::new("deploy")` or
-         `"Cargo.lock"` as a test's data, is no read.
+         `canonicalize`, `current_dir` or `manifest_path`. A constant of
+         the crate holding such a literal reads as the literal does:
+         `herald-compose`'s gallery test joins `GALLERY`,
+         `".docs/gallery"`, to the root. A literal elsewhere, such as a
+         kind's name in `Kind::new("deploy")` or `"Cargo.lock"` as a
+         test's data, is no read.
+       - **A whole path from the root**, a string literal in any of a
+         crate's sources naming the file from the root through a
+         directory, is a read by the crate's tests: such a path names this
+         repository's file, and a test joins it to the root, as
+         `herald-compose`'s security test does with the Action's tests its
+         claims name, and `herald`'s with the guides whose TOML blocks it
+         checks against the schema. A bare name such as `"README.md"` names
+         a file of whichever directory the code works in, a store's branch
+         or the gallery, and is no read.
+     - **`ci.yml`** reaches nothing but its readers where it changes only
+       what its jobs do: the lines outside its `jobs:` and the names of its
+       jobs, blank lines and comments aside, are the same at both commits,
+       read with `git show`. A job that runs no mutant cannot change a
+       mutant's outcome, and the mutants jobs' settings change how mutation
+       runs, as its parallelism and incremental builds did, with the same
+       caught and unviable mutants (decisions 6 and 7).
+     - **`install-tool.sh`** reaches nothing but its readers where the
+       branch of its `case "$tool"` pinning each tool the mutants jobs
+       install is the same at both commits: the tools a mutants job
+       (`mutants-*`) names on an `install-tool.sh <tool>` line of `ci.yml`
+       at either commit, today `cargo-mutants`, `cargo-nextest`,
+       `wasm-bindgen-test-runner`, `wasmtime` and `viceroy`. Another
+       tool's pin, or the download, the checksum and the extraction every
+       tool shares, can fail an install but not change a mutant's outcome.
      - **A version** changed alone, a member's `Cargo.lock` entry changed
        in its `version` alone or `[workspace.package]`'s `version`, reaches
        no crate.
@@ -127,13 +182,21 @@ reading a file only where they pass it as a path.
      commit or an ancestor, or the runs, the commit's ancestors or the
      paths changed cannot be read.
    - **A change outside the crates.** When a path outside every crate
-     changed, unless it is one that no build and no test reads: the ADRs,
-     the other workflows and scripts under `.github/` (but not `ci.yml`,
-     `install-tool.sh` or the dogfood config), the fuzz harness and its
-     `Cargo.lock`, the changelog, and the licences and hygiene configs; or
-     one whose reach item 2 traces. The script names each of these, and
-     its test refuses a crate source that names an unread one as a path,
-     and a file `release.py stamp` writes that is neither.
+     changed, unless it is one that no build and no test reads: the
+     workflows and scripts under `.github/` (but not what item 2 traces), the fuzz harness and its `Cargo.lock`, and the
+     licences and hygiene configs; or one whose reach item 2 traces. The
+     script names each of these, and its tests refuse a crate source that
+     names an unread one as a path, a file `release.py stamp` writes that
+     is neither, a literal of a crate naming a file under `.docs/` that is
+     not seen as a read, and a read of the documentation, the dogfood
+     configs, the Action's tests or `ci.yml` by a crate that no longer
+     shows.
+   - **`ci.yml` beyond what its jobs do.** When its top level, such as
+     `on`, `env`, `defaults`, `permissions` or `concurrency`, or its jobs'
+     names change, or it holds no `jobs:` or cannot be read.
+   - **`install-tool.sh` beyond the shared code.** When the pin of a tool
+     the mutants jobs install changes, or is gone, or either file cannot be
+     read.
    - **A root manifest or a lock beyond what is traced.** When the root
      `Cargo.toml` changes anything but `[workspace.package]`'s `version`
      and `[workspace.dependencies]`, such as a profile, the lints, the
@@ -232,6 +295,15 @@ reading a file only where they pass it as a path.
 | **Every change to `Cargo.lock` or the root `Cargo.toml` mutating the whole workspace** | 26,028 mutants in 86 shards for each release, whose version stamp changes both even where no dependency changed. |
 | **The dependency graph from `cargo metadata`'s `resolve`** | It downloads every package to read its manifest; the lock's own `dependencies` are the resolved graph, over every target. |
 | **A version changed mutating the crates whose code reads their own version** | herald's own version reaches its tests only through `CARGO_PKG_VERSION`, which the test of `--version` reads too, and a recorded request or the gallery shows it as `«version»`; a version changed alone changes no test's outcome. |
+| **The documentation, the deployments, the dogfood configs and the Action's tests mutating the whole workspace** | `v0.2.2`'s gate mutated 26,040 mutants in 66 shards for one line of `.docs/first-run.md`, which only `herald`'s tests read, and the ADRs, the guides and the gallery change nearly every day. |
+| **A file read through a constant or a table of paths mutating the whole workspace** | `.docs/gallery` changes with each renderer, and the Action's tests with each change to the Action; `herald-compose`'s tests read both, through `GALLERY` and its claims' table. |
+| **A bare name counting as a read of the root's file** | `herald-compose`'s gallery names its index `"README.md"` and `herald-store-git-branch` a branch's, so each change to the root's `README.md` would mutate both. |
+| **`ci.yml` mutating the whole workspace on every change** | Each action pin a bot bumps, in jobs that run no mutant, would send the next nightly run and gate to the whole workspace, as #280's `setup-node` bump and #283's shard settings each would have sent `v0.2.2`'s. |
+| **`ci.yml` held unread** | Its top level, such as `on`, `env` and `defaults`, reaches every job, the mutants jobs and the tests they run among them. |
+| **`install-tool.sh` mutating the whole workspace on every change** | Teaching it to extract a zip with 7-Zip for `windows-11-arm`'s release build would send the `0.2.3` gate to the whole workspace, though no mutants job installs a zip. |
+| **Working around the missing `unzip` in `release-build.yml`'s Windows jobs** | The shared installer would still assume a tool a runner lacks, and each workflow installing a zip would need its own workaround. |
+| **Only a change confined to the mutants jobs and `mutants-scope` reaching nothing** | A change to a job that runs no mutant, such as #280's `setup-node` bump in `audit`, `wasm` and `compute`, would mutate the whole workspace, though such a job cannot change a mutant's outcome. |
+| **Only a change confined to the jobs running no mutant reaching nothing** | Tuning the shards, such as #283's parallelism and incremental builds, would mutate the whole workspace each time, though it keeps every mutant's outcome (decision 7). |
 | **Every literal leading to a file counting as a read, with the reader's dependents** | A crate's tests are compiled for that crate alone, and its other code reaches no file of the repository but as it is built, through `include_str!` from its own directory; a test's literal reaching a file says nothing of the dependents. |
 | **A test's read counted only where a literal names the file itself** | A test walks a directory: `herald`'s `shipped()` in `tests/cli/examples.rs` reads every `.toml` under `deploy/` from `PathBuf::from("deploy")`. |
 | **Any test literal leading to a file or a directory holding it counting as a read** | Kind names such as `"deploy"` and paths a test uses as data such as `"Cargo.lock"` would count as reads of `deploy/` and the lock, so `v0.2.0`'s stamp would mutate ten crates whose tests read nothing it changes beside the three that do. |

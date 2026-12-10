@@ -79,8 +79,10 @@ run.
 - **There is one maintainer,** as [`.github/CODEOWNERS`](.github/CODEOWNERS)
   says.
 - **Design is decided by ADR.** An accepted decision changes only through a
-  new ADR that supersedes it, linked both ways, as
+  new ADR that supersedes it, linked both ways, or by an amendment in place
+  that its Status line records, as
   [the decisions' rules](.docs/decisions/README.md) say.
 - **A proposal becomes an ADR by pull request.** It adds a decision record
-  under the next unused number, written as the others are, with its row in
-  the index. The maintainer accepts it by merging it.
+  under the next unused number, written as
+  [the decisions' README](.docs/decisions/README.md) says; the index is
+  generated from the records. The maintainer accepts it by merging it.

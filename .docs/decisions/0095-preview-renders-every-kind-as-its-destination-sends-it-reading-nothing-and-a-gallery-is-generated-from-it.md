@@ -1,6 +1,6 @@
 # ADR-0095: Preview renders every kind as its destination sends it, reading nothing, and a gallery is generated from it
 
-**Status:** Accepted; how the gallery shows herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); extended by [ADR-0114](0114-preview-checks-an-app-s-event-as-the-http-api-does-and-renders-it-on-each-of-the-app-s-routes-that-takes-it.md), under which `--app` reads an app's event; decision 3's shipped templates rendering a route that names none amended in place on 2026-12-05
+**Status:** Accepted; how the gallery shows herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); extended by [ADR-0114](0114-preview-checks-an-app-s-event-as-the-http-api-does-and-renders-it-on-each-of-the-app-s-routes-that-takes-it.md), under which `--app` reads an app's event; decision 3's shipped templates rendering a route that names none amended in place on 2026-12-05; decision 6's site holding the decisions' index, by [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md) decision 8, amended in place on 2026-12-10
 **Date:** 2026-11-27
 
 ## Context
@@ -86,7 +86,10 @@ Markdown; it has no website.
    which runs only where the repository variable `HERALD_PAGES` is set,
    so `main` stays green until Pages is switched on. The site holds
    only generated pages and herald's own stylesheet: no script, no
-   analytics, no third-party asset.
+   analytics, no third-party asset. Beside the gallery it holds the index
+   of the decision records, `decisions.html` (ADR-0008 decision 8), which
+   the site's front page links at its end, and the workflow builds and
+   deploys on a change to the records as on one to the gallery's pages.
 
 ## Alternatives
 
@@ -110,6 +113,7 @@ Markdown; it has no website.
 
 ## Related
 
+- [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md): the decisions' index on the site
 - [ADR-0006](0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md): validated before anything posts
 - [ADR-0045](0045-a-route-gathers-the-events-that-share-a-key-into-one-announcement.md): `herald preview --group`
 - [ADR-0080](0080-a-poll-announces-a-milestone-overdue-by-its-own-clock-and-poll-and-announce-name-private-events-where-said-private.md): private events named "(private)"

@@ -3,7 +3,9 @@ name: release
 # A release is drafted by the bot and signed by the maintainer (ADR-0012).
 #
 # - Drafting, on workflow_dispatch: the next version from the commits since the
-#   last tag, its CHANGELOG.md section from git-cliff, and the pull request
+#   last tag, its CHANGELOG.md section from git-cliff, holding the changes of
+#   every tag pushed since the last published release but never published in
+#   place of their sections, and the pull request
 #   `release/vX.Y.Z`, opened as the App, which also sets the version in
 #   Cargo.toml, both Cargo.lock files, the Helm chart and spin.toml, so the
 #   tagged commit builds a herald that names its version (ADR-0113). A
@@ -97,6 +99,7 @@ jobs:
         if: steps.app-key.outputs.set == 'true'
         env:
           VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/release.py next
       - name: Set the version in the workspace, its lockfiles, the chart and the Spin application
         if: steps.app-key.outputs.set == 'true'
@@ -120,9 +123,16 @@ jobs:
         if: steps.app-key.outputs.set == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          SINCE: ${{ steps.version.outputs.since }}
+          UNPUBLISHED: ${{ steps.version.outputs.unpublished }}
+          IGNORED: ${{ steps.version.outputs.ignored }}
         run: |
           set -euo pipefail
-          git-cliff --config cliff.toml --unreleased --tag "v${VERSION}" --strip all \
+          read=(--unreleased)
+          if [ -n "${IGNORED}" ]; then
+            read=(--ignore-tags "${IGNORED}" "${SINCE}..HEAD")
+          fi
+          git-cliff --config cliff.toml --tag "v${VERSION}" --strip all "${read[@]}" \
             | python3 .github/scripts/release.py prepend
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app

@@ -181,6 +181,7 @@ fn doctor_says_what_a_source_announcing_alerts_cannot_hear() {
                     ALERTS_UNFOLLOWED,
                     ALERTS_POLLED,
                     GITHUB_ALERTS,
+                    GITHUB_ALERTS_UNNARROWED,
                     GITLAB_ALERTS,
                 ]
                 .contains(note)
@@ -189,12 +190,23 @@ fn doctor_says_what_a_source_announcing_alerts_cannot_hear() {
     };
     assert_eq!(
         noted(&alerting(Forge::GitHub, "o/r", true)),
-        [GITHUB_ALERTS]
+        [GITHUB_ALERTS, GITHUB_ALERTS_UNNARROWED]
     );
     assert_eq!(
         noted(&alerting(Forge::GitHub, "o/r", false)),
-        [ALERTS_POLLED, GITHUB_ALERTS]
+        [ALERTS_POLLED, GITHUB_ALERTS, GITHUB_ALERTS_UNNARROWED]
     );
+    let narrowed = ForgeSource {
+        options: SourceOptions {
+            alerts: Some(crate::Alerts {
+                tools: Some(vec![crate::Tool::DependencyScanning]),
+                ..crate::Alerts::default()
+            }),
+            ..alerting(Forge::GitHub, "o/r", true).options
+        },
+        ..alerting(Forge::GitHub, "o/r", true)
+    };
+    assert_eq!(noted(&narrowed), [GITHUB_ALERTS]);
     assert_eq!(
         noted(&alerting(Forge::GitLab, "g/r", true)),
         [GITLAB_ALERTS]
@@ -208,7 +220,10 @@ fn doctor_says_what_a_source_announcing_alerts_cannot_hear() {
         },
         ..alerting(Forge::GitHub, "o/r", true)
     };
-    assert_eq!(noted(&followed), [ALERTS_UNFOLLOWED, GITHUB_ALERTS]);
+    assert_eq!(
+        noted(&followed),
+        [ALERTS_UNFOLLOWED, GITHUB_ALERTS, GITHUB_ALERTS_UNNARROWED]
+    );
     let released = ForgeSource {
         options: options("o/r"),
         ..followed

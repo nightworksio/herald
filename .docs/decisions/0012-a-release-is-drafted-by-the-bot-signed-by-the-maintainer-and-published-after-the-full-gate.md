@@ -1,6 +1,6 @@
 # ADR-0012: A release is drafted by the bot, signed by the maintainer, and published after the full gate
 
-**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's check before announcing and decision 4's `release` input and commit pins amended in place on 2026-12-05; decision 4's components extended with the build for a Spin host with neither SQLite nor models and the pieces writer in place on 2026-12-06; decision 3's announcing a published release again added in place on 2026-12-09
+**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's check before announcing and decision 4's `release` input and commit pins amended in place on 2026-12-05; decision 4's components extended with the build for a Spin host with neither SQLite nor models and the pieces writer in place on 2026-12-06; decision 3's announcing a published release again added in place on 2026-12-09; decision 1's notes of a release after a tag never published added in place on 2026-12-10
 **Date:** 2026-11-01
 
 ## Context
@@ -29,6 +29,19 @@ releases this way, and herald follows it.
      given by hand.
    - **The notes.** git-cliff, pinned by version and checksum, writes the
      version's section of `CHANGELOG.md` from `main`'s squash commits.
+   - **A tag never published.** A pushed tag stays, as the tag ruleset
+     forbids deleting one, so a version whose tag was pushed but whose
+     release never published, such as `v0.2.2` (its release run
+     48617666484 was cancelled), keeps its version taken: the version is
+     still the last tag's moved. Its changes go to the next release. The
+     drafting job lists the version tags `HEAD` holds and the repository's
+     published releases (`GET /releases`, drafts left out, with the run's
+     own `GITHUB_TOKEN`), and git-cliff writes the section from the nearest
+     published release's tag, ignoring (`--ignore-tags`) each tag after it
+     never published. That section takes the place of theirs in
+     `CHANGELOG.md`, and its first line names them: "0.2.2 was tagged but not
+     published; this release holds its changes." With no release published,
+     the section holds the commits since the last tag, as before.
    - **The pull request.** The App opens `release/vX.Y.Z` with that section,
      through `createCommitOnBranch` with no custom author, so GitHub signs the
      commit and CI runs on it. A version whose branch exists is refused, so
@@ -119,6 +132,8 @@ releases this way, and herald follows it.
 | **A signed tag with no drafting** | The version and the notes would be chosen and written by hand for every release, and drift from the commits. |
 | **`GITHUB_TOKEN` opens the release pull request** | CI does not run on its commits, so every release pull request would wait for a maintainer to start it. |
 | **A personal access token** | The bot would act as the maintainer, with a long-lived credential and the maintainer's reach. |
+| **A tag never published keeping its own section, and the next release's section only its own commits** | The next release's notes would leave out changes its users never received in a release, and `CHANGELOG.md` would list a version no one can download. |
+| **The tags never published listed by hand in `cliff.toml`** | Each such tag would need a commit to the config before the next draft, and a forgotten one would drop its changes from the notes; the published releases say it already. |
 | **Announcing from a `release: published` workflow** | A release published with `GITHUB_TOKEN` starts no workflow, and a second workflow could announce a release whose gate it never saw. |
 
 ## Consequences

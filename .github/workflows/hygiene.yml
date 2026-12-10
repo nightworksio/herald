@@ -113,7 +113,8 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/line-cap.sh
 
-  # The deciding half of the release script (ADR-0012).
+  # The scripts' tests, among them the deciding half of the release script
+  # (ADR-0012), and the decision records' form (ADR-0008 decision 8).
   scripts:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -122,3 +123,4 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover .github/scripts
+      - run: python3 .github/scripts/decisions.py check
