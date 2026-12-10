@@ -7,26 +7,30 @@ A file the release stamps with the crates' version, changed in that version
 alone, is no change: the root Cargo.toml in `[workspace.package]`'s
 version, a Cargo.lock in the versions of the packages it builds from a
 path, the Helm chart in its `version` and `appVersion`, and the Spin
-manifest in its `[application]` version. A path in a member's directory
-changes the member. Outside the members, a change to Cargo.lock reaches the
-members depending, directly or through others, on a package it adds or
-changes in its version, source, checksum or dependencies; a change to the
-root Cargo.toml's `[workspace.dependencies]`, the members inheriting an
-entry changed. Cargo.lock, Cargo.toml, ci's workflow, its installer,
-deny.toml, a file under .docs/ or deploy/, Markdown outside .github/ and
-fuzz/, the dogfood configs and the Action's tests a crate names reach the
-members whose code compiled into the crate leads to it by a string literal
-from the source's directory, as `include_str!` does, with every member
-depending on one; and, alone, the members whose tests pass it or a
-directory holding it, other than the root, as the first argument of a call
-taking a path, from the source's directory, the crate's or the root, by a
-literal or a constant of the crate holding one, or whose sources name it by
-its whole path from the root, through a directory; cargo reads Cargo.lock
-with Cargo.toml. No build and no test reads the other files under .github/
-and fuzz/, nor the licences and hygiene configs; any other path may reach a
-build or a test, and reaches everything. Where a run is measured since a
-green run, the green runs are read from the GitHub API and the nearest is
-the first of the commit and its ancestors one ran at."""
+manifest in its `[application]` version. A `[workspace.package]` key that
+changes no compiled code, `PACKAGE_KEYS`, such as `rust-version`, the
+licence or the authors, reaches only the members whose sources name the
+`CARGO_PKG_` variable it sets; the edition and any other key reach
+everything. A path in a member's directory changes the member. Outside the
+members, a change to Cargo.lock reaches the members depending, directly or
+through others, on a package it adds or changes in its version, source,
+checksum or dependencies; a change to the root Cargo.toml's
+`[workspace.dependencies]`, the members inheriting an entry changed.
+Cargo.lock, Cargo.toml, ci's workflow, its installer, deny.toml, a file
+under .docs/ or deploy/, Markdown outside .github/ and fuzz/, the dogfood
+configs and the Action's tests a crate names reach the members whose code
+compiled into the crate leads to it by a string literal from the source's
+directory, as `include_str!` does, with every member depending on one; and,
+alone, the members whose tests pass it or a directory holding it, other
+than the root, as the first argument of a call taking a path, from the
+source's directory, the crate's or the root, by a literal or a constant of
+the crate holding one, or whose sources name it by its whole path from the
+root, through a directory; cargo reads Cargo.lock with Cargo.toml. No build
+and no test reads the other files under .github/ and fuzz/, nor the
+licences and hygiene configs; any other path may reach a build or a test,
+and reaches everything. Where a run is measured since a green run, the
+green runs are read from the GitHub API and the nearest is the first of the
+commit and its ancestors one ran at."""
 import json
 import pathlib
 import posixpath
@@ -68,6 +72,13 @@ CHART_VERSIONS = frozenset({"version", "appVersion"})
 SPIN = "deploy/spin/spin.toml"
 SPIN_APPLICATION = "application"
 VERSION = "version"
+PACKAGE_KEYS = {
+    "rust-version": "CARGO_PKG_RUST_VERSION", "authors": "CARGO_PKG_AUTHORS", "description": "CARGO_PKG_DESCRIPTION",
+    "homepage": "CARGO_PKG_HOMEPAGE", "repository": "CARGO_PKG_REPOSITORY", "license": "CARGO_PKG_LICENSE",
+    "license-file": "CARGO_PKG_LICENSE_FILE", "readme": "CARGO_PKG_README", "documentation": None, "keywords": None,
+    "categories": None, "publish": None, "include": None, "exclude": None,
+}
+UNCOMPILED = frozenset(PACKAGE_KEYS) | {VERSION}
 DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
 PATH_CALLS = (
     "include_str!", "include_bytes!", "PathBuf::from", "Path::new", ".join", "read_to_string", "read_dir",
@@ -391,21 +402,21 @@ def lockfile(before: str, after: str, names: frozenset[str]) -> frozenset[str]:
 
 def bare(manifest: dict) -> dict:
     """`manifest`, the root Cargo.toml, without `[workspace.dependencies]`
-    and `[workspace.package]`'s version."""
+    and the `[workspace.package]` keys that change no compiled code."""
     workspace = dict(manifest.get("workspace", {}))
     workspace.pop("dependencies", None)
-    workspace["package"] = {field: value for field, value in workspace.get("package", {}).items() if field != "version"}
+    workspace["package"] = {field: value for field, value in workspace.get("package", {}).items() if field not in UNCOMPILED}
     return manifest | {"workspace": workspace}
 
 
 def manifested(before: str, after: str) -> frozenset[str]:
     """The `[workspace.dependencies]` entries `after`, the root Cargo.toml,
     adds, removes or changes since `before`; a ValueError where it changes
-    anything else but `[workspace.package]`'s version, which reaches
-    nothing."""
+    anything else but the `[workspace.package]` keys that change no
+    compiled code, which `repackaged` tells."""
     old, new = tomllib.loads(before), tomllib.loads(after)
     if bare(old) != bare(new):
-        raise ValueError(f"{MANIFEST} changes more than its workspace's version and dependencies")
+        raise ValueError(f"{MANIFEST} changes more than its workspace's dependencies and the package keys that change no compiled code")
     held, holds = (document.get("workspace", {}).get("dependencies", {}) for document in (old, new))
     return frozenset(name for name in held.keys() | holds.keys() if held.get(name) != holds.get(name))
 
@@ -424,13 +435,37 @@ def inherited(manifest: dict) -> frozenset[str]:
 
 
 def manifest_unversioned(text: str) -> tuple[dict, bool]:
-    """`text`, the root Cargo.toml, without `[workspace.package]`'s version,
-    and whether it holds one."""
+    """`text`, the root Cargo.toml, without `[workspace.package]`'s version
+    and the keys that change no compiled code, which `repackaged` tells
+    apart, and whether it holds a version."""
     document = tomllib.loads(text)
     workspace = document.get("workspace", {})
     package = workspace.get("package", {})
-    rest = {field: value for field, value in package.items() if field != VERSION}
+    rest = {field: value for field, value in package.items() if field not in UNCOMPILED}
     return document | {"workspace": workspace | {"package": rest}}, VERSION in package
+
+
+def repackaged(green: str, paths: list[str], tree: Tree) -> frozenset[str]:
+    """The `[workspace.package]` keys of `PACKAGE_KEYS`, which change no
+    compiled code, that the root Cargo.toml changes since `green`, where
+    `paths` holds it; a ValueError where it cannot be read."""
+    if MANIFEST not in paths:
+        return frozenset()
+    old, new = (tomllib.loads(tree.shown(revision, MANIFEST)).get("workspace", {}).get("package", {}) for revision in (green, "HEAD"))
+    return frozenset(key for key in PACKAGE_KEYS if old.get(key) != new.get(key))
+
+
+def described(keys: frozenset[str], tree: Tree, crates: dict[str, str]) -> frozenset[str]:
+    """The members whose sources name a `CARGO_PKG_` variable one of
+    `keys` sets, which code compiled into them reads as `env!` does."""
+    variables = {PACKAGE_KEYS[key] for key in keys} - {None}
+    if not variables:
+        return frozenset()
+    named = re.compile(r"\b(?:" + "|".join(sorted(variables)) + r")\b")
+    return frozenset(
+        crates[directory] for source, text in tree.sources().items()
+        if (directory := home(source, crates)) is not None and named.search(text)
+    )
 
 
 def lock_unversioned(text: str) -> tuple[dict, dict]:

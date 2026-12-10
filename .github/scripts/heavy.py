@@ -10,7 +10,8 @@ place outside them claims.
 
 A job runs where a member it builds is reached by code compiled into it,
 with its dependents; where a member it tests is reached by its tests alone;
-where a path it reads changed; or where the installer pins a tool it
+where a path it reads changed, or a `[workspace.package]` key it reads,
+as `msrv` reads `rust-version`; or where the installer pins a tool it
 installs otherwise, or changes beside its pins. A fuzz target runs where a
 member it names is so reached, where its source or a module it takes by
 `#[path]` changed, or its corpus; and every target, where the harness's
@@ -63,12 +64,14 @@ class Every(NamedTuple):
 class Job(NamedTuple):
     """A heavy job of ci: the members it builds, `crates`; whether it runs
     their tests, `tests`; the paths it reads beside them, `reads`, a
-    directory by its trailing `/`; and the ids of ci.yml's jobs it is, each
-    running by its output and installing its tools, `ids`."""
+    directory by its trailing `/`; the ids of ci.yml's jobs it is, each
+    running by its output and installing its tools, `ids`; and the root
+    manifest's `[workspace.package]` keys it reads, `keys`."""
     crates: frozenset[str] | Every
     tests: bool
     reads: tuple[str, ...]
     ids: tuple[str, ...]
+    keys: frozenset[str] = frozenset()
 
 
 WEB_HOSTS = (
@@ -83,7 +86,7 @@ CI_JOBS = {
     "image": Job(frozenset({"herald"}), False,
                  ("Containerfile", f"{SCRIPTS}image-smoke.sh", f"{SCRIPTS}apt.sh", "deploy/compose/",
                   "deploy/kubernetes/", "deploy/helm/", "deploy/image/"), ("image",)),
-    "msrv": Job(Every(frozenset({"herald-live"})), True, (), ("msrv",)),
+    "msrv": Job(Every(frozenset({"herald-live"})), True, (), ("msrv",), frozenset({"rust-version"})),
     "coverage": Job(Every(frozenset({"herald-fastly", "herald-live"})), True, (), ("coverage",)),
     "dogfood": Job(frozenset({"herald"}), False,
                    ("action.yml", ".github/action/", ".github/dogfood/", f"{SCRIPTS}fixture_server.py"),
@@ -98,13 +101,16 @@ class Change(NamedTuple):
     by their tests alone, `tested`; the paths it changes, but a version the
     release stamps alone, `paths`; the tools the installer pins otherwise,
     `tools`; whether the fuzz harness's lock changed beyond the crates'
-    version, `relocked`; and the workspace's members, `members`."""
+    version, `relocked`; the workspace's members, `members`; and the
+    `[workspace.package]` keys changed that change no compiled code,
+    `keys`."""
     built: frozenset[str]
     tested: frozenset[str]
     paths: frozenset[str]
     tools: frozenset[str]
     relocked: bool
     members: frozenset[str]
+    keys: frozenset[str] = frozenset()
 
 
 def claimed(path: str, reads: tuple[str, ...]) -> bool:
@@ -142,19 +148,21 @@ def change(base: str, paths: list[str], metadata: dict, tree: reach.Tree) -> Cha
     if named:
         return f"{named[0]} changed since {base}"
     crates = reach.members(metadata)
-    paths = reach.unstamped(base, paths, tree)
+    given, paths = paths, reach.unstamped(base, paths, tree)
     found = reach.changed(paths, crates)
     if isinstance(found, str):
         return f"{found} changed since {base} and may reach a build or a test"
     try:
+        keys = reach.repackaged(base, given, tree)
+        described = reach.described(keys, tree, crates)
         traced = reach.reached(base, found.traced, crates, tree) if found.traced else reach.Reach(frozenset(), frozenset())
         tools = moved(tree.shown(base, reach.INSTALLER), tree.shown("HEAD", reach.INSTALLER)) if reach.INSTALLER in paths else frozenset()
         relocked = reach.FUZZ_LOCK in paths and bool(
             reach.lockfile(tree.shown(base, reach.FUZZ_LOCK), tree.shown("HEAD", reach.FUZZ_LOCK), frozenset(crates.values()) | {FUZZER}))
     except UNTOLD as error:
         return f"what the change since {base} reaches could not be told ({error})"
-    built = reach.dependents(metadata, found.crates | traced.spread)
-    return Change(built, traced.tested - built, frozenset(paths), tools, relocked, frozenset(crates.values()))
+    built = reach.dependents(metadata, found.crates | traced.spread | described)
+    return Change(built, traced.tested - built, frozenset(paths), tools, relocked, frozenset(crates.values()), keys)
 
 
 def unclaimed(path: str) -> bool:
@@ -167,7 +175,7 @@ def runs(job: Job, found: Change, installed: frozenset[str]) -> bool:
     return (any(name in job.crates for name in found.built)
             or (job.tests and any(name in job.crates for name in found.tested))
             or any(claimed(path, job.reads) for path in found.paths)
-            or bool(installed & found.tools))
+            or bool(installed & found.tools) or bool(job.keys & found.keys))
 
 
 def ci_jobs(found: Change | str, workflow: str) -> dict[str, bool]:

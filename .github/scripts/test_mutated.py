@@ -8,7 +8,8 @@ import unittest.mock
 import mutated
 import reach
 from test_reach import (
-    MEMBER_MANIFESTS, METADATA, READING, REGISTRY, ROOT, SOURCES, TREE, chart, manifest, package, spin, tree, workspace_lock,
+    MEMBER_MANIFESTS, METADATA, PACKAGE, READING, REGISTRY, ROOT, SOURCES, TREE, chart, manifest, package, spin, tree,
+    workspace_lock,
 )
 
 WHOLE = "[" + ",".join(str(index) for index in range(mutated.WHOLE_CUT.most)) + "]"
@@ -62,6 +63,20 @@ class Traced(unittest.TestCase):
     def since(paths: list[str], shown: dict[tuple[str, str], str], sources: dict[str, str] = SOURCES) -> mutated.Scope:
         return mutated.since("g1", paths, METADATA, mutated.GATE_BASIS, tree(shown, sources))
 
+    def test_a_package_key_that_changes_no_compiled_code_mutates_only_the_members_reading_its_variable(self):
+        moved = manifest(package=PACKAGE.replace('"1.95"', '"1.98"'))
+        found = self.since(["Cargo.toml"], self.MANIFESTS | {("HEAD", "Cargo.toml"): moved}, SOURCES | READING)
+        self.assertEqual((found.whole, found.packages), (False, frozenset()))
+        licensed = manifest(package=PACKAGE.replace("MIT OR Apache-2.0", "MIT"))
+        reading = SOURCES | {"crates/herald-ports/src/agent.rs": 'const LICENSE: &str = env!("CARGO_PKG_LICENSE");\n'}
+        found = self.since(["Cargo.toml"], self.MANIFESTS | {("HEAD", "Cargo.toml"): licensed}, reading)
+        self.assertEqual((found.whole, found.packages), (False, {"herald-ports", "herald-flows", "herald-wasm"}))
+
+    def test_a_release_after_an_msrv_raise_and_a_dependency_bump_mutates_what_the_bump_reaches(self):
+        after = manifest("0.2.3", serde='"1.1"', package=PACKAGE.replace('"1.95"', '"1.98"'))
+        found = self.since(["Cargo.toml", "CHANGELOG.md"], self.MANIFESTS | {("HEAD", "Cargo.toml"): after})
+        self.assertEqual((found.whole, found.packages), (False, {"herald-testing", "herald-store-sqlite"}))
+
     def test_a_version_changed_alone_reaches_no_crate(self):
         shown = {("g1", "Cargo.lock"): workspace_lock(), ("HEAD", "Cargo.lock"): workspace_lock(version="0.2.0"),
                  ("g1", "Cargo.toml"): manifest(), ("HEAD", "Cargo.toml"): manifest(version="0.2.0")}
@@ -102,8 +117,8 @@ class Traced(unittest.TestCase):
                       manifest(more='\n[workspace.lints.rust]\nunsafe_code = "forbid"\n')]:
             found = self.since(["Cargo.toml"], self.MANIFESTS | {("HEAD", "Cargo.toml"): after})
             self.assertTrue(found.whole, after)
-            self.assertEqual(found.why, f"Cargo.toml {self.UNTOLD}Cargo.toml changes more than its workspace's version and "
-                                        "dependencies), so the whole workspace is mutated")
+            self.assertEqual(found.why, f"Cargo.toml {self.UNTOLD}Cargo.toml changes more than its workspace's dependencies and "
+                                        "the package keys that change no compiled code), so the whole workspace is mutated")
 
     def test_a_lockfile_or_manifest_that_cannot_be_read_mutates_the_whole_workspace(self):
         good = workspace_lock()

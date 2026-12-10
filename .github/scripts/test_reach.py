@@ -1,6 +1,7 @@
 """reach.py's reach of a change: python3 -m unittest discover .github/scripts"""
 import json
 import re
+import tomllib
 import unittest
 
 import reach
@@ -70,11 +71,14 @@ def spin(version: str = "0.1.0", more: str = "") -> str:
     return f'spin_manifest_version = 2\n\n[application]\nname = "herald"\nversion = "{version}"\n{more}'
 
 
-def manifest(version: str = "0.1.0", serde: str = '"1"', more: str = "") -> str:
-    """A root Cargo.toml giving its members `version` and `serde` as a
-    workspace dependency, with `more` after."""
+PACKAGE = 'rust-version = "1.95"\nlicense = "MIT OR Apache-2.0"\nauthors = ["NightWorksIO"]\npublish = false\n'
+
+
+def manifest(version: str = "0.1.0", serde: str = '"1"', more: str = "", package: str = PACKAGE) -> str:
+    """A root Cargo.toml giving its members `version`, the package keys
+    `package` and `serde` as a workspace dependency, with `more` after."""
     return (f'[workspace]\nresolver = "3"\nmembers = ["crates/*"]\n\n[workspace.package]\nversion = "{version}"\n'
-            f'edition = "2024"\n\n[workspace.dependencies]\nserde = {serde}\nryu = "1"\n{more}')
+            f'edition = "2024"\n{package}\n[workspace.dependencies]\nserde = {serde}\nryu = "1"\n{more}')
 
 
 MEMBER_MANIFESTS = {
@@ -227,7 +231,54 @@ class Restamped(unittest.TestCase):
         self.assertFalse(self.restamped("crates/herald-core/Cargo.toml", manifest(), manifest("0.2.0")))
 
 
+class Repackaged(unittest.TestCase):
+    """A `[workspace.package]` key that changes no compiled code reaches
+    only the members reading the variable it sets."""
+    READING = {"crates/herald-ports/src/agent.rs": 'const LICENSE: &str = env!("CARGO_PKG_LICENSE");\n',
+               "crates/herald-core/src/msrv.rs": 'const MSRV: &str = env!("CARGO_PKG_RUST_VERSION");\n'}
+
+    @staticmethod
+    def shown(after: str) -> dict[tuple[str, str], str]:
+        return {("g1", reach.MANIFEST): manifest(), ("HEAD", reach.MANIFEST): after}
+
+    def test_each_key_that_changes_no_compiled_code_is_told_and_the_manifest_is_otherwise_unchanged(self):
+        for key in reach.PACKAGE_KEYS:
+            kept = [line for line in PACKAGE.splitlines() if not line.startswith(f"{key} =")]
+            after = manifest(package="\n".join([*kept, f'{key} = "changed"']) + "\n")
+            self.assertEqual(reach.repackaged("g1", [reach.MANIFEST], tree(self.shown(after))), {key}, key)
+            self.assertTrue(reach.restamped("g1", reach.MANIFEST, tree(self.shown(after))), key)
+
+    def test_the_edition_and_any_other_key_change_compiled_code(self):
+        for after in [manifest().replace('edition = "2024"', 'edition = "2021"'), manifest(package=PACKAGE + 'resolver = "2"\n')]:
+            self.assertEqual(reach.repackaged("g1", [reach.MANIFEST], tree(self.shown(after))), frozenset(), after)
+            self.assertFalse(reach.restamped("g1", reach.MANIFEST, tree(self.shown(after))), after)
+            with self.assertRaises(ValueError):
+                reach.manifested(manifest(), after)
+
+    def test_the_members_reading_the_variable_a_key_sets_are_told(self):
+        crates = reach.members(METADATA)
+        sourced = tree({}, SOURCES | self.READING)
+        self.assertEqual(reach.described(frozenset({"license"}), sourced, crates), {"herald-ports"})
+        self.assertEqual(reach.described(frozenset({"rust-version"}), sourced, crates), {"herald-core"})
+        self.assertEqual(reach.described(frozenset({"keywords", "publish"}), tree(), crates), frozenset())
+
+    def test_a_manifest_not_changed_or_unreadable_tells_no_key_or_refuses(self):
+        self.assertEqual(reach.repackaged("g1", ["README.md"], tree()), frozenset())
+        with self.assertRaises(reach.subprocess.CalledProcessError):
+            reach.repackaged("g1", [reach.MANIFEST], tree({("g1", reach.MANIFEST): manifest()}))
+
+
 class Repository(unittest.TestCase):
+    def test_the_workspace_s_package_keys_are_each_told_compiled_or_not(self):
+        package = tomllib.loads((reach.ROOT / reach.MANIFEST).read_text(encoding="utf-8"))["workspace"]["package"]
+        self.assertLessEqual(set(package), reach.UNCOMPILED | {"edition"})
+        self.assertNotIn("edition", reach.UNCOMPILED)
+
+    def test_no_member_reads_a_variable_a_key_that_changes_no_compiled_code_sets(self):
+        crates = {f"crates/{path.name}/": path.name for path in (reach.ROOT / "crates").iterdir() if (path / "Cargo.toml").is_file()}
+        real = reach.Tree(reach.shown, lambda: reach.sources(crates))
+        self.assertEqual(reach.described(frozenset(reach.PACKAGE_KEYS), real, crates), frozenset())
+
     def test_every_file_a_release_stamps_is_traced_or_unread(self):
         for path in release.STAMPED:
             self.assertTrue(reach.followed(path) or reach.unread(path), path)

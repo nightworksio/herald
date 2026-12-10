@@ -66,7 +66,22 @@ base commit"). The repository holds four open alerts, each from the
    change nothing: no build, test, job or mutant reads them otherwise
    (ADR-0070's alternatives). Any other change to them, or a file that
    cannot be read, is a change.
-5. **Each ci job's reach.** A job runs where a member it builds is reached
+5. **A package key that changes no compiled code reaches only its
+   readers.** Cargo hands `[workspace.package]`'s `rust-version`,
+   `authors`, `description`, `homepage`, `repository`, `license`,
+   `license-file` and `readme` to rustc only as the `CARGO_PKG_` variable
+   each sets, and `documentation`, `keywords`, `categories`, `publish`,
+   `include` and `exclude` not at all; `rust-version` otherwise refuses an
+   older toolchain, steers the resolver only as it writes `Cargo.lock`,
+   which is traced on its own and which every job reads `--locked`, and
+   sets clippy's `incompatible_msrv`, which the `clippy` job always runs
+   (the Cargo reference's `rust-version`, resolver and environment
+   variable pages). Such a key, changed, reaches the members whose sources
+   name the variable it sets, with their dependents, and `msrv`, which
+   reads `rust-version`; none does today, which a test holds. The
+   `edition` changes how every member compiles, so it and any other key
+   reach everything, as before.
+6. **Each ci job's reach.** A job runs where a member it builds is reached
    by code compiled into it, with its dependents; where a member it tests
    is reached by its tests alone; where a path it reads changed; or where
    `install-tool.sh` pins a tool it installs otherwise, or changes beside
@@ -79,7 +94,8 @@ base commit"). The repository holds four open alerts, each from the
    - `image`: `herald`, built; `Containerfile`, `image-smoke.sh`, `apt.sh`,
      and `deploy/compose/`, `deploy/kubernetes/`, `deploy/helm/` and
      `deploy/image/`.
-   - `msrv`: every member but `herald-live`, tested.
+   - `msrv`: every member but `herald-live`, tested; and `[workspace.package]`'s
+     `rust-version`.
    - `coverage`: every member but `herald-fastly` and `herald-live`,
      tested.
    - `dogfood markers` and `dogfood actions-cache`: `herald`, built;
@@ -91,12 +107,12 @@ base commit"). The repository holds four open alerts, each from the
    runs every `ci` job. The tests hold each job's members to its cargo
    lines, each path its lines or the scripts they run name to its reads,
    and every file under `deploy/` to a job or `UNRUN`.
-6. **Coverage runs whole or not at all.** A member's lines are covered by
+7. **Coverage runs whole or not at all.** A member's lines are covered by
    its dependents' tests as well as its own, so the 100% line rule cannot
    be proven on a subset. Where no member `coverage` tests is reached, no
    line it measures and no test running one changed since a commit where
    it passed, so the rule holds there unrun.
-7. **Each fuzz target's reach.** `heavy.py` reads the targets from
+8. **Each fuzz target's reach.** `heavy.py` reads the targets from
    `fuzz/Cargo.toml`'s `[[bin]]` entries; `fuzz`'s matrix is its
    `targets` output. A target runs where a member its source or a module
    it takes by `#[path]` names (`herald_core` for `herald-core`) is reached
@@ -106,21 +122,21 @@ base commit"). The repository holds four open alerts, each from the
    under `fuzz/` changed, `fuzz/Cargo.lock` changed beyond the crates'
    version, or `cargo-fuzz`'s pin moved. `fuzzed` fails where `reach` did
    not succeed, and passes where every target ran green or was skipped.
-8. **codeql's reach.** On a pull request, `actions` is analysed where a
+9. **codeql's reach.** On a pull request, `actions` is analysed where a
    file under `.github/workflows/` or an `action.yml` changed, and `rust`
    where a member is reached by code compiled into it or a fuzz target
    runs. A push to `main` and the weekly run analyse both, so every pull
    request's base has its analysis. `analyze` stays one matrix job, so
    each language keeps its configuration and its alerts; a language not
    reached runs no step but one saying so, and passes under its own name.
-9. **Required checks report.** `dogfood` is two jobs, `dogfood-markers`
+10. **Required checks report.** `dogfood` is two jobs, `dogfood-markers`
    and `dogfood-actions-cache`, named `dogfood markers` and `dogfood
    actions-cache`, sharing their steps by a YAML anchor, so each skipped
    reports `skipped` under its own name. `fuzz ${{ matrix.target }}` is
    required by none; `fuzzed` is. Each heavy job runs with
    `!cancelled()`, so where `reach` fails its outputs are empty and every
    job runs.
-10. **The release gate fuzzes.** `fuzz.yml` takes `workflow_call`, and
+11. **The release gate fuzzes.** `fuzz.yml` takes `workflow_call`, and
     `release.yml`'s `fuzz` job calls it on the verified commit beside the
     gate; `build` and `publish` need both. Its concurrency group starts
     with `fuzz-`, so a called run never shares `ci`'s group.
@@ -138,4 +154,5 @@ base commit"). The repository holds four open alerts, each from the
 | **codeql skipped on a push to `main`** | The next pull request's base commit would hold no analysis, and its alerts could not be told new or old. |
 | **Coverage over the reached members alone** | A member's lines are covered by its dependents' tests too, so a subset's 100% proves nothing about the members left out. |
 | **Every fuzz target where any member it builds changes** | `herald-fuzz` builds nineteen members, so a change to one would fuzz all eighteen targets; a target runs only the code its source and its modules name. |
+| **`rust-version` mutating the whole workspace, as any other package key did** | `v0.2.3`'s gate (run 48666595404) mutated 26,052 mutants in 66 shards because #291 raised it from 1.95 to 1.98, which changes no compiled code. |
 | **Readers of a version-stamped file still reached** | `herald-arch`'s tests read the root manifest, `herald-compose`'s the lock and the Spin manifest, and `herald`'s the chart and the Spin manifest; a release's version stamp would run `msrv` and `coverage` and mutate the three, though a version changes no test's outcome (ADR-0070). |

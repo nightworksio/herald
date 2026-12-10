@@ -156,14 +156,16 @@ def since(green: str | None, paths: list[str], metadata: dict, basis: Basis, tre
     found = reach.changed(reach.unstamped(green, paths, tree), crates)
     if isinstance(found, str):
         return whole(f"{found} changed since {green} and may reach a build or a test, so the whole workspace is mutated")
-    traced = reach.Reach(frozenset(), frozenset())
-    if found.traced:
-        try:
+    traced, described = reach.Reach(frozenset(), frozenset()), frozenset()
+    try:
+        described = reach.described(reach.repackaged(green, paths, tree), tree, crates)
+        if found.traced:
             steady(green, found.traced, tree)
             traced = reach.reached(green, found.traced, crates, tree)
-        except (OSError, subprocess.CalledProcessError, ValueError, TypeError, AttributeError, KeyError) as error:
-            return whole(f"{' '.join(sorted(found.traced))} changed since {green}, and what that reaches could not be told ({error}), so the whole workspace is mutated")
-    spreading = reach.dependents(metadata, found.crates | traced.spread)
+    except (OSError, subprocess.CalledProcessError, ValueError, TypeError, AttributeError, KeyError) as error:
+        told = sorted(found.traced | ({reach.MANIFEST} & set(paths)))
+        return whole(f"{' '.join(told)} changed since {green}, and what that reaches could not be told ({error}), so the whole workspace is mutated")
+    spreading = reach.dependents(metadata, found.crates | traced.spread | described)
     tests = traced.tested - spreading
     if not spreading | tests:
         return Scope(False, frozenset(), f"no crate changed since {green}, so nothing is mutated")

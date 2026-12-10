@@ -10,7 +10,7 @@ import unittest.mock
 
 import heavy
 import reach
-from test_reach import ROOT, chart, manifest, spin, tree, workspace_lock
+from test_reach import PACKAGE, ROOT, chart, manifest, spin, tree, workspace_lock
 
 
 def package(name: str, *on: str) -> dict:
@@ -102,6 +102,15 @@ class Decided(unittest.TestCase):
                  ("g1", reach.SPIN): spin(), ("HEAD", reach.SPIN): spin("0.2.0")}
         found = outputs(["CHANGELOG.md", reach.LOCK, reach.FUZZ_LOCK, reach.MANIFEST, reach.CHART, reach.SPIN], shown)
         self.assertEqual(found, {"ci": NOTHING, "fuzz": {"targets": "[]"}, "codeql": {"actions": "false", "rust": "false"}})
+
+    def test_an_msrv_raise_runs_msrv_alone_and_the_edition_everything(self):
+        raised = {("g1", reach.MANIFEST): manifest(), ("HEAD", reach.MANIFEST): manifest(package=PACKAGE.replace('"1.95"', '"1.98"'))}
+        found = outputs([reach.MANIFEST], raised, {})
+        self.assertEqual(found, {"ci": NOTHING | {"msrv": "true"}, "fuzz": {"targets": "[]"}, "codeql": {"actions": "false", "rust": "false"}})
+        relicensed = {("g1", reach.MANIFEST): manifest(), ("HEAD", reach.MANIFEST): manifest(package=PACKAGE.replace("MIT OR Apache-2.0", "MIT"))}
+        self.assertEqual(outputs([reach.MANIFEST], relicensed, {})["ci"], NOTHING)
+        edition = {("g1", reach.MANIFEST): manifest(), ("HEAD", reach.MANIFEST): manifest().replace('"2024"', '"2021"')}
+        self.assertTrue(heavy.change("g1", [reach.MANIFEST], METADATA, tree(edition)).startswith("what the change since g1 reaches could not be told ("))
 
     def test_documentation_no_crate_reads_runs_no_heavy_job(self):
         found = outputs([".docs/decisions/0001-x.md", "README.md", ".github/scripts/release.py"])
