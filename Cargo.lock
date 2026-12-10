@@ -1304,6 +1304,7 @@ version = "0.3.1"
 dependencies = [
  "base64",
  "jiff",
+ "lunarlight-version",
  "minijinja",
  "proptest",
  "pulldown-cmark",
@@ -2684,6 +2685,11 @@ dependencies = [
  "serde",
  "zeroize",
 ]
+
+[[package]]
+name = "lunarlight-version"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
 
 [[package]]
 name = "macro-string"

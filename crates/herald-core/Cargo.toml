@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 base64.workspace = true
 jiff.workspace = true
+lunarlight-version.workspace = true
 minijinja.workspace = true
 pulldown-cmark.workspace = true
 regex.workspace = true

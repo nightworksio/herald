@@ -118,6 +118,8 @@ crate.
    | `herald-environment`: `SystemClock` | `lunarlight-clock`: `SystemClock` |
    | `herald-aws`: `signed` | `lunarlight-aws`: `Signer::signature` |
    | `herald-aws`: `endpoint`, the variable names | `lunarlight-aws`: `dns_suffix`, its constants |
+   | `herald-core`: `prerelease_version`, `version_named` | `lunarlight-version`: `Tag` |
+   | `herald-core`: `pep440_prerelease` | `lunarlight-version`: `Pep440` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -136,6 +138,14 @@ crate.
    - `signed`: the test of the derived signing key reads a copy of herald's
      derivation kept for it, since Lunarlight's derivation is its own; the
      signature tests pin the derivation in use. Accepted on 2026-12-10.
+   - `prerelease_version` and `version_named`: what follows a leading `v`
+     is read as an image tag, so a character outside letters, digits, `_`,
+     `.` and `-`, more than 128 characters, or a number above 2⁶⁴ − 1 reads
+     as no version, where herald's own rule could read one. Accepted on
+     2026-12-10.
+   - `pep440_prerelease`: a version is read by PEP 440's grammar, so text
+     that is not a PEP 440 version is no pre-release, where herald's own
+     prefix match could call it one. Accepted on 2026-12-10.
 
 ## Alternatives considered
 
