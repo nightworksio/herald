@@ -79,7 +79,7 @@ pub(super) async fn forge_said(
             vars,
             connect,
             Hosting::Actions,
-            Uses::Polls,
+            Uses::Reads,
             "setup merge-queue",
         )
         .await

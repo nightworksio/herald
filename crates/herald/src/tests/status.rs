@@ -354,3 +354,61 @@ fn a_link_is_refused_where_the_page_is_not_served_by_link_has_no_address_or_no_s
     assert_ne!(code, DONE);
     assert!(said.contains("cannot be used with"), "{said}");
 }
+
+/// [`linking`] naming the marker key and a token for its source, beside its
+/// store's secrets, with only its store's set.
+fn store_secrets_alone() -> Setup {
+    let mut setup = setup(&format!(
+        "{}[markers]\nkey = {{ secret = \"HERALD_MARKER_SECRET\" }}\n",
+        linking().replace(
+            "repository = \"cli/cli\"\n",
+            "repository = \"cli/cli\"\ntoken = { secret = \"HERALD_READ\" }\n"
+        )
+    ));
+    setup.vars.remove("HERALD_DISCORD_TOKEN");
+    setup
+}
+
+#[test]
+fn a_command_that_reads_what_herald_keeps_needs_its_store_s_secrets_alone() {
+    let setup = store_secrets_alone();
+    let world = World::default();
+    let linked = herald(&setup, &world, &["status", "--link"]);
+    assert_eq!((linked.code, linked.err.as_str()), (DONE, ""));
+    assert!(opens(&world, &printed_link(&linked.out)));
+    let replaced = herald(&setup, &world, &["status", "--new-key", "--link"]);
+    assert_eq!((replaced.code, replaced.err.as_str()), (DONE, ""));
+    for args in [&["status"][..], &["status", "--format", "json"]] {
+        let shown = herald(&setup, &world, args);
+        assert_eq!((shown.code, shown.err.as_str()), (DONE, ""), "{args:?}");
+    }
+}
+
+#[test]
+fn a_command_that_sends_names_every_secret_it_misses_and_sends_nothing() {
+    let setup = store_secrets_alone();
+    let world = World::default();
+    let unset = |key: &str, name: &str| {
+        format!("{key}: no secret is named {name}; set it where this platform keeps secrets")
+    };
+    let destination = unset("destinations.discord.token", "HERALD_DISCORD_TOKEN");
+    let marker = unset("markers.key", "HERALD_MARKER_SECRET");
+    let announced = herald(&setup, &world, &ANNOUNCE);
+    assert_eq!(
+        (announced.code, announced.out.as_str(), announced.err),
+        (STOPPED, "", format!("{destination} {marker}\n"))
+    );
+    let polled = herald(&setup, &world, &["poll"]);
+    assert_eq!(
+        (polled.code, polled.out.as_str(), polled.err),
+        (
+            STOPPED,
+            "",
+            format!(
+                "{destination} {marker} {}\n",
+                unset("sources.cli.token", "HERALD_READ")
+            )
+        )
+    );
+    assert_eq!(world.state.lock().unwrap().seen, Vec::<String>::new());
+}

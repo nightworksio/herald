@@ -271,7 +271,7 @@ pub(crate) async fn status(
         vars,
         connect,
         Hosting::Actions,
-        Uses::Polls,
+        Uses::Keeps,
         place(vars),
     )
     .await?;
@@ -516,7 +516,7 @@ async fn linked(
         vars,
         connect,
         Hosting::Actions,
-        Uses::Polls,
+        Uses::Keeps,
         place(vars),
     )
     .await?;

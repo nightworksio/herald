@@ -330,7 +330,7 @@ pub(crate) async fn queueing(
         vars,
         connect,
         Hosting::Actions,
-        Uses::Polls,
+        Uses::Reads,
         "queue",
     )
     .await?;

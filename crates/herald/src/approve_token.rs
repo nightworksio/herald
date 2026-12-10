@@ -71,7 +71,7 @@ pub(crate) async fn tokening(
         vars,
         connect,
         Hosting::Actions,
-        Uses::Polls,
+        Uses::Reads,
         place(vars),
     )
     .await?;

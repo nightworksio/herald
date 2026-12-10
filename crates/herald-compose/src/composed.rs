@@ -82,7 +82,7 @@ impl Keeping {
         match self {
             Self::Stored(_) => Some(match uses {
                 Uses::Announces => RunKind::Announce,
-                Uses::Polls => RunKind::Poll,
+                Uses::Polls | Uses::Reads | Uses::Keeps => RunKind::Poll,
                 Uses::Serves => RunKind::Server,
                 Uses::Merges => RunKind::Merge,
             }),

@@ -446,6 +446,42 @@ fn a_source_token_is_resolved_with_the_rest_of_the_config() {
 }
 
 #[test]
+fn a_command_reads_its_sources_secrets_alone_or_none_beside_its_store_s() {
+    let mut config = config("");
+    forged(&mut config, |options| {
+        options.token = Some(herald_core::SecretRef {
+            secret: "GITHUB_TOKEN".to_owned(),
+        });
+    });
+    let none = herald_testing::FakeSecrets::default();
+    let prepared = |secrets: &herald_testing::FakeSecrets, uses: Uses| {
+        pollster::block_on(prepare(&config, secrets, &FakeSigner, uses))
+    };
+    assert!(prepared(&none, Uses::Keeps).is_ok());
+    let tokened = herald_testing::FakeSecrets::default().with("GITHUB_TOKEN", "github-token");
+    assert!(prepared(&tokened, Uses::Reads).is_ok());
+    let unread = |secrets: &herald_testing::FakeSecrets, uses: Uses| match prepared(secrets, uses) {
+        Err(PrepareError::Unread(unread)) => unread
+            .into_iter()
+            .map(|unread| unread.error)
+            .collect::<Vec<_>>(),
+        other => panic!("{uses:?} prepared as {other:?}"),
+    };
+    let missing = |name: &str| SecretError::Missing {
+        name: name.to_owned(),
+    };
+    assert_eq!(unread(&none, Uses::Reads), [missing("GITHUB_TOKEN")]);
+    assert_eq!(
+        unread(&tokened, Uses::Announces),
+        [missing("HERALD_DISCORD_TOKEN")]
+    );
+    assert_eq!(
+        unread(&none, Uses::Polls),
+        [missing("GITHUB_TOKEN"), missing("HERALD_DISCORD_TOKEN")]
+    );
+}
+
+#[test]
 fn a_registry_is_polled_as_a_forge_is_with_one_request() {
     let store = healthy();
     let mut config = config("");

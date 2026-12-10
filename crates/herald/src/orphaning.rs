@@ -67,7 +67,7 @@ pub(crate) async fn cleared(
         vars,
         connect,
         Hosting::Actions,
-        Uses::Polls,
+        Uses::Keeps,
         "orphans",
     )
     .await?;
