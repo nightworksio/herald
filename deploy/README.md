@@ -144,7 +144,8 @@ their host's egress is guarded, as
 ## From the Action
 
 `command: deploy` of herald's Action deploys a release's archive from your
-repository (ADR-0136). It runs `herald doctor --layer <host>` on the config
+repository (ADR-0136). It runs `herald doctor --layer <host>` on the config,
+with `tree`'s `worker/wrangler.toml` as the Worker's own where it holds one,
 and stops at anything it lacks there; downloads the release's archive for
 `host`, checks it against the release's `SHA256SUMS` and verifies its
 attestation as it does the binary's; lays `tree`, a directory of your

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The Action's deploy (ADR-0136). herald doctor checks CONFIG for HOST, a
-# Cloudflare Worker or Deno Deploy. RELEASE's archive for that host is
+# Cloudflare Worker or Deno Deploy, reading TREE's worker/wrangler.toml as
+# the Worker's own where TREE holds one. RELEASE's archive for that host is
 # downloaded, checked and verified as verified.sh does. TREE, a directory of
 # the repository, is laid over it, replacing none of its files but the
 # operator's own, a Worker's wrangler.toml and files.mjs, and CONFIG is put
@@ -49,7 +50,11 @@ if [[ -n "$TREE" && ! -d "$TREE" ]]; then
   refuse "herald's tree input names $TREE, which is not a directory"
 fi
 
-"$HERALD" "--config=$CONFIG" doctor "--layer=$HOST"
+doctoring=("--config=$CONFIG" doctor "--layer=$HOST")
+if [[ "$HOST" == worker && -n "$TREE" && -f "$TREE/worker/wrangler.toml" ]]; then
+  doctoring+=("--wrangler=$TREE/worker/wrangler.toml")
+fi
+"$HERALD" "${doctoring[@]}"
 
 deploying="$RUNNER_TEMP/herald-deploy"
 rm -rf "$deploying"
