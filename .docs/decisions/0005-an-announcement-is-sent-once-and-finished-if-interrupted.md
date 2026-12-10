@@ -1,6 +1,6 @@
 # ADR-0005: An announcement is sent once, finished if interrupted, and kept in any of nine stores
 
-**Status:** Accepted; decisions 5 and 7 superseded in part by [ADR-0011](0011-markers-count-only-on-herald-s-own-posts-a-route-keeps-one-pin-and-a-lock-archives.md); the stores extended by [ADR-0017](0017-herald-runs-wherever-code-runs-from-one-native-binary-and-one-wasm-module.md); a read-back that fails extended by [ADR-0022](0022-a-read-back-that-fails-stops-the-step-and-pin-lookups-are-bounded.md); routes at once and session positions extended by [ADR-0025](0025-routes-and-sources-go-at-once-within-limits-and-a-session-keeps-where-it-stands.md); write attempts, the repo-variables lock and the fastly-kv tombstone made settings by [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md); the git-branch store's Forgejo counterpart, `forgejo-branch`, added by [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md); its GitLab counterpart, `gitlab-branch`, added by [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md); the `d1` store, and ADR-0017's `durable-object`, reached from the CLI at the Worker's store endpoint under [ADR-0119](0119-the-cli-reaches-a-store-a-worker-keeps-through-the-worker-s-store-endpoint-with-a-store-token.md); the `repo-variables` store's GitHub App tokens added by [ADR-0118](0118-a-repo-variables-store-writes-with-a-token-herald-mints-as-a-github-app-holding-variables-write-on-the-repository-alone.md)
+**Status:** Accepted; decisions 5 and 7 superseded in part by [ADR-0011](0011-markers-count-only-on-herald-s-own-posts-a-route-keeps-one-pin-and-a-lock-archives.md); the stores extended by [ADR-0017](0017-herald-runs-wherever-code-runs-from-one-native-binary-and-one-wasm-module.md); a read-back that fails extended by [ADR-0022](0022-a-read-back-that-fails-stops-the-step-and-pin-lookups-are-bounded.md); routes at once and session positions extended by [ADR-0025](0025-routes-and-sources-go-at-once-within-limits-and-a-session-keeps-where-it-stands.md); write attempts, the repo-variables lock and the fastly-kv tombstone made settings by [ADR-0026](0026-a-store-s-write-attempts-lock-and-tombstone-are-settings.md); the git-branch store's Forgejo counterpart, `forgejo-branch`, added by [ADR-0090](0090-a-forgejo-repository-keeps-herald-s-records-on-a-branch-as-a-github-one-does.md); its GitLab counterpart, `gitlab-branch`, added by [ADR-0103](0103-a-gitlab-project-keeps-herald-s-records-on-a-branch-as-numbered-versions-each-written-by-one-commit.md); the `d1` store, and ADR-0017's `durable-object`, reached from the CLI at the Worker's store endpoint under [ADR-0119](0119-the-cli-reaches-a-store-a-worker-keeps-through-the-worker-s-store-endpoint-with-a-store-token.md); the `repo-variables` store's GitHub App tokens added by [ADR-0118](0118-a-repo-variables-store-writes-with-a-token-herald-mints-as-a-github-app-holding-variables-write-on-the-repository-alone.md); the `git-branch` store's reads after a run's own write amended in place on 2026-12-10
 **Date:** 2026-10-31
 
 ## Context
@@ -112,6 +112,16 @@ all still has the destination, and the destination holds the posts.
    names it and the other writes on that one's branch. GitHub makes no
    reference in an empty repository, so there a first commit on any branch
    comes before herald's first write.
+
+   GitHub may answer a read of the branch with a record as it was before
+   a write it has just taken, while it checks each write against the
+   branch's head. So a run reads a record it wrote at the commit its last
+   write of that record made, and lists a directory it wrote in at the
+   newest commit it made; it reads every other record, and lists every
+   other directory, at the branch. A record another run wrote since is
+   still refused at the run's next write of it. A write that made no
+   commit, refused or not answered, sends the record's next read to the
+   branch.
 
    Every write to `actions-cache` uploads every record it keeps, and each
    generation counts against the cache's quota. So by default it keeps only
