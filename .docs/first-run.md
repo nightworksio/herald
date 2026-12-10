@@ -738,7 +738,7 @@ The store writes the repository's Actions variables with `token`, a
 secret holding a token with the repository's Variables permission, which
 no workflow's `GITHUB_TOKEN` can be given, or with `app`, a
 `[github_apps.<name>]` table. With `app`, herald mints the App's
-installation token itself, holding `variables: write` on the store's
+installation token itself, holding `actions_variables: write` on the store's
 repository alone, keeps it in memory and mints the next one five minutes
 before it expires; a token GitHub answers holding more is revoked unused.
 The App is installed on the repository with the Variables repository

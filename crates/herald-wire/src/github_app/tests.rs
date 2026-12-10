@@ -396,7 +396,7 @@ fn the_variables_store_s_token_holds_variables_write_on_the_one_repository_alone
     let narrowed = keeping_variables("r");
     assert_eq!(
         serde_json::from_str::<Value>(narrowed.body()).unwrap(),
-        json!({ "permissions": { "variables": "write" }, "repositories": ["r"] })
+        json!({ "permissions": { "actions_variables": "write" }, "repositories": ["r"] })
     );
     assert_eq!(VARIABLES_PERMISSIONS.titled, "Variables: write");
     let held = |permissions: &Value, repositories: &Value| {
@@ -413,24 +413,104 @@ fn the_variables_store_s_token_holds_variables_write_on_the_one_repository_alone
     };
     let one = json!([{ "name": "r" }]);
     assert!(matches!(
-        held(&json!({ "variables": "write", "metadata": "read" }), &one),
+        held(
+            &json!({ "actions_variables": "write", "metadata": "read" }),
+            &one
+        ),
         Ok(Ok(_))
     ));
     for (permissions, repositories) in [
-        (json!({ "variables": "read" }), one.clone()),
+        (json!({ "actions_variables": "read" }), one.clone()),
         (
-            json!({ "variables": "write", "secrets": "write" }),
+            json!({ "actions_variables": "write", "secrets": "write" }),
             one.clone(),
         ),
         (
-            json!({ "variables": "write" }),
+            json!({ "actions_variables": "write" }),
             json!([{ "name": "r" }, { "name": "s" }]),
         ),
     ] {
         let refused = held(&permissions, &repositories);
         assert!(
-            matches!(refused, Ok(Err(ref wide)) if wide.to_string().contains("holds other than variables: write")),
+            matches!(refused, Ok(Err(ref wide)) if wide.to_string().contains("holds other than actions_variables: write")),
             "{permissions} {repositories}: {refused:?}"
         );
     }
+}
+
+const GITHUB_REPOSITORY_PERMISSIONS: [&str; 34] = [
+    "actions",
+    "actions_variables",
+    "administration",
+    "agent_secrets",
+    "agent_variables",
+    "artifact_metadata",
+    "attestations",
+    "checks",
+    "code_quality",
+    "codespaces",
+    "codespaces_lifecycle_admin",
+    "codespaces_metadata",
+    "codespaces_secrets",
+    "contents",
+    "copilot_agent_settings",
+    "dependabot_secrets",
+    "deployments",
+    "environments",
+    "installation_repositories",
+    "issues",
+    "metadata",
+    "pages",
+    "pull_requests",
+    "repository_advisories",
+    "repository_creation",
+    "repository_custom_properties",
+    "repository_hooks",
+    "rulesets",
+    "secret_scanning_alerts",
+    "secrets",
+    "security_events",
+    "statuses",
+    "vulnerability_alerts",
+    "workflows",
+];
+
+#[test]
+fn each_permission_a_token_is_minted_with_is_named_as_github_names_it_for_an_app() {
+    let minted: [(Permissions, &[(&str, &str)]); 7] = [
+        (RERUN_PERMISSIONS.permissions, &[("actions", "write")]),
+        (
+            HAND_OFF_PERMISSIONS.permissions,
+            &[("contents", "write"), ("pull_requests", "write")],
+        ),
+        (
+            UPDATE_PERMISSIONS.permissions,
+            &[("contents", "write"), ("pull_requests", "write")],
+        ),
+        (MERGE_PERMISSIONS.permissions, &[("contents", "write")]),
+        (
+            VARIABLES_PERMISSIONS.permissions,
+            &[("actions_variables", "write")],
+        ),
+        (
+            STORE_PERMISSIONS,
+            &[
+                ("secrets", "write"),
+                ("repository_hooks", "read"),
+                ("metadata", "read"),
+            ],
+        ),
+        (&[METADATA_PERMISSION], &[("metadata", "read")]),
+    ];
+    for (permissions, named) in minted {
+        assert_eq!(permissions, named);
+        for (permission, level) in permissions {
+            assert!(
+                GITHUB_REPOSITORY_PERMISSIONS.contains(permission),
+                "{permission}"
+            );
+            assert!(["read", "write"].contains(level), "{permission}: {level}");
+        }
+    }
+    assert!(!GITHUB_REPOSITORY_PERMISSIONS.contains(&"variables"));
 }
