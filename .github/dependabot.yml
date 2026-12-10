@@ -22,7 +22,6 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
     # Lunarlight's crates move only to a commit on Lunarlight's main, by hand
@@ -37,7 +36,6 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
     # Lunarlight's crates move only to a commit on Lunarlight's main, by hand
@@ -52,7 +50,6 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
 
@@ -63,7 +60,6 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
 
@@ -74,6 +70,5 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
