@@ -140,7 +140,10 @@ pub fn archived(base: &str, name: &str) -> String {
 fn opened(base: &str, domain: Option<&str>, part: Option<&str>) -> String {
     let mark = escaped(&format!("{base}{MARK}"));
     let crab = escaped(&format!("{base}{CRAB}"));
-    let heading = domain.map_or_else(|| itself::NAME.to_owned(), escaped);
+    let heading = domain.map_or_else(
+        || itself::NAME.to_owned(),
+        |domain| escaped(domain).replace('.', ".<wbr>"),
+    );
     let title = part
         .into_iter()
         .chain(domain)

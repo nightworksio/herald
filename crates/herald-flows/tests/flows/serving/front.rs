@@ -114,7 +114,7 @@ fn the_page_on_the_instance_s_domain_links_only_what_the_domain_serves_to_anyone
             "https://github.com/nightworksio/herald",
         ]
     );
-    assert!(shown.contains("<h1>herald.example</h1>"), "{shown}");
+    assert!(shown.contains("<h1>herald.<wbr>example</h1>"), "{shown}");
     assert!(shown.contains(">@deploys@herald.example</a>"), "{shown}");
     assert!(
         shown.contains(">@php-mutation-gate@herald.example</a>"),
@@ -182,7 +182,7 @@ fn a_page_on_an_actor_s_domain_with_no_instance_lists_its_actors_alone() {
             "https://github.com/nightworksio/herald",
         ]
     );
-    assert!(shown.contains("<h1>herald.example</h1>"), "{shown}");
+    assert!(shown.contains("<h1>herald.<wbr>example</h1>"), "{shown}");
     assert!(!shown.contains("well-known"), "{shown}");
     assert!(!shown.contains("status page"), "{shown}");
 }
@@ -210,6 +210,36 @@ actor = "deploys"
         hrefs(&shown),
         ["/mark.png", ACTOR, "https://github.com/nightworksio/herald",]
     );
+}
+
+#[test]
+fn an_actor_of_the_same_name_on_another_domain_is_not_listed_on_this_one() {
+    let text = config_text().replace(
+        "[apps.ci]",
+        r#"[destinations.elsewhere]
+kind = "activitypub"
+domain = "other.example"
+key = { secret = "HERALD_ACTIVITYPUB_KEY" }
+[[routes]]
+id = "other-deploys"
+sources = ["gate"]
+destination = "elsewhere"
+template = "t"
+actor = "deploys"
+[apps.ci]"#,
+    );
+    let world = World::with(loaded(&text), Script::default());
+    let shown = page(&world.answer(&get("/")));
+    assert_eq!(
+        hrefs(&shown),
+        [
+            "/mark.png",
+            "https://herald.example/users/deploys",
+            ACTOR,
+            "https://github.com/nightworksio/herald",
+        ]
+    );
+    assert!(!shown.contains("other.example"), "{shown}");
 }
 
 #[test]

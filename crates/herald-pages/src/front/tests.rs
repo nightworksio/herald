@@ -81,7 +81,7 @@ fn the_page_names_the_domain_and_links_what_it_is_given_and_nothing_else() {
         page.contains("<title>herald.example | herald</title>"),
         "{page}"
     );
-    assert!(page.contains("<h1>herald.example</h1>"), "{page}");
+    assert!(page.contains("<h1>herald.<wbr>example</h1>"), "{page}");
     assert!(page.contains("<html lang=\"en\">"), "{page}");
     assert_eq!(
         attributes(&page, "href"),
@@ -127,7 +127,7 @@ fn every_value_the_page_shows_is_escaped() {
         ..Front::default()
     }
     .html();
-    assert!(page.contains("<h1>a&lt;b&gt;.example</h1>"), "{page}");
+    assert!(page.contains("<h1>a&lt;b&gt;.<wbr>example</h1>"), "{page}");
     assert!(
         page.contains("<li><a href=\"/releases/x%22y\">x&quot;y</a> · <a href=\"https://a.example/?a=1&amp;b=2\">JSON</a></li>"),
         "{page}"
@@ -304,4 +304,34 @@ fn the_last_page_of_an_archive_says_so_and_leads_nowhere_older() {
     );
     assert!(!page.contains("Older entries"), "{page}");
     assert!(!page.contains("<article"), "{page}");
+}
+
+#[test]
+fn a_page_with_actors_alone_says_nothing_of_serving_nothing() {
+    let page = Front {
+        domain: Some("herald.example"),
+        actors: vec![linked(
+            "@gate@herald.example",
+            "https://herald.example/users/gate",
+        )],
+        ..Front::default()
+    }
+    .html();
+    assert!(page.contains(">@gate@herald.example</a>"), "{page}");
+    assert!(!page.contains("Nothing herald publishes"), "{page}");
+}
+
+#[test]
+fn a_page_with_feeds_alone_says_nothing_of_serving_nothing() {
+    let page = Front {
+        domain: Some("herald.example"),
+        feeds: vec![linked(
+            "releases",
+            "https://herald.example/v1/feeds/releases",
+        )],
+        ..Front::default()
+    }
+    .html();
+    assert!(page.contains(">releases</a>"), "{page}");
+    assert!(!page.contains("Nothing herald publishes"), "{page}");
 }
