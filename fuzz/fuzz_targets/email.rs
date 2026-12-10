@@ -6,6 +6,7 @@
 
 #![no_main]
 
+
 use libfuzzer_sys::fuzz_target;
 
 #[path = "../../crates/herald-dest-email/tests/email/read.rs"]
