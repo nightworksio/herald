@@ -1,16 +1,21 @@
 //! Cloudflare Workers: the Worker shim deployed by wrangler under a name of
-//! the check's own, asked whether it is up and, where Discord's credentials
-//! are given, to announce an app event, then deleted.
+//! the check's own, asked whether it is up and to pass Discord's check of an
+//! Interactions Endpoint URL and, where Discord's credentials are given, to
+//! announce an app event, then deleted.
+
+use std::ffi::{OsStr, OsString};
 
 use serde_json::Value;
 
 use crate::check::{Check, Failure, cleaned, ensure};
 use crate::env::{Env, Secret};
-use crate::events::Stamp;
+use crate::events::{DESTINATION, Stamp};
 use crate::herald::{Given, Program};
 use crate::hosts::{self, Announcing, Tree};
 use crate::http::{Api, Body};
-use crate::services::discord::{CHANNEL, TOKEN};
+use crate::services::discord::{
+    Application, CHANNEL, INTERACTIONS, TOKEN, endpoint_checked, posting, snowflake,
+};
 
 /// An API token that may edit the account's Workers scripts and read its
 /// settings, as wrangler reads it.
@@ -27,9 +32,19 @@ const LEFT_OUT: [&str; 2] = ["[triggers]", "[[d1_databases]]"];
 /// The store a check's Worker keeps its records in.
 const STORE: &str = "kind = \"durable-object\"\n";
 
+/// What the check makes up on Discord's side, each id the snowflake of its
+/// stamp and this.
+#[derive(Clone, Copy)]
+enum Made {
+    Application = 1,
+    Bot,
+    Guild,
+    Ping,
+}
+
 pub(crate) const CHECKS: &[Check] = &[
     Check {
-        name: "workers::a_deployed_worker_answers",
+        name: "workers::a_deployed_worker_answers_and_passes_discord_s_endpoint_check",
         needs: &[API_TOKEN, ACCOUNT],
         run: answers,
     },
@@ -66,11 +81,13 @@ fn api(env: &Env) -> Result<(Api, String, Secret), Failure> {
     Ok((Api::new(API)?.bearer(token.expose())?, account, token))
 }
 
-/// A Worker deployed from the tree with `config`, named for `stamp`, its
-/// address handed to `check`, deleted after whatever `check` found.
+/// A Worker deployed from the tree with `config` and the variables `vars`,
+/// named for `stamp`, its address handed to `check`, deleted after whatever
+/// `check` found.
 fn deployed(
     env: &Env,
     config: &str,
+    vars: &[(&str, &str)],
     check: impl FnOnce(&str, &Api, &str) -> Result<(), Failure>,
 ) -> Result<(), Failure> {
     let (api, account, token) = api(env)?;
@@ -89,10 +106,16 @@ fn deployed(
     };
     write("wrangler.toml", &wrangler(&shipped, &name))?;
     write("herald.toml", config)?;
+    let mut args = vec![OsString::from("deploy")];
+    for (name, value) in vars {
+        args.push("--var".into());
+        args.push(format!("{name}:{value}").into());
+    }
+    let args: Vec<&OsStr> = args.iter().map(OsString::as_os_str).collect();
     let deploying = Program::named(env, "wrangler")
         .run_in(
             &worker,
-            &["deploy".as_ref()],
+            &args,
             &[
                 Given::secret(&token),
                 Given::Var(ACCOUNT, &account),
@@ -136,15 +159,42 @@ fn deployed(
 }
 
 fn answers(env: &Env) -> Result<(), Failure> {
-    deployed(env, &hosts::configured(STORE, None), |base, _, _| {
-        hosts::answers(base)
+    let first = snowflake(Stamp::new().millis());
+    let id = |what: Made| (first + what as u64).to_string();
+    let application = Application::new(id(Made::Application))?;
+    let config = interacting(&application, &id(Made::Guild));
+    let bot = id(Made::Bot);
+    deployed(env, &config, &[(TOKEN, &bot)], |base, _, _| {
+        hosts::answers(base)?;
+        endpoint_checked(
+            &application,
+            base,
+            &format!("{INTERACTIONS}{DESTINATION}"),
+            first + Made::Ping as u64,
+        )
     })
+}
+
+/// A config keeping records in the Worker's Durable Object, its Discord
+/// destination's interactions taken over HTTP from the made-up server
+/// `guild` and checked against `application`'s key.
+fn interacting(application: &Application, guild: &str) -> String {
+    let interactions = format!(
+        "interactions = {{ via = \"http\", application = \"{}\", key = \"{}\", guild = \"{guild}\" }}\n",
+        application.id(),
+        application.key()
+    );
+    format!(
+        "{}\n[destinations.{DESTINATION}]\n{}",
+        hosts::configured(STORE, None),
+        posting(&interactions)
+    )
 }
 
 fn announces(env: &Env) -> Result<(), Failure> {
     let announcing = Announcing::of(env)?;
     let config = hosts::configured(STORE, Some(&announcing));
-    deployed(env, &config, |base, api, account| {
+    deployed(env, &config, &[], |base, api, account| {
         let name = base
             .trim_start_matches("https://")
             .split('.')
@@ -169,6 +219,18 @@ fn announces(env: &Env) -> Result<(), Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_check_s_worker_takes_interactions_checked_against_the_application_s_key() {
+        let application = Application::new("1500000000000000001".to_owned()).unwrap();
+        let config = interacting(&application, "1500000000000000002");
+        assert!(config.contains("kind = \"durable-object\""));
+        assert!(config.contains(&format!("[destinations.{DESTINATION}]\nkind = \"discord\"")));
+        assert!(config.contains(&format!("key = \"{}\"", application.key())));
+        assert!(config.contains("application = \"1500000000000000001\""));
+        assert!(config.contains("guild = \"1500000000000000002\""));
+        assert!(config.contains("via = \"http\""));
+    }
 
     #[test]
     fn a_check_s_worker_leaves_out_its_crons_and_database() {

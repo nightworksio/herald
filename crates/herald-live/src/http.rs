@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::blocking::{Client, RequestBuilder};
-use reqwest::header::{HeaderName, HeaderValue};
+use reqwest::header::{CONTENT_TYPE, HeaderName, HeaderValue};
 use rustls::{ClientConfig, RootCertStore};
 use serde_json::Value;
 use url::Url;
@@ -26,6 +26,8 @@ pub(crate) struct Api {
 /// A service's answer.
 pub(crate) struct Answer {
     pub(crate) status: u16,
+    /// What the body is, as its `Content-Type` names it, where it does.
+    pub(crate) kind: Option<String>,
     pub(crate) body: Vec<u8>,
     what: String,
 }
@@ -139,6 +141,11 @@ impl Api {
             Failure::new(format!("{what} got no answer: {}", error.without_url()))
         })?;
         let status = answer.status().as_u16();
+        let kind = answer
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|kind| kind.to_str().ok())
+            .map(str::to_owned);
         let body = answer
             .bytes()
             .map_err(|error| {
@@ -148,7 +155,12 @@ impl Api {
                 ))
             })?
             .to_vec();
-        Ok(Answer { status, body, what })
+        Ok(Answer {
+            status,
+            kind,
+            body,
+            what,
+        })
     }
 }
 
@@ -195,6 +207,7 @@ mod tests {
     fn a_failed_answer_names_its_request() {
         let answer = Answer {
             status: 404,
+            kind: None,
             body: b"gone".to_vec(),
             what: "GET https://api.example/items".to_owned(),
         };

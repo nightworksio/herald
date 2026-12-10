@@ -30,6 +30,15 @@ const EPOCH: u64 = 1_420_070_400_000;
 /// How many paragraphs the notes hold: more than one message takes, so the
 /// rest go to the thread.
 const PARAGRAPHS: usize = 40;
+/// Where an endpoint takes a destination's interactions, before its name.
+pub(crate) const INTERACTIONS: &str = "/interactions/";
+/// The type of a PING, and of the PONG that answers it.
+const PING: u64 = 1;
+/// The media type an endpoint answers a PING in.
+const JSON: &str = "application/json";
+/// How many times over [`endpoint_checked`] makes Discord's check of an
+/// endpoint, so that a later round meets a host that has answered before.
+const ENDPOINT_ROUNDS: u64 = 3;
 /// The type of an interaction pressing a message component.
 const MESSAGE_COMPONENT: u64 = 3;
 /// The type of a button among message components.
@@ -64,7 +73,7 @@ pub(crate) const CHECKS: &[Check] = &[
         run: archived_edit,
     },
     Check {
-        name: "discord::a_signed_press_is_answered_as_discord_expects",
+        name: "discord::an_endpoint_check_and_a_signed_press_are_answered_as_discord_expects",
         needs: &[BINARY],
         run: pressed::answered,
     },
@@ -276,6 +285,18 @@ impl Application {
         })
     }
 
+    /// The PING `id` Discord posts to an Interactions Endpoint URL it is
+    /// given.
+    pub(crate) fn ping(&self, id: &str) -> Value {
+        json!({
+            "id": id,
+            "application_id": self.id,
+            "type": PING,
+            "token": format!("{UNANSWERABLE}{id}"),
+            "version": VERSION,
+        })
+    }
+
     /// `interaction` posted to `path` under `base`, signed as Discord signs
     /// one: `X-Signature-Ed25519`, in hex, over `X-Signature-Timestamp`, in
     /// Unix seconds, and the body as it is sent.
@@ -285,12 +306,31 @@ impl Application {
         path: &str,
         interaction: &Value,
     ) -> Result<Answer, Failure> {
+        self.sent(base, path, interaction, interaction)
+    }
+
+    /// `interaction` posted as [`Application::post`] posts it, its signature
+    /// made over another body, as Discord sends one when it checks that an
+    /// endpoint refuses a signature that is not its own.
+    pub(crate) fn forge(
+        &self,
+        base: &str,
+        path: &str,
+        interaction: &Value,
+    ) -> Result<Answer, Failure> {
+        self.sent(base, path, interaction, &json!({ "forged": interaction }))
+    }
+
+    fn sent(
+        &self,
+        base: &str,
+        path: &str,
+        interaction: &Value,
+        signed: &Value,
+    ) -> Result<Answer, Failure> {
         let timestamp = jiff::Timestamp::now().as_second().to_string();
         Api::new(base)?
-            .header(
-                "x-signature-ed25519",
-                &self.signature(&timestamp, interaction),
-            )?
+            .header("x-signature-ed25519", &self.signature(&timestamp, signed))?
             .header("x-signature-timestamp", &timestamp)?
             .send("POST", path, &[], Body::Json(interaction))
     }
@@ -303,6 +343,51 @@ impl Application {
             .sign(format!("{timestamp}{interaction}").as_bytes())
             .as_ref())
     }
+}
+
+/// That the endpoint at `path` under `base` passes the check Discord makes
+/// of an Interactions Endpoint URL `application` is given, [`ENDPOINT_ROUNDS`]
+/// times over, the PINGs' ids `first` and those after it: a PING signed over
+/// another body refused `401`, then one `application` signs answered `200`
+/// with a PONG in JSON.
+pub(crate) fn endpoint_checked(
+    application: &Application,
+    base: &str,
+    path: &str,
+    first: u64,
+) -> Result<(), Failure> {
+    let answered = json!({ "type": PING });
+    for id in first..first + ENDPOINT_ROUNDS {
+        let ping = application.ping(&id.to_string());
+        let forged = application.forge(base, path, &ping)?;
+        ensure(forged.status == 401, || {
+            format!(
+                "{path} answered a PING signed over another body with {} {}, not 401",
+                forged.status,
+                forged.text()
+            )
+        })?;
+        let answer = application.post(base, path, &ping)?;
+        let kind = answer
+            .kind
+            .as_deref()
+            .and_then(|kind| kind.split(';').next())
+            .map(str::trim);
+        ensure(
+            answer.status == 200
+                && kind == Some(JSON)
+                && answer.json().ok().as_ref() == Some(&answered),
+            || {
+                format!(
+                    "{path} answered a signed PING with {} {} {}, not 200 {JSON} {answered}",
+                    answer.status,
+                    kind.unwrap_or("untyped"),
+                    answer.text()
+                )
+            },
+        )?;
+    }
+    Ok(())
 }
 
 /// What an endpoint answers a press with at once: it works on the press
@@ -589,6 +674,15 @@ mod tests {
         ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, key)
             .verify(b"1700000000{\"type\":3}", &bytes(&signature))
             .unwrap();
+    }
+
+    #[test]
+    fn a_ping_names_its_application_and_is_of_the_ping_type() {
+        let application = Application::new("1500000000000000001".to_owned()).unwrap();
+        let ping = application.ping("1500000000000000007");
+        assert_eq!(ping["type"], PING);
+        assert_eq!(ping["id"], "1500000000000000007");
+        assert_eq!(ping["application_id"], "1500000000000000001");
     }
 
     #[test]
