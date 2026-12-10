@@ -207,12 +207,6 @@ dependencies = [
 
 [[package]]
 name = "base64"
-version = "0.22.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
-
-[[package]]
-name = "base64"
 version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
@@ -926,7 +920,7 @@ dependencies = [
  "bitflags 1.3.2",
  "fastly-shared",
  "http",
- "wasip2 2.0.1+wasi-0.2.12",
+ "wasip2 2.0.2+wasi-0.2.12",
  "wit-bindgen 0.63.0",
 ]
 
@@ -1153,7 +1147,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 name = "herald"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "clap",
  "crypto_box",
  "futures-util",
@@ -1222,7 +1216,7 @@ name = "herald-compose"
 version = "0.2.2"
 dependencies = [
  "async-lock",
- "base64 0.23.1",
+ "base64",
  "futures-util",
  "herald-config",
  "herald-core",
@@ -1309,7 +1303,7 @@ dependencies = [
 name = "herald-core"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "jiff",
  "minijinja",
  "proptest",
@@ -1329,7 +1323,7 @@ name = "herald-crypto"
 version = "0.2.2"
 dependencies = [
  "aws-lc-rs",
- "base64 0.23.1",
+ "base64",
  "crypto_box",
  "herald-core",
  "herald-crypto",
@@ -1363,7 +1357,7 @@ dependencies = [
 name = "herald-dest-email"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "herald-aws",
  "herald-core",
  "herald-kinds",
@@ -1491,7 +1485,7 @@ dependencies = [
 name = "herald-flows"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "futures-util",
  "herald-aws",
  "herald-config",
@@ -1542,7 +1536,7 @@ dependencies = [
 name = "herald-keys"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "herald-core",
 ]
 
@@ -1562,7 +1556,7 @@ dependencies = [
 name = "herald-live"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "jiff",
  "libtest-mimic",
  "rcgen",
@@ -1589,7 +1583,7 @@ dependencies = [
 name = "herald-native"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "futures-util",
  "herald-compose",
  "herald-core",
@@ -1619,7 +1613,7 @@ dependencies = [
 name = "herald-oauth"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "herald-core",
  "herald-ports",
  "herald-testing",
@@ -1633,7 +1627,7 @@ dependencies = [
 name = "herald-pages"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "herald-core",
  "jiff",
  "serde",
@@ -1644,7 +1638,7 @@ dependencies = [
 name = "herald-peers"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "herald-core",
  "jiff",
  "proptest",
@@ -1663,7 +1657,7 @@ dependencies = [
  "herald-core",
  "herald-pieces",
  "herald-spin",
- "wasip2 2.0.1+wasi-0.2.12",
+ "wasip2 2.0.2+wasi-0.2.12",
 ]
 
 [[package]]
@@ -1681,7 +1675,7 @@ dependencies = [
 name = "herald-records"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "herald-core",
  "herald-ports",
  "herald-testing",
@@ -1808,7 +1802,7 @@ dependencies = [
 name = "herald-store-actions-cache"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "herald-core",
  "herald-kinds",
  "herald-ports",
@@ -1893,7 +1887,7 @@ dependencies = [
 name = "herald-store-forgejo-branch"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "herald-core",
  "herald-kinds",
  "herald-ports",
@@ -1910,7 +1904,7 @@ dependencies = [
 name = "herald-store-git-branch"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "herald-core",
  "herald-kinds",
  "herald-ports",
@@ -1927,7 +1921,7 @@ dependencies = [
 name = "herald-store-gitlab-branch"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "herald-core",
  "herald-kinds",
  "herald-ports",
@@ -2029,7 +2023,7 @@ dependencies = [
  "http-body-util",
  "jiff",
  "send_wrapper",
- "wasip2 2.0.1+wasi-0.2.12",
+ "wasip2 2.0.2+wasi-0.2.12",
  "wstd",
 ]
 
@@ -2037,7 +2031,7 @@ dependencies = [
 name = "herald-wasm"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "herald-compose",
  "herald-config",
  "herald-core",
@@ -2059,7 +2053,7 @@ dependencies = [
 name = "herald-wire"
 version = "0.2.2"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "herald-core",
  "herald-ports",
  "herald-testing",
@@ -2174,7 +2168,7 @@ version = "0.1.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ddc03d96684f9226b8a787cdb71488417b53ab5ea8fdb1dac946cb9431cc8bff"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "bytes",
  "futures-channel",
  "futures-util",
@@ -2885,7 +2879,7 @@ version = "4.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d354a98a3d1251555de99e8fdd8afda05573c31b82f59063a7b0a29b5527f120"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "serde_core",
 ]
 
@@ -2960,11 +2954,11 @@ dependencies = [
 
 [[package]]
 name = "postgres-protocol"
-version = "0.6.12"
+version = "0.6.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08808e3c483c46e999108051c78334f473d5adb59d78bb80a1268c7e6aa6c514"
+checksum = "66fa7b6325c7a79f4910bff926c57c858fd5fcd64ce0d8e8da19ab0719466ce0"
 dependencies = [
- "base64 0.22.1",
+ "base64",
  "byteorder",
  "bytes",
  "fallible-iterator 0.2.0",
@@ -2978,9 +2972,9 @@ dependencies = [
 
 [[package]]
 name = "postgres-types"
-version = "0.2.14"
+version = "0.2.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "851ca9db4932932d69f3ea811b1abe63087a0f740a47692619dd40d4899b68be"
+checksum = "3902ad2ac8331c9df9985aeeb2f8b194fbbdae9d9ad5f00c33e9cf6aa1536a08"
 dependencies = [
  "bytes",
  "fallible-iterator 0.2.0",
@@ -3234,7 +3228,7 @@ version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "16a1cfa75cc186dd73d5818e510e042e40927bccc9c236b061cea97e1eb08029"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "bytes",
  "futures-channel",
  "futures-core",
@@ -3356,9 +3350,9 @@ dependencies = [
 
 [[package]]
 name = "rustls"
-version = "0.23.46"
+version = "0.23.48"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
+checksum = "86c8de8f13bac4bb046743409c751e2343621c0293a805c143ede57c5c95c3f8"
 dependencies = [
  "once_cell",
  "ring",
@@ -4015,9 +4009,9 @@ dependencies = [
 
 [[package]]
 name = "tokio-postgres"
-version = "0.7.18"
+version = "0.7.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a528f7d280f6d5b9cd149635c8705b0dd049754bc67d81d31fa25169a93809d3"
+checksum = "fe2abe36f278f336bb3c4204c0e700afe15769872a68df39d4c1351e33a2cf69"
 dependencies = [
  "async-trait",
  "byteorder",
@@ -4426,11 +4420,11 @@ dependencies = [
 
 [[package]]
 name = "wasip2"
-version = "2.0.1+wasi-0.2.12"
+version = "2.0.2+wasi-0.2.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "89aafd4b69fb41a64cfd5d7f214cde92ab422ec4d9bcd55fcc816d3f5f49bbf3"
+checksum = "ad7eb71e168b7ad03817c21e86a33b3a30f776f9d4ec9a5ca8eceb6546026d63"
 dependencies = [
- "wit-bindgen 0.62.0",
+ "wit-bindgen 0.64.0",
 ]
 
 [[package]]
@@ -4727,21 +4721,21 @@ dependencies = [
 
 [[package]]
 name = "wit-bindgen"
-version = "0.62.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53cb4b5556c3a791e86838ea287782bdafa704d55b0e68b5b81a3a16b9ea5f4b"
-dependencies = [
- "bitflags 2.13.2",
-]
-
-[[package]]
-name = "wit-bindgen"
 version = "0.63.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b85a987ab61d365382d25c7d47e26edd48941b3bf6e3fbf76eff918bc71dab06"
 dependencies = [
  "bitflags 2.13.2",
  "wit-bindgen-rust-macro",
+]
+
+[[package]]
+name = "wit-bindgen"
+version = "0.64.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d21697886cf446ab875ae73f86177a988995a70b3b64f630564bcfb5a332f8e1"
+dependencies = [
+ "bitflags 2.13.2",
 ]
 
 [[package]]
