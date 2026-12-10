@@ -2,7 +2,24 @@
 # Installs one CI tool into ~/.cargo/bin from its release, pinned by version and
 # by the SHA-256 of the asset. Where a release lists checksums, the pin is the
 # one it lists; where it lists none, the one this repository first downloaded.
+# A zip is extracted with unzip, or with 7-Zip where unzip is not on the PATH,
+# as on the Windows runners, whose Git Bash holds no unzip.
 set -euo pipefail
+
+unzipped() {
+  local into="$1"
+  if command -v unzip >/dev/null; then
+    unzip -o -j "$archive" "$member" -d "$into"
+  elif command -v 7z >/dev/null; then
+    if command -v cygpath >/dev/null; then
+      into="$(cygpath -w "$into")"
+    fi
+    7z e -y -bso0 -bsp0 "-o${into}" "$archive" "$member"
+  else
+    echo "${tool}: neither unzip nor 7z is on the PATH to extract ${archive}" >&2
+    exit 1
+  fi
+}
 
 tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-auditable|cargo-mutants|cargo-fuzz|gitleaks|cosign|syft|wkg|kind|kubectl|helm|kubeconform|wasm-bindgen|wasm-bindgen-test-runner|deno|bun|wasmtime|viceroy|spin>}"
 
@@ -163,7 +180,7 @@ fi
 mkdir -p "${HOME}/.cargo/bin"
 case "$archive" in
   "${RUNNER_TEMP:-/tmp}/${tool}") install -m 0755 "$archive" "${HOME}/.cargo/bin/${tool}" ;;
-  *.zip) unzip -o -j "$archive" "$member" -d "${HOME}/.cargo/bin" ;;
+  *.zip) unzipped "${HOME}/.cargo/bin" ;;
   *.xz) tar xJf "$archive" -C "${HOME}/.cargo/bin" --strip-components="$(tr -cd '/' <<<"$member" | wc -c)" "$member" ;;
   *) tar xzf "$archive" -C "${HOME}/.cargo/bin" --strip-components="$(tr -cd '/' <<<"$member" | wc -c)" "$member" ;;
 esac
