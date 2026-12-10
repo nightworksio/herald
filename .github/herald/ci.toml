@@ -5,7 +5,11 @@ version = 1
 kind = "repo-variables"
 repository = "nightworksio/herald-log"
 key = { secret = "HERALD_STORE_KEY" }
-token = { secret = "HERALD_LOG_TOKEN" }
+app = "log"
+
+[github_apps.log]
+client_id = { env = "HERALD_LOG_APP_CLIENT_ID" }
+private_key = { secret = "HERALD_LOG_APP_PRIVATE_KEY" }
 
 [federation]
 domain = "nightworksio.github.io"
@@ -14,7 +18,7 @@ keys = [{ secret = "HERALD_FEDERATION_KEY" }]
 [federation.pages]
 url = "https://nightworksio.github.io/herald-log"
 repository = "nightworksio/herald-log"
-token = { secret = "HERALD_LOG_TOKEN" }
+token = { secret = "HERALD_LOG_PAGES_TOKEN" }
 
 [destinations.maintainers]
 kind = "discord"
@@ -36,6 +40,7 @@ pulls = { actions = ["merged"], authors = ["dependabot[bot]"] }
 kind = "gitlab"
 repository = "NightWorksIO/herald"
 signals = ["tag"]
+missing = "wait"
 
 [sources.component]
 kind = "oci"

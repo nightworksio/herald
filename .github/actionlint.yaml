@@ -1,0 +1,7 @@
+# GitHub's workflow syntax documents the permission vulnerability-alerts,
+# which a job reading Dependabot alerts is granted; actionlint 1.7.12 does
+# not know it.
+paths:
+  .github/workflows/herald-ci.yml:
+    ignore:
+      - 'unknown permission scope "vulnerability-alerts"'

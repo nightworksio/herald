@@ -3,12 +3,13 @@
 # release, posting failed runs on main, security alerts, merged Dependabot
 # pull requests, new tags of the OCI artefacts and of the GitLab.com mirror
 # and new wasm-bindgen versions, and each weekday a report of the bots' open
-# pull requests, to the maintainers' channel. Each release goes into the
-# feed herald writes as a static signed log to nightworksio/herald-log,
-# whose repository variables also hold its records, both written with a
-# token of the log's App. Until the repository variable
-# HERALD_LOG_APP_CLIENT_ID is set, a scheduled run is skipped and a
-# dispatched one says what is missing.
+# pull requests, to the private channel herald-test through its webhook.
+# Each release goes into the feed herald writes as a static signed log to
+# nightworksio/herald-log, whose repository variables also hold its records.
+# Both are written as the herald-log App, installed there alone: herald
+# mints the store's Variables-only tokens itself, and this job mints the
+# log's Contents-only token. Each run that cannot poll names every value
+# still to set.
 name: herald-ci
 
 on:
@@ -25,12 +26,12 @@ concurrency:
 jobs:
   poll-unset:
     name: poll
-    if: github.event_name == 'workflow_dispatch' && vars.HERALD_LOG_APP_CLIENT_ID == ''
+    if: vars.HERALD_LOG_APP_CLIENT_ID == ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
-      - run: echo "::notice::herald-ci polls nothing until the repository variable HERALD_LOG_APP_CLIENT_ID is set (ADR-0010)."
+      - run: echo "::notice::herald-ci polls nothing until the repository variable HERALD_LOG_APP_CLIENT_ID holds the herald-log App's client id, and the herald-ci environment holds the secrets HERALD_LOG_APP_PRIVATE_KEY, HERALD_STORE_KEY, HERALD_FEDERATION_KEY and HERALD_MAINTAINERS_WEBHOOK (ADR-0010)."
 
   poll:
     name: poll
@@ -48,48 +49,51 @@ jobs:
       statuses: read
       pull-requests: read
       security-events: read
+      vulnerability-alerts: read
     steps:
-      - name: Check the environment's secrets are set
+      - name: Name each of the environment's secrets still to set
         id: ready
         env:
-          SET: ${{ secrets.HERALD_LOG_APP_PRIVATE_KEY != '' && secrets.HERALD_STORE_KEY != '' && secrets.HERALD_FEDERATION_KEY != '' && secrets.HERALD_MAINTAINERS_WEBHOOK != '' }}
+          SET_HERALD_LOG_APP_PRIVATE_KEY: ${{ secrets.HERALD_LOG_APP_PRIVATE_KEY != '' }}
+          SET_HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY != '' }}
+          SET_HERALD_FEDERATION_KEY: ${{ secrets.HERALD_FEDERATION_KEY != '' }}
+          SET_HERALD_MAINTAINERS_WEBHOOK: ${{ secrets.HERALD_MAINTAINERS_WEBHOOK != '' }}
         run: |
-          if [[ "${SET}" == "true" ]]; then
+          missing=()
+          for name in HERALD_LOG_APP_PRIVATE_KEY HERALD_STORE_KEY HERALD_FEDERATION_KEY HERALD_MAINTAINERS_WEBHOOK; do
+            set="SET_${name}"
+            if [[ "${!set}" != "true" ]]; then
+              missing+=("${name}")
+            fi
+          done
+          if (( ${#missing[@]} == 0 )); then
             echo "ready=true" >> "${GITHUB_OUTPUT}"
           else
-            echo "::notice::herald-ci polls nothing until the herald-ci environment's secrets HERALD_LOG_APP_PRIVATE_KEY, HERALD_STORE_KEY, HERALD_FEDERATION_KEY and HERALD_MAINTAINERS_WEBHOOK are set (ADR-0010)."
+            echo "::notice::herald-ci polls nothing until the herald-ci environment holds the secrets ${missing[*]} (ADR-0010)."
           fi
-      - name: Name herald's latest release
-        id: release
-        if: steps.ready.outputs.ready == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag=$(gh release view --repo "${GITHUB_REPOSITORY}" --json tagName --jq .tagName)
-          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.ready.outputs.ready == 'true'
         with:
           persist-credentials: false
-      # The App holds Variables: write and Contents: write and is installed
-      # on nightworksio/herald-log alone; no permission input of this action
-      # names Variables, so its token holds the App's permissions there.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0 # zizmor: ignore[github-app]
-        id: log
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: pages
         if: steps.ready.outputs.ready == 'true'
         with:
           client-id: ${{ vars.HERALD_LOG_APP_CLIENT_ID }}
           private-key: ${{ secrets.HERALD_LOG_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: herald-log
+          permission-contents: write
       - uses: ./ # zizmor: ignore[self-repository]
         if: steps.ready.outputs.ready == 'true'
         env:
+          HERALD_LOG_APP_CLIENT_ID: ${{ vars.HERALD_LOG_APP_CLIENT_ID }}
+          HERALD_LOG_APP_PRIVATE_KEY: ${{ secrets.HERALD_LOG_APP_PRIVATE_KEY }}
+          HERALD_LOG_PAGES_TOKEN: ${{ steps.pages.outputs.token }}
           HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}
           HERALD_FEDERATION_KEY: ${{ secrets.HERALD_FEDERATION_KEY }}
-          HERALD_LOG_TOKEN: ${{ steps.log.outputs.token }}
           HERALD_MAINTAINERS_WEBHOOK: ${{ secrets.HERALD_MAINTAINERS_WEBHOOK }}
         with:
           command: poll
           config: .github/herald/ci.toml
-          release: ${{ steps.release.outputs.tag }}
+          release: latest
