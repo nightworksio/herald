@@ -129,7 +129,7 @@ fn every_value_the_page_shows_is_escaped() {
     .html();
     assert!(page.contains("<h1>a&lt;b&gt;.example</h1>"), "{page}");
     assert!(
-        page.contains("<a href=\"https://a.example/?a=1&amp;b=2\">x&quot;y</a>"),
+        page.contains("<li><a href=\"/releases/x%22y\">x&quot;y</a> · <a href=\"https://a.example/?a=1&amp;b=2\">JSON</a></li>"),
         "{page}"
     );
     assert!(!page.contains("a<b>"), "{page}");

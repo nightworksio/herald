@@ -14,21 +14,29 @@ use super::super::replies::{Answered, headed, missing, refusal, replied, unmetho
 use super::super::{Inbound, Serving};
 use super::announced::told_of;
 
-/// The archive `path` asks for, where it is one: the first feed's at
-/// [`RELEASES`], or the named feed's beneath it, its name escaped.
-pub(in crate::serving) fn asked(path: &str) -> Option<Option<&str>> {
+/// Which feed's archive a path asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::serving) enum Asked<'a> {
+    /// The first feed's, at [`RELEASES`].
+    First,
+    /// The feed named beneath it, its name escaped as one segment.
+    Named(&'a str),
+}
+
+/// The archive `path` asks for, where it is one.
+pub(in crate::serving) fn asked(path: &str) -> Option<Asked<'_>> {
     match path.strip_prefix(RELEASES)? {
-        "" => Some(None),
-        rest => rest.strip_prefix('/').map(Some),
+        "" => Some(Asked::First),
+        rest => rest.strip_prefix('/').map(Asked::Named),
     }
 }
 
-/// The page of the archive of the feed `name`, the first the discovery
-/// document lists where none is named, as `inbound` asks for it.
+/// The page of the archive `asked` names, the first feed the discovery
+/// document lists where it names none, as `inbound` asks for it.
 pub(in crate::serving) async fn archived<S: Store, C, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
     inbound: &Inbound<'_>,
-    name: Option<&str>,
+    asked: Asked<'_>,
 ) -> Answered {
     if !matches!(serving.config.server.root, Root::Page { .. }) {
         return missing("such page");
@@ -40,9 +48,9 @@ pub(in crate::serving) async fn archived<S: Store, C, G, V, H, P, K>(
         return missing("such page");
     };
     let names = feeds(serving);
-    let wanted = match name {
-        Some(name) => Escaping::UNRESERVED.unescape(name),
-        None => names.first().map(|first| (*first).to_owned()),
+    let wanted = match asked {
+        Asked::Named(name) => Escaping::UNRESERVED.unescape(name),
+        Asked::First => names.first().map(|first| (*first).to_owned()),
     };
     let Some(feed) =
         wanted.and_then(|wanted| names.iter().copied().find(|listed| *listed == wanted))
@@ -50,7 +58,7 @@ pub(in crate::serving) async fn archived<S: Store, C, G, V, H, P, K>(
         return missing("such page");
     };
     let destination = DestinationName::new(feed);
-    let Some(fed) = serving
+    let Some(listing) = serving
         .connected
         .routes
         .iter()
@@ -66,7 +74,7 @@ pub(in crate::serving) async fn archived<S: Store, C, G, V, H, P, K>(
         Ok(kept) => kept.map(|kept| kept.value).unwrap_or_default(),
         Err(error) => return refusal(status::UNAVAILABLE, error.to_string()),
     };
-    let (items, more) = kept.page(before, fed.feeding.page);
+    let (items, more) = kept.page(before, listing.feeding.page);
     let page = Archive {
         base: &serving.config.server.base,
         domain: instance.domain,

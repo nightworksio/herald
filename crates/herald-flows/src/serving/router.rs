@@ -98,8 +98,8 @@ pub async fn answer<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http
     if let Some(answered) = fixed(inbound.method, path) {
         return answered;
     }
-    if let Some(name) = asked(path) {
-        return archived(serving, inbound, name).await;
+    if let Some(archive) = asked(path) {
+        return archived(serving, inbound, archive).await;
     }
     match (inbound.method, path) {
         (_, ROOT) => rooted(serving, inbound).await,

@@ -52,7 +52,7 @@ actor = "{{{{ event.project | replace('/', '_') }}}}"
     )
 }
 
-fn world(extra: &str) -> World {
+fn served(extra: &str) -> World {
     World::with(loaded(&full(extra)), Script::default())
 }
 
@@ -90,7 +90,7 @@ fn hrefs(page: &str) -> Vec<String> {
 
 #[test]
 fn the_page_on_the_instance_s_domain_links_only_what_the_domain_serves_to_anyone() {
-    let world = world("");
+    let world = served("");
     let shown = page(&world.answer(&get("/")));
     let (status, _, document) = said(&world.answer(&get("/.well-known/herald")));
     assert_eq!(status, 200, "{document}");
@@ -153,7 +153,7 @@ fn the_page_on_the_instance_s_domain_links_only_what_the_domain_serves_to_anyone
 
 #[test]
 fn a_page_on_another_host_names_and_links_nothing_of_the_instance() {
-    let world = world("");
+    let world = served("");
     let shown = page(&world.answer(&on(&[("Host", "other.example")], "/")));
     assert_eq!(
         hrefs(&shown),
@@ -214,7 +214,7 @@ actor = "deploys"
 
 #[test]
 fn the_page_lies_under_the_base_and_takes_get_alone() {
-    let world = world("[server]\nbase = \"/tools\"\n");
+    let world = served("[server]\nbase = \"/tools\"\n");
     for path in ["/tools", "/tools/"] {
         let shown = page(&world.answer(&get(path)));
         assert_eq!(hrefs(&shown)[0], "/tools/mark.png", "{path}");
@@ -230,7 +230,7 @@ fn the_page_lies_under_the_base_and_takes_get_alone() {
 
 #[test]
 fn a_root_set_to_none_answers_as_a_path_herald_does_not_serve() {
-    let world = world("[server]\nroot = \"none\"\n");
+    let world = served("[server]\nroot = \"none\"\n");
     for method in ["GET", "POST"] {
         let answered = world.answer(&Inbound { method, ..get("/") });
         assert_eq!(
@@ -243,7 +243,7 @@ fn a_root_set_to_none_answers_as_a_path_herald_does_not_serve() {
 
 #[test]
 fn a_root_set_to_redirect_sends_a_get_to_its_address() {
-    let world = world("[server]\nroot = { redirect = \"https://herald.build\" }\n");
+    let world = served("[server]\nroot = { redirect = \"https://herald.build\" }\n");
     let sent = world.answer(&get("/"));
     assert_eq!(sent.reply.status, 303);
     assert_eq!(header(&sent, "location"), Some("https://herald.build/"));
@@ -257,7 +257,7 @@ fn a_root_set_to_redirect_sends_a_get_to_its_address() {
 
 #[test]
 fn herald_s_mark_and_crab_are_served_whatever_the_root_answers() {
-    let world = world("[server]\nroot = \"none\"\n");
+    let world = served("[server]\nroot = \"none\"\n");
     let mark = world.answer(&on(&[], "/mark.png"));
     assert_eq!(
         (
@@ -290,7 +290,7 @@ fn herald_s_mark_and_crab_are_served_whatever_the_root_answers() {
 
 #[test]
 fn an_actor_s_avatar_is_herald_s_mark_as_the_host_serves_it() {
-    let world = world("");
+    let world = served("");
     let (status, _, body) = said(&world.answer(&get("/users/deploys")));
     assert_eq!(status, 200, "{body}");
     let document: serde_json::Value = serde_json::from_str(&body).unwrap();
@@ -361,7 +361,7 @@ fn announced(world: &World) {
 
 #[test]
 fn the_page_tells_the_newest_public_entries_of_the_feeds_the_discovery_document_lists() {
-    let world = world("");
+    let world = served("");
     let before = page(&world.answer(&get("/")));
     assert!(!before.contains("<article"), "{before}");
     announced(&world);
@@ -386,12 +386,12 @@ fn the_page_tells_the_newest_public_entries_of_the_feeds_the_discovery_document_
     ] {
         assert!(!shown.contains(unshown), "{unshown}: {shown}");
     }
-    let first = world("[server]\nroot = { entries = 1 }\n");
+    let first = served("[server]\nroot = { entries = 1 }\n");
     announced(&first);
     let one = page(&first.answer(&get("/")));
     assert_eq!(one.matches("<article").count(), 1, "{one}");
     assert!(one.contains("herald 1.1.0"), "{one}");
-    let links = world("[server]\nroot = { entries = 0 }\n");
+    let links = served("[server]\nroot = { entries = 0 }\n");
     announced(&links);
     let bare = page(&links.answer(&get("/")));
     assert!(!bare.contains("<article"), "{bare}");
@@ -400,7 +400,7 @@ fn the_page_tells_the_newest_public_entries_of_the_feeds_the_discovery_document_
 
 #[test]
 fn a_feed_the_store_cannot_read_tells_nothing_and_the_page_still_answers() {
-    let mut world = world("");
+    let mut world = served("");
     announced(&world);
     world.store.fault = Fault::ReadsFeeds;
     let shown = page(&world.answer(&get("/")));
@@ -416,7 +416,7 @@ fn archived(world: &World, target: &str) -> String {
 
 #[test]
 fn each_feed_s_archive_pages_back_through_its_public_entries_alone() {
-    let world = world("");
+    let world = served("");
     announced(&world);
     let first = archived(&world, "/releases/releases");
     assert_eq!(first, archived(&world, "/releases"));
@@ -458,7 +458,7 @@ fn each_feed_s_archive_pages_back_through_its_public_entries_alone() {
 
 #[test]
 fn an_archive_is_served_only_of_a_listed_feed_on_the_instance_s_domain_beside_the_page() {
-    let world = world("");
+    let world = served("");
     announced(&world);
     for (method, host, path, status) in [
         ("GET", "herald.example", "/releases/unlisted", 404),
@@ -483,14 +483,14 @@ fn an_archive_is_served_only_of_a_listed_feed_on_the_instance_s_domain_beside_th
         assert_eq!(answered.reply.status, status, "{method} {host} {path}");
     }
     for root in ["\"none\"", "{ redirect = \"https://herald.build\" }"] {
-        let elsewhere = world(&format!("[server]\nroot = {root}\n"));
+        let elsewhere = served(&format!("[server]\nroot = {root}\n"));
         assert_eq!(
             elsewhere.answer(&get("/releases")).reply.status,
             404,
             "{root}"
         );
     }
-    let mut broken = world("");
+    let mut broken = served("");
     broken.store.fault = Fault::ReadsFeeds;
     assert_eq!(broken.answer(&get("/releases")).reply.status, 503);
 }

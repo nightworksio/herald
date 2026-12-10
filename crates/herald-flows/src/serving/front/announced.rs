@@ -34,7 +34,7 @@ pub(super) async fn told<S: Store, C, G, V, H, P, K>(
                 .filter_map(|item| Some((*name, shown(&item.envelope)?))),
         );
     }
-    found.sort_by(|(_, one), (_, other)| other.occurred.cmp(&one.occurred));
+    found.sort_by_key(|(_, entry)| std::cmp::Reverse(entry.occurred));
     let mut seen = BTreeSet::new();
     found
         .into_iter()
