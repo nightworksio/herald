@@ -1,6 +1,6 @@
 # ADR-0008: Every line is covered, no mutant survives, and every parser is fuzzed
 
-**Status:** Accepted; what a scheduled run and a release's gate mutate amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); how a fixture records herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3 and the "Live destination calls in CI" alternative superseded in part by [ADR-0120](0120-a-release-is-checked-against-the-real-services-each-outcome-read-back-through-the-service-s-own-api.md); the serverless entry points it excludes and smoke-tests narrowed to the Worker's, the Lambda's and Deno's by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md)
+**Status:** Accepted; what a scheduled run and a release's gate mutate amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); how a fixture records herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3 and the "Live destination calls in CI" alternative superseded in part by [ADR-0120](0120-a-release-is-checked-against-the-real-services-each-outcome-read-back-through-the-service-s-own-api.md); the serverless entry points it excludes and smoke-tests narrowed to the Worker's, the Lambda's and Deno's by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's MSRV raised to 1.98 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md), amended in place on 2026-12-10
 **Date:** 2026-10-31
 
 ## Context
@@ -22,8 +22,10 @@ on their platform.
 1. **The toolchain is pinned, and the oldest supported one is tested.**
    - **Pinned.** `rust-toolchain.toml` pins the toolchain every job and every
      clone builds with, and a bump is a reviewed commit.
-   - **The MSRV.** The workspace is edition 2024 with `rust-version = "1.95"`,
-     and the `msrv` job builds and tests on 1.95.
+   - **The MSRV.** The workspace is edition 2024 with `rust-version = "1.98"`,
+     and the `msrv` job builds and tests on 1.98. It is no lower than
+     Lunarlight's `rust-version`, so a Lunarlight crate builds on it
+     (ADR-0143).
    - **wasm.** `herald-core` and the crates the wasm drivers use are built for
      `wasm32-unknown-unknown` in CI (ADR-0001).
 
@@ -164,3 +166,4 @@ of what they changed.
 - [ADR-0010](0010-herald-announces-itself-with-itself.md): herald's Action in its own CI
 - [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md): herald's version in a fixture
 - [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md): no Vercel or Netlify entry point
+- [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md): the MSRV is no lower than Lunarlight's
