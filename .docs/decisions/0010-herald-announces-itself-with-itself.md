@@ -1,6 +1,6 @@
 # ADR-0010: herald announces itself with itself
 
-**Status:** Accepted; decision 2's check before announcing amended in place on 2026-12-05; decision 2's failed announcement announced again added in place on 2026-12-09
+**Status:** Accepted; decision 2's check before announcing amended in place on 2026-12-05; decision 2's failed announcement announced again added in place on 2026-12-09; decision 5's channel, credentials and set-up amended in place on 2026-12-10
 **Date:** 2026-10-31
 
 ## Context
@@ -75,10 +75,12 @@ this repository. The release's own announcement goes to a private channel.
      of the check suites and statuses other services report; code scanning
      and Dependabot alerts; Dependabot's merged pull requests; new tags of
      `ghcr.io/nightworksio/herald-component` and `charts/herald`; version
-     tags reaching the GitLab.com mirror (decision 6); new versions of
-     `wasm-bindgen`; and each weekday morning a report of the bots' open
-     pull requests. Each goes to the maintainers' private channel through
-     that channel's webhook, which posts there alone.
+     tags reaching the GitLab.com mirror (decision 6), whose project is read
+     as having nothing yet while GitLab.com answers it as not found; new
+     versions of `wasm-bindgen`; and each weekday morning a report of the
+     bots' open pull requests. Each goes to the private channel
+     `herald-test` (channel `1578866442697314354`) through a webhook of that
+     channel, which posts there alone.
    - **The static signed log.** Each release of herald goes into the feed
      `releases`, which herald writes as a static signed log (ADR-0060) to the
      `herald-pages` branch of the public repository
@@ -88,15 +90,18 @@ this repository. The release's own announcement goes to a private channel.
      site, so the log has a repository of its own.
    - **Where it keeps its records.** In `nightworksio/herald-log`'s
      variables (`repo-variables`), sealed with `HERALD_STORE_KEY`.
-   - **Its one write credential.** A token minted for each run by an App
-     installed on `nightworksio/herald-log` alone, holding Variables: write
-     and Contents: write there. herald's own repository is given no write
-     credential: the App's permissions would reach every repository it is
-     installed on.
-   - **Until it is set up.** A scheduled run is skipped until the repository
-     variable naming the App's client id is set, and polls nothing until the
-     `herald-ci` environment holds the App's key, the store key, the
-     federation key and the webhook; neither is a failed run.
+   - **Its one write credential.** The App `herald-log`, installed on
+     `nightworksio/herald-log` alone and holding Variables: write and
+     Contents: write there. herald mints the store's tokens as the App, each
+     holding Variables: write alone (ADR-0118); the job mints the log's
+     token, holding Contents: write alone. herald's own repository is given
+     no write credential: the App's permissions would reach every
+     repository it is installed on.
+   - **Until it is set up.** A run that cannot poll names each value still
+     to set: the repository variable holding the App's client id, and each
+     secret the `herald-ci` environment lacks of the App's key, the store
+     key, the federation key and the webhook. Such a run polls nothing and
+     is no failed run.
    - **Checked in CI.** The config holds to the schema and passes
      `herald doctor --layer actions`, as `herald.toml` does.
 

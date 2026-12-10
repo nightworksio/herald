@@ -138,7 +138,10 @@ class Deploy(unittest.TestCase):
         ran = self.ran()
         self.assertEqual([one["program"] for one in ran], ["herald", "gh", "gh", "npm", "wrangler"])
         herald, download, verify, npm, wrangler = ran
-        self.assertEqual(herald["arguments"], ["--config=herald.toml", "doctor", "--layer=worker"])
+        self.assertEqual(
+            herald["arguments"],
+            ["--config=herald.toml", "doctor", "--layer=worker", "--wrangler=tree/worker/wrangler.toml"],
+        )
         self.assertEqual(wrangler["arguments"], ["deploy"])
         root = self.temp / "herald-deploy" / "herald-wasm-worker"
         self.assertEqual(pathlib.Path(wrangler["cwd"]).resolve(), (root / "worker").resolve())
@@ -158,6 +161,7 @@ class Deploy(unittest.TestCase):
     def test_a_worker_with_models_deploys_the_archive_built_with_them(self):
         done = self.worker(models="true")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.ran()[0]["arguments"], ["--config=herald.toml", "doctor", "--layer=worker"])
         verify = self.ran()[2]
         self.assertIn("herald-wasm-worker-models.tar.gz", verify["arguments"][2])
         root = self.temp / "herald-deploy" / "herald-wasm-worker-models"

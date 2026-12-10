@@ -1,6 +1,6 @@
 # ADR-0136: The Action deploys a Worker or a Deno Deploy app from the release's attested archive, and puts herald on the PATH
 
-**Status:** Accepted; extends decision 2 of [ADR-0009](0009-herald-ships-as-binaries-an-action-an-image-and-a-wasm-build.md)
+**Status:** Accepted; extends decision 2 of [ADR-0009](0009-herald-ships-as-binaries-an-action-an-image-and-a-wasm-build.md); decision 3's Worker file amended in place on 2026-12-10
 **Date:** 2026-12-06
 
 ## Context
@@ -23,8 +23,11 @@ release's binary and verifies its attestation before it runs it
    chosen, at a commit no release is on or any other ref it would build,
    refuses a deploy before it builds anything.
 3. **doctor checks first.** `herald doctor --layer <host>` checks the
-   config with the release's binary; a gap or a mistake it finds stops the
-   deploy before the archive is downloaded.
+   config with the release's binary, reading `tree`'s
+   `worker/wrangler.toml` as the Worker's own where `tree` holds one
+   ([ADR-0116](0116-doctor-reads-the-worker-s-own-wrangler-toml-for-its-cron-triggers-and-the-bindings-the-config-reaches-through.md));
+   a gap or a mistake it finds stops the deploy before the archive is
+   downloaded.
 4. **The archive is checked as the binary is.** It is downloaded from the
    release, checked against `SHA256SUMS`, and its attestation verified for
    herald's release-build workflow at the release's tag, and at the pinned
