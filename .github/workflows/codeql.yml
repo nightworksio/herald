@@ -1,4 +1,7 @@
-# CodeQL over the workflows, the Action and the Rust code (ADR-0007).
+# CodeQL over the workflows, the Action and the Rust code (ADR-0007). A push
+# to main and the weekly run analyse both, so every pull request's analysis
+# is compared with its base's; a pull request analyses each its diff reaches
+# (ADR-0145).
 name: codeql
 
 on:
@@ -18,8 +21,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  reach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      actions: ${{ steps.reach.outputs.actions }}
+      rust: ${{ steps.reach.outputs.rust }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: reach
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          REF: ${{ github.ref }}
+        run: python3 .github/scripts/heavy.py codeql
+
+  # Each language keeps its analysis's configuration, the job and its matrix,
+  # so a language the change does not reach runs no step and passes; where
+  # the reach fails, both are analysed.
   analyze:
     name: analyze (${{ matrix.language }})
+    needs: reach
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -29,13 +55,21 @@ jobs:
       matrix:
         language: [actions, rust]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Say a language the change does not reach is not analysed
+        if: needs.reach.outputs[matrix.language] == 'false'
+        env:
+          LANGUAGE: ${{ matrix.language }}
+        run: echo "The change reaches no ${LANGUAGE} code CodeQL analyses, so it is not analysed (ADR-0145)." | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: needs.reach.outputs[matrix.language] != 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - if: needs.reach.outputs[matrix.language] != 'false'
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: none
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - if: needs.reach.outputs[matrix.language] != 'false'
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:${{ matrix.language }}"

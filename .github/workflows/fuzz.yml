@@ -1,5 +1,6 @@
-# Every fuzz target, briefly on each pull request and push to main, and for
-# longer every night with its corpus kept between runs (ADR-0008).
+# Every fuzz target the change reaches, briefly on each pull request and push
+# to main; every target in a release's gate, and for longer every night with
+# its corpus kept between runs (ADR-0008, ADR-0145).
 name: fuzz
 
 on:
@@ -8,12 +9,13 @@ on:
     branches: [main]
   schedule:
     - cron: "0 2 * * *"
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ contains(fromJSON('["pull_request","push"]'), github.event_name) && github.ref || github.run_id }}
+  group: fuzz-${{ contains(fromJSON('["pull_request","push"]'), github.event_name) && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -23,14 +25,40 @@ env:
   RUSTUP_TOOLCHAIN: nightly-2026-10-29
 
 jobs:
+  # The targets that run: on a pull request, those its diff reaches; on a push
+  # to main, those the change since the nearest green push or scheduled run
+  # on main reaches; on every other run, all of them (ADR-0145).
+  reach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      targets: ${{ steps.reach.outputs.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: reach
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: env -u RUSTUP_TOOLCHAIN python3 .github/scripts/heavy.py fuzz
+
   fuzz:
     name: fuzz ${{ matrix.target }}
+    needs: reach
+    if: ${{ needs.reach.outputs.targets != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        target: [markup, chunk, forge, registry, feed, config, inbound, app, commands, activitypub, records, address, peers, models, id_token, areas, codeowners, email]
+        target: ${{ fromJSON(needs.reach.outputs.targets) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,16 +82,22 @@ jobs:
           path: fuzz/artifacts
           retention-days: 7
 
+  # A target the change does not reach is skipped, and passes.
   fuzzed:
-    needs: fuzz
+    needs: [reach, fuzz]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - env:
+          REACH: ${{ needs.reach.result }}
           RESULT: ${{ needs.fuzz.result }}
         run: |
-          if [ "$RESULT" != "success" ]; then
+          if [ "$REACH" != "success" ]; then
+            echo "::error::The fuzz reach ended ${REACH}, so no target was chosen to run."
+            exit 1
+          fi
+          if [ "$RESULT" != "success" ] && [ "$RESULT" != "skipped" ]; then
             echo "::error::A fuzz target ended ${RESULT}; its fuzz-artifacts artifact holds the input that failed."
             exit 1
           fi

@@ -1,6 +1,6 @@
 # ADR-0008: Every line is covered, no mutant survives, and every parser is fuzzed
 
-**Status:** Accepted; what a scheduled run and a release's gate mutate amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); how a fixture records herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3 and the "Live destination calls in CI" alternative superseded in part by [ADR-0120](0120-a-release-is-checked-against-the-real-services-each-outcome-read-back-through-the-service-s-own-api.md); the serverless entry points it excludes and smoke-tests narrowed to the Worker's, the Lambda's and Deno's by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's MSRV raised to 1.98 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md), amended in place on 2026-12-10; decision 8's index of the decisions, generated and published rather than committed, and the check of each record's form, amended in place on 2026-12-10
+**Status:** Accepted; what a scheduled run and a release's gate mutate amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); how a fixture records herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3 and the "Live destination calls in CI" alternative superseded in part by [ADR-0120](0120-a-release-is-checked-against-the-real-services-each-outcome-read-back-through-the-service-s-own-api.md); the serverless entry points it excludes and smoke-tests narrowed to the Worker's, the Lambda's and Deno's by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's MSRV raised to 1.98 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md), amended in place on 2026-12-10; decision 8's index of the decisions, generated and published rather than committed, and the check of each record's form, amended in place on 2026-12-10; decision 5's fuzz targets on a pull request and a push to `main` chosen by what the change reaches by [ADR-0145](0145-each-heavy-job-runs-where-the-change-reaches-what-it-builds-or-reads.md)
 **Date:** 2026-10-31
 
 ## Context
@@ -90,8 +90,9 @@ on their platform.
      `fuzz/`, on nightly, so it inherits none of the lints that forbid
      panics, since reaching a panic is its purpose.
    - **When it runs.** Each pull request that touches a parser fuzzes that
-     parser's targets for a bounded time. A nightly run fuzzes every target
-     longer, with its corpus kept between runs.
+     parser's targets for a bounded time, as does each push to `main`
+     (ADR-0145). A nightly run fuzzes every target longer, with its corpus
+     kept between runs, and a release's gate every target.
    - **Property tests.** proptest holds the core's deciding steps:
      - chunking: no part over its limit, nothing lost, no grapheme or code
        fence broken;

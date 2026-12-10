@@ -1,6 +1,6 @@
 # ADR-0007: Secrets stay out of argv, templates and logs, every inbound request is verified before it is parsed, and the supply chain is pinned and signed
 
-**Status:** Accepted; what the scrubber knows, and the least length it scrubs, superseded in part by [ADR-0089](0089-herald-s-log-takes-a-level-and-a-format-and-every-secret-herald-resolves-or-sends-is-scrubbed.md); decision 3's inbound table extended with the Teams bot by [ADR-0093](0093-a-teams-destination-posts-by-workflow-webhook-or-as-a-bot-in-every-cloud-and-the-bot-takes-commands.md); the signed supply chain extended by [ADR-0101](0101-every-release-file-carries-a-github-attestation-and-an-sbom-built-and-attested-in-a-reusable-workflow.md); the allowed git source extended by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md); decision 1's masking amended in place on 2026-12-10
+**Status:** Accepted; what the scrubber knows, and the least length it scrubs, superseded in part by [ADR-0089](0089-herald-s-log-takes-a-level-and-a-format-and-every-secret-herald-resolves-or-sends-is-scrubbed.md); decision 3's inbound table extended with the Teams bot by [ADR-0093](0093-a-teams-destination-posts-by-workflow-webhook-or-as-a-bot-in-every-cloud-and-the-bot-takes-commands.md); the signed supply chain extended by [ADR-0101](0101-every-release-file-carries-a-github-attestation-and-an-sbom-built-and-attested-in-a-reusable-workflow.md); the allowed git source extended by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md); decision 1's masking amended in place on 2026-12-10; decision 6's CodeQL on a pull request narrowed to what its diff reaches by [ADR-0145](0145-each-heavy-job-runs-where-the-change-reaches-what-it-builds-or-reads.md)
 **Date:** 2026-10-31
 
 ## Context
@@ -122,7 +122,7 @@ part of theirs.
      running them, and crates that run code they were handed. `cargo-audit`
      runs beside it.
    - **The workflows.** CodeQL analyses the workflows, the Action and the
-     Rust code. zizmor audits the workflows and the Action, and OpenSSF
+     Rust code, on a pull request each its diff reaches (ADR-0145). zizmor audits the workflows and the Action, and OpenSSF
      Scorecard reports on the repository. gitleaks scans every push.
    - **Signed.** Releases are signed keylessly:
      - every binary, the checksums file and the wasm build carry GitHub's

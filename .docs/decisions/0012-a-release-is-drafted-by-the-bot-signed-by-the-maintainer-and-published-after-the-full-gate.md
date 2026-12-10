@@ -1,6 +1,6 @@
 # ADR-0012: A release is drafted by the bot, signed by the maintainer, and published after the full gate
 
-**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's check before announcing and decision 4's `release` input and commit pins amended in place on 2026-12-05; decision 4's components extended with the build for a Spin host with neither SQLite nor models and the pieces writer in place on 2026-12-06; decision 3's announcing a published release again added in place on 2026-12-09; decision 1's notes of a release after a tag never published added in place on 2026-12-10
+**Status:** Accepted; what its gate mutates amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); the version written into the tree and checked in every release file extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3's check before announcing and decision 4's `release` input and commit pins amended in place on 2026-12-05; decision 4's components extended with the build for a Spin host with neither SQLite nor models and the pieces writer in place on 2026-12-06; decision 3's announcing a published release again added in place on 2026-12-09; decision 1's notes of a release after a tag never published added in place on 2026-12-10; decision 3's gate extended with every fuzz target by [ADR-0145](0145-each-heavy-job-runs-where-the-change-reaches-what-it-builds-or-reads.md)
 **Date:** 2026-11-01
 
 ## Context
@@ -68,8 +68,8 @@ releases this way, and herald follows it.
      checks the tag still points at it, so nothing builds, judges, publishes
      or announces a tag read again by name, and no job is handed a commit
      to check out.
-   - **runs the full gate.** Every job of `ci.yml` runs on the tagged
-     commit (ADR-0008). Its mutation covers the crates changed since the
+   - **runs the full gate.** Every job of `ci.yml`, and every fuzz target
+     of `fuzz.yml`, runs on the tagged commit (ADR-0008, ADR-0145). Its mutation covers the crates changed since the
      nearest ancestor of the commit, or the commit itself, that a green
      scheduled run on `main` or a green release ran at, and their
      dependents, and the whole workspace where none is found (ADR-0070).
