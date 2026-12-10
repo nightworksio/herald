@@ -74,7 +74,10 @@ const ALERTS_UNFOLLOWED: &str = "the owner's events name no alerts, so a source 
 /// What doctor says of a source announcing alerts with no webhook.
 const ALERTS_POLLED: &str = "a poll announces the first sighting and the closing of the alerts it lists, the newest of each tool's; a reopening, and the closing of an older alert, comes only by webhook";
 /// What doctor says of a GitHub source announcing alerts.
-const GITHUB_ALERTS: &str = "GitHub lists a tool's alerts where the repository has it enabled, to a token with security_events or a GitHub App that may read code scanning, Dependabot and secret scanning alerts; narrow alerts.tools to the tools it has";
+const GITHUB_ALERTS: &str = "GitHub lists a tool's alerts where the repository has it enabled, to a token with security_events or a GitHub App that may read code scanning, Dependabot and secret scanning alerts";
+/// What doctor says of a GitHub source announcing alerts whose
+/// `alerts.tools` is not given.
+const GITHUB_ALERTS_UNNARROWED: &str = "alerts.tools is not given, so every tool's alerts are read; narrow alerts.tools to the tools the repositories have enabled";
 /// What doctor says of a GitLab source announcing alerts.
 const GITLAB_ALERTS: &str = "GitLab raises vulnerabilities only on GitLab Ultimate, to a token whose user may read them; a vulnerability set back to detected reads as its first sighting, so a reopening is not announced";
 /// What doctor says of an owner source announcing pull requests through
@@ -264,6 +267,11 @@ impl SourceConfig for ForgeSource {
             );
         let ran = self.options.may_take(Signal::Run);
         let alerted = self.options.may_take(Signal::Alert);
+        let narrowed = self
+            .options
+            .alerts
+            .as_ref()
+            .is_some_and(|alerts| alerts.tools.is_some());
         let pulled = self.options.may_take(Signal::PullRequest);
         let issued = self.options.may_take(Signal::Issue);
         let milestoned = self.options.may_take(Signal::Milestone);
@@ -278,6 +286,10 @@ impl SourceConfig for ForgeSource {
             (alerted && followed, ALERTS_UNFOLLOWED),
             (alerted && self.options.webhook.is_none(), ALERTS_POLLED),
             (alerted && self.forge == Forge::GitHub, GITHUB_ALERTS),
+            (
+                alerted && self.forge == Forge::GitHub && !narrowed,
+                GITHUB_ALERTS_UNNARROWED,
+            ),
             (alerted && self.forge == Forge::GitLab, GITLAB_ALERTS),
             (pulled && followed, PULLS_UNFOLLOWED),
             (pulled && !hooked, PULLS_POLLED),
