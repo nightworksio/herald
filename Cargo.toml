@@ -64,6 +64,8 @@ herald-store-sqlite = { path = "crates/herald-store-sqlite" }
 herald-testing = { path = "crates/herald-testing" }
 herald-wasm = { path = "crates/herald-wasm" }
 herald-wire = { path = "crates/herald-wire" }
+lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
+lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
 cargo_metadata = "0.23"
 libtest-mimic = "0.8"
 minijinja = { version = "3", default-features = false, features = ["builtins", "fuel", "multi_template", "serde"] }

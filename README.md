@@ -808,6 +808,12 @@ herald is licensed under either of
 
 at your option. Copyright NightWorksIO.
 
+herald's builds also link crates of
+[Lunarlight](https://github.com/nightworksio/lunarlight), under the Hippocratic
+License 3.0 (`LicenseRef-Hippocratic-3.0`): `lunarlight-clock`,
+`lunarlight-port` and `lunarlight-secret`. Each build links those its own crates
+use.
+
 Unless you explicitly state otherwise, any contribution you intentionally
 submit for inclusion in herald, as defined in the Apache-2.0 licence, is
 dual-licensed as above, without any additional terms or conditions.

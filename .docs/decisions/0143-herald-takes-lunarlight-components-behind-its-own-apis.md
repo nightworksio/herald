@@ -1,6 +1,6 @@
 # ADR-0143: herald takes Lunarlight components behind its own APIs
 
-**Status:** Accepted; amends [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md) decision 1 (the MSRV) and [ADR-0138](0138-herald-may-depend-on-crates-under-the-hippocratic-license-3-0.md) decision 2; extends [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md) decision 6; decisions 3 and 4 amended in place on 2026-12-10
+**Status:** Accepted; amends [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md) decision 1 (the MSRV) and [ADR-0138](0138-herald-may-depend-on-crates-under-the-hippocratic-license-3-0.md) decision 2; extends [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md) decision 6; decisions 3, 4 and 8 amended in place on 2026-12-10
 **Date:** 2026-12-10
 
 ## Context
@@ -110,11 +110,19 @@ crate.
 
 8. **The facades are listed here.** The table names each herald module
    whose work a Lunarlight crate does. The pull request that makes a module
-   a facade adds its row. The table is empty: herald depends on no
-   Lunarlight crate.
+   a facade adds its row.
 
    | herald module | Lunarlight crate |
    |---------------|------------------|
+   | `herald-environment`: `EnvSecrets` | `lunarlight-secret`: `EnvSecrets` |
+   | `herald-environment`: `SystemClock` | `lunarlight-clock`: `SystemClock` |
+
+   Where a facade answers otherwise than the code it replaced, the owner
+   decides, and the answer is listed here:
+
+   - `SystemClock`, outside the years -9999 to 9999 that a `Timestamp`
+     holds: the nearest instant it holds, where herald's own clock
+     panicked. Accepted on 2026-12-10.
 
 ## Alternatives considered
 
@@ -134,8 +142,6 @@ crate.
 - A fix to a concern a facade covers is a Lunarlight commit through its
   promote flow, then a pull request here that moves the revision.
 - herald's MSRV follows Lunarlight's.
-- `cargo deny` warns that the allowed git source is not encountered while
-  herald depends on no Lunarlight crate.
 - `cargo-deny` checks a Lunarlight crate's licence by the identifier its
   manifest names, not by the text of Lunarlight's `LICENSE.md`.
 

@@ -1449,6 +1449,8 @@ version = "0.3.1"
 dependencies = [
  "herald-ports",
  "jiff",
+ "lunarlight-clock",
+ "lunarlight-secret",
  "pollster",
 ]
 
@@ -2593,6 +2595,30 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "lunarlight-clock"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
+dependencies = [
+ "jiff",
+ "lunarlight-port",
+]
+
+[[package]]
+name = "lunarlight-port"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
+
+[[package]]
+name = "lunarlight-secret"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?tag=v0.0.1#14dd79fd119537845ea52485c996a3b08dda3ed6"
+dependencies = [
+ "lunarlight-port",
+ "serde",
+ "zeroize",
+]
 
 [[package]]
 name = "macro-string"
