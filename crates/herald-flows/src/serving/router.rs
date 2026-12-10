@@ -4,7 +4,7 @@
 use herald_core::Escaping;
 use herald_core::{allowed, status};
 use herald_kinds::Endpoint;
-use herald_pages::MARK;
+use herald_pages::{CRAB, CRAB_PNG, MARK, MARK_PNG};
 use herald_peers::discovery::{API, NODEINFO, NODEINFO_LINKS};
 use herald_peers::keys::WELL_KNOWN;
 use herald_ports::{Clock, Http, Keyring, Signer, Store, Verifier};
@@ -14,7 +14,7 @@ use super::actors::{actor, counted, documented, domain, fingered, inboxed, noted
 use super::apps::{posted, standing};
 use super::discovery::{discovered, nodeinfo, nodeinfo_links};
 use super::feeds::{api, signed};
-use super::front::{marked, rooted};
+use super::front::{pictured, rooted};
 use super::handing::handed;
 use super::replies::{Answered, Reply, gone, missing, refusal, text_reply, unmethodical};
 use super::webhooks::{app_hooked, hooked};
@@ -44,8 +44,8 @@ const USERS: &str = "/users/";
 
 /// The reply to `method` on `target` that needs no composed herald, where
 /// there is one: whether it is up, at [`HEALTH`] under `base`, and
-/// herald's mark. A host that composes herald per request answers it once
-/// its config loads, before it opens a store.
+/// herald's mark and crab. A host that composes herald per request answers
+/// it once its config loads, before it opens a store.
 #[must_use]
 pub fn uncomposed(method: &str, target: &str, base: &str) -> Option<Reply> {
     let path = target.split_once('?').map_or(target, |(path, _)| path);
@@ -53,11 +53,12 @@ pub fn uncomposed(method: &str, target: &str, base: &str) -> Option<Reply> {
 }
 
 /// The reply to `method` on `path` that is the same on every host and for
-/// every config: whether it is up, and herald's mark.
+/// every config: whether it is up, and herald's mark and crab.
 fn fixed(method: &str, path: &str) -> Option<Answered> {
     match (method, path) {
         ("GET", HEALTH) => Some(text_reply(status::OK, UP)),
-        ("GET", MARK) => Some(marked()),
+        ("GET", MARK) => Some(pictured(MARK_PNG)),
+        ("GET", CRAB) => Some(pictured(CRAB_PNG)),
         _ => None,
     }
 }
@@ -108,7 +109,7 @@ pub async fn answer<S: Store, C: Clock, G: Signer, V: Verifier, H: Http, P: Http
             None => missing("actor on this host"),
         },
         (_, SHARED_INBOX) => unmethodical(allowed::POST),
-        (_, HEALTH | MARK | WEBFINGER | WELL_KNOWN | NODEINFO_LINKS | NODEINFO) => {
+        (_, HEALTH | MARK | CRAB | WEBFINGER | WELL_KNOWN | NODEINFO_LINKS | NODEINFO) => {
             unmethodical(allowed::GET)
         }
         (method, path) => prefixed(serving, method, path, inbound).await,
@@ -244,6 +245,11 @@ mod tests {
             (200, "image/png", herald_pages::MARK_PNG)
         );
         assert_eq!(uncomposed("POST", "/herald/mark.png", ""), None);
+        let crab = uncomposed("GET", "/herald/crab.png", "").unwrap();
+        assert_eq!(
+            (crab.kind, crab.body.as_slice()),
+            ("image/png", herald_pages::CRAB_PNG)
+        );
         assert_eq!(uncomposed("GET", "/", ""), None);
     }
 

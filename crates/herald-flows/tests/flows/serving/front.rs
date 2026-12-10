@@ -1,6 +1,7 @@
 //! What `/` answers, as `[server] root` says: herald's page, linking only
 //! what the host already serves to anyone; a redirect; or no page. And
-//! herald's mark, served alike everywhere.
+//! herald's mark and crab, served alike everywhere, the mark an actor's
+//! avatar.
 
 use super::*;
 
@@ -185,6 +186,35 @@ fn a_page_on_an_actor_s_domain_with_no_instance_lists_its_actors_alone() {
 }
 
 #[test]
+fn an_actor_two_destinations_name_is_served_by_neither_and_listed_by_neither() {
+    let text = config_text().replace(
+        "[apps.ci]",
+        r#"[destinations.other]
+kind = "activitypub"
+domain = "herald.example"
+key = { secret = "HERALD_ACTIVITYPUB_KEY" }
+[[routes]]
+id = "twice"
+sources = ["gate"]
+destination = "other"
+template = "t"
+actor = "deploys"
+[apps.ci]"#,
+    );
+    let world = World::with(loaded(&text), Script::default());
+    assert_eq!(world.answer(&get("/users/deploys")).reply.status, 404);
+    let shown = page(&world.answer(&get("/")));
+    assert_eq!(
+        hrefs(&shown),
+        [
+            "/herald/mark.png",
+            ACTOR,
+            "https://github.com/nightworksio/herald",
+        ]
+    );
+}
+
+#[test]
 fn the_page_lies_under_the_base_and_takes_get_alone() {
     let world = world("[server]\nbase = \"/tools\"\n");
     for path in ["/tools", "/tools/"] {
@@ -228,7 +258,7 @@ fn a_root_set_to_redirect_sends_a_get_to_its_address() {
 }
 
 #[test]
-fn herald_s_mark_is_served_whatever_the_root_answers() {
+fn herald_s_mark_and_crab_are_served_whatever_the_root_answers() {
     let world = world("[server]\nroot = \"none\"\n");
     let mark = world.answer(&on(&[], "/herald/mark.png"));
     assert_eq!(
@@ -239,12 +269,41 @@ fn herald_s_mark_is_served_whatever_the_root_answers() {
         ),
         (200, "image/png", herald_pages::MARK_PNG)
     );
-    for (name, value) in herald_pages::MARK_HEADERS {
+    for (name, value) in herald_pages::IMAGE_HEADERS {
         assert_eq!(header(&mark, name), Some(value), "{name}");
     }
-    let posted = world.answer(&Inbound {
-        method: "POST",
-        ..get("/herald/mark.png")
-    });
-    assert_eq!(posted.reply.status, 405);
+    let crab = world.answer(&on(&[], "/herald/crab.png"));
+    assert_eq!(
+        (
+            crab.reply.status,
+            crab.reply.kind,
+            crab.reply.body.as_slice()
+        ),
+        (200, "image/png", herald_pages::CRAB_PNG)
+    );
+    for path in ["/herald/mark.png", "/herald/crab.png"] {
+        let posted = world.answer(&Inbound {
+            method: "POST",
+            ..get(path)
+        });
+        assert_eq!(posted.reply.status, 405, "{path}");
+    }
+}
+
+#[test]
+fn an_actor_s_avatar_is_herald_s_mark_as_the_host_serves_it() {
+    let world = world("");
+    let (status, _, body) = said(&world.answer(&get("/users/deploys")));
+    assert_eq!(status, 200, "{body}");
+    let document: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(
+        document["icon"],
+        serde_json::json!({
+            "type": "Image",
+            "mediaType": "image/png",
+            "url": "https://herald.example/herald/mark.png",
+        })
+    );
+    let icon = world.answer(&get("/herald/mark.png"));
+    assert_eq!((icon.reply.status, icon.reply.kind), (200, "image/png"));
 }

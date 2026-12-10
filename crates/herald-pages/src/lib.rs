@@ -2,7 +2,7 @@
 //! page, what herald did with each event and each press, newest first, as
 //! HTML with no script, as versioned JSON and with its own stylesheet
 //! (ADR-0099); and the page at the root of its base, with herald's mark
-//! (ADR-0141). Each is served with headers that keep it unframed and
+//! and crab (ADR-0141). Each is served with headers that keep it unframed and
 //! unreferred.
 
 use std::collections::BTreeSet;
@@ -17,7 +17,7 @@ mod link;
 mod proxy;
 mod sign_in;
 
-pub use front::{FRONT_HEADERS, Front, Listed, MARK, MARK_HEADERS, MARK_PNG};
+pub use front::{CRAB, CRAB_PNG, FRONT_HEADERS, Front, IMAGE_HEADERS, Listed, MARK, MARK_PNG};
 pub use html::escaped;
 pub use link::{LINK_LASTS, LINK_PURPOSE, Link};
 pub use proxy::{Unproxied, proxied};

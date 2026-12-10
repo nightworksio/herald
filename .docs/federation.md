@@ -53,8 +53,9 @@ discovery document and each feed where it is asked on `[federation]
 domain`, and each actor a route names as its one actor on the host asked,
 by its handle; elsewhere it names herald alone. It links nothing a config
 keeps private, and says only that a status page is served, where one is.
-herald's mark, the page's icon, is served at `/herald/mark.png` under the
-base.
+The page shows herald.build's crab, served at `/herald/crab.png`; herald's
+mark, the page's icon and every ActivityPub actor's avatar (`icon`), is
+served at `/herald/mark.png`, both under the base.
 
 ```toml
 [server]

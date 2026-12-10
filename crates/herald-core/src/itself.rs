@@ -22,6 +22,10 @@ pub const VERSION: &str = version!();
 /// herald's name, as it names itself to other software.
 pub const NAME: &str = "herald";
 
+/// Where herald's mark, the PNG it is known by, is served under the
+/// server's base (ADR-0141).
+pub const MARK: &str = "/herald/mark.png";
+
 /// How a recorded request or the gallery shows herald's version, so neither
 /// changes with the version that sent it.
 pub const VERSION_SHOWN: &str = "«version»";

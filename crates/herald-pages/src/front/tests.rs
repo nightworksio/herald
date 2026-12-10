@@ -81,7 +81,7 @@ fn the_page_names_the_domain_and_links_what_it_is_given_and_nothing_else() {
             "https://github.com/nightworksio/herald",
         ]
     );
-    assert_eq!(attributes(&page, "src"), ["/herald/herald/mark.png"]);
+    assert_eq!(attributes(&page, "src"), ["/herald/herald/crab.png"]);
     assert_eq!(attributes(&page, "alt"), [""]);
     assert!(page.contains(">releases</a>"), "{page}");
     assert!(page.contains(">@gate@herald.example</a>"), "{page}");
@@ -120,6 +120,17 @@ fn every_value_the_page_shows_is_escaped() {
         "{page}"
     );
     assert!(!page.contains("a<b>"), "{page}");
+}
+
+#[test]
+fn the_crab_is_a_png_of_one_pixel_a_cell_with_transparency() {
+    assert_eq!(&CRAB_PNG[..8], b"\x89PNG\r\n\x1a\n");
+    assert_eq!(&CRAB_PNG[16..24], [0, 0, 0, 49, 0, 0, 0, 43]);
+    assert!(
+        CRAB_PNG.windows(4).any(|chunk| chunk == b"tRNS"),
+        "no transparency"
+    );
+    assert!(CRAB_PNG.len() < 1024, "{}", CRAB_PNG.len());
 }
 
 #[test]

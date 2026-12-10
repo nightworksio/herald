@@ -1,4 +1,4 @@
-use herald_core::{ACTIVITY_JSON, Announcement, digest, public_pem, safe_url};
+use herald_core::{ACTIVITY_JSON, Announcement, digest, itself, media, public_pem, safe_url};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
@@ -28,8 +28,9 @@ pub(crate) fn note_id(origin: &str, actor: &str, key: &str) -> String {
 }
 
 /// The actor `actor` served at `origin`, as its document is served: a `Service`,
-/// with its inbox, its server's shared inbox, and its public key as
-/// `public` (a DER `SubjectPublicKeyInfo`) publishes it.
+/// with herald's mark as its icon, its inbox, its server's shared inbox, and
+/// its public key as `public` (a DER `SubjectPublicKeyInfo`) publishes it
+/// (ADR-0141).
 #[must_use]
 pub fn actor_document(origin: &str, actor: &str, public: &[u8], manual: bool) -> Value {
     let id = actor_id(origin, actor);
@@ -40,6 +41,11 @@ pub fn actor_document(origin: &str, actor: &str, public: &[u8], manual: bool) ->
         "preferredUsername": actor,
         "name": actor,
         "url": id,
+        "icon": {
+            "type": "Image",
+            "mediaType": media::PNG,
+            "url": format!("https://{origin}{}", itself::MARK),
+        },
         "inbox": format!("{id}/inbox"),
         "outbox": outbox_id(origin, actor),
         "followers": followers(&id),

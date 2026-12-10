@@ -9,15 +9,21 @@ use herald_core::itself;
 
 use crate::html::escaped;
 
-/// Where herald's mark is served, under the server's base.
-pub const MARK: &str = "/herald/mark.png";
+pub use herald_core::itself::MARK;
 
 /// herald's mark, the crab and its trumpet, as a PNG 256 pixels square.
 pub const MARK_PNG: &[u8] = include_bytes!("mark.png");
 
-/// The headers the mark is served with: kept for a day, and read as an
-/// image alone.
-pub const MARK_HEADERS: [(&str, &str); 2] = [
+/// Where the crab the page shows is served, under the server's base.
+pub const CRAB: &str = "/herald/crab.png";
+
+/// The crab and its trumpet cut out, as herald.build's masthead draws it:
+/// one pixel a cell, the rest transparent.
+pub const CRAB_PNG: &[u8] = include_bytes!("crab.png");
+
+/// The headers the mark and the crab are served with: kept for a day, and
+/// read as an image alone.
+pub const IMAGE_HEADERS: [(&str, &str); 2] = [
     ("cache-control", "public, max-age=86400"),
     ("x-content-type-options", "nosniff"),
 ];
@@ -66,6 +72,7 @@ impl Front<'_> {
     #[must_use]
     pub fn html(&self) -> String {
         let mark = escaped(&format!("{}{MARK}", self.base));
+        let crab = escaped(&format!("{}{CRAB}", self.base));
         let (heading, title) = self.domain.map_or_else(
             || (itself::NAME.to_owned(), itself::NAME.to_owned()),
             |domain| {
@@ -82,7 +89,7 @@ impl Front<'_> {
              <meta name=\"color-scheme\" content=\"dark light\">\
              <title>{title}</title><link rel=\"icon\" type=\"image/png\" href=\"{mark}\">\
              <style>{STYLE}</style></head>\n<body><main><header>\
-             <img src=\"{mark}\" alt=\"\" width=\"96\" height=\"96\"><h1>{heading}</h1></header>\n\
+             <img src=\"{crab}\" alt=\"\" width=\"147\" height=\"129\"><h1>{heading}</h1></header>\n\
              <p class=\"folio\">Served by {}, which announces what happened to the places people gather.</p>\n",
             itself::NAME,
         );

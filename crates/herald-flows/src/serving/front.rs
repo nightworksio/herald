@@ -2,24 +2,25 @@
 //! own page, naming the host and linking only what it already serves to
 //! anyone there, its discovery document and the feeds that document
 //! lists where the host is the instance's domain, and each actor
-//! WebFinger finds on it; a redirect; or no page (ADR-0141).
+//! WebFinger finds on it; a redirect; or no page. And herald's mark and
+//! the crab the page shows (ADR-0141).
 
 use std::collections::BTreeSet;
 
 use herald_config::Root;
 use herald_core::{allowed, media, status};
-use herald_pages::{FRONT_HEADERS, Front, Listed, MARK_HEADERS, MARK_PNG};
+use herald_pages::{FRONT_HEADERS, Front, IMAGE_HEADERS, Listed};
 use herald_ports::{Clock, Store};
 
 use super::actors::actor;
 use super::discovery::{feeds, instance};
 use super::replies::{Answered, LOCATION, headed, missing, replied, text_reply, unmethodical};
 use super::{Inbound, Serving};
-use crate::acting::{Found, Standing};
+use crate::acting::Found;
 
-/// herald's mark, served alike on every host.
-pub(super) fn marked() -> Answered {
-    headed(replied(status::OK, media::PNG, MARK_PNG), &MARK_HEADERS)
+/// The image `png`, herald's mark or its crab, served alike on every host.
+pub(super) fn pictured(png: &'static [u8]) -> Answered {
+    headed(replied(status::OK, media::PNG, png), &IMAGE_HEADERS)
 }
 
 /// The answer to `inbound` at `/`, as `[server] root` says.
@@ -94,9 +95,7 @@ async fn served<'a, S: Store, C: Clock, G, V, H, P, K>(
         .collect();
     let mut listed = Vec::new();
     for (domain, name) in named {
-        if let Ok(Found::Acting(acting)) = actor(serving, name, host).await
-            && acting.standing != Standing::Gone
-        {
+        if let Ok(Found::Acting(acting)) = actor(serving, name, host).await {
             listed.push((
                 domain,
                 Listed {

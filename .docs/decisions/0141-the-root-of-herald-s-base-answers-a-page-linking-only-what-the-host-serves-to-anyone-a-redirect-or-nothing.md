@@ -66,11 +66,20 @@ on `packages/themes/pixel-base`.
    cut for plain screens beside it as the pixel base has it (`src/base.css`);
    links, focus, the folio's double rule, the rules between sections and the
    imprint's footer are the theme's.
-5. **herald's mark is served at `/herald/mark.png` under the base** on every
-   host, whatever `root` says, and before a host that composes herald per
-   request opens a store: the crab and its trumpet, 256 pixels square, 813
-   bytes, kept a day. The page links it as its icon and shows it.
-6. **`herald doctor` names what `/` answers** on each layer with an endpoint,
+5. **herald's mark and its crab are served under the base** on every host,
+   whatever `root` says, and before a host that composes herald per request
+   opens a store, each kept a day. The mark, `/herald/mark.png`, is the crab
+   and its trumpet on its night sky, 256 pixels square, 813 bytes: the page's
+   icon. The crab, `/herald/crab.png`, is the same crab cut out, drawn from
+   the rows of the broadsheet theme's `crab` drawing (`src/art.ts`), the one
+   herald.build's masthead stands on its wall, at one pixel a cell with the
+   rest transparent, 49 by 43 pixels and 613 bytes: the page shows it at three
+   screen pixels a cell, drawn pixelated, as the masthead's scene is.
+6. **herald's ActivityPub actors carry the mark as their avatar.** Each
+   actor's document names `icon`, an `Image` of `mediaType` `image/png` at
+   `https://<domain><base>/herald/mark.png`, which the host serving the
+   actor serves.
+7. **`herald doctor` names what `/` answers** on each layer with an endpoint,
    as a note.
 
 ## Alternatives considered
@@ -82,12 +91,16 @@ on `packages/themes/pixel-base`.
 | **Listing each project's own actor** | A project's actor is named from a source's or a member's project, which may be private; WebFinger finds such an actor by name, and listing them would enumerate them. |
 | **A redirect answered 301 or 308** | A browser keeps a permanent redirect, so an operator who changes `root` would not be followed. |
 | **The mark inline as a data URI** | Another place, such as an actor's icon, could not name it by URL; served at a path it is cached once. |
+| **The square mark at the head of the page** | herald.build shows the crab cut out on its paper; the mark's own night sky is a dark tile on the morning edition. |
+| **The crab drawn as SVG or as the CSS of the page** | An SVG of its 49 by 43 cells, one path a colour and a rectangle a run, takes 7,284 bytes against the PNG's 613; inline it would also need `img-src data:`. |
 | **Herald.build's own font files linked** | The page would ask another host for them; the subset inline costs 4 KiB of the page. |
 
 ## Consequences
 
 - Every host's binary carries the page's style, 6.7 KB with both cuts of
-  Crier, and the mark, 813 bytes.
+  Crier, the mark, 813 bytes, and the crab, 613 bytes.
+- A fediverse server shows each actor with herald's mark, read from the
+  actor's own domain; an actor whose domain does not reach herald shows none.
 - An operator who wants `/` to say nothing writes `root = "none"`; one whose
   domain has its own site writes `root = { redirect = "https://…" }`.
 - The Helm chart takes `server.root` as `"page"`, `"none"` or a map
