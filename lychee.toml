@@ -7,10 +7,13 @@ exclude_path = [".git", "target"]
 exclude_loopback = true
 # The README shows its logo by an absolute URL on main, so it renders off
 # GitHub too; on a pull request that adds the file, main does not hold it yet.
+# The decisions' index is a page the site deploys from main, so a pull request
+# that adds the page links to one the site does not hold yet.
 # techcommunity.microsoft.com answers 403 to lychee, and lychee 0.24.2 has no
 # per-host accept, so the one blog link ADR-0094 cites there is excluded.
 exclude = [
   '^https://raw\.githubusercontent\.com/nightworksio/herald/main/',
+  '^https://nightworksio\.github\.io/herald/decisions\.html$',
   '^https://techcommunity\.microsoft\.com/blog/Exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835$',
 ]
 max_retries = 3
