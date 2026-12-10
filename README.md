@@ -771,7 +771,9 @@ What is built on `main`, and the decision each part follows:
 
 ## How it is designed
 
-The design is recorded as decisions in [`.docs/decisions`](.docs/decisions/README.md).
+The design is recorded as decisions in [`.docs/decisions`](.docs/decisions/README.md),
+listed by number, title and status in
+[their index](https://nightworksio.github.io/herald/decisions.html).
 Start with [ADR-0001](.docs/decisions/0001-a-sans-io-core-behind-ports.md):
 a sans-IO core behind ports, so the same code that decides what to post runs
 on a GitHub runner, in a Worker and in a container.

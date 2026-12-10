@@ -1,6 +1,6 @@
 # ADR-0008: Every line is covered, no mutant survives, and every parser is fuzzed
 
-**Status:** Accepted; what a scheduled run and a release's gate mutate amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); how a fixture records herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3 and the "Live destination calls in CI" alternative superseded in part by [ADR-0120](0120-a-release-is-checked-against-the-real-services-each-outcome-read-back-through-the-service-s-own-api.md); the serverless entry points it excludes and smoke-tests narrowed to the Worker's, the Lambda's and Deno's by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's MSRV raised to 1.98 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md), amended in place on 2026-12-10
+**Status:** Accepted; what a scheduled run and a release's gate mutate amended by [ADR-0070](0070-the-nightly-run-mutates-what-changed-and-the-weekly-run-everything.md); how a fixture records herald's version extended by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 3 and the "Live destination calls in CI" alternative superseded in part by [ADR-0120](0120-a-release-is-checked-against-the-real-services-each-outcome-read-back-through-the-service-s-own-api.md); the serverless entry points it excludes and smoke-tests narrowed to the Worker's, the Lambda's and Deno's by [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md); decision 1's MSRV raised to 1.98 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md), amended in place on 2026-12-10; decision 8's index of the decisions, generated and published rather than committed, and the check of each record's form, amended in place on 2026-12-10
 **Date:** 2026-10-31
 
 ## Context
@@ -119,6 +119,16 @@ on their platform.
 8. **Docs and hygiene are checked like code.**
    - **The design.** ADRs are in `.docs/decisions/`. The guide and the
      reference are in `.docs/`, and prose states current fact.
+   - **The decisions' form and index.** Each record is written as the
+     folder's README says: its file named by its number and a slug, its
+     first line its number and title, its third its Status line. CI's
+     `scripts` job runs `.github/scripts/decisions.py check`, which refuses
+     a record of another form and a number two records hold. No file in
+     the repository indexes the records: the same script generates their
+     index, by number, title and status, as `decisions.html` on the
+     gallery's site ([ADR-0095](0095-preview-renders-every-kind-as-its-destination-sends-it-reading-nothing-and-a-gallery-is-generated-from-it.md)
+     decision 6), deployed from `main`, so no one file is edited by every
+     pull request that adds or amends a record.
    - **Hygiene.** CI runs typos, lychee, markdownlint, actionlint and zizmor
      over the whole tree.
    - **The line cap.** No tracked file is longer than 1000 lines, lockfiles,
@@ -164,6 +174,7 @@ of what they changed.
 - [ADR-0005](0005-an-announcement-is-sent-once-and-finished-if-interrupted.md): the store conformance suite
 - [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md): the supply-chain checks in CI
 - [ADR-0010](0010-herald-announces-itself-with-itself.md): herald's Action in its own CI
+- [ADR-0095](0095-preview-renders-every-kind-as-its-destination-sends-it-reading-nothing-and-a-gallery-is-generated-from-it.md): the site that publishes the decisions' index
 - [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md): herald's version in a fixture
 - [ADR-0132](0132-herald-serves-no-vercel-or-netlify-function-and-a-release-ships-no-archive-for-either.md): no Vercel or Netlify entry point
 - [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md): the MSRV is no lower than Lunarlight's
