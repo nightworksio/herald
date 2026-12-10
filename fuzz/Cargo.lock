@@ -325,6 +325,7 @@ version = "0.3.1"
 dependencies = [
  "base64",
  "jiff",
+ "lunarlight-crypto",
  "lunarlight-version",
  "minijinja",
  "pulldown-cmark",

@@ -4,6 +4,7 @@ use std::fmt;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::jws::Compact;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -208,40 +209,15 @@ impl IdToken {
     /// or its header or claims are not JSON objects, or its header names no
     /// algorithm.
     pub fn read(text: &str) -> Result<Self, Untaken> {
-        if text.len() > Self::MOST {
-            return Err(Untaken::Unreadable);
-        }
-        let mut parts = text.split('.');
-        let (Some(header), Some(claims), Some(signature), None) =
-            (parts.next(), parts.next(), parts.next(), parts.next())
-        else {
-            return Err(Untaken::Unreadable);
-        };
-        let object = |part: &str| match decoded(part)
-            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-        {
-            Some(Value::Object(object)) => Ok(object),
-            _ => Err(Untaken::Unreadable),
-        };
-        let head = object(header)?;
-        let algorithm = match head.get("alg") {
-            Some(Value::String(algorithm)) => algorithm.clone(),
-            _ => return Err(Untaken::Unreadable),
-        };
-        let key_id = match head.get("kid") {
-            None => None,
-            Some(Value::String(kid)) => Some(kid.clone()),
-            Some(_) => return Err(Untaken::Unreadable),
-        };
-        let signature = decoded(signature)
-            .filter(|bytes| !bytes.is_empty())
-            .ok_or(Untaken::Unreadable)?;
+        let token = Compact::read_within(text, Self::MOST).map_err(|_| Untaken::Unreadable)?;
+        let claims = token.unverified_claims().map_err(|_| Untaken::Unreadable)?;
+        let algorithm = token.member("alg").ok_or(Untaken::Unreadable)?;
         Ok(Self {
-            algorithm,
-            key_id,
-            claims: object(claims)?,
-            signed: format!("{header}.{claims}").into_bytes(),
-            signature,
+            algorithm: algorithm.to_owned(),
+            key_id: token.key_id().map(str::to_owned),
+            claims,
+            signed: token.signing_input().as_bytes().to_vec(),
+            signature: token.signature().to_vec(),
         })
     }
 

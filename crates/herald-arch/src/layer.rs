@@ -85,6 +85,7 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
         Layer::Core => &[
             "base64",
             "jiff",
+            "lunarlight-crypto",
             "lunarlight-version",
             "minijinja",
             "pulldown-cmark",
