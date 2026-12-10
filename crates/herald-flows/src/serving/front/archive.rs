@@ -52,21 +52,16 @@ pub(in crate::serving) async fn archived<S: Store, C, G, V, H, P, K>(
         Asked::Named(name) => Escaping::UNRESERVED.unescape(name),
         Asked::First => names.first().map(|first| (*first).to_owned()),
     };
-    let Some(feed) =
-        wanted.and_then(|wanted| names.iter().copied().find(|listed| *listed == wanted))
-    else {
+    let Some((feed, listing)) = wanted.and_then(|wanted| {
+        serving.connected.routes.iter().find_map(|(route, _)| {
+            let listing = route.reached.feeds()?;
+            let name = route.config.route.destination.as_str();
+            (name == wanted).then_some((name, listing))
+        })
+    }) else {
         return missing("such page");
     };
     let destination = DestinationName::new(feed);
-    let Some(listing) = serving
-        .connected
-        .routes
-        .iter()
-        .filter(|(route, _)| route.config.route.destination == destination)
-        .find_map(|(route, _)| route.reached.feeds())
-    else {
-        return missing("such page");
-    };
     let Ok(before) = cursor(inbound.query) else {
         return missing("such page");
     };
