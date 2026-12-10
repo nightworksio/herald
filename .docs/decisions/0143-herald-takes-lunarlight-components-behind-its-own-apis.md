@@ -1,6 +1,6 @@
 # ADR-0143: herald takes Lunarlight components behind its own APIs
 
-**Status:** Accepted; amends [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md) decision 1 (the MSRV) and [ADR-0138](0138-herald-may-depend-on-crates-under-the-hippocratic-license-3-0.md) decision 2; extends [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md) decision 6
+**Status:** Accepted; amends [ADR-0008](0008-every-line-is-covered-and-no-mutant-survives.md) decision 1 (the MSRV) and [ADR-0138](0138-herald-may-depend-on-crates-under-the-hippocratic-license-3-0.md) decision 2; extends [ADR-0007](0007-secrets-stay-out-of-reach-and-every-inbound-request-is-verified-first.md) decision 6; decisions 3 and 4 amended in place on 2026-12-10
 **Date:** 2026-12-10
 
 ## Context
@@ -61,25 +61,32 @@ crate.
    stores, signs, sends or publishes is byte for byte what it was before a
    swap. Where no test of herald's pins those bytes, the swap adds one.
 
-3. **One swap per pull request, with herald's tests unchanged.** A pull
-   request moves one concern onto Lunarlight, and every test herald already
-   has passes in it unchanged. New tests, of the conversions or of the bytes
-   a swap keeps, are allowed. A test that would have to change stops the
-   swap: Lunarlight gains the behaviour first, or herald keeps its code and
-   the pull request says why.
+3. **One swap per commit, with herald's tests unchanged.** A swap moves one
+   concern onto Lunarlight in a commit of its own, and a pull request may
+   carry several swaps. Every test herald already has passes after each
+   swap unchanged. New tests, of the conversions or of the bytes a swap
+   keeps, are allowed. A test that would have to change stops the swap:
+   Lunarlight gains the behaviour first, or herald keeps its code and the
+   pull request says why.
 
-4. **The dependency is one revision of Lunarlight that its promote flow
-   checked.**
+4. **The dependency is one revision of Lunarlight: a signed `v0.0.x`
+   pre-release tag until Lunarlight's promote flow has run, and after that
+   a commit the promote flow checked.**
    - **Declared.** Each Lunarlight crate herald takes is one line of the
      root `[workspace.dependencies]`, with
-     `git = "https://github.com/nightworksio/lunarlight"` and `rev =` a full
-     commit hash, every line on the same `rev`. `Cargo.lock` records the
-     commit, and CI builds it with `--locked`.
-   - **Checked.** The revision is a commit on Lunarlight's `main` that a
-     promote run moved `main` to, after `ci`, `php` and `security` passed on
-     it. The pull request that sets or moves the revision names that
-     promote run, which is the proof: being on `main` alone is not, since an
-     admin push or a commit from before the rulesets is on `main` too.
+     `git = "https://github.com/nightworksio/lunarlight"` and either `tag =`
+     a signed `v0.0.x` tag or `rev =` a full commit hash, every line on the
+     same one. `Cargo.lock` records the commit, and CI builds it with
+     `--locked`.
+   - **Before the first promotion.** The revision is a `v0.0.x` tag of
+     Lunarlight's, an annotated tag signed by its maintainer, published to
+     no registry. `v0.0.1` is commit `14dd79fd`.
+   - **Checked.** Once a promote run has moved Lunarlight's `main`, the
+     revision is a commit on `main` that a promote run moved `main` to,
+     after `ci`, `php` and `security` passed on it. The pull request that
+     sets or moves the revision names that promote run, which is the proof:
+     being on `main` alone is not, since an admin push or a commit from
+     before the rulesets is on `main` too.
    - **Moved.** The revision moves forward only, in a pull request of its
      own, `build(deps): Lunarlight <short hash>`, never inside a swap.
      Dependabot ignores `lunarlight-*`.
