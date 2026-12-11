@@ -131,6 +131,8 @@ crate.
    | `herald-oauth`: `google::TOKEN_URL`, the assertion's grant type | `lunarlight-oauth`: `vendors::google::TOKEN_URL`, `JWT_BEARER` |
    | `herald-core`: `Glob` | `lunarlight-glob`: `Glob` over a whole name, strict, its classes read |
    | `herald-sources-forge`: `Forge::codeowners`, the places a forge looks | `lunarlight-codeowners`: `Forge::places` |
+   | `herald-core`: `IdToken::{held_to, screened, checked, meant_for}`, `TokenRules` | `lunarlight-webhook` with `id-token`: `openid::Rules::{new, jwt}`, `screen`, `check` |
+   | `herald-core`: `ClaimPattern::matches` | `lunarlight-glob`: `Glob` over `/`-parted segments |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -187,6 +189,24 @@ crate.
      class overlaps another class only where a character is in both,
      where herald's own rule said any negated class overlapped any
      class. Decided on 2026-12-11.
+   - The ID token check: a CI run's ID token is checked whole by
+     Lunarlight's openid rules for an ID token, and the Bot Framework's
+     bearer token by its rules for a JWT, each signature first and by an
+     RSA key of at least 2041 bits; the key is found as herald finds it.
+     Every audience a token names is this herald's, a token naming its
+     audience more than once names an `azp`, and an `azp` it names is this
+     herald's audience, both for a token herald takes and for one a run
+     picks to push; a time is read by its value everywhere, so `1.8e9` is
+     a whole number of seconds and the issue and expiry kept for a taken
+     token are read as the check read them; a CI run's token names whom it
+     is about, `sub`; and a token naming no issuer, signed with an
+     algorithm herald does not check, naming a critical header member or
+     naming a key shorter than 2041 bits is refused, where herald's own
+     check took each. The flow tests' issuer keys are 2048 bits and their
+     tokens name a `sub`. Decided on 2026-12-11.
+   - `ClaimPattern`: a pattern of more than 4096 bytes is refused when the
+     config loads, where herald's own rule matched patterns of any length.
+     Decided on 2026-12-11.
 
 ## Alternatives considered
 

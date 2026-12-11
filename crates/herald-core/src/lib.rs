@@ -126,8 +126,8 @@ pub use group::{
 };
 pub use housekeep::{Chore, Schedule, due, schedules};
 pub use id_token::{
-    IdToken, KeptKeys, KeySet, RsaKey, TokenAlgorithm, Untaken, discovery_of, jwks_uri,
-    jwks_uri_on, same_origin, signs_with,
+    IdToken, KeptKeys, KeySet, RsaKey, Signatures, TokenAlgorithm, TokenRules, Untaken,
+    discovery_of, jwks_uri, jwks_uri_on, same_origin, signs_with,
 };
 pub use inbound::{
     Addressed, Algorithm, Claim, KeyForm, Refusal, Scheme, Signature, Signed, activity_claim,

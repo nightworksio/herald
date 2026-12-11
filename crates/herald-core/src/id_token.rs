@@ -4,7 +4,11 @@ use std::fmt;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
 use lunarlight_crypto::jws::Compact;
+use lunarlight_crypto::{Algorithm, CryptoError, JwkSet, Verifier, VerifyingKey};
+use lunarlight_webhook::openid::Rules;
+use lunarlight_webhook::{Refused, Timing};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -51,6 +55,104 @@ impl TokenAlgorithm {
             .into_iter()
             .find(|algorithm| algorithm.name() == name)
     }
+
+    /// It, as Lunarlight names it.
+    const fn lunarlight(self) -> Algorithm {
+        match self {
+            Self::Rs256 => Algorithm::RsaPkcs1Sha256,
+        }
+    }
+
+    /// The algorithm Lunarlight names `algorithm`, of those herald checks.
+    fn of(algorithm: Algorithm) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|ours| ours.lunarlight() == algorithm)
+    }
+}
+
+/// Checks an ID token's signature by an issuer's RSA key, as herald's
+/// verifier does.
+pub trait Signatures: Sync {
+    /// Whether `signature` is the signature of `message` under `algorithm`
+    /// by the RSA key whose PKCS#1 `RSAPublicKey` is `key`.
+    fn hold(
+        &self,
+        algorithm: TokenAlgorithm,
+        key: &[u8],
+        message: &[u8],
+        signature: &[u8],
+    ) -> impl Future<Output = bool> + Send;
+}
+
+/// [`Signatures`] as Lunarlight's rules ask a signature to be checked.
+struct Through<'s, S>(&'s S);
+
+impl<S: Signatures> Verifier for Through<'_, S> {
+    fn verify(
+        &self,
+        algorithm: Algorithm,
+        key: VerifyingKey<'_>,
+        message: &[u8],
+        signature: &[u8],
+    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
+        let public = match key {
+            VerifyingKey::Public(public) => public.to_pkcs1(),
+            VerifyingKey::Shared(_) => None,
+        };
+        async move {
+            match (TokenAlgorithm::of(algorithm), public) {
+                (Some(ours), Some(key)) => Ok(self.0.hold(ours, &key, message, signature).await),
+                _ => Err(CryptoError::Unsupported { algorithm }),
+            }
+        }
+    }
+}
+
+/// A clock that always answers one instant.
+struct At(Timestamp);
+
+impl Clock for At {
+    fn now(&self) -> Timestamp {
+        self.0
+    }
+}
+
+/// What an ID token is held to: Lunarlight's openid rules for a token of
+/// one issuer meant for one audience, signed with an algorithm herald
+/// checks by an RSA key of at least 2041 bits.
+#[derive(Debug, Clone)]
+pub struct TokenRules(Rules);
+
+impl TokenRules {
+    /// An `OpenID` Connect ID token of `issuer` meant for `audience`: it
+    /// names whom it is about and when it was issued, is valid give or take
+    /// `skew`, and lives no longer than `lifetime`.
+    #[must_use]
+    pub fn id_token(
+        issuer: &str,
+        audience: &str,
+        (skew, lifetime): (SignedDuration, SignedDuration),
+    ) -> Self {
+        Self(
+            Rules::new(issuer, audience)
+                .algorithms(&TokenAlgorithm::ALL.map(TokenAlgorithm::lunarlight))
+                .leeway(skew.unsigned_abs())
+                .lifetime(lifetime.unsigned_abs()),
+        )
+    }
+
+    /// A bearer token of `issuer` meant for `audience`, valid give or take
+    /// `skew`, which need name neither whom it is about nor when it was
+    /// issued.
+    #[must_use]
+    pub fn bearer(issuer: &str, audience: &str, skew: SignedDuration) -> Self {
+        Self(
+            Rules::jwt(issuer, audience)
+                .algorithms(&TokenAlgorithm::ALL.map(TokenAlgorithm::lunarlight))
+                .leeway(skew.unsigned_abs()),
+        )
+    }
 }
 
 /// An ID token read from its compact form, its signature not yet checked.
@@ -79,6 +181,9 @@ pub enum Untaken {
     Time(&'static str),
     /// Its issuer's keys hold none it names.
     Key,
+    /// The key it names is not one a signature is checked with, such as
+    /// an RSA key shorter than 2041 bits.
+    Unfit,
     /// Its signature does not hold.
     Signature,
     /// The claim of this name does not match its entry.
@@ -115,6 +220,29 @@ impl Untaken {
     pub const fn unavailable(&self) -> bool {
         matches!(self, Self::Keys(_) | Self::Unkept(_))
     }
+
+    /// Why a token Lunarlight's rules `refused` is not taken.
+    fn refused(refused: &Refused) -> Self {
+        match refused {
+            Refused::WrongAudience => Self::Audience,
+            Refused::WrongIssuer => Self::Issuer,
+            Refused::Algorithm => Self::Algorithm,
+            Refused::UnknownKey => Self::Key,
+            Refused::UnusableKey | Refused::UnfitKey => Self::Unfit,
+            Refused::WrongSignature => Self::Signature,
+            Refused::OutsideTolerance { timing } => Self::Time(match timing {
+                Timing::Expired => Self::EXPIRED,
+                Timing::NotYet => Self::EARLY,
+                Timing::IssuedAhead => Self::AHEAD,
+                Timing::Backward => Self::BACKWARD,
+                Timing::TooLong => Self::LONG,
+                Timing::NoExpiry => Self::NO_EXPIRY,
+                Timing::NoIssue => Self::NO_ISSUE,
+                _ => Self::UNWHOLE,
+            }),
+            _ => Self::Unreadable,
+        }
+    }
 }
 
 impl fmt::Display for Untaken {
@@ -128,6 +256,9 @@ impl fmt::Display for Untaken {
             Self::Audience => f.write_str("the ID token is not meant for this herald"),
             Self::Time(why) => write!(f, "the ID token {why}"),
             Self::Key => f.write_str("the ID token's issuer publishes no key it names"),
+            Self::Unfit => {
+                f.write_str("the key the ID token names is not one a signature is checked with")
+            }
             Self::Signature => f.write_str("the ID token's signature does not hold"),
             Self::Claim(name) => write!(
                 f,
@@ -227,20 +358,6 @@ impl IdToken {
         self.claims.get(Self::ISSUER).and_then(Value::as_str)
     }
 
-    /// When it was issued and when it expires, where it says both in
-    /// whole seconds.
-    #[must_use]
-    pub fn valid(&self) -> Option<(Timestamp, Timestamp)> {
-        let at = |name: &str| {
-            self.claims
-                .get(name)
-                .and_then(Value::as_u64)
-                .and_then(|seconds| i64::try_from(seconds).ok())
-                .and_then(|seconds| Timestamp::from_second(seconds).ok())
-        };
-        Some((at("iat")?, at("exp")?))
-    }
-
     /// What it is remembered by once taken: its issuer's digest, and the
     /// digest of its `jti`, or where it names none, of its signed bytes and
     /// signature; so no part of it is kept, and no other encoding of it
@@ -287,87 +404,110 @@ impl IdToken {
             .ok_or(Untaken::Algorithm)
     }
 
-    /// Whether its `aud` names `audience`, alone or among others.
+    /// Whether it is meant for `audience`, whatever its times, as
+    /// Lunarlight's rules for a JWT of its own issuer read it: its `aud`
+    /// names the audience and no other, more than once only with an
+    /// `azp`, and any `azp` it names is the audience.
     #[must_use]
     pub fn meant_for(&self, audience: &str) -> bool {
-        match self.claims.get("aud") {
-            Some(Value::String(named)) => named == audience,
-            Some(Value::Array(named)) => named.iter().any(|named| named.as_str() == Some(audience)),
-            _ => false,
-        }
+        let own = TokenRules::bearer(
+            self.issuer().unwrap_or_default(),
+            audience,
+            SignedDuration::ZERO,
+        );
+        matches!(
+            self.screened(&own, Timestamp::UNIX_EPOCH),
+            Ok(()) | Err(Untaken::Time(_))
+        )
     }
 
     /// Whether it is meant for `audience` and valid at `now`, give or take
-    /// `skew`, living no longer than `lifetime`: its `aud` names the
-    /// audience, its `exp` is still ahead, its `iat` and any `nbf` are not
-    /// ahead, every one of them in whole seconds, and from `iat` to `exp`
-    /// is no longer than `lifetime`.
+    /// `skew`, living no longer than `lifetime`, as [`TokenRules::id_token`]
+    /// holds a token of its own issuer before its signature is checked:
+    /// its `aud` names the audience and no other, more than once only with
+    /// an `azp`, any `azp` it names is the audience, it is signed with an
+    /// algorithm herald checks and names no critical header member, its
+    /// `exp` is still ahead, its `iat` and any `nbf` are not ahead, each a
+    /// whole number of seconds by value, and from `iat` to `exp` is no
+    /// longer than `lifetime`.
     ///
     /// # Errors
     ///
-    /// Where it names another audience, no expiry or issue, a time that
-    /// is not whole seconds, a time outside them, or a longer life.
+    /// Where it names another audience, no issuer, another algorithm, no
+    /// expiry or issue, a time that is not whole seconds, a time outside
+    /// them, or a longer life, and where its header cannot be read.
     pub fn held_to(
         &self,
         audience: &str,
         now: Timestamp,
-        (skew, lifetime): (SignedDuration, SignedDuration),
+        bounds: (SignedDuration, SignedDuration),
     ) -> Result<(), Untaken> {
-        if !self.meant_for(audience) {
-            return Err(Untaken::Audience);
-        }
-        let expires = self.within(now, skew).map_err(Untaken::Time)?;
-        let issued = self
-            .whole("iat")
-            .map_err(Untaken::Time)?
-            .ok_or(Untaken::Time(Untaken::NO_ISSUE))?;
-        let now = now.as_second();
-        let skew = skew.as_secs();
-        let why = if issued.saturating_sub(skew) > now {
-            Untaken::AHEAD
-        } else if expires < issued {
-            Untaken::BACKWARD
-        } else if expires - issued > lifetime.as_secs() {
-            Untaken::LONG
-        } else {
-            return Ok(());
-        };
-        Err(Untaken::Time(why))
+        let own = TokenRules::id_token(self.issuer().unwrap_or_default(), audience, bounds);
+        self.screened(&own, now)
     }
 
-    /// Its expiry, where it is valid at `now`, give or take `skew`: its
-    /// `exp` is still ahead and any `nbf` is not, both in whole seconds.
+    /// Whether `rules` hold it at `now` before its signature is
+    /// checked: its form, its algorithm, its issuer, its audience and its
+    /// times.
     ///
     /// # Errors
     ///
-    /// Why not, as [`Untaken::Time`] says it: it names no expiry, a time
-    /// that is not whole seconds, or a time outside them.
-    pub fn within(&self, now: Timestamp, skew: SignedDuration) -> Result<i64, &'static str> {
-        let expires = self.whole("exp")?.ok_or(Untaken::NO_EXPIRY)?;
-        let valid = self.whole("nbf")?;
-        let now = now.as_second();
-        let skew = skew.as_secs();
-        if expires.saturating_add(skew) <= now {
-            Err(Untaken::EXPIRED)
-        } else if valid.is_some_and(|valid| valid.saturating_sub(skew) > now) {
-            Err(Untaken::EARLY)
-        } else {
-            Ok(expires)
-        }
+    /// Why `rules` do not hold it.
+    pub fn screened(&self, rules: &TokenRules, now: Timestamp) -> Result<(), Untaken> {
+        rules
+            .0
+            .screen(&self.written(), &At(now))
+            .map(drop)
+            .map_err(|refused| Untaken::refused(&refused))
     }
 
-    /// The time the claim `name` names in whole seconds, where it names
-    /// one.
-    fn whole(&self, name: &str) -> Result<Option<i64>, &'static str> {
-        self.claims
-            .get(name)
-            .map(|value| {
-                value
-                    .as_u64()
-                    .and_then(|seconds| i64::try_from(seconds).ok())
-                    .ok_or(Untaken::UNWHOLE)
-            })
-            .transpose()
+    /// When it was issued, where it says, and when it expires, where
+    /// `key` signed it, as `signatures` checks the signature, and
+    /// `rules` hold all of it at `now`.
+    ///
+    /// # Errors
+    ///
+    /// Why `rules` do not hold it, its key is not one a signature is
+    /// checked with, or its signature does not hold.
+    pub async fn checked(
+        &self,
+        rules: &TokenRules,
+        key: &RsaKey,
+        signatures: &impl Signatures,
+        now: Timestamp,
+    ) -> Result<(Option<Timestamp>, Timestamp), Untaken> {
+        let alone = KeySet {
+            keys: vec![RsaKey {
+                endorsements: Vec::new(),
+                ..key.clone()
+            }],
+            unendorsed: Vec::new(),
+        };
+        let keys = JwkSet::read(&alone.written()).map_err(|_| Untaken::Key)?;
+        let checked = rules
+            .0
+            .check(&Through(signatures), &self.written(), &keys, &At(now))
+            .await
+            .map_err(|refused| Untaken::refused(&refused))?;
+        let at = |name: &str| {
+            checked
+                .claim(name)
+                .and_then(|seconds| seconds.parse().ok())
+                .and_then(|seconds| Timestamp::from_second(seconds).ok())
+        };
+        Ok((
+            at("iat"),
+            at("exp").ok_or(Untaken::Time(Untaken::NO_EXPIRY))?,
+        ))
+    }
+
+    /// Its compact form, as it was read.
+    fn written(&self) -> String {
+        format!(
+            "{}.{}",
+            String::from_utf8_lossy(&self.signed),
+            URL_SAFE_NO_PAD.encode(&self.signature)
+        )
     }
 
     /// The claim `name`, written as text: a string as it is, a number or a

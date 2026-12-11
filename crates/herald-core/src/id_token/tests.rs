@@ -55,10 +55,6 @@ fn a_token_is_read_into_its_header_claims_signed_bytes_and_signature() {
         Ok(TokenAlgorithm::Rs256)
     );
     assert_eq!(read.algorithm(&[]), Err(Untaken::Algorithm));
-    assert_eq!(
-        read.valid().map(|(issued, _)| issued),
-        Some(Timestamp::from_second(NOW - 10).unwrap())
-    );
     let unnamed = IdToken::read(&token(&json!({ "alg": "RS256" }), &claims())).unwrap();
     assert_eq!(unnamed.key_id(), None);
     assert!(IdToken::shaped(&text));
@@ -124,7 +120,10 @@ fn a_token_is_held_to_its_audience_and_its_times_give_or_take_the_skew() {
     assert_eq!(read(&claims()).held_to(AUDIENCE, now(), bounds), Ok(()));
     let mut listed = claims();
     listed["aud"] = json!(["other", AUDIENCE]);
-    assert_eq!(read(&listed).held_to(AUDIENCE, now(), bounds), Ok(()));
+    assert_eq!(
+        read(&listed).held_to(AUDIENCE, now(), bounds),
+        Err(Untaken::Audience)
+    );
     for aud in [json!("other"), json!(["other"]), json!(7), Value::Null] {
         let mut other = claims();
         other["aud"] = aud;
@@ -151,9 +150,14 @@ fn a_token_is_held_to_its_audience_and_its_times_give_or_take_the_skew() {
     assert_eq!(at("iat", json!(NOW + 300 - 3600)), Ok(()));
     assert_eq!(at("iat", json!(NOW + 300 - 3601)), time(Untaken::LONG));
     for name in ["exp", "nbf", "iat"] {
+        assert_eq!(at(name, json!(1.8e9)), Ok(()), "{name}");
+    }
+    let far = json!(f64::from(u32::MAX));
+    assert_eq!(at("exp", far.clone()), time(Untaken::LONG));
+    assert_eq!(at("nbf", far.clone()), time(Untaken::EARLY));
+    assert_eq!(at("iat", far), time(Untaken::AHEAD));
+    for name in ["exp", "nbf", "iat"] {
         for unwhole in [
-            json!(1.8e9),
-            json!(f64::from(u32::MAX)),
             json!("1800000000"),
             json!(-1),
             json!(true),
@@ -175,7 +179,6 @@ fn a_token_is_held_to_its_audience_and_its_times_give_or_take_the_skew() {
             time(why),
             "{name}"
         );
-        assert_eq!(read(&absent).valid(), None, "{name}");
     }
     let mut unbounded = claims();
     unbounded.as_object_mut().unwrap().remove("nbf");
@@ -201,6 +204,46 @@ fn a_token_is_held_to_its_audience_and_its_times_give_or_take_the_skew() {
     assert_eq!(
         read(&claims()).held_to(AUDIENCE, now() + SignedDuration::from_secs(300), exact),
         time(Untaken::EXPIRED)
+    );
+}
+
+#[test]
+fn a_token_held_to_its_audience_names_its_issuer_an_algorithm_herald_checks_and_no_critical_member()
+{
+    let bounds = (SignedDuration::from_secs(60), SignedDuration::from_hours(1));
+    let party = |aud: Value, azp: Value| {
+        let mut named = claims();
+        named["aud"] = aud;
+        named["azp"] = azp;
+        read(&named).held_to(AUDIENCE, now(), bounds)
+    };
+    assert_eq!(party(json!([AUDIENCE, AUDIENCE]), json!(AUDIENCE)), Ok(()));
+    assert_eq!(party(json!(AUDIENCE), json!(AUDIENCE)), Ok(()));
+    assert_eq!(
+        party(json!(AUDIENCE), json!("other")),
+        Err(Untaken::Audience)
+    );
+    let mut twice = claims();
+    twice["aud"] = json!([AUDIENCE, AUDIENCE]);
+    assert_eq!(
+        read(&twice).held_to(AUDIENCE, now(), bounds),
+        Err(Untaken::Audience)
+    );
+    let mut unissued = claims();
+    unissued.as_object_mut().unwrap().remove("iss");
+    assert_eq!(
+        read(&unissued).held_to(AUDIENCE, now(), bounds),
+        Err(Untaken::Issuer)
+    );
+    let held = |header: Value| {
+        IdToken::read(&token(&header, &claims()))
+            .unwrap()
+            .held_to(AUDIENCE, now(), bounds)
+    };
+    assert_eq!(held(json!({ "alg": "HS256" })), Err(Untaken::Algorithm));
+    assert_eq!(
+        held(json!({ "alg": "RS256", "crit": ["x"], "x": 1 })),
+        Err(Untaken::Unreadable)
     );
 }
 
@@ -252,13 +295,6 @@ fn a_token_is_remembered_by_its_issuer_and_id_or_its_signed_bytes_never_its_text
                 "org/plugin/.github/workflows/ci.yml@refs/heads/main".to_owned()
             ),
         ])
-    );
-    assert_eq!(
-        named.valid(),
-        Some((
-            Timestamp::from_second(NOW - 10).unwrap(),
-            Timestamp::from_second(NOW + 300).unwrap()
-        ))
     );
 }
 
@@ -415,6 +451,10 @@ fn every_refusal_reads_as_a_sentence_that_never_quotes_the_token() {
             Untaken::Key,
             "the ID token's issuer publishes no key it names",
         ),
+        (
+            Untaken::Unfit,
+            "the key the ID token names is not one a signature is checked with",
+        ),
         (Untaken::Signature, "the ID token's signature does not hold"),
         (
             Untaken::Claim("ref".to_owned()),
@@ -501,13 +541,13 @@ fn a_kept_key_set_reads_back_its_keys_and_when_it_was_read_and_tried() {
 }
 
 #[test]
-fn a_token_is_meant_for_each_audience_its_aud_names_and_no_other() {
+fn a_token_is_meant_for_the_one_audience_its_aud_names_whatever_its_times() {
     let mut several = claims();
     several["aud"] = json!([AUDIENCE, "https://other.example"]);
     for (aud, audience, meant) in [
         (json!(AUDIENCE), AUDIENCE, true),
         (json!(AUDIENCE), "https://other.example", false),
-        (several["aud"].clone(), "https://other.example", true),
+        (several["aud"].clone(), "https://other.example", false),
         (several["aud"].clone(), "https://third.example", false),
         (json!(7), "7", false),
     ] {
@@ -515,6 +555,12 @@ fn a_token_is_meant_for_each_audience_its_aud_names_and_no_other() {
         named["aud"] = aud;
         assert_eq!(read(&named).meant_for(audience), meant, "{audience}");
     }
+    let mut expired = claims();
+    expired["exp"] = json!(1);
+    assert!(read(&expired).meant_for(AUDIENCE));
+    let mut unissued = claims();
+    unissued.as_object_mut().unwrap().remove("iss");
+    assert!(!read(&unissued).meant_for(AUDIENCE));
 }
 
 #[test]
@@ -542,28 +588,143 @@ fn a_ci_is_asked_for_a_token_of_an_audience_and_answers_it_under_value() {
 }
 
 #[test]
-fn a_token_is_within_its_times_by_its_expiry_and_any_not_before_alone() {
+fn a_bearer_token_is_held_to_its_expiry_and_any_not_before_alone() {
     let skew = SignedDuration::from_mins(5);
-    let issued = |claims: Value| read(&claims).within(now(), skew);
-    let unissued = json!({ "exp": NOW + 60, "nbf": NOW - 60 });
-    assert_eq!(issued(unissued), Ok(NOW + 60));
-    assert_eq!(issued(json!({ "exp": NOW + 1 })), Ok(NOW + 1));
-    assert_eq!(issued(json!({ "exp": NOW - 299 })), Ok(NOW - 299));
-    assert_eq!(issued(json!({ "exp": NOW - 300 })), Err(Untaken::EXPIRED));
+    let rules = TokenRules::bearer(ISSUER, AUDIENCE, skew);
+    let held = |times: Value| {
+        let mut claims = json!({ "iss": ISSUER, "aud": AUDIENCE });
+        claims
+            .as_object_mut()
+            .unwrap()
+            .extend(times.as_object().unwrap().clone());
+        read(&claims).screened(&rules, now())
+    };
+    let time = |why| Err(Untaken::Time(why));
+    assert_eq!(held(json!({ "exp": NOW + 60, "nbf": NOW - 60 })), Ok(()));
+    assert_eq!(held(json!({ "exp": NOW + 1 })), Ok(()));
+    assert_eq!(held(json!({ "exp": NOW - 299 })), Ok(()));
+    assert_eq!(held(json!({ "exp": NOW - 300 })), time(Untaken::EXPIRED));
+    assert_eq!(held(json!({ "exp": NOW + 600, "nbf": NOW + 300 })), Ok(()));
     assert_eq!(
-        issued(json!({ "exp": NOW + 600, "nbf": NOW + 300 })),
-        Ok(NOW + 600)
+        held(json!({ "exp": NOW + 600, "nbf": NOW + 301 })),
+        time(Untaken::EARLY)
     );
-    assert_eq!(
-        issued(json!({ "exp": NOW + 600, "nbf": NOW + 301 })),
-        Err(Untaken::EARLY)
-    );
-    assert_eq!(issued(json!({ "nbf": NOW })), Err(Untaken::NO_EXPIRY));
+    assert_eq!(held(json!({ "nbf": NOW })), time(Untaken::NO_EXPIRY));
     for unwhole in [
         json!({ "exp": "soon" }),
         json!({ "exp": NOW + 60, "nbf": 1.5 }),
     ] {
-        assert_eq!(issued(unwhole), Err(Untaken::UNWHOLE));
+        assert_eq!(held(unwhole), time(Untaken::UNWHOLE));
+    }
+}
+
+/// Holds a signature that is `sig`, by any key.
+struct Holds;
+
+impl Signatures for Holds {
+    fn hold(
+        &self,
+        algorithm: TokenAlgorithm,
+        key: &[u8],
+        _: &[u8],
+        signature: &[u8],
+    ) -> impl Future<Output = bool> + Send {
+        std::future::ready(
+            algorithm == TokenAlgorithm::Rs256 && !key.is_empty() && signature == b"sig",
+        )
+    }
+}
+
+/// What `future` answers, where it answers at once.
+fn answered<T>(future: impl Future<Output = T>) -> T {
+    let mut future = std::pin::pin!(future);
+    let mut answer = None;
+    if let std::task::Poll::Ready(value) = future
+        .as_mut()
+        .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+    {
+        answer = Some(value);
+    }
+    answer.unwrap()
+}
+
+/// An RSA key of 2048 bits under `id`, of `bytes` bytes where that is
+/// given.
+fn rsa(id: &str, bytes: usize) -> RsaKey {
+    let mut modulus = vec![3; bytes];
+    modulus[0] = 0xc1;
+    RsaKey {
+        id: Some(id.to_owned()),
+        modulus,
+        exponent: vec![1, 0, 1],
+        endorsements: vec!["msteams".to_owned()],
+    }
+}
+
+#[test]
+fn a_token_checked_whole_says_when_it_was_issued_and_expires_or_why_it_is_not_taken() {
+    let bounds = (SignedDuration::from_secs(60), SignedDuration::from_hours(1));
+    let rules = TokenRules::id_token(ISSUER, AUDIENCE, bounds);
+    let at = |seconds| Timestamp::from_second(seconds).unwrap();
+    let mut about = claims();
+    about["sub"] = json!("repo:org/plugin:ref:refs/heads/main");
+    let checked = |claims: &Value, rules: &TokenRules, key: &RsaKey| {
+        answered(read(claims).checked(rules, key, &Holds, now()))
+    };
+    let key = rsa("k1", 256);
+    assert_eq!(
+        checked(&about, &rules, &key),
+        Ok((Some(at(NOW - 10)), at(NOW + 300)))
+    );
+    let mut by_value = about.clone();
+    by_value["iat"] = json!(1.8e9 - 10.0);
+    assert_eq!(
+        checked(&by_value, &rules, &key),
+        Ok((Some(at(NOW - 10)), at(NOW + 300)))
+    );
+    assert_eq!(checked(&claims(), &rules, &key), Err(Untaken::Unreadable));
+    let mut unissued = claims();
+    unissued.as_object_mut().unwrap().remove("iat");
+    let bearer = TokenRules::bearer(ISSUER, AUDIENCE, bounds.0);
+    assert_eq!(checked(&unissued, &bearer, &key), Ok((None, at(NOW + 300))));
+    assert_eq!(
+        checked(&about, &rules, &rsa("k1", 255)),
+        Err(Untaken::Unfit)
+    );
+    assert_eq!(checked(&about, &rules, &rsa("k2", 256)), Err(Untaken::Key));
+    let mut later = about.clone();
+    later["exp"] = json!(NOW - 61);
+    assert_eq!(
+        checked(&later, &rules, &key),
+        Err(Untaken::Time(Untaken::EXPIRED))
+    );
+    let forged = format!(
+        "{}.{}",
+        String::from_utf8_lossy(read(&about).signed()),
+        URL_SAFE_NO_PAD.encode(b"forged")
+    );
+    assert_eq!(
+        answered(
+            IdToken::read(&forged)
+                .unwrap()
+                .checked(&rules, &key, &Holds, now())
+        ),
+        Err(Untaken::Signature)
+    );
+}
+
+#[test]
+fn a_signature_lunarlight_asks_of_another_algorithm_or_by_a_shared_key_is_unsupported() {
+    let key = lunarlight_crypto::PublicKey::rsa(&rsa("k1", 256).modulus, &[1, 0, 1]).unwrap();
+    let secret = json!({ "kty": "oct", "k": URL_SAFE_NO_PAD.encode([7; 32]) });
+    let shared = lunarlight_crypto::Jwk::read(&serde_json::to_vec(&secret).unwrap()).unwrap();
+    for (algorithm, key, holds) in [
+        (Algorithm::RsaPkcs1Sha256, VerifyingKey::Public(&key), true),
+        (Algorithm::Ed25519, VerifyingKey::Public(&key), false),
+        (Algorithm::RsaPkcs1Sha256, shared.verifying(), false),
+    ] {
+        let answer = answered(Through(&Holds).verify(algorithm, key, b"m", b"sig"));
+        assert_eq!(answer.is_ok(), holds, "{algorithm:?}");
     }
 }
 

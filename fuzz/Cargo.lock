@@ -326,10 +326,12 @@ version = "0.3.1"
 dependencies = [
  "base64",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-glob",
  "lunarlight-token",
  "lunarlight-version",
+ "lunarlight-webhook",
  "minijinja",
  "pulldown-cmark",
  "regex",
@@ -1270,6 +1272,27 @@ dependencies = [
 name = "lunarlight-version"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+
+[[package]]
+name = "lunarlight-webhook"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "base16ct",
+ "base64",
+ "form_urlencoded",
+ "hmac",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-glob",
+ "lunarlight-http",
+ "lunarlight-port",
+ "lunarlight-secret",
+ "serde_json",
+ "sha1",
+ "sha2",
+]
 
 [[package]]
 name = "memchr"
