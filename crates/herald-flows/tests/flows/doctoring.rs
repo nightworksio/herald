@@ -291,7 +291,7 @@ fn each_layer_says_what_asks_it_for_rounds_and_where_the_schedule_disagrees() {
     assert!(notes(&schedule("poll = \"5m\""), actions()).contains(&workflow));
     assert!(notes(&schedule("housekeep = \"1h\""), actions()).contains(&workflow));
     assert!(!notes(&config(""), actions()).contains(&workflow));
-    let asked = "On the fastly layer, a round runs only when a request holding the round secret asks for it at POST /herald/round/poll, /herald/round/report or /herald/round/housekeep; have a scheduler send them";
+    let asked = "On the fastly layer, a round runs only when a request holding the round secret asks for it at POST /round/poll, /round/report or /round/housekeep; have a scheduler send them";
     assert!(notes(&config(""), fastly()).contains(&format!("{asked}.")));
     assert!(
         notes(&schedule("poll = \"5m\""), fastly()).contains(&format!(
@@ -909,3 +909,66 @@ mod teams;
 mod unhosted;
 mod unrouted;
 mod wrangler;
+
+#[test]
+fn a_layer_with_an_endpoint_names_what_its_root_answers() {
+    let rooted = |extra: &str, layer: &Layer| {
+        let config = loaded(&format!("{}{extra}", crate::serving::config_text()));
+        on(&config, layer, &Here::default())
+            .notes
+            .into_iter()
+            .filter(|note| note.starts_with("[server] root"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        rooted("", &server()),
+        [
+            "[server] root is the page, so / answers herald's page, telling the newest 10 entries the instance's feeds list and linking only what this host already serves to anyone: the discovery document, its feeds and the actors WebFinger finds; set root = { entries = 0 } for its links alone, \"none\" for a 404 there, or { redirect = \"https://…\" } to send it elsewhere."
+        ]
+    );
+    assert_eq!(
+        rooted("[server]\nroot = { entries = 0 }\n", &server()),
+        [
+            "[server] root is the page with no entries, so / answers herald's page linking only what this host already serves to anyone: the discovery document, its feeds and the actors WebFinger finds."
+        ]
+    );
+    assert_eq!(
+        rooted("[server]\nbase = \"/tools\"\nroot = \"none\"\n", &worker()),
+        ["[server] root is \"none\", so /tools/ answers 404, as a path herald does not serve."]
+    );
+    assert_eq!(
+        rooted(
+            "[server]\nroot = { redirect = \"https://herald.build\" }\n",
+            &fastly()
+        ),
+        ["[server] root sends / to https://herald.build/."]
+    );
+    assert_eq!(rooted("", &actions()), Vec::<String>::new());
+}
+
+#[test]
+fn a_base_with_an_actor_or_an_instance_is_named_with_what_the_host_s_root_forwards() {
+    let forwarded = |extra: &str, text: &str| {
+        let config = loaded(&format!("{text}{extra}"));
+        on(&config, &server(), &Here::default())
+            .notes
+            .into_iter()
+            .filter(|note| note.starts_with("[server] base"))
+            .collect::<Vec<_>>()
+    };
+    let served = crate::serving::config_text();
+    assert_eq!(
+        forwarded("[server]\nbase = \"/herald\"\n", &served),
+        [
+            "[server] base is /herald, so the discovery document, WebFinger and NodeInfo are served at /herald/.well-known/herald, /herald/.well-known/webfinger and /herald/.well-known/nodeinfo; other heralds and the fediverse ask the host's own /.well-known/, so have the site serving the host's root forward /.well-known/herald, /.well-known/webfinger and /.well-known/nodeinfo to them, as .docs/federation.md shows."
+        ]
+    );
+    assert_eq!(forwarded("", &served), Vec::<String>::new());
+    assert_eq!(
+        forwarded(
+            "[server]\nbase = \"/herald\"\n",
+            "version = 1\n[store]\nkind = \"sqlite\"\n"
+        ),
+        Vec::<String>::new()
+    );
+}

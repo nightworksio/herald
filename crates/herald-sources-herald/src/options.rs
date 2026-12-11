@@ -41,7 +41,7 @@ pub struct HeraldFile {
     pub feed: Option<String>,
     /// The full URL of a feed of an instance that is no peer, whose keys
     /// `keys` pins; in place of `peer` and `feed`.
-    #[schemars(example = "https://herald.example.net/herald/v1/feeds/releases")]
+    #[schemars(example = "https://herald.example.net/v1/feeds/releases")]
     pub url: Option<String>,
     /// The Ed25519 keys pinned for the instance `url` names, each a
     /// Multikey its operator gave out of band.
@@ -205,7 +205,7 @@ impl HeraldOptions {
                 let at = feed_at(&url).ok_or_else(|| {
                     Fault::at(
                         "url",
-                        format!("\"{url}\" is not a feed's URL; give https://, its domain and the path of the feed, such as \"https://herald.example/herald/v1/feeds/releases\""),
+                        format!("\"{url}\" is not a feed's URL; give https://, its domain and the path of the feed, such as \"https://herald.example/v1/feeds/releases\""),
                     )
                 })?;
                 (None, String::new(), at, pinned(&file.keys)?)

@@ -69,11 +69,11 @@ fn the_cli_reaches_a_store_a_worker_keeps_at_its_endpoint_with_a_store_token() {
     );
     let reached = notes(&addressed, &fronting());
     assert!(
-        reached.contains(&"The CLI reaches the d1 store a Worker keeps at https://herald.example/herald/store, presenting the store token in WORKER_TOKEN.".to_owned()),
+        reached.contains(&"The CLI reaches the d1 store a Worker keeps at https://herald.example/store, presenting the store token in WORKER_TOKEN.".to_owned()),
         "{reached:?}"
     );
     let on = format!(
-        "On the worker layer the Worker serves the d1 store at /herald/store to each token [store] tokens holds: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record herald keeps, sealed ones as sealed, and reaches what {COMMANDS} reach."
+        "On the worker layer the Worker serves the d1 store at /store to each token [store] tokens holds: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record herald keeps, sealed ones as sealed, and reaches what {COMMANDS} reach."
     );
     assert!(
         !reached.iter().any(|note| note.starts_with("On the")),

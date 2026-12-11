@@ -109,7 +109,7 @@ fn page(feed: &Feed, url: &str, before: Option<u64>, size: usize) -> String {
 /// # Errors
 ///
 /// It names one that is not a number.
-fn cursor(query: Option<&str>) -> Result<Option<u64>, std::num::ParseIntError> {
+pub(super) fn cursor(query: Option<&str>) -> Result<Option<u64>, std::num::ParseIntError> {
     query
         .into_iter()
         .flat_map(|query| query.split('&'))

@@ -106,11 +106,7 @@ fn a_composed_herald_logs_at_the_level_its_host_names_scrubbing_each_secret_it_r
         "test",
     ))
     .unwrap();
-    let round = asked(
-        "POST",
-        "/herald/round/poll",
-        Some(&format!("Bearer {token}")),
-    );
+    let round = asked("POST", "/round/poll", Some(&format!("Bearer {token}")));
     assert_eq!(
         pollster::block_on(composed.reached(&round)).reply.status,
         200

@@ -354,7 +354,7 @@ async fn an_answer_of_herald_s_api_carries_its_signature_and_digest() {
     let client = async {
         let answer = asked(
             address,
-            b"GET /herald/v1/feeds/none HTTP/1.1\r\nHost: herald.example\r\n\r\n",
+            b"GET /v1/feeds/none HTTP/1.1\r\nHost: herald.example\r\n\r\n",
         )
         .await;
         stop.notify_one();
@@ -780,20 +780,16 @@ async fn a_round_is_run_where_its_request_carries_the_round_secret() {
     };
     let client = async {
         let answers = (
-            asked(address, &posted("/herald/round/poll", &[], b"")).await,
+            asked(address, &posted("/round/poll", &[], b"")).await,
             asked(
                 address,
-                &posted(
-                    "/herald/round/poll",
-                    &[("Authorization", "Bearer s3cres")],
-                    b"",
-                ),
+                &posted("/round/poll", &[("Authorization", "Bearer s3cres")], b""),
             )
             .await,
             asked(
                 address,
                 &posted(
-                    "/herald/round/housekeep",
+                    "/round/housekeep",
                     &[("Authorization", "Bearer s3cret")],
                     b"",
                 ),
@@ -801,11 +797,7 @@ async fn a_round_is_run_where_its_request_carries_the_round_secret() {
             .await,
             asked(
                 address,
-                &posted(
-                    "/herald/round/report",
-                    &[("Authorization", "Bearer s3cret")],
-                    b"",
-                ),
+                &posted("/round/report", &[("Authorization", "Bearer s3cret")], b""),
             )
             .await,
         );
@@ -964,8 +956,8 @@ async fn a_poll_round_steps_the_merge_queues_the_server_runs_after_the_poll_and_
     };
     let round = |path| posted(path, &[("Authorization", "Bearer s3cret")], b"");
     let client = async {
-        let polled = asked(address, &round("/herald/round/poll")).await;
-        let merged = asked(address, &round("/herald/round/merge")).await;
+        let polled = asked(address, &round("/round/poll")).await;
+        let merged = asked(address, &round("/round/merge")).await;
         stop.notify_one();
         (polled, merged)
     };
@@ -986,3 +978,5 @@ async fn a_poll_round_steps_the_merge_queues_the_server_runs_after_the_poll_and_
 }
 
 mod status;
+
+mod root;

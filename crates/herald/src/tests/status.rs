@@ -255,7 +255,7 @@ fn linking() -> String {
 fn printed_link(out: &str) -> herald_pages::Link {
     let printed = out.lines().next().unwrap();
     let query = printed
-        .strip_prefix("https://herald.example/herald/status?")
+        .strip_prefix("https://herald.example/status?")
         .unwrap();
     herald_pages::Link::parse(query).unwrap()
 }
@@ -309,7 +309,7 @@ fn a_link_is_signed_under_the_key_made_once_and_a_new_key_ends_every_older_link(
     let after = both.out.lines().nth(1).unwrap();
     let fresh = herald_pages::Link::parse(
         after
-            .strip_prefix("https://herald.example/herald/status?")
+            .strip_prefix("https://herald.example/status?")
             .unwrap(),
     )
     .unwrap();

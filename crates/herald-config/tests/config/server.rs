@@ -1,7 +1,7 @@
 //! `[server]`: how `herald server` listens and what it takes on at once,
 //! read with its defaults, and every value it cannot serve named by key.
 
-use herald_config::{KeyCache, Server, Uses, load};
+use herald_config::{KeyCache, Root, Server, Uses, load};
 
 const EXAMPLE: &str = r#"version = 1
 
@@ -58,6 +58,7 @@ fn a_config_without_a_server_table_serves_with_the_defaults() {
     );
     assert_eq!(config.server.keys, KeyCache::Memory);
     assert_eq!(config.server.url, None);
+    assert_eq!(config.server.root, Root::Page { entries: 10 });
     assert!(!config.server.keys_in_store());
     assert_eq!(config.server.keys_refreshed.as_secs(), 3_600);
     assert_eq!(config.server.keys_reread.as_secs(), 60);
@@ -85,7 +86,7 @@ fn a_config_without_a_server_table_serves_with_the_defaults() {
 #[test]
 fn the_server_table_sets_every_limit() {
     let text = format!(
-        "{EXAMPLE}\n[server]\nlisten = \"0.0.0.0:9000\"\nbase = \"/tools/herald\"\nurl = \"https://herald.example/tools/herald\"\njobs = 2\nqueue = 5\nconnections = 3\nbody = \"64KiB\"\nfetches = 5\ncompletions = 9\nsilence = \"45s\"\nbusy_retry = \"2m\"\nread = \"10s\"\nheld = \"20s\"\naccept_pause = \"250ms\"\n\n[server.sessions]\nfirst_wait = \"2s\"\nlongest_wait = \"5m\"\njitter = false\nstale = \"30m\"\n\n[server.keys]\ncache = \"store\"\nrefresh_after = \"30m\"\nreread_after = \"5m\"\nmost = 7\ndocument = \"128KiB\"\n\n[server.inbound]\nreplay_window = \"20m\"\nsignatures = 2\ncovered = 4\n\n[server.work]\nafter = \"1m\"\nspare = \"5s\"\nrequests = 100\nspare_requests = 6\n"
+        "{EXAMPLE}\n[server]\nlisten = \"0.0.0.0:9000\"\nbase = \"/tools/herald\"\nurl = \"https://herald.example/tools/herald\"\nroot = \"none\"\njobs = 2\nqueue = 5\nconnections = 3\nbody = \"64KiB\"\nfetches = 5\ncompletions = 9\nsilence = \"45s\"\nbusy_retry = \"2m\"\nread = \"10s\"\nheld = \"20s\"\naccept_pause = \"250ms\"\n\n[server.sessions]\nfirst_wait = \"2s\"\nlongest_wait = \"5m\"\njitter = false\nstale = \"30m\"\n\n[server.keys]\ncache = \"store\"\nrefresh_after = \"30m\"\nreread_after = \"5m\"\nmost = 7\ndocument = \"128KiB\"\n\n[server.inbound]\nreplay_window = \"20m\"\nsignatures = 2\ncovered = 4\n\n[server.work]\nafter = \"1m\"\nspare = \"5s\"\nrequests = 100\nspare_requests = 6\n"
     );
     let config = load("herald.toml", &text, &nothing, &crate::common::kinds()).unwrap();
     assert_eq!(
@@ -94,6 +95,7 @@ fn the_server_table_sets_every_limit() {
             listen: "0.0.0.0:9000".to_owned(),
             base: "/tools/herald".to_owned(),
             url: Some("https://herald.example/tools/herald".to_owned()),
+            root: Root::Nothing,
             jobs: 2,
             queue: 5,
             connections: 3,
@@ -410,9 +412,88 @@ fn the_helm_chart_has_a_value_for_each_server_and_schedule_key() {
         .filter(|key| key.starts_with("server.") || key.starts_with("schedule."))
         .collect();
     settings.sort();
+    let shaped: Vec<String> = settings
+        .windows(2)
+        .filter(|pair| pair[0] == pair[1])
+        .map(|pair| format!("{}.", pair[0]))
+        .collect();
+    settings.retain(|key| !shaped.iter().any(|shape| key.starts_with(shape)));
+    settings.dedup();
     assert_eq!(
         chart_keys(include_str!("../../../../deploy/helm/herald/values.yaml")),
         settings,
         "deploy/helm/herald/values.yaml writes each [server] and [schedule] key (ADR-0009)"
     );
+}
+
+fn root(written: &str) -> Root {
+    load(
+        "herald.toml",
+        &format!("{EXAMPLE}\n[server]\nroot = {written}\n"),
+        &nothing,
+        &crate::common::kinds(),
+    )
+    .unwrap()
+    .server
+    .root
+}
+
+#[test]
+fn the_root_answers_herald_s_page_none_or_a_redirect_to_a_web_address() {
+    assert_eq!(root("\"page\""), Root::Page { entries: 10 });
+    assert_eq!(root("{ entries = 0 }"), Root::Page { entries: 0 });
+    assert_eq!(root("{ entries = 80 }"), Root::Page { entries: 80 });
+    assert_eq!(root("\"none\""), Root::Nothing);
+    for (written, kept) in [
+        ("https://herald.build", "https://herald.build/"),
+        (
+            "https://Docs.Example/herald?from=root#top",
+            "https://docs.example/herald?from=root#top",
+        ),
+        ("http://127.0.0.1:8080/", "http://127.0.0.1:8080/"),
+        ("http://localhost/", "http://localhost/"),
+        ("http://[::1]:3000", "http://[::1]:3000/"),
+    ] {
+        assert_eq!(
+            root(&format!("{{ redirect = \"{written}\" }}")),
+            Root::Redirect(kept.to_owned()),
+            "{written}"
+        );
+    }
+}
+
+#[test]
+fn a_redirect_from_the_root_to_no_safe_web_address_is_named() {
+    for written in [
+        "http://herald.example",
+        "ftp://herald.example",
+        "/elsewhere",
+        "herald.example",
+        "https://user:secret@herald.example",
+        "javascript:alert(1)",
+        " https://herald.example",
+    ] {
+        let wrong = errors(&format!(
+            "{EXAMPLE}\n[server]\nroot = {{ redirect = \"{written}\" }}\n"
+        ));
+        assert!(
+            wrong.contains(&format!("server.root: \"{written}\" is no address to send / to; write an https:// address naming no user, or plain http:// on a loopback host")),
+            "{written}: {wrong}"
+        );
+    }
+    let many = errors(&format!("{EXAMPLE}\n[server]\nroot = {{ entries = 81 }}\n"));
+    assert!(
+        many.contains("server.root.entries: the page tells at most 80 entries, a feed's longest page; make entries at most that"),
+        "{many}"
+    );
+    for written in [
+        "\"pages\"",
+        "{ redirect = \"https://a.example\", code = 301 }",
+        "{ entries = 3, redirect = \"https://a.example\" }",
+        "{ entries = -1 }",
+        "true",
+    ] {
+        let wrong = errors(&format!("{EXAMPLE}\n[server]\nroot = {written}\n"));
+        assert!(wrong.contains("root"), "{written}: {wrong}");
+    }
 }

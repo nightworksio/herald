@@ -226,7 +226,7 @@ write = { token = { secret = "HERALD_MERGE" } }
     assert_eq!(
         notes[1],
         format!(
-            "The merge queue served on the worker layer: its steps are taken in each merge round, as POST /herald/round/poll or /herald/round/merge asks for one, carrying {}, and as each webhook of its source wakes it, in a Durable Object's alarm, which runs one at a time.",
+            "The merge queue served on the worker layer: its steps are taken in each merge round, as POST /round/poll or /round/merge asks for one, carrying {}, and as each webhook of its source wakes it, in a Durable Object's alarm, which runs one at a time.",
             herald_flows::ROUND_SECRET
         )
     );

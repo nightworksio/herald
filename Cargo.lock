@@ -1622,6 +1622,7 @@ dependencies = [
  "jiff",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -1688,6 +1689,7 @@ dependencies = [
  "herald-environment",
  "herald-flows",
  "herald-native",
+ "herald-pages",
  "herald-ports",
  "herald-records",
  "herald-testing",

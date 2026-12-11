@@ -298,7 +298,7 @@ pub enum AppliedBy {
     /// through the host's own deferral where it has one.
     Server,
     /// By a merge round on any host: `herald merge`, a host's timer,
-    /// or `POST /herald/round/merge` carrying the round secret.
+    /// or `POST /round/merge` carrying the round secret.
     Rounds,
 }
 

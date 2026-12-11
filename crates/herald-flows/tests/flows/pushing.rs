@@ -20,7 +20,7 @@ use crate::harness::{Failing, Fault, NOON, Script, event, healthy, outcome};
 use crate::pulls::{DOMAIN, OLD};
 
 /// Where the peer's inbox is.
-pub(crate) const PUSHED_TO: &str = "POST https://herald.example/herald/v1/inbox/inbox";
+pub(crate) const PUSHED_TO: &str = "POST https://herald.example/v1/inbox/inbox";
 /// A request for the run's ID token meant for the peer.
 const ASKED: &str =
     "GET «secret:ACTIONS_ID_TOKEN_REQUEST_URL»&audience=https%3A%2F%2Fherald.example";

@@ -10,9 +10,9 @@ use toml::Spanned;
 #[serde(deny_unknown_fields)]
 #[serde(rename = "Status")]
 pub(crate) struct StatusFile {
-    /// Whether the server serves the status page at `/herald/status`, its
-    /// JSON at `/herald/status.json` and its stylesheet at
-    /// `/herald/status.css`, under `[server] base`: false where absent, so
+    /// Whether the server serves the status page at `/status`, its
+    /// JSON at `/status.json` and its stylesheet at
+    /// `/status.css`, under `[server] base`: false where absent, so
     /// those paths are answered as no page.
     #[schemars(with = "Option<bool>")]
     pub(crate) serve: Option<Spanned<bool>>,
@@ -33,7 +33,7 @@ pub(crate) struct StatusFile {
     /// The SHA-256 of each token that reads the page's JSON, written
     /// `sha256:` and 64 lowercase hex digits, as `herald token status`
     /// prints it. Each is scoped to `status:read`: it reads
-    /// `/herald/status.json` and nothing else, sent as
+    /// `/status.json` and nothing else, sent as
     /// `Authorization: Bearer <token>`. A token is rotated by adding the new
     /// one before the old one is removed. With none, the JSON is read by no
     /// one.
@@ -103,7 +103,7 @@ pub(crate) struct SignInFile {
     /// The ways the page offers to sign in: `"device"`, a code shown on the
     /// page and entered at the forge, needing no client secret; and
     /// `"redirect"`, the forge's own sign-in page, which sends the viewer
-    /// back to `/herald/status/signed-in` under `[server] url`, the
+    /// back to `/status/signed-in` under `[server] url`, the
     /// callback the forge's application names. `["device"]` where absent.
     #[schemars(with = "Option<Vec<FlowFile>>")]
     pub(crate) flows: Option<Spanned<Vec<FlowFile>>>,

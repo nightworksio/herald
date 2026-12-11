@@ -1429,7 +1429,7 @@ A peer's herald source each event is pushed to: an envelope proved by the instan
 | `destinations.<name>.id_token` | [IdTokenSource](#idtokensource) | Where the run's ID tokens come from with `credential = "id-token"`: "actions", where absent, asks GitHub Actions for a fresh one for each push, which needs the job's `id-token: write` permission; "variables" reads them from `id_tokens`, each presented for one push in turn, as GitLab CI's `id_tokens:` sets them. |
 | `destinations.<name>.id_tokens` | array of tables | The run's variables holding its ID tokens with `id_token = "variables"`, each a token for one push: `[{ secret = "HERALD_ID_TOKEN" }]` where absent. A peer whose app takes each token once refuses a second push with one; give as many as the run pushes, each its own `id_tokens:` entry with the peer's URL as its `aud`. The pushes past them wait for a later run. |
 | `destinations.<name>.id_tokens[].secret` | string | The secret's name. |
-| `destinations.<name>.inbox` | string | The peer's herald source taking the pushes, whose inbox is `/herald/v1/inbox/<inbox>` under the peer's URL. |
+| `destinations.<name>.inbox` | string | The peer's herald source taking the pushes, whose inbox is `/v1/inbox/<inbox>` under the peer's URL. |
 | `destinations.<name>.kind` | string |  |
 | `destinations.<name>.peer` | string | The peer of `[peers]` each event is pushed to. |
 
@@ -1728,7 +1728,7 @@ Cloudflare D1, through the Worker's binding.
 | `layers.<name>.store.kind` | string |  |
 | `layers.<name>.store.token` | table | The secret holding a token of `tokens`, which the CLI presents at the Worker's store endpoint to reach the store from anywhere but the Worker (ADR-0119); `HERALD_STORE_TOKEN` where absent. |
 | `layers.<name>.store.token.secret` | string | The secret's name. |
-| `layers.<name>.store.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token the Worker's store endpoint, `/herald/store`, takes, written `sha256:` and 64 lowercase hex digits, as `herald token store` prints it, each sent as `Authorization: Bearer <token>`: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record the store keeps, sealed ones as sealed (ADR-0119). A token is rotated by adding the new one before the old one is removed. With none, the Worker serves no store endpoint. |
+| `layers.<name>.store.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token the Worker's store endpoint, `/store`, takes, written `sha256:` and 64 lowercase hex digits, as `herald token store` prints it, each sent as `Authorization: Bearer <token>`: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record the store keeps, sealed ones as sealed (ADR-0119). A token is rotated by adding the new one before the old one is removed. With none, the Worker serves no store endpoint. |
 
 ### `layers.<name>.store` of kind `durable-object`
 
@@ -1768,7 +1768,7 @@ The storage of herald's Cloudflare Durable Object, through the Worker's binding.
 | `layers.<name>.store.object` | string | The name of the object that keeps the records; `herald` where absent. |
 | `layers.<name>.store.token` | table | The secret holding a token of `tokens`, which the CLI presents at the Worker's store endpoint to reach the store from anywhere but the Worker (ADR-0119); `HERALD_STORE_TOKEN` where absent. |
 | `layers.<name>.store.token.secret` | string | The secret's name. |
-| `layers.<name>.store.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token the Worker's store endpoint, `/herald/store`, takes, written `sha256:` and 64 lowercase hex digits, as `herald token store` prints it, each sent as `Authorization: Bearer <token>`: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record the store keeps, sealed ones as sealed (ADR-0119). A token is rotated by adding the new one before the old one is removed. With none, the Worker serves no store endpoint. |
+| `layers.<name>.store.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token the Worker's store endpoint, `/store`, takes, written `sha256:` and 64 lowercase hex digits, as `herald token store` prints it, each sent as `Authorization: Bearer <token>`: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record the store keeps, sealed ones as sealed (ADR-0119). A token is rotated by adding the new one before the old one is removed. With none, the Worker serves no store endpoint. |
 
 ### `layers.<name>.store` of kind `deno-kv`
 
@@ -2941,7 +2941,7 @@ How `herald server` listens, and what it takes on at once.
 | Setting | Type | What it sets |
 |---------|------|--------------|
 | `server.accept_pause` | [Duration](#duration) | How long the server waits after a connection could not be accepted; "100ms" where absent. |
-| `server.base` | string | The path every endpoint is served under, for a reverse proxy that serves herald beside other things, as "/herald"; the root where absent. herald's ActivityPub actors' ids are under it too. |
+| `server.base` | string | The path every endpoint is served under, for a reverse proxy that serves herald beside other things, as "/herald"; the root where absent. herald's ActivityPub actors' ids are under it too, and so are its `/.well-known/` documents: the site serving the host's root forwards `/.well-known/herald`, `/.well-known/webfinger` and `/.well-known/nodeinfo` to them, as `herald doctor` notes. |
 | `server.body` | [Size](#size) | The most an inbound request's body may hold; "1MiB" where absent, and at most "4MiB". |
 | `server.busy_retry` | [Duration](#duration) | How long a request whose work found no place is asked to wait, in its `Retry-After`; "30s" where absent. |
 | `server.completions` | integer | How many autocompletions a session answers at once; one arriving while as many are answered is dropped. 4 where absent. |
@@ -2962,6 +2962,29 @@ How `herald server` listens, and what it takes on at once.
 | `server.listen` | string | The address and port it listens on; `--listen` and `HERALD_LISTEN` take its place. "127.0.0.1:8080" where absent, for a reverse proxy in front of it. |
 | `server.queue` | integer | How many pieces of work may wait for a place; a request leaving one while as many wait is answered 503. As many as `jobs` where absent. |
 | `server.read` | [Duration](#duration) | How long a connection may take to send a request's headers; "30s" where absent. |
+
+### `server.root`: `"page"` where absent, herald's own page, telling the newest 10 entries its feeds list and linking only what the host already serves to anyone; or `"none"`, a 404, as a path herald does not serve
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `server.root` | [RootName](#rootname) | `"page"` where absent, herald's own page, telling the newest 10 entries its feeds list and linking only what the host already serves to anyone; or `"none"`, a 404, as a path herald does not serve. |
+
+### `server.root`: herald's own page, telling as many of the newest entries its feeds list as this says
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `server.root` | table | herald's own page, telling as many of the newest entries its feeds list as this says. |
+| `server.root.entries` | integer | How many of the newest entries the instance's feeds list the page tells, newest first, each with its notes: from 0, the page's links alone, to 80. |
+
+### `server.root`: A `GET` of `/` sent on to another address, answered 303
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
+| `server.root` | table | A `GET` of `/` sent on to another address, answered 303. |
+| `server.root.redirect` | string | The address `/` is sent to, such as `https://herald.build`: HTTPS, or plain HTTP on a loopback host, naming no user. |
+
+| Setting | Type | What it sets |
+|---------|------|--------------|
 | `server.sessions` | table | How a session a destination holds waits before it connects again. |
 | `server.sessions.first_wait` | [Duration](#duration) | The first wait after a session fails to connect; "1s" where absent. |
 | `server.sessions.jitter` | boolean | Whether each wait is between half of it and all of it, so sessions that failed together do not all connect again at once; true where absent. |
@@ -3783,16 +3806,16 @@ The operator's status page on the server.
 | `status.proxy` | table | The authenticating proxy, where `access` is `"proxy"`. |
 | `status.proxy.from` | array of string | The IP address of each proxy, such as `"10.0.0.2"` or `"::1"`; the header is read only from a request whose peer is one of them. |
 | `status.proxy.header` | string | The header the proxy names the signed-in viewer in, such as `"X-Forwarded-User"`, or `"X-Auth-Request-Email"` for oauth2-proxy. |
-| `status.serve` | boolean | Whether the server serves the status page at `/herald/status`, its JSON at `/herald/status.json` and its stylesheet at `/herald/status.css`, under `[server] base`: false where absent, so those paths are answered as no page. |
+| `status.serve` | boolean | Whether the server serves the status page at `/status`, its JSON at `/status.json` and its stylesheet at `/status.css`, under `[server] base`: false where absent, so those paths are answered as no page. |
 | `status.sign_in` | table | The forge's sign-in, where `access` is `"sign-in"`. |
 | `status.sign_in.client_id` | string | The client id of the GitHub App, OAuth application or GitLab application viewers sign in through. A private GitHub repository needs a GitHub App's: its user token reads what the App may read. |
 | `status.sign_in.client_secret` | table | The secret holding the client secret, which the web redirect exchanges a code with: needed where `flows` offers `"redirect"`, and read nowhere else. |
 | `status.sign_in.client_secret.secret` | string | The secret's name. |
-| `status.sign_in.flows` | array of [StatusSignInFlow](#statussigninflow) | The ways the page offers to sign in: `"device"`, a code shown on the page and entered at the forge, needing no client secret; and `"redirect"`, the forge's own sign-in page, which sends the viewer back to `/herald/status/signed-in` under `[server] url`, the callback the forge's application names. `["device"]` where absent. |
+| `status.sign_in.flows` | array of [StatusSignInFlow](#statussigninflow) | The ways the page offers to sign in: `"device"`, a code shown on the page and entered at the forge, needing no client secret; and `"redirect"`, the forge's own sign-in page, which sends the viewer back to `/status/signed-in` under `[server] url`, the callback the forge's application names. `["device"]` where absent. |
 | `status.sign_in.signed_in_for` | [Duration](#duration) | How long a viewer stays signed in before they sign in again, and so how long the repositories they administer are read for: "1h" where absent, from "5m" to "24h". |
 | `status.sign_in.source` | string | The GitHub or GitLab source viewers sign in through, at its forge: a GitHub Enterprise Server, a GHE.com tenant or a self-managed GitLab by the source's own `api`. |
 | `status.sign_in.web` | string | The forge's web root viewers sign in at; where absent, the source's API's: `https://github.com` for `https://api.github.com`, a GHE.com tenant's `https://acme.ghe.com` for `https://api.acme.ghe.com`, and a GitHub Enterprise Server's or a self-managed GitLab's host for an API ending in `/api/v3` or `/api/v4`. |
-| `status.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token that reads the page's JSON, written `sha256:` and 64 lowercase hex digits, as `herald token status` prints it. Each is scoped to `status:read`: it reads `/herald/status.json` and nothing else, sent as `Authorization: Bearer <token>`. A token is rotated by adding the new one before the old one is removed. With none, the JSON is read by no one. |
+| `status.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token that reads the page's JSON, written `sha256:` and 64 lowercase hex digits, as `herald token status` prints it. Each is scoped to `status:read`: it reads `/status.json` and nothing else, sent as `Authorization: Bearer <token>`. A token is rotated by adding the new one before the old one is removed. With none, the JSON is read by no one. |
 
 ## `store`
 
@@ -3899,7 +3922,7 @@ Cloudflare D1, through the Worker's binding.
 | `store.kind` | string |  |
 | `store.token` | table | The secret holding a token of `tokens`, which the CLI presents at the Worker's store endpoint to reach the store from anywhere but the Worker (ADR-0119); `HERALD_STORE_TOKEN` where absent. |
 | `store.token.secret` | string | The secret's name. |
-| `store.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token the Worker's store endpoint, `/herald/store`, takes, written `sha256:` and 64 lowercase hex digits, as `herald token store` prints it, each sent as `Authorization: Bearer <token>`: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record the store keeps, sealed ones as sealed (ADR-0119). A token is rotated by adding the new one before the old one is removed. With none, the Worker serves no store endpoint. |
+| `store.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token the Worker's store endpoint, `/store`, takes, written `sha256:` and 64 lowercase hex digits, as `herald token store` prints it, each sent as `Authorization: Bearer <token>`: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record the store keeps, sealed ones as sealed (ADR-0119). A token is rotated by adding the new one before the old one is removed. With none, the Worker serves no store endpoint. |
 
 ### `store` of kind `durable-object`
 
@@ -3935,7 +3958,7 @@ The storage of herald's Cloudflare Durable Object, through the Worker's binding.
 | `store.object` | string | The name of the object that keeps the records; `herald` where absent. |
 | `store.token` | table | The secret holding a token of `tokens`, which the CLI presents at the Worker's store endpoint to reach the store from anywhere but the Worker (ADR-0119); `HERALD_STORE_TOKEN` where absent. |
 | `store.token.secret` | string | The secret's name. |
-| `store.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token the Worker's store endpoint, `/herald/store`, takes, written `sha256:` and 64 lowercase hex digits, as `herald token store` prints it, each sent as `Authorization: Bearer <token>`: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record the store keeps, sealed ones as sealed (ADR-0119). A token is rotated by adding the new one before the old one is removed. With none, the Worker serves no store endpoint. |
+| `store.tokens` | array of [TokenHash](#tokenhash) | The SHA-256 of each token the Worker's store endpoint, `/store`, takes, written `sha256:` and 64 lowercase hex digits, as `herald token store` prints it, each sent as `Authorization: Bearer <token>`: whoever holds one runs the statements herald keeps its records with there, so reads and writes every record the store keeps, sealed ones as sealed (ADR-0119). A token is rotated by adding the new one before the old one is removed. With none, the Worker serves no store endpoint. |
 
 ### `store` of kind `deno-kv`
 
@@ -4752,6 +4775,10 @@ How a rule acts on a flaky check.
 ### RoleLost
 
 What becomes of a pull request herald handed to the forge's queue once the person whose gesture it is no longer holds the queue's least role, with no cancel herald carries out standing.
+
+### RootName
+
+herald's own page at `/`, or none.
 
 ### Rotation
 

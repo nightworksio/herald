@@ -20,7 +20,7 @@ async fn status_page_through(proxy: &str) -> String {
     let client = async {
         let answer = asked(
             address,
-            b"GET /herald/status HTTP/1.1\r\nHost: x\r\nX-Forwarded-User: ada\r\n\r\n",
+            b"GET /status HTTP/1.1\r\nHost: x\r\nX-Forwarded-User: ada\r\n\r\n",
         )
         .await;
         stop.notify_one();

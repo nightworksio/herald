@@ -298,8 +298,8 @@ fn health_is_answered_and_every_path_herald_does_not_serve_is_not_found() {
         ..get("/healthz")
     };
     assert_eq!(allowed(&world.answer(&posted)), Some("GET"));
+    assert_eq!(world.answer(&get("/")).reply.status, 200);
     for path in [
-        "/",
         "/users/nobody",
         "/users/php-mutation-gate/following",
         "/users/php-mutation-gate/notes",
@@ -336,7 +336,7 @@ fn every_path_is_served_under_the_base_and_none_outside_it() {
     for outside in ["/healthz", "/tools/heraldry/healthz", "/tools"] {
         assert_eq!(said(&world.answer(&get(outside))).0, 404, "{outside}");
     }
-    assert_eq!(said(&world.answer(&get("/tools/herald"))).0, 404);
+    assert_eq!(said(&world.answer(&get("/tools/herald"))).0, 200);
 }
 
 #[test]
@@ -929,6 +929,7 @@ fn a_webhook_secret_that_is_not_set_stops_the_server_before_it_serves() {
 mod apps;
 mod discovery;
 mod feeds;
+mod front;
 mod kept;
 pub(crate) mod oidc;
 mod owned;

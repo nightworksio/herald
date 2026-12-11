@@ -13,6 +13,7 @@ mod actors;
 mod apps;
 pub(crate) mod discovery;
 mod feeds;
+mod front;
 mod handing;
 mod inbox;
 mod jobs;
@@ -29,7 +30,7 @@ pub use jobs::{
 pub use replies::{Answered, Reply, busy, refusal};
 pub(crate) use replies::{missing, refused, replied, unmethodical, unread};
 pub(crate) use router::HOOKS;
-pub use router::{HEALTH, answer, uncomposed};
+pub use router::{HEALTH, answer, uncomposed, under};
 pub use webhooks::Webhooks;
 
 /// An inbound HTTP request, as a driver hands it over.
@@ -92,7 +93,7 @@ pub struct Serving<'a, S, C, G, V, H, P, K> {
     /// reads write credentials for presses: none on a host that does not,
     /// which then refuses such a press (ADR-0098).
     pub pressing: Option<&'a crate::Presses<'a, H>>,
-    /// The database of the store a Worker keeps, served at `/herald/store`
+    /// The database of the store a Worker keeps, served at `/store`
     /// to a token `[store] tokens` holds so the CLI reaches the store
     /// through it, where this run serves it: none on every other run
     /// (ADR-0119).

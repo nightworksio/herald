@@ -53,7 +53,7 @@ fn the_discovery_document_lists_the_keys_newest_first_under_the_first_sequence()
     );
     let found = document(&world);
     assert_eq!(found["version"], 1);
-    assert_eq!(found["api"], "https://herald.example/herald/v1");
+    assert_eq!(found["api"], "https://herald.example/v1");
     assert_eq!(found["software"]["name"], "herald");
     assert_eq!(found["keys"]["sequence"], 1);
     assert_eq!(found["keys"]["refresh"], 86_400);

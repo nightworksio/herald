@@ -756,7 +756,7 @@ fn the_markers_store_names_each_peer_whose_rotation_is_signed() {
 #[test]
 fn a_herald_source_fitted_to_the_store_names_what_was_lowered_with_its_pages() {
     let text = format!(
-        "version = 1\n[store]\nkind = \"git-branch\"\nkey = {{ secret = \"HERALD_STORE_KEY\" }}\n[sources.up]\nkind = \"herald\"\nurl = \"https://herald.example/herald/v1/feeds/releases\"\nkeys = [\"{}\"]\n",
+        "version = 1\n[store]\nkind = \"git-branch\"\nkey = {{ secret = \"HERALD_STORE_KEY\" }}\n[sources.up]\nkind = \"herald\"\nurl = \"https://herald.example/v1/feeds/releases\"\nkeys = [\"{}\"]\n",
         herald_peers::multibase::ed25519_public(&[1; 32])
     );
     let config = load(

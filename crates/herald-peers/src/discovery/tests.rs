@@ -25,7 +25,7 @@ fn the_discovery_document_names_the_api_the_software_and_the_key_set() {
         read(&INSTANCE.document(&keys.document("herald.example"), &[])),
         json!({
             "version": 1,
-            "api": "https://herald.example/herald/herald/v1",
+            "api": "https://herald.example/herald/v1",
             "software": { "name": "herald", "version": "1.2.3" },
             "keys": keys.document("herald.example"),
             "features": [],
@@ -41,8 +41,8 @@ fn the_discovery_document_names_the_api_the_software_and_the_key_set() {
     assert_eq!(
         feeding["feeds"],
         json!([
-            { "name": "releases", "url": "https://herald.example/herald/herald/v1/feeds/releases" },
-            { "name": "tags", "url": "https://herald.example/herald/herald/v1/feeds/tags" },
+            { "name": "releases", "url": "https://herald.example/herald/v1/feeds/releases" },
+            { "name": "tags", "url": "https://herald.example/herald/v1/feeds/tags" },
         ])
     );
 }
@@ -103,7 +103,7 @@ fn nodeinfo_links_its_document_and_names_activitypub_only_where_actors_are_serve
             "usage": { "users": { "total": 3 } },
             "metadata": {
                 "discovery": "https://herald.example/herald/.well-known/herald",
-                "feeds": ["https://herald.example/herald/herald/v1/feeds/releases"],
+                "feeds": ["https://herald.example/herald/v1/feeds/releases"],
             },
         })
     );
@@ -199,6 +199,6 @@ fn a_discovery_document_s_key_set_reads_as_a_rotation_statement() {
 fn an_inbox_is_the_source_s_name_under_the_instance_s_api() {
     assert_eq!(
         inbox_of("https://org.example", "mirror"),
-        "https://org.example/herald/v1/inbox/mirror"
+        "https://org.example/v1/inbox/mirror"
     );
 }

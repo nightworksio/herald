@@ -56,7 +56,7 @@ impl DestinationKind for PushKind {
             job: Job::Apart,
             calls: &[Call {
                 method: Method::Post,
-                path: "/herald/v1/inbox/{}",
+                path: "/v1/inbox/{}",
             }],
         },
         Permit {
@@ -116,7 +116,7 @@ pub struct PushOptions {
     #[schemars(example = &"herald-example-net")]
     pub peer: String,
     /// The peer's herald source taking the pushes, whose inbox is
-    /// `/herald/v1/inbox/<inbox>` under the peer's URL.
+    /// `/v1/inbox/<inbox>` under the peer's URL.
     #[schemars(example = &"releases")]
     pub inbox: String,
     /// The most bytes one envelope takes, its proof counted: "16KiB" where

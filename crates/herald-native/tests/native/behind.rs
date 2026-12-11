@@ -61,7 +61,7 @@ fn behind(token: &str) -> Behind<Endpoint> {
         Endpoint {
             sql: NativeSqlite::in_memory().unwrap(),
         },
-        "https://herald.example/herald/store",
+        "https://herald.example/store",
         Secret::new("HERALD_STORE_TOKEN", token),
     )
 }
@@ -95,7 +95,7 @@ fn a_token_the_endpoint_refuses_opens_no_records() {
         .to_string();
     assert!(
         refused.contains(
-            "the store endpoint https://herald.example/herald/store answered 401; present a token whose SHA-256 [store] tokens holds"
+            "the store endpoint https://herald.example/store answered 401; present a token whose SHA-256 [store] tokens holds"
         ),
         "{refused}"
     );

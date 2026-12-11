@@ -74,11 +74,7 @@ fn guarded(answered: &Answered) {
 #[test]
 fn a_server_not_told_to_serve_the_page_serves_none_of_its_paths() {
     let world = World::new(Script::default());
-    for path in [
-        "/herald/status",
-        "/herald/status.json",
-        "/herald/status.css",
-    ] {
+    for path in ["/status", "/status.json", "/status.css"] {
         assert_eq!(
             said(&world.answer(&from(path, PROXY, &VIEWER))),
             (404, TEXT, "herald serves no such path here".to_owned()),
@@ -90,7 +86,7 @@ fn a_server_not_told_to_serve_the_page_serves_none_of_its_paths() {
 #[test]
 fn the_page_is_shown_to_the_viewer_the_proxy_names_and_to_no_one_else() {
     let world = served();
-    let shown = world.answer(&from("/herald/status", PROXY, &VIEWER));
+    let shown = world.answer(&from("/status", PROXY, &VIEWER));
     let (status, kind, body) = said(&shown);
     assert_eq!((status, kind), (200, "text/html; charset=utf-8"));
     assert!(
@@ -99,21 +95,21 @@ fn the_page_is_shown_to_the_viewer_the_proxy_names_and_to_no_one_else() {
     );
     assert!(body.contains("href=\"status.css\""), "{body}");
     guarded(&shown);
-    let mapped = world.answer(&from("/herald/status", "::ffff:10.0.0.2", &VIEWER));
+    let mapped = world.answer(&from("/status", "::ffff:10.0.0.2", &VIEWER));
     assert_eq!(mapped.reply.status, 200);
     for (refused, why) in [
         (
-            from("/herald/status", "10.0.0.3", &VIEWER),
+            from("/status", "10.0.0.3", &VIEWER),
             "the request came from an address the config names no proxy at",
         ),
         (
-            from("/herald/status", PROXY, &[("Host", "herald.example")]),
+            from("/status", PROXY, &[("Host", "herald.example")]),
             "the request carries no identity in the proxy's header",
         ),
         (
             Inbound {
                 headers: &VIEWER,
-                ..get("/herald/status")
+                ..get("/status")
             },
             "the host names no address the request came from",
         ),
@@ -131,7 +127,7 @@ fn the_json_is_read_only_with_a_token_scoped_to_status_read() {
     let world = served();
     let bearer = format!("Bearer {TOKEN}");
     let presented = [("Authorization", bearer.as_str())];
-    let read = world.answer(&from("/herald/status.json", "192.0.2.9", &presented));
+    let read = world.answer(&from("/status.json", "192.0.2.9", &presented));
     let (status, kind, body) = said(&read);
     assert_eq!((status, kind), (200, "application/json"));
     let json: serde_json::Value = serde_json::from_str(&body).unwrap();
@@ -144,30 +140,26 @@ fn the_json_is_read_only_with_a_token_scoped_to_status_read() {
         &[("Authorization", "Bearer ")][..],
         &[("Authorization", "Basic c3RhdHVz")][..],
     ] {
-        let refused = world.answer(&from("/herald/status.json", PROXY, headers));
+        let refused = world.answer(&from("/status.json", PROXY, headers));
         assert_eq!(refused.reply.status, 401, "{headers:?}");
         assert_eq!(header(&refused, "www-authenticate"), Some("Bearer"));
         guarded(&refused);
     }
-    let viewer = world.answer(&from("/herald/status.json", PROXY, &VIEWER));
+    let viewer = world.answer(&from("/status.json", PROXY, &VIEWER));
     assert_eq!(viewer.reply.status, 401);
 }
 
 #[test]
 fn the_stylesheet_is_herald_s_own_and_every_path_takes_get_alone() {
     let world = served();
-    let style = world.answer(&get("/herald/status.css"));
+    let style = world.answer(&get("/status.css"));
     assert_eq!(
         (style.reply.status, style.reply.kind),
         (200, "text/css; charset=utf-8")
     );
     assert_eq!(style.reply.body, herald_pages::STYLE.as_bytes());
     guarded(&style);
-    for path in [
-        "/herald/status",
-        "/herald/status.json",
-        "/herald/status.css",
-    ] {
+    for path in ["/status", "/status.json", "/status.css"] {
         let posted = world.answer(&Inbound {
             method: "POST",
             ..from(path, PROXY, &VIEWER)
@@ -181,7 +173,7 @@ fn the_stylesheet_is_herald_s_own_and_every_path_takes_get_alone() {
 fn a_page_with_no_record_to_read_shows_nothing() {
     let mut world = served();
     world.store.fault = Fault::ReadsActivity;
-    let unread = world.answer(&from("/herald/status", PROXY, &VIEWER));
+    let unread = world.answer(&from("/status", PROXY, &VIEWER));
     assert_eq!(unread.reply.status, 503);
     assert!(
         unread
@@ -191,15 +183,12 @@ fn a_page_with_no_record_to_read_shows_nothing() {
         "{unread:?}"
     );
     world.store.fault = Fault::KeepsNoActivity;
-    let unkept = world.answer(&from("/herald/status", PROXY, &VIEWER));
+    let unkept = world.answer(&from("/status", PROXY, &VIEWER));
     assert_eq!(unkept.reply.status, 404);
     world.store.fault = Fault::Nothing;
     world.config.retention.activity = None;
     assert_eq!(
-        world
-            .answer(&from("/herald/status", PROXY, &VIEWER))
-            .reply
-            .status,
+        world.answer(&from("/status", PROXY, &VIEWER)).reply.status,
         404
     );
 }

@@ -1,6 +1,6 @@
 # ADR-0096: A route holds what comes in its quiet hours and announces it as one when they end
 
-**Status:** Accepted; decision 3's `urgent` taking matches amended in place on 2026-12-05
+**Status:** Accepted; decision 3's `urgent` taking matches amended in place on 2026-12-05; its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own
 **Date:** 2026-11-27
 
 ## Context

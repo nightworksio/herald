@@ -162,7 +162,7 @@ impl Loader<'_> {
             self.error(
                 &flows_span,
                 "status.sign_in.flows",
-                "the redirect sends the viewer back to /herald/status/signed-in under [server] url; give [server] url, or offer \"device\" alone",
+                "the redirect sends the viewer back to /status/signed-in under [server] url; give [server] url, or offer \"device\" alone",
             );
         }
         if !redirect && file.client_secret.is_some() {

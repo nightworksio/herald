@@ -66,7 +66,7 @@ impl SourceKind for HeraldKind {
             job: Job::Apart,
             calls: &[Call {
                 method: Method::Get,
-                path: "/herald/v1/feeds/{}",
+                path: "/v1/feeds/{}",
             }],
         },
         Permit {
@@ -95,7 +95,7 @@ impl SourceKind for HeraldKind {
                 },
                 Call {
                     method: Method::Get,
-                    path: "/herald/v1/pages/{}/{}",
+                    path: "/v1/pages/{}/{}",
                 },
             ],
         },

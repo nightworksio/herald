@@ -64,7 +64,7 @@ fn a_poll_writes_the_static_log_to_its_branch_and_directory_and_then_leaves_it()
         ".well-known/herald",
         ".well-known/herald.sig",
         ".nojekyll",
-        "herald/v1/feeds/feed",
+        "v1/feeds/feed",
     ] {
         assert!(site.path().join(path).is_file(), "{path}");
     }

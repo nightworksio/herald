@@ -385,10 +385,7 @@ fn each_spin_manifest_names_its_host_and_gives_only_what_that_host_offers() {
     assert!(!postgres.contains("environment"));
     let pieced = include_str!("../../../../deploy/spin/spin-postgres-pieces.toml");
     let writer = pieced.strip_prefix(postgres).unwrap_or_default();
-    assert!(
-        writer.contains("route = \"/herald/pieces/...\""),
-        "{pieced}"
-    );
+    assert!(writer.contains("route = \"/pieces/...\""), "{pieced}");
     assert!(writer.contains("herald_pieces_writer.wasm"));
     assert!(!writer.contains("[component.herald]"));
     assert!(!Hosting::SpinPostgres.offers(Offer::Sqlite));

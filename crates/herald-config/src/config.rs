@@ -18,7 +18,7 @@ mod run;
 mod server;
 
 pub use run::Run;
-pub use server::{HeldSessions, Server, Work};
+pub use server::{HeldSessions, Root, Server, Work};
 
 /// A config, read, resolved and with its templates compiled.
 #[derive(Debug, Clone)]

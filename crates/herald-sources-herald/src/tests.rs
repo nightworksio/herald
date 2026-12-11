@@ -16,7 +16,7 @@ fn file() -> HeraldFile {
 
 fn pinned() -> HeraldFile {
     HeraldFile {
-        url: Some("https://herald.example.net/h/herald/v1/feeds/releases".to_owned()),
+        url: Some("https://herald.example.net/h/v1/feeds/releases".to_owned()),
         keys: vec![ed25519_public(&[7; 32])],
         ..HeraldFile::default()
     }
@@ -48,10 +48,7 @@ fn a_source_pulls_a_peer_s_feed_once_the_config_joins_it_to_the_peer() {
     let Polling::Pull(pull) = joined.poller(None, false) else {
         panic!("a pull");
     };
-    assert_eq!(
-        pull.api(),
-        "https://herald.example.net/h/herald/v1/feeds/releases"
-    );
+    assert_eq!(pull.api(), "https://herald.example.net/h/v1/feeds/releases");
     assert_eq!(pull.remembered(), HeraldOptions::PAGES * 80);
     assert_eq!(joined.peering(), Some(Peering::Peer("upstream")));
     assert_eq!(pull.peering(), Peering::Peer("upstream"));
@@ -79,10 +76,7 @@ fn a_source_pinning_its_own_keys_names_the_instance_by_its_domain() {
     let Polling::Pull(pull) = options.poller(None, false) else {
         panic!("a pull");
     };
-    assert_eq!(
-        pull.api(),
-        "https://herald.example.net/h/herald/v1/feeds/releases"
-    );
+    assert_eq!(pull.api(), "https://herald.example.net/h/v1/feeds/releases");
     assert_eq!(pull.remembered(), 160);
     assert_eq!(Some(pull.peering()), options.peering());
 }

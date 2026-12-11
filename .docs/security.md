@@ -859,8 +859,8 @@ Not encrypted beyond the seal: `key`, what the status page's links are signed un
 
 | Token | Sent as | What it opens |
 |-------|---------|---------------|
-| each token whose SHA-256 `[status] tokens` holds, as `herald token status` prints it | `Authorization: Bearer <token>` | `/herald/status.json`, the status page's JSON, and nothing else (ADR-0099) |
-| each token whose SHA-256 `[store] tokens` holds, as `herald token store` prints it, on a `d1` or `durable-object` store | `Authorization: Bearer <token>` | the Worker's `/herald/store`, where it runs the statements herald keeps its records with: whoever holds one reads and writes every record above, sealed ones as sealed, as a run of herald does, and reaches what `herald queue`, `herald status`, `herald rerun --apply` and `herald peer log` reach; with none, the Worker serves no store endpoint (ADR-0119) |
+| each token whose SHA-256 `[status] tokens` holds, as `herald token status` prints it | `Authorization: Bearer <token>` | `/status.json`, the status page's JSON, and nothing else (ADR-0099) |
+| each token whose SHA-256 `[store] tokens` holds, as `herald token store` prints it, on a `d1` or `durable-object` store | `Authorization: Bearer <token>` | the Worker's `/store`, where it runs the statements herald keeps its records with: whoever holds one reads and writes every record above, sealed ones as sealed, as a run of herald does, and reaches what `herald queue`, `herald status`, `herald rerun --apply` and `herald peer log` reach; with none, the Worker serves no store endpoint (ADR-0119) |
 
 ## Secrets and the Action's deploy
 

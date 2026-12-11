@@ -17,7 +17,7 @@ use crate::harness::{Failing, Fault, NOON, Script, broken, healthy};
 /// The instance's newest key, as the fake signer reads an Ed25519 key.
 const KEY: &str = "new-federation-key-of-32-bytes!!";
 /// Where the feed's newest page is served.
-const HEAD: &str = "https://owner.example/log/herald/v1/feeds/releases";
+const HEAD: &str = "https://owner.example/log/v1/feeds/releases";
 /// Where the discovery document is served.
 const DISCOVERY: &str = "https://owner.example/log/.well-known/herald";
 /// The branch, on a log committed to the default one.
@@ -240,9 +240,9 @@ fn a_feed_s_log_is_committed_whole_first_and_signed_by_the_newest_key() {
     assert_eq!(
         names,
         [
-            "herald/v1/feeds/releases",
-            "herald/v1/pages/releases/1",
-            "herald/v1/pages/releases/0",
+            "v1/feeds/releases",
+            "v1/pages/releases/1",
+            "v1/pages/releases/0",
             ".well-known/herald.sig",
             ".well-known/herald",
             ".nojekyll",
@@ -278,7 +278,7 @@ fn a_feed_s_log_is_committed_whole_first_and_signed_by_the_newest_key() {
     assert_eq!(listed.newest, 45);
     assert_eq!(listed.pages.len(), 3);
     let document: serde_json::Value = serde_json::from_str(discovery).unwrap();
-    assert_eq!(document["api"], "https://owner.example/log/herald/v1");
+    assert_eq!(document["api"], "https://owner.example/log/v1");
     assert_eq!(document["keys"]["sequence"], 1);
     let record = world.record();
     assert_eq!(
@@ -333,11 +333,11 @@ fn a_changed_feed_writes_its_changed_pages_and_removes_those_it_no_longer_has() 
     assert_eq!(
         paths(&world.tree(6)),
         [
-            ("herald/v1/pages/releases/1".to_owned(), true),
+            ("v1/pages/releases/1".to_owned(), true),
             (".well-known/herald.sig".to_owned(), true),
             (".well-known/herald".to_owned(), true),
             (".nojekyll".to_owned(), true),
-            ("herald/v1/pages/releases/0".to_owned(), false),
+            ("v1/pages/releases/0".to_owned(), false),
         ]
     );
 }

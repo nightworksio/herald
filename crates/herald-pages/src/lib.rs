@@ -1,7 +1,9 @@
-//! The operator's status page, rendered with no I/O: what herald did with
-//! each event and each press, newest first, as HTML with no script, as
-//! versioned JSON and with its own stylesheet, each served with headers
-//! that keep it uncached, unframed and unreferred (ADR-0099).
+//! The pages herald serves, rendered with no I/O: the operator's status
+//! page, what herald did with each event and each press, newest first, as
+//! HTML with no script, as versioned JSON and with its own stylesheet
+//! (ADR-0099); and the page at the root of its base, with herald's mark
+//! and crab (ADR-0141). Each is served with headers that keep it unframed and
+//! unreferred.
 
 use std::collections::BTreeSet;
 
@@ -9,11 +11,16 @@ use herald_core::{ActivityDay, Happened, Happening, RefusedRequests, Routed, UNR
 use jiff::Timestamp;
 use serde::Serialize;
 
+mod front;
 mod html;
 mod link;
 mod proxy;
 mod sign_in;
 
+pub use front::{
+    Archive, CRAB, CRAB_PNG, FRONT_HEADERS, Front, IMAGE_HEADERS, Listed, MARK, MARK_PNG, RELEASES,
+    Told, archived,
+};
 pub use html::escaped;
 pub use link::{LINK_LASTS, LINK_PURPOSE, Link};
 pub use proxy::{Unproxied, proxied};
@@ -23,13 +30,13 @@ pub use sign_in::{
 };
 
 /// Where the page is served, under the server's base.
-pub const PAGE: &str = "/herald/status";
+pub const PAGE: &str = "/status";
 
 /// Where the page's JSON is served, under the server's base.
-pub const JSON: &str = "/herald/status.json";
+pub const JSON: &str = "/status.json";
 
 /// Where the page's stylesheet is served, under the server's base.
-pub const STYLESHEET: &str = "/herald/status.css";
+pub const STYLESHEET: &str = "/status.css";
 
 /// The page's stylesheet as the page links it, beside the page.
 pub const LINKED: &str = "status.css";
@@ -54,7 +61,7 @@ pub const SIGN_IN_HEADERS: [(&str, &str); 6] = headers(
 
 /// The headers a reply at the page's paths carries, its content security
 /// policy `policy`.
-const fn headers(policy: &'static str) -> [(&'static str, &'static str); 6] {
+pub(crate) const fn headers(policy: &'static str) -> [(&'static str, &'static str); 6] {
     [
         ("content-security-policy", policy),
         ("referrer-policy", "no-referrer"),

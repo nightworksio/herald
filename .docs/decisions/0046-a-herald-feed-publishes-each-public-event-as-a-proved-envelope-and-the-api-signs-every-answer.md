@@ -1,6 +1,6 @@
 # ADR-0046: A herald feed publishes each public event as a proved envelope, and the API signs every answer
 
-**Status:** Accepted
+**Status:** Accepted; its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own
 **Date:** 2026-11-17
 
 ## Context

@@ -16,7 +16,7 @@ use crate::sql::Dialect;
 
 /// Where a herald server serves the database of the store it keeps, under
 /// `[server] base`.
-pub const STORE: &str = "/herald/store";
+pub const STORE: &str = "/store";
 
 /// How many characters of a refusal's body an error shows.
 const SHOWN: usize = 200;

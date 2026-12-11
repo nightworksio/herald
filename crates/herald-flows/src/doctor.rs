@@ -26,6 +26,7 @@ mod peers;
 mod pressing;
 mod quiet;
 mod recalls;
+mod root;
 mod sessions;
 mod standings;
 mod status;
@@ -474,6 +475,8 @@ fn hosted(config: &Config, layer: &Layer, here: &Here, findings: &mut Findings) 
             );
         }
     }
+    root::rooted(config, &mut findings.notes);
+    root::forwarded(config, &mut findings.notes);
     if !actors.is_empty()
         && layer.keyring == Memory::PerRequest
         && config.server.keys == KeyCache::Memory
@@ -528,7 +531,7 @@ fn scheduled(config: &Config, layer: &Layer, here: &Here, findings: &mut Finding
             } else {
                 ""
             };
-            findings.notes.push(format!("On the {name} layer, a round runs only when a request holding the round secret asks for it at POST /herald/round/poll, /herald/round/report or /herald/round/housekeep; have a scheduler send them{often}."));
+            findings.notes.push(format!("On the {name} layer, a round runs only when a request holding the round secret asks for it at POST /round/poll, /round/report or /round/housekeep; have a scheduler send them{often}."));
         }
     }
     let secrets = layer.round_secrets;

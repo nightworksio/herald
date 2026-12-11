@@ -23,8 +23,8 @@ mod presented;
 mod rates;
 mod sent;
 
-const INBOX: &str = "/herald/v1/inbox/inbox";
-const URL: &str = "https://herald.example/herald/v1/inbox/inbox";
+const INBOX: &str = "/v1/inbox/inbox";
+const URL: &str = "https://herald.example/v1/inbox/inbox";
 const STRANGER: [u8; 32] = [3; 32];
 const REFUSED_NOTE: &str = "A peer pushing past its rate has the nonces of at most 2400 refused requests kept in 20 minutes ([federation] refused_nonces); past them herald holds it, taking nothing of it until every request it made has expired.";
 
@@ -465,7 +465,7 @@ fn a_push_to_a_source_that_is_no_inbox_is_forbidden_and_off_the_domain_not_found
     });
     assert_eq!(off.reply.status, 404);
     let other = signed_at(
-        "https://herald.example/herald/v1/inbox/missing",
+        "https://herald.example/v1/inbox/missing",
         &body,
         (&OLD, &OLD),
         Some(nonce().as_str()),
@@ -476,7 +476,7 @@ fn a_push_to_a_source_that_is_no_inbox_is_forbidden_and_off_the_domain_not_found
         .collect();
     let missing = world.answer(&Inbound {
         method: "POST",
-        path: "/herald/v1/inbox/missing",
+        path: "/v1/inbox/missing",
         query: None,
         headers: &named,
         body: &body,
@@ -492,7 +492,7 @@ fn a_push_to_a_source_that_is_no_inbox_is_forbidden_and_off_the_domain_not_found
         ..get(INBOX)
     });
     assert_eq!(crate::harness::allowed(&got), Some("POST"));
-    assert_eq!(world.answer(&get("/herald/v1/inbox/%zz")).reply.status, 404);
+    assert_eq!(world.answer(&get("/v1/inbox/%zz")).reply.status, 404);
 }
 
 #[test]

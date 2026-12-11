@@ -53,7 +53,7 @@ fn link(key: &LinkKey, now: Timestamp) -> Link {
 fn opened(world: &World, query: Option<&str>) -> Answered {
     world.answer(&Inbound {
         query,
-        ..get("/herald/status")
+        ..get("/status")
     })
 }
 

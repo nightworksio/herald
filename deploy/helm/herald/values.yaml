@@ -20,6 +20,8 @@ server:
   listen: null
   base: null
   url: null
+  # "page", "none", or a map such as { redirect: "https://herald.example.org" }
+  root: null
   jobs: null
   queue: null
   connections: null

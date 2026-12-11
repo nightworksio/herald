@@ -48,6 +48,9 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- define "herald.toml" -}}
 {{ .Values.config | trimSuffix "\n" }}
 {{- include "herald.table" (list "server" .Values.server) }}
+{{- if kindIs "map" .Values.server.root }}
+{{- include "herald.table" (list "server.root" .Values.server.root) }}
+{{- end }}
 {{- include "herald.table" (list "server.keys" .Values.server.keys) }}
 {{- include "herald.table" (list "server.inbound" .Values.server.inbound) }}
 {{- include "herald.table" (list "server.sessions" .Values.server.sessions) }}

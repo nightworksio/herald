@@ -4,7 +4,7 @@ use herald_core::{bearer, same, status};
 use herald_pieces::{MOST, PIECE, Step, removed, written};
 
 /// Where the writer answers: this, then herald's name of a secret.
-pub const ROUTE: &str = "/herald/pieces/";
+pub const ROUTE: &str = "/pieces/";
 
 /// The Spin variable that holds the writer's own secret.
 pub const SECRET: &str = "herald_pieces_secret";

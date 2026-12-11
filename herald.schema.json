@@ -819,7 +819,7 @@
           "const": "server"
         },
         {
-          "description": "By a merge round on any host: `herald merge`, a host's timer,\nor `POST /herald/round/merge` carrying the round secret.",
+          "description": "By a merge round on any host: `herald merge`, a host's timer,\nor `POST /round/merge` carrying the round secret.",
           "type": "string",
           "const": "rounds"
         },
@@ -5079,7 +5079,7 @@
               }
             },
             "inbox": {
-              "description": "The peer's herald source taking the pushes, whose inbox is\n`/herald/v1/inbox/<inbox>` under the peer's URL.",
+              "description": "The peer's herald source taking the pushes, whose inbox is\n`/v1/inbox/<inbox>` under the peer's URL.",
               "type": [
                 "string",
                 "object"
@@ -10775,6 +10775,81 @@
         }
       ]
     },
+    "Root": {
+      "description": "What `/` under the base answers.",
+      "anyOf": [
+        {
+          "description": "`\"page\"` where absent, herald's own page, telling the newest 10\nentries its feeds list and linking only what the host already serves\nto anyone; or `\"none\"`, a 404, as a path herald does not serve.",
+          "$ref": "#/$defs/RootName"
+        },
+        {
+          "description": "herald's own page, telling as many of the newest entries its feeds\nlist as this says.",
+          "$ref": "#/$defs/RootPage"
+        },
+        {
+          "description": "A `GET` of `/` sent on to another address, answered 303.",
+          "$ref": "#/$defs/RootRedirect"
+        }
+      ]
+    },
+    "RootName": {
+      "description": "herald's own page at `/`, or none.",
+      "oneOf": [
+        {
+          "description": "herald's own page.",
+          "type": "string",
+          "const": "page"
+        },
+        {
+          "description": "No page: a 404.",
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "$ref": "#/$defs/Variable"
+        }
+      ]
+    },
+    "RootPage": {
+      "description": "herald's own page at `/`, and how many entries it tells.",
+      "type": "object",
+      "properties": {
+        "entries": {
+          "description": "How many of the newest entries the instance's feeds list the page\ntells, newest first, each with its notes: from 0, the page's links\nalone, to 80.",
+          "type": "integer",
+          "format": "uint",
+          "maximum": 80,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "entries"
+      ]
+    },
+    "RootRedirect": {
+      "description": "A redirect from `/` to another address.",
+      "type": "object",
+      "properties": {
+        "redirect": {
+          "description": "The address `/` is sent to, such as `https://herald.build`: HTTPS,\nor plain HTTP on a loopback host, naming no user.",
+          "type": [
+            "string",
+            "object"
+          ],
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/Variable"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "redirect"
+      ]
+    },
     "Rotation": {
       "description": "Whether a peer's own signed statement may replace the keys pinned for\nit.",
       "oneOf": [
@@ -11306,7 +11381,7 @@
           "$ref": "#/$defs/Duration"
         },
         "base": {
-          "description": "The path every endpoint is served under, for a reverse proxy that\nserves herald beside other things, as \"/herald\"; the root where\nabsent. herald's ActivityPub actors' ids are under it too.",
+          "description": "The path every endpoint is served under, for a reverse proxy that\nserves herald beside other things, as \"/herald\"; the root where\nabsent. herald's ActivityPub actors' ids are under it too, and so\nare its `/.well-known/` documents: the site serving the host's root\nforwards `/.well-known/herald`, `/.well-known/webfinger` and\n`/.well-known/nodeinfo` to them, as `herald doctor` notes.",
           "type": [
             "string",
             "object"
@@ -11384,6 +11459,10 @@
         "read": {
           "description": "How long a connection may take to send a request's headers; \"30s\"\nwhere absent.",
           "$ref": "#/$defs/Duration"
+        },
+        "root": {
+          "description": "What `/` under `base` answers: `\"page\"` where absent, herald's own\npage, naming herald, telling the newest 10 entries its feeds list and\nlinking only what the host already serves to anyone, its discovery\ndocument, feeds and actors; `{ entries = N }`, the page telling the\nnewest `N`, from 0, links alone, to 80; `\"none\"`, a 404, as a path\nherald does not serve; or `{ redirect = \"https://…\" }`, a redirect to\nthat address, HTTPS, or plain HTTP on a loopback host.",
+          "$ref": "#/$defs/Root"
         },
         "sessions": {
           "description": "How a session a destination holds waits before it connects again.",
@@ -15498,7 +15577,7 @@
                 "object"
               ],
               "examples": [
-                "https://herald.example.net/herald/v1/feeds/releases"
+                "https://herald.example.net/v1/feeds/releases"
               ],
               "if": {
                 "type": "object"
@@ -15539,7 +15618,7 @@
           "$ref": "#/$defs/StatusProxy"
         },
         "serve": {
-          "description": "Whether the server serves the status page at `/herald/status`, its\nJSON at `/herald/status.json` and its stylesheet at\n`/herald/status.css`, under `[server] base`: false where absent, so\nthose paths are answered as no page.",
+          "description": "Whether the server serves the status page at `/status`, its\nJSON at `/status.json` and its stylesheet at\n`/status.css`, under `[server] base`: false where absent, so\nthose paths are answered as no page.",
           "type": "boolean"
         },
         "sign_in": {
@@ -15547,7 +15626,7 @@
           "$ref": "#/$defs/StatusSignIn"
         },
         "tokens": {
-          "description": "The SHA-256 of each token that reads the page's JSON, written\n`sha256:` and 64 lowercase hex digits, as `herald token status`\nprints it. Each is scoped to `status:read`: it reads\n`/herald/status.json` and nothing else, sent as\n`Authorization: Bearer <token>`. A token is rotated by adding the new\none before the old one is removed. With none, the JSON is read by no\none.",
+          "description": "The SHA-256 of each token that reads the page's JSON, written\n`sha256:` and 64 lowercase hex digits, as `herald token status`\nprints it. Each is scoped to `status:read`: it reads\n`/status.json` and nothing else, sent as\n`Authorization: Bearer <token>`. A token is rotated by adding the new\none before the old one is removed. With none, the JSON is read by no\none.",
           "type": "array",
           "default": [],
           "items": {
@@ -15645,7 +15724,7 @@
           "$ref": "#/$defs/SecretRef"
         },
         "flows": {
-          "description": "The ways the page offers to sign in: `\"device\"`, a code shown on the\npage and entered at the forge, needing no client secret; and\n`\"redirect\"`, the forge's own sign-in page, which sends the viewer\nback to `/herald/status/signed-in` under `[server] url`, the\ncallback the forge's application names. `[\"device\"]` where absent.",
+          "description": "The ways the page offers to sign in: `\"device\"`, a code shown on the\npage and entered at the forge, needing no client secret; and\n`\"redirect\"`, the forge's own sign-in page, which sends the viewer\nback to `/status/signed-in` under `[server] url`, the\ncallback the forge's application names. `[\"device\"]` where absent.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/StatusSignInFlow"
@@ -15901,7 +15980,7 @@
               "$ref": "#/$defs/SecretRef"
             },
             "tokens": {
-              "description": "The SHA-256 of each token the Worker's store endpoint,\n`/herald/store`, takes, written `sha256:` and 64 lowercase hex\ndigits, as `herald token store` prints it, each sent as\n`Authorization: Bearer <token>`: whoever holds one runs the\nstatements herald keeps its records with there, so reads and writes\nevery record the store keeps, sealed ones as sealed (ADR-0119). A\ntoken is rotated by adding the new one before the old one is\nremoved. With none, the Worker serves no store endpoint.",
+              "description": "The SHA-256 of each token the Worker's store endpoint,\n`/store`, takes, written `sha256:` and 64 lowercase hex\ndigits, as `herald token store` prints it, each sent as\n`Authorization: Bearer <token>`: whoever holds one runs the\nstatements herald keeps its records with there, so reads and writes\nevery record the store keeps, sealed ones as sealed (ADR-0119). A\ntoken is rotated by adding the new one before the old one is\nremoved. With none, the Worker serves no store endpoint.",
               "type": "array",
               "default": [],
               "items": {
@@ -15989,7 +16068,7 @@
               "$ref": "#/$defs/SecretRef"
             },
             "tokens": {
-              "description": "The SHA-256 of each token the Worker's store endpoint,\n`/herald/store`, takes, written `sha256:` and 64 lowercase hex\ndigits, as `herald token store` prints it, each sent as\n`Authorization: Bearer <token>`: whoever holds one runs the\nstatements herald keeps its records with there, so reads and writes\nevery record the store keeps, sealed ones as sealed (ADR-0119). A\ntoken is rotated by adding the new one before the old one is\nremoved. With none, the Worker serves no store endpoint.",
+              "description": "The SHA-256 of each token the Worker's store endpoint,\n`/store`, takes, written `sha256:` and 64 lowercase hex\ndigits, as `herald token store` prints it, each sent as\n`Authorization: Bearer <token>`: whoever holds one runs the\nstatements herald keeps its records with there, so reads and writes\nevery record the store keeps, sealed ones as sealed (ADR-0119). A\ntoken is rotated by adding the new one before the old one is\nremoved. With none, the Worker serves no store endpoint.",
               "type": "array",
               "default": [],
               "items": {

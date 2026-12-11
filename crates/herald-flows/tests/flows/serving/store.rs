@@ -1,4 +1,4 @@
-//! The store a Worker keeps, served at `/herald/store` to a token
+//! The store a Worker keeps, served at `/store` to a token
 //! `[store] tokens` holds and to no `[status]` token: only herald's own
 //! statements, run in one transaction of the Worker's database, every
 //! reply uncached (ADR-0119).
@@ -50,7 +50,7 @@ fn posted<'a>(headers: &'a [(&'a str, &'a str)], body: &'a [u8]) -> Inbound<'a> 
         method: "POST",
         headers,
         body,
-        ..get("/herald/store")
+        ..get("/store")
     }
 }
 
@@ -128,7 +128,7 @@ fn the_store_is_refused_without_a_store_token_even_to_a_status_token_and_runs_no
     }
     let fetched = world.answer(&Inbound {
         headers: &BEARER,
-        ..get("/herald/store")
+        ..get("/store")
     });
     assert_eq!(fetched.reply.status, 405);
     assert_eq!(world.kept.as_ref().unwrap().sent().len(), 0);

@@ -295,14 +295,10 @@ fn every_reply_is_uncached_unframed_unreferred_and_reaches_nothing_but_herald() 
     );
     assert_eq!(
         (PAGE, JSON, STYLESHEET),
-        (
-            "/herald/status",
-            "/herald/status.json",
-            "/herald/status.css"
-        )
+        ("/status", "/status.json", "/status.css")
     );
-    assert_eq!(STYLESHEET, format!("/herald/{LINKED}"));
-    assert!(PAGE.starts_with("/herald/") && !PAGE["/herald/".len()..].contains('/'));
+    assert_eq!(STYLESHEET, format!("/{LINKED}"));
+    assert!(PAGE.starts_with('/') && !PAGE[1..].contains('/'));
 }
 
 #[test]

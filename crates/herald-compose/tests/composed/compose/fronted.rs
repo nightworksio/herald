@@ -38,7 +38,7 @@ fn an_opener_reaches_a_worker_s_database_at_its_store_endpoint_with_the_store_to
     let body: &'static str = Box::leak(opened().into_boxed_str());
     let host = Arc::new(Hosting {
         secrets: FakeSecrets::default().with("WORKER_TOKEN", "t0ken"),
-        answers: Answering::of(vec![("/herald/store", body)]),
+        answers: Answering::of(vec![("/store", body)]),
         ..Hosting::default()
     });
     let fronted = || {
@@ -121,7 +121,7 @@ fn the_cli_s_layer_reaches_a_worker_s_store_under_server_url_alone() {
         loaded("[store]\nkind = \"durable-object\"\n[server]\nurl = \"https://herald.example\"\n");
     let host = Hosting {
         secrets: FakeSecrets::default().with("HERALD_STORE_TOKEN", "t0ken"),
-        answers: Answering::of(vec![("/herald/store", body)]),
+        answers: Answering::of(vec![("/store", body)]),
         ..Hosting::default()
     };
     let composed = pollster::block_on(Composed::new(
@@ -155,7 +155,7 @@ fn a_worker_serves_its_store_to_a_store_token_alone_and_none_where_it_holds_none
         let bearer = format!("Bearer {TOKEN}");
         let inbound = Inbound {
             method: "POST",
-            path: "/herald/store",
+            path: "/store",
             query: None,
             headers: &[("Authorization", bearer.as_str())],
             body: &body,

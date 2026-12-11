@@ -29,7 +29,7 @@ pub struct StoreOptions {
     /// (ADR-0005); records are not sealed where absent.
     pub key: Option<SecretRef>,
     /// The SHA-256 of each token the Worker's store endpoint,
-    /// `/herald/store`, takes, written `sha256:` and 64 lowercase hex
+    /// `/store`, takes, written `sha256:` and 64 lowercase hex
     /// digits, as `herald token store` prints it, each sent as
     /// `Authorization: Bearer <token>`: whoever holds one runs the
     /// statements herald keeps its records with there, so reads and writes

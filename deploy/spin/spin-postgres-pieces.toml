@@ -28,7 +28,7 @@ required = true
 secret = true
 
 [[trigger.http]]
-route = "/herald/pieces/..."
+route = "/pieces/..."
 component = "herald-pieces"
 
 [component.herald-pieces]

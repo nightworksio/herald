@@ -123,6 +123,10 @@ fn an_actor_served_under_a_base_names_every_id_under_it_and_keeps_its_handle() {
         document["endpoints"]["sharedInbox"],
         "https://herald.example/herald/inbox"
     );
+    assert_eq!(
+        document["icon"]["url"],
+        "https://herald.example/herald/mark.png"
+    );
 }
 
 fn announcement() -> herald_core::Announcement {
@@ -300,6 +304,14 @@ fn its_documents_name_the_actor_its_key_and_its_inboxes() {
     assert_eq!(document["followers"], format!("{ACTOR}/followers"));
     assert_eq!(document["outbox"], format!("{ACTOR}/outbox"));
     assert_eq!(document["manuallyApprovesFollowers"], true);
+    assert_eq!(
+        document["icon"],
+        serde_json::json!({
+            "type": "Image",
+            "mediaType": "image/png",
+            "url": "https://herald.example/mark.png",
+        })
+    );
     assert_eq!(
         document["endpoints"]["sharedInbox"],
         "https://herald.example/inbox"

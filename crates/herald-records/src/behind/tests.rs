@@ -3,7 +3,7 @@ use herald_testing::{ScriptedHttp, ScriptedSql};
 
 use super::*;
 
-const URL: &str = "https://herald.example/herald/store";
+const URL: &str = "https://herald.example/store";
 
 fn read(path: &str) -> Statement {
     Statement::query(Dialect::Sqlite.read(), vec![Value::Text(path.to_owned())])

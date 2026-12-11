@@ -1,6 +1,6 @@
 # ADR-0055: A report announces a view of open pull requests once a window
 
-**Status:** Accepted; `herald queue` withholding private repositories' rows too extended by [ADR-0069](0069-herald-s-commands-withhold-private-repositories-rows-unless-their-output-is-said-private.md); decision 1's authors' association and `not` amended in place on 2026-12-05; the bump patterns' `{from}` placeholder added by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md)
+**Status:** Accepted; `herald queue` withholding private repositories' rows too extended by [ADR-0069](0069-herald-s-commands-withhold-private-repositories-rows-unless-their-output-is-said-private.md); decision 1's authors' association and `not` amended in place on 2026-12-05; the bump patterns' `{from}` placeholder added by [ADR-0124](0124-a-rule-enters-a-pull-request-into-a-merge-queue-by-the-facts-herald-reads-of-it-and-is-judged-again-before-each-step.md); its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own
 **Date:** 2026-11-18
 
 ## Context

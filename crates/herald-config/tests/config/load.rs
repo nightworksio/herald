@@ -301,12 +301,12 @@ fn every_source_kind_loads_as_itself() {
                     .replace("kinds = [\"release\"]", "kinds = [\"package-version\"]");
         } else if kind == "herald" {
             text = text.replace(
-                    "repository = \"nightworksio/php-mutation-gate\"",
-                    &format!(
-                        "url = \"https://herald.example.net/herald/v1/feeds/releases\"\nkeys = [\"{}\"]",
-                        herald_peers::multibase::ed25519_public(&[7; 32])
-                    ),
-                );
+                "repository = \"nightworksio/php-mutation-gate\"",
+                &format!(
+                    "url = \"https://herald.example.net/v1/feeds/releases\"\nkeys = [\"{}\"]",
+                    herald_peers::multibase::ed25519_public(&[7; 32])
+                ),
+            );
         } else if !forge {
             let package = match kind {
                 "crates-io" => "herald",

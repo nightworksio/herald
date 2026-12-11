@@ -1,6 +1,6 @@
 # ADR-0060: a static host serves the feeds as a signed log
 
-**Status:** Accepted
+**Status:** Accepted; its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own
 **Date:** 2026-11-19
 
 ## Context

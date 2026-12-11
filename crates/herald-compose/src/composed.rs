@@ -408,7 +408,9 @@ impl<'o, H: Host + 'o> Composed<'o, H> {
     where
         H: Send,
     {
-        if let Some(round) = Round::named(inbound.method, inbound.path) {
+        if let Some(round) = herald_flows::under(&self.config.server.base, inbound.path)
+            .and_then(|path| Round::named(inbound.method, path))
+        {
             return self.round(round, inbound.header("authorization")).await;
         }
         if inbound.body.len() > self.config.server.body {

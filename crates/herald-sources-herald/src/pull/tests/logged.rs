@@ -7,7 +7,7 @@ use herald_peers::pages::{Log, Logged, Written, statement};
 use super::*;
 
 const SIGNATURE: &str = "https://peer.example/.well-known/herald.sig";
-const OLDER: &str = "https://peer.example/herald/v1/pages/releases/8";
+const OLDER: &str = "https://peer.example/v1/pages/releases/8";
 
 const INSTANCE: Instance<'static> = Instance {
     domain: DOMAIN,

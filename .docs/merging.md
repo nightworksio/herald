@@ -484,7 +484,7 @@ With `applied_by = "rounds"`, a merge round takes those steps, on any
 host: `herald merge` in a scheduled workflow, the platform's poll
 trigger (a Lambda schedule, a Worker, Deno Deploy, Vercel or Netlify
 cron), `herald server`'s `[schedule] poll`, or `POST
-/herald/round/merge` carrying `HERALD_ROUND_SECRET`. With `applied_by =
+/round/merge` carrying `HERALD_ROUND_SECRET`. With `applied_by =
 "server"`, the host serving herald's endpoint takes them in its merge
 rounds and as each webhook of the queue's source wakes it:
 

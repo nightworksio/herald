@@ -11,6 +11,10 @@ use crate::discovery::{API, Instance, address};
 use crate::jcs::{Uncanonical, canonical};
 use crate::proof::PROOF;
 
+mod shown;
+
+pub use shown::{Shown, shown};
+
 /// Where the feeds are served, under the API, before a feed's name.
 pub const FEEDS: &str = "/feeds/";
 /// The query naming the sequence a page lists the envelopes before.

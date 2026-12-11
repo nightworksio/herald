@@ -13,7 +13,7 @@ const INSTANCE: Instance<'static> = Instance {
     repository: "https://github.com/nightworksio/herald",
 };
 
-const FEED: &str = "https://herald.example/h/herald/v1/feeds/releases";
+const FEED: &str = "https://herald.example/h/v1/feeds/releases";
 
 fn event(origin: bool) -> Event {
     let mut written = json!({

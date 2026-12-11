@@ -76,6 +76,12 @@ impl Address {
         self.0.path()
     }
 
+    /// It as WHATWG writes it.
+    #[must_use]
+    pub fn written(&self) -> &str {
+        self.0.as_str()
+    }
+
     /// Whether it is `https`, names no user, and carries no query or
     /// fragment.
     #[must_use]
@@ -204,6 +210,20 @@ mod tests {
                 .path(),
             "/_services/token"
         );
+    }
+
+    #[test]
+    fn an_address_is_written_as_whatwg_writes_it() {
+        for (url, written) in [
+            ("https://Docs.Example", "https://docs.example/"),
+            (
+                "https://docs.example/a b\\c\td",
+                "https://docs.example/a%20b/cd",
+            ),
+            ("http://[::1]:80/x?y#z", "http://[::1]/x?y#z"),
+        ] {
+            assert_eq!(Address::parse(url).unwrap().written(), written, "{url}");
+        }
     }
 
     #[test]
