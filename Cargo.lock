@@ -1312,6 +1312,7 @@ dependencies = [
  "base64",
  "jiff",
  "lunarlight-crypto",
+ "lunarlight-glob",
  "lunarlight-token",
  "lunarlight-version",
  "minijinja",
@@ -1766,6 +1767,7 @@ dependencies = [
  "herald-testing",
  "herald-wire",
  "jiff",
+ "lunarlight-codeowners",
  "pollster",
  "proptest",
  "schemars",
@@ -2675,6 +2677,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-codeowners"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "lunarlight-glob",
+ "lunarlight-named",
+ "regex",
+]
+
+[[package]]
 name = "lunarlight-crypto"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
@@ -2706,6 +2718,11 @@ dependencies = [
  "lunarlight-socket",
  "url",
 ]
+
+[[package]]
+name = "lunarlight-glob"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
 
 [[package]]
 name = "lunarlight-http"

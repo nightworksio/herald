@@ -129,6 +129,8 @@ crate.
    | `herald-ports`: `Retry`, its doubled wait | `lunarlight-backoff`: `Backoff::wait` |
    | `herald-oauth`: `microsoft::Cloud`'s hosts, the client credentials grant's scope | `lunarlight-oauth`: `vendors::microsoft::Cloud`, `default_scope` |
    | `herald-oauth`: `google::TOKEN_URL`, the assertion's grant type | `lunarlight-oauth`: `vendors::google::TOKEN_URL`, `JWT_BEARER` |
+   | `herald-core`: `Glob` | `lunarlight-glob`: `Glob` over a whole name, strict, its classes read |
+   | `herald-sources-forge`: `Forge::codeowners`, the places a forge looks | `lunarlight-codeowners`: `Forge::places` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -177,6 +179,14 @@ crate.
      | either of them carried in a mapped, translated, NAT64 or 6to4 IPv6 address | public | refused | refused |
      | an IPv4-compatible address in `::/96` carrying a public IPv4 address, such as `::93.184.216.34` | refused | public | refused |
      | an ISATAP address carrying an IPv4 address Lunarlight refuses, such as `2606:4700::200:5efe:10.0.0.1` | public | refused | refused |
+
+   - `Glob`: a class whose range runs from a later character to an
+     earlier one, such as `[c-a]`, is refused when the config loads, as
+     "ranges backward in a [", where herald's own reading swapped its
+     ends. Whether two globs overlap is worked out exactly, so a negated
+     class overlaps another class only where a character is in both,
+     where herald's own rule said any negated class overlapped any
+     class. Decided on 2026-12-11.
 
 ## Alternatives considered
 

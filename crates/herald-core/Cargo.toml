@@ -13,6 +13,7 @@ publish.workspace = true
 base64.workspace = true
 jiff.workspace = true
 lunarlight-crypto.workspace = true
+lunarlight-glob.workspace = true
 lunarlight-token.workspace = true
 lunarlight-version.workspace = true
 minijinja.workspace = true

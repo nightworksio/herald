@@ -762,39 +762,6 @@ fn signals_name_something_and_a_gitlab_source_tells_no_pre_release_by_a_flag() {
 }
 
 #[test]
-fn two_overrides_as_narrow_as_each_other_tie_on_signals_and_prerelease_alone() {
-    let both = |one: Override, other: Override| {
-        SourceOptions {
-            repositories: BTreeMap::from([
-                ("plugin-*".to_owned(), one),
-                ("*-sonarr".to_owned(), other),
-            ]),
-            ..owner("a")
-        }
-        .check(Forge::GitHub)
-    };
-    assert_eq!(
-        both(
-            signalled(&[Signal::Tag], None),
-            signalled(&[Signal::Release], None)
-        ),
-        Err("repositories \"*-sonarr\" and \"plugin-*\" both set signals, are as narrow as each other and could both name one repository; make one narrower".to_owned())
-    );
-    let ruled = |prerelease| Override {
-        prerelease: Some(prerelease),
-        ..Override::default()
-    };
-    assert_eq!(
-        both(ruled(PrereleaseRule::Tag), ruled(PrereleaseRule::Flag)),
-        Err("repositories \"*-sonarr\" and \"plugin-*\" both set prerelease, are as narrow as each other and could both name one repository; make one narrower".to_owned())
-    );
-    assert_eq!(
-        both(signalled(&[Signal::Tag], None), ruled(PrereleaseRule::Flag)),
-        Ok(())
-    );
-}
-
-#[test]
 fn prefer_and_its_window_choose_between_a_tag_and_its_release_and_nothing_else() {
     let repository = |signals: Option<Vec<Signal>>| SourceOptions {
         repository: Some("a/b".to_owned()),
@@ -993,6 +960,7 @@ mod areas;
 mod codeowners;
 mod issues;
 mod merging;
+mod overlaps;
 mod packages;
 mod pulls;
 mod routes;
