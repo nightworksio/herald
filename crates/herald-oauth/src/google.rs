@@ -6,6 +6,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use herald_ports::{Request, Secret};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_oauth::JWT_BEARER;
 use serde_json::json;
 
 use crate::{asking, form};
@@ -13,19 +14,11 @@ use crate::{asking, form};
 /// Google's sign-in service, as a refusal names it.
 pub const SIGN_IN: &str = "Google's sign-in service";
 
-/// Where every Google token is asked for
-/// (<https://developers.google.com/identity/protocols/oauth2/web-server>,
-/// "Refreshing an access token";
-/// <https://developers.google.com/identity/protocols/oauth2/service-account>,
-/// whose assertion's `aud` is "always" this URL).
-pub const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
+pub use lunarlight_oauth::vendors::google::TOKEN_URL;
 
 /// The longest a token is held, and the longest an assertion is valid:
 /// "a maximum of 1 hour after the issued time" (the service account page).
 pub const LIFETIME: SignedDuration = SignedDuration::from_secs(3600);
-
-/// The grant a signed assertion is exchanged by (the service account page).
-const JWT_BEARER: &str = "urn:ietf:params:oauth:grant-type:jwt-bearer";
 
 /// The header of every assertion: RS256, the one algorithm Google takes
 /// (the service account page, "only one value").

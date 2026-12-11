@@ -23,8 +23,10 @@ time, and printing.
    `herald-peers`, `herald-records` and `herald-wire`**, and they may name
    `base64`, `hmac`, `jiff`, `serde`, `serde_json`, `sha2` and `yaml-rust2`
    from outside the workspace, and the Lunarlight crates `lunarlight-aws`,
-   `lunarlight-http` and `lunarlight-secret`, which `herald-aws` signs with
-   (ADR-0143). `yaml-rust2` is the parser under the bounded YAML document
+   `lunarlight-crypto`, `lunarlight-http`, `lunarlight-oauth` and
+   `lunarlight-secret` (ADR-0143): `herald-aws` signs with them,
+   `herald-keys` reads keys with them, and `herald-oauth` takes its
+   vendors' addresses from them. `yaml-rust2` is the parser under the bounded YAML document
    `herald-wire` reads, which the importer and a forge source's read of a
    repository's workflows share.
 2. **Every workspace crate has a place.** The placement test lists each one,

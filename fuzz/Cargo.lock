@@ -525,6 +525,7 @@ dependencies = [
  "herald-core",
  "herald-ports",
  "jiff",
+ "lunarlight-oauth",
  "serde",
  "serde_json",
 ]
@@ -1164,6 +1165,24 @@ source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4d
 name = "lunarlight-named"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+
+[[package]]
+name = "lunarlight-oauth"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "base64",
+ "form_urlencoded",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "sha2",
+ "zeroize",
+]
 
 [[package]]
 name = "lunarlight-port"

@@ -127,6 +127,8 @@ crate.
    | `herald`: `output::escaped` | `lunarlight-ci`: `escape_message` |
    | `herald-core`: `TokenHash`, `token_hash` | `lunarlight-token`: `Hash` |
    | `herald-ports`: `Retry`, its doubled wait | `lunarlight-backoff`: `Backoff::wait` |
+   | `herald-oauth`: `microsoft::Cloud`'s hosts, the client credentials grant's scope | `lunarlight-oauth`: `vendors::microsoft::Cloud`, `default_scope` |
+   | `herald-oauth`: `google::TOKEN_URL`, the assertion's grant type | `lunarlight-oauth`: `vendors::google::TOKEN_URL`, `JWT_BEARER` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:

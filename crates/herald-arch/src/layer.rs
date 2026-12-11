@@ -123,6 +123,7 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
             "lunarlight-aws",
             "lunarlight-crypto",
             "lunarlight-http",
+            "lunarlight-oauth",
             "lunarlight-secret",
             "serde",
             "serde_json",
