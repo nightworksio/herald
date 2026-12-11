@@ -1,6 +1,6 @@
 # ADR-0070: The nightly run mutates what changed, and the weekly run everything
 
-**Status:** Accepted; decisions 2 and 3 amended in place on 2026-12-09, under which a change to Cargo.lock, the root Cargo.toml or a file the crates read mutates the crates it reaches, and a version changed alone reaches none; decision 6's rate, its parallel shards and how a mutant builds, and decision 7's rates, amended in place on 2026-12-09; decisions 2 and 3 amended in place on 2026-12-10, under which the documentation, the deployments, the dogfood configs and the Action's tests the crates read, and `ci.yml`, mutate the crates reading them, `ci.yml` the whole workspace only where its top level or its jobs' names change, and `install-tool.sh` only where the pin of a tool the mutants jobs install changes
+**Status:** Accepted; decisions 2 and 3 amended in place on 2026-12-09, under which a change to Cargo.lock, the root Cargo.toml or a file the crates read mutates the crates it reaches, and a version changed alone reaches none; decision 6's rate, its parallel shards and how a mutant builds, and decision 7's rates, amended in place on 2026-12-09; decisions 2 and 3 amended in place on 2026-12-10, under which the documentation, the deployments, the dogfood configs and the Action's tests the crates read, and `ci.yml`, mutate the crates reading them, `ci.yml` the whole workspace only where its top level or its jobs' names change, and `install-tool.sh` only where the pin of a tool the mutants jobs install changes; decision 2 amended in place on 2026-12-10 by [ADR-0145](0145-each-heavy-job-runs-where-the-change-reaches-what-it-builds-or-reads.md), under which the reach analysis is `reach.py`, which `mutated.py` mutates by, and a file the release stamps, changed in its version alone, reaches nothing, its readers included, and a `[workspace.package]` key that changes no compiled code, such as `rust-version`, only the members reading the variable it sets
 **Date:** 2026-11-21
 
 ## Context
@@ -65,7 +65,9 @@ of them in 35 shards (`cargo mutants --list`), with the runtime jobs.
    and weekly at 02:17 UTC on Saturday. The cron a scheduled run started by
    tells the two apart.
 2. **What each run mutates.** One job, `mutants-scope`, decides it through
-   `.github/scripts/mutated.py`, and every mutants job reads its outputs:
+   `.github/scripts/mutated.py`, by the reach `.github/scripts/reach.py`
+   tells, which decides ci's, fuzz's and codeql's other heavy jobs too
+   (ADR-0145); every mutants job reads its outputs:
    - **A pull request** mutates its diff (ADR-0008).
    - **The weekly run and a run started by hand** mutate the whole
      workspace, a run started by hand only what it names (8).
@@ -162,9 +164,18 @@ of them in 35 shards (`cargo mutants --list`), with the runtime jobs.
        `wasm-bindgen-test-runner`, `wasmtime` and `viceroy`. Another
        tool's pin, or the download, the checksum and the extraction every
        tool shares, can fail an install but not change a mutant's outcome.
-     - **A version** changed alone, a member's `Cargo.lock` entry changed
-       in its `version` alone or `[workspace.package]`'s `version`, reaches
-       no crate.
+     - **A version** changed alone reaches no crate, and no reader of the
+       file it is in: the root `Cargo.toml` in `[workspace.package]`'s
+       `version` alone, a `Cargo.lock` in the versions of the packages it
+       builds from a path alone, the Helm chart in its top-level `version`
+       and `appVersion` alone, and the Spin manifest in its
+       `[application]` version alone, each read at both commits with
+       `git show` (ADR-0145 decision 4).
+     - **A `[workspace.package]` key that changes no compiled code**, such
+       as `rust-version`, the licence or the authors, reaches only the
+       members whose sources name the `CARGO_PKG_` variable it sets, with
+       their dependents; the edition and any other key, the whole
+       workspace (ADR-0145 decision 5).
 
      A package changed in `Cargo.lock`, a workspace dependency changed and
      a file read by code compiled into a crate also mutate every member

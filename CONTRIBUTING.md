@@ -25,7 +25,8 @@ what you changed:
 | Markdown | `markdownlint-cli2 "**/*.md"` and `lychee --config lychee.toml .` |
 | a workflow | `actionlint` and `zizmor .` |
 
-Leave these to CI, which runs them on every pull request:
+Leave these to CI, which runs each on a pull request whose diff reaches
+what it builds or reads (ADR-0145):
 
 - **coverage**, `cargo llvm-cov nextest`, which fails under 100% of lines;
 - **mutation testing**, cargo-mutants in shards, which fails on any missed

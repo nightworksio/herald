@@ -1,5 +1,4 @@
 """A CI tool's install, .github/scripts/install-tool.sh: python3 -m unittest discover .github/scripts"""
-import os
 import pathlib
 import re
 import shutil
