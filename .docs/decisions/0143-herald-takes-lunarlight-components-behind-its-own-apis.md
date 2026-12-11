@@ -133,6 +133,7 @@ crate.
    | `herald-sources-forge`: `Forge::codeowners`, the places a forge looks | `lunarlight-codeowners`: `Forge::places` |
    | `herald-core`: `IdToken::{held_to, screened, checked, meant_for}`, `TokenRules` | `lunarlight-webhook` with `id-token`: `openid::Rules::{new, jwt}`, `screen`, `check` |
    | `herald-core`: `ClaimPattern::matches` | `lunarlight-glob`: `Glob` over `/`-parted segments |
+   | `herald-sources-feed`: `Feed::entries`, the reading of RSS, Atom and JSON Feed | `lunarlight-feed`: `read`, `Entry::written_link` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -207,6 +208,13 @@ crate.
    - `ClaimPattern`: a pattern of more than 4096 bytes is refused when the
      config loads, where herald's own rule matched patterns of any length.
      Decided on 2026-12-11.
+   - `Feed::entries`: a feed is read by Lunarlight's feed reader. HTML that
+     a summary or a content writes as elements is kept as markup and shown
+     as Markdown, where herald's own reader kept its text alone; a feed
+     that nests more than 128 deep is refused; and a feed may be a JSON
+     Feed as well as RSS or Atom, which the `Accept` header herald sends
+     names. An entry's link is the one it writes, as Lunarlight's
+     `written_link` gives it. Decided on 2026-12-11.
 
 ## Alternatives considered
 

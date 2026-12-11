@@ -3757,17 +3757,17 @@ A container image's tags on any registry serving the OCI Distribution API.
 
 ### `sources.<name>` of kind `feed`
 
-An RSS or Atom feed's entries.
+An RSS, Atom or JSON Feed feed's entries.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `sources.<name>` | table | An RSS or Atom feed's entries. |
+| `sources.<name>` | table | An RSS, Atom or JSON Feed feed's entries. |
 | `sources.<name>.backfill` | integer | How many of the newest entries the first poll announces; none where absent (ADR-0003). |
 | `sources.<name>.kind` | string |  |
 | `sources.<name>.page` | integer | How many of the newest entries one poll reads; 30 where absent. |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB" where absent, and at most four times that. |
 | `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
-| `sources.<name>.url` | string | The feed's URL, RSS 2.0 or Atom 1.0. |
+| `sources.<name>.url` | string | The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1. |
 
 ### `sources.<name>` of kind `herald`
 

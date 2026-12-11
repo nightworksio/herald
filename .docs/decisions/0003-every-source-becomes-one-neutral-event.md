@@ -1,6 +1,6 @@
 # ADR-0003: Every source becomes one neutral event, parsed without I/O
 
-**Status:** Accepted; the `kind`, `version` and `prerelease` fields superseded by [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md), under which a kind is data and an event carries its kind's attributes; the registry and forge host in an identity extended by [ADR-0023](0023-urls-are-read-one-way-in-the-core-text-is-escaped-one-way-and-a-registry-names-its-events-by-its-kind.md); a forge source that names an owner extended by [ADR-0029](0029-an-owner-source-polls-each-repository-it-takes-on-its-own.md); a forge source's tags and its pre-release rule extended by [ADR-0031](0031-a-source-announces-releases-tags-or-both-and-tells-a-pre-release-by-its-own-rule.md); decision 4 extended by [ADR-0127](0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md), under which a signal a source takes later is first polled as a new source is; `page` extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll reads a listing back until it reaches what the poll before read; a route's `versions` taking a regular expression and `not` amended in place on 2026-12-05; a forge source's deployments extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md)
+**Status:** Accepted; the `kind`, `version` and `prerelease` fields superseded by [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md), under which a kind is data and an event carries its kind's attributes; the registry and forge host in an identity extended by [ADR-0023](0023-urls-are-read-one-way-in-the-core-text-is-escaped-one-way-and-a-registry-names-its-events-by-its-kind.md); a forge source that names an owner extended by [ADR-0029](0029-an-owner-source-polls-each-repository-it-takes-on-its-own.md); a forge source's tags and its pre-release rule extended by [ADR-0031](0031-a-source-announces-releases-tags-or-both-and-tells-a-pre-release-by-its-own-rule.md); decision 4 extended by [ADR-0127](0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md), under which a signal a source takes later is first polled as a new source is; `page` extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll reads a listing back until it reaches what the poll before read; a route's `versions` taking a regular expression and `not` amended in place on 2026-12-05; a forge source's deployments extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); feed entries read from JSON Feed too, amended in place on 2026-12-11 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
 **Date:** 2026-10-31
 
 ## Context
@@ -9,7 +9,7 @@ herald announces four families of things:
 
 - **forge releases** on GitHub, GitLab and Forgejo or Gitea;
 - **package versions** on Packagist, crates.io, npm and Docker Hub;
-- **feed entries** from RSS and Atom;
+- **feed entries** from RSS, Atom and JSON Feed;
 - **anything an app says**, through the CLI or the HTTP API.
 
 Each family arrives in its own shape: a webhook payload, a CI's event file, a
@@ -57,13 +57,13 @@ GitHub release should render a Forgejo release unchanged.
      variant tags such as `2.8.4-alpine`. Each regular expression compiles,
      within 64 KiB, as the config loads, and a route whose `versions` names
      nothing, gives `glob` beside `regex`, or nests a `not` does not load.
-   - **`herald-sources-feed`** parses RSS 2.0, RSS 1.0 and Atom 1.0. An
-     entry's HTML is converted to Markdown: paragraphs, headings, emphasis,
-     code, lists, quotes and links to the web or mail are kept, scripts,
-     styles and every other element are dropped with what they hold, and its
-     text is escaped so that nothing in it reads as markup. An entry that
-     gives no time of its own takes the time of the answer, and its link is
-     the event's `entry` link.
+   - **`herald-sources-feed`** parses RSS 2.0, RSS 1.0, Atom 1.0 and JSON
+     Feed 1.1. An entry's HTML is converted to Markdown: paragraphs,
+     headings, emphasis, code, lists, quotes and links to the web or mail
+     are kept, scripts, styles and every other element are dropped with what
+     they hold, and its text is escaped so that nothing in it reads as
+     markup. An entry that gives no time of its own takes the time of the
+     answer, and its link is the event's `entry` link.
    - **`herald-sources-app`** parses herald's own event JSON, published as a
      JSON Schema beside the config's (ADR-0006). The CLI reads it from a file
      or standard input, and the HTTP API from a request body.
@@ -81,7 +81,7 @@ GitHub release should render a Forgejo release unchanged.
    | GitHub, GitLab, Forgejo | the forge's host, the repository's numeric id, and the tag |
    | Packagist, crates.io, npm | the registry, the package, and the version |
    | Docker Hub | the repository and the tag |
-   | RSS, Atom | the feed's URL, and the entry's `guid` or `id`. Without either, its link. Without a link, a digest of its title and date |
+   | RSS, Atom, JSON Feed | the feed's URL, and the entry's `guid` or `id`. Without either, its link. Without a link, a digest of its title and date |
    | An app | the app's name, from its token or the CLI's config, and the `id` the app gives |
 
    A repository renamed on its forge keeps its numeric id, so its earlier

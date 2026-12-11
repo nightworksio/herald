@@ -1751,10 +1751,10 @@ dependencies = [
  "herald-testing",
  "herald-wire",
  "jiff",
+ "lunarlight-feed",
  "pollster",
  "proptest",
  "pulldown-cmark",
- "quick-xml",
  "schemars",
  "serde",
 ]
@@ -2722,6 +2722,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-feed"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "jiff",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-secret",
+ "lunarlight-xml",
+ "url",
+]
+
+[[package]]
 name = "lunarlight-glob"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
@@ -2880,6 +2893,15 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2 0.11.3",
+]
+
+[[package]]
+name = "lunarlight-xml"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "lunarlight-lines",
+ "quick-xml",
 ]
 
 [[package]]

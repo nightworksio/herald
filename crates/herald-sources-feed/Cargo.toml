@@ -1,6 +1,6 @@
 [package]
 name = "herald-sources-feed"
-description = "Feed entries as herald events: RSS 2.0 and Atom 1.0, their HTML converted to Markdown"
+description = "Feed entries as herald events: RSS 2.0, Atom 1.0 and JSON Feed 1.1, their HTML converted to Markdown"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,7 +15,7 @@ herald-kinds.workspace = true
 herald-ports.workspace = true
 herald-wire.workspace = true
 jiff.workspace = true
-quick-xml.workspace = true
+lunarlight-feed.workspace = true
 schemars.workspace = true
 serde.workspace = true
 

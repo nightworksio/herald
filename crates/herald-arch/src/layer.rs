@@ -136,6 +136,7 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
         Layer::Sources => &[
             "jiff",
             "lunarlight-codeowners",
+            "lunarlight-feed",
             "quick-xml",
             "schemars",
             "serde",
