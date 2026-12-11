@@ -1,6 +1,6 @@
 # ADR-0044: An instance is found by its discovery document, and `[federation]` holds its identity
 
-**Status:** Accepted; its feeds and signed answers extended by [ADR-0046](0046-a-herald-feed-publishes-each-public-event-as-a-proved-envelope-and-the-api-signs-every-answer.md), its peers and `[federation]`'s revoked keys and field bound by [ADR-0047](0047-a-peer-is-pinned-by-the-keys-its-operator-confirms.md), and the page at the root of herald's base linking it by [ADR-0141](0141-the-root-of-herald-s-base-answers-a-page-linking-only-what-the-host-serves-to-anyone-a-redirect-or-nothing.md); its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own
+**Status:** Accepted; its feeds and signed answers extended by [ADR-0046](0046-a-herald-feed-publishes-each-public-event-as-a-proved-envelope-and-the-api-signs-every-answer.md), its peers and `[federation]`'s revoked keys and field bound by [ADR-0047](0047-a-peer-is-pinned-by-the-keys-its-operator-confirms.md), and the page at the root of herald's base linking it by [ADR-0141](0141-the-root-of-herald-s-base-answers-a-page-linking-only-what-the-host-serves-to-anyone-a-redirect-or-nothing.md); its paths superseded by [ADR-0142](0142-every-path-herald-serves-lies-under-server-base-alone-with-no-herald-segment-of-its-own.md), under which none carries a `herald` segment of its own; decision 5's actor named like the instance's account amended in place on 2026-12-11
 **Date:** 2026-11-17
 
 ## Context
@@ -38,8 +38,14 @@ destination.
    set is published under sequence 0 and doctor names the gap, as peers
    take no new set at the same sequence.
 5. **WebFinger finds the instance** as `acct:herald@<domain>` or by its
-   domain's own URL, linking the discovery document, beside the actors it
-   finds today.
+   domain's own URL, linking the discovery document as its `self` link of
+   type `application/json`, beside the actors it finds by their own
+   accounts. Where an actor named `herald` is served on the domain, and is
+   not gone, the instance's document also carries that actor's alias and
+   its `self` link of type `application/activity+json`, after its own (RFC
+   7033 allows several `self` links): a reader of `application/json`
+   finds the discovery document, and a reader of
+   `application/activity+json` the actor.
 6. **NodeInfo 2.1** is linked from `/.well-known/nodeinfo` and served at
    `/nodeinfo/2.1`: herald's name, version and repository, `activitypub`
    among its protocols only where a route announces as an actor on the

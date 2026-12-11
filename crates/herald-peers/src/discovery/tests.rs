@@ -65,7 +65,7 @@ fn webfinger_finds_the_instance_by_its_account_or_its_domain() {
         assert!(!INSTANCE.named_by(other), "{other}");
     }
     assert_eq!(
-        read(&INSTANCE.finger()),
+        read(&INSTANCE.finger(None)),
         json!({
             "subject": "acct:herald@herald.example",
             "aliases": ["https://herald.example/"],
@@ -76,6 +76,65 @@ fn webfinger_finds_the_instance_by_its_account_or_its_domain() {
             }],
         })
     );
+}
+
+/// The URL of each `self` link of type `kind` that `finger`, a WebFinger
+/// document, lists: what a reader asking for that type follows.
+fn followed<'a>(finger: &'a Value, kind: &str) -> Vec<&'a str> {
+    finger["links"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|link| link["rel"] == "self" && link["type"] == kind)
+        .filter_map(|link| link["href"].as_str())
+        .collect()
+}
+
+#[test]
+fn an_actor_under_the_instance_s_account_is_linked_after_the_instance_which_stays_its_json() {
+    let actor = json!({
+        "subject": "acct:herald@herald.example",
+        "aliases": ["https://herald.example/herald/users/herald"],
+        "links": [{
+            "rel": "self",
+            "type": "application/activity+json",
+            "href": "https://herald.example/herald/users/herald",
+        }],
+    });
+    let both = read(&INSTANCE.finger(Some(&actor.to_string())));
+    assert_eq!(
+        both,
+        json!({
+            "subject": "acct:herald@herald.example",
+            "aliases": ["https://herald.example/", "https://herald.example/herald/users/herald"],
+            "links": [
+                {
+                    "rel": "self",
+                    "type": "application/json",
+                    "href": "https://herald.example/herald/.well-known/herald",
+                },
+                {
+                    "rel": "self",
+                    "type": "application/activity+json",
+                    "href": "https://herald.example/herald/users/herald",
+                },
+            ],
+        })
+    );
+    assert_eq!(followed(&both, "application/json"), [INSTANCE.discovery()]);
+    assert_eq!(
+        followed(&both, "application/activity+json"),
+        ["https://herald.example/herald/users/herald"]
+    );
+    let alone = read(&INSTANCE.finger(None));
+    assert_eq!(followed(&alone, "application/json"), [INSTANCE.discovery()]);
+    assert_eq!(
+        followed(&alone, "application/activity+json"),
+        Vec::<&str>::new()
+    );
+    for unlinked in ["{}", "[]", "no JSON"] {
+        assert_eq!(read(&INSTANCE.finger(Some(unlinked))), alone, "{unlinked}");
+    }
 }
 
 #[test]

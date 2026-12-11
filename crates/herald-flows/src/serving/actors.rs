@@ -4,6 +4,7 @@
 use herald_core::status;
 use herald_core::{ACTIVITY_JSON, Addressed, DestinationName, Escaping, Key};
 use herald_kinds::Federates;
+use herald_peers::discovery::ACCOUNT;
 use herald_ports::{
     Clock, CryptoError, Http, Keyring, Notes, Outboxed, Signer, Store, StoreError, Subscriptions,
     Verifier,
@@ -49,7 +50,8 @@ pub(super) fn domain<'a, H>(connected: &'a Connected<H>, host: &str) -> Option<&
 }
 
 /// What WebFinger answers for the resource `inbound` asks for: the
-/// instance, by `acct:herald@<domain>` or its domain's URL, or an actor
+/// instance, by `acct:herald@<domain>` or its domain's URL, with the actor
+/// named `herald` on its domain beside it where one is served; or an actor
 /// herald serves, as `acct:<actor>@<domain>` or as its id.
 pub(super) async fn fingered<S: Store, C: Clock, G, V, H, P, K>(
     serving: &Serving<'_, S, C, G, V, H, P, K>,
@@ -62,20 +64,35 @@ pub(super) async fn fingered<S: Store, C: Clock, G, V, H, P, K>(
         .find_map(|pair| pair.strip_prefix("resource="))
         .and_then(|resource| Escaping::UNRESERVED.unescape(resource))
         .unwrap_or_default();
-    if let Some(instance) =
-        instance(serving, inbound.host()).filter(|instance| instance.named_by(&resource))
-    {
-        return replied(status::OK, JRD, instance.finger());
-    }
-    let wanted = resource
-        .strip_prefix("acct:")
-        .and_then(|account| account.rsplit_once('@'))
-        .map_or(Wanted::Id(&resource), |(name, host)| Wanted::Named {
-            name,
-            host,
-        });
+    let instance =
+        instance(serving, inbound.host()).filter(|instance| instance.named_by(&resource));
+    let wanted = match &instance {
+        Some(instance) => Wanted::Named {
+            name: ACCOUNT,
+            host: instance.domain,
+        },
+        None => resource
+            .strip_prefix("acct:")
+            .and_then(|account| account.rsplit_once('@'))
+            .map_or(Wanted::Id(&resource), |(name, host)| Wanted::Named {
+                name,
+                host,
+            }),
+    };
     let now = serving.ports.clock.now();
-    match found(serving.connected, serving.ports.store, wanted, now).await {
+    let served = found(serving.connected, serving.ports.store, wanted, now).await;
+    if let Some(instance) = instance {
+        return match served {
+            Ok(Found::Acting(acting)) if acting.standing != Standing::Gone => replied(
+                status::OK,
+                JRD,
+                instance.finger(Some(&acting.actor().finger())),
+            ),
+            Ok(_) => replied(status::OK, JRD, instance.finger(None)),
+            Err(error) => refusal(status::UNAVAILABLE, error.to_string()),
+        };
+    }
+    match served {
         Ok(Found::Acting(acting)) if acting.standing == Standing::Gone => gone(),
         Ok(Found::Acting(acting)) => replied(status::OK, JRD, acting.actor().finger()),
         Ok(Found::Ambiguous(why)) => text_reply(status::NOT_FOUND, &why),
