@@ -10,7 +10,7 @@ use tokio::time::{Instant, timeout, timeout_at};
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 
-use crate::http::{duration, trusting};
+use crate::http::{duration, provider, trusting};
 
 /// The most bytes one read takes.
 const READ: usize = 8_192;
@@ -37,11 +37,7 @@ impl NativeStreams {
     ///
     /// When TLS cannot be set up with its roots, saying why.
     pub fn new(outbound: &Outbound) -> Result<Self, String> {
-        let tls = trusting(
-            rustls::crypto::ring::default_provider(),
-            outbound.roots.as_ref(),
-        )
-        .map_err(|error| {
+        let tls = trusting(provider(), outbound.roots.as_ref()).map_err(|error| {
             format!(
                 "TLS for outbound connections could not be set up: {}",
                 error.0

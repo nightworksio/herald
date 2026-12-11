@@ -1,6 +1,6 @@
 # ADR-0101: Every release file carries a GitHub attestation and an SBOM, built and attested in a reusable workflow
 
-**Status:** Accepted; its SBOM check extended to the tag's version by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md)
+**Status:** Accepted; its SBOM check extended to the tag's version by [ADR-0113](0113-a-release-s-pull-request-writes-its-version-into-the-tree-and-a-release-refuses-a-file-that-names-another.md); decision 4's rehearsal extended to a run dispatched on a branch by [ADR-0144](0144-herald-s-tls-takes-aws-lc-s-cryptography-and-offers-the-post-quantum-hybrid-x25519mlkem768-first.md)
 **Date:** 2026-11-27
 
 ## Context

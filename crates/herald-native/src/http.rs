@@ -66,10 +66,7 @@ impl NativeHttp {
     ///
     /// When TLS, the proxy or the client cannot be set up.
     pub fn new(reach: Reach, outbound: &Outbound) -> Result<Self, BuildError> {
-        let tls = trusting(
-            rustls::crypto::ring::default_provider(),
-            outbound.roots.as_ref(),
-        )?;
+        let tls = trusting(provider(), outbound.roots.as_ref())?;
         let builder = proxied(reqwest::Client::builder(), &outbound.proxy)?;
         client(
             builder,
@@ -106,7 +103,7 @@ impl NativeHttp {
     /// When `base` may not be reached, or the client cannot be built.
     pub fn waiting(base: &str) -> Result<Self, ConnectError> {
         let reach = Reach::new([base]).map_err(ConnectError::Reach)?;
-        let tls = tls(rustls::crypto::ring::default_provider()).map_err(ConnectError::Build)?;
+        let tls = tls(provider()).map_err(ConnectError::Build)?;
         Self::built(reach, Some(tls), CONNECT, None).map_err(ConnectError::Build)
     }
 
@@ -160,6 +157,12 @@ fn proxied(
             .map(|proxy| builder.proxy(proxy))
             .map_err(|error| BuildError(chain(&error))),
     }
+}
+
+/// The cryptography of every TLS connection herald makes: AWS-LC's,
+/// offering the post-quantum hybrid X25519MLKEM768 first (ADR-0144).
+pub(crate) fn provider() -> CryptoProvider {
+    rustls::crypto::aws_lc_rs::default_provider()
 }
 
 pub(crate) fn tls(provider: CryptoProvider) -> Result<ClientConfig, BuildError> {

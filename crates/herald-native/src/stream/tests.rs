@@ -136,17 +136,15 @@ fn certified() -> (Roots, tokio_rustls::TlsAcceptor) {
         .unwrap()
         .signed_by(&key, &issuer)
         .unwrap();
-    let served = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .unwrap()
-    .with_no_client_auth()
-    .with_single_cert(
-        vec![certificate.der().clone()],
-        rustls::pki_types::PrivateKeyDer::Pkcs8(key.serialize_der().into()),
-    )
-    .unwrap();
+    let served = rustls::ServerConfig::builder_with_provider(Arc::new(provider()))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(
+            vec![certificate.der().clone()],
+            rustls::pki_types::PrivateKeyDer::Pkcs8(key.serialize_der().into()),
+        )
+        .unwrap();
     let roots = Roots {
         file: "authority.pem".to_owned(),
         pem: authority.pem(),
@@ -163,18 +161,23 @@ fn trusting(roots: Roots) -> NativeStreams {
 }
 
 #[tokio::test]
-async fn tls_from_the_first_byte_carries_bytes_both_ways_verified_against_the_config_s_roots() {
+async fn tls_from_the_first_byte_agrees_a_hybrid_key_and_carries_bytes_under_the_config_s_roots() {
     let (roots, acceptor) = certified();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let server = tokio::spawn(async move {
         let (socket, _) = listener.accept().await.unwrap();
         let mut secured = acceptor.accept(socket).await.unwrap();
+        let group = secured
+            .get_ref()
+            .1
+            .negotiated_key_exchange_group()
+            .map(rustls::crypto::SupportedKxGroup::name);
         secured.write_all(b"220 secured\r\n").await.unwrap();
         let mut heard = vec![0; 64];
         let read = secured.read(&mut heard).await.unwrap();
         heard.truncate(read);
-        heard
+        (group, heard)
     });
     let mut stream = trusting(roots)
         .open("localhost", port, Opening::Tls)
@@ -185,7 +188,13 @@ async fn tls_from_the_first_byte_carries_bytes_both_ways_verified_against_the_co
         .write(SecretText::plain("EHLO example.org"))
         .await
         .unwrap();
-    assert_eq!(heard(server).await, b"EHLO example.org");
+    assert_eq!(
+        heard(server).await,
+        (
+            Some(rustls::NamedGroup::X25519MLKEM768),
+            b"EHLO example.org".to_vec()
+        )
+    );
 }
 
 #[tokio::test]

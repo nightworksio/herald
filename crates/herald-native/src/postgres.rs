@@ -9,7 +9,7 @@ use tokio_postgres::types::{ToSql, Type};
 use tokio_postgres::{Client, Config, Row};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
-use crate::http::{chain, tls};
+use crate::http::{chain, provider, tls};
 
 /// A Postgres database, through which the `postgres` store keeps its records
 /// (ADR-0005). The connection is TLS unless its URL sets `sslmode=disable`:
@@ -184,9 +184,7 @@ impl NativePostgres {
             None => limit,
         };
         config.options(options);
-        let tls = MakeRustlsConnect::new(
-            tls(rustls::crypto::ring::default_provider()).map_err(SqlError::unavailable)?,
-        );
+        let tls = MakeRustlsConnect::new(tls(provider()).map_err(SqlError::unavailable)?);
         let held = Mutex::new(Box::pin(Held::made(&config, &tls)).await?);
         Ok(Self { config, tls, held })
     }

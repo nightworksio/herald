@@ -177,7 +177,7 @@ async fn a_host_that_does_not_answer_in_time_times_out() {
     });
     let http = NativeHttp::built(
         Reach::new([base.as_str()]).unwrap(),
-        Some(tls(rustls::crypto::ring::default_provider()).unwrap()),
+        Some(tls(provider()).unwrap()),
         CONNECT,
         Some(Duration::from_millis(200)),
     )
@@ -263,10 +263,20 @@ fn a_client_without_tls_is_not_built() {
 }
 
 #[test]
+fn tls_offers_the_post_quantum_hybrid_first() {
+    let config = tls(provider()).unwrap();
+    let first = config.crypto_provider().kx_groups.first();
+    assert_eq!(
+        first.map(|group| group.name()),
+        Some(rustls::NamedGroup::X25519MLKEM768)
+    );
+}
+
+#[test]
 fn tls_without_a_cipher_suite_is_not_set_up() {
     let provider = CryptoProvider {
         cipher_suites: Vec::new(),
-        ..rustls::crypto::ring::default_provider()
+        ..provider()
     };
     let error = tls(provider).unwrap_err();
     assert!(

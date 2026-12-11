@@ -4,7 +4,7 @@ use super::*;
 use crate::serving::{answer, serve};
 
 fn admitting(scheme: &'static str, admits: fn(IpAddr) -> bool) -> PublicHttp {
-    let tls = tls(rustls::crypto::ring::default_provider()).unwrap();
+    let tls = tls(provider()).unwrap();
     PublicHttp::built(admits, scheme, Some(tls), CONNECT, Some(TOTAL)).unwrap()
 }
 
