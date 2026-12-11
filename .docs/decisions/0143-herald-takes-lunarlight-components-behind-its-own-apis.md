@@ -125,6 +125,7 @@ crate.
    | `herald-keys`: `ed25519_of` | `lunarlight-crypto`: `PublicKey::from_spki` |
    | `herald-compose`: `public` | `lunarlight-egress`: `outward::internal` |
    | `herald`: `output::escaped` | `lunarlight-ci`: `escape_message` |
+   | `herald-core`: `TokenHash`, `token_hash` | `lunarlight-token`: `Hash` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:

@@ -327,6 +327,7 @@ dependencies = [
  "base64",
  "jiff",
  "lunarlight-crypto",
+ "lunarlight-token",
  "lunarlight-version",
  "minijinja",
  "pulldown-cmark",
@@ -1160,6 +1161,14 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
 
 [[package]]
+name = "lunarlight-rand"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "lunarlight-port",
+]
+
+[[package]]
 name = "lunarlight-secret"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
@@ -1186,6 +1195,20 @@ version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
 dependencies = [
  "lunarlight-port",
+ "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-token"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "base16ct",
+ "base64",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-rand",
  "lunarlight-secret",
 ]
 

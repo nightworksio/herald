@@ -72,6 +72,7 @@ lunarlight-egress = { git = "https://github.com/nightworksio/lunarlight", rev = 
 lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
 lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
 lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
+lunarlight-token = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
 lunarlight-version = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
 cargo_metadata = "0.23"
 libtest-mimic = "0.8"

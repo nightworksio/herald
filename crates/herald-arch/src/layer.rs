@@ -86,6 +86,7 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
             "base64",
             "jiff",
             "lunarlight-crypto",
+            "lunarlight-token",
             "lunarlight-version",
             "minijinja",
             "pulldown-cmark",
