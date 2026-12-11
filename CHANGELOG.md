@@ -4,6 +4,16 @@ Every release of nightworksio/herald. The layout is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-11
+
+### Breaking
+
+- **server:** The root of herald's base answers a page of its own, and every path lies under [server] base alone (#289)
+
+### Added
+
+- **tls:** Herald's TLS takes AWS-LC's cryptography and offers the post-quantum hybrid X25519MLKEM768 first (#305)
+
 ## [0.2.3] - 2026-12-10
 
 0.2.2 was tagged but not published; this release holds its changes.
