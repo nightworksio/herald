@@ -7,6 +7,8 @@ use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::{Algorithm, CryptoError, JwkSet, Verifier, VerifyingKey};
+use lunarlight_http::percent::{self, Kept};
+use lunarlight_http::{Base, Plain};
 use lunarlight_webhook::openid::Rules;
 use lunarlight_webhook::{Refused, Timing};
 use schemars::JsonSchema;
@@ -308,12 +310,22 @@ impl IdToken {
 
     /// What follows the address `url` a CI takes requests for ID tokens
     /// at, so it is asked for one meant for `audience`: the audience as
-    /// the query's next part, or as the query where it has none.
+    /// the query's next part, or as the query where it has none, each byte
+    /// but RFC 3986's unreserved ones percent-encoded, as Lunarlight's
+    /// request for GitHub Actions' token writes it.
     #[must_use]
     pub fn asking(url: &str, audience: &str) -> String {
         let joined = if url.contains('?') { '&' } else { '?' };
-        let audience: String = url::form_urlencoded::byte_serialize(audience.as_bytes()).collect();
+        let audience = percent::encode(audience.as_bytes(), Kept::UNRESERVED);
         format!("{joined}{AUDIENCE}={audience}")
+    }
+
+    /// Whether `url` is an address a CI may be asked for an ID token at,
+    /// as Lunarlight reads an endpoint a token is sent to: `https`, or
+    /// plain `http` to this machine alone, as a runner on it serves.
+    #[must_use]
+    pub fn askable(url: &str) -> bool {
+        Base::endpoint(url, Plain::Loopback).is_ok()
     }
 
     /// The token a CI's answer `body` to a request for one carries under

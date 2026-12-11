@@ -1314,6 +1314,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-glob",
+ "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-token",
  "lunarlight-version",

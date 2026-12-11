@@ -137,6 +137,7 @@ crate.
    | `herald-core`: `public_pem`; `herald-crypto`: `rsa_key` | `lunarlight-crypto`: `pem::armour`, `pem::armour_private` |
    | `herald-keys`: `subject`, `rsa_public` | `lunarlight-crypto`: `der::write`, `der::integer`, `der::Tag::from_byte` |
    | `herald-sources-feed`: `markdown`, an entry's HTML | `lunarlight-markdown` with `html`: `html::markdown` within `Limits` |
+   | `herald-core`: `IdToken::{asking, askable}` | `lunarlight-http`: `percent::encode` keeping `Kept::UNRESERVED`, `Base::endpoint` with `Plain::Loopback`, as `lunarlight-ci`'s `Asking::github` writes its request |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -232,6 +233,13 @@ crate.
      paragraph within a drawing is shown. The six assertions that held
      herald's own writer to its answers for such HTML expect Lunarlight's.
      Owner-approved on 2026-12-11.
+   - `IdToken::asking` and `askable`: the audience a CI is asked for is
+     percent-encoded with RFC 3986's unreserved bytes kept, so a space is
+     `%20` where herald's own form encoding wrote `+`, and a CI whose
+     address is neither `https` nor plain `http` to this machine is asked
+     for no ID token: the push stops, naming the variable, where herald's
+     own code asked at any address. The test of the audience a CI is
+     asked for expects `%20`. Owner-approved on 2026-12-11.
 
 ## Alternatives considered
 

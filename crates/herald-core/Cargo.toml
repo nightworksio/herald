@@ -15,6 +15,7 @@ jiff.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 lunarlight-glob.workspace = true
+lunarlight-http.workspace = true
 lunarlight-token.workspace = true
 lunarlight-version.workspace = true
 lunarlight-webhook = { workspace = true, features = ["id-token"] }

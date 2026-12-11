@@ -564,6 +564,24 @@ fn a_token_is_meant_for_the_one_audience_its_aud_names_whatever_its_times() {
 }
 
 #[test]
+fn a_ci_is_asked_at_an_https_address_or_at_plain_http_to_this_machine_alone() {
+    for url in [
+        "https://ci.example/idtoken?api-version=2.0",
+        "http://localhost:8080/idtoken",
+        "http://127.0.0.1/idtoken",
+    ] {
+        assert!(IdToken::askable(url), "{url}");
+    }
+    for url in [
+        "http://ci.example/idtoken",
+        "ftp://ci.example/",
+        "not a url",
+    ] {
+        assert!(!IdToken::askable(url), "{url}");
+    }
+}
+
+#[test]
 fn a_ci_is_asked_for_a_token_of_an_audience_and_answers_it_under_value() {
     assert_eq!(
         IdToken::asking("https://ci.example/idtoken?api-version=2.0", AUDIENCE),
@@ -571,7 +589,7 @@ fn a_ci_is_asked_for_a_token_of_an_audience_and_answers_it_under_value() {
     );
     assert_eq!(
         IdToken::asking("https://ci.example/idtoken", "a b&c"),
-        "?audience=a+b%26c"
+        "?audience=a%20b%26c"
     );
     assert_eq!(
         IdToken::answered(br#"{"count": 1, "value": "t.o.k"}"#).as_deref(),

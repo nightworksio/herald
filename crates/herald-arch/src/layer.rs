@@ -88,6 +88,7 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
             "lunarlight-clock",
             "lunarlight-crypto",
             "lunarlight-glob",
+            "lunarlight-http",
             "lunarlight-token",
             "lunarlight-version",
             "lunarlight-webhook",
