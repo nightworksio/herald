@@ -252,8 +252,9 @@ class Repackaged(unittest.TestCase):
         for after in [manifest().replace('edition = "2024"', 'edition = "2021"'), manifest(package=PACKAGE + 'resolver = "2"\n')]:
             self.assertEqual(reach.repackaged("g1", [reach.MANIFEST], tree(self.shown(after))), frozenset(), after)
             self.assertFalse(reach.restamped("g1", reach.MANIFEST, tree(self.shown(after))), after)
+            before = manifest()
             with self.assertRaises(ValueError):
-                reach.manifested(manifest(), after)
+                reach.manifested(before, after)
 
     def test_the_members_reading_the_variable_a_key_sets_are_told(self):
         crates = reach.members(METADATA)
@@ -264,8 +265,9 @@ class Repackaged(unittest.TestCase):
 
     def test_a_manifest_not_changed_or_unreadable_tells_no_key_or_refuses(self):
         self.assertEqual(reach.repackaged("g1", ["README.md"], tree()), frozenset())
+        unreadable = tree({("g1", reach.MANIFEST): manifest()})
         with self.assertRaises(reach.subprocess.CalledProcessError):
-            reach.repackaged("g1", [reach.MANIFEST], tree({("g1", reach.MANIFEST): manifest()}))
+            reach.repackaged("g1", [reach.MANIFEST], unreadable)
 
 
 class Repository(unittest.TestCase):
