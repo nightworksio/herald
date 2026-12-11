@@ -4,6 +4,51 @@ Every release of nightworksio/herald. The layout is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-11
+
+herald answers the root of its base with a page of its own, serves every path
+under `[server] base` alone, and speaks post-quantum TLS.
+
+### Breaking
+
+- **Paths.** Every path herald serves lies under `[server] base` (the root
+  where absent), with no `herald` segment of its own (#289). The old paths
+  answer 404, with no redirect:
+
+  | Before | Now |
+  | --- | --- |
+  | `/herald/v1/…` (API, feeds, inboxes, static log pages) | `/v1/…` |
+  | `/herald/store` | `/store` |
+  | `/herald/status…` (page, sign-in, redirect) | `/status…` |
+  | `/herald/round/<kind>` | `/round/<kind>` |
+  | `/herald/pieces/` | `/pieces/` |
+
+  `/healthz`, `/hooks/…`, `/interactions/…`, `/matrix/…`, `/api/projects/…`,
+  `/hand-over/…`, `/inbox`, `/users/…` and `/.well-known/…` are unchanged.
+  Every URL herald writes follows the new paths: discovery, feeds, actor ids,
+  static log files, `herald status --link` and the status sign-in callback.
+
+### Added
+
+- **Root page.** `GET /` under the base answers herald's own page: the
+  instance's feeds, its actors and their newest public announcements, with
+  their notes (#289). `[server] root` sets it: `"page"` (10 entries, the
+  default), `{ entries = N }` (0 to 80), `"none"` (404) or
+  `{ redirect = "https://…" }` (303). The page carries no script and its
+  style inline under a hash-pinned CSP. `herald doctor` says what `/`
+  answers.
+- **Release archive.** `<base>/releases/<name>` pages back through a feed's
+  public announcements, and `/releases` shows the first feed (#289).
+- **Mark.** `/mark.png` is the page's icon and every ActivityPub actor's
+  avatar (#289).
+- **`.well-known` under a base.** With a base set, discovery, WebFinger and
+  NodeInfo stay under it; `herald doctor` notes that the site serving the
+  host's root must forward them, and `.docs/federation.md` has nginx and
+  Caddy examples (#289).
+- **TLS.** Every native TLS client (HTTP, WebSockets, SMTP, PostgreSQL)
+  takes AWS-LC's cryptography and offers the post-quantum hybrid
+  X25519MLKEM768 first, then secp384r1, X25519 and secp256r1 (#305).
+
 ## [0.2.3] - 2026-12-10
 
 0.2.2 was tagged but not published; this release holds its changes.
