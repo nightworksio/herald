@@ -10,7 +10,7 @@ use wasm_bindgen::{JsCast as _, JsValue};
 
 use super::bindings::HostObject;
 use super::crypto::{WebSigner, WebVerifier};
-use super::ports::{JsAi, JsClock, JsHttp, JsKv, JsSecrets, JsSql};
+use super::ports::{DenoStore, JsAi, JsClock, JsHttp, JsSecrets, JsSql, deno_store};
 use super::sessions::JsTimer;
 use super::streams::JsStreams;
 use super::{entries, error_message, object, settled};
@@ -90,7 +90,7 @@ impl Host for JsHost {
     type Signer = WebSigner;
     type Verifier = WebVerifier;
     type Sql = JsSql;
-    type Kv = JsKv;
+    type Kv = DenoStore;
 
     fn connect(&self, base: Base<'_>, outbound: &Outbound) -> Result<JsHttp, String> {
         plain(outbound, "this JavaScript host")?;
@@ -153,9 +153,8 @@ impl Host for JsHost {
         Ok(JsSql(SendWrapper::new(opened.unchecked_into())))
     }
 
-    async fn kv(&self, at: KvAt<'_>) -> Result<JsKv, String> {
-        let opened = settled(self.host.kv(&kv_at(at))).await?;
-        Ok(JsKv(SendWrapper::new(opened.unchecked_into())))
+    async fn kv(&self, at: KvAt<'_>) -> Result<DenoStore, String> {
+        Ok(deno_store(settled(self.host.kv(&kv_at(at))).await?))
     }
 
     fn inference(&self, binding: Binding<'_>) -> Result<Arc<dyn DynInfer>, String> {

@@ -27,9 +27,11 @@ conformance = ["dep:herald-records", "dep:herald-testing"]
 models = ["herald-compose/models"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+herald-lunarlight.workspace = true
 herald-records = { workspace = true, optional = true }
 herald-testing = { workspace = true, optional = true }
 js-sys = "0.3"
+lunarlight-store-deno-kv.workspace = true
 send_wrapper = { version = "0.6", features = ["futures"] }
 wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4"

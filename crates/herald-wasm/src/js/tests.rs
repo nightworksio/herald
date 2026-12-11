@@ -23,6 +23,8 @@ use super::sessions::{JsSockets, JsTaker, JsTimer};
 use super::streams::JsStreams;
 use super::{bytes, member, object, pair_array, pairs, strings, strings_of};
 
+mod stores;
+
 #[wasm_bindgen(inline_js = r#"
 export function host(vars) {
   const kept = new Map();
@@ -73,28 +75,59 @@ export function host(vars) {
     },
     async kv(at) {
       if (at.kind !== "deno-kv") throw new Error(`no ${at.kind} here`);
+      const found = (key) => kept.get(named(key));
       return {
         async get(key) {
-          const found = kept.get(named(key));
-          return found ? { value: found.value, versionstamp: found.stamp } : null;
+          const entry = found(key);
+          return entry
+            ? { key, value: entry.value, versionstamp: entry.stamp }
+            : { key, value: null, versionstamp: null };
         },
-        async setIf(key, value, expected) {
-          const found = kept.get(named(key));
-          if ((found?.stamp ?? null) !== expected) return null;
-          stamp += 1;
-          kept.set(named(key), { key, value, stamp: String(stamp) });
-          return String(stamp);
+        atomic() {
+          const checks = [];
+          const writes = [];
+          const atomic = {
+            check(check) {
+              checks.push(check);
+              return atomic;
+            },
+            set(key, value) {
+              writes.push({ key, value });
+              return atomic;
+            },
+            delete(key) {
+              writes.push({ key });
+              return atomic;
+            },
+            async commit() {
+              if (checks.some((check) => (found(check.key)?.stamp ?? null) !== check.versionstamp)) {
+                return { ok: false };
+              }
+              stamp += 1;
+              const versionstamp = String(stamp).padStart(20, "0");
+              for (const write of writes) {
+                if (write.value === undefined) kept.delete(named(write.key));
+                else kept.set(named(write.key), { key: write.key, value: write.value, stamp: versionstamp });
+              }
+              return { ok: true, versionstamp };
+            },
+          };
+          return atomic;
         },
-        async deleteIf(key, expected) {
-          const found = kept.get(named(key));
-          if (!found || found.stamp !== expected) return false;
-          kept.delete(named(key));
-          return true;
-        },
-        async list(prefix) {
-          return [...kept.values()]
-            .filter((found) => prefix.every((part, index) => found.key[index] === part))
-            .map((found) => ({ key: found.key, value: found.value }));
+        list(selector) {
+          const entries = [...kept.values()].filter(
+            (entry) =>
+              entry.key.length > selector.prefix.length &&
+              selector.prefix.every((part, index) => entry.key[index] === part),
+          );
+          let next = 0;
+          return {
+            async next() {
+              if (next === entries.length) return { done: true, value: undefined };
+              const entry = entries[next++];
+              return { done: false, value: { key: entry.key, value: entry.value, versionstamp: entry.stamp } };
+            },
+          };
         },
       };
     },
@@ -417,52 +450,6 @@ async fn a_connection_fetches_through_the_host_only_what_it_may_reach() {
 }
 
 #[wasm_bindgen_test]
-async fn a_database_the_host_offers_runs_statements_and_one_it_does_not_is_refused() {
-    let hosted = hosted();
-    let sql = hosted.sql(SqlAt::D1("HERALD_DB")).await.unwrap();
-    let big = 1_i64 << 60;
-    let answered = sql
-        .transaction(vec![Statement::query(
-            "SELECT ?1, ?2, ?3, ?4",
-            vec![
-                Value::Null,
-                Value::Integer(-5),
-                Value::Integer(big),
-                Value::Text("t".to_owned()),
-            ],
-        )])
-        .await
-        .unwrap();
-    assert_eq!(
-        answered[0].rows,
-        [[
-            Value::Null,
-            Value::Integer(-5),
-            Value::Integer(big),
-            Value::Text("t".to_owned()),
-            Value::Null,
-        ]]
-    );
-    assert_eq!(answered[0].changed, 0);
-    let refused = hosted
-        .sql(SqlAt::Sqlite {
-            file: std::path::Path::new("herald.sqlite"),
-            busy: jiff::SignedDuration::from_secs(5),
-        })
-        .await;
-    assert_eq!(refused.err().as_deref(), Some("no sqlite here"));
-    assert!(
-        hosted
-            .kv(KvAt::FastlyKv {
-                store: "herald",
-                tombstone: jiff::SignedDuration::from_hours(1)
-            })
-            .await
-            .is_err()
-    );
-}
-
-#[wasm_bindgen_test]
 async fn a_binding_the_host_has_runs_its_models_and_one_it_lacks_is_refused() {
     let hosted = hosted();
     let ai = hosted.inference(Binding::WorkersAi("AI")).unwrap();
@@ -509,37 +496,6 @@ async fn a_binding_the_host_has_runs_its_models_and_one_it_lacks_is_refused() {
 }
 
 #[wasm_bindgen_test]
-fn a_database_is_asked_for_with_its_waits_in_milliseconds() {
-    let file = std::path::Path::new("herald.sqlite");
-    let sqlite = sql_at(SqlAt::Sqlite {
-        file,
-        busy: jiff::SignedDuration::from_secs(5),
-    });
-    assert_eq!(
-        member(&sqlite, "file").as_string().as_deref(),
-        Some("herald.sqlite")
-    );
-    assert_eq!(member(&sqlite, "busy").as_f64(), Some(5_000.0));
-    let url = herald_ports::Secret::new("HERALD_POSTGRES_URL", "postgres://db/herald");
-    let postgres = sql_at(SqlAt::Postgres {
-        url: &url,
-        connect: jiff::SignedDuration::from_secs(10),
-        statement: jiff::SignedDuration::from_mins(2),
-    });
-    assert_eq!(
-        member(&postgres, "kind").as_string().as_deref(),
-        Some("postgres")
-    );
-    assert_eq!(member(&postgres, "connect").as_f64(), Some(10_000.0));
-    assert_eq!(member(&postgres, "statement").as_f64(), Some(120_000.0));
-    let endless = sql_at(SqlAt::Sqlite {
-        file,
-        busy: jiff::SignedDuration::MAX,
-    });
-    assert!(member(&endless, "busy").is_undefined());
-}
-
-#[wasm_bindgen_test]
 async fn the_host_passes_the_host_suite() {
     use herald_compose::{CONFORMANCE_EMPTY, CONFORMANCE_VAR, CONFORMS, host_conformance};
 
@@ -548,19 +504,6 @@ async fn the_host_passes_the_host_suite() {
         (CONFORMANCE_EMPTY, "".into()),
     ])));
     assert_eq!(host_conformance(&hosted).await, Ok(()));
-}
-
-#[wasm_bindgen_test]
-async fn a_key_value_store_the_host_offers_passes_the_key_value_suite() {
-    let kv = hosted().kv(KvAt::DenoKv(None)).await.unwrap();
-    assert_eq!(kv_conformance(&kv).await, Ok(()));
-}
-
-#[wasm_bindgen_test]
-async fn a_key_value_store_the_host_offers_keeps_every_record_a_store_keeps() {
-    let kv = hosted().kv(KvAt::DenoKv(None)).await.unwrap();
-    let store = KvRecords::kept(kv, None, herald_ports::RecordOptions::default());
-    store_conformance(&store).await.unwrap();
 }
 
 #[wasm_bindgen_test]
@@ -684,21 +627,6 @@ async fn a_host_keeps_the_limits_server_sets() {
         member(&limits, "held").as_f64(),
         crate::numbers::millis(Server::HELD)
     );
-}
-
-#[wasm_bindgen_test]
-async fn a_key_value_store_deletes_only_at_the_stamp_it_was_given() {
-    let kv = hosted().kv(KvAt::DenoKv(None)).await.unwrap();
-    let key = ["held".to_owned()];
-    let stamp = kv
-        .set_if(&key, b"value".to_vec(), None)
-        .await
-        .unwrap()
-        .unwrap();
-    let stale = Versionstamp("stale".to_owned());
-    assert_eq!(kv.delete_if(&key, stale).await, Ok(false));
-    assert_eq!(kv.delete_if(&key, stamp).await, Ok(true));
-    assert_eq!(kv.get(&key).await, Ok(None));
 }
 
 #[wasm_bindgen_test]

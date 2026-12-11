@@ -39,12 +39,19 @@ export interface HeraldSql {
   ): Promise<{ rows: unknown[][]; changed: number }[]>;
 }
 
-/** A key-value store with versioned reads and an atomic check. */
+/** A Deno KV store, as `Deno.openKv` or the `@deno/kv` package's `openKv` answers it. */
 export interface HeraldKv {
-  get(key: string[]): Promise<{ value: Uint8Array; versionstamp: string } | null>;
-  setIf(key: string[], value: Uint8Array, expected: string | null): Promise<string | null>;
-  deleteIf(key: string[], expected: string): Promise<boolean>;
-  list(prefix: string[]): Promise<{ key: string[]; value: Uint8Array }[]>;
+  get(key: string[]): Promise<{ key: string[]; value: unknown; versionstamp: string | null }>;
+  atomic(): HeraldKvAtomic;
+  list(selector: { prefix: string[] }): AsyncIterator<{ key: string[]; value: unknown; versionstamp: string }>;
+}
+
+/** One atomic write to a Deno KV store, committed if every check holds. */
+export interface HeraldKvAtomic {
+  check(check: { key: string[]; versionstamp: string | null }): HeraldKvAtomic;
+  set(key: string[], value: Uint8Array): HeraldKvAtomic;
+  delete(key: string[]): HeraldKvAtomic;
+  commit(): Promise<{ ok: true; versionstamp: string } | { ok: false }>;
 }
 
 /** One WebSocket connection herald holds, carrying text frames. */
@@ -168,30 +175,6 @@ extern "C" {
 
     #[wasm_bindgen(method, catch)]
     pub(crate) fn transaction(this: &SqlObject, statements: &Array) -> Result<Promise, JsValue>;
-
-    #[derive(Clone)]
-    pub(crate) type KvObject;
-
-    #[wasm_bindgen(method, catch)]
-    pub(crate) fn get(this: &KvObject, key: &Array) -> Result<Promise, JsValue>;
-
-    #[wasm_bindgen(method, catch, js_name = setIf)]
-    pub(crate) fn set_if(
-        this: &KvObject,
-        key: &Array,
-        value: &Uint8Array,
-        expected: &JsValue,
-    ) -> Result<Promise, JsValue>;
-
-    #[wasm_bindgen(method, catch, js_name = deleteIf)]
-    pub(crate) fn delete_if(
-        this: &KvObject,
-        key: &Array,
-        expected: &str,
-    ) -> Result<Promise, JsValue>;
-
-    #[wasm_bindgen(method, catch)]
-    pub(crate) fn list(this: &KvObject, prefix: &Array) -> Result<Promise, JsValue>;
 
     #[wasm_bindgen(typescript_type = "HeraldSockets")]
     #[derive(Clone)]

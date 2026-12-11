@@ -143,6 +143,7 @@ crate.
    | `herald-core`: `IdToken::{asking, askable}` | `lunarlight-http`: `percent::encode` keeping `Kept::UNRESERVED`, `Base::endpoint` with `Plain::Loopback`, as `lunarlight-ci`'s `Asking::github` writes its request |
    | `herald-native`: `NativeSqlite` | `lunarlight-store-sqlite`: `Sqlite`; `lunarlight-store`: `Said` |
    | `herald-fastly`: its KV Store | `lunarlight-store-fastly-kv`: `FastlyKv::generations_overwrite_protection_unproven` laid out with `Names::Joined('/')`, `Stamps::Generation` and herald's tombstone; `Fastly` |
+   | `herald-wasm`: its Deno KV store | `lunarlight-store-deno-kv`: `DenoKv` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -180,6 +181,17 @@ crate.
      why. Bedrock's and Amazon SES's regions and endpoints were already
      checked at load by stricter rules, and the services herald signs for
      are its own constants. Decided on 2026-12-10.
+   - `signed`: an access key id or a session token no header can carry,
+     one with a control character, a character past ASCII or a space at
+     an end, is refused, naming the secret, and the request is never sent:
+     `signed` answers a `Result`, and Amazon SES says so as its refusal and
+     in `herald doctor`, Bedrock leaves the question unasked, and
+     `herald lambda` says it as the hand-off's or the secret's failure.
+     Lunarlight's signer refuses such a value too. An empty key id or
+     token, as a preview holds each, is handed to the signer as a
+     stand-in, so a preview still writes its `Authorization`. herald-aws's
+     signing tests unwrap the `Result`. Listed on 2026-12-12 for the
+     owner.
    - `public`: an address is refused where Lunarlight's egress rule or
      herald's own former rule refuses it. Where the two disagree, each is
      refused. Decided on 2026-12-10:
@@ -276,6 +288,11 @@ crate.
      `Assertion::signing_input` answer a `Result`, and their tests unwrap
      it (owner-decided on 2026-12-12). Microsoft's client credentials
      request stays herald's own form.
+   - Deno KV: the host hands herald the Deno `Kv` itself, and the fake
+     host of herald-wasm's tests is shaped as Deno KV is
+     (owner-approved on 2026-12-11). Records are kept as herald kept
+     them: each under its key's text parts, its bytes the value and
+     Deno's versionstamp its token.
 
 ## Alternatives considered
 

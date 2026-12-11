@@ -6,7 +6,7 @@ use herald_records::{Dialect, SqlRecords};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
-use super::ports::{JsKv, JsSql};
+use super::ports::{JsSql, deno_store};
 
 fn failed(failure: &impl ToString) -> JsError {
     JsError::new(&failure.to_string())
@@ -53,14 +53,14 @@ pub async fn sql_conformance(sql: JsValue, dialect: String) -> Result<(), JsErro
 }
 
 /// Runs the conformance suite every key-value store passes over `kv`, a
-/// store offering `get`, `setIf`, `deleteIf` and `list`.
+/// Deno KV store.
 ///
 /// # Errors
 ///
 /// The first case the store fails.
 #[wasm_bindgen(js_name = kvConformance)]
 pub async fn kv_conformance(kv: JsValue) -> Result<(), JsError> {
-    herald_testing::kv_conformance(&JsKv(SendWrapper::new(kv.unchecked_into())))
+    herald_testing::kv_conformance(&deno_store(kv))
         .await
         .map_err(|failure| failed(&failure))
 }

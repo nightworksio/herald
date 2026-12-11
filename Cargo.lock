@@ -2080,11 +2080,13 @@ dependencies = [
  "herald-core",
  "herald-flows",
  "herald-keys",
+ "herald-lunarlight",
  "herald-ports",
  "herald-records",
  "herald-testing",
  "jiff",
  "js-sys",
+ "lunarlight-store-deno-kv",
  "send_wrapper",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -2880,6 +2882,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-store-deno-kv"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "js-sys",
+ "lunarlight-store",
+ "lunarlight-store-js",
+ "send_wrapper",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
 name = "lunarlight-store-fastly-kv"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
@@ -2887,6 +2902,16 @@ dependencies = [
  "fastly",
  "lunarlight-rand",
  "lunarlight-store",
+]
+
+[[package]]
+name = "lunarlight-store-js"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "js-sys",
+ "lunarlight-store",
+ "wasm-bindgen",
 ]
 
 [[package]]
