@@ -15,9 +15,11 @@ use jiff::Timestamp;
 
 pub use http::{error_to_herald, outcome_to_herald, outcome_to_lunarlight};
 pub use kv::kv_error_to_herald;
+pub use sql::sql_error_to_herald;
 
 mod http;
 mod kv;
+mod sql;
 
 /// Why a value has no counterpart on the other side.
 #[derive(Debug, Clone, PartialEq, Eq)]

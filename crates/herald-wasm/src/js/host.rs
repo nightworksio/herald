@@ -10,7 +10,7 @@ use wasm_bindgen::{JsCast as _, JsValue};
 
 use super::bindings::HostObject;
 use super::crypto::{WebSigner, WebVerifier};
-use super::ports::{DenoStore, JsAi, JsClock, JsHttp, JsSecrets, JsSql, deno_store};
+use super::ports::{DenoStore, JsAi, JsClock, JsDatabase, JsHttp, JsSecrets, deno_store};
 use super::sessions::JsTimer;
 use super::streams::JsStreams;
 use super::{entries, error_message, object, settled};
@@ -89,7 +89,7 @@ impl Host for JsHost {
     type Clock = JsClock;
     type Signer = WebSigner;
     type Verifier = WebVerifier;
-    type Sql = JsSql;
+    type Sql = JsDatabase;
     type Kv = DenoStore;
 
     fn connect(&self, base: Base<'_>, outbound: &Outbound) -> Result<JsHttp, String> {
@@ -148,9 +148,10 @@ impl Host for JsHost {
         &WebVerifier
     }
 
-    async fn sql(&self, at: SqlAt<'_>) -> Result<JsSql, String> {
+    async fn sql(&self, at: SqlAt<'_>) -> Result<JsDatabase, String> {
+        let d1 = matches!(at, SqlAt::D1(_));
         let opened = settled(self.host.sql(&sql_at(at))).await?;
-        Ok(JsSql(SendWrapper::new(opened.unchecked_into())))
+        Ok(JsDatabase::opened(opened, d1))
     }
 
     async fn kv(&self, at: KvAt<'_>) -> Result<DenoStore, String> {

@@ -122,7 +122,7 @@ crate.
    | `herald-aws`: `endpoint`, the variable names | `lunarlight-aws`: `dns_suffix`, its constants |
    | `herald-core`: `prerelease_version`, `version_named` | `lunarlight-version`: `Tag` |
    | `herald-core`: `pep440_prerelease` | `lunarlight-version`: `Pep440` |
-   | `herald-lunarlight`, the bridges | `lunarlight-secret`: `Secret`, `SecretText`; `lunarlight-clock`: `Clock`, `Timer`; `lunarlight-http`: `Method`, `Request`, `Response`, `HttpError`, `Http`; `lunarlight-store`: `Versionstamp`, `Stamped`, `Pair`, `Value`, `Answers`, `Statement`, `Answer`, `Dialect`; `lunarlight-crypto`: `Algorithm`, `Sealing` |
+   | `herald-lunarlight`, the bridges | `lunarlight-secret`: `Secret`, `SecretText`; `lunarlight-clock`: `Clock`, `Timer`; `lunarlight-http`: `Method`, `Request`, `Response`, `HttpError`, `Http`; `lunarlight-store`: `Versionstamp`, `Stamped`, `Pair`, `Value`, `Answers`, `Statement`, `Answer`, `Dialect`, `Kv`, `Sql`; `lunarlight-crypto`: `Algorithm`, `Sealing` |
    | `herald-core`: `IdToken::read` | `lunarlight-crypto`: `jws::Compact` |
    | `herald-keys`: `ed25519_of` | `lunarlight-crypto`: `PublicKey::from_spki` |
    | `herald-compose`: `public` | `lunarlight-egress`: `outward::internal` |
@@ -144,6 +144,7 @@ crate.
    | `herald-native`: `NativeSqlite` | `lunarlight-store-sqlite`: `Sqlite`; `lunarlight-store`: `Said` |
    | `herald-fastly`: its KV Store | `lunarlight-store-fastly-kv`: `FastlyKv::generations_overwrite_protection_unproven` laid out with `Names::Joined('/')`, `Stamps::Generation` and herald's tombstone; `Fastly` |
    | `herald-wasm`: its Deno KV store | `lunarlight-store-deno-kv`: `DenoKv` |
+   | `herald-wasm`: a D1 database | `lunarlight-store-d1`: `D1` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -293,6 +294,18 @@ crate.
      (owner-approved on 2026-12-11). Records are kept as herald kept
      them: each under its key's text parts, its bytes the value and
      Deno's versionstamp its token.
+   - D1: the Worker hands herald its D1 binding itself, and herald-wasm's
+     fake D1 offers `prepare` and `batch`. The cases real D1 cannot give,
+     an integer of 2⁶⁰ round trip and a D1 offering
+     `transaction(statements)`, are no D1 case: the test runs them on the
+     fake host's Durable Object, which offers `transaction(statements)` and
+     keeps herald's own database. D1's column of a fraction is refused with
+     Lunarlight's message, where herald's own code read it as null
+     (owner-approved on 2026-12-11). An integer past 2⁵³ − 1, a column of
+     bytes, a column named by a number and a text of more than one
+     statement are refused, and an error is Lunarlight's reading of what
+     D1 threw, where herald's own code passed on the message D1 threw.
+     Listed on 2026-12-11 for the owner.
 
 ## Alternatives considered
 

@@ -8,6 +8,7 @@ use herald_ports::{
 };
 use jiff::Timestamp;
 use js_sys::{Array, BigInt, Uint8Array};
+use lunarlight_store_d1::D1;
 use lunarlight_store_deno_kv::DenoKv;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
@@ -205,6 +206,36 @@ impl Sql for JsSql {
                 })
                 .collect())
         })
+    }
+}
+
+/// A database the host offers: a D1 binding through Lunarlight's D1 store,
+/// any other through its own `transaction(statements)`.
+pub(crate) enum JsDatabase {
+    /// A database offering `transaction(statements)`.
+    Host(JsSql),
+    /// A D1 binding, offering `prepare` and `batch`.
+    D1(Herald<D1>),
+}
+
+impl JsDatabase {
+    /// The database `opened`, as the host handed it for `d1`, a D1 binding
+    /// where it is one.
+    pub(crate) fn opened(opened: JsValue, d1: bool) -> Self {
+        if d1 {
+            Self::D1(Herald(D1::new(opened)))
+        } else {
+            Self::Host(JsSql(SendWrapper::new(opened.unchecked_into())))
+        }
+    }
+}
+
+impl Sql for JsDatabase {
+    async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Changed>, SqlError> {
+        match self {
+            Self::Host(sql) => sql.transaction(statements).await,
+            Self::D1(d1) => d1.transaction(statements).await,
+        }
     }
 }
 

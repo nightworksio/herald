@@ -3,10 +3,10 @@ use base64::engine::general_purpose::STANDARD;
 use herald_compose::{Host as _, KvAt, SqlAt};
 use herald_config::{Files as _, Reach, UNCONTAINED, Unread, Within};
 use herald_ports::{
-    Algorithm, Base, Binding, Clock as _, CryptoError, Frame, Http as _, HttpError, InferError,
-    Inference, Kv as _, Method, Opening, Outbound, Request, Sealing, Secret, SecretError,
-    SecretText, Secrets as _, Signer as _, Socket as _, Sockets as _, Sql as _, Statement,
-    Streams as _, Timer as _, UNSTREAMED, Value, Verifier as _, Versionstamp,
+    Algorithm, Base, Binding, Changed, Clock as _, CryptoError, Frame, Http as _, HttpError,
+    InferError, Inference, Kv as _, Method, Opening, Outbound, Request, Sealing, Secret,
+    SecretError, SecretText, Secrets as _, Signer as _, Socket as _, Sockets as _, Sql as _,
+    SqlError, Statement, Streams as _, Timer as _, UNSTREAMED, Value, Verifier as _, Versionstamp,
 };
 use herald_records::KvRecords;
 use herald_testing::{kv_conformance, store_conformance};
@@ -49,7 +49,25 @@ export function host(vars) {
       };
     },
     async sql(at) {
-      if (at.kind !== "d1") throw new Error(`no ${at.kind} here`);
+      if (at.kind === "d1") {
+        return {
+          prepare(sql) {
+            return { bind: (...values) => ({ sql, values }) };
+          },
+          async batch(statements) {
+            return statements.map(({ sql, values }) => {
+              if (sql === "SELECT changes() AS changed") {
+                return { results: [{ changed: 3 }], meta: { changes: 0, changed_db: false } };
+              }
+              const read = sql.startsWith("SELECT");
+              const row = Object.fromEntries(values.map((value, index) => [`c${index}`, value]));
+              if (sql.includes("fraction")) row.fraction = 1.5;
+              return { results: read ? [row] : [], meta: { changes: read ? 0 : 3, changed_db: !read } };
+            });
+          },
+        };
+      }
+      if (at.kind !== "durable-object") throw new Error(`no ${at.kind} here`);
       return {
         async transaction(statements) {
           return statements.map((statement, index) => ({

@@ -2086,6 +2086,7 @@ dependencies = [
  "herald-testing",
  "jiff",
  "js-sys",
+ "lunarlight-store-d1",
  "lunarlight-store-deno-kv",
  "send_wrapper",
  "wasm-bindgen",
@@ -2879,6 +2880,19 @@ source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4d
 dependencies = [
  "lunarlight-port",
  "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-store-d1"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "js-sys",
+ "lunarlight-store",
+ "lunarlight-store-js",
+ "send_wrapper",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
 ]
 
 [[package]]

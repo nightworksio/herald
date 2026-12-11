@@ -6,7 +6,7 @@ use herald_records::{Dialect, SqlRecords};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
-use super::ports::{JsSql, deno_store};
+use super::ports::{JsDatabase, JsSql, deno_store};
 
 fn failed(failure: &impl ToString) -> JsError {
     JsError::new(&failure.to_string())
@@ -48,6 +48,19 @@ pub async fn sql_conformance(sql: JsValue, dialect: String) -> Result<(), JsErro
         other => return Err(JsError::new(&format!("herald speaks no {other} dialect"))),
     };
     herald_testing::sql_conformance(&JsSql(SendWrapper::new(sql.unchecked_into())), parameters)
+        .await
+        .map_err(|failure| failed(&failure))
+}
+
+/// Runs the conformance suite every database passes over `d1`, a D1
+/// binding, through Lunarlight's D1 store.
+///
+/// # Errors
+///
+/// The first case the database fails.
+#[wasm_bindgen(js_name = d1Conformance)]
+pub async fn d1_conformance(d1: JsValue) -> Result<(), JsError> {
+    herald_testing::sql_conformance(&JsDatabase::opened(d1, true), Parameters::Question)
         .await
         .map_err(|failure| failed(&failure))
 }

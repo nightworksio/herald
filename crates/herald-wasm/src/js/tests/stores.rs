@@ -3,7 +3,13 @@ use super::*;
 #[wasm_bindgen_test]
 async fn a_database_the_host_offers_runs_statements_and_one_it_does_not_is_refused() {
     let hosted = hosted();
-    let sql = hosted.sql(SqlAt::D1("HERALD_DB")).await.unwrap();
+    let sql = hosted
+        .sql(SqlAt::DurableObject {
+            binding: "KEPT",
+            object: "herald",
+        })
+        .await
+        .unwrap();
     let big = 1_i64 << 60;
     let answered = sql
         .transaction(vec![Statement::query(
@@ -43,6 +49,49 @@ async fn a_database_the_host_offers_runs_statements_and_one_it_does_not_is_refus
             })
             .await
             .is_err()
+    );
+}
+
+#[wasm_bindgen_test]
+async fn a_d1_binding_runs_statements_through_lunarlight_s_d1_store_and_refuses_a_fraction() {
+    let hosted = hosted();
+    let d1 = hosted.sql(SqlAt::D1("HERALD_DB")).await.unwrap();
+    let answered = d1
+        .transaction(vec![
+            Statement::query(
+                "SELECT ?1, ?2, ?3",
+                vec![Value::Null, Value::Integer(-5), Value::Text("t".to_owned())],
+            ),
+            Statement::change("UPDATE t SET a = 1", vec![]),
+        ])
+        .await
+        .unwrap();
+    assert_eq!(
+        answered,
+        [
+            Changed {
+                rows: vec![vec![
+                    Value::Null,
+                    Value::Integer(-5),
+                    Value::Text("t".to_owned()),
+                ]],
+                changed: 0,
+            },
+            Changed {
+                rows: vec![],
+                changed: 3,
+            },
+        ]
+    );
+    assert_eq!(
+        d1.transaction(vec![Statement::query(
+            "SELECT ?1, 1.5 AS fraction",
+            vec![Value::Integer(1)]
+        )])
+        .await,
+        Err(SqlError::unavailable(
+            "statement 1: a column holds a fraction; cast it to text in the statement"
+        ))
     );
 }
 
