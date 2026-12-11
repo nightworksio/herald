@@ -94,7 +94,10 @@ pub fn public_address(text: &str) -> bool {
 /// Where the body is larger.
 pub fn received(request: &Request, response: Response) -> Result<Response, HttpError> {
     if response.body.len() > request.most {
-        return Err(HttpError::Larger { most: request.most });
+        return Err(HttpError::Larger {
+            most: request.most,
+            status: response.status,
+        });
     }
     Ok(response)
 }
@@ -238,7 +241,10 @@ mod tests {
         assert_eq!(received(&request, response(b"ok")), Ok(response(b"ok")));
         assert_eq!(
             received(&request, response(b"big")),
-            Err(HttpError::Larger { most: 2 })
+            Err(HttpError::Larger {
+                most: 2,
+                status: 200
+            })
         );
     }
 }

@@ -475,6 +475,8 @@ pub enum HttpError {
     Larger {
         /// The most bytes the request reads.
         most: usize,
+        /// The response's status code.
+        status: u16,
     },
 }
 
@@ -486,7 +488,7 @@ impl fmt::Display for HttpError {
                 write!(f, "the host could not be reached: {reason}")
             }
             Self::TimedOut => f.write_str("the host did not answer in time"),
-            Self::Larger { most } => write!(f, "the response is larger than {most} bytes"),
+            Self::Larger { most, .. } => write!(f, "the response is larger than {most} bytes"),
         }
     }
 }
@@ -896,7 +898,10 @@ mod tests {
         assert!(HttpError::Refused { url: String::new() }.unsent());
         assert!(!HttpError::unreachable("reset").unsent());
         assert!(!HttpError::TimedOut.unsent());
-        let larger = HttpError::Larger { most: 4 };
+        let larger = HttpError::Larger {
+            most: 4,
+            status: 200,
+        };
         assert_eq!(larger.to_string(), "the response is larger than 4 bytes");
         assert!(!larger.unsent());
     }

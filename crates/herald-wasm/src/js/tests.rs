@@ -384,10 +384,22 @@ async fn a_connection_fetches_through_the_host_only_what_it_may_reach() {
         })
     );
     let small = Request::new(Method::Get, SecretText::plain("https://api.example/v1")).at_most(3);
-    assert_eq!(http.send(small).await, Err(HttpError::Larger { most: 3 }));
+    assert_eq!(
+        http.send(small).await,
+        Err(HttpError::Larger {
+            most: 3,
+            status: 200
+        })
+    );
     let larger =
         Request::new(Method::Get, SecretText::plain("https://api.example/larger")).at_most(9);
-    assert_eq!(http.send(larger).await, Err(HttpError::Larger { most: 9 }));
+    assert_eq!(
+        http.send(larger).await,
+        Err(HttpError::Larger {
+            most: 9,
+            status: 200
+        })
+    );
     let public = hosted.connect(Base::Public, &Outbound::default()).unwrap();
     let fetched = public
         .send(Request::new(

@@ -139,7 +139,10 @@ mod tests {
             Err(HttpError::Refused {
                 url: "https://elsewhere.example".to_owned(),
             }),
-            Err(HttpError::Larger { most: 1 }),
+            Err(HttpError::Larger {
+                most: 1,
+                status: 503,
+            }),
         ] {
             assert_eq!(Retry::STANDARD.wait(0, &answer), None, "{answer:?}");
         }
