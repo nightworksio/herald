@@ -1,6 +1,6 @@
 # ADR-0003: Every source becomes one neutral event, parsed without I/O
 
-**Status:** Accepted; the `kind`, `version` and `prerelease` fields superseded by [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md), under which a kind is data and an event carries its kind's attributes; the registry and forge host in an identity extended by [ADR-0023](0023-urls-are-read-one-way-in-the-core-text-is-escaped-one-way-and-a-registry-names-its-events-by-its-kind.md); a forge source that names an owner extended by [ADR-0029](0029-an-owner-source-polls-each-repository-it-takes-on-its-own.md); a forge source's tags and its pre-release rule extended by [ADR-0031](0031-a-source-announces-releases-tags-or-both-and-tells-a-pre-release-by-its-own-rule.md); decision 4 extended by [ADR-0127](0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md), under which a signal a source takes later is first polled as a new source is; `page` extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll reads a listing back until it reaches what the poll before read; a route's `versions` taking a regular expression and `not` amended in place on 2026-12-05; a forge source's deployments extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); feed entries read from JSON Feed too, amended in place on 2026-12-11 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
+**Status:** Accepted; the `kind`, `version` and `prerelease` fields superseded by [ADR-0018](0018-a-kind-is-data-and-an-event-carries-its-kind-s-attributes.md), under which a kind is data and an event carries its kind's attributes; the registry and forge host in an identity extended by [ADR-0023](0023-urls-are-read-one-way-in-the-core-text-is-escaped-one-way-and-a-registry-names-its-events-by-its-kind.md); a forge source that names an owner extended by [ADR-0029](0029-an-owner-source-polls-each-repository-it-takes-on-its-own.md); a forge source's tags and its pre-release rule extended by [ADR-0031](0031-a-source-announces-releases-tags-or-both-and-tells-a-pre-release-by-its-own-rule.md); decision 4 extended by [ADR-0127](0127-a-signal-a-source-takes-later-is-first-polled-as-a-new-source-is.md), under which a signal a source takes later is first polled as a new source is; `page` extended by [ADR-0128](0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md), under which a poll reads a listing back until it reaches what the poll before read; a route's `versions` taking a regular expression and `not` amended in place on 2026-12-05; a forge source's deployments extended by [ADR-0130](0130-a-forge-source-announces-its-deployments-in-one-vocabulary-each-state-ending-in-a-post-or-editing-one.md); feed entries read from JSON Feed too and an entry's HTML read within bounds, amended in place on 2026-12-11 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
 **Date:** 2026-10-31
 
 ## Context
@@ -62,8 +62,10 @@ GitHub release should render a Forgejo release unchanged.
      headings, emphasis, code, lists, quotes and links to the web or mail
      are kept, scripts, styles and every other element are dropped with what
      they hold, and its text is escaped so that nothing in it reads as
-     markup. An entry that gives no time of its own takes the time of the
-     answer, and its link is the event's `entry` link.
+     markup. An entry whose HTML is longer than the feed's parse bound or
+     nests more than 128 deep shows as its text on one line. An entry
+     that gives no time of its own takes the time of the answer, and its
+     link is the event's `entry` link.
    - **`herald-sources-app`** parses herald's own event JSON, published as a
      JSON Schema beside the config's (ADR-0006). The CLI reads it from a file
      or standard input, and the HTTP API from a request body.

@@ -814,9 +814,10 @@ License 3.0 (`LicenseRef-Hippocratic-3.0`): `lunarlight-aws`,
 `lunarlight-backoff`, `lunarlight-cbor`, `lunarlight-ci`, `lunarlight-clock`,
 `lunarlight-codeowners`, `lunarlight-crypto`, `lunarlight-egress`,
 `lunarlight-feed`, `lunarlight-glob`, `lunarlight-http`, `lunarlight-ip`,
-`lunarlight-json`, `lunarlight-lines`, `lunarlight-named`, `lunarlight-oauth`,
-`lunarlight-port`, `lunarlight-rand`, `lunarlight-secret`, `lunarlight-shown`,
-`lunarlight-socket`, `lunarlight-store`, `lunarlight-token`, `lunarlight-units`,
+`lunarlight-json`, `lunarlight-lines`, `lunarlight-markdown`,
+`lunarlight-named`, `lunarlight-oauth`, `lunarlight-port`, `lunarlight-rand`,
+`lunarlight-secret`, `lunarlight-shown`, `lunarlight-socket`,
+`lunarlight-store`, `lunarlight-token`, `lunarlight-units`,
 `lunarlight-version`, `lunarlight-webhook`, `lunarlight-xml` and
 `lunarlight-yaml`. Each build links those its own crates use.
 

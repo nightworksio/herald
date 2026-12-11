@@ -136,6 +136,7 @@ crate.
    | `herald-sources-feed`: `Feed::entries`, the reading of RSS, Atom and JSON Feed | `lunarlight-feed`: `read`, `Entry::written_link` |
    | `herald-core`: `public_pem`; `herald-crypto`: `rsa_key` | `lunarlight-crypto`: `pem::armour`, `pem::armour_private` |
    | `herald-keys`: `subject`, `rsa_public` | `lunarlight-crypto`: `der::write`, `der::integer`, `der::Tag::from_byte` |
+   | `herald-sources-feed`: `markdown`, an entry's HTML | `lunarlight-markdown` with `html`: `html::markdown` within `Limits` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -223,6 +224,14 @@ crate.
      block as herald's own writer did. The two tests that wrote a block
      through `armour`, herald-core's line-length test and keygen's, write
      it through `pem::armour_private`. Owner-approved on 2026-12-11.
+   - `markdown`: an entry's HTML is read into Markdown by Lunarlight's
+     HTML reader, within the feed's parse bound in bytes and 128 deep; an
+     entry past either shows as its text on one line, where herald's own
+     writer read any HTML. A tag the text ends in is dropped, as a browser
+     drops it, where herald's own writer showed it escaped, and a
+     paragraph within a drawing is shown. The six assertions that held
+     herald's own writer to its answers for such HTML expect Lunarlight's.
+     Owner-approved on 2026-12-11.
 
 ## Alternatives considered
 

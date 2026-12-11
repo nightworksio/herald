@@ -9,7 +9,7 @@ use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use lunarlight_feed::{Entry, Limits, Markup, Options, Text};
 
-use crate::html::{markdown, plain};
+use crate::html::{plain, within};
 use crate::options::FeedOptions;
 
 /// What a feed is called in an error.
@@ -201,7 +201,9 @@ impl Feed {
                 let date = own.map(|own| own.to_string()).unwrap_or_default();
                 digest(&format!("{title}\n{date}"))
             });
-        let body = entry.body().map(|text| markdown(&html(text)));
+        let body = entry
+            .body()
+            .map(|text| within(&html(text), self.reading.parse));
         let title = if title.is_empty() {
             link.clone().unwrap_or_else(|| project.to_owned())
         } else {

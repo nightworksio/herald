@@ -137,6 +137,7 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
             "jiff",
             "lunarlight-codeowners",
             "lunarlight-feed",
+            "lunarlight-markdown",
             "quick-xml",
             "schemars",
             "serde",

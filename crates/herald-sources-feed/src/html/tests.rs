@@ -60,7 +60,7 @@ fn preformatted_text_is_one_block_of_its_text_and_line_breaks() {
     );
     assert_eq!(markdown("<pre>x"), "```\nx\n```");
     let unended = markdown("<pre><pre><p");
-    assert_eq!(unended, "```\n<p\n```");
+    assert_eq!(unended, "```\n\n```");
     assert_eq!(tags(&unended), Vec::<String>::new());
 }
 
@@ -145,8 +145,8 @@ fn text_that_would_read_as_markup_is_escaped() {
 #[test]
 fn a_tag_that_never_ends_or_opens_nothing_is_text() {
     assert_eq!(markdown("a < b"), "a \\< b");
-    assert_eq!(markdown("<p class=\"x"), "\\<p class=\"x");
-    assert_eq!(markdown("<a href=\"x\" <i>e</i>"), "\\<a href=\"x\" *e*");
+    assert_eq!(markdown("<p class=\"x"), "");
+    assert_eq!(markdown("<a href=\"x\" <i>e</i>"), "e");
     assert_eq!(markdown("<1>"), "\\<1\\>");
     assert_eq!(markdown("<p =x>y"), "y");
     assert_eq!(markdown("<input disabled value=\"v\"/>z"), "z");
@@ -154,7 +154,7 @@ fn a_tag_that_never_ends_or_opens_nothing_is_text() {
     assert_eq!(markdown("<img title=\"t\"alt=\"pic\">"), "pic");
     assert_eq!(markdown("<img alt=\"\" title>"), "");
     let unended = markdown("\u{e}<script");
-    assert_eq!(unended, "\u{e}\\<script");
+    assert_eq!(unended, "\u{e}");
     assert_eq!(tags(&unended), Vec::<String>::new());
 }
 
@@ -164,6 +164,35 @@ fn plain_text_drops_tags_and_collapses_whitespace() {
         plain("<b>Hello</b>,\n <i>world</i>&nbsp;&amp; <br>all<p>x</p>"),
         "Hello, world & all x"
     );
+}
+
+#[test]
+fn plain_text_reads_past_comments_declarations_attributes_and_dropped_elements() {
+    assert_eq!(
+        plain("<!DOCTYPE html><?xml x?><!-- hidden -->a<script>b</script>c"),
+        "ac"
+    );
+    assert_eq!(plain("<p title=\"a > b\" data-x='c' d=e f>x</p>"), "x");
+    assert_eq!(plain("a < b <1> <p class=\"x"), "a < b <1> <p class=\"x");
+    assert_eq!(plain("<p =x / >y</p ><SCRIPT>z"), "y");
+    assert_eq!(plain("a<!-- never closed"), "a");
+    assert_eq!(plain("a<!never closed"), "a");
+    assert_eq!(plain("<svg>x</SVG >y"), "y");
+}
+
+#[test]
+fn html_past_its_bytes_or_nested_too_deep_is_shown_as_its_plain_text() {
+    assert_eq!(within("<b>x</b> & <i>y</i>", 64), "**x** & *y*");
+    assert_eq!(within("<b>x</b> & <i>y</i>", 5), "x \\& y");
+    let nested = |depth: usize| {
+        format!(
+            "{}<b>x</b>{}",
+            "<span>".repeat(depth),
+            "</span>".repeat(depth)
+        )
+    };
+    assert_eq!(markdown(&nested(100)), "**x**");
+    assert_eq!(markdown(&nested(200)), "x");
 }
 
 proptest! {
@@ -224,8 +253,14 @@ fn crafted_html_is_read_in_time_linear_in_its_length() {
 
 #[test]
 fn a_dropped_element_closes_whatever_case_it_is_written_in() {
-    assert_eq!(markdown("<p>a</p><SVG><p>b</p></sVg >c"), "a\n\nc");
+    assert_eq!(markdown("<p>a</p><SVG><p>b</p></sVg >c"), "a\n\nb\n\nc");
     assert_eq!(markdown("<p>a</p><script>never closed"), "a");
     assert_eq!(markdown("<script>a</b><b></script>after"), "after");
-    assert_eq!(markdown("a <b c=d then <i>e</i>"), "a \\<b c=d then *e*");
+    assert_eq!(markdown("a <b c=d then <i>e</i>"), "a **e**");
+}
+
+#[test]
+fn a_quoted_value_is_read_past_with_its_closing_quote_and_no_further() {
+    assert_eq!(plain("<p a=\"x\"=\"y>z\">t</p>"), "z\">t");
+    assert_eq!(plain("<p a='x'='y>z'>t</p>"), "z'>t");
 }

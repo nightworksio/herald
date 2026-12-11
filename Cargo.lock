@@ -1755,6 +1755,7 @@ dependencies = [
  "herald-wire",
  "jiff",
  "lunarlight-feed",
+ "lunarlight-markdown",
  "pollster",
  "proptest",
  "pulldown-cmark",
@@ -2775,6 +2776,15 @@ dependencies = [
 name = "lunarlight-lines"
 version = "0.0.0"
 source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+
+[[package]]
+name = "lunarlight-markdown"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "lunarlight-lines",
+ "lunarlight-xml",
+]
 
 [[package]]
 name = "lunarlight-named"
