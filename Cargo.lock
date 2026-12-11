@@ -1680,6 +1680,7 @@ dependencies = [
  "aho-corasick",
  "herald-core",
  "jiff",
+ "lunarlight-backoff",
  "pollster",
  "zeroize",
 ]
@@ -2633,6 +2634,15 @@ dependencies = [
  "sha2 0.11.3",
  "url",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-backoff"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "jiff",
+ "serde",
 ]
 
 [[package]]

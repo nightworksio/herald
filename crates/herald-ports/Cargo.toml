@@ -13,6 +13,7 @@ publish.workspace = true
 aho-corasick.workspace = true
 herald-core.workspace = true
 jiff.workspace = true
+lunarlight-backoff.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]

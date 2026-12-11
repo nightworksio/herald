@@ -126,6 +126,7 @@ crate.
    | `herald-compose`: `public` | `lunarlight-egress`: `outward::internal` |
    | `herald`: `output::escaped` | `lunarlight-ci`: `escape_message` |
    | `herald-core`: `TokenHash`, `token_hash` | `lunarlight-token`: `Hash` |
+   | `herald-ports`: `Retry`, its doubled wait | `lunarlight-backoff`: `Backoff::wait` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:

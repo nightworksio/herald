@@ -3,6 +3,7 @@
 
 use herald_core::status;
 use jiff::SignedDuration;
+use lunarlight_backoff::Backoff;
 
 use crate::http::{HttpError, Response};
 
@@ -81,10 +82,12 @@ impl Retry {
     /// The wait before the sending after the one numbered `sent`: `wait`,
     /// doubled `sent` times, and never longer than `after`.
     fn backed_off(&self, sent: u32) -> SignedDuration {
-        let doubled = 2_i32
-            .checked_pow(sent)
-            .and_then(|times| self.wait.checked_mul(times));
-        doubled.map_or(self.after, |doubled| doubled.min(self.after))
+        let backoff = Backoff {
+            first: self.wait.min(self.after).unsigned_abs(),
+            longest: self.after.unsigned_abs(),
+            jitter: false,
+        };
+        SignedDuration::try_from(backoff.wait(sent, None)).unwrap_or(self.after)
     }
 }
 
