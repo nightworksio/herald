@@ -60,9 +60,7 @@ pub fn signature_header(key_id: &str, signature: &[u8]) -> Option<String> {
 /// `publicKeyPem` publishes it.
 #[must_use]
 pub fn public_pem(der: &[u8]) -> String {
-    let mut pem = String::new();
-    crate::der::armour(der, crate::der::PUBLIC_KEY, &mut pem);
-    pem
+    lunarlight_crypto::pem::armour(crate::der::PUBLIC_KEY, der).unwrap_or_default()
 }
 
 #[cfg(test)]

@@ -5,7 +5,8 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use herald_core::der::{BIT_STRING, INTEGER, NULL, RSA_ENCRYPTION, SEQUENCE};
+use herald_core::der::{BIT_STRING, NULL, RSA_ENCRYPTION, SEQUENCE};
+use lunarlight_crypto::der::{Tag, integer, write};
 use lunarlight_crypto::{Material, PublicKey};
 
 /// The DER `AlgorithmIdentifier` of Ed25519.
@@ -23,7 +24,7 @@ pub enum Public {
     Rsa,
 }
 
-pub use herald_core::der::{PRIVATE_KEY, PUBLIC_KEY, armour, pem, private_key};
+pub use herald_core::der::{PRIVATE_KEY, PUBLIC_KEY, pem, private_key};
 
 /// The bytes of a JSON Web Key's base64url member.
 #[must_use]
@@ -57,43 +58,20 @@ pub fn ed25519_of(spki: &[u8]) -> Option<[u8; ED25519_LENGTH]> {
 }
 
 /// The PKCS#1 `RSAPublicKey` of the modulus `modulus` and the public
-/// exponent `exponent`, each big-endian.
+/// exponent `exponent`, each big-endian, each `INTEGER` positive and
+/// minimal as Lunarlight's DER writer writes it.
 #[must_use]
 pub fn rsa_public(modulus: &[u8], exponent: &[u8]) -> Vec<u8> {
     der(SEQUENCE, &[integer(modulus), integer(exponent)].concat())
 }
 
-/// The unsigned big-endian `value` as one DER `INTEGER`.
-fn integer(value: &[u8]) -> Vec<u8> {
-    let trimmed: Vec<u8> = value
-        .iter()
-        .copied()
-        .skip_while(|byte| *byte == 0)
-        .collect();
-    let positive = match trimmed.first() {
-        Some(first) if *first < 0x80 => trimmed,
-        _ => [&[0], trimmed.as_slice()].concat(),
-    };
-    der(INTEGER, &positive)
-}
-
-/// `content` as one DER value of `tag`, with its length.
+/// `content` as one DER value of the one-byte tag `tag`, with its length,
+/// as Lunarlight's DER writer writes it; nothing where `tag` opens a tag
+/// of more bytes.
 fn der(tag: u8, content: &[u8]) -> Vec<u8> {
-    let length = content.len();
-    let mut value = vec![tag];
-    if length < 0x80 {
-        value.push(u8::try_from(length).unwrap_or_default());
-    } else {
-        let bytes: Vec<u8> = length
-            .to_be_bytes()
-            .into_iter()
-            .skip_while(|byte| *byte == 0)
-            .collect();
-        value.push(0x80 + u8::try_from(bytes.len()).unwrap_or_default());
-        value.extend(bytes);
-    }
-    value.extend_from_slice(content);
-    value
+    Tag::from_byte(tag)
+        .map(|tag| write(tag, &[content]))
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -110,6 +88,12 @@ mod tests {
         assert_eq!(value(256)[..4], [SEQUENCE, 0x82, 0x01, 0x00]);
         assert_eq!(value(65_536)[..5], [SEQUENCE, 0x83, 0x01, 0x00, 0x00]);
         assert_eq!(value(300).len(), 304);
+    }
+
+    #[test]
+    fn a_tag_that_opens_a_longer_tag_writes_nothing() {
+        assert_eq!(der(0x1f, &[7]), Vec::<u8>::new());
+        assert_eq!(der(0xbf, &[7]), Vec::<u8>::new());
     }
 
     #[test]

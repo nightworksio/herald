@@ -34,6 +34,7 @@ default = ["tzdb"]
 tzdb = ["jiff/tzdb-bundle-always"]
 
 [dev-dependencies]
+lunarlight-secret.workspace = true
 proptest.workspace = true
 
 [lints]

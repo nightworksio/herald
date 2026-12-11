@@ -134,6 +134,8 @@ crate.
    | `herald-core`: `IdToken::{held_to, screened, checked, meant_for}`, `TokenRules` | `lunarlight-webhook` with `id-token`: `openid::Rules::{new, jwt}`, `screen`, `check` |
    | `herald-core`: `ClaimPattern::matches` | `lunarlight-glob`: `Glob` over `/`-parted segments |
    | `herald-sources-feed`: `Feed::entries`, the reading of RSS, Atom and JSON Feed | `lunarlight-feed`: `read`, `Entry::written_link` |
+   | `herald-core`: `public_pem`; `herald-crypto`: `rsa_key` | `lunarlight-crypto`: `pem::armour`, `pem::armour_private` |
+   | `herald-keys`: `subject`, `rsa_public` | `lunarlight-crypto`: `der::write`, `der::integer`, `der::Tag::from_byte` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -215,6 +217,12 @@ crate.
      Feed as well as RSS or Atom, which the `Accept` header herald sends
      names. An entry's link is the one it writes, as Lunarlight's
      `written_link` gives it. Decided on 2026-12-11.
+   - `der::armour` is gone: an actor's public key is written by
+     Lunarlight's `pem::armour` and a new key's PKCS#8 block by
+     `pem::armour_private`, which write a `PUBLIC KEY` and a `PRIVATE KEY`
+     block as herald's own writer did. The two tests that wrote a block
+     through `armour`, herald-core's line-length test and keygen's, write
+     it through `pem::armour_private`. Owner-approved on 2026-12-11.
 
 ## Alternatives considered
 
