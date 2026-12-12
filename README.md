@@ -815,11 +815,12 @@ License 3.0 (`LicenseRef-Hippocratic-3.0`): `lunarlight-aws`,
 `lunarlight-codeowners`, `lunarlight-crypto`, `lunarlight-egress`,
 `lunarlight-feed`, `lunarlight-glob`, `lunarlight-http`, `lunarlight-ip`,
 `lunarlight-json`, `lunarlight-lines`, `lunarlight-markdown`,
-`lunarlight-named`, `lunarlight-oauth`, `lunarlight-pace`, `lunarlight-port`,
-`lunarlight-rand`, `lunarlight-secret`, `lunarlight-shown`, `lunarlight-socket`,
-`lunarlight-store`, `lunarlight-store-d1`, `lunarlight-store-deno-kv`,
-`lunarlight-store-dynamodb`, `lunarlight-store-fastly-kv`,
-`lunarlight-store-js`, `lunarlight-store-sqlite`, `lunarlight-token`,
+`lunarlight-named`, `lunarlight-native`, `lunarlight-oauth`, `lunarlight-pace`,
+`lunarlight-port`, `lunarlight-rand`, `lunarlight-secret`, `lunarlight-shown`,
+`lunarlight-socket`, `lunarlight-store`, `lunarlight-store-d1`,
+`lunarlight-store-deno-kv`, `lunarlight-store-dynamodb`,
+`lunarlight-store-fastly-kv`, `lunarlight-store-js`,
+`lunarlight-store-postgres`, `lunarlight-store-sqlite`, `lunarlight-token`,
 `lunarlight-units`, `lunarlight-version`, `lunarlight-webhook`, `lunarlight-xml`
 and `lunarlight-yaml`. Each build links those its own crates use.
 

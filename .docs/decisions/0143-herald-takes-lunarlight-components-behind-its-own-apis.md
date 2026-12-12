@@ -142,6 +142,7 @@ crate.
    | `herald-sources-feed`: `markdown`, an entry's HTML | `lunarlight-markdown` with `html`: `html::markdown` within `Limits` |
    | `herald-core`: `IdToken::{asking, askable}` | `lunarlight-http`: `percent::encode` keeping `Kept::UNRESERVED`, `Base::endpoint` with `Plain::Loopback`, as `lunarlight-ci`'s `Asking::github` writes its request |
    | `herald-native`: `NativeSqlite` | `lunarlight-store-sqlite`: `Sqlite`; `lunarlight-store`: `Said` |
+   | `herald-native`: `NativePostgres` | `lunarlight-store-postgres`: `Postgres`, `Options`; `lunarlight-store`: `Said`, `StoreError::closed` |
    | `herald-fastly`: its KV Store | `lunarlight-store-fastly-kv`: `FastlyKv::generations_overwrite_protection_unproven` laid out with `Names::Joined('/')`, `Stamps::Generation` and herald's tombstone; `Fastly` |
    | `herald-wasm`: its Deno KV store | `lunarlight-store-deno-kv`: `DenoKv` |
    | `herald-wasm`: a D1 database | `lunarlight-store-d1`: `D1` |
@@ -269,6 +270,23 @@ crate.
      by the owner on 2026-12-11). A column of text that is not UTF-8 is
      herald's column refusal, where herald's own code said why it was not
      UTF-8. Listed on 2026-12-11 for the owner.
+   - `NativePostgres`: a database is kept by Lunarlight's Postgres store,
+     and herald words its errors from what was said: the database's
+     message, the driver's error with its causes, and why a connection
+     closed as the driver writes the database's error, its severity and
+     detail. A column of a type herald does not read is refused by the
+     store, as herald's column refusal; the store reads `int2`, `bpchar`
+     and `name` columns, which herald's own code refused, and a statement
+     reading `bytea` has its transaction committed before herald refuses
+     its answer, where herald's own code rolled it back. An answer the
+     database has not given within the statement's timeout and the
+     connection's is given up on and the connection made again, where
+     herald's own code waited. A hint the database adds to why a
+     connection closed is not shown, and where a connection closed with
+     nothing said and could not be made again, herald says only why it
+     could not. The TLS is Lunarlight's native client, on AWS-LC's
+     provider and Mozilla's roots, as herald's own was (ADR-0144). Listed
+     on 2026-12-12 for the owner.
    - The Fastly KV Store: a deleted record's mark is kept at least a
      second, where a `tombstone` of nothing was handed to Fastly as it
      was. Accepted by the owner on 2026-12-11.

@@ -250,6 +250,46 @@ async fn each_statement_answers_its_rows_and_the_rows_it_changed() {
 }
 
 #[tokio::test]
+async fn a_small_integer_and_fixed_or_named_text_are_read_and_bytes_are_refused_once_kept() {
+    let Some(sql) = fresh("kinds").await else {
+        return;
+    };
+    let answers = sql
+        .transaction(vec![statement(
+            "SELECT 7::int2, 'ab'::char(3), 'n'::name",
+            vec![],
+        )])
+        .await
+        .unwrap();
+    assert_eq!(
+        answers[0].rows,
+        [[
+            Value::Integer(7),
+            Value::Text("ab ".to_owned()),
+            Value::Text("n".to_owned())
+        ]]
+    );
+    let refused = sql
+        .transaction(vec![
+            statement("CREATE TABLE t (a BIGINT)", vec![]),
+            statement("INSERT INTO t VALUES (1)", vec![]),
+            statement("SELECT '\\x00'::bytea", vec![]),
+        ])
+        .await;
+    assert_eq!(
+        refused,
+        Err(SqlError::Unavailable {
+            reason: "a column holds neither an integer nor text".to_owned()
+        })
+    );
+    let count = sql
+        .transaction(vec![statement("SELECT count(*) FROM t", vec![])])
+        .await
+        .unwrap();
+    assert_eq!(count[0].rows, [[Value::Integer(1)]]);
+}
+
+#[tokio::test]
 async fn a_url_that_does_not_disable_tls_is_reached_over_tls_alone() {
     let Some(url) = url() else {
         return;

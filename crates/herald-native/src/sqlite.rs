@@ -9,8 +9,7 @@ use jiff::SignedDuration;
 use lunarlight_store::{Said, Sql as _, StoreError};
 use lunarlight_store_sqlite::Sqlite;
 
-/// Why a column herald does not read is refused.
-const UNREAD_COLUMN: &str = "a column holds neither an integer nor text";
+use crate::sql::UNREAD_COLUMN;
 
 /// A SQLite database in one file, or in memory, through which the `sqlite`
 /// store keeps its records (ADR-0005), kept by Lunarlight's SQLite store.

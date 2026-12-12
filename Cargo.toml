@@ -84,6 +84,7 @@ lunarlight-store-d1 = { git = "https://github.com/nightworksio/lunarlight", rev 
 lunarlight-store-deno-kv = { git = "https://github.com/nightworksio/lunarlight", rev = "6a06edf9b3668582a48f26a4fb4717fef839c4d3" }
 lunarlight-store-dynamodb = { git = "https://github.com/nightworksio/lunarlight", rev = "6a06edf9b3668582a48f26a4fb4717fef839c4d3" }
 lunarlight-store-fastly-kv = { git = "https://github.com/nightworksio/lunarlight", rev = "6a06edf9b3668582a48f26a4fb4717fef839c4d3" }
+lunarlight-store-postgres = { git = "https://github.com/nightworksio/lunarlight", rev = "6a06edf9b3668582a48f26a4fb4717fef839c4d3" }
 lunarlight-store-sqlite = { git = "https://github.com/nightworksio/lunarlight", rev = "6a06edf9b3668582a48f26a4fb4717fef839c4d3" }
 lunarlight-token = { git = "https://github.com/nightworksio/lunarlight", rev = "6a06edf9b3668582a48f26a4fb4717fef839c4d3" }
 lunarlight-webhook = { git = "https://github.com/nightworksio/lunarlight", rev = "6a06edf9b3668582a48f26a4fb4717fef839c4d3" }
@@ -120,7 +121,6 @@ toml_datetime = { version = "1", default-features = false, features = ["serde", 
 tokio = { version = "1", default-features = false }
 tokio-rustls = { version = "0.26", default-features = false }
 tokio-postgres = { version = "0.7", default-features = false, features = ["runtime"] }
-tokio-postgres-rustls = "0.14"
 webpki-roots = "1"
 zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
 yaml-rust2 = { version = "0.13.2", default-features = false }
