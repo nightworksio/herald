@@ -202,7 +202,7 @@ async fn asked<H: Http>(
 ) -> Option<BTreeMap<String, Answer>> {
     match (model.model.asked(input, questions), asking) {
         (Asked::Sent(request), Asking::Http(http)) => {
-            let response = http.send(sign(&model.model, request, now)).await.ok()?;
+            let response = http.send(sign(&model.model, request, now)?).await.ok()?;
             model.model.answers(&response, questions).ok()
         }
         (Asked::Bound(inference), Asking::Bound(infer)) => {
@@ -214,10 +214,11 @@ async fn asked<H: Http>(
 }
 
 /// `request` to `model`, signed at `now` with AWS Signature Version 4
-/// where it is reached through Amazon Bedrock with no API key (ADR-0059).
-fn sign(model: &Model, request: Request, now: Timestamp) -> Request {
+/// where it is reached through Amazon Bedrock with no API key (ADR-0059);
+/// none where it cannot be signed, so that it is not sent.
+fn sign(model: &Model, request: Request, now: Timestamp) -> Option<Request> {
     let Some(keys) = model.signed_by() else {
-        return request;
+        return Some(request);
     };
     let endpoint = Endpoint::new(bedrock::ENDPOINT, &keys.region, Some(&model.base));
     let signing = Signing {
@@ -237,4 +238,5 @@ fn sign(model: &Model, request: Request, now: Timestamp) -> Request {
         &signing,
         now,
     )
+    .ok()
 }

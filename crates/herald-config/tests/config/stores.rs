@@ -288,6 +288,23 @@ fn a_dynamodb_store_names_its_table_region_and_the_secrets_it_signs_with() {
 }
 
 #[test]
+fn a_dynamodb_store_s_region_and_endpoint_are_ones_a_request_can_be_signed_for() {
+    for (options, expected) in [
+        (
+            "region = \"eu_west_1\"\n",
+            "store.region: it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\"",
+        ),
+        (
+            "endpoint = \"localhost:8000\"\n",
+            "store.endpoint: it is not an http:// or https:// URL with a host; give the endpoint's base URL, such as \"http://localhost:8000\"",
+        ),
+    ] {
+        let error = kind("dynamodb", options).unwrap_err();
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
+#[test]
 fn a_host_keeps_records_in_every_store_kind_whose_need_it_offers() {
     use herald_kinds::Offer;
 

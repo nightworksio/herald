@@ -146,6 +146,17 @@ crate.
    - `pep440_prerelease`: a version is read by PEP 440's grammar, so text
      that is not a PEP 440 version is no pre-release, where herald's own
      prefix match could call it one. Accepted on 2026-12-10.
+   - `signed`: the signer refuses a region or a service that is not ASCII
+     letters, digits and `-`, and a host it cannot write as a URL, where
+     herald's own code signed anything. herald refuses such a value first,
+     before anything is signed or posted: the dynamodb store's `region`
+     and `endpoint` when the config loads, and so in `herald doctor`;
+     `AWS_REGION` when the store is opened or `herald lambda` reads its
+     role; and an endpoint the `AWS_ENDPOINT_URL` variables name for Lambda
+     or Secrets Manager. Each refusal names the key or the variable and
+     why. Bedrock's and Amazon SES's regions and endpoints were already
+     checked at load by stricter rules, and the services herald signs for
+     are its own constants. Decided on 2026-12-10.
 
 ## Alternatives considered
 

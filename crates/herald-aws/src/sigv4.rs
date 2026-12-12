@@ -66,12 +66,40 @@ fn lunarlight(secret: &Secret) -> lunarlight_secret::Secret<String> {
     lunarlight_secret::Secret::named(secret.name(), secret.expose())
 }
 
-/// `secret` as a header carries it, or [`STAND_IN`] where it is empty.
-fn carried(secret: &Secret) -> lunarlight_secret::Secret<String> {
-    match secret.expose() {
-        "" => lunarlight_secret::Secret::named(secret.name(), STAND_IN),
-        _ => lunarlight(secret),
+/// Why a request is not signed, so that it is not sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unsigned {
+    /// The secret of this name holds a character the header it is written
+    /// into cannot carry.
+    Uncarried(String),
+    /// The signer refused, for this reason.
+    Refused(String),
+}
+
+impl std::fmt::Display for Unsigned {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Uncarried(name) => write!(
+                f,
+                "the secret {name} holds a character no header can carry, so no request is signed with it"
+            ),
+            Self::Refused(why) => write!(f, "the request could not be signed: {why}"),
+        }
     }
+}
+
+/// `secret` as a header carries it, or [`STAND_IN`] where it is empty.
+///
+/// # Errors
+///
+/// [`Unsigned::Uncarried`] where it holds what no header carries.
+fn carried(secret: &Secret) -> Result<lunarlight_secret::Secret<String>, Unsigned> {
+    if secret.expose().is_empty() {
+        return Ok(lunarlight_secret::Secret::named(secret.name(), STAND_IN));
+    }
+    lunarlight_http::Credential::new(lunarlight(secret))
+        .map(|_| lunarlight(secret))
+        .map_err(|_| Unsigned::Uncarried(secret.name().to_owned()))
 }
 
 const fn method(method: Method) -> lunarlight_http::Method {
@@ -95,13 +123,13 @@ fn signature(
     amz: &[(&str, &str)],
     signing: &Signing<'_>,
     now: Timestamp,
-) -> Option<Signature> {
+) -> Result<Signature, Unsigned> {
     let mut keys = Credentials::new(
-        carried(signing.access_key_id),
+        carried(signing.access_key_id)?,
         lunarlight(signing.secret_access_key),
     );
     if let Some(token) = signing.session_token {
-        keys = keys.with_session_token(carried(token));
+        keys = keys.with_session_token(carried(token)?);
     }
     let url = plain(&format!("https://{}{path}", signing.host));
     let mut signed = lunarlight_http::Request::new(method(request.method), url)
@@ -115,7 +143,7 @@ fn signature(
     signed.body = std::mem::take(&mut request.body);
     let signature = Signer::new(keys, signing.region, signing.service)
         .and_then(|signer| signer.with_rules(RULES).signature(&signed, now))
-        .ok();
+        .map_err(|refused| Unsigned::Refused(refused.to_string()));
     request.body = signed.body;
     signature
 }
@@ -124,7 +152,12 @@ fn signature(
 /// one, with the `x-amz-` headers `amz` beside its date and token, signed at
 /// `now` with AWS Signature Version 4 under its own method. `path` is
 /// written as AWS's canonical URI writes it.
-#[must_use]
+///
+/// # Errors
+///
+/// [`Unsigned`] where the request cannot be signed, so that it is never
+/// sent unsigned: a key id or a session token no header can carry, or a
+/// refusal of the signer's.
 pub fn signed(
     mut request: Request,
     path: &str,
@@ -132,8 +165,8 @@ pub fn signed(
     amz: &[(&str, &str)],
     signing: &Signing<'_>,
     now: Timestamp,
-) -> Request {
-    let signature = signature(&mut request, path, kind, amz, signing, now);
+) -> Result<Request, Unsigned> {
+    let signature = signature(&mut request, path, kind, amz, signing, now)?;
     let stamp = now.strftime("%Y%m%dT%H%M%SZ").to_string();
     let mut request = match kind {
         Some(kind) => request.header("Content-Type", SecretText::plain(kind)),
@@ -143,26 +176,24 @@ pub fn signed(
     for (name, value) in amz {
         request = request.header(format!("X-Amz-{name}"), SecretText::plain(*value));
     }
-    if let Some(signature) = signature {
-        request = request.header(
-            "Authorization",
-            SecretText::plain(format!("{ALGORITHM} Credential="))
-                .then_secret(signing.access_key_id.clone())
-                .then(format!(
-                    "/{}, SignedHeaders={}, Signature={}",
-                    signature.scope(),
-                    signature.signed_headers(),
-                    signature.value().expose()
-                )),
-        );
-    }
+    request = request.header(
+        "Authorization",
+        SecretText::plain(format!("{ALGORITHM} Credential="))
+            .then_secret(signing.access_key_id.clone())
+            .then(format!(
+                "/{}, SignedHeaders={}, Signature={}",
+                signature.scope(),
+                signature.signed_headers(),
+                signature.value().expose()
+            )),
+    );
     if let Some(token) = signing.session_token {
         request = request.header(
             "X-Amz-Security-Token",
             SecretText::plain("").then_secret(token.clone()),
         );
     }
-    request
+    Ok(request)
 }
 
 #[cfg(test)]
@@ -220,7 +251,8 @@ mod tests {
             &[],
             &signing,
             "2015-08-30T12:36:00Z".parse().unwrap(),
-        );
+        )
+        .unwrap();
         assert_eq!(
             header(&signed, "Authorization"),
             "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=ff11897932ad3f4e8b18135d722051e5ac45fc38421b1da7b9d196a0fe09473a"
@@ -250,6 +282,7 @@ mod tests {
                 &signing,
                 now,
             )
+            .unwrap()
         };
         let got = read(Method::Get);
         assert_eq!(header(&got, "Content-Type"), "");
@@ -283,7 +316,8 @@ mod tests {
                 &[],
                 &signing,
                 now,
-            );
+            )
+            .unwrap();
             (
                 header(&got, "Authorization"),
                 header(&got, "X-Amz-Security-Token"),
@@ -336,7 +370,7 @@ mod tests {
         };
         let json = Some("application/x-amz-json-1.0");
         let target = [("Target", "DynamoDB_20120810.GetItem")];
-        let plain = signed(request(), "/", json, &target, &signing, now);
+        let plain = signed(request(), "/", json, &target, &signing, now).unwrap();
         assert_eq!(header(&plain, "X-Amz-Date"), "20261105T230000Z");
         assert_eq!(header(&plain, "X-Amz-Target"), "DynamoDB_20120810.GetItem");
         let authorization = header(&plain, "Authorization");
@@ -346,7 +380,7 @@ mod tests {
         );
         assert_eq!(header(&plain, "X-Amz-Security-Token"), "");
         signing.session_token = Some(&token);
-        let tokened = signed(request(), "/", json, &target, &signing, now);
+        let tokened = signed(request(), "/", json, &target, &signing, now).unwrap();
         assert_eq!(header(&tokened, "X-Amz-Security-Token"), "session");
         let authorization = header(&tokened, "Authorization");
         assert!(
@@ -363,7 +397,8 @@ mod tests {
             &target,
             &signing,
             now,
-        );
+        )
+        .unwrap();
         assert_ne!(header(&other, "Authorization"), authorization);
         let invoked = signed(
             request(),
@@ -375,7 +410,8 @@ mod tests {
                 ..signing
             },
             now,
-        );
+        )
+        .unwrap();
         assert_eq!(header(&invoked, "X-Amz-Invocation-Type"), "Event");
         let authorization = header(&invoked, "Authorization");
         assert!(
@@ -408,7 +444,7 @@ mod tests {
         .map(|method| {
             let request = Request::new(method, SecretText::plain(url));
             header(
-                &signed(request, "/", None, &[], &signing, now),
+                &signed(request, "/", None, &[], &signing, now).unwrap(),
                 "Authorization",
             )
         })
@@ -416,5 +452,54 @@ mod tests {
         signatures.sort();
         signatures.dedup();
         assert_eq!(signatures.len(), 5);
+    }
+
+    #[test]
+    fn a_key_id_or_a_session_token_no_header_can_carry_leaves_the_request_unsigned_and_unsent() {
+        let key = Secret::new("AWS_SECRET_ACCESS_KEY", "k".repeat(40));
+        let id = Secret::new("AWS_ACCESS_KEY_ID", "id");
+        let now: Timestamp = "2026-11-28T12:00:00Z".parse().unwrap();
+        let url = "https://email.eu-west-1.amazonaws.com/v2/email/account";
+        let sign = |id: &Secret, token: Option<&Secret>, region: &str| {
+            let signing = Signing {
+                access_key_id: id,
+                secret_access_key: &key,
+                session_token: token,
+                region,
+                service: "ses",
+                host: "email.eu-west-1.amazonaws.com",
+            };
+            signed(
+                Request::new(Method::Get, SecretText::plain(url)),
+                "/v2/email/account",
+                None,
+                &[],
+                &signing,
+                now,
+            )
+            .map(|_| ())
+        };
+        for held in ["id\r\nX-Injected: 1", "id\u{e9}", " id"] {
+            let uncarried = Secret::new("AWS_ACCESS_KEY_ID", held);
+            assert_eq!(
+                sign(&uncarried, None, "eu-west-1"),
+                Err(Unsigned::Uncarried("AWS_ACCESS_KEY_ID".to_owned()))
+            );
+            let token = Secret::new("AWS_SESSION_TOKEN", held);
+            let refused = sign(&id, Some(&token), "eu-west-1").unwrap_err();
+            assert_eq!(refused, Unsigned::Uncarried("AWS_SESSION_TOKEN".to_owned()));
+            assert_eq!(
+                refused.to_string(),
+                "the secret AWS_SESSION_TOKEN holds a character no header can carry, so no request is signed with it"
+            );
+        }
+        let refused = sign(&id, None, "eu west").unwrap_err();
+        assert!(matches!(refused, Unsigned::Refused(_)), "{refused:?}");
+        assert!(
+            refused
+                .to_string()
+                .starts_with("the request could not be signed: "),
+            "{refused}"
+        );
     }
 }

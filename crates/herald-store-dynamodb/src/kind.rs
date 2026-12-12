@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use herald_aws::{base_refused, region_refused};
 use herald_core::SecretRef;
 use herald_kinds::{Host, Job, Local, Opened, Opening, Permit, StoreConfig, StoreKind, When, call};
 use herald_ports::Erased;
@@ -57,6 +58,16 @@ impl StoreConfig for StoreOptions {
         Some(MOST_RECORD)
     }
 
+    fn checked(&self) -> Result<(), (&'static str, String)> {
+        if let Some(why) = self.region.as_deref().and_then(region_refused) {
+            return Err(("region", why.to_owned()));
+        }
+        match self.endpoint.as_deref().and_then(base_refused) {
+            Some(why) => Err(("endpoint", why.to_owned())),
+            None => Ok(()),
+        }
+    }
+
     fn named(&self) -> Vec<&str> {
         self.secrets().to_vec()
     }
@@ -112,5 +123,28 @@ mod tests {
         assert_eq!(options.kept_by(RecordKind::Notes), None);
         assert!(!options.reads_posts());
         assert_eq!(options.most_record(), Some(MOST_RECORD));
+    }
+
+    #[test]
+    fn a_region_or_an_endpoint_no_request_can_be_signed_for_is_refused() {
+        let options = |json: &str| serde_json::from_str::<StoreOptions>(json).unwrap();
+        assert_eq!(
+            options(r#"{"region": "eu-west-1", "endpoint": "http://localhost:8000"}"#).checked(),
+            Ok(())
+        );
+        assert_eq!(
+            options(r#"{"region": "eu_west_1"}"#).checked(),
+            Err((
+                "region",
+                "it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\"".to_owned()
+            ))
+        );
+        assert_eq!(
+            options(r#"{"endpoint": "localhost:8000"}"#).checked(),
+            Err((
+                "endpoint",
+                "it is not an http:// or https:// URL with a host; give the endpoint's base URL, such as \"http://localhost:8000\"".to_owned()
+            ))
+        );
     }
 }

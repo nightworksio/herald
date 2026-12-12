@@ -777,3 +777,24 @@ fn online_doctor_names_the_permission_a_channel_withholds_from_the_bot_s_role() 
         run.out
     );
 }
+
+#[test]
+fn doctor_names_a_region_no_request_can_be_signed_for_as_a_mistake() {
+    let world = World::default();
+    let unsigned = setup(&CONFIG.replace(
+        "kind = \"git-branch\"",
+        "kind = \"dynamodb\"\nregion = \"eu west\"",
+    ));
+    let run = herald(&unsigned, &world, &["doctor", "--format", "json"]);
+    assert_eq!(run.code, MISTAKEN, "{}", run.err);
+    let report = reported(&run);
+    assert!(
+        report["mistakes"].as_array().is_some_and(|mistakes| {
+            mistakes.iter().any(|mistake| {
+                let told = mistake.to_string();
+                told.contains("store.region") && told.contains("it is no AWS region")
+            })
+        }),
+        "{report}"
+    );
+}

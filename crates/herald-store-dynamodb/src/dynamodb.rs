@@ -8,7 +8,7 @@ use herald_records::{Blob, RecordBackend, RecordStore, Wrote};
 use serde_json::{Value, json};
 
 use crate::options::StoreOptions;
-use herald_aws::{Endpoint, REGION, Signing, signed};
+use herald_aws::{Endpoint, REGION, Signing, region_refused, signed};
 
 /// The service DynamoDB's requests are signed for.
 const SERVICE: &str = "dynamodb";
@@ -77,6 +77,9 @@ impl Dynamodb {
                 .map(|region| region.expose().to_owned())
                 .map_err(|_| format!("{REGION} is not set; give the dynamodb store a region"))?,
         };
+        if let Some(why) = region_refused(&region) {
+            return Err(format!("{REGION} is set, but {why}"));
+        }
         let required = |name: &str| {
             let name = name.to_owned();
             async move {

@@ -454,4 +454,19 @@ mod conformance {
             )
         );
     }
+
+    #[test]
+    fn a_region_set_that_no_request_can_be_signed_for_is_refused() {
+        let secrets = FakeSecrets::default()
+            .with("AWS_ACCESS_KEY_ID", "AKID")
+            .with("AWS_SECRET_ACCESS_KEY", "secret")
+            .with("AWS_REGION", "eu west");
+        assert_eq!(
+            pollster::block_on(Dynamodb::reached(&StoreOptions::default(), &secrets)).err(),
+            Some(
+                "AWS_REGION is set, but it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\""
+                    .to_owned()
+            )
+        );
+    }
 }
