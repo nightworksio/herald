@@ -812,8 +812,9 @@ herald's builds also link crates of
 [Lunarlight](https://github.com/nightworksio/lunarlight), under the Hippocratic
 License 3.0 (`LicenseRef-Hippocratic-3.0`): `lunarlight-aws`, `lunarlight-cbor`,
 `lunarlight-ci`, `lunarlight-clock`, `lunarlight-crypto`, `lunarlight-egress`,
-`lunarlight-http`, `lunarlight-ip`, `lunarlight-lines`, `lunarlight-named`,
-`lunarlight-port`, `lunarlight-secret`, `lunarlight-shown`, `lunarlight-store`,
+`lunarlight-http`, `lunarlight-ip`, `lunarlight-json`, `lunarlight-lines`,
+`lunarlight-named`, `lunarlight-port`, `lunarlight-secret`, `lunarlight-shown`,
+`lunarlight-socket`, `lunarlight-store`, `lunarlight-units`,
 `lunarlight-version` and `lunarlight-yaml`. Each build links those its own
 crates use.
 

@@ -64,15 +64,15 @@ herald-store-sqlite = { path = "crates/herald-store-sqlite" }
 herald-testing = { path = "crates/herald-testing" }
 herald-wasm = { path = "crates/herald-wasm" }
 herald-wire = { path = "crates/herald-wire" }
-lunarlight-aws = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
-lunarlight-ci = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
-lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
-lunarlight-crypto = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
-lunarlight-egress = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
-lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
-lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
-lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
-lunarlight-version = { git = "https://github.com/nightworksio/lunarlight", tag = "v0.0.1" }
+lunarlight-aws = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
+lunarlight-ci = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
+lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
+lunarlight-crypto = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
+lunarlight-egress = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
+lunarlight-http = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
+lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
+lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
+lunarlight-version = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
 cargo_metadata = "0.23"
 libtest-mimic = "0.8"
 minijinja = { version = "3", default-features = false, features = ["builtins", "fuel", "multi_template", "serde"] }
