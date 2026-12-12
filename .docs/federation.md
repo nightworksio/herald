@@ -20,10 +20,14 @@ it serves, its software and its key set, under a sequence the store raises
 by one whenever the keys change. Peers pin the keys and read the set again
 after `refresh` (`"1d"`, at most `"7d"`). Rotate by writing the new key
 before the old one, and leave the old one out once peers know the new one.
-WebFinger finds the instance as `acct:herald@herald.example.org`, and
-NodeInfo 2.1 describes it at `/.well-known/nodeinfo`. herald reads at most
-`fields` (`"8KiB"`, at most `"32KiB"`) of each signature field or
-`Content-Digest` a peer sends, and refuses a longer one unread.
+WebFinger finds the instance as `acct:herald@herald.example.org`, its
+`self` link of type `application/json` naming the discovery document.
+Where an ActivityPub actor named `herald` is served on the domain and is
+not gone, the same answer also carries that actor's alias and its `self`
+link of type `application/activity+json`, after the instance's own.
+NodeInfo 2.1 describes the instance at `/.well-known/nodeinfo`. herald
+reads at most `fields` (`"8KiB"`, at most `"32KiB"`) of each signature
+field or `Content-Digest` a peer sends, and refuses a longer one unread.
 
 An ActivityPub destination takes `domain`, `key` (as `actor_key`) and its
 follow policy (`mode`, `block`, `allow`, `followers`, `approve`, `lists`)

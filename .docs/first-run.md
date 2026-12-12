@@ -78,8 +78,9 @@ A value still to fill is written as a placeholder, a whole string in angle
 brackets such as `channel = "<the releases channel's id>"`. The config loads
 with it: where the value is one a platform issues, such as an id, a client
 id, a public key or an address, it is checked with a value of that shape in
-its place. `herald doctor` lists each placeholder with its key, and
-`herald doctor --strict` fails while one is left. A run leaves out each
+its place. `herald doctor` lists each placeholder with its key, names that
+key, still to fill, wherever a note would tell the value standing in for it,
+and `herald doctor --strict` fails while one is left. A run leaves out each
 route, board and destination holding one, warning of each, and a
 placeholder outside them stops the run
 ([ADR-0006](decisions/0006-one-herald-toml-with-sandboxed-templates-and-a-published-schema.md)).

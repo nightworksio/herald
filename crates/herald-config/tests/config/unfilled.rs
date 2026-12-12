@@ -92,6 +92,15 @@ fn unfilled(key: &str, placeholder: &str, holder: Holder) -> Unfilled {
         placeholder: placeholder.to_owned(),
         variable: None,
         holder,
+        stand_in: None,
+    }
+}
+
+/// What `unfilled` says of the value at `key`, stood in for as `stand_in`.
+fn stood(key: &str, placeholder: &str, holder: Holder, stand_in: &str) -> Unfilled {
+    Unfilled {
+        stand_in: Some(stand_in.to_owned()),
+        ..unfilled(key, placeholder, holder)
     }
 }
 
@@ -115,57 +124,81 @@ fn a_config_holding_placeholders_loads_and_lists_each_with_what_holds_it() {
     let config = loaded(HEAD).unwrap();
     let agency = || Holder::Destination(DestinationName::new("agency"));
     let route = |id: &str| Holder::Route(RouteId::new(id));
+    let snowflake = |n: u8| format!("0000000000000000{n}");
     assert_eq!(
         config.unfilled,
         [
-            unfilled(
+            stood(
                 "status.sign_in.client_id",
                 "<the herald App's client id>",
-                Holder::Config
+                Holder::Config,
+                "unset-1"
             ),
-            unfilled(
+            stood(
                 "github_apps.herald.client_id",
                 "<the herald App's client id>",
-                Holder::Config
+                Holder::Config,
+                "unset-1"
             ),
-            unfilled(
+            stood(
                 "destinations.agency.interactions.application",
                 "<Discord application id>",
-                agency()
+                agency(),
+                &snowflake(2)
             ),
-            unfilled(
+            stood(
                 "destinations.agency.interactions.guild",
                 "<agency Discord server id>",
-                agency()
+                agency(),
+                &snowflake(3)
             ),
-            unfilled(
+            stood(
                 "destinations.agency.interactions.key",
                 "<Discord application public key, hex>",
-                agency()
+                agency(),
+                &format!("{}4", "0".repeat(63))
             ),
-            unfilled(
+            stood(
                 "destinations.mail.service_account",
                 "<service account address>",
-                Holder::Destination(DestinationName::new("mail"))
+                Holder::Destination(DestinationName::new("mail")),
+                "unset-5@unset-5.invalid"
             ),
-            unfilled(
+            stood(
                 "people.owner.chat.agency",
                 "<owner's Discord user id>",
-                Holder::Config
+                Holder::Config,
+                "unset-6"
             ),
-            unfilled("routes[0].channel", "<agency channel id>", route("news")),
-            unfilled("routes[1].channel", "<agency channel id>", route("ci")),
-            unfilled(
+            stood(
+                "routes[0].channel",
+                "<agency channel id>",
+                route("news"),
+                &snowflake(7)
+            ),
+            stood(
+                "routes[1].channel",
+                "<agency channel id>",
+                route("ci"),
+                &snowflake(7)
+            ),
+            stood(
                 "routes[2].to[0]",
                 "<first owner's address>",
-                route("mailed")
+                route("mailed"),
+                "unset-8@unset-8.invalid"
             ),
-            unfilled(
+            stood(
                 "routes[2].to[1]",
                 "<second owner's address>",
-                route("mailed")
+                route("mailed"),
+                "unset-9@unset-9.invalid"
             ),
         ]
+    );
+    assert_eq!(
+        config.unstood("the App unset-1 posts to 00000000000000007."),
+        "the App status.sign_in.client_id and github_apps.herald.client_id, still to fill posts to routes[0].channel and routes[1].channel, still to fill."
     );
     assert_eq!(channel(&config, "news"), channel(&config, "ci"));
     assert!(!channel(&config, "news").contains('<'));
@@ -261,10 +294,11 @@ fn boarded(tables: &str) -> Config {
 fn a_board_holding_one_is_out_of_a_run_with_its_report() {
     let config = boarded("");
     assert!(config.reports.contains_key("queue"));
-    assert!(config.unfilled.contains(&unfilled(
+    assert!(config.unfilled.contains(&stood(
         "boards.queue.channel",
         "<queue channel id>",
-        Holder::Board("queue".to_owned())
+        Holder::Board("queue".to_owned()),
+        "00000000000000005"
     )));
     let (run, _) = config.filled().unwrap();
     assert!(!run.reports.contains_key("queue"));

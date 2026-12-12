@@ -352,7 +352,32 @@ pub(crate) async fn gaps(
 ) -> Vec<Gap> {
     let secrets = EnvSecrets::from_vars(vars.clone());
     let here = here(vars, &secrets, false).await;
-    doctor(config, &hosting.layer(), &Hosting::layers(), &here).gaps
+    unstood(
+        config,
+        doctor(config, &hosting.layer(), &Hosting::layers(), &here),
+    )
+    .gaps
+}
+
+/// `findings` with each value a placeholder of `config` stands in as named
+/// by its keys, still to fill, so doctor never tells a stand-in as the
+/// value it holds the place of (ADR-0006).
+fn unstood(config: &Config, findings: Findings) -> Findings {
+    let line = |line: String| config.unstood(&line);
+    Findings {
+        gaps: findings
+            .gaps
+            .into_iter()
+            .map(|gap| Gap {
+                feature: line(gap.feature),
+                why: line(gap.why),
+                ..gap
+            })
+            .collect(),
+        notes: findings.notes.into_iter().map(line).collect(),
+        mistakes: findings.mistakes.into_iter().map(line).collect(),
+        unfilled: findings.unfilled,
+    }
 }
 
 /// The secrets the Secrets Manager secret [`SECRETS_ARN`] names holds,
@@ -655,7 +680,12 @@ pub(crate) async fn doctoring(
     {
         federation::reached(config, connect, shown).await;
     }
-    printed(path, asked, (&findings, shown.as_ref()), out)
+    printed(
+        path,
+        asked,
+        (&unstood(config, findings), shown.as_ref()),
+        out,
+    )
 }
 
 /// The Worker's own `wrangler.toml` on the worker layer, where `doctoring`
@@ -743,6 +773,67 @@ mod tests {
             ", its destination answering no link or id"
         );
         assert_eq!(at(None), ", its destination answering no link or id");
+    }
+
+    #[test]
+    fn a_gap_note_and_mistake_name_the_key_a_stand_in_holds_in_text_and_json() {
+        let text = "version = 1\n[store]\nkind = \"sqlite\"\n[github_apps.herald]\nclient_id = \"<the App's client id>\"\nprivate_key = { secret = \"HERALD_APP_KEY\" }\n";
+        let config = crate::loaded("herald.toml", text, &BTreeMap::new()).unwrap();
+        let stand_in = config.unfilled[0].stand_in.clone().unwrap();
+        let findings = Findings {
+            gaps: vec![Gap {
+                feature: format!("signing in through the GitHub App {stand_in}"),
+                key: "github_apps.herald".to_owned(),
+                why: format!("{stand_in} is installed on no account"),
+                first_layer: None,
+            }],
+            notes: vec![format!("The App {stand_in} reads the repository.")],
+            mistakes: vec![format!("The App {stand_in} is refused.")],
+            unfilled: vec!["the line still to fill".to_owned()],
+        };
+        let shown = unstood(&config, findings);
+        let app = "github_apps.herald.client_id, still to fill";
+        let asked = |format| DoctorArgs {
+            layer: Layer(Hosting::Actions),
+            format,
+            online: false,
+            post: false,
+            permissions: false,
+            strict: false,
+            job: None,
+        };
+        let mut out = Vec::new();
+        printed("herald.toml", asked(Format::Text), (&shown, None), &mut out);
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            format!(
+                "herald.toml reads, its names resolve and its templates render.\nThe App {app} reads the repository.\ngithub_apps.herald: signing in through the GitHub App {app} cannot be served: {app} is installed on no account.\nthe line still to fill\nThe App {app} is refused.\n"
+            )
+        );
+        let mut out = Vec::new();
+        printed("herald.toml", asked(Format::Json), (&shown, None), &mut out);
+        let report: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(
+            report["gaps"][0]["feature"],
+            format!("signing in through the GitHub App {app}")
+        );
+        assert_eq!(
+            report["gaps"][0]["why"],
+            format!("{app} is installed on no account")
+        );
+        assert_eq!(report["gaps"][0]["key"], "github_apps.herald");
+        assert_eq!(
+            report["notes"],
+            serde_json::json!([format!("The App {app} reads the repository.")])
+        );
+        assert_eq!(
+            report["mistakes"],
+            serde_json::json!([format!("The App {app} is refused.")])
+        );
+        assert_eq!(
+            report["unfilled"],
+            serde_json::json!(["the line still to fill"])
+        );
     }
 
     #[test]

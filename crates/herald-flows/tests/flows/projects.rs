@@ -234,6 +234,112 @@ fn an_actor_whose_project_s_members_cannot_be_read_is_unavailable() {
     assert_eq!(world.answer(&get("/users/lemonfiber")).reply.status, 200);
 }
 
+/// `text` with the instance's identity on the actors' domain.
+fn federated(text: &str) -> Config {
+    configured(&format!(
+        "{text}\n[federation]\ndomain = \"herald.example\"\n"
+    ))
+}
+
+/// What WebFinger answers for `resource` on `world`.
+fn finger(world: &World, resource: &str) -> serde_json::Value {
+    let asked = Inbound {
+        query: Some(resource),
+        ..get("/.well-known/webfinger")
+    };
+    let (status, kind, body) = said(&world.answer(&asked));
+    assert_eq!((status, kind), (200, "application/jrd+json"), "{resource}");
+    serde_json::from_str(&body).unwrap()
+}
+
+/// The instance's WebFinger document, with the aliases and links of the
+/// actors named in `actors` after its own.
+fn instance(actors: &[&str]) -> serde_json::Value {
+    let mut aliases = vec![serde_json::json!("https://herald.example/")];
+    let mut links = vec![serde_json::json!({
+        "rel": "self",
+        "type": "application/json",
+        "href": "https://herald.example/.well-known/herald",
+    })];
+    for actor in actors {
+        aliases.push(serde_json::json!(format!("{USERS}{actor}")));
+        links.push(serde_json::json!({
+            "rel": "self",
+            "type": "application/activity+json",
+            "href": format!("{USERS}{actor}"),
+        }));
+    }
+    serde_json::json!({
+        "subject": "acct:herald@herald.example",
+        "aliases": aliases,
+        "links": links,
+    })
+}
+
+#[test]
+fn the_instance_s_account_finds_the_actor_of_its_name_beside_the_instance_while_it_is_served() {
+    let world = world_of(federated(&config_text()));
+    for resource in [
+        "resource=acct:herald@herald.example",
+        "resource=https%3A%2F%2Fherald.example%2F",
+    ] {
+        assert_eq!(
+            finger(&world, resource),
+            instance(&["herald"]),
+            "{resource}"
+        );
+    }
+    assert_eq!(
+        finger(&world, &format!("resource={USERS}herald")),
+        serde_json::json!({
+            "subject": "acct:herald@herald.example",
+            "aliases": [format!("{USERS}herald")],
+            "links": [{
+                "rel": "self",
+                "type": "application/activity+json",
+                "href": format!("{USERS}herald"),
+            }],
+        })
+    );
+    assert_eq!(
+        finger(&world, "resource=acct:cli@herald.example"),
+        serde_json::json!({
+            "subject": "acct:cli@herald.example",
+            "aliases": [format!("{USERS}cli")],
+            "links": [{
+                "rel": "self",
+                "type": "application/activity+json",
+                "href": format!("{USERS}cli"),
+            }],
+        })
+    );
+    let unnamed = config_text().replace("[\"herald\", \"Night Works\"]", "[\"Night Works\"]");
+    let world = world_of(federated(&unnamed));
+    assert_eq!(world.answer(&get("/users/herald")).reply.status, 404);
+    assert_eq!(
+        finger(&world, "resource=acct:herald@herald.example"),
+        instance(&[])
+    );
+    let long_ago = at() - SignedDuration::from_hours(24 * 40);
+    member(
+        &world.store,
+        ("10", "herald"),
+        Visibility::Public,
+        Some(long_ago),
+    );
+    assert_eq!(world.answer(&get("/users/herald")).reply.status, 410);
+    assert_eq!(
+        finger(&world, "resource=acct:herald@herald.example"),
+        instance(&[])
+    );
+    let mut unread = world_of(federated(&unnamed));
+    unread.store.fault = Fault::ReadsMembers;
+    assert_eq!(
+        fingered(&unread, "resource=acct:herald@herald.example"),
+        503
+    );
+}
+
 fn served(answers: &[(&str, u16, &str)]) -> Script {
     Script::answering(answers).headed(&[("content-type", "application/activity+json")])
 }

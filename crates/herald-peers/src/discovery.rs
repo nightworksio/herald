@@ -27,6 +27,13 @@ pub const NODEINFO_JSON: &str =
     "application/json; profile=\"http://nodeinfo.diaspora.software/ns/schema/2.1#\"";
 /// What a discovery document is, as `Content-Type` and WebFinger name it.
 const JSON: &str = "application/json";
+/// The relation of a WebFinger link to the document the resource is.
+const SELF: &str = "self";
+/// The other URLs a WebFinger document names its resource by.
+const ALIASES: &str = "aliases";
+/// The links a WebFinger document, or NodeInfo's list of its documents,
+/// lists.
+const LINKS: &str = "links";
 /// The protocol NodeInfo names where herald serves ActivityPub actors.
 const ACTIVITYPUB: &str = "activitypub";
 /// The feature the discovery document names where the instance serves
@@ -163,13 +170,32 @@ impl Instance<'_> {
             || resource.trim_end_matches('/') == format!("https://{}", self.domain)
     }
 
-    /// What WebFinger answers for the instance.
+    /// What WebFinger answers for the instance: its discovery document as
+    /// its `self` link of type `application/json`, and the aliases and
+    /// links of `actor` after its own, where `actor` is the WebFinger
+    /// document, as JSON, of an actor served under the instance's account
+    /// (ADR-0044).
     #[must_use]
-    pub fn finger(&self) -> String {
+    pub fn finger(&self, actor: Option<&str>) -> String {
+        let actor: Value = actor
+            .and_then(|actor| serde_json::from_str(actor).ok())
+            .unwrap_or_default();
+        let actors = |key: &str| {
+            actor
+                .get(key)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .cloned()
+        };
+        let mut aliases = vec![json!(format!("https://{}/", self.domain))];
+        aliases.extend(actors(ALIASES));
+        let mut links = vec![json!({ "rel": SELF, "type": JSON, "href": self.discovery() })];
+        links.extend(actors(LINKS));
         json!({
             "subject": format!("acct:{ACCOUNT}@{}", self.domain),
-            "aliases": [format!("https://{}/", self.domain)],
-            "links": [{ "rel": "self", "type": JSON, "href": self.discovery() }],
+            ALIASES: aliases,
+            LINKS: links,
         })
         .to_string()
     }
@@ -178,7 +204,7 @@ impl Instance<'_> {
     #[must_use]
     pub fn nodeinfo_links(&self) -> String {
         json!({
-            "links": [{
+            LINKS: [{
                 "rel": NODEINFO_SCHEMA,
                 "href": format!("https://{}{}{NODEINFO}", self.domain, self.base),
             }],

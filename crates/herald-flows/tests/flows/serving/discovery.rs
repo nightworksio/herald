@@ -184,10 +184,17 @@ fn webfinger_finds_the_instance_by_its_account_or_its_domain() {
         let (status, kind, body) = said(&world.answer(&asked));
         assert_eq!((status, kind), (200, "application/jrd+json"), "{query}");
         let found: serde_json::Value = serde_json::from_str(&body).unwrap();
-        assert_eq!(found["subject"], "acct:herald@herald.example");
         assert_eq!(
-            found["links"][0]["href"],
-            "https://herald.example/.well-known/herald"
+            found,
+            serde_json::json!({
+                "subject": "acct:herald@herald.example",
+                "aliases": ["https://herald.example/"],
+                "links": [{
+                    "rel": "self",
+                    "type": "application/json",
+                    "href": "https://herald.example/.well-known/herald",
+                }],
+            })
         );
     }
     let unfederated = World::new(Script::default());

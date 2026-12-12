@@ -2,7 +2,7 @@
 //! a variable not set on the host, which the config is checked with and no
 //! run reads (ADR-0006).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use herald_core::{DestinationName, RouteId, SourceName};
 
@@ -12,6 +12,8 @@ use crate::Config;
 const OPEN: char = '<';
 /// What closes a placeholder.
 const CLOSE: char = '>';
+/// What follows the keys a stand-in is named by.
+const STILL_TO_FILL: &str = ", still to fill";
 
 /// Whether `text` is a placeholder: `<`, then one or more characters none
 /// of which is `<`, `>` or a control character, then `>`, and nothing else.
@@ -39,6 +41,9 @@ pub struct Unfilled {
     pub variable: Option<String>,
     /// What holds it, and so what no run reads until it is filled.
     pub holder: Holder,
+    /// The value of its key's shape the config is checked with in its
+    /// place, where its key's platform issues the value.
+    pub stand_in: Option<String>,
 }
 
 /// What holds a value still to fill.
@@ -81,6 +86,14 @@ impl Unfilled {
 }
 
 impl Config {
+    /// `text` with each value a placeholder stands in as named by the keys
+    /// it stands in at, still to fill, so no stand-in reads as a value the
+    /// config holds (ADR-0006).
+    #[must_use]
+    pub fn unstood(&self, text: &str) -> String {
+        unstood(text, &self.unfilled)
+    }
+
     /// A line for each value still to fill that keeps a route, board or
     /// destination out of a run, in the order the file writes them.
     #[must_use]
@@ -157,6 +170,53 @@ impl Config {
     }
 }
 
+/// Whether `character` is one a value is written with: a letter, a digit,
+/// `-` or `_`.
+fn joining(character: char) -> bool {
+    character.is_alphanumeric() || matches!(character, '-' | '_')
+}
+
+/// Whether `beside`, the characters beside a stand-in going away from it,
+/// join it to a longer value: one it is written with, or `.`, `@` or `:`
+/// and then one.
+fn joined(mut beside: impl Iterator<Item = char>) -> bool {
+    match beside.next() {
+        Some('.' | '@' | ':') => beside.next().is_some_and(joining),
+        Some(next) => joining(next),
+        None => false,
+    }
+}
+
+/// `text` with each stand-in of `unfilled` that it writes as a whole value
+/// named by the keys it stands in at, still to fill.
+fn unstood(text: &str, unfilled: &[Unfilled]) -> String {
+    let mut stood: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for value in unfilled {
+        if let Some(stand_in) = &value.stand_in {
+            stood.entry(stand_in).or_default().push(&value.key);
+        }
+    }
+    let mut shown = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(next) = rest.chars().next() {
+        let free = !joined(text[..text.len() - rest.len()].chars().rev());
+        let found = stood.iter().find(|(stand_in, _)| {
+            free && rest
+                .strip_prefix(*stand_in)
+                .is_some_and(|after| !joined(after.chars()))
+        });
+        if let Some((stand_in, keys)) = found {
+            shown.push_str(&keys.join(" and "));
+            shown.push_str(STILL_TO_FILL);
+            rest = &rest[stand_in.len()..];
+        } else {
+            shown.push(next);
+            rest = &rest[next.len_utf8()..];
+        }
+    }
+    shown
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,6 +249,7 @@ mod tests {
                 placeholder: "<v>".to_owned(),
                 variable: None,
                 holder,
+                stand_in: None,
             }
             .line()
         };
@@ -213,10 +274,78 @@ mod tests {
             placeholder: "<V>".to_owned(),
             variable: Some("V".to_owned()),
             holder: Holder::Config,
+            stand_in: None,
         };
         assert_eq!(
             read.line(),
             "k is still to fill: it reads the variable V, which is not set; herald runs once it is."
         );
+    }
+
+    fn stood(key: &str, stand_in: &str) -> Unfilled {
+        Unfilled {
+            key: key.to_owned(),
+            placeholder: "<v>".to_owned(),
+            variable: None,
+            holder: Holder::Config,
+            stand_in: Some(stand_in.to_owned()),
+        }
+    }
+
+    #[test]
+    fn a_stand_in_written_as_a_whole_value_is_named_by_its_keys_still_to_fill() {
+        let unfilled = [
+            stood("sources.sites.approve_sign_in.client_id", "unset-1"),
+            stood("status.sign_in.client_id", "unset-1"),
+            stood("destinations.mail.tenant", "unset-1.invalid"),
+            stood("routes[0].channel", "00000000000000002"),
+            Unfilled {
+                stand_in: None,
+                ..stood("routes[1].channel", "")
+            },
+        ];
+        let both =
+            "sources.sites.approve_sign_in.client_id and status.sign_in.client_id, still to fill";
+        for (text, shown) in [
+            (
+                "through the GitHub App unset-1, which must hold".to_owned(),
+                format!("through the GitHub App {both}, which must hold"),
+            ),
+            ("unset-1".to_owned(), both.to_owned()),
+            ("(unset-1).".to_owned(), format!("({both}).")),
+            (
+                "at unset-1.invalid: ok".to_owned(),
+                "at destinations.mail.tenant, still to fill: ok".to_owned(),
+            ),
+            (
+                "https://unset-1.invalid/x".to_owned(),
+                "https://destinations.mail.tenant, still to fill/x".to_owned(),
+            ),
+            (
+                "channel 00000000000000002 é".to_owned(),
+                "channel routes[0].channel, still to fill é".to_owned(),
+            ),
+        ] {
+            assert_eq!(unstood(&text, &unfilled), shown, "{text}");
+        }
+        for kept in [
+            "unset-10",
+            "xunset-1",
+            "unset-1x",
+            "unset-1-a",
+            "a_unset-1",
+            "unset-1.invalidated",
+            "a.unset-1",
+            "a@unset-1",
+            "a:unset-1",
+            "unset-1@a",
+            "unset-1:a",
+            "100000000000000002",
+            "no stand-in at all, é",
+            "",
+        ] {
+            assert_eq!(unstood(kept, &unfilled), kept);
+        }
+        assert_eq!(unstood("unset-1", &[]), "unset-1");
     }
 }

@@ -1,6 +1,6 @@
 # ADR-0006: One `herald.toml`, with sandboxed templates and a published JSON Schema, validated before anything posts
 
-**Status:** Accepted; decision 1's one file extended with preset tables by [ADR-0092](0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md); decision 4's values read from the environment and decision 7's routes kept off and values still to fill amended in place on 2026-12-05; decision 7's secrets each command reads amended in place on 2026-12-10
+**Status:** Accepted; decision 1's one file extended with preset tables by [ADR-0092](0092-a-preset-is-shipped-or-local-toml-a-table-adopts-by-name-and-overrides-key-by-key.md); decision 4's values read from the environment and decision 7's routes kept off and values still to fill amended in place on 2026-12-05; decision 7's secrets each command reads amended in place on 2026-12-10; decision 7's doctor naming the key a stand-in holds amended in place on 2026-12-11
 **Date:** 2026-10-31
 
 ## Context
@@ -195,7 +195,11 @@ template.
    Each placeholder is listed with its key and what holds it: a route, a
    board, a destination with every route to it, or else the config as a
    whole. `herald doctor` lists each as a value still to fill
-   ([ADR-0002](0002-three-layers-of-support-and-a-doctor-that-names-the-gaps.md)).
+   ([ADR-0002](0002-three-layers-of-support-and-a-doctor-that-names-the-gaps.md)),
+   and never tells a value standing in for one as the config's: where a
+   note, gap or mistake would tell it, doctor names the key it stands in
+   at, still to fill, such as
+   `sources.sites.approve_sign_in.client_id, still to fill`.
    A run (announce, poll, housekeep, serve) leaves out each route, board
    and destination holding one, each route to such a destination and each
    report only those routes took, and warns of each; a placeholder the
