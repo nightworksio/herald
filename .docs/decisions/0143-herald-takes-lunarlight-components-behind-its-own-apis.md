@@ -279,21 +279,14 @@ crate.
      message, the driver's error with its causes, and why a connection
      closed as the driver writes the database's error, its severity,
      detail and hint. A column of a type herald does not read is refused
-     by the store, as herald's column refusal; the store reads `int2`,
-     `bpchar` and `name` columns, which herald's own code refused, and a
-     statement reading `bytea` has its transaction committed before herald
-     refuses its answer, where herald's own code rolled it back. An answer
-     the database has not given within the statement's timeout and the
-     connection's together is given up on, and the connection made again
-     before the next transaction, where herald's own code waited. Where a
-     connection closed with nothing said, the database silent that long or
-     the check of an idle connection unanswered, and could not be made
-     again, herald says only why it could not. An address the store cannot
-     read is told by the store as unaddressed, which herald says as the
-     secret that is not a Postgres connection URL, as before, without
-     reading the address itself. The TLS is Lunarlight's native client, on
-     AWS-LC's provider and Mozilla's roots, as herald's own was
-     (ADR-0144). Listed on 2026-12-12 for the owner.
+     by the store, as herald's column refusal. Where a connection closed
+     with nothing said and could not be made again, herald says only why
+     it could not. An address the store cannot read is told by the store
+     as unaddressed, which herald says as the secret that is not a
+     Postgres connection URL, as before, without reading the address
+     itself. The TLS is Lunarlight's native client, on AWS-LC's provider
+     and Mozilla's roots, as herald's own was (ADR-0144). Listed on
+     2026-12-12 for the owner.
    - The Fastly KV Store: a deleted record's mark is kept at least a
      second, where a `tombstone` of nothing was handed to Fastly as it
      was. Accepted by the owner on 2026-12-11.
