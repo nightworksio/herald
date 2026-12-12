@@ -1487,11 +1487,13 @@ dependencies = [
  "herald-crypto",
  "herald-environment",
  "herald-flows",
+ "herald-lunarlight",
  "herald-ports",
  "herald-records",
  "herald-store-fastly-kv",
  "herald-testing",
  "jiff",
+ "lunarlight-store-fastly-kv",
  "pollster",
 ]
 
@@ -2872,6 +2874,16 @@ source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4d
 dependencies = [
  "lunarlight-port",
  "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-store-fastly-kv"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "fastly",
+ "lunarlight-rand",
+ "lunarlight-store",
 ]
 
 [[package]]

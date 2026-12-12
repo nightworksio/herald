@@ -141,6 +141,7 @@ crate.
    | `herald-sources-feed`: `markdown`, an entry's HTML | `lunarlight-markdown` with `html`: `html::markdown` within `Limits` |
    | `herald-core`: `IdToken::{asking, askable}` | `lunarlight-http`: `percent::encode` keeping `Kept::UNRESERVED`, `Base::endpoint` with `Plain::Loopback`, as `lunarlight-ci`'s `Asking::github` writes its request |
    | `herald-native`: `NativeSqlite` | `lunarlight-store-sqlite`: `Sqlite`; `lunarlight-store`: `Said` |
+   | `herald-fastly`: its KV Store | `lunarlight-store-fastly-kv`: `FastlyKv::generations_overwrite_protection_unproven` laid out with `Names::Joined('/')`, `Stamps::Generation` and herald's tombstone; `Fastly` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -253,6 +254,9 @@ crate.
      by the owner on 2026-12-11). A column of text that is not UTF-8 is
      herald's column refusal, where herald's own code said why it was not
      UTF-8. Listed on 2026-12-11 for the owner.
+   - The Fastly KV Store: a deleted record's mark is kept at least a
+     second, where a `tombstone` of nothing was handed to Fastly as it
+     was. Accepted by the owner on 2026-12-11.
 
 ## Alternatives considered
 

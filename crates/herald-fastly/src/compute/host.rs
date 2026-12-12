@@ -8,7 +8,7 @@ use herald_environment::SystemClock;
 use herald_ports::{Base, Outbound, Secret, SecretError, Secrets};
 
 use super::http::FastlyHttp;
-use super::kv::FastlyKv;
+use super::kv::{FastlyKv, opened};
 
 /// The name of the Config Store and of the Secret Store herald reads.
 pub(super) const STORE: &str = "herald";
@@ -103,7 +103,7 @@ impl Host for FastlyHost {
 
     fn kv(&self, at: KvAt<'_>) -> impl Future<Output = Result<FastlyKv, String>> {
         ready(match at {
-            KvAt::FastlyKv { store, tombstone } => FastlyKv::open(store, tombstone),
+            KvAt::FastlyKv { store, tombstone } => opened(store, tombstone),
             KvAt::DenoKv(_) => Err(UNOFFERED.to_owned()),
         })
     }
