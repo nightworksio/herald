@@ -130,7 +130,8 @@ crate.
    | `herald-core`: `TokenHash`, `token_hash` | `lunarlight-token`: `Hash` |
    | `herald-ports`: `Retry`, its doubled wait | `lunarlight-backoff`: `Backoff::wait` |
    | `herald-oauth`: `microsoft::Cloud`'s hosts, the client credentials grant's scope | `lunarlight-oauth`: `vendors::microsoft::Cloud`, `default_scope` |
-   | `herald-oauth`: `google::TOKEN_URL`, the assertion's grant type | `lunarlight-oauth`: `vendors::google::TOKEN_URL`, `JWT_BEARER` |
+   | `herald-oauth`: `google::TOKEN_URL` | `lunarlight-oauth`: `vendors::google::TOKEN_URL` |
+   | `herald-oauth`: `google::Assertion::signing_input`, `google::refreshing`, `google::asserting`, `Held` | `lunarlight-oauth`: `Assertion` (`claim`, `order`), `Grant` (`order`, `Encoding::Unreserved`, `within`, `identified`), `Grant::preview`, `Held::keep_until`, `Held::current_at` |
    | `herald-core`: `Glob` | `lunarlight-glob`: `Glob` over a whole name, strict, its classes read |
    | `herald-sources-forge`: `Forge::codeowners`, the places a forge looks | `lunarlight-codeowners`: `Forge::places` |
    | `herald-core`: `IdToken::{held_to, screened, checked, meant_for}`, `TokenRules` | `lunarlight-webhook` with `id-token`: `openid::Rules::{new, jwt}`, `screen`, `check` |
@@ -257,6 +258,24 @@ crate.
    - The Fastly KV Store: a deleted record's mark is kept at least a
      second, where a `tombstone` of nothing was handed to Fastly as it
      was. Accepted by the owner on 2026-12-11.
+   - herald-oauth: Google's assertion is Lunarlight's, its claims in
+     herald's order, so the bytes signed are herald's, and the token a
+     sign-in gives is held by Lunarlight's held token.
+     `Assertion::signing_input` answers a `Result`, and its tests unwrap
+     it; `Held::keep` takes the token by reference (owner-approved on
+     2026-12-11). An assertion is issued at the whole second, counted down,
+     and refused where a value it carries is empty or it ends past the last
+     second a timestamp holds, where herald's own code saturated; a token
+     that expires of itself is not held. Listed on 2026-12-11 for the
+     owner. Google's token requests are Lunarlight's `Grant`, their fields
+     in herald's order and encoding, so the bytes sent are herald's. A
+     sign-in whose credentials are empty, as `herald preview --format
+     wire` holds each, is the request `Grant::preview` writes, so the
+     preview shows it as before and a run sends it as herald's own code
+     did. `google::refreshing`, `google::asserting` and
+     `Assertion::signing_input` answer a `Result`, and their tests unwrap
+     it (owner-decided on 2026-12-12). Microsoft's client credentials
+     request stays herald's own form.
 
 ## Alternatives considered
 

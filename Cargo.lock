@@ -1649,10 +1649,13 @@ version = "0.3.1"
 dependencies = [
  "base64",
  "herald-core",
+ "herald-lunarlight",
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-crypto",
  "lunarlight-oauth",
+ "lunarlight-secret",
  "pollster",
  "serde",
  "serde_json",
