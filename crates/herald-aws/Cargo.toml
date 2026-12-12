@@ -12,8 +12,13 @@ publish.workspace = true
 [dependencies]
 herald-core.workspace = true
 herald-ports.workspace = true
-hmac.workspace = true
 jiff.workspace = true
+lunarlight-aws.workspace = true
+lunarlight-http.workspace = true
+lunarlight-secret.workspace = true
+
+[dev-dependencies]
+hmac.workspace = true
 sha2.workspace = true
 
 [lints]

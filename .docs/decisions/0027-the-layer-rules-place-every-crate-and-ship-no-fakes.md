@@ -1,6 +1,6 @@
 # ADR-0027: The layer rules place every crate, know every runtime, and ship no fakes
 
-**Status:** Accepted; the kit `herald-peers` added by [ADR-0043](0043-instances-sign-with-ed25519-prove-their-objects-and-publish-a-key-set.md); decision 1's `yaml-rust2` amended in place on 2026-12-06
+**Status:** Accepted; the kit `herald-peers` added by [ADR-0043](0043-instances-sign-with-ed25519-prove-their-objects-and-publish-a-key-set.md); decision 1's `yaml-rust2` amended in place on 2026-12-06, and its Lunarlight crates on 2026-12-10 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
 **Date:** 2026-11-14
 
 ## Context
@@ -22,9 +22,11 @@ time, and printing.
 1. **The kits are `herald-aws`, `herald-keys`, `herald-kinds`,
    `herald-peers`, `herald-records` and `herald-wire`**, and they may name
    `base64`, `hmac`, `jiff`, `serde`, `serde_json`, `sha2` and `yaml-rust2`
-   from outside the workspace. `yaml-rust2` is the parser under the bounded
-   YAML document `herald-wire` reads, which the importer and a forge
-   source's read of a repository's workflows share.
+   from outside the workspace, and the Lunarlight crates `lunarlight-aws`,
+   `lunarlight-http` and `lunarlight-secret`, which `herald-aws` signs with
+   (ADR-0143). `yaml-rust2` is the parser under the bounded YAML document
+   `herald-wire` reads, which the importer and a forge source's read of a
+   repository's workflows share.
 2. **Every workspace crate has a place.** The placement test lists each one,
    and a crate no layer claims is a violation.
 3. **No crate ships the fakes.** Naming `herald-testing` as a normal

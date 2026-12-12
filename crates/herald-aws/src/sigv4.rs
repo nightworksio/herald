@@ -1,13 +1,20 @@
-use std::fmt::Write as _;
-
+#[cfg(test)]
 use herald_core::hex;
-use herald_ports::{Request, Secret, SecretText};
-use hmac::{Hmac, KeyInit, Mac};
+use herald_ports::{Method, Request, Secret, SecretText};
 use jiff::Timestamp;
-use sha2::{Digest, Sha256};
+use lunarlight_aws::{
+    Credentials, Escaping, PathForm, Payload, Rules, Signature, Signer, TokenPlace,
+};
 
 /// The signature's algorithm, as AWS names it.
 const ALGORITHM: &str = "AWS4-HMAC-SHA256";
+
+const RULES: Rules = Rules {
+    path: PathForm::AsWritten,
+    escaping: Escaping::Once,
+    payload: Payload::Signed,
+    session: TokenPlace::Signed,
+};
 
 /// What a request is signed with, and for which service where.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,8 +34,10 @@ pub struct Signing<'a> {
     pub host: &'a str,
 }
 
+#[cfg(test)]
 fn hmac(key: &[u8], message: &[u8]) -> Vec<u8> {
-    <Hmac<Sha256> as KeyInit>::new_from_slice(key)
+    use hmac::{Hmac, KeyInit, Mac};
+    <Hmac<sha2::Sha256> as KeyInit>::new_from_slice(key)
         .map(|mut mac| {
             mac.update(message);
             mac.finalize().into_bytes().to_vec()
@@ -36,12 +45,9 @@ fn hmac(key: &[u8], message: &[u8]) -> Vec<u8> {
         .unwrap_or_default()
 }
 
-fn hashed(bytes: &[u8]) -> String {
-    hex(&Sha256::digest(bytes))
-}
-
 /// The key a day's requests to `service` in `region` are signed with,
 /// derived from `secret`.
+#[cfg(test)]
 #[must_use]
 pub(crate) fn signing_key(secret: &str, day: &str, region: &str, service: &str) -> Vec<u8> {
     let dated = hmac(format!("AWS4{secret}").as_bytes(), day.as_bytes());
@@ -50,66 +56,85 @@ pub(crate) fn signing_key(secret: &str, day: &str, region: &str, service: &str) 
     hmac(&serviced, b"aws4_request")
 }
 
+/// What Lunarlight's signer is handed in place of a key id or a session
+/// token herald holds empty, as a preview holds each secret: the signature
+/// is made without the id, and herald writes both headers from its own
+/// secrets.
+const STAND_IN: &str = "UNSET";
+
+fn lunarlight(secret: &Secret) -> lunarlight_secret::Secret<String> {
+    lunarlight_secret::Secret::named(secret.name(), secret.expose())
+}
+
+/// `secret` as a header carries it, or [`STAND_IN`] where it is empty.
+fn carried(secret: &Secret) -> lunarlight_secret::Secret<String> {
+    match secret.expose() {
+        "" => lunarlight_secret::Secret::named(secret.name(), STAND_IN),
+        _ => lunarlight(secret),
+    }
+}
+
+const fn method(method: Method) -> lunarlight_http::Method {
+    match method {
+        Method::Get => lunarlight_http::Method::Get,
+        Method::Post => lunarlight_http::Method::Post,
+        Method::Put => lunarlight_http::Method::Put,
+        Method::Patch => lunarlight_http::Method::Patch,
+        Method::Delete => lunarlight_http::Method::Delete,
+    }
+}
+
+fn plain(text: &str) -> lunarlight_secret::SecretText {
+    lunarlight_secret::SecretText::plain(text)
+}
+
+fn signature(
+    request: &mut Request,
+    path: &str,
+    kind: Option<&str>,
+    amz: &[(&str, &str)],
+    signing: &Signing<'_>,
+    now: Timestamp,
+) -> Option<Signature> {
+    let mut keys = Credentials::new(
+        carried(signing.access_key_id),
+        lunarlight(signing.secret_access_key),
+    );
+    if let Some(token) = signing.session_token {
+        keys = keys.with_session_token(carried(token));
+    }
+    let url = plain(&format!("https://{}{path}", signing.host));
+    let mut signed = lunarlight_http::Request::new(method(request.method), url)
+        .header("host", plain(signing.host));
+    if let Some(kind) = kind {
+        signed = signed.header("content-type", plain(kind));
+    }
+    for (name, value) in amz {
+        signed = signed.header(format!("x-amz-{}", name.to_lowercase()), plain(value));
+    }
+    signed.body = std::mem::take(&mut request.body);
+    let signature = Signer::new(keys, signing.region, signing.service)
+        .and_then(|signer| signer.with_rules(RULES).signature(&signed, now))
+        .ok();
+    request.body = signed.body;
+    signature
+}
+
 /// `request` to `path`, its body of the media type `kind` where it has
 /// one, with the `x-amz-` headers `amz` beside its date and token, signed at
 /// `now` with AWS Signature Version 4 under its own method. `path` is
 /// written as AWS's canonical URI writes it.
 #[must_use]
 pub fn signed(
-    request: Request,
+    mut request: Request,
     path: &str,
     kind: Option<&str>,
     amz: &[(&str, &str)],
     signing: &Signing<'_>,
     now: Timestamp,
 ) -> Request {
+    let signature = signature(&mut request, path, kind, amz, signing, now);
     let stamp = now.strftime("%Y%m%dT%H%M%SZ").to_string();
-    let day = now.strftime("%Y%m%d").to_string();
-    let mut headers: Vec<(String, String)> = vec![
-        ("host".to_owned(), signing.host.to_owned()),
-        ("x-amz-date".to_owned(), stamp.clone()),
-    ];
-    if let Some(kind) = kind {
-        headers.push(("content-type".to_owned(), kind.to_owned()));
-    }
-    if let Some(token) = signing.session_token {
-        headers.push(("x-amz-security-token".to_owned(), token.expose().to_owned()));
-    }
-    for (name, value) in amz {
-        headers.push((
-            format!("x-amz-{}", name.to_lowercase()),
-            (*value).to_owned(),
-        ));
-    }
-    headers.sort();
-    let canonical_headers = headers
-        .iter()
-        .fold(String::new(), |mut lines, (name, value)| {
-            let _ = writeln!(lines, "{name}:{value}");
-            lines
-        });
-    let signed_headers = headers
-        .iter()
-        .map(|(name, _)| name.as_str())
-        .collect::<Vec<_>>()
-        .join(";");
-    let canonical = format!(
-        "{}\n{path}\n\n{canonical_headers}\n{signed_headers}\n{}",
-        request.method.as_str(),
-        hashed(&request.body)
-    );
-    let scope = format!("{day}/{}/{}/aws4_request", signing.region, signing.service);
-    let to_sign = format!(
-        "{ALGORITHM}\n{stamp}\n{scope}\n{}",
-        hashed(canonical.as_bytes())
-    );
-    let key = signing_key(
-        signing.secret_access_key.expose(),
-        &day,
-        signing.region,
-        signing.service,
-    );
-    let signature = hex(&hmac(&key, to_sign.as_bytes()));
     let mut request = match kind {
         Some(kind) => request.header("Content-Type", SecretText::plain(kind)),
         None => request,
@@ -118,14 +143,19 @@ pub fn signed(
     for (name, value) in amz {
         request = request.header(format!("X-Amz-{name}"), SecretText::plain(*value));
     }
-    request = request.header(
-        "Authorization",
-        SecretText::plain(format!("{ALGORITHM} Credential="))
-            .then_secret(signing.access_key_id.clone())
-            .then(format!(
-                "/{scope}, SignedHeaders={signed_headers}, Signature={signature}"
-            )),
-    );
+    if let Some(signature) = signature {
+        request = request.header(
+            "Authorization",
+            SecretText::plain(format!("{ALGORITHM} Credential="))
+                .then_secret(signing.access_key_id.clone())
+                .then(format!(
+                    "/{}, SignedHeaders={}, Signature={}",
+                    signature.scope(),
+                    signature.signed_headers(),
+                    signature.value().expose()
+                )),
+        );
+    }
     if let Some(token) = signing.session_token {
         request = request.header(
             "X-Amz-Security-Token",
@@ -232,6 +262,55 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_key_id_or_token_as_a_preview_holds_is_written_as_held_with_the_signature_made_without_it()
+     {
+        let key = Secret::new("AWS_SECRET_ACCESS_KEY", "k".repeat(40));
+        let now: Timestamp = "2026-11-28T12:00:00Z".parse().unwrap();
+        let url = "https://email.eu-west-1.amazonaws.com/v2/email/account";
+        let read = |id: &Secret, token: Option<&Secret>| {
+            let signing = Signing {
+                access_key_id: id,
+                secret_access_key: &key,
+                session_token: token,
+                region: "eu-west-1",
+                service: "ses",
+                host: "email.eu-west-1.amazonaws.com",
+            };
+            let got = signed(
+                Request::new(Method::Get, SecretText::plain(url)),
+                "/v2/email/account",
+                None,
+                &[],
+                &signing,
+                now,
+            );
+            (
+                header(&got, "Authorization"),
+                header(&got, "X-Amz-Security-Token"),
+            )
+        };
+        let empty = Secret::new("AWS_ACCESS_KEY_ID", "");
+        let (unnamed, _) = read(&empty, None);
+        let (named, _) = read(&Secret::new("AWS_ACCESS_KEY_ID", "id"), None);
+        assert!(
+            unnamed.starts_with("AWS4-HMAC-SHA256 Credential=/20261128/eu-west-1/ses/aws4_request"),
+            "{unnamed}"
+        );
+        assert_eq!(
+            unnamed
+                .rsplit_once("Signature=")
+                .map(|(_, signature)| signature),
+            named
+                .rsplit_once("Signature=")
+                .map(|(_, signature)| signature)
+        );
+        let token = Secret::new("AWS_SESSION_TOKEN", "");
+        let (tokened, carried) = read(&empty, Some(&token));
+        assert!(tokened.contains("x-amz-security-token"), "{tokened}");
+        assert_eq!(carried, "");
+    }
+
+    #[test]
     fn a_request_is_signed_over_its_headers_and_body_with_its_token_where_it_has_one() {
         let id = Secret::new("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE");
         let key = Secret::new(
@@ -303,5 +382,39 @@ mod tests {
             authorization.contains("/lambda/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-invocation-type;x-amz-security-token, "),
             "{authorization}"
         );
+    }
+
+    #[test]
+    fn each_method_is_signed_under_its_own_name() {
+        let id = Secret::new("AWS_ACCESS_KEY_ID", "id");
+        let key = Secret::new("AWS_SECRET_ACCESS_KEY", "k".repeat(40));
+        let signing = Signing {
+            access_key_id: &id,
+            secret_access_key: &key,
+            session_token: None,
+            region: "eu-west-1",
+            service: "lambda",
+            host: "lambda.eu-west-1.amazonaws.com",
+        };
+        let now: Timestamp = "2026-12-10T12:00:00Z".parse().unwrap();
+        let url = "https://lambda.eu-west-1.amazonaws.com/";
+        let mut signatures = [
+            Method::Get,
+            Method::Post,
+            Method::Put,
+            Method::Patch,
+            Method::Delete,
+        ]
+        .map(|method| {
+            let request = Request::new(method, SecretText::plain(url));
+            header(
+                &signed(request, "/", None, &[], &signing, now),
+                "Authorization",
+            )
+        })
+        .to_vec();
+        signatures.sort();
+        signatures.dedup();
+        assert_eq!(signatures.len(), 5);
     }
 }

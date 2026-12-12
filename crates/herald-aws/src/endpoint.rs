@@ -1,41 +1,11 @@
 use herald_core::Address;
-
-/// The DNS suffix of each partition whose regions are named with a prefix
-/// of their own, as AWS's partitions name them.
-const PARTITIONS: [(&str, &str); 6] = [
-    ("cn-", "amazonaws.com.cn"),
-    ("us-iso-", "c2s.ic.gov"),
-    ("us-isob-", "sc2s.sgov.gov"),
-    ("us-isof-", "csp.hci.ic.gov"),
-    ("eu-isoe-", "cloud.adc-e.uk"),
-    ("eusc-", "amazonaws.eu"),
-];
-
-/// The DNS suffix of the commercial partition and of the `aws-us-gov`
-/// partition.
-const COMMERCIAL: &str = "amazonaws.com";
-
-/// The variable naming every service's endpoint, and before a service's
-/// identifier, that service's alone.
-const ENDPOINT_URL: &str = "AWS_ENDPOINT_URL";
-
-/// The variable that, set to `true`, has the endpoints the variables name
-/// ignored.
-const IGNORE_ENDPOINT_URLS: &str = "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS";
-
-/// The DNS suffix of the partition `region` is in.
-fn suffix(region: &str) -> &'static str {
-    PARTITIONS
-        .iter()
-        .find(|(prefix, _)| region.starts_with(prefix))
-        .map_or(COMMERCIAL, |(_, suffix)| suffix)
-}
+use lunarlight_aws::{ENDPOINT_URL, IGNORE_CONFIGURED_ENDPOINT_URLS, dns_suffix};
 
 /// The base URL of `service`'s own endpoint in `region`, in the region's
 /// partition.
 #[must_use]
 pub fn endpoint(service: &str, region: &str) -> String {
-    format!("https://{service}.{region}.{}", suffix(region))
+    format!("https://{service}.{region}.{}", dns_suffix(region))
 }
 
 /// The endpoint the variables `var` reads name for `service`, as the AWS
@@ -43,7 +13,9 @@ pub fn endpoint(service: &str, region: &str) -> String {
 /// none where endpoints so named are ignored.
 #[must_use]
 pub fn configured<'a>(service: &str, var: impl Fn(&str) -> Option<&'a str>) -> Option<&'a str> {
-    if var(IGNORE_ENDPOINT_URLS).is_some_and(|ignored| ignored.eq_ignore_ascii_case("true")) {
+    if var(IGNORE_CONFIGURED_ENDPOINT_URLS)
+        .is_some_and(|ignored| ignored.eq_ignore_ascii_case("true"))
+    {
         return None;
     }
     let own = format!("{ENDPOINT_URL}_{}", service.to_ascii_uppercase());

@@ -116,6 +116,8 @@ crate.
    |---------------|------------------|
    | `herald-environment`: `EnvSecrets` | `lunarlight-secret`: `EnvSecrets` |
    | `herald-environment`: `SystemClock` | `lunarlight-clock`: `SystemClock` |
+   | `herald-aws`: `signed` | `lunarlight-aws`: `Signer::signature` |
+   | `herald-aws`: `endpoint`, the variable names | `lunarlight-aws`: `dns_suffix`, its constants |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -123,6 +125,17 @@ crate.
    - `SystemClock`, outside the years -9999 to 9999 that a `Timestamp`
      holds: the nearest instant it holds, where herald's own clock
      panicked. Accepted on 2026-12-10.
+   - `signed`: a path is read segment by segment and written again,
+     escaped once, where herald signed it as the caller wrote it. Every
+     path herald writes reads the same; a configured endpoint's base path
+     with other characters or lower-case escapes is signed as AWS's
+     canonical URI writes it. Accepted on 2026-12-10.
+   - `signed`: a signed header's value is trimmed, and each run of white
+     space within it made one space, as AWS's canonical request writes it.
+     Accepted on 2026-12-10.
+   - `signed`: the test of the derived signing key reads a copy of herald's
+     derivation kept for it, since Lunarlight's derivation is its own; the
+     signature tests pin the derivation in use. Accepted on 2026-12-10.
 
 ## Alternatives considered
 
