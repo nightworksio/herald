@@ -80,11 +80,8 @@ impl StoreConfig for StoreOptions {
         Box::pin(async move {
             let table = Dynamodb::reached(self, &Erased(opening.secrets())).await?;
             let http = opening.connect(table.api())?;
-            Ok(Opened::Kept(Box::new(
-                table
-                    .store(http, opening.clock(), opening.nonce())
-                    .with(options),
-            )))
+            let store = table.store(http, opening.clock(), opening.nonce(), options)?;
+            Ok(Opened::Kept(Box::new(store)))
         })
     }
 }

@@ -1887,7 +1887,7 @@ An AWS DynamoDB table.
 | `layers.<name>.store.secret_access_key.secret` | string | The secret's name. |
 | `layers.<name>.store.session_token` | table | The secret holding a session token, sent where it is set; `AWS_SESSION_TOKEN` where absent. |
 | `layers.<name>.store.session_token.secret` | string | The secret's name. |
-| `layers.<name>.store.table` | string | The table, with the string partition key `directory` and the string sort key `name`; `herald` where absent. |
+| `layers.<name>.store.table` | string | The table, with the string partition key `pk` and the string sort key `sk`; `herald` where absent. |
 
 ### `layers.<name>.store` of kind `git-branch`
 
@@ -4068,7 +4068,7 @@ An AWS DynamoDB table.
 | `store.secret_access_key.secret` | string | The secret's name. |
 | `store.session_token` | table | The secret holding a session token, sent where it is set; `AWS_SESSION_TOKEN` where absent. |
 | `store.session_token.secret` | string | The secret's name. |
-| `store.table` | string | The table, with the string partition key `directory` and the string sort key `name`; `herald` where absent. |
+| `store.table` | string | The table, with the string partition key `pk` and the string sort key `sk`; `herald` where absent. |
 
 ### `store` of kind `git-branch`
 

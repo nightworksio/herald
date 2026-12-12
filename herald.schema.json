@@ -16320,7 +16320,7 @@
               "$ref": "#/$defs/SecretRef"
             },
             "table": {
-              "description": "The table, with the string partition key `directory` and the string\nsort key `name`; `herald` where absent.",
+              "description": "The table, with the string partition key `pk` and the string sort key\n`sk`; `herald` where absent.",
               "type": [
                 "string",
                 "object"

@@ -81,6 +81,7 @@ lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight", rev = 
 lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
 lunarlight-store-d1 = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
 lunarlight-store-deno-kv = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
+lunarlight-store-dynamodb = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
 lunarlight-store-fastly-kv = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
 lunarlight-store-sqlite = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }
 lunarlight-token = { git = "https://github.com/nightworksio/lunarlight", rev = "8389c23d0a3415bee4ddece08b039507826945b1" }

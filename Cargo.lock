@@ -1900,12 +1900,15 @@ dependencies = [
 name = "herald-store-dynamodb"
 version = "0.3.1"
 dependencies = [
+ "base64",
  "herald-aws",
  "herald-core",
  "herald-kinds",
+ "herald-lunarlight",
  "herald-ports",
  "herald-records",
  "herald-testing",
+ "lunarlight-store-dynamodb",
  "pollster",
  "schemars",
  "serde",
@@ -2906,6 +2909,22 @@ dependencies = [
  "send_wrapper",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "lunarlight-store-dynamodb"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "base16ct",
+ "base64",
+ "lunarlight-aws",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "serde_json",
 ]
 
 [[package]]

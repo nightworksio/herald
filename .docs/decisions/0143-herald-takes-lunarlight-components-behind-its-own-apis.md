@@ -145,6 +145,7 @@ crate.
    | `herald-fastly`: its KV Store | `lunarlight-store-fastly-kv`: `FastlyKv::generations_overwrite_protection_unproven` laid out with `Names::Joined('/')`, `Stamps::Generation` and herald's tombstone; `Fastly` |
    | `herald-wasm`: its Deno KV store | `lunarlight-store-deno-kv`: `DenoKv` |
    | `herald-wasm`: a D1 database | `lunarlight-store-d1`: `D1` |
+   | `herald-store-dynamodb`: `Dynamodb::store`, its table | `lunarlight-store-dynamodb`: `DynamoDb::with_nonce`, `Table`, `Credentials` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -289,6 +290,10 @@ crate.
      `Assertion::signing_input` answer a `Result`, and their tests unwrap
      it (owner-decided on 2026-12-12). Microsoft's client credentials
      request stays herald's own form.
+   - The bridges: herald's error for a response larger than its request
+     reads keeps the response's status, and reaches Lunarlight as that
+     response with its status and no body, as Lunarlight writes one.
+     Owner-decided on 2026-12-11.
    - Deno KV: the host hands herald the Deno `Kv` itself, and the fake
      host of herald-wasm's tests is shaped as Deno KV is
      (owner-approved on 2026-12-11). Records are kept as herald kept
@@ -306,6 +311,18 @@ crate.
      statement are refused, and an error is Lunarlight's reading of what
      D1 threw, where herald's own code passed on the message D1 threw.
      Listed on 2026-12-11 for the owner.
+   - DynamoDB: the table is laid out as Lunarlight's store lays it out,
+     the string partition key `pk`, the string sort key `sk`, a record's
+     bytes in `value` and its versionstamp in `stamp`, so a table herald
+     kept with the keys `directory` and `name` is not read, and its
+     records are made again in a new table (owner-decided on 2026-12-11,
+     a breaking change). Each versionstamp is the run's nonce and a count
+     of the versionstamps made from it in the process, which every store
+     given that nonce shares. A record of bytes that are not UTF-8 is
+     kept, where herald's own code refused it, and a missing table or a
+     refusal is said as Lunarlight says it, where herald's own code named
+     the table, its region and the keys to make it with. Listed on
+     2026-12-11 for the owner.
 
 ## Alternatives considered
 

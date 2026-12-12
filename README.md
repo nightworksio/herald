@@ -818,10 +818,10 @@ License 3.0 (`LicenseRef-Hippocratic-3.0`): `lunarlight-aws`,
 `lunarlight-named`, `lunarlight-oauth`, `lunarlight-port`, `lunarlight-rand`,
 `lunarlight-secret`, `lunarlight-shown`, `lunarlight-socket`,
 `lunarlight-store`, `lunarlight-store-d1`, `lunarlight-store-deno-kv`,
-`lunarlight-store-fastly-kv`, `lunarlight-store-js`, `lunarlight-store-sqlite`,
-`lunarlight-token`, `lunarlight-units`, `lunarlight-version`,
-`lunarlight-webhook`, `lunarlight-xml` and `lunarlight-yaml`. Each build links
-those its own crates use.
+`lunarlight-store-dynamodb`, `lunarlight-store-fastly-kv`,
+`lunarlight-store-js`, `lunarlight-store-sqlite`, `lunarlight-token`,
+`lunarlight-units`, `lunarlight-version`, `lunarlight-webhook`, `lunarlight-xml`
+and `lunarlight-yaml`. Each build links those its own crates use.
 
 Unless you explicitly state otherwise, any contribution you intentionally
 submit for inclusion in herald, as defined in the Apache-2.0 licence, is

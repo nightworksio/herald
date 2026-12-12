@@ -50,14 +50,14 @@ const AWS_QUIET: [(&str, &str); 3] = [
     ("SAM_CLI_TELEMETRY", "0"),
 ];
 /// The key schema of herald's `dynamodb` store: the string partition key
-/// `directory` and the string sort key `name`.
+/// `pk` and the string sort key `sk`.
 const KEYED: [&str; 6] = [
     "--attribute-definitions",
-    "AttributeName=directory,AttributeType=S",
-    "AttributeName=name,AttributeType=S",
+    "AttributeName=pk,AttributeType=S",
+    "AttributeName=sk,AttributeType=S",
     "--key-schema",
-    "AttributeName=directory,KeyType=HASH",
-    "AttributeName=name,KeyType=RANGE",
+    "AttributeName=pk,KeyType=HASH",
+    "AttributeName=sk,KeyType=RANGE",
 ];
 
 /// The deploy tree, copied into a new directory of the check's own.

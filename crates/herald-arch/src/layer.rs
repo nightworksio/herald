@@ -153,7 +153,14 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
             "toml",
         ],
         Layer::Destinations => &["jiff", "schemars", "serde", "serde_json", "url"],
-        Layer::Stores => &["base64", "jiff", "schemars", "serde", "serde_json"],
+        Layer::Stores => &[
+            "base64",
+            "jiff",
+            "lunarlight-store-dynamodb",
+            "schemars",
+            "serde",
+            "serde_json",
+        ],
         Layer::Config => &["jiff", "schemars", "serde", "serde_json", "toml"],
         _ => &[],
     }
