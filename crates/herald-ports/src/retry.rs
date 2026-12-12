@@ -5,7 +5,7 @@ use jiff::SignedDuration;
 #[cfg(test)]
 use lunarlight_backoff::Backoff;
 use lunarlight_http::{Headers, UnansweredKind};
-use lunarlight_pace::Heard;
+use lunarlight_pace::{Decision, Heard, Hint, Wait};
 
 use crate::http::{HttpError, Response};
 
@@ -115,6 +115,25 @@ impl Retry {
     }
 }
 
+/// herald's decision for a Lunarlight client sending a request again, as
+/// [`Retry::wait`] decides over herald's own answer: an answer larger than
+/// its request reads, which comes without its body, is not sent again, and
+/// every other answer is Lunarlight's decision under these settings, which
+/// sends no refused request again.
+impl Decision for Retry {
+    fn decide(
+        &self,
+        sent: u32,
+        answer: &Result<lunarlight_http::Response, lunarlight_http::HttpError>,
+        hints: &[Hint],
+    ) -> Option<Wait> {
+        match answer {
+            Ok(response) if response.body.is_none() => None,
+            _ => self.lunarlight().decide(sent, answer, hints),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,5 +232,35 @@ mod tests {
         assert_eq!(retry.wait(2, &failed), Some(SignedDuration::from_secs(10)));
         assert_eq!(retry.wait(7, &failed), Some(SignedDuration::from_secs(10)));
         assert_eq!(retry.backed_off(u32::MAX), SignedDuration::from_secs(10));
+    }
+
+    #[test]
+    fn what_a_lunarlight_client_heard_is_decided_as_herald_decides_its_own() {
+        let request = lunarlight_http::Request::new(
+            lunarlight_http::Method::Get,
+            "https://example.org".into(),
+        );
+        let unanswered = |kind| Err(lunarlight_http::HttpError::new(kind, &request.url, "why"));
+        let busy = |body: Option<Vec<u8>>| {
+            Ok(lunarlight_http::Response {
+                status: 503,
+                headers: Headers::new(),
+                body,
+            })
+        };
+        let retry = Retry::STANDARD;
+        let waited = |answer| retry.decide(1, &answer, &[]).map(Wait::after);
+        assert_eq!(
+            waited(busy(Some(Vec::new()))),
+            Some(std::time::Duration::from_secs(2))
+        );
+        assert_eq!(waited(busy(None)), None);
+        assert_eq!(
+            waited(unanswered(UnansweredKind::TimedOut)),
+            Some(std::time::Duration::from_secs(2))
+        );
+        assert_eq!(waited(unanswered(UnansweredKind::Refused)), None);
+        assert_eq!(waited(unanswered(UnansweredKind::Unsendable)), None);
+        assert_eq!(retry.decide(2, &busy(Some(Vec::new())), &[]), None);
     }
 }

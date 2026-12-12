@@ -292,6 +292,8 @@ dependencies = [
  "herald-store-sqlite",
  "jiff",
  "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-pace",
  "pulldown-cmark",
  "serde_json",
  "url",

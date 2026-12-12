@@ -129,6 +129,7 @@ crate.
    | `herald`: `output::escaped` | `lunarlight-ci`: `escape_message` |
    | `herald-core`: `TokenHash`, `token_hash` | `lunarlight-token`: `Hash` |
    | `herald-ports`: `Retry::wait`, whether and how long a request waits to be sent again | `lunarlight-pace`: `Retry::again_heard` over `Heard`, `timed_out` on and `reset` off |
+   | `herald-compose`: `Counted`'s sending a request again, its waits held to the runs' deadlines | `lunarlight-pace`: `Retrying::deciding` over herald's `Retry` as a `Decision`, `Retrying::until_read` |
    | `herald-oauth`: `microsoft::Cloud`'s hosts, the client credentials grant's scope | `lunarlight-oauth`: `vendors::microsoft::Cloud`, `default_scope` |
    | `herald-oauth`: `google::TOKEN_URL` | `lunarlight-oauth`: `vendors::google::TOKEN_URL` |
    | `herald-oauth`: `google::Assertion::signing_input`, `google::refreshing`, `google::asserting`, `Held` | `lunarlight-oauth`: `Assertion` (`claim`, `order`), `Grant` (`order`, `Encoding::Unreserved`, `within`, `identified`), `Grant::preview`, `Held::keep_until`, `Held::current_at` |
@@ -319,6 +320,14 @@ crate.
      `page_token` herald may send on. Each reader of a next page, and
      herald-wire's read back, takes the URL each page was asked for at, so
      their tests pass one. Owner-decided on 2026-12-12.
+   - herald-compose: a request herald may repeat is sent again by
+     Lunarlight's `Retrying`, each sending herald's own, so it crosses the
+     bridges to Lunarlight and back. A header Lunarlight's clients cannot
+     write as one header makes it `HttpError::Unsendable` before it is
+     sent, where herald's own native client said a host that could not be
+     reached. A request it may not repeat, or on a host that gives nothing
+     that waits, is sent once by herald's own code. Listed on 2026-12-12
+     for the owner.
    - herald-ports: whether a request is sent again, and after how long,
      is Lunarlight's decision over what the sending heard: a time-out is
      sent again, and a `Retry-After` alone names a wait, as herald's own

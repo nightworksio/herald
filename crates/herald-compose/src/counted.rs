@@ -3,11 +3,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use std::fmt;
 
+use herald_lunarlight::{Lunarlight, outcome_to_herald, request_to_lunarlight};
 use herald_ports::{
-    Binding, Clock, DynInfer, DynTimer, Heard, Http, HttpError, Infer, InferError, Inference,
-    Outbound, Request, Response, Retry, Scrubber,
+    Binding, Clock, DynInfer, DynTimer, Erased, Heard, Http, HttpError, Infer, InferError,
+    Inference, Outbound, Request, Response, Retry, Scrubber,
 };
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 
 use crate::host::Host;
 
@@ -17,8 +18,9 @@ use crate::host::Host;
 /// scrubber herald's log and output share, a token minted at run time
 /// among them, each request heard where it is given what hears it
 /// (ADR-0089), and a request it may repeat sent again as its retry says
-/// where it is given what waits (ADR-0125). A request carrying a secret no
-/// header carries is not sent, and its error names the secret.
+/// where it is given what waits, by Lunarlight's retrying (ADR-0125,
+/// ADR-0143). A request carrying a secret no header carries is not sent,
+/// and its error names the secret.
 #[derive(Debug, Clone)]
 pub struct Counted<H> {
     http: H,
@@ -69,18 +71,6 @@ impl Retrying {
     pub(crate) fn within(self, deadlines: Option<Deadlines>) -> Self {
         Self { deadlines, ..self }
     }
-
-    /// How long to wait before sending again a request whose sending
-    /// numbered `sent` came to `answer`; none where it is not sent again,
-    /// or the wait would end at or past when a run under way is stopped.
-    fn wait(&self, sent: u32, answer: &Result<Response, HttpError>) -> Option<SignedDuration> {
-        self.retry.wait(sent, answer).filter(|wait| {
-            !self
-                .deadlines
-                .as_ref()
-                .is_some_and(|deadlines| deadlines.crossed(*wait))
-        })
-    }
 }
 
 impl fmt::Debug for Retrying {
@@ -126,22 +116,45 @@ impl Deadlines {
         }
     }
 
-    /// Whether a wait of `wait` from now ends at or past the earliest held.
-    fn crossed(&self, wait: SignedDuration) -> bool {
-        let earliest = self
-            .held
+    /// The earliest held, where one is.
+    fn earliest(&self) -> Option<Timestamp> {
+        self.held
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .iter()
             .min()
-            .copied();
-        earliest.is_some_and(|until| {
-            !self
-                .clock
-                .now()
-                .checked_add(wait)
-                .is_ok_and(|end| end < until)
-        })
+            .copied()
+    }
+}
+
+/// The deadlines a connection's waits are held to, where it is given them,
+/// read on the host's clock as Lunarlight's retry reads a deadline. A
+/// connection given none holds no deadline, so nothing reads its clock.
+#[derive(Clone)]
+struct Bound(Option<Deadlines>);
+
+impl Bound {
+    /// The earliest deadline held, where one is.
+    fn earliest(&self) -> Option<Timestamp> {
+        self.0.as_ref()?.earliest()
+    }
+}
+
+impl Clock for Bound {
+    fn now(&self) -> Timestamp {
+        self.0
+            .as_ref()
+            .map_or(Timestamp::UNIX_EPOCH, |deadlines| deadlines.clock.now())
+    }
+}
+
+/// Each sending of a request a [`Counted`] sends again, as herald's one
+/// sending: counted, its secrets known to the scrubber and heard.
+struct Sending<'c, H>(&'c Counted<H>);
+
+impl<H: Http> Http for Sending<'_, H> {
+    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+        self.0.once(request)
     }
 }
 
@@ -223,18 +236,23 @@ impl<H: Http> Http for Counted<H> {
         if let Some(unsendable) = request.unsendable() {
             return Err(unsendable);
         }
-        let Some(timer) = self.retrying.timer.as_ref().filter(|_| request.repeats()) else {
+        let Some(timer) = self.retrying.timer.as_deref().filter(|_| request.repeats()) else {
             return self.once(request).await;
         };
-        let mut sent = 0;
-        loop {
-            let answer = self.once(request.clone()).await;
-            let Some(wait) = self.retrying.wait(sent, &answer) else {
-                return answer;
-            };
-            timer.sleep_boxed(wait.unsigned_abs()).await;
-            sent += 1;
+        if let Some(scrubber) = &self.scrubber {
+            scrubber.sent(&request);
         }
+        let most = request.most;
+        let bound = Bound(self.retrying.deadlines.clone());
+        let retrying = lunarlight_pace::Retrying::deciding(
+            Lunarlight(Sending(self)),
+            Lunarlight(bound.clone()),
+            Lunarlight(Erased::<dyn DynTimer>(timer)),
+            self.retrying.retry,
+        )
+        .until_read(move || bound.earliest());
+        let sent = lunarlight_http::Http::send(&retrying, request_to_lunarlight(request)).await;
+        outcome_to_herald(sent, most)
     }
 }
 
@@ -268,6 +286,7 @@ impl Infer for Counted<Arc<dyn DynInfer>> {
 #[cfg(test)]
 mod tests {
     use herald_ports::{Method, SecretText};
+    use jiff::SignedDuration;
 
     use super::*;
 

@@ -1212,6 +1212,8 @@ dependencies = [
  "herald-testing",
  "jiff",
  "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-pace",
  "pollster",
  "pulldown-cmark",
  "serde_json",
