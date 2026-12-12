@@ -3,7 +3,7 @@ use herald_core::hex;
 use herald_ports::{Method, Request, Secret, SecretText};
 use jiff::Timestamp;
 use lunarlight_aws::{
-    Credentials, Escaping, PathForm, Payload, Rules, Signature, Signer, TokenPlace,
+    Credentials, Escaping, PathForm, Payload, Rules, Signer, TokenPlace, Unkeyed,
 };
 
 /// The signature's algorithm, as AWS names it.
@@ -56,11 +56,8 @@ pub(crate) fn signing_key(secret: &str, day: &str, region: &str, service: &str) 
     hmac(&serviced, b"aws4_request")
 }
 
-/// What Lunarlight's signer is handed in place of a key id or a session
-/// token herald holds empty, as a preview holds each secret: the signature
-/// is made without the id, and herald writes both headers from its own
-/// secrets.
-const STAND_IN: &str = "UNSET";
+/// The header a signed request carries its signature in.
+const AUTHORIZATION: &str = "Authorization";
 
 fn lunarlight(secret: &Secret) -> lunarlight_secret::Secret<String> {
     lunarlight_secret::Secret::named(secret.name(), secret.expose())
@@ -69,6 +66,9 @@ fn lunarlight(secret: &Secret) -> lunarlight_secret::Secret<String> {
 /// Why a request is not signed, so that it is not sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unsigned {
+    /// The secret of this name is empty where another credential is not,
+    /// so the request is no preview either.
+    Empty(String),
     /// The secret of this name holds a character the header it is written
     /// into cannot carry.
     Uncarried(String),
@@ -79,6 +79,10 @@ pub enum Unsigned {
 impl std::fmt::Display for Unsigned {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Empty(name) => write!(
+                f,
+                "the secret {name} is empty, so no request is signed with it"
+            ),
             Self::Uncarried(name) => write!(
                 f,
                 "the secret {name} holds a character no header can carry, so no request is signed with it"
@@ -88,15 +92,26 @@ impl std::fmt::Display for Unsigned {
     }
 }
 
-/// `secret` as a header carries it, or [`STAND_IN`] where it is empty.
+/// `secret`, where it holds something.
 ///
 /// # Errors
 ///
-/// [`Unsigned::Uncarried`] where it holds what no header carries.
-fn carried(secret: &Secret) -> Result<lunarlight_secret::Secret<String>, Unsigned> {
+/// [`Unsigned::Empty`] where it is empty.
+fn filled(secret: &Secret) -> Result<lunarlight_secret::Secret<String>, Unsigned> {
     if secret.expose().is_empty() {
-        return Ok(lunarlight_secret::Secret::named(secret.name(), STAND_IN));
+        return Err(Unsigned::Empty(secret.name().to_owned()));
     }
+    Ok(lunarlight(secret))
+}
+
+/// `secret` as a header carries it.
+///
+/// # Errors
+///
+/// [`Unsigned::Empty`] where it is empty, and [`Unsigned::Uncarried`] where
+/// it holds what no header carries.
+fn carried(secret: &Secret) -> Result<lunarlight_secret::Secret<String>, Unsigned> {
+    filled(secret)?;
     lunarlight_http::Credential::new(lunarlight(secret))
         .map(|_| lunarlight(secret))
         .map_err(|_| Unsigned::Uncarried(secret.name().to_owned()))
@@ -116,6 +131,65 @@ fn plain(text: &str) -> lunarlight_secret::SecretText {
     lunarlight_secret::SecretText::plain(text)
 }
 
+/// Whether `signing` holds every credential empty, as a preview holds
+/// each secret.
+fn previewed(signing: &Signing<'_>) -> bool {
+    [
+        Some(signing.access_key_id),
+        Some(signing.secret_access_key),
+        signing.session_token,
+    ]
+    .into_iter()
+    .flatten()
+    .all(|secret| secret.expose().is_empty())
+}
+
+/// What `Authorization` holds after the key's id for `request` at `now`,
+/// as `signing` says: the scope, the headers signed and the signature. A
+/// request whose credentials are all empty is written as Lunarlight's
+/// unkeyed signer writes it, its signature empty.
+fn authorized(
+    request: &lunarlight_http::Request,
+    signing: &Signing<'_>,
+    now: Timestamp,
+) -> Result<String, Unsigned> {
+    let refused = |refused: lunarlight_aws::Error| Unsigned::Refused(refused.to_string());
+    if previewed(signing) {
+        let unkeyed = Unkeyed::new(signing.region, signing.service)
+            .map_err(refused)?
+            .with_rules(RULES);
+        let unkeyed = match signing.session_token {
+            Some(_) => unkeyed.with_session_token(),
+            None => unkeyed,
+        };
+        let preview = unkeyed.preview(request, now).map_err(refused)?;
+        let written = preview
+            .headers()
+            .iter()
+            .find_map(|(name, value)| (name == AUTHORIZATION).then_some(value));
+        return Ok(written
+            .and_then(|value| value.split_once('/'))
+            .map(|(_, scoped)| format!("/{scoped}"))
+            .unwrap_or_default());
+    }
+    let mut keys = Credentials::new(
+        carried(signing.access_key_id)?,
+        filled(signing.secret_access_key)?,
+    );
+    if let Some(token) = signing.session_token {
+        keys = keys.with_session_token(carried(token)?);
+    }
+    let signature = Signer::new(keys, signing.region, signing.service)
+        .and_then(|signer| signer.with_rules(RULES).signature(request, now))
+        .map_err(refused)?;
+    Ok(format!(
+        "/{}, SignedHeaders={}, Signature={}",
+        signature.scope(),
+        signature.signed_headers(),
+        signature.value().expose()
+    ))
+}
+
 fn signature(
     request: &mut Request,
     path: &str,
@@ -123,14 +197,7 @@ fn signature(
     amz: &[(&str, &str)],
     signing: &Signing<'_>,
     now: Timestamp,
-) -> Result<Signature, Unsigned> {
-    let mut keys = Credentials::new(
-        carried(signing.access_key_id)?,
-        lunarlight(signing.secret_access_key),
-    );
-    if let Some(token) = signing.session_token {
-        keys = keys.with_session_token(carried(token)?);
-    }
+) -> Result<String, Unsigned> {
     let url = plain(&format!("https://{}{path}", signing.host));
     let mut signed = lunarlight_http::Request::new(method(request.method), url)
         .header("host", plain(signing.host));
@@ -141,23 +208,23 @@ fn signature(
         signed = signed.header(format!("x-amz-{}", name.to_lowercase()), plain(value));
     }
     signed.body = std::mem::take(&mut request.body);
-    let signature = Signer::new(keys, signing.region, signing.service)
-        .and_then(|signer| signer.with_rules(RULES).signature(&signed, now))
-        .map_err(|refused| Unsigned::Refused(refused.to_string()));
+    let authorized = authorized(&signed, signing, now);
     request.body = signed.body;
-    signature
+    authorized
 }
 
 /// `request` to `path`, its body of the media type `kind` where it has
 /// one, with the `x-amz-` headers `amz` beside its date and token, signed at
 /// `now` with AWS Signature Version 4 under its own method. `path` is
-/// written as AWS's canonical URI writes it.
+/// written as AWS's canonical URI writes it. A request whose credentials
+/// are all empty, as a preview holds each secret, is written with its
+/// signature empty, as Lunarlight's unkeyed signer writes it.
 ///
 /// # Errors
 ///
 /// [`Unsigned`] where the request cannot be signed, so that it is never
-/// sent unsigned: a key id or a session token no header can carry, or a
-/// refusal of the signer's.
+/// sent unsigned: a credential empty where another is not, a key id or a
+/// session token no header can carry, or a refusal of the signer's.
 pub fn signed(
     mut request: Request,
     path: &str,
@@ -166,7 +233,7 @@ pub fn signed(
     signing: &Signing<'_>,
     now: Timestamp,
 ) -> Result<Request, Unsigned> {
-    let signature = signature(&mut request, path, kind, amz, signing, now)?;
+    let scoped = signature(&mut request, path, kind, amz, signing, now)?;
     let stamp = now.strftime("%Y%m%dT%H%M%SZ").to_string();
     let mut request = match kind {
         Some(kind) => request.header("Content-Type", SecretText::plain(kind)),
@@ -177,15 +244,10 @@ pub fn signed(
         request = request.header(format!("X-Amz-{name}"), SecretText::plain(*value));
     }
     request = request.header(
-        "Authorization",
+        AUTHORIZATION,
         SecretText::plain(format!("{ALGORITHM} Credential="))
             .then_secret(signing.access_key_id.clone())
-            .then(format!(
-                "/{}, SignedHeaders={}, Signature={}",
-                signature.scope(),
-                signature.signed_headers(),
-                signature.value().expose()
-            )),
+            .then(scoped),
     );
     if let Some(token) = signing.session_token {
         request = request.header(
@@ -295,21 +357,19 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_key_id_or_token_as_a_preview_holds_is_written_as_held_with_the_signature_made_without_it()
-     {
-        let key = Secret::new("AWS_SECRET_ACCESS_KEY", "k".repeat(40));
+    fn a_request_whose_credentials_are_all_empty_as_a_preview_holds_them_is_signed_with_nothing() {
         let now: Timestamp = "2026-11-28T12:00:00Z".parse().unwrap();
         let url = "https://email.eu-west-1.amazonaws.com/v2/email/account";
-        let read = |id: &Secret, token: Option<&Secret>| {
+        let read = |id: &Secret, key: &Secret, token: Option<&Secret>, region: &str| {
             let signing = Signing {
                 access_key_id: id,
-                secret_access_key: &key,
+                secret_access_key: key,
                 session_token: token,
-                region: "eu-west-1",
+                region,
                 service: "ses",
                 host: "email.eu-west-1.amazonaws.com",
             };
-            let got = signed(
+            signed(
                 Request::new(Method::Get, SecretText::plain(url)),
                 "/v2/email/account",
                 None,
@@ -317,31 +377,50 @@ mod tests {
                 &signing,
                 now,
             )
-            .unwrap();
-            (
-                header(&got, "Authorization"),
-                header(&got, "X-Amz-Security-Token"),
-            )
+            .map(|got| {
+                (
+                    header(&got, "Authorization"),
+                    header(&got, "X-Amz-Security-Token"),
+                )
+            })
         };
-        let empty = Secret::new("AWS_ACCESS_KEY_ID", "");
-        let (unnamed, _) = read(&empty, None);
-        let (named, _) = read(&Secret::new("AWS_ACCESS_KEY_ID", "id"), None);
-        assert!(
-            unnamed.starts_with("AWS4-HMAC-SHA256 Credential=/20261128/eu-west-1/ses/aws4_request"),
-            "{unnamed}"
+        let empty_id = Secret::new("AWS_ACCESS_KEY_ID", "");
+        let empty_key = Secret::new("AWS_SECRET_ACCESS_KEY", "");
+        let empty_token = Secret::new("AWS_SESSION_TOKEN", "");
+        assert_eq!(
+            read(&empty_id, &empty_key, None, "eu-west-1"),
+            Ok((
+                "AWS4-HMAC-SHA256 Credential=/20261128/eu-west-1/ses/aws4_request, SignedHeaders=host;x-amz-date, Signature=".to_owned(),
+                String::new()
+            ))
         );
         assert_eq!(
-            unnamed
-                .rsplit_once("Signature=")
-                .map(|(_, signature)| signature),
-            named
-                .rsplit_once("Signature=")
-                .map(|(_, signature)| signature)
+            read(&empty_id, &empty_key, Some(&empty_token), "eu-west-1"),
+            Ok((
+                "AWS4-HMAC-SHA256 Credential=/20261128/eu-west-1/ses/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=".to_owned(),
+                String::new()
+            ))
         );
-        let token = Secret::new("AWS_SESSION_TOKEN", "");
-        let (tokened, carried) = read(&empty, Some(&token));
-        assert!(tokened.contains("x-amz-security-token"), "{tokened}");
-        assert_eq!(carried, "");
+        assert!(matches!(
+            read(&empty_id, &empty_key, None, "eu west"),
+            Err(Unsigned::Refused(_))
+        ));
+        let id = Secret::new("AWS_ACCESS_KEY_ID", "id");
+        let key = Secret::new("AWS_SECRET_ACCESS_KEY", "k".repeat(40));
+        let token = Secret::new("AWS_SESSION_TOKEN", "session");
+        for (id, key, token, empty) in [
+            (&empty_id, &key, None, "AWS_ACCESS_KEY_ID"),
+            (&id, &empty_key, None, "AWS_SECRET_ACCESS_KEY"),
+            (&id, &key, Some(&empty_token), "AWS_SESSION_TOKEN"),
+            (&empty_id, &empty_key, Some(&token), "AWS_ACCESS_KEY_ID"),
+        ] {
+            let refused = read(id, key, token, "eu-west-1").unwrap_err();
+            assert_eq!(refused, Unsigned::Empty(empty.to_owned()));
+            assert_eq!(
+                refused.to_string(),
+                format!("the secret {empty} is empty, so no request is signed with it")
+            );
+        }
     }
 
     #[test]

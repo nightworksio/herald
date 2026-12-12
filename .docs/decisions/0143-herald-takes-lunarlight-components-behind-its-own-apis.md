@@ -118,7 +118,7 @@ crate.
    |---------------|------------------|
    | `herald-environment`: `EnvSecrets` | `lunarlight-secret`: `EnvSecrets` |
    | `herald-environment`: `SystemClock` | `lunarlight-clock`: `SystemClock` |
-   | `herald-aws`: `signed` | `lunarlight-aws`: `Signer::signature` |
+   | `herald-aws`: `signed` | `lunarlight-aws`: `Signer::signature`, `Unkeyed::preview` |
    | `herald-aws`: `endpoint`, the variable names | `lunarlight-aws`: `dns_suffix`, its constants |
    | `herald-core`: `prerelease_version`, `version_named` | `lunarlight-version`: `Tag` |
    | `herald-core`: `pep440_prerelease` | `lunarlight-version`: `Pep440` |
@@ -190,11 +190,15 @@ crate.
      `signed` answers a `Result`, and Amazon SES says so as its refusal and
      in `herald doctor`, Bedrock leaves the question unasked, and
      `herald lambda` says it as the hand-off's or the secret's failure.
-     Lunarlight's signer refuses such a value too. An empty key id or
-     token, as a preview holds each, is handed to the signer as a
-     stand-in, so a preview still writes its `Authorization`. herald-aws's
-     signing tests unwrap the `Result`. Listed on 2026-12-12 for the
-     owner.
+     Lunarlight's signer refuses such a value too. A request whose
+     credentials are all empty, as `herald preview --format wire` holds
+     each secret, is written by Lunarlight's unkeyed signer: its
+     `Authorization` shows the scope and the headers signed, and its
+     signature is empty, where herald's own code wrote one made with an
+     empty key, so the gallery's Amazon SES pages show `Signature=` with
+     nothing after it. A credential empty where another is not is refused,
+     naming it, and nothing is sent. herald-aws's signing tests unwrap the
+     `Result`. Listed on 2026-12-12 for the owner.
    - `public`: an address is refused where Lunarlight's egress rule or
      herald's own former rule refuses it. Where the two disagree, each is
      refused. Decided on 2026-12-10:
