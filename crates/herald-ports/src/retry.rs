@@ -82,6 +82,7 @@ impl Retry {
             Err(HttpError::TimedOut) => Heard::Unanswered(UnansweredKind::TimedOut),
             Err(HttpError::Unconnected { .. }) => Heard::Unanswered(UnansweredKind::Unconnected),
             Err(HttpError::Unreachable { .. }) => Heard::Unanswered(UnansweredKind::Broken),
+            Err(HttpError::Unsendable { .. }) => Heard::Unanswered(UnansweredKind::Unsendable),
             Err(HttpError::Refused { .. } | HttpError::Larger { .. }) => return None,
         };
         let wait = self.lunarlight().again_heard(sent, heard, &[])?;
@@ -148,6 +149,14 @@ mod tests {
             assert_eq!(retry.wait(2, &answer), Some(SignedDuration::from_secs(4)));
             assert_eq!(retry.wait(3, &answer), None);
         }
+    }
+
+    #[test]
+    fn a_request_no_client_sends_as_it_is_written_is_not_sent_again() {
+        let unsendable = Err(HttpError::Unsendable {
+            reason: "a header value ends in a space".to_owned(),
+        });
+        assert_eq!(Retry::STANDARD.wait(0, &unsendable), None);
     }
 
     #[test]

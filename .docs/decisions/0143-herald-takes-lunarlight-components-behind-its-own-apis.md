@@ -327,6 +327,14 @@ crate.
      reads keeps the response's status, and reaches Lunarlight as that
      response with its status and no body, as Lunarlight writes one.
      Owner-decided on 2026-12-11.
+   - The bridges: a request no client sends as it is written, one with a
+     header that cannot be written as one header, comes back from a
+     Lunarlight client as its unsendable kind, which herald holds as
+     `HttpError::Unsendable`: it says "the request cannot be sent as it
+     is written" and why, counts as never sent, and is not sent again.
+     herald's own native client says a header it cannot write as a host
+     that could not be reached, and gives no unsendable error. Listed on
+     2026-12-12 for the owner.
    - Deno KV: the host hands herald the Deno `Kv` itself, and the fake
      host of herald-wasm's tests is shaped as Deno KV is
      (owner-approved on 2026-12-11). Records are kept as herald kept

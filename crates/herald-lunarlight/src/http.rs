@@ -14,14 +14,16 @@ const UNREACHABLE: &str = "it is not a host this destination may reach";
 /// Why a request timed out, as Lunarlight's error says it.
 const LATE: &str = "the host did not answer in time";
 
-/// `error` as herald holds it: a request not sent as herald's refusal of
-/// its URL, no connection as itself, a time-out as itself, and a
-/// connection that broke off, or any other way to go unanswered, as a host
-/// that could not be reached.
+/// `error` as herald holds it: a request no client sends as it is written
+/// as unsendable, a request not sent as herald's refusal of its URL, no
+/// connection as itself, a time-out as itself, and a connection that broke
+/// off, or any other way to go unanswered, as a host that could not be
+/// reached.
 #[must_use]
 pub fn error_to_herald(error: &lunarlight_http::HttpError) -> HttpError {
     let reason = error.reason().to_owned();
     match error.unanswered() {
+        UnansweredKind::Unsendable => HttpError::Unsendable { reason },
         UnansweredKind::Refused => HttpError::Refused {
             url: error.url().to_owned(),
         },
@@ -60,10 +62,10 @@ pub fn outcome_to_herald(
 }
 
 /// `outcome`, of a request to `url`, as Lunarlight holds it: herald's
-/// refusal as a request not sent, a host that could not be reached as a
-/// connection that broke off, no connection and a time-out as themselves,
-/// and a response larger than the request reads as one with its status and
-/// without its body.
+/// refusal as a request not sent, an unsendable request as one, a host
+/// that could not be reached as a connection that broke off, no connection
+/// and a time-out as themselves, and a response larger than the request
+/// reads as one with its status and without its body.
 ///
 /// # Errors
 ///
@@ -78,6 +80,7 @@ pub fn outcome_to_lunarlight(
     };
     let (unanswered, reason) = match &error {
         HttpError::Refused { .. } => (UnansweredKind::Refused, UNREACHABLE),
+        HttpError::Unsendable { reason } => (UnansweredKind::Unsendable, reason.as_str()),
         HttpError::Unreachable { reason } => (UnansweredKind::Broken, reason.as_str()),
         HttpError::Unconnected { reason } => (UnansweredKind::Unconnected, reason.as_str()),
         HttpError::TimedOut => (UnansweredKind::TimedOut, LATE),

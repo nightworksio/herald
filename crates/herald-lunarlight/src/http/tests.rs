@@ -248,3 +248,31 @@ fn a_request_lunarlight_would_not_send_is_refused_by_either_client_before_it_is_
     assert!(block_on(lunarlight.send(split)).is_err());
     assert!(lunarlight.0.seen.lock().unwrap().is_empty());
 }
+
+#[test]
+fn an_unsendable_request_crosses_either_way_as_unsendable_and_names_its_cause() {
+    let heralds = HttpError::Unsendable {
+        reason: "a header value ends in a space".to_owned(),
+    };
+    let lunarlights = unanswered(UnansweredKind::Unsendable, "a header value ends in a space");
+    assert_eq!(
+        outcome_to_lunarlight(Err(heralds.clone()), &url()),
+        Err(lunarlights.clone())
+    );
+    assert_eq!(error_to_herald(&lunarlights), heralds);
+    let lunarlight = Herald(Lunarlights {
+        seen: Mutex::default(),
+        answer: || Err(unanswered(UnansweredKind::TimedOut, LATE)),
+    });
+    let split = request().header("X-Split", SecretText::plain("a\r\nb"));
+    let Err(unsendable @ HttpError::Unsendable { .. }) = block_on(lunarlight.send(split)) else {
+        panic!("a request no client sends was not refused as unsendable");
+    };
+    assert!(
+        unsendable
+            .to_string()
+            .starts_with("the request cannot be sent as it is written: "),
+        "{unsendable}"
+    );
+    assert!(unsendable.unsent());
+}

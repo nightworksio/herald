@@ -470,6 +470,12 @@ pub enum HttpError {
     },
     /// The host did not answer in time.
     TimedOut,
+    /// The request was not sent, because no client sends it as it is
+    /// written: a header that cannot be written as one header.
+    Unsendable {
+        /// Why, naming neither the header nor its value.
+        reason: String,
+    },
     /// The response's body is larger than the request reads, so none of it
     /// is held.
     Larger {
@@ -488,6 +494,9 @@ impl fmt::Display for HttpError {
                 write!(f, "the host could not be reached: {reason}")
             }
             Self::TimedOut => f.write_str("the host did not answer in time"),
+            Self::Unsendable { reason } => {
+                write!(f, "the request cannot be sent as it is written: {reason}")
+            }
             Self::Larger { most, .. } => write!(f, "the response is larger than {most} bytes"),
         }
     }
@@ -503,10 +512,13 @@ impl HttpError {
     }
 
     /// Whether the request provably never left: refused before it was
-    /// sent, or no connection was made for it.
+    /// sent, unsendable as it is written, or no connection was made for it.
     #[must_use]
     pub const fn unsent(&self) -> bool {
-        matches!(self, Self::Refused { .. } | Self::Unconnected { .. })
+        matches!(
+            self,
+            Self::Refused { .. } | Self::Unsendable { .. } | Self::Unconnected { .. }
+        )
     }
 }
 
@@ -868,6 +880,18 @@ mod tests {
         assert!(response(200).succeeded());
         assert!(response(299).succeeded());
         assert!(!response(300).succeeded());
+    }
+
+    #[test]
+    fn an_unsendable_request_reads_as_its_cause_and_never_left() {
+        let unsendable = HttpError::Unsendable {
+            reason: "a header value ends in a space".to_owned(),
+        };
+        assert_eq!(
+            unsendable.to_string(),
+            "the request cannot be sent as it is written: a header value ends in a space"
+        );
+        assert!(unsendable.unsent());
     }
 
     #[test]
