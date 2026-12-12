@@ -119,9 +119,7 @@ impl Sql for NativePostgres {
             .map(statement_to_lunarlight)
             .collect();
         async move {
-            let answers = self
-                .postgres
-                .transaction(bridged)
+            let answers = Box::pin(self.postgres.transaction(bridged))
                 .await
                 .map_err(|error| worded(&error))?;
             answers

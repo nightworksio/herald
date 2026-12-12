@@ -238,7 +238,7 @@ fn a_request_lunarlight_would_not_send_is_refused_by_either_client_before_it_is_
     let split = lunarlight_http::Request::new(lunarlight_http::Method::Get, url())
         .header("X-Split", lunarlight_secret::SecretText::plain("a\r\nb"));
     let error = block_on(lunarlight_http::Http::send(&client, split)).unwrap_err();
-    assert_eq!(error.unanswered(), UnansweredKind::Refused);
+    assert_eq!(error.unanswered(), UnansweredKind::Unsendable);
     assert!(client.0.seen.lock().unwrap().is_empty());
     let lunarlight = Herald(Lunarlights {
         seen: Mutex::default(),
