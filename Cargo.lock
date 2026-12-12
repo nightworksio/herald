@@ -1596,7 +1596,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
- "tokio-postgres",
  "tokio-rustls",
  "tokio-tungstenite",
  "url",

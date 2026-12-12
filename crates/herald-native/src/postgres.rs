@@ -4,7 +4,7 @@ use std::future::Future;
 use herald_lunarlight::{answer_to_herald, statement_to_lunarlight};
 use herald_ports::{Changed, Secret, Sql, SqlError, Statement};
 use jiff::SignedDuration;
-use lunarlight_store::{Said, Sql as _, StoreError};
+use lunarlight_store::{FailedKind, Said, Sql as _, StoreError};
 use lunarlight_store_postgres::{Options, Postgres};
 
 use crate::http::chain;
@@ -39,19 +39,22 @@ pub struct Timeouts {
 
 /// Why a connection closed, as herald says it: the database's error as the
 /// driver writes it, `db error: ` and its severity before its message and
-/// its detail after; or what was said, where the database said nothing.
+/// its detail and hint after; or what was said, where the database said
+/// nothing.
 fn closing(said: &Said) -> String {
     let message = said.message().expose();
     let Some(severity) = said.severity() else {
         return message.clone();
     };
-    match said.detail() {
-        Some(detail) => format!(
-            "db error: {severity}: {message}\nDETAIL: {}",
-            detail.expose()
-        ),
-        None => format!("db error: {severity}: {message}"),
-    }
+    let detail = said
+        .detail()
+        .map(|detail| format!("\nDETAIL: {}", detail.expose()))
+        .unwrap_or_default();
+    let hint = said
+        .hint()
+        .map(|hint| format!("\nHINT: {}", hint.expose()))
+        .unwrap_or_default();
+    format!("db error: {severity}: {message}{detail}{hint}")
 }
 
 /// What `error` says, as herald says it: the driver's error and each of
@@ -90,12 +93,6 @@ impl NativePostgres {
     ///
     /// When the URL cannot be read, or the database cannot be reached.
     pub async fn connect(url: &Secret, timeouts: Timeouts) -> Result<Self, SqlError> {
-        if url.expose().parse::<tokio_postgres::Config>().is_err() {
-            return Err(SqlError::unavailable(format_args!(
-                "the secret {} is not a Postgres connection URL",
-                url.name()
-            )));
-        }
         let options = Options {
             connect: timeouts.connect.unsigned_abs(),
             statement: timeouts.statement.unsigned_abs(),
@@ -104,7 +101,13 @@ impl NativePostgres {
         let address = lunarlight_secret::Secret::named(url.name(), url.expose());
         let postgres = Box::pin(Postgres::connect(&address, &options))
             .await
-            .map_err(|error| worded(&error))?;
+            .map_err(|error| match error.failed() {
+                FailedKind::Unaddressed => SqlError::unavailable(format_args!(
+                    "the secret {} is not a Postgres connection URL",
+                    url.name()
+                )),
+                _ => worded(&error),
+            })?;
         Ok(Self { postgres })
     }
 }
@@ -153,6 +156,40 @@ mod tests {
         assert_eq!(
             closing(&Said::new("connection closed")),
             "connection closed"
+        );
+    }
+
+    #[test]
+    fn why_a_connection_closed_shows_the_database_s_hint_after_its_detail() {
+        let fatal = Said::new("too many connections for role \"herald\"")
+            .with_severity("FATAL")
+            .with_hint("Raise the role's connection limit.");
+        assert_eq!(
+            closing(&fatal),
+            "db error: FATAL: too many connections for role \"herald\"\nHINT: Raise the role's connection limit."
+        );
+        assert_eq!(
+            closing(&fatal.with_detail("the limit is 2")),
+            "db error: FATAL: too many connections for role \"herald\"\nDETAIL: the limit is 2\nHINT: Raise the role's connection limit."
+        );
+    }
+
+    #[tokio::test]
+    async fn a_url_the_store_cannot_read_is_named_by_its_secret_alone() {
+        let timeouts = Timeouts {
+            connect: SignedDuration::from_secs(1),
+            statement: SignedDuration::from_secs(1),
+        };
+        let unread = NativePostgres::connect(
+            &Secret::new("DATABASE_URL", "postgres://herald:pw@db:notaport/herald"),
+            timeouts,
+        )
+        .await;
+        assert_eq!(
+            unread.err(),
+            Some(SqlError::unavailable(
+                "the secret DATABASE_URL is not a Postgres connection URL"
+            ))
         );
     }
 

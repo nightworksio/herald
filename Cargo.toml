@@ -120,7 +120,6 @@ toml_edit = "0.25"
 toml_datetime = { version = "1", default-features = false, features = ["serde", "std"] }
 tokio = { version = "1", default-features = false }
 tokio-rustls = { version = "0.26", default-features = false }
-tokio-postgres = { version = "0.7", default-features = false, features = ["runtime"] }
 webpki-roots = "1"
 zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
 yaml-rust2 = { version = "0.13.2", default-features = false }
