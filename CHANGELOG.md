@@ -4,6 +4,12 @@ Every release of nightworksio/herald. The layout is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-12
+
+### Fixed
+
+- **federation:** WebFinger finds the actor named like the instance account, and doctor names a placeholder's key (#309)
+
 ## [0.3.0] - 2026-12-11
 
 herald answers the root of its base with a page of its own, serves every path
