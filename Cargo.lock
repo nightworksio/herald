@@ -1617,10 +1617,13 @@ dependencies = [
  "herald-compose",
  "herald-core",
  "herald-dest-discord",
+ "herald-lunarlight",
  "herald-ports",
  "herald-records",
  "herald-testing",
  "jiff",
+ "lunarlight-store",
+ "lunarlight-store-sqlite",
  "pollster",
  "rcgen",
  "reqwest",
@@ -2869,6 +2872,16 @@ source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4d
 dependencies = [
  "lunarlight-port",
  "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-store-sqlite"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "lunarlight-store",
+ "rusqlite",
+ "tokio",
 ]
 
 [[package]]

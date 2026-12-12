@@ -2,21 +2,24 @@ use std::fs::OpenOptions;
 use std::future::Future;
 use std::io::ErrorKind;
 use std::path::Path;
-use std::sync::{Arc, Mutex, PoisonError};
 
-use herald_ports::{Changed, Sql, SqlError, Statement, Value};
+use herald_lunarlight::{answer_to_herald, statement_to_lunarlight};
+use herald_ports::{Changed, Sql, SqlError, Statement};
 use jiff::SignedDuration;
-use rusqlite::types::{ToSqlOutput, ValueRef};
-use rusqlite::{Connection, TransactionBehavior, params_from_iter};
+use lunarlight_store::{Said, Sql as _, StoreError};
+use lunarlight_store_sqlite::Sqlite;
+
+/// Why a column herald does not read is refused.
+const UNREAD_COLUMN: &str = "a column holds neither an integer nor text";
 
 /// A SQLite database in one file, or in memory, through which the `sqlite`
-/// store keeps its records (ADR-0005). Each transaction takes the write
-/// lock as it begins, so two processes on one file run theirs one after
-/// the other, and runs on a blocking thread, so waiting for the lock holds
-/// up no other work.
+/// store keeps its records (ADR-0005), kept by Lunarlight's SQLite store.
+/// Each transaction takes the write lock as it begins, so two processes on
+/// one file run theirs one after the other, and runs on a blocking thread,
+/// so waiting for the lock holds up no other work.
 #[derive(Debug)]
 pub struct NativeSqlite {
-    connection: Arc<Mutex<Connection>>,
+    sqlite: Sqlite,
 }
 
 /// Makes the file at `path`, readable and writable by its owner alone,
@@ -32,61 +35,25 @@ fn made(path: &Path) -> std::io::Result<()> {
     }
 }
 
-fn bound(value: &Value) -> ToSqlOutput<'_> {
-    ToSqlOutput::Borrowed(match value {
-        Value::Null => ValueRef::Null,
-        Value::Integer(integer) => ValueRef::Integer(*integer),
-        Value::Text(text) => ValueRef::Text(text.as_bytes()),
-    })
-}
-
-fn read(value: ValueRef<'_>) -> Result<Value, SqlError> {
-    match value {
-        ValueRef::Null => Ok(Value::Null),
-        ValueRef::Integer(integer) => Ok(Value::Integer(integer)),
-        ValueRef::Text(text) => std::str::from_utf8(text)
-            .map(|text| Value::Text(text.to_owned()))
-            .map_err(SqlError::unavailable),
-        ValueRef::Real(_) | ValueRef::Blob(_) => Err(SqlError::unavailable(
-            "a column holds neither an integer nor text",
-        )),
+/// What SQLite said, as herald says it: its message, and where it could not
+/// read a statement, the statement and where in it.
+fn said(said: &Said) -> String {
+    let message = said.message().expose();
+    match said.statement().zip(said.offset()) {
+        Some((sql, offset)) => format!("{message} in {sql} at offset {offset}"),
+        None => message.clone(),
     }
 }
 
-fn transact(
-    connection: &mut Connection,
-    statements: &[Statement],
-) -> Result<Vec<Changed>, SqlError> {
-    let transaction = connection
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .map_err(SqlError::unavailable)?;
-    let mut answers = Vec::with_capacity(statements.len());
-    for statement in statements {
-        let before = transaction.total_changes();
-        let mut prepared = transaction
-            .prepare(&statement.sql)
-            .map_err(SqlError::unavailable)?;
-        let columns = prepared.column_count();
-        let mut query = prepared
-            .query(params_from_iter(statement.params.iter().map(bound)))
-            .map_err(SqlError::unavailable)?;
-        let mut rows = Vec::new();
-        while let Some(row) = query.next().map_err(SqlError::unavailable)? {
-            rows.push(
-                (0..columns)
-                    .map(|column| read(row.get_ref(column).map_err(SqlError::unavailable)?))
-                    .collect::<Result<_, _>>()?,
-            );
-        }
-        drop(query);
-        drop(prepared);
-        answers.push(Changed {
-            rows,
-            changed: transaction.total_changes() - before,
-        });
+/// `error` as herald's: a column herald does not read where the store
+/// would not read one, what SQLite said where it said something else, and
+/// the store's own reason otherwise.
+fn worded(error: &StoreError) -> SqlError {
+    let told = error.said();
+    if told.is_some_and(|told| told.column().is_some()) {
+        return SqlError::unavailable(UNREAD_COLUMN);
     }
-    transaction.commit().map_err(SqlError::unavailable)?;
-    Ok(answers)
+    SqlError::unavailable(told.map_or_else(|| error.reason().to_owned(), said))
 }
 
 impl NativeSqlite {
@@ -104,14 +71,7 @@ impl NativeSqlite {
                 path.display()
             ))
         })?;
-        let connection = Connection::open(path).map_err(SqlError::unavailable)?;
-        connection
-            .pragma_update(None, "journal_mode", "WAL")
-            .map_err(SqlError::unavailable)?;
-        connection
-            .busy_timeout(busy.unsigned_abs())
-            .map_err(SqlError::unavailable)?;
-        Ok(Self::kept(connection))
+        Self::kept(Sqlite::open(path, busy.unsigned_abs()))
     }
 
     /// A database in memory, gone when it is dropped.
@@ -120,15 +80,13 @@ impl NativeSqlite {
     ///
     /// When SQLite cannot open one.
     pub fn in_memory() -> Result<Self, SqlError> {
-        Ok(Self::kept(
-            Connection::open_in_memory().map_err(SqlError::unavailable)?,
-        ))
+        Self::kept(Sqlite::in_memory())
     }
 
-    fn kept(connection: Connection) -> Self {
-        Self {
-            connection: Arc::new(Mutex::new(connection)),
-        }
+    fn kept(opened: Result<Sqlite, StoreError>) -> Result<Self, SqlError> {
+        opened
+            .map(|sqlite| Self { sqlite })
+            .map_err(|error| worded(&error))
     }
 }
 
@@ -137,14 +95,69 @@ impl Sql for NativeSqlite {
         &self,
         statements: Vec<Statement>,
     ) -> impl Future<Output = Result<Vec<Changed>, SqlError>> + Send {
-        let connection = Arc::clone(&self.connection);
+        let bridged: Vec<_> = statements
+            .into_iter()
+            .map(statement_to_lunarlight)
+            .collect();
         async move {
-            tokio::task::spawn_blocking(move || {
-                let mut connection = connection.lock().unwrap_or_else(PoisonError::into_inner);
-                transact(&mut connection, &statements)
-            })
-            .await
-            .map_err(SqlError::unavailable)?
+            let answers = self
+                .sqlite
+                .transaction(bridged)
+                .await
+                .map_err(|error| worded(&error))?;
+            answers
+                .into_iter()
+                .map(|answer| {
+                    answer_to_herald(answer).map_err(|_| SqlError::unavailable(UNREAD_COLUMN))
+                })
+                .collect()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lunarlight_store::{Column, Unreadable};
+
+    use super::*;
+
+    #[test]
+    fn what_sqlite_said_reads_as_rusqlite_wrote_it() {
+        assert_eq!(said(&Said::new("database is locked")), "database is locked");
+        let unread = Said::new("near \"NOT\": syntax error").with_statement("NOT SQL", Some(0));
+        assert_eq!(
+            said(&unread),
+            "near \"NOT\": syntax error in NOT SQL at offset 0"
+        );
+        let nowhere = Said::new("incomplete input").with_statement("SELECT", None);
+        assert_eq!(said(&nowhere), "incomplete input");
+    }
+
+    #[test]
+    fn a_column_the_store_would_not_read_is_one_herald_does_not_read_and_else_the_store_s_reason() {
+        let column = Column {
+            index: 0,
+            name: "1.5".to_owned(),
+            held: Unreadable::Fraction,
+        };
+        assert_eq!(
+            worded(
+                &StoreError::refused("statement 1: a column holds a fraction")
+                    .with_said(Said::new("a column holds a fraction").with_column(column))
+            ),
+            SqlError::unavailable(UNREAD_COLUMN)
+        );
+        assert_eq!(
+            worded(&StoreError::unavailable("the task stopped")),
+            SqlError::unavailable("the task stopped")
+        );
+        assert_eq!(
+            worded(
+                &StoreError::refused("statement 1 could not be read").with_said(
+                    Said::new("near \"NOT\": syntax error").with_statement("NOT SQL", Some(0))
+                )
+            ),
+            SqlError::unavailable("near \"NOT\": syntax error in NOT SQL at offset 0")
+        );
     }
 }

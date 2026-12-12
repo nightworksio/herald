@@ -250,3 +250,29 @@ fn each_statement_answers_its_rows_and_the_rows_it_changed() {
         })
     );
 }
+
+#[test]
+fn a_statement_sqlite_cannot_read_is_refused_in_sqlite_s_words_with_where() {
+    let sql = NativeSqlite::in_memory().unwrap();
+    assert_eq!(
+        run(sql.transaction(vec![Statement::change("NOT SQL", vec![])])).err(),
+        Some(SqlError::unavailable(
+            "near \"NOT\": syntax error in NOT SQL at offset 0"
+        ))
+    );
+    assert_eq!(
+        run(sql.transaction(vec![Statement::change("SELECT", vec![])])).err(),
+        Some(SqlError::unavailable("incomplete input"))
+    );
+}
+
+#[test]
+fn a_column_of_bytes_is_one_herald_does_not_read() {
+    let sql = NativeSqlite::in_memory().unwrap();
+    assert_eq!(
+        run(sql.transaction(vec![Statement::query("SELECT x'00'", vec![])])).err(),
+        Some(SqlError::unavailable(
+            "a column holds neither an integer nor text"
+        ))
+    );
+}

@@ -140,6 +140,7 @@ crate.
    | `herald-keys`: `subject`, `rsa_public` | `lunarlight-crypto`: `der::write`, `der::integer`, `der::Tag::from_byte` |
    | `herald-sources-feed`: `markdown`, an entry's HTML | `lunarlight-markdown` with `html`: `html::markdown` within `Limits` |
    | `herald-core`: `IdToken::{asking, askable}` | `lunarlight-http`: `percent::encode` keeping `Kept::UNRESERVED`, `Base::endpoint` with `Plain::Loopback`, as `lunarlight-ci`'s `Asking::github` writes its request |
+   | `herald-native`: `NativeSqlite` | `lunarlight-store-sqlite`: `Sqlite`; `lunarlight-store`: `Said` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -242,6 +243,16 @@ crate.
      for no ID token: the push stops, naming the variable, where herald's
      own code asked at any address. The test of the audience a CI is
      asked for expects `%20`. Owner-approved on 2026-12-11.
+   - `NativeSqlite`: a database is kept by Lunarlight's SQLite store, and
+     herald words its errors from what SQLite said. A column of a fraction
+     is refused by the store and one of bytes by herald, each as herald's
+     column refusal (owner-approved on 2026-12-11). The store turns on
+     SQLite's foreign keys, which herald's tables do not declare, and a
+     statement reading bytes has its transaction committed before herald
+     refuses its answer, where herald's own code rolled it back (accepted
+     by the owner on 2026-12-11). A column of text that is not UTF-8 is
+     herald's column refusal, where herald's own code said why it was not
+     UTF-8. Listed on 2026-12-11 for the owner.
 
 ## Alternatives considered
 
