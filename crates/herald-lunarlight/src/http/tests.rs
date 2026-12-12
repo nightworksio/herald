@@ -170,7 +170,7 @@ fn a_lunarlight_client_sends_herald_s_request_and_answers_as_herald_s_client() {
 }
 
 #[test]
-fn a_request_lunarlight_cannot_hold_is_not_sent_by_its_client() {
+fn a_request_with_an_expiring_secret_is_sent_by_a_lunarlight_client_without_its_expiry() {
     let client = Herald(Lunarlights {
         seen: Mutex::default(),
         answer: || Err(unanswered(UnansweredKind::TimedOut, LATE)),
@@ -180,12 +180,16 @@ fn a_request_lunarlight_cannot_hold_is_not_sent_by_its_client() {
         "ghs_1",
         jiff::Timestamp::from_second(1_800_000_000).unwrap(),
     );
-    let request = Request::new(Method::Get, SecretText::default().then_secret(expiring));
-    let Err(HttpError::Unconnected { reason }) = block_on(client.send(request)) else {
-        panic!("a request with an expiring secret was sent");
-    };
-    assert!(reason.starts_with(UNSENDABLE), "{reason}");
-    assert!(client.0.seen.lock().unwrap().is_empty());
+    let request = request().header("Authorization", SecretText::default().then_secret(expiring));
+    assert_eq!(block_on(client.send(request)), Err(HttpError::TimedOut));
+    let seen = client.0.seen.lock().unwrap();
+    assert_eq!(
+        seen[0].headers.get("Authorization"),
+        Some(
+            &lunarlight_secret::SecretText::default()
+                .then_secret(lunarlight_secret::Secret::named("MINTED", "ghs_1"))
+        )
+    );
 }
 
 #[test]

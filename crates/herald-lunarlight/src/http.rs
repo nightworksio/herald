@@ -101,13 +101,8 @@ impl<H: lunarlight_http::Http> Http for Herald<H> {
         request: herald_ports::Request,
     ) -> impl Future<Output = Result<Response, HttpError>> + Send {
         let most = request.most;
-        let bridged = request_to_lunarlight(request);
-        async move {
-            let request = bridged.map_err(|unbridged| HttpError::Unconnected {
-                reason: format!("{UNSENDABLE}: {unbridged}"),
-            })?;
-            outcome_to_herald(self.0.send(request).await, most)
-        }
+        let request = request_to_lunarlight(request);
+        async move { outcome_to_herald(self.0.send(request).await, most) }
     }
 }
 

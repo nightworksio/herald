@@ -55,21 +55,20 @@ fn texts() -> (SecretText, lunarlight_secret::SecretText) {
 #[test]
 fn a_text_crosses_either_way_segment_by_segment() {
     let (heralds, lunarlights) = texts();
-    assert_eq!(text_to_lunarlight(&heralds), Ok(lunarlights.clone()));
+    assert_eq!(text_to_lunarlight(&heralds), lunarlights.clone());
     assert_eq!(text_to_herald(&lunarlights), Ok(heralds));
     assert_eq!(
         text_to_lunarlight(&SecretText::default()),
-        Ok(lunarlight_secret::SecretText::default())
+        lunarlight_secret::SecretText::default()
     );
 }
 
 #[test]
-fn a_text_holding_a_secret_that_cannot_cross_does_not() {
+fn a_text_s_expiring_secret_crosses_without_its_expiry_and_an_unnamed_one_does_not_cross() {
     assert_eq!(
         text_to_lunarlight(&SecretText::plain("Bearer ").then_secret(expiring())),
-        Err(Unbridged::Expiring {
-            name: "MINTED".to_owned()
-        })
+        lunarlight_secret::SecretText::plain("Bearer ")
+            .then_secret(lunarlight_secret::Secret::named("MINTED", "ghs_1"))
     );
     assert_eq!(
         text_to_herald(&lunarlight_secret::SecretText::plain("Bearer ").then_secret(unnamed())),
@@ -124,36 +123,41 @@ fn requests() -> (Request, lunarlight_http::Request) {
 #[test]
 fn a_request_crosses_either_way_whole() {
     let (heralds, lunarlights) = requests();
-    assert_eq!(
-        request_to_lunarlight(heralds.clone()),
-        Ok(lunarlights.clone())
-    );
+    assert_eq!(request_to_lunarlight(heralds.clone()), lunarlights.clone());
     assert_eq!(request_to_herald(lunarlights), Ok(heralds));
     let plain = Request::new(Method::Get, SecretText::plain("https://example.org"));
     assert_eq!(
-        request_to_lunarlight(plain.clone()).and_then(request_to_herald),
+        request_to_herald(request_to_lunarlight(plain.clone())),
         Ok(plain)
     );
 }
 
 #[test]
-fn a_request_holding_an_expiring_secret_does_not_cross_to_lunarlight() {
+fn a_request_s_expiring_secret_crosses_to_lunarlight_without_its_expiry_and_back_plain() {
     let minted = || SecretText::plain("Bearer ").then_secret(expiring());
-    let refused = Err(Unbridged::Expiring {
-        name: "MINTED".to_owned(),
+    let lunarlights = || {
+        lunarlight_secret::SecretText::plain("Bearer ")
+            .then_secret(lunarlight_secret::Secret::named("MINTED", "ghs_1"))
+    };
+    let heralds = Request::new(Method::Get, SecretText::plain("https://example.org/a"));
+    let headed = request_to_lunarlight(heralds.clone().header("Authorization", minted()));
+    assert_eq!(headed.headers.get("Authorization"), Some(&lunarlights()));
+    let addressed = request_to_lunarlight(Request {
+        url: minted(),
+        ..heralds
     });
-    let (heralds, _) = requests();
-    assert_eq!(
-        request_to_lunarlight(heralds.clone().header("Authorization", minted())),
-        refused
-    );
-    assert_eq!(
-        request_to_lunarlight(Request {
-            url: minted(),
-            ..heralds
-        }),
-        refused
-    );
+    assert_eq!(addressed.url, lunarlights());
+    let back = request_to_herald(addressed).unwrap();
+    let crossed = back
+        .url
+        .segments()
+        .iter()
+        .find_map(|segment| match segment {
+            Segment::Secret(secret) => Some(secret.clone()),
+            Segment::Plain(_) => None,
+        });
+    assert_eq!(crossed.as_ref().map(Secret::expires), Some(None));
+    assert_eq!(crossed, Some(expiring()));
 }
 
 #[test]

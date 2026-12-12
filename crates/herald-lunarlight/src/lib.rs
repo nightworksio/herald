@@ -94,7 +94,10 @@ impl<T: Timer> lunarlight_clock::Timer for Lunarlight<T> {
     }
 }
 
-/// `secret` as Lunarlight holds it, under its name.
+/// `secret` as Lunarlight holds it, under its name, for Lunarlight to keep
+/// and use as its own, as a credential it signs or asks with: one that
+/// expires is refused, since Lunarlight would hold it past its expiry. A
+/// secret a request carries crosses by [`text_to_lunarlight`].
 ///
 /// # Errors
 ///
@@ -125,17 +128,21 @@ pub fn secret_to_herald(secret: &lunarlight_secret::Secret<String>) -> Result<Se
         .ok_or(Unbridged::Unnamed)
 }
 
-/// `text` as Lunarlight holds it, segment by segment.
-///
-/// # Errors
-///
-/// [`Unbridged::Expiring`] where a secret in it expires.
-pub fn text_to_lunarlight(text: &SecretText) -> Result<lunarlight_secret::SecretText, Unbridged> {
-    text.segments().iter().try_fold(
+/// `text` as Lunarlight holds it, segment by segment, each secret under its
+/// name. A secret's expiry, which a Lunarlight secret does not hold, does
+/// not cross: herald's scrubber, told of each secret a request carries as
+/// herald sends it, holds a value sent with an expiry until it can no
+/// longer be valid however it is sent again (ADR-0089).
+#[must_use]
+pub fn text_to_lunarlight(text: &SecretText) -> lunarlight_secret::SecretText {
+    text.segments().iter().fold(
         lunarlight_secret::SecretText::default(),
         |bridged, segment| match segment {
-            Segment::Plain(plain) => Ok(bridged.then(plain.as_str())),
-            Segment::Secret(secret) => Ok(bridged.then_secret(secret_to_lunarlight(secret)?)),
+            Segment::Plain(plain) => bridged.then(plain.as_str()),
+            Segment::Secret(secret) => bridged.then_secret(lunarlight_secret::Secret::named(
+                secret.name(),
+                secret.expose(),
+            )),
         },
     )
 }
@@ -184,12 +191,10 @@ pub const fn method_to_herald(method: lunarlight_http::Method) -> Result<Method,
     }
 }
 
-/// `request` as Lunarlight holds it, held to no addresses.
-///
-/// # Errors
-///
-/// [`Unbridged::Expiring`] where a secret in its URL or its headers expires.
-pub fn request_to_lunarlight(request: Request) -> Result<lunarlight_http::Request, Unbridged> {
+/// `request` as Lunarlight holds it, held to no addresses, each secret in
+/// its URL and its headers crossing as [`text_to_lunarlight`] has it.
+#[must_use]
+pub fn request_to_lunarlight(request: Request) -> lunarlight_http::Request {
     let Request {
         method,
         url,
@@ -201,18 +206,18 @@ pub fn request_to_lunarlight(request: Request) -> Result<lunarlight_http::Reques
     } = request;
     let mut bridged = lunarlight_http::Headers::new();
     for (name, value) in headers {
-        bridged.add(name, text_to_lunarlight(&value)?);
+        bridged.add(name, text_to_lunarlight(&value));
     }
-    Ok(lunarlight_http::Request {
+    lunarlight_http::Request {
         method: method_to_lunarlight(method),
-        url: text_to_lunarlight(&url)?,
+        url: text_to_lunarlight(&url),
         headers: bridged,
         body,
         sealed,
         most,
         repeatable,
         addresses: None,
-    })
+    }
 }
 
 /// `request` as herald holds it.

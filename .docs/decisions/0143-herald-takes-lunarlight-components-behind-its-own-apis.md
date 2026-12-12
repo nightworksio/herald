@@ -335,6 +335,15 @@ crate.
      herald's own native client says a header it cannot write as a host
      that could not be reached, and gives no unsendable error. Listed on
      2026-12-12 for the owner.
+   - The bridges: a secret a request carries crosses to Lunarlight under
+     its name without its expiry, which a Lunarlight secret does not
+     hold, and comes back without one. herald's scrubber is told of each
+     secret as herald sends a request, and holds a value it was sent with
+     an expiry until ten minutes past that expiry however it is sent
+     again (ADR-0089 decision 5), so a GitHub App's installation token is
+     redacted as long either way. A secret handed to Lunarlight to keep,
+     a credential, is still refused where it expires. Listed on
+     2026-12-12 for the owner.
    - Deno KV: the host hands herald the Deno `Kv` itself, and the fake
      host of herald-wasm's tests is shaped as Deno KV is
      (owner-approved on 2026-12-11). Records are kept as herald kept
