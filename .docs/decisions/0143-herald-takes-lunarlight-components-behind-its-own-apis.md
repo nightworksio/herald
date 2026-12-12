@@ -128,7 +128,7 @@ crate.
    | `herald-compose`: `public` | `lunarlight-egress`: `outward::internal` |
    | `herald`: `output::escaped` | `lunarlight-ci`: `escape_message` |
    | `herald-core`: `TokenHash`, `token_hash` | `lunarlight-token`: `Hash` |
-   | `herald-ports`: `Retry`, its doubled wait | `lunarlight-backoff`: `Backoff::wait` |
+   | `herald-ports`: `Retry::wait`, whether and how long a request waits to be sent again | `lunarlight-pace`: `Retry::again_heard` over `Heard`, `timed_out` on and `reset` off |
    | `herald-oauth`: `microsoft::Cloud`'s hosts, the client credentials grant's scope | `lunarlight-oauth`: `vendors::microsoft::Cloud`, `default_scope` |
    | `herald-oauth`: `google::TOKEN_URL` | `lunarlight-oauth`: `vendors::google::TOKEN_URL` |
    | `herald-oauth`: `google::Assertion::signing_input`, `google::refreshing`, `google::asserting`, `Held` | `lunarlight-oauth`: `Assertion` (`claim`, `order`), `Grant` (`order`, `Encoding::Unreserved`, `within`, `identified`), `Grant::preview`, `Held::keep_until`, `Held::current_at` |
@@ -272,6 +272,14 @@ crate.
    - The Fastly KV Store: a deleted record's mark is kept at least a
      second, where a `tombstone` of nothing was handed to Fastly as it
      was. Accepted by the owner on 2026-12-11.
+   - herald-ports: whether a request is sent again, and after how long,
+     is Lunarlight's decision over what the sending heard: a time-out is
+     sent again, and a `Retry-After` alone names a wait, as herald's own
+     code did. An answer larger than its request reads is not sent again,
+     which herald decides before asking Lunarlight. A `Retry-After` of
+     seconds is read as Lunarlight reads one, a decimal without a sign or
+     an exponent, where herald's own code read any number. Listed on
+     2026-12-12 for the owner.
    - herald-oauth: Google's assertion is Lunarlight's, its claims in
      herald's order, so the bytes signed are herald's, and the token a
      sign-in gives is held by Lunarlight's held token.

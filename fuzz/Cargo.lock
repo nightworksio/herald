@@ -575,7 +575,8 @@ dependencies = [
  "aho-corasick",
  "herald-core",
  "jiff",
- "lunarlight-backoff",
+ "lunarlight-http",
+ "lunarlight-pace",
  "zeroize",
 ]
 
@@ -1238,6 +1239,21 @@ dependencies = [
  "lunarlight-secret",
  "sha2",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-pace"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=8389c23d0a3415bee4ddece08b039507826945b1#8389c23d0a3415bee4ddece08b039507826945b1"
+dependencies = [
+ "jiff",
+ "lunarlight-backoff",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-port",
+ "lunarlight-rand",
+ "lunarlight-secret",
 ]
 
 [[package]]

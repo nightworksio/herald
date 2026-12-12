@@ -107,7 +107,13 @@ fn outside_allowed(layer: Layer) -> &'static [&'static str] {
             "unicode-segmentation",
             "url",
         ],
-        Layer::Ports => &["aho-corasick", "jiff", "lunarlight-backoff", "zeroize"],
+        Layer::Ports => &[
+            "aho-corasick",
+            "jiff",
+            "lunarlight-http",
+            "lunarlight-pace",
+            "zeroize",
+        ],
         Layer::Flows => &["futures-util", "jiff"],
         Layer::Composition => &[
             "async-lock",
