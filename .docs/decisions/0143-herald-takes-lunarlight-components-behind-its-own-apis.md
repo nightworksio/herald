@@ -147,6 +147,7 @@ crate.
    | `herald-wasm`: its Deno KV store | `lunarlight-store-deno-kv`: `DenoKv` |
    | `herald-wasm`: a D1 database | `lunarlight-store-d1`: `D1` |
    | `herald-store-dynamodb`: `Dynamodb::store`, its table | `lunarlight-store-dynamodb`: `DynamoDb::with_nonce`, `Table`, `Credentials` |
+   | `herald-ports`: `Request::unsendable`, `Request::conditional`, whether a header carries a value | `lunarlight-http`: `Headers::unwritable` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -290,6 +291,19 @@ crate.
    - The Fastly KV Store: a deleted record's mark is kept at least a
      second, where a `tombstone` of nothing was handed to Fastly as it
      was. Accepted by the owner on 2026-12-11.
+   - herald-ports: headers, so that every request herald sends is one
+     Lunarlight's clients send as it is written. A request carrying a
+     secret in a header that holds a byte past ASCII, a control character
+     other than a tab, or a space or a tab at either end is not sent: it
+     is `HttpError::Unsendable`, naming the secret and never its value,
+     as herald-aws names a credential no header can carry. An `ETag` or a
+     `Last-Modified` that a header cannot carry as it is written, one
+     holding a byte past ASCII or a character a client read in place of
+     one, is not echoed, and the request asks without it. Discord's
+     `X-Audit-Log-Reason` is URL-encoded UTF-8, as Discord reads it, so
+     the test of the role a subscriber is given expects the encoded
+     wording. herald's own code handed each of these to its client as it
+     was. Owner-decided on 2026-12-12.
    - herald-ports: whether a request is sent again, and after how long,
      is Lunarlight's decision over what the sending heard: a time-out is
      sent again, and a `Retry-After` alone names a wait, as herald's own

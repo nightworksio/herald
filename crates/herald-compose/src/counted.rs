@@ -17,7 +17,8 @@ use crate::host::Host;
 /// scrubber herald's log and output share, a token minted at run time
 /// among them, each request heard where it is given what hears it
 /// (ADR-0089), and a request it may repeat sent again as its retry says
-/// where it is given what waits (ADR-0125).
+/// where it is given what waits (ADR-0125). A request carrying a secret no
+/// header carries is not sent, and its error names the secret.
 #[derive(Debug, Clone)]
 pub struct Counted<H> {
     http: H,
@@ -219,6 +220,9 @@ impl<H: Http> Counted<H> {
 
 impl<H: Http> Http for Counted<H> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        if let Some(unsendable) = request.unsendable() {
+            return Err(unsendable);
+        }
         let Some(timer) = self.retrying.timer.as_ref().filter(|_| request.repeats()) else {
             return self.once(request).await;
         };
@@ -342,6 +346,35 @@ mod tests {
         assert_eq!(scrubber.scrubbed(token), "«secret:github_apps.release»");
         clock.advance(SignedDuration::from_mins(1));
         assert_eq!(scrubber.scrubbed(token), token);
+    }
+
+    #[test]
+    fn a_request_carrying_a_secret_no_header_carries_is_not_sent_counted_or_heard() {
+        let made = Arc::new(AtomicUsize::new(0));
+        let heard = Heard::hearing(herald_testing::FakeClock::at(jiff::Timestamp::UNIX_EPOCH));
+        let timer = Arc::new(herald_testing::FakeTimer::default());
+        let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM);
+        let answers = failing(vec![Ok(status(200))]);
+        let counted = Counted::scrubbed(answers, Arc::clone(&made), scrubber.clone())
+            .hearing(heard.clone())
+            .retrying(Retrying::new(Retry::STANDARD, Some(timer.clone())));
+        let request = |token: &str| {
+            Request::new(Method::Get, SecretText::plain("https://forge.example/x"))
+                .bearer(herald_ports::Secret::new("FORGE_TOKEN", token))
+        };
+        let answer = pollster::block_on(counted.send(request("token\n")));
+        assert_eq!(
+            answer.map_err(|error| error.to_string()),
+            Err("the request cannot be sent as it is written: the secret FORGE_TOKEN holds a control character".to_owned())
+        );
+        assert_eq!(made.load(Ordering::Relaxed), 0);
+        assert_eq!(heard.noted().len(), 0);
+        let sent = pollster::block_on(counted.send(request("carried-token")));
+        assert_eq!(sent.map(|response| response.status).ok(), Some(200));
+        assert_eq!(made.load(Ordering::Relaxed), 1);
+        assert_eq!(heard.noted().len(), 1);
+        assert_eq!(scrubber.scrubbed("carried-token"), "«secret:FORGE_TOKEN»");
+        assert_eq!(timer.waited(), Vec::<std::time::Duration>::new());
     }
 
     struct Failing {

@@ -412,20 +412,21 @@ fn a_role_is_given_and_taken_by_the_bot_with_a_reason_and_ids_checked() {
     );
     assert_eq!(
         header(&given, "X-Audit-Log-Reason").as_deref(),
-        Some("Subscribed through herald")
+        Some("Subscribed%20through%20herald")
     );
     let taken = interacting("").role(GUILD, USER, ROLE, false).unwrap();
     assert_eq!(taken.method, Method::Delete);
     assert_eq!(
         header(&taken, "X-Audit-Log-Reason").as_deref(),
-        Some("Unsubscribed through herald")
+        Some("Unsubscribed%20through%20herald")
     );
-    let worded = interacting(r#", "wording": {"audit_subscribed": "Via herald aangemeld"}"#)
-        .role(GUILD, USER, ROLE, true)
-        .unwrap();
+    let worded =
+        interacting(r#", "wording": {"audit_subscribed": "Via herald aangemeld: één rol"}"#)
+            .role(GUILD, USER, ROLE, true)
+            .unwrap();
     assert_eq!(
         header(&worded, "X-Audit-Log-Reason").as_deref(),
-        Some("Via herald aangemeld")
+        Some("Via%20herald%20aangemeld%3A%20%C3%A9%C3%A9n%20rol")
     );
     assert_eq!(interacting("").role("../x", USER, ROLE, true), None);
     assert_eq!(interacting("").role(GUILD, "1", ROLE, true), None);

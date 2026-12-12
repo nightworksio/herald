@@ -1,6 +1,6 @@
 //! The roles a subscription gives: given, taken, listed and made.
 
-use herald_core::Phrase;
+use herald_core::{Phrase, unreserved};
 use herald_ports::{Method, Request, Response, SecretText};
 use serde_json::{Value, json};
 
@@ -10,8 +10,9 @@ use crate::request::path;
 
 impl Interacting {
     /// The request that gives `user` the role `role` in `guild` where `give`,
-    /// or takes it away; none without a bot token or where an id is not
-    /// written as Discord writes one.
+    /// or takes it away, its audit log reason URL-encoded as Discord reads
+    /// it; none without a bot token or where an id is not written as
+    /// Discord writes one.
     #[must_use]
     pub fn role(&self, guild: &str, user: &str, role: &str, give: bool) -> Option<Request> {
         if ![guild, user, role].into_iter().all(snowflake) {
@@ -25,11 +26,11 @@ impl Interacting {
             )?
             .header(
                 "X-Audit-Log-Reason",
-                SecretText::plain(self.interactions.wording().text(if give {
+                SecretText::plain(unreserved(self.interactions.wording().text(if give {
                     Phrase::AuditSubscribed
                 } else {
                     Phrase::AuditUnsubscribed
-                })),
+                }))),
             ),
         )
     }
