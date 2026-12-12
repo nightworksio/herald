@@ -11,6 +11,7 @@ mod apps;
 mod commands;
 mod deployments;
 mod doctor;
+mod doctor_stand_ins;
 mod doctoring;
 mod doctoring_wrangler;
 mod files;

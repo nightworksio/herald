@@ -108,6 +108,7 @@ fn found_in(value: &Value<'_>, path: &str, holder: &Holder, found: &mut Vec<(usi
                 placeholder: text.as_ref().to_owned(),
                 variable: None,
                 holder: holder.clone(),
+                stand_in: None,
             },
         )),
         DeValue::Table(table) => {
@@ -157,17 +158,29 @@ pub(super) fn numbered(found: &[(usize, Unfilled)]) -> BTreeMap<usize, usize> {
 }
 
 impl Loader<'_> {
+    /// Each value of `found` still to fill, with the value its placeholder
+    /// stood in as, in the order the file writes them.
+    pub(super) fn unfilled(&mut self, found: Vec<(usize, Unfilled)>) -> Vec<Unfilled> {
+        found
+            .into_iter()
+            .map(|(at, value)| Unfilled {
+                stand_in: self.stood.remove(&at),
+                ..value
+            })
+            .collect()
+    }
+
     /// `value`, a table, with each placeholder `herald.toml` writes at a
     /// key of `stand_ins` replaced by the value that key's placeholder
     /// stands in as; one a preset writes is read as it is.
-    pub(crate) fn stood_in<'i>(&self, value: Value<'i>, stand_ins: &[StandIn]) -> Value<'i> {
+    pub(crate) fn stood_in<'i>(&mut self, value: Value<'i>, stand_ins: &[StandIn]) -> Value<'i> {
         self.value_stood_in(value, "", stand_ins)
     }
 
     /// `table`, under the key `within`, with each placeholder at a key of
     /// `stand_ins` stood in for.
     fn table_stood_in<'i>(
-        &self,
+        &mut self,
         table: DeTable<'i>,
         within: &str,
         stand_ins: &[StandIn],
@@ -186,13 +199,23 @@ impl Loader<'_> {
     }
 
     /// `value`, at the key `at`, stood in for where it is a placeholder, or
-    /// holds one, at a key of `stand_ins`.
-    fn value_stood_in<'i>(&self, value: Value<'i>, at: &str, stand_ins: &[StandIn]) -> Value<'i> {
+    /// holds one, at a key of `stand_ins`, each stand-in kept by where the
+    /// file writes its placeholder.
+    fn value_stood_in<'i>(
+        &mut self,
+        value: Value<'i>,
+        at: &str,
+        stand_ins: &[StandIn],
+    ) -> Value<'i> {
         let span = value.span();
         let stand_in = stand_ins.iter().find(|stand_in| keyed(stand_in.key, at));
         let stood = match (value.into_inner(), stand_in) {
             (DeValue::String(text), Some(stand_in)) => match self.numbers.get(&span.start) {
-                Some(&number) => DeValue::String(Cow::Owned((stand_in.value)(number))),
+                Some(&number) => {
+                    let stood = (stand_in.value)(number);
+                    self.stood.insert(span.start, stood.clone());
+                    DeValue::String(Cow::Owned(stood))
+                }
                 None => DeValue::String(text),
             },
             (DeValue::Array(items), _) => DeValue::Array(
