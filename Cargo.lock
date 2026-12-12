@@ -1229,6 +1229,7 @@ dependencies = [
  "herald-dest-teams",
  "herald-flows",
  "herald-kinds",
+ "herald-lunarlight",
  "herald-models",
  "herald-ports",
  "herald-records",
@@ -1251,12 +1252,7 @@ dependencies = [
  "herald-store-sqlite",
  "herald-testing",
  "jiff",
- "lunarlight-clock",
- "lunarlight-crypto",
  "lunarlight-egress",
- "lunarlight-http",
- "lunarlight-secret",
- "lunarlight-store",
  "pollster",
  "pulldown-cmark",
  "serde_json",
@@ -1586,6 +1582,20 @@ dependencies = [
  "tempfile",
  "url",
  "webpki-roots",
+]
+
+[[package]]
+name = "herald-lunarlight"
+version = "0.3.1"
+dependencies = [
+ "herald-ports",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "pollster",
 ]
 
 [[package]]

@@ -53,7 +53,9 @@ crate.
    and the `«secret:NAME»` marker. A Lunarlight error reaches herald's
    output only as herald's own error, chosen by the Lunarlight error's
    kind, never through its `Display`. Where herald's ports and Lunarlight's
-   differ, herald converts between them and keeps its own.
+   differ, herald converts between them and keeps its own. Every such
+   conversion lives in `herald-lunarlight`, the bridges layer (ADR-0027), which
+   herald-compose re-exports as `herald_compose::lunarlight`.
 
 2. **herald's stored and signed formats stay herald's code.** The records
    on a branch, the record seal, the status page's signed links and the
@@ -120,7 +122,7 @@ crate.
    | `herald-aws`: `endpoint`, the variable names | `lunarlight-aws`: `dns_suffix`, its constants |
    | `herald-core`: `prerelease_version`, `version_named` | `lunarlight-version`: `Tag` |
    | `herald-core`: `pep440_prerelease` | `lunarlight-version`: `Pep440` |
-   | `herald-compose`: `lunarlight`, the bridges | `lunarlight-secret`: `Secret`, `SecretText`; `lunarlight-clock`: `Clock`, `Timer`; `lunarlight-http`: `Method`, `Request`, `Response`; `lunarlight-store`: `Versionstamp`, `Stamped`, `Pair`, `Value`, `Answers`, `Statement`, `Answer`, `Dialect`; `lunarlight-crypto`: `Algorithm`, `Sealing` |
+   | `herald-lunarlight`, the bridges | `lunarlight-secret`: `Secret`, `SecretText`; `lunarlight-clock`: `Clock`, `Timer`; `lunarlight-http`: `Method`, `Request`, `Response`, `HttpError`, `Http`; `lunarlight-store`: `Versionstamp`, `Stamped`, `Pair`, `Value`, `Answers`, `Statement`, `Answer`, `Dialect`; `lunarlight-crypto`: `Algorithm`, `Sealing` |
    | `herald-core`: `IdToken::read` | `lunarlight-crypto`: `jws::Compact` |
    | `herald-keys`: `ed25519_of` | `lunarlight-crypto`: `PublicKey::from_spki` |
    | `herald-compose`: `public` | `lunarlight-egress`: `outward::internal` |

@@ -1,6 +1,6 @@
 # ADR-0027: The layer rules place every crate, know every runtime, and ship no fakes
 
-**Status:** Accepted; the kit `herald-peers` added by [ADR-0043](0043-instances-sign-with-ed25519-prove-their-objects-and-publish-a-key-set.md); decision 1's `yaml-rust2` amended in place on 2026-12-06, and its Lunarlight crates on 2026-12-10 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
+**Status:** Accepted; the kit `herald-peers` added by [ADR-0043](0043-instances-sign-with-ed25519-prove-their-objects-and-publish-a-key-set.md); decision 1's `yaml-rust2` amended in place on 2026-12-06 and its Lunarlight crates on 2026-12-10, and decision 6's bridges layer added on 2026-12-11, by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
 **Date:** 2026-11-14
 
 ## Context
@@ -42,6 +42,14 @@ time, and printing.
    reading elapsed time.** `dbg!` is denied everywhere. Printing to
    standard output or standard error is denied everywhere except where an
    I/O layer's log or a schema tool says it expects it.
+6. **The bridges layer comes between the testing layer and the kits, and
+   holds `herald-lunarlight` alone**, which converts herald's ports and
+   values to Lunarlight's and back (ADR-0143). It may name `jiff` and the
+   Lunarlight crates `lunarlight-clock`, `lunarlight-crypto`,
+   `lunarlight-http`, `lunarlight-secret` and `lunarlight-store` from
+   outside the workspace. A kit, a source, a destination, a store and the
+   composition name it, since a kit names no other kit; the ports and the
+   testing layer come before it.
 
 ## Consequences
 

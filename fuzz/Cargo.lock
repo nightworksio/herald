@@ -269,6 +269,7 @@ dependencies = [
  "herald-dest-teams",
  "herald-flows",
  "herald-kinds",
+ "herald-lunarlight",
  "herald-models",
  "herald-ports",
  "herald-records",
@@ -290,12 +291,7 @@ dependencies = [
  "herald-store-repo-variables",
  "herald-store-sqlite",
  "jiff",
- "lunarlight-clock",
- "lunarlight-crypto",
  "lunarlight-egress",
- "lunarlight-http",
- "lunarlight-secret",
- "lunarlight-store",
  "pulldown-cmark",
  "serde_json",
  "url",
@@ -509,6 +505,19 @@ dependencies = [
  "herald-core",
  "herald-ports",
  "jiff",
+]
+
+[[package]]
+name = "herald-lunarlight"
+version = "0.3.1"
+dependencies = [
+ "herald-ports",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-secret",
+ "lunarlight-store",
 ]
 
 [[package]]
