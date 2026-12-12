@@ -4,6 +4,16 @@ Every release of nightworksio/herald. The layout is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-12
+
+### Fixed
+
+- **federation:** WebFinger's answer for `acct:herald@<domain>` also links the actor named
+  `herald`, where one is served and not gone, as `application/activity+json`, beside the
+  discovery document, so Mastodon finds that actor (#309)
+- **doctor:** A note never shows a placeholder's stand-in as the config's value; it names the
+  key, still to fill (#309)
+
 ## [0.3.0] - 2026-12-11
 
 herald answers the root of its base with a page of its own, serves every path
