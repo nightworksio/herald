@@ -8,7 +8,11 @@ Every release of nightworksio/herald. The layout is
 
 ### Fixed
 
-- **federation:** WebFinger finds the actor named like the instance account, and doctor names a placeholder's key (#309)
+- **federation:** WebFinger's answer for `acct:herald@<domain>` also links the actor named
+  `herald`, where one is served and not gone, as `application/activity+json`, beside the
+  discovery document, so Mastodon finds that actor (#309)
+- **doctor:** A note never shows a placeholder's stand-in as the config's value; it names the
+  key, still to fill (#309)
 
 ## [0.3.0] - 2026-12-11
 
