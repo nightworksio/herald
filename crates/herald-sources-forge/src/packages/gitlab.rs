@@ -89,6 +89,7 @@ impl Asking<'_> {
                 held.and_then(|held| held.etag.as_deref()),
                 held.and_then(|held| held.last_modified.as_deref()),
             );
+            let url = request.url.expose();
             let answer = self.ask(http, request).await?;
             if let Some(held) = held.filter(|_| Forge::unchanged(&answer)) {
                 found.validators.insert(LISTING.to_owned(), held.clone());
@@ -108,7 +109,7 @@ impl Asking<'_> {
                 let pages = back(
                     http,
                     further,
-                    (answer, since.is_some()),
+                    ((answer, url), since.is_some()),
                     &numbered,
                     &weighed,
                 )

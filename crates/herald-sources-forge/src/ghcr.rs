@@ -726,16 +726,14 @@ impl Poll for ImageVersions {
         Box::pin(async move {
             let http = Erased(http);
             let mut owner = self.first;
-            let mut answer = http
-                .send(self.request(owner, cursor)?)
-                .await
-                .map_err(Unpolled::unreachable)?;
+            let mut request = self.request(owner, cursor)?;
+            let mut asked = request.url.expose();
+            let mut answer = http.send(request).await.map_err(Unpolled::unreachable)?;
             if let Some(fallback) = self.fallback.filter(|_| answer.status == status::NOT_FOUND) {
                 owner = fallback;
-                answer = http
-                    .send(self.request(owner, cursor)?)
-                    .await
-                    .map_err(Unpolled::unreachable)?;
+                request = self.request(owner, cursor)?;
+                asked = request.url.expose();
+                answer = http.send(request).await.map_err(Unpolled::unreachable)?;
             }
             if Forge::unchanged(&answer) {
                 return Ok(None);
@@ -762,7 +760,7 @@ impl Poll for ImageVersions {
             let read = back(
                 &http,
                 further,
-                (answer, since.is_some()),
+                ((answer, asked), since.is_some()),
                 &numbered,
                 &weighed,
             )

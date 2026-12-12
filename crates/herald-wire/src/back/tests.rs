@@ -31,7 +31,9 @@ fn numbered(number: usize) -> Request {
     )
 }
 
-type Naming = dyn Fn(&Response, &Held, usize) -> Result<Next, String> + Sync;
+const FIRST: &str = "https://api.example/items?page=1";
+
+type Naming = dyn Fn(Page<'_>, &Held, usize) -> Result<Next, String> + Sync;
 
 const BY_NUMBER: &Naming = &|_, _, number| Ok(Next::Asked(numbered(number)));
 
@@ -44,7 +46,13 @@ fn read_through(
     let erased = Erased(http as &dyn DynHttp);
     let held = move |page: &Response| Held::dated((STAMP, PARSE), &page.body, since);
     let answered = |sent: Result<Response, HttpError>| sent.map_err(|error| error.to_string());
-    pollster::block_on(read(&erased, (first, reach), next, &held, &answered))
+    pollster::block_on(read(
+        &erased,
+        ((first, FIRST.to_owned()), reach),
+        next,
+        &held,
+        &answered,
+    ))
 }
 
 const BACK: Reach = Reach {
@@ -170,10 +178,7 @@ fn a_poll_reads_back_until_a_page_holds_what_the_poll_before_had_read() {
 
 #[test]
 fn a_poll_reading_back_stops_at_its_most_pages_and_is_cut() {
-    let http = ScriptedHttp::new(vec![
-        page(200, &["2026-01-04T00:00:00Z"]),
-        page(200, &["2026-01-03T00:00:00Z"]),
-    ]);
+    let http = ScriptedHttp::new(vec![page(200, &["2026-01-04T00:00:00Z"])]);
     let first = page(200, &["2026-01-05T00:00:00Z"]);
     let reach = Reach {
         back: true,
@@ -196,11 +201,11 @@ fn a_next_page_herald_does_not_ask_for_cuts_the_read_and_a_listing_that_ends_doe
     let since = Some(at("2026-01-01T00:00:00Z"));
     let first = || page(200, &["2026-01-05T00:00:00Z"]);
     let http = ScriptedHttp::new(Vec::new());
-    let unasked = |_: &Response, _: &Held, _: usize| -> Result<Next, String> { Ok(Next::Unasked) };
+    let unasked = |_: Page<'_>, _: &Held, _: usize| -> Result<Next, String> { Ok(Next::Unasked) };
     let read = read_through(&http, (first(), BACK), since, &unasked).unwrap();
     assert_eq!(read.pages().count(), 1);
     assert!(read.cut);
-    let ended = |_: &Response, _: &Held, _: usize| -> Result<Next, String> { Ok(Next::Ended) };
+    let ended = |_: Page<'_>, _: &Held, _: usize| -> Result<Next, String> { Ok(Next::Ended) };
     let read = read_through(&http, (first(), BACK), since, &ended).unwrap();
     assert_eq!(read.pages().count(), 1);
     assert!(!read.cut);
@@ -261,7 +266,7 @@ fn a_next_page_that_cannot_be_named_or_whose_answer_is_refused_fails_the_read() 
     let first = || page(200, &["2026-01-05T00:00:00Z"]);
     let http = ScriptedHttp::new(Vec::new());
     let unnamed =
-        |_: &Response, _: &Held, _: usize| -> Result<Next, String> { Err("unnamed".to_owned()) };
+        |_: Page<'_>, _: &Held, _: usize| -> Result<Next, String> { Err("unnamed".to_owned()) };
     assert_eq!(
         read_through(&http, (first(), BACK), since, &unnamed).unwrap_err(),
         "unnamed"
@@ -272,4 +277,31 @@ fn a_next_page_that_cannot_be_named_or_whose_answer_is_refused_fails_the_read() 
         HttpError::TimedOut.to_string()
     );
     assert_eq!(http.asked().len(), 1);
+}
+
+#[test]
+fn each_next_page_is_named_from_the_url_its_page_was_asked_at() {
+    let since = Some(at("2026-01-01T00:00:00Z"));
+    let http = ScriptedHttp::new(vec![page(200, &["2026-01-04T00:00:00Z"])]);
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let noted = std::sync::Arc::clone(&seen);
+    let naming = move |(_, url): Page<'_>, _: &Held, number: usize| -> Result<Next, String> {
+        noted.lock().unwrap().push(url.to_owned());
+        Ok(Next::Asked(numbered(number)))
+    };
+    let first = page(200, &["2026-01-05T00:00:00Z"]);
+    let reach = Reach {
+        back: true,
+        pages: 2,
+    };
+    let read = read_through(&http, (first, reach), since, &naming).unwrap();
+    assert_eq!(read.later().len(), 1);
+    assert!(read.cut);
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [
+            FIRST.to_owned(),
+            "https://api.example/items?page=2".to_owned()
+        ]
+    );
 }

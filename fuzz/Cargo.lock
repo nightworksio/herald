@@ -849,6 +849,7 @@ dependencies = [
  "herald-core",
  "herald-ports",
  "jiff",
+ "lunarlight-http",
  "serde",
  "serde_json",
  "yaml-rust2",

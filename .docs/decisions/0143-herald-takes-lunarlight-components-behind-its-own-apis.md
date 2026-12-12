@@ -148,6 +148,7 @@ crate.
    | `herald-wasm`: a D1 database | `lunarlight-store-d1`: `D1` |
    | `herald-store-dynamodb`: `Dynamodb::store`, its table | `lunarlight-store-dynamodb`: `DynamoDb::with_nonce`, `Table`, `Credentials` |
    | `herald-ports`: `Request::unsendable`, `Request::conditional`, whether a header carries a value | `lunarlight-http`: `Headers::unwritable` |
+   | `herald-wire`: `link::links`, `link::next`, `link::next_page`, the reading of a `Link` header | `lunarlight-http`: `Link::parse_as_written`, `WrittenLink`, `Response::next_page_as_written` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -304,6 +305,20 @@ crate.
      the test of the role a subscriber is given expects the encoded
      wording. herald's own code handed each of these to its client as it
      was. Owner-decided on 2026-12-12.
+   - herald-wire: a `Link` header is read as Lunarlight reads one as it is
+     written. A `<` or a `"` that stands where no target or quoted string
+     starts is a character like any other, so it does not take the links
+     after it with it, where herald's own reader opened a target or a
+     quoted string at it: `link/tests.rs:104` and `:105` expect the `next`
+     link after a stray `<` and a stray `"`. A field longer, or holding
+     more links, than Lunarlight reads names no link. A listing's next
+     page is resolved against the URL of the page that names it and held
+     to that page's origin, so a relative target is followed and one at
+     another origin, or one no client sends as it is written, is not:
+     a forge's read back is cut there, and GitLab's next page names no
+     `page_token` herald may send on. Each reader of a next page, and
+     herald-wire's read back, takes the URL each page was asked for at, so
+     their tests pass one. Owner-decided on 2026-12-12.
    - herald-ports: whether a request is sent again, and after how long,
      is Lunarlight's decision over what the sending heard: a time-out is
      sent again, and a `Retry-After` alone names a wait, as herald's own

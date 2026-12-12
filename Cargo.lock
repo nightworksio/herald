@@ -2068,6 +2068,7 @@ dependencies = [
  "herald-ports",
  "herald-testing",
  "jiff",
+ "lunarlight-http",
  "pollster",
  "serde",
  "serde_json",

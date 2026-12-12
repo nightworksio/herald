@@ -4,7 +4,7 @@
 use herald_core::{Event, Validators};
 use herald_kinds::Unpolled;
 use herald_ports::{DynHttp, Erased, Http as _, HttpError, Method, Request, Response, SecretText};
-pub(crate) use herald_wire::back::{Back, Held, Next, Reach, Stamp};
+pub(crate) use herald_wire::back::{Back, Held, Next, Page, Reach, Stamp};
 use herald_wire::{Reading, answered};
 use serde::de::DeserializeOwned;
 
@@ -81,11 +81,7 @@ pub(crate) async fn paged<T: DeserializeOwned>(
     Ok(Some((read, whole)))
 }
 
-/// The URL of the next page `answer`'s `Link` header names, where it names
-/// one.
-pub(crate) fn next_page(answer: &Response) -> Option<String> {
-    herald_wire::link::next(answer).map(str::to_owned)
-}
+pub(crate) use herald_wire::link::{NextPage, next_page};
 
 /// The field GitHub, GitLab and Forgejo write when an item they list was
 /// last changed.
@@ -116,19 +112,20 @@ impl<'a> Further<'a> {
         }
     }
 
-    /// The page after `page`, which `held` weighs: the one its `Link`
-    /// header names, where it is under the API; or, where it names no link
-    /// at all and lists a full page, the one `numbered` asks for by its
-    /// number, `number`.
+    /// The page after `page`, asked for at `url`, which `held` weighs: the
+    /// one its `Link` header names, where herald follows it and it is under
+    /// the API; or, where it names no link at all and lists a full page,
+    /// the one `numbered` asks for by its number, `number`.
     fn next(
         &self,
-        (page, held): (&Response, &Held),
+        ((page, url), held): (Page<'_>, &Held),
         (number, numbered): (usize, &(dyn Fn(usize) -> Result<Request, Unpolled> + Sync)),
     ) -> Result<Next, Unpolled> {
-        if let Some(url) = next_page(page) {
-            if !url.starts_with(&format!("{}/", self.api)) {
-                return Ok(Next::Unasked);
-            }
+        if let Some(next) = next_page(page, url) {
+            let url = match next {
+                NextPage::At(url) if url.starts_with(&format!("{}/", self.api)) => url,
+                NextPage::At(_) | NextPage::Unfollowed => return Ok(Next::Unasked),
+            };
             let request =
                 Request::new(Method::Get, SecretText::plain(url)).at_most(self.reading.parse);
             return Ok(Next::Asked(authorized(self.forge, request, self.token)));
@@ -141,9 +138,9 @@ impl<'a> Further<'a> {
 }
 
 /// The pages of a listing a poll reads on `forge`, read as `what`, `first`
-/// answered already through `http`, as [`herald_wire::back::read`] reads
-/// them: an answer that could not be asked, or that says the forge's rate
-/// limit was reached, fails the read.
+/// answered already through `http` to the page asked for at its URL, as
+/// [`herald_wire::back::read`] reads them: an answer that could not be
+/// asked, or that says the forge's rate limit was reached, fails the read.
 ///
 /// # Errors
 ///
@@ -152,8 +149,8 @@ impl<'a> Further<'a> {
 pub(crate) async fn read_back(
     http: &Erased<'_, dyn DynHttp + '_>,
     (forge, what): (Forge, &str),
-    (first, reach): (Response, Reach),
-    next: &(dyn Fn(&Response, &Held, usize) -> Result<Next, Unpolled> + Sync),
+    (first, reach): ((Response, String), Reach),
+    next: &(dyn Fn(Page<'_>, &Held, usize) -> Result<Next, Unpolled> + Sync),
     held: &(dyn Fn(&Response) -> Option<Held> + Sync),
 ) -> Result<Back, Unpolled> {
     let answered = |sent: Result<Response, HttpError>| -> Result<Response, Unpolled> {
@@ -164,9 +161,10 @@ pub(crate) async fn read_back(
 }
 
 /// The pages of a REST listing a poll reads, as [`read_back`] reads them,
-/// `back` false on a source's first poll of it: each next page the one
-/// `further` names after the last, `numbered` asking for one by its
-/// number where the forge names no link.
+/// `first` the answer to the page asked for at its URL and `back` false on
+/// a source's first poll of it: each next page the one `further` names
+/// after the last, `numbered` asking for one by its number where the forge
+/// names no link.
 ///
 /// # Errors
 ///
@@ -175,11 +173,11 @@ pub(crate) async fn read_back(
 pub(crate) async fn back(
     http: &Erased<'_, dyn DynHttp + '_>,
     further: Further<'_>,
-    (first, back): (Response, bool),
+    (first, back): ((Response, String), bool),
     numbered: &(dyn Fn(usize) -> Result<Request, Unpolled> + Sync),
     held: &(dyn Fn(&Response) -> Option<Held> + Sync),
 ) -> Result<Back, Unpolled> {
-    let next = |page: &Response, weighed: &Held, number: usize| {
+    let next = |page: Page<'_>, weighed: &Held, number: usize| {
         further.next((page, weighed), (number, numbered))
     };
     let reach = Reach {

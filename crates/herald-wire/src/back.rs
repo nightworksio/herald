@@ -88,6 +88,10 @@ impl Held {
     }
 }
 
+/// One page of a listing as it was read: the answer, and the URL the page
+/// was asked for at.
+pub type Page<'p> = (&'p Response, &'p str);
+
 /// The page after one a listing read, as that page names it.
 #[derive(Debug)]
 pub enum Next {
@@ -163,9 +167,10 @@ pub struct Reach {
 }
 
 /// The pages of a listing a poll reads, `first` answered already through
-/// `http`: where `reach` reads back, while the last read, as `held` weighs
-/// it, holds nothing the poll before had read and `next` names a next
-/// page, the next, up to `reach.pages` in all, each answer `answered`
+/// `http` to the page asked for at its URL: where `reach` reads back, while
+/// the last read, as `held` weighs it, holds nothing the poll before had
+/// read and `next`, given that page and the URL it was asked at, names a
+/// next page, the next, up to `reach.pages` in all, each answer `answered`
 /// checks. A page that is no success, or that `held` cannot weigh, ends
 /// the read, its caller reading it as it reads the first. It is cut where
 /// it ends at `reach.pages`, or at a next page herald does not ask for,
@@ -177,8 +182,8 @@ pub struct Reach {
 /// answer.
 pub async fn read<E: Send>(
     http: &Erased<'_, dyn DynHttp + '_>,
-    (first, reach): (Response, Reach),
-    next: &(dyn Fn(&Response, &Held, usize) -> Result<Next, E> + Sync),
+    ((first, mut url), reach): ((Response, String), Reach),
+    next: &(dyn Fn(Page<'_>, &Held, usize) -> Result<Next, E> + Sync),
     held: &(dyn Fn(&Response) -> Option<Held> + Sync),
     answered: &(dyn Fn(Result<Response, HttpError>) -> Result<Response, E> + Sync),
 ) -> Result<Back, E> {
@@ -196,7 +201,7 @@ pub async fn read<E: Send>(
             break;
         }
         let pages = read.later.len() + 1;
-        let asked = match next(page, &weighed, pages + 1)? {
+        let asked = match next((page, &url), &weighed, pages + 1)? {
             Next::Ended => break,
             Next::Asked(request) if pages < reach.pages => request,
             Next::Asked(_) | Next::Unasked => {
@@ -204,6 +209,7 @@ pub async fn read<E: Send>(
                 break;
             }
         };
+        url = asked.url.expose();
         let answer = answered(http.send(asked).await)?;
         read.later.push(answer);
     }

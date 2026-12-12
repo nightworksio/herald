@@ -2,6 +2,8 @@
 
 use herald_ports::{Method, Request, Response, Secret, SecretText};
 
+use crate::link::NextPage;
+
 /// GitLab.com's REST API.
 pub const API: &str = "https://gitlab.com/api/v4";
 
@@ -29,20 +31,24 @@ pub fn request(method: Method, url: String, token: Secret) -> Request {
         .bearer(token)
 }
 
-/// The `page_token` the next page a keyset-paginated `answer` links to
-/// names: none where it links to no next page, and an error where the
-/// next page names no `page_token`, or one carrying more than a URL's
-/// unreserved bytes and percent-escapes.
+/// The `page_token` the next page a keyset-paginated `answer` to the page
+/// asked for at `page` links to names: none where it links to no next
+/// page, and an error where herald does not follow the next page, or it
+/// names no `page_token`, or one carrying more than a URL's unreserved
+/// bytes and percent-escapes.
 ///
 /// # Errors
 ///
 /// Where the next page's link names no `page_token` herald may send on.
-pub fn next_page(answer: &Response) -> Result<Option<String>, String> {
-    let Some(next) = crate::link::next(answer) else {
-        return Ok(None);
+pub fn next_page(answer: &Response, page: &str) -> Result<Option<String>, String> {
+    let next = match crate::link::next_page(answer, page) {
+        None => return Ok(None),
+        Some(NextPage::At(next)) => Some(next),
+        Some(NextPage::Unfollowed) => None,
     };
     let token = next
-        .split_once('?')
+        .as_deref()
+        .and_then(|next| next.split_once('?'))
         .and_then(|(_, query)| {
             query
                 .split('&')
@@ -79,6 +85,8 @@ mod tests {
         );
     }
 
+    const PAGE: &str = "https://gitlab.example/api/v4/projects/1/repository/tree";
+
     fn linked(link: &str) -> Response {
         Response {
             status: 200,
@@ -90,13 +98,20 @@ mod tests {
     #[test]
     fn the_next_page_is_the_page_token_its_link_names() {
         let link = "<https://gitlab.example/api/v4/projects/1/repository/tree?id=1&page_token=abc123&pagination=keyset&per_page=100>; rel=\"next\"";
-        assert_eq!(next_page(&linked(link)), Ok(Some("abc123".to_owned())));
-        let among = format!("<https://gitlab.example/x?page=1>; rel=\"first\", {link}");
-        assert_eq!(next_page(&linked(&among)), Ok(Some("abc123".to_owned())));
         assert_eq!(
-            next_page(&linked(
-                "<https://gitlab.example/x?page_token=a%2Fb~c.d-e_f>; rel=\"next\""
-            )),
+            next_page(&linked(link), PAGE),
+            Ok(Some("abc123".to_owned()))
+        );
+        let among = format!("<https://gitlab.example/x?page=1>; rel=\"first\", {link}");
+        assert_eq!(
+            next_page(&linked(&among), PAGE),
+            Ok(Some("abc123".to_owned()))
+        );
+        assert_eq!(
+            next_page(
+                &linked("<https://gitlab.example/x?page_token=a%2Fb~c.d-e_f>; rel=\"next\""),
+                PAGE
+            ),
             Ok(Some("a%2Fb~c.d-e_f".to_owned()))
         );
     }
@@ -108,13 +123,13 @@ mod tests {
             headers: Vec::new(),
             body: Vec::new(),
         };
-        assert_eq!(next_page(&unlinked), Ok(None));
+        assert_eq!(next_page(&unlinked, PAGE), Ok(None));
         for link in [
             "<https://gitlab.example/x?page_token=a>; rel=\"prev\"",
             "<https://gitlab.example/x?page_token=a>",
             "https://gitlab.example/x?page_token=a; rel=\"next\"",
         ] {
-            assert_eq!(next_page(&linked(link)), Ok(None), "{link}");
+            assert_eq!(next_page(&linked(link), PAGE), Ok(None), "{link}");
         }
     }
 
@@ -128,10 +143,25 @@ mod tests {
             "<https://gitlab.example/x?page_token=a b>; rel=\"next\"",
         ] {
             assert_eq!(
-                next_page(&linked(link)),
+                next_page(&linked(link), PAGE),
                 Err("GitLab's next page names no page_token herald may send on".to_owned()),
                 "{link}"
             );
         }
+    }
+
+    #[test]
+    fn a_next_link_is_read_against_the_page_and_one_at_another_origin_is_refused() {
+        assert_eq!(
+            next_page(&linked("<?page_token=b2&per_page=100>; rel=\"next\""), PAGE),
+            Ok(Some("b2".to_owned()))
+        );
+        assert_eq!(
+            next_page(
+                &linked("<https://elsewhere.example/x?page_token=a>; rel=\"next\""),
+                PAGE
+            ),
+            Err("GitLab's next page names no page_token herald may send on".to_owned())
+        );
     }
 }

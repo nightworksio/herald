@@ -11,7 +11,7 @@ use crate::alerts::{ForgeAlert, OPENED, Scanner, github_listed, opened, opened_l
 use crate::forge::{OWNER, authorized, whole};
 use crate::limited::limited;
 use crate::options::{AlertAction, Tool};
-use crate::paging::next_page;
+use crate::paging::{NextPage, next_page};
 use crate::{Forge, Origin, Token};
 
 /// The most alerts one page of a listing asks for.
@@ -171,6 +171,7 @@ impl Reader<'_> {
         let mut page = 0;
         loop {
             page += 1;
+            let url = request.url.expose();
             let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
             if let Some(limited) = limited(Forge::GitHub, scanner.listed_what(), &answer) {
                 return Err(limited);
@@ -192,15 +193,19 @@ impl Reader<'_> {
                     .filter(|alert| alert.action == AlertAction::Created)
                     .filter_map(kept),
             );
-            let next = next_page(&answer);
+            let next = next_page(&answer, &url);
             let under = format!("{}/", self.origin.api());
-            let elsewhere = next.as_ref().is_some_and(|next| !next.starts_with(&under));
+            let followed = match next {
+                Some(NextPage::At(ref next)) if next.starts_with(&under) => Some(next.clone()),
+                _ => None,
+            };
+            let elsewhere = next.is_some() && followed.is_none();
             let last = if elsewhere { page } else { pages };
             if let Some(cut) = stops(holder, (alerts.len(), left), (page, last), next.is_some()) {
                 alerts.truncate(left);
                 return Ok(Ok((alerts, cut)));
             }
-            let Some(next) = next else {
+            let Some(next) = followed else {
                 return Ok(Ok((alerts, Cut::Whole)));
             };
             let asked = Request::new(Method::Get, SecretText::plain(next)).at_most(parse);

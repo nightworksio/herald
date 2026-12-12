@@ -53,6 +53,7 @@ impl Asked {
         (cursor, key): (Option<&Cursor>, &str),
     ) -> Result<Self, Unpolled> {
         let request = origin.get(path, token)?;
+        let url = request.url.expose();
         let (kept, first) = first(http, request, (cursor, key)).await?;
         let since = cursor.and_then(|cursor| cursor.reached.get(key).copied());
         let parse = origin.reading().parse;
@@ -60,7 +61,14 @@ impl Asked {
         let held =
             |page: &Response| Held::dated((Stamp::listed(UPDATED_AT), parse), &page.body, since);
         let further = Further::of(origin, token, what);
-        let read = back(http, further, (first, since.is_some()), &numbered, &held).await?;
+        let read = back(
+            http,
+            further,
+            ((first, url), since.is_some()),
+            &numbered,
+            &held,
+        )
+        .await?;
         Ok(Self {
             forge: origin.forge(),
             kept,

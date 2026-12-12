@@ -5,7 +5,7 @@ use herald_kinds::{
     Credential, Fault, Host, Permit, Poll, Polling, Probed, SourceConfig, SourceKind, Unpolled,
 };
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, HttpError, Response, Secret};
-use herald_wire::back::{Back, Held, Next, Reach, read};
+use herald_wire::back::{Back, Held, Next, Page, Reach, read};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::namespace::Namespaced;
@@ -210,7 +210,7 @@ impl Poll for Versions {
     ) -> Boxed<'a, Result<Option<Polled>, Unpolled>> {
         Box::pin(async move {
             let package = &self.package;
-            let (answer, bearer) = self.answer(http, cursor).await?;
+            let ((answer, url), bearer) = self.answer(http, cursor).await?;
             if Registry::unchanged(&answer) {
                 return Ok(None);
             }
@@ -225,14 +225,15 @@ impl Poll for Versions {
                 back: since.is_some() && stamp.is_some(),
                 pages: reading.pages,
             };
-            let next = |page: &Response, _: &Held, _: usize| -> Result<Next, Unpolled> {
+            let next = |(page, _): Page<'_>, _: &Held, _: usize| -> Result<Next, Unpolled> {
                 Ok(package.next(page, bearer.as_ref()))
             };
             let held = |page: &Response| {
                 stamp.and_then(|stamp| Held::dated((stamp, reading.parse), &page.body, since))
             };
             let answered = |sent: Result<Response, HttpError>| sent.map_err(Unpolled::unreachable);
-            let pages = read(&Erased(http), (answer, reach), &next, &held, &answered).await?;
+            let first = ((answer, url), reach);
+            let pages = read(&Erased(http), first, &next, &held, &answered).await?;
             package
                 .versions(&pages, since)
                 .map(Some)
@@ -253,20 +254,22 @@ fn unpublished(answer: &Response, cursor: Option<&Cursor>) -> bool {
 
 impl Versions {
     /// The registry's answer through `http` to the request for the
-    /// package's versions since `cursor`, asked with the bearer token its
-    /// token is exchanged for where the registry exchanges one, and that
-    /// token.
+    /// package's versions since `cursor`, with the URL it was asked at,
+    /// asked with the bearer token its token is exchanged for where the
+    /// registry exchanges one, and that token.
     async fn answer(
         &self,
         http: &dyn DynHttp,
         cursor: Option<&Cursor>,
-    ) -> Result<(Response, Option<Secret>), Unpolled> {
+    ) -> Result<((Response, String), Option<Secret>), Unpolled> {
         let bearer = bearer(&self.package, http, self.token.as_ref()).await?;
+        let request = self.package.versions_request(cursor, bearer.as_ref());
+        let url = request.url.expose();
         let answer = Erased(http)
-            .send(self.package.versions_request(cursor, bearer.as_ref()))
+            .send(request)
             .await
             .map_err(Unpolled::unreachable)?;
-        Ok((answer, bearer))
+        Ok(((answer, url), bearer))
     }
 
     /// What a poll at `now` finds of a package the registry does not have
@@ -296,7 +299,7 @@ impl Versions {
     /// first version is told of as a note.
     async fn check(&self, http: &dyn DynHttp) -> Vec<Probed> {
         let answer = match self.answer(http, None).await {
-            Ok((answer, _)) => answer,
+            Ok(((answer, _), _)) => answer,
             Err(unpolled) => {
                 return vec![Probed::gap("package", unpolled.into_reason())];
             }

@@ -11,6 +11,8 @@ use crate::SourceOptions;
 
 const API: &str = "https://api.github.com";
 
+const FIRST: &str = "https://api.github.com/repos/o/r/items?per_page=2";
+
 const STAMP: Stamp = Stamp::listed(UPDATED_AT);
 
 fn at(text: &str) -> Timestamp {
@@ -57,7 +59,7 @@ fn read(
     pollster::block_on(back(
         &erased,
         further,
-        (first, since.is_some()),
+        ((first, FIRST.to_owned()), since.is_some()),
         &numbered,
         &held,
     ))
@@ -73,21 +75,27 @@ const SINCE: &str = "2026-01-01T00:00:00Z";
 fn the_next_page_is_the_one_a_link_header_names_as_next() {
     let linked = |link: &str| listed(200, &[], Some(link));
     assert_eq!(
-        next_page(&linked(&next(&format!("{API}/repos/o/r/items?page=2")))),
-        Some(format!("{API}/repos/o/r/items?page=2"))
+        next_page(
+            &linked(&next(&format!("{API}/repos/o/r/items?page=2"))),
+            FIRST
+        ),
+        Some(NextPage::At(format!("{API}/repos/o/r/items?page=2")))
     );
     assert_eq!(
-        next_page(&linked(
-            "<https://a.example/x?page=1>; rel=\"first\",<https://a.example/x?page=3>;  rel=\"next\""
-        )),
-        Some("https://a.example/x?page=3".to_owned())
+        next_page(
+            &linked(
+                "<https://a.example/x?page=1>; rel=\"first\",<https://a.example/x?page=3>;  rel=\"next\""
+            ),
+            "https://a.example/x?page=2"
+        ),
+        Some(NextPage::At("https://a.example/x?page=3".to_owned()))
     );
     assert_eq!(
-        next_page(&linked("<https://a.example/x?page=1>; rel=\"prev\"")),
+        next_page(&linked("<https://a.example/x?page=1>; rel=\"prev\""), FIRST),
         None
     );
-    assert_eq!(next_page(&linked("garbled")), None);
-    assert_eq!(next_page(&listed(200, &[], None)), None);
+    assert_eq!(next_page(&linked("garbled"), FIRST), None);
+    assert_eq!(next_page(&listed(200, &[], None), FIRST), None);
 }
 
 #[test]
@@ -135,6 +143,45 @@ fn a_link_outside_the_api_is_not_followed_and_the_read_is_cut() {
     let back = read(&http, &origin(4), (prefixed, Some(at(SINCE)))).unwrap();
     assert!(back.cut);
     assert_eq!(asked(&http), Vec::<String>::new());
+}
+
+#[test]
+fn a_link_is_read_against_the_page_it_is_on_and_one_no_client_sends_is_not_followed() {
+    let http = ScriptedHttp::new(vec![listed(200, &["2026-01-02T00:00:00Z", SINCE], None)]);
+    let first = listed(
+        200,
+        &["2026-01-04T00:00:00Z", "2026-01-03T00:00:00Z"],
+        Some("<items?per_page=2&page=2>; rel=\"next\""),
+    );
+    let back = read(&http, &origin(4), (first, Some(at(SINCE)))).unwrap();
+    assert_eq!(back.pages().count(), 2);
+    assert!(!back.cut);
+    assert_eq!(
+        asked(&http),
+        [format!("{API}/repos/o/r/items?per_page=2&page=2")]
+    );
+    let http = ScriptedHttp::new(Vec::new());
+    let unreadable = listed(
+        200,
+        &["2026-01-04T00:00:00Z", "2026-01-03T00:00:00Z"],
+        Some(next(&format!("{API}/repos/o/r/items?page=2 3")).as_str()),
+    );
+    let back = read(&http, &origin(4), (unreadable, Some(at(SINCE)))).unwrap();
+    assert_eq!(back.pages().count(), 1);
+    assert!(back.cut);
+    assert_eq!(asked(&http), Vec::<String>::new());
+    let options = SourceOptions {
+        repository: Some("o/r".to_owned()),
+        api: Some("https://forge.example/api/v3".to_owned()),
+        ..SourceOptions::default()
+    };
+    let enterprise = Origin::new(Forge::GitHub, &options, "o/r");
+    let numbered = |number: usize| enterprise.get(&format!("/items?page={number}"), None);
+    let beside = listed(200, &[], Some("</web/o/r/items?page=2>; rel=\"next\""));
+    let page = (&beside, "https://forge.example/api/v3/repos/o/r/items");
+    let next =
+        Further::of(&enterprise, None, "runs").next((page, &Held::default()), (2, &numbered));
+    assert!(matches!(next, Ok(Next::Unasked)), "{next:?}");
 }
 
 #[test]

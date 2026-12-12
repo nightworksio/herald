@@ -18,7 +18,7 @@ use jiff::Timestamp;
 use crate::forge::{Repository, validators};
 use crate::options::{AlertAction, AlertChoice, Severity, Tool};
 use crate::paging::{
-    Back, Before, Further, Held, Next, Reach, Stamp, UPDATED_AT, back, once, read_back,
+    Back, Before, Further, Held, Next, Page, Reach, Stamp, UPDATED_AT, back, once, read_back,
 };
 use crate::runs::Found;
 use crate::{Forge, Origin, Token};
@@ -314,6 +314,7 @@ impl Asking<'_> {
         let reading = self.origin.reading();
         let mut answers = Vec::new();
         for (listed, kept, request) in self.listings(cursor)? {
+            let url = request.url.expose();
             let answer = http.send(request).await.map_err(Unpolled::unreachable)?;
             let since = cursor.and_then(|cursor| cursor.reached.get(&listed.reached_as()).copied());
             let read = match listed {
@@ -331,9 +332,10 @@ impl Asking<'_> {
                         )
                     };
                     let further = Further::of(self.origin, self.token, listed.what());
-                    back(http, further, (answer, since.is_some()), &numbered, &held).await?
+                    let first = (answer, url);
+                    back(http, further, (first, since.is_some()), &numbered, &held).await?
                 }
-                Listed::GitLab => self.gitlab_back(http, answer, since).await?,
+                Listed::GitLab => self.gitlab_back(http, (answer, url), since).await?,
             };
             answers.push((listed, (kept, since), read));
         }
@@ -346,12 +348,12 @@ impl Asking<'_> {
     async fn gitlab_back(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
-        first: Response,
+        first: (Response, String),
         since: Option<Timestamp>,
     ) -> Result<Back, Unpolled> {
         let reading = self.origin.reading();
         let endpoint = crate::gitlab::graphql(self.origin.api());
-        let next = |page: &Response, _: &Held, _: usize| -> Result<Next, Unpolled> {
+        let next = |(page, _): Page<'_>, _: &Held, _: usize| -> Result<Next, Unpolled> {
             Ok(match gitlab::after(reading.parse, &page.body) {
                 Some(after) => Next::Asked(gitlab::listing(
                     &endpoint,

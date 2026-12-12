@@ -510,6 +510,7 @@ impl Asking<'_> {
         let parse = self.origin.reading().parse;
         let mut answers = Vec::new();
         for listing in self.listings(cursor)? {
+            let url = listing.request.url.expose();
             let answer = http
                 .send(listing.request)
                 .await
@@ -521,7 +522,8 @@ impl Asking<'_> {
                     .get(&format!("{path}&page={number}"), self.token)
             };
             let held = |page: &Response| Held::dated((stamp(forge, ran), parse), &page.body, since);
-            let read = back(http, further, (answer, since.is_some()), &numbered, &held).await?;
+            let first = (answer, url);
+            let read = back(http, further, (first, since.is_some()), &numbered, &held).await?;
             answers.push((ran, (listing.kept, since), read));
         }
         Ok(Asked(answers))

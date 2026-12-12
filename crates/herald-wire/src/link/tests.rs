@@ -101,8 +101,11 @@ fn a_link_written_otherwise_is_passed_over_to_the_next() {
     assert_eq!(next_of("<a,b> x, <c>; rel=next"), Some("c".to_owned()));
     assert_eq!(next_of("x \"<a>, y\", <c>; rel=next"), Some("c".to_owned()));
     assert_eq!(next_of("<a>; rel=, <b>; rel=next"), Some("b".to_owned()));
-    assert_eq!(next_of("x <y, <b>; rel=next"), None);
-    assert_eq!(next_of("x \", <b>; rel=next , y\", <c>; rel=last"), None);
+    assert_eq!(next_of("x <y, <b>; rel=next"), Some("b".to_owned()));
+    assert_eq!(
+        next_of("x \", <b>; rel=next , y\", <c>; rel=last"),
+        Some("b".to_owned())
+    );
     assert_eq!(
         next_of("x \"a\\\" , y\", <c>; rel=next"),
         Some("c".to_owned())
