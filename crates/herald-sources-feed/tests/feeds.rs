@@ -99,6 +99,52 @@ mod feeds {
     }
 
     #[test]
+    fn a_json_feed_s_items_become_events_with_their_id_url_title_html_and_date() {
+        let notes = feed("https://notes.example/feed.json");
+        let body = r#"{"version": "https://jsonfeed.org/version/1.1", "title": "Notes & more", "items": [
+            {"id": "2", "url": "https://notes.example/2", "title": "Second  note",
+             "content_html": "<p>Hello <b>there</b></p>", "date_published": "2026-10-31T12:00:00Z"},
+            {"id": "1", "title": "<b>1</b> &amp; 2", "content_text": "*star* & <b>", "date_published": "2026-10-30T12:00:00Z"}
+        ]}"#;
+        let polled = notes.entries(&answer(200, body, true)).unwrap();
+        let read: Vec<_> = polled
+            .events
+            .iter()
+            .map(|event| {
+                (
+                    event.identity().as_str().to_owned(),
+                    event.project().to_owned(),
+                    event.title().to_owned(),
+                    event.body().to_owned(),
+                    event.link("entry").map(ToOwned::to_owned),
+                    event.occurred().to_string(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (
+                    "https://notes.example/feed.json#2".to_owned(),
+                    "Notes & more".to_owned(),
+                    "Second note".to_owned(),
+                    "Hello **there**".to_owned(),
+                    Some("https://notes.example/2".to_owned()),
+                    "2026-10-31T12:00:00Z".to_owned(),
+                ),
+                (
+                    "https://notes.example/feed.json#1".to_owned(),
+                    "Notes & more".to_owned(),
+                    "<b>1</b> &amp; 2".to_owned(),
+                    "\\*star\\* & \\<b\\>".to_owned(),
+                    None,
+                    "2026-10-30T12:00:00Z".to_owned(),
+                ),
+            ]
+        );
+    }
+
+    #[test]
     fn an_rss_2_feed_s_items_take_their_guid_and_pub_date() {
         let twir = feed("https://this-week-in-rust.org/rss.xml");
         let polled = twir.entries(&answer(200, RSS, true)).unwrap();
@@ -181,6 +227,16 @@ mod feeds {
         );
         let undated = notes.entries(&answer(200, &body, false)).unwrap();
         assert_eq!(undated.events.len(), 2);
+        let mut civil = answer(200, &body, false);
+        civil
+            .headers
+            .push(("Date".to_owned(), "2026-11-01T04:01:25".to_owned()));
+        assert_eq!(
+            notes.entries(&civil).unwrap().events[0]
+                .occurred()
+                .to_string(),
+            "2026-11-01T04:01:25Z"
+        );
     }
 
     #[test]
@@ -234,7 +290,7 @@ mod feeds {
         );
         let polled = notes.entries(&answer(200, &body, true)).unwrap();
         assert_eq!(polled.events[0].title(), "A &mystery; B");
-        assert_eq!(polled.events[0].body(), "raw markup");
+        assert_eq!(polled.events[0].body(), "raw **markup**");
         assert_eq!(
             polled.events[0].identity().as_str(),
             "https://notes.example/atom#n"
@@ -270,7 +326,7 @@ mod feeds {
                 notes.entries(&answer(200, body, true)),
                 Err(SourceError::Unreadable {
                     what: "the feed",
-                    reason: "it is neither RSS nor Atom".to_owned()
+                    reason: "it is neither RSS, Atom nor JSON Feed".to_owned()
                 }),
                 "{body}"
             );
@@ -306,6 +362,36 @@ mod feeds {
     }
 
     #[test]
+    fn a_feed_not_in_utf_8_nested_too_deep_or_of_unreadable_json_is_refused() {
+        let notes = feed("https://notes.example/feed");
+        let unreadable = |reason: &str| {
+            Err(SourceError::Unreadable {
+                what: "the feed",
+                reason: reason.to_owned(),
+            })
+        };
+        assert_eq!(
+            notes.entries(&answer(200, "{ not json", true)),
+            unreadable("its JSON cannot be read at line 1")
+        );
+        let mut latin = answer(200, "", true);
+        latin.body = b"<rss><channel><title>\xff</title></channel></rss>".to_vec();
+        assert_eq!(
+            notes.entries(&latin),
+            unreadable("it is not written in UTF-8")
+        );
+        let deep = format!("<rss>{}{}</rss>", "<a>".repeat(128), "</a>".repeat(128));
+        assert_eq!(
+            notes.entries(&answer(200, &deep, true)),
+            unreadable("it nests more than 128 deep")
+        );
+        assert_eq!(
+            notes.entries(&answer(200, "<rss><channel></item></rss>", true)),
+            unreadable("its XML cannot be read at line 1")
+        );
+    }
+
+    #[test]
     fn the_feed_is_asked_for_conditionally_at_its_own_url() {
         let notes = feed(" https://notes.example/rss ");
         assert_eq!(notes.api(), "https://notes.example/rss");
@@ -320,7 +406,7 @@ mod feeds {
             unversioned(&notes.request(Some(&cursor)).to_string()),
             [
                 "GET https://notes.example/rss",
-                "Accept: application/atom+xml, application/rss+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.1",
+                "Accept: application/atom+xml, application/rss+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, application/json;q=0.9, */*;q=0.1",
                 "User-Agent: herald/«version» (+https://github.com/nightworksio/herald)",
                 "If-None-Match: \"a\"",
                 "If-Modified-Since: Sun, 01 Nov 2026 04:01:25 GMT",

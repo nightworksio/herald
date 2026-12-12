@@ -318,6 +318,32 @@ mod tests {
         assert_eq!(heard.noted().len(), 1);
     }
 
+    #[test]
+    fn a_token_sent_again_across_lunarlight_is_held_until_its_expiry_and_the_margin() {
+        let clock = herald_testing::FakeClock::at(jiff::Timestamp::UNIX_EPOCH);
+        let scrubber = Scrubber::new(herald_config::Log::SCRUB_FROM).timed(clock.clone());
+        let counted = Counted::scrubbed(Answering, Arc::new(AtomicUsize::new(0)), scrubber.clone());
+        let token = "minted-installation-token-of-the-app";
+        let expires = jiff::Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
+        let request =
+            Request::new(Method::Get, SecretText::plain("https://api.github.com/")).bearer(
+                herald_ports::Secret::expiring("github_apps.release", token, expires),
+            );
+        let crossed = herald_lunarlight::request_to_herald(
+            herald_lunarlight::request_to_lunarlight(request.clone()),
+        )
+        .unwrap();
+        pollster::block_on(async {
+            assert!(counted.send(request).await.is_ok());
+            clock.advance(SignedDuration::from_mins(50));
+            assert!(counted.send(crossed).await.is_ok());
+        });
+        clock.advance(SignedDuration::from_mins(20));
+        assert_eq!(scrubber.scrubbed(token), "«secret:github_apps.release»");
+        clock.advance(SignedDuration::from_mins(1));
+        assert_eq!(scrubber.scrubbed(token), token);
+    }
+
     struct Failing {
         answers: std::sync::Mutex<Vec<Result<Response, HttpError>>>,
     }

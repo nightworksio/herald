@@ -139,7 +139,10 @@ impl Http for Script {
             return Err(HttpError::Unconnected { reason: body });
         }
         if body.len() > request.most {
-            return Err(HttpError::Larger { most: request.most });
+            return Err(HttpError::Larger {
+                most: request.most,
+                status,
+            });
         }
         let headers = self
             .heads

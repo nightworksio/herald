@@ -1,6 +1,6 @@
 # ADR-0135: `herald lambda` reads its secrets from the one Secrets Manager secret its template names
 
-**Status:** Accepted; extends decision 1 of [ADR-0017](0017-herald-runs-wherever-code-runs-from-one-native-binary-and-one-wasm-module.md)
+**Status:** Accepted; extends decision 1 of [ADR-0017](0017-herald-runs-wherever-code-runs-from-one-native-binary-and-one-wasm-module.md); decision 3 amended in place on 2026-12-10 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
 **Date:** 2026-12-06
 
 ## Context
@@ -30,7 +30,10 @@ read with the function's role.
    function's region, before it takes an invocation, and keeps what it
    holds for the life of the process. Where the secret cannot be read, the
    function stops before it takes an invocation, saying Secrets Manager's
-   answer and its error's type.
+   answer and its error's type. An `AWS_REGION`, or an endpoint the
+   `AWS_ENDPOINT_URL` variables name, that no request can be signed for
+   (ADR-0143 decision 8) stops it the same way, before anything is asked,
+   saying which and why.
 4. **It is one more way a secret is given.** A secret it holds is read as
    one in the environment is; a secret it holds that is also given another
    way is refused as given twice, as ADR-0009 refuses any such secret.

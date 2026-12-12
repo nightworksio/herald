@@ -3,8 +3,8 @@
 
 use aws_lc_rs::encoding::AsDer as _;
 use aws_lc_rs::rsa::{KeyPair, KeySize};
-use herald_keys::PRIVATE_KEY;
 use herald_ports::{Algorithm, Secret};
+use lunarlight_crypto::pem;
 use zeroize::Zeroizing;
 
 use crate::RingSigner;
@@ -75,8 +75,8 @@ pub fn rsa_key(bits: Bits) -> Result<Made, &'static str> {
     let pair = KeyPair::generate(bits.size()).map_err(|_| UNMADE)?;
     let der = pair.as_der().map_err(|_| UNMADE)?;
     let der = der.as_ref();
-    let mut private = Zeroizing::new(String::with_capacity(der.len() * 2 + 64));
-    herald_keys::armour(der, PRIVATE_KEY, &mut private);
+    let armoured = pem::armour_private(&lunarlight_secret::Secret::new(der));
+    let private = Zeroizing::new(armoured.expose().clone());
     let secret = Secret::new("activitypub keygen", private.as_str());
     let public = RingSigner::default()
         .public_half(Algorithm::RsaSha256, &secret)
@@ -96,9 +96,8 @@ mod tests {
     fn a_key_made_signs_as_herald_signs_and_its_public_key_is_the_one_it_signs_for() {
         for bits in Bits::ALL {
             let made = rsa_key(bits).unwrap();
-            let mut empty = String::new();
-            herald_keys::armour(&[], PRIVATE_KEY, &mut empty);
-            let (begin, end) = empty.split_once('\n').unwrap();
+            let empty = pem::armour_private(&lunarlight_secret::Secret::new(Vec::new()));
+            let (begin, end) = empty.expose().split_once('\n').unwrap();
             assert!(made.private.starts_with(begin));
             assert!(made.private.ends_with(end));
             let der = herald_keys::private_key(&made.private).unwrap();

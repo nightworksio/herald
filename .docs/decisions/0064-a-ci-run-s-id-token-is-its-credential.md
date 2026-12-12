@@ -1,6 +1,6 @@
 # ADR-0064: a CI run's ID token is its credential
 
-**Status:** Accepted
+**Status:** Accepted; decision 10's address a token is asked at amended in place on 2026-12-11 by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
 **Date:** 2026-11-20
 
 ## Context
@@ -154,8 +154,10 @@ RSASSA-PKCS1-v1_5 SHA-256, as the GitHub App's tokens are minted with it
     GitHub Actions, `id_token = "actions"`, the default, asks for a fresh
     token for each push with the job's `ACTIONS_ID_TOKEN_REQUEST_URL` and
     `ACTIONS_ID_TOKEN_REQUEST_TOKEN`, meant for the destination's
-    `audience`, so a run pushes as often as it needs under `"once"`. The
-    route's connection reaches the peer and that URL's origin alone. On
+    `audience`, so a run pushes as often as it needs under `"once"`, and
+    asks nothing where that URL is neither `https` nor plain `http` to
+    the machine the job runs on. The route's connection reaches the peer
+    and that URL's origin alone. On
     GitLab CI, whose tokens are fixed for the job, `id_token =
     "variables"` reads them from `id_tokens`, each presented for one push
     in turn, and only where its `aud` names the destination's audience,

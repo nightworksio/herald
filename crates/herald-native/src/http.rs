@@ -233,14 +233,14 @@ fn failed(error: reqwest::Error) -> HttpError {
 }
 
 async fn read(mut response: reqwest::Response, most: usize) -> Result<Response, HttpError> {
-    let larger = || HttpError::Larger { most };
+    let status = response.status().as_u16();
+    let larger = || HttpError::Larger { most, status };
     if response
         .content_length()
         .is_some_and(|length| usize::try_from(length).map_or(true, |length| length > most))
     {
         return Err(larger());
     }
-    let status = response.status().as_u16();
     let headers = response
         .headers()
         .iter()

@@ -9,13 +9,13 @@ use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method};
 use crate::feed::untitled;
 use crate::{Feed, FeedOptions};
 
-/// An RSS or Atom feed, as a kind of source.
+/// An RSS, Atom or JSON Feed feed, as a kind of source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FeedKind {}
 
 impl SourceKind for FeedKind {
     const NAME: &str = "feed";
-    const DESCRIPTION: &str = "An RSS or Atom feed's entries.";
+    const DESCRIPTION: &str = "An RSS, Atom or JSON Feed feed's entries.";
     const PERMITS: &[Permit] = &[Permit {
         feature: "read the feed's entries",
         platform_permission: &[],
@@ -33,7 +33,7 @@ impl SourceKind for FeedKind {
         when: When::Always,
     }];
     const CARRIES: &[&str] = &[
-        "an `Accept` header naming Atom, RSS and XML, and herald's `User-Agent`",
+        "an `Accept` header naming Atom, RSS, JSON Feed, XML and JSON, and herald's `User-Agent`",
         "`If-None-Match` and `If-Modified-Since` from the feed's last answer",
     ];
 

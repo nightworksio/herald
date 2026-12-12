@@ -1,6 +1,6 @@
 # ADR-0027: The layer rules place every crate, know every runtime, and ship no fakes
 
-**Status:** Accepted; the kit `herald-peers` added by [ADR-0043](0043-instances-sign-with-ed25519-prove-their-objects-and-publish-a-key-set.md); decision 1's `yaml-rust2` amended in place on 2026-12-06
+**Status:** Accepted; the kit `herald-peers` added by [ADR-0043](0043-instances-sign-with-ed25519-prove-their-objects-and-publish-a-key-set.md); decision 1's `yaml-rust2` amended in place on 2026-12-06 and its Lunarlight crates on 2026-12-10, and decision 6's bridges layer added on 2026-12-11, by [ADR-0143](0143-herald-takes-lunarlight-components-behind-its-own-apis.md)
 **Date:** 2026-11-14
 
 ## Context
@@ -22,9 +22,13 @@ time, and printing.
 1. **The kits are `herald-aws`, `herald-keys`, `herald-kinds`,
    `herald-peers`, `herald-records` and `herald-wire`**, and they may name
    `base64`, `hmac`, `jiff`, `serde`, `serde_json`, `sha2` and `yaml-rust2`
-   from outside the workspace. `yaml-rust2` is the parser under the bounded
-   YAML document `herald-wire` reads, which the importer and a forge
-   source's read of a repository's workflows share.
+   from outside the workspace, and the Lunarlight crates `lunarlight-aws`,
+   `lunarlight-crypto`, `lunarlight-http`, `lunarlight-oauth` and
+   `lunarlight-secret` (ADR-0143): `herald-aws` signs with them,
+   `herald-keys` reads keys with them, and `herald-oauth` takes its
+   vendors' addresses from them. `yaml-rust2` is the parser under the bounded YAML document
+   `herald-wire` reads, which the importer and a forge source's read of a
+   repository's workflows share.
 2. **Every workspace crate has a place.** The placement test lists each one,
    and a crate no layer claims is a violation.
 3. **No crate ships the fakes.** Naming `herald-testing` as a normal
@@ -38,6 +42,14 @@ time, and printing.
    reading elapsed time.** `dbg!` is denied everywhere. Printing to
    standard output or standard error is denied everywhere except where an
    I/O layer's log or a schema tool says it expects it.
+6. **The bridges layer comes between the testing layer and the kits, and
+   holds `herald-lunarlight` alone**, which converts herald's ports and
+   values to Lunarlight's and back (ADR-0143). It may name `jiff` and the
+   Lunarlight crates `lunarlight-clock`, `lunarlight-crypto`,
+   `lunarlight-http`, `lunarlight-secret` and `lunarlight-store` from
+   outside the workspace. A kit, a source, a destination, a store and the
+   composition name it, since a kit names no other kit; the ports and the
+   testing layer come before it.
 
 ## Consequences
 

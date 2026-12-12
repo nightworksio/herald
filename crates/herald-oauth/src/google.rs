@@ -4,51 +4,49 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use herald_lunarlight::secret_to_lunarlight;
 use herald_ports::{Request, Secret};
 use jiff::{SignedDuration, Timestamp};
-use serde_json::json;
+use lunarlight_crypto::Algorithm;
+use lunarlight_oauth::{Client, Grant};
 
-use crate::{asking, form};
+use crate::{presenting, unbridged};
 
 /// Google's sign-in service, as a refusal names it.
 pub const SIGN_IN: &str = "Google's sign-in service";
 
-/// Where every Google token is asked for
-/// (<https://developers.google.com/identity/protocols/oauth2/web-server>,
-/// "Refreshing an access token";
-/// <https://developers.google.com/identity/protocols/oauth2/service-account>,
-/// whose assertion's `aud` is "always" this URL).
-pub const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
+pub use lunarlight_oauth::vendors::google::TOKEN_URL;
 
 /// The longest a token is held, and the longest an assertion is valid:
 /// "a maximum of 1 hour after the issued time" (the service account page).
 pub const LIFETIME: SignedDuration = SignedDuration::from_secs(3600);
 
-/// The grant a signed assertion is exchanged by (the service account page).
-const JWT_BEARER: &str = "urn:ietf:params:oauth:grant-type:jwt-bearer";
-
-/// The header of every assertion: RS256, the one algorithm Google takes
-/// (the service account page, "only one value").
-const HEADER: &str = r#"{"alg":"RS256","typ":"JWT"}"#;
+/// The order an assertion's claims are signed in.
+const CLAIMS: [&str; 6] = ["aud", "exp", "iat", "iss", "scope", "sub"];
 
 /// The sign-in exchanging `refresh_token` for an access token, as the
 /// OAuth client `client_id` with its `client_secret` where it has one,
 /// its body sealed.
-#[must_use]
+///
+/// # Errors
+///
+/// Why Lunarlight writes no such request.
 pub fn refreshing(
     client_id: &str,
     client_secret: Option<&Secret>,
     refresh_token: &Secret,
-) -> Request {
-    let mut fields = vec![
-        ("grant_type", "refresh_token"),
-        ("client_id", client_id),
-        ("refresh_token", refresh_token.expose()),
-    ];
-    if let Some(secret) = client_secret {
-        fields.push(("client_secret", secret.expose()));
-    }
-    asking(TOKEN_URL.to_owned(), form(&fields))
+) -> Result<Request, String> {
+    let held = |secret: &Secret| secret_to_lunarlight(secret).map_err(unbridged);
+    let client = match client_secret {
+        Some(secret) => Client::post(client_id, held(secret)?),
+        None => Client::public(client_id),
+    };
+    presenting(
+        Grant::refresh(held(refresh_token)?),
+        &["grant_type", "client_id", "refresh_token", "client_secret"],
+        TOKEN_URL,
+        &client,
+    )
 }
 
 /// What a service account asserts, for a token acting for one user.
@@ -67,32 +65,38 @@ pub struct Assertion<'a> {
 impl Assertion<'_> {
     /// What is signed: its header and claims, each JSON in base64url,
     /// joined by a dot; it lasts [`LIFETIME`].
-    #[must_use]
-    pub fn signing_input(&self) -> String {
-        let issued = self.issued.as_second();
-        let claims = json!({
-            "iss": self.issuer,
-            "scope": self.scope,
-            "aud": TOKEN_URL,
-            "exp": issued.saturating_add(LIFETIME.as_secs()),
-            "iat": issued,
-            "sub": self.subject,
-        });
-        format!(
-            "{}.{}",
-            URL_SAFE_NO_PAD.encode(HEADER),
-            URL_SAFE_NO_PAD.encode(claims.to_string())
+    ///
+    /// # Errors
+    ///
+    /// Where its issuer or subject is empty, or it ends past the last
+    /// second a timestamp holds.
+    pub fn signing_input(&self) -> Result<String, String> {
+        lunarlight_oauth::Assertion::new(
+            self.issuer,
+            self.subject,
+            TOKEN_URL,
+            self.issued,
+            LIFETIME.unsigned_abs(),
         )
+        .claim("scope", self.scope)
+        .order(&CLAIMS)
+        .signing_input(Algorithm::RsaPkcs1Sha256)
+        .map_err(|refused| refused.to_string())
     }
 }
 
 /// The sign-in exchanging the assertion `signing_input`, signed as
 /// `signature`, for an access token, its body sealed.
-#[must_use]
-pub fn asserting(signing_input: &str, signature: &[u8]) -> Request {
+///
+/// # Errors
+///
+/// Why Lunarlight writes no such request.
+pub fn asserting(signing_input: &str, signature: &[u8]) -> Result<Request, String> {
     let assertion = format!("{signing_input}.{}", URL_SAFE_NO_PAD.encode(signature));
-    asking(
-        TOKEN_URL.to_owned(),
-        form(&[("grant_type", JWT_BEARER), ("assertion", &assertion)]),
+    presenting(
+        Grant::jwt_bearer(lunarlight_secret::Secret::new(assertion)),
+        &["grant_type", "assertion"],
+        TOKEN_URL,
+        &Client::unnamed(),
     )
 }

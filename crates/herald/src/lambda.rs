@@ -16,7 +16,8 @@ use std::collections::BTreeMap;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use herald_aws::{
-    ACCESS_KEY_ID, Endpoint, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN, Signing, configured, signed,
+    ACCESS_KEY_ID, ENDPOINT_URL, Endpoint, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN, Signing,
+    Unsigned, base_refused, configured, region_refused, signed,
 };
 use herald_compose::{Composed, Host as _, Hosting, Left, Told};
 use herald_config::{Config, Uses};
@@ -64,6 +65,14 @@ pub(crate) const EVENT_MOST: &str = "HERALD_LAMBDA_EVENT_MOST";
 /// <https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html>.
 pub(crate) const EVENT_LIMIT: usize = 1024 * 1024;
 
+/// Why the function's role, or how it hands itself work, could not be read.
+enum Unread {
+    /// A variable Lambda sets is not set.
+    Unset(&'static str),
+    /// A variable is set to what no request can be signed for, and why.
+    Unsigned(String),
+}
+
 /// The function's region and its role's credentials, as Lambda sets them.
 struct Role {
     region: String,
@@ -77,31 +86,52 @@ impl Role {
     ///
     /// # Errors
     ///
-    /// The variable Lambda left unset.
-    async fn read(vars: &BTreeMap<String, String>) -> Result<Self, &'static str> {
+    /// The variable Lambda left unset, or a region no request can be signed
+    /// for.
+    async fn read(vars: &BTreeMap<String, String>) -> Result<Self, Unread> {
         let secrets = EnvSecrets::from_vars(vars.clone());
         let [id, key, token] = CREDENTIALS;
+        let region = vars.get(REGION).ok_or(Unread::Unset(REGION))?.clone();
+        if let Some(why) = region_refused(&region) {
+            return Err(Unread::Unsigned(format!("{REGION} is set, but {why}")));
+        }
         Ok(Self {
-            region: vars.get(REGION).ok_or(REGION)?.clone(),
-            access_key_id: secrets.secret(id).await.map_err(|_| id)?,
-            secret_access_key: secrets.secret(key).await.map_err(|_| key)?,
+            region,
+            access_key_id: secrets.secret(id).await.map_err(|_| Unread::Unset(id))?,
+            secret_access_key: secrets.secret(key).await.map_err(|_| Unread::Unset(key))?,
             session_token: secrets.secret(token).await.ok(),
         })
     }
 
     /// Where `service` is reached in the function's region, or where the
     /// variable naming its endpoint, after `variable`, names.
-    fn endpoint(&self, service: &str, variable: &str, vars: &BTreeMap<String, String>) -> Endpoint {
-        Endpoint::new(
-            service,
-            &self.region,
-            configured(variable, |name| vars.get(name).map(String::as_str)),
-        )
+    ///
+    /// # Errors
+    ///
+    /// An endpoint so named that no request can be signed for.
+    fn endpoint(
+        &self,
+        service: &str,
+        variable: &str,
+        vars: &BTreeMap<String, String>,
+    ) -> Result<Endpoint, String> {
+        let given = configured(variable, |name| vars.get(name).map(String::as_str));
+        if let Some(why) = given.and_then(base_refused) {
+            return Err(format!(
+                "{ENDPOINT_URL}_{} or {ENDPOINT_URL} names an endpoint for {service}, but {why}",
+                variable.to_ascii_uppercase()
+            ));
+        }
+        Ok(Endpoint::new(service, &self.region, given))
     }
 
     /// `request` to `service` at `endpoint`'s `path`, of the media `kind`,
     /// with the `x-amz-` headers `amz`, signed with the role's credentials
     /// at `now`.
+    ///
+    /// # Errors
+    ///
+    /// Why it cannot be signed, so that it is not sent.
     fn signed(
         &self,
         request: Request,
@@ -109,7 +139,7 @@ impl Role {
         service: &str,
         (kind, amz): (&str, &[(&str, &str)]),
         now: Timestamp,
-    ) -> Request {
+    ) -> Result<Request, Unsigned> {
         signed(
             request,
             &endpoint.canonical(path),
@@ -142,12 +172,15 @@ impl Handing {
     ///
     /// # Errors
     ///
-    /// The variable Lambda left unset.
-    async fn read(vars: &BTreeMap<String, String>) -> Result<Self, &'static str> {
+    /// The variable Lambda left unset, or a region or an endpoint no
+    /// request can be signed for.
+    async fn read(vars: &BTreeMap<String, String>) -> Result<Self, Unread> {
         let role = Role::read(vars).await?;
         Ok(Self {
-            function: vars.get(FUNCTION).ok_or(FUNCTION)?.clone(),
-            endpoint: role.endpoint(SERVICE, SERVICE, vars),
+            function: vars.get(FUNCTION).ok_or(Unread::Unset(FUNCTION))?.clone(),
+            endpoint: role
+                .endpoint(SERVICE, SERVICE, vars)
+                .map_err(Unread::Unsigned)?,
             role,
             most: vars
                 .get(EVENT_MOST)
@@ -159,7 +192,11 @@ impl Handing {
 
     /// The request that invokes the function with the event `event`, not
     /// waiting for it to finish, signed at `now`.
-    fn invocation(&self, event: Vec<u8>, now: Timestamp) -> Request {
+    ///
+    /// # Errors
+    ///
+    /// Why it cannot be signed, so that it is not sent.
+    fn invocation(&self, event: Vec<u8>, now: Timestamp) -> Result<Request, Unsigned> {
         let path = format!("/2015-03-31/functions/{}/invocations", self.function);
         let request =
             Request::new(Method::Post, SecretText::plain(self.endpoint.at(&path))).body(event);
@@ -185,10 +222,15 @@ pub(crate) async fn managed(
     vars: &BTreeMap<String, String>,
     connect: Connect<'_>,
 ) -> Result<BTreeMap<String, String>, String> {
-    let role = Role::read(vars).await.map_err(|unset| {
-        format!("{SECRETS_ARN} names a secret, and {unset} is not set to read it with")
+    let role = Role::read(vars).await.map_err(|unread| match unread {
+        Unread::Unset(unset) => {
+            format!("{SECRETS_ARN} names a secret, and {unset} is not set to read it with")
+        }
+        Unread::Unsigned(why) => format!("{SECRETS_ARN} names a secret, and {why}"),
     })?;
-    let endpoint = role.endpoint(SECRETS_SERVICE, SECRETS_ENDPOINT, vars);
+    let endpoint = role
+        .endpoint(SECRETS_SERVICE, SECRETS_ENDPOINT, vars)
+        .map_err(|why| format!("{SECRETS_ARN} names a secret, and {why}"))?;
     let http = connect.reach(endpoint.url())?;
     let body = json!({ "SecretId": arn }).to_string().into_bytes();
     let request = Request::new(Method::Post, SecretText::plain(endpoint.at("/"))).body(body);
@@ -200,6 +242,7 @@ pub(crate) async fn managed(
         SystemClock.now(),
     );
     let unread = |why: String| format!("the secret {arn} could not be read: {why}");
+    let request = request.map_err(|unsigned| unread(unsigned.to_string()))?;
     let response = http
         .send(request)
         .await
@@ -477,7 +520,11 @@ impl Function<'_, '_> {
                     handing.most
                 )));
             } else {
-                match http.send(handing.invocation(event, now)).await {
+                let sent = match handing.invocation(event, now) {
+                    Ok(request) => http.send(request).await.map_err(|error| error.to_string()),
+                    Err(unsigned) => Err(unsigned.to_string()),
+                };
+                match sent {
                     Ok(response) if response.succeeded() => return,
                     Ok(response) => self.log(&Told::warn(format!(
                         "the work could not be handed on, as Lambda answered {}; it is done now",
@@ -519,7 +566,8 @@ pub(crate) async fn lambda(
             let http = connect.reach(handing.endpoint.url())?;
             (Some((handing, http)), None)
         }
-        Err(unset) => (None, Some(unset)),
+        Err(Unread::Unset(unset)) => (None, Some(format!("{unset} is not set"))),
+        Err(Unread::Unsigned(why)) => (None, Some(why)),
     };
     let function = Function {
         composed,
@@ -528,9 +576,9 @@ pub(crate) async fn lambda(
         handing,
         out: RefCell::new(out),
     };
-    if let Some(unset) = unhanded {
+    if let Some(unhanded) = unhanded {
         function.log(&Told::warn(format!(
-            "{unset} is not set, so the work a request leaves is done before the next request is taken rather than handed to the function again"
+            "{unhanded}, so the work a request leaves is done before the next request is taken rather than handed to the function again"
         )));
     }
     Ok(Box::pin(function.run()).await)

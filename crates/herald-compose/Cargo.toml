@@ -29,6 +29,7 @@ herald-dest-teams.workspace = true
 herald-core.workspace = true
 herald-flows.workspace = true
 herald-kinds.workspace = true
+herald-lunarlight.workspace = true
 herald-models.workspace = true
 herald-ports.workspace = true
 herald-records.workspace = true
@@ -51,6 +52,7 @@ herald-store-repo-variables.workspace = true
 herald-store-sqlite.workspace = true
 herald-testing = { workspace = true, optional = true }
 jiff.workspace = true
+lunarlight-egress.workspace = true
 pulldown-cmark.workspace = true
 serde_json.workspace = true
 url.workspace = true

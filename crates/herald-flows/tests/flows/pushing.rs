@@ -138,15 +138,26 @@ impl Sender {
     /// [`Sender::of`], the run's variables `HERALD_ID_TOKEN` and
     /// `HERALD_ID_TOKEN_2` holding `tokens`.
     fn reading(config: Config, tokens: (&str, &str), answers: &[(&str, u16, &str)]) -> Self {
+        Self::asking_at(
+            config,
+            (tokens, "https://actions.example/idtoken?api-version=2.0"),
+            answers,
+        )
+    }
+
+    /// [`Sender::reading`], GitHub Actions taking requests for ID tokens at
+    /// `url`.
+    fn asking_at(
+        config: Config,
+        (tokens, url): ((&str, &str), &str),
+        answers: &[(&str, u16, &str)],
+    ) -> Self {
         let secrets = FakeSecrets::default()
             .with("PUSH_KEY", str::from_utf8(&OLD).unwrap())
             .with("HERALD_MARKER", "marker-key")
             .with("HERALD_ID_TOKEN", tokens.0)
             .with("HERALD_ID_TOKEN_2", tokens.1)
-            .with(
-                PushOptions::ACTIONS_URL,
-                "https://actions.example/idtoken?api-version=2.0",
-            )
+            .with(PushOptions::ACTIONS_URL, url)
             .with(PushOptions::ACTIONS_TOKEN, "asking");
         let prepared =
             pollster::block_on(prepare(&config, &secrets, &FakeSigner, Uses::Announces)).unwrap();
@@ -459,6 +470,23 @@ fn a_run_on_github_actions_asks_for_a_fresh_id_token_for_each_push() {
         stop(&unreached.announced(&event("v1"))),
         Stop::Unreachable(said) if said.starts_with("the run's ID token: ")
     ));
+}
+
+#[test]
+fn a_ci_whose_address_is_plain_http_to_another_host_is_asked_for_no_id_token() {
+    let refused = Sender::asking_at(
+        configured("", "credential = \"id-token\""),
+        (("", ""), "http://actions.example/idtoken"),
+        &[],
+    );
+    assert_eq!(
+        stop(&refused.announced(&event("v1"))),
+        &Stop::Refused(format!(
+            "{} is neither https nor http to this machine, so the run's ID token is not asked of it",
+            PushOptions::ACTIONS_URL
+        ))
+    );
+    assert_eq!(refused.script.seen(), Vec::<String>::new());
 }
 
 #[test]

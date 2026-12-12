@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import module from "../pkg/herald_wasm_bg.wasm";
 import { Herald, answered, composeOnce, envHost, fetching, load, rounds, said, webStream } from "../host.mjs";
 import files from "./files.mjs";
-import { d1, transacted } from "./sql.mjs";
+import { transacted } from "./sql.mjs";
 import config from "./herald.toml";
 
 function socket(webSocket) {
@@ -59,7 +59,7 @@ function host(env, storage) {
     streams,
     ai: (binding) => bound(env, { binding }),
     sql: {
-      d1: (at) => d1(bound(env, at)),
+      d1: (at) => bound(env, at),
       "durable-object": (at) => storage ?? reached(bound(env, at), at.object),
     },
   });

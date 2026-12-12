@@ -25,11 +25,13 @@ enum Until {
     Ever,
 }
 
-/// One value held, by the name it is shown as.
+/// One value held, by the name it is shown as, and when it expires where
+/// it was sent minted with an expiry.
 #[derive(Debug)]
 struct Held {
     secret: Secret,
     until: Until,
+    expires: Option<Timestamp>,
 }
 
 /// What the scrubber matches each text against, built from the values held
@@ -83,9 +85,16 @@ impl Hidden {
         self.clock.as_ref().map(|clock| clock.now())
     }
 
+    /// When the value `value` expires, where it is held and was sent
+    /// minted with an expiry.
+    fn expires(&self, value: &str) -> Option<Timestamp> {
+        self.held.get(value).and_then(|held| held.expires)
+    }
+
     /// `secret` held until `until`, or longer where it is held longer, and
-    /// shown by the name of the one held longest.
-    fn hold(&mut self, secret: &Secret, until: Until) {
+    /// shown by the name of the one held longest, with when it expires
+    /// where `expires` or the value held says.
+    fn hold(&mut self, secret: &Secret, until: Until, expires: Option<Timestamp>) {
         let value = secret.expose();
         if value.trim().is_empty() {
             return;
@@ -96,6 +105,7 @@ impl Hidden {
                 *held = Held {
                     secret: secret.clone(),
                     until,
+                    expires: expires.or(held.expires),
                 };
                 self.matcher = None;
             }
@@ -105,6 +115,7 @@ impl Hidden {
                     Held {
                         secret: secret.clone(),
                         until,
+                        expires,
                     },
                 );
                 self.matcher = None;
@@ -230,12 +241,14 @@ impl Scrubber {
         let value = secret.expose();
         let lines = value.lines().filter(|line| *line != value);
         for part in std::iter::once(value).chain(lines) {
-            hidden.hold(&Secret::new(secret.name(), part), Until::Ever);
+            hidden.hold(&Secret::new(secret.name(), part), Until::Ever, None);
         }
     }
 
     /// Every secret `request` carries in its URL or a header known until it
-    /// can no longer be valid.
+    /// can no longer be valid: a value sent minted with an expiry is held
+    /// until [`Scrubber::MARGIN`] past it however it is sent again, an
+    /// expiry being something a Lunarlight secret does not carry.
     pub fn sent(&self, request: &Request) {
         let texts =
             std::iter::once(&request.url).chain(request.headers.iter().map(|(_, text)| text));
@@ -249,12 +262,13 @@ impl Scrubber {
                 Segment::Plain(_) => None,
             })
         {
-            let until = match (secret.expires(), now) {
+            let expires = secret.expires().or_else(|| hidden.expires(secret.expose()));
+            let until = match (expires, now) {
                 (Some(expires), Some(_)) => Until::At(expires + Self::MARGIN),
                 (None, Some(now)) => Until::At(now + Self::RETAINED),
                 (_, None) => Until::Ever,
             };
-            hidden.hold(secret, until);
+            hidden.hold(secret, until, expires);
         }
     }
 

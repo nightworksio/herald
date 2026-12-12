@@ -1887,7 +1887,7 @@ An AWS DynamoDB table.
 | `layers.<name>.store.secret_access_key.secret` | string | The secret's name. |
 | `layers.<name>.store.session_token` | table | The secret holding a session token, sent where it is set; `AWS_SESSION_TOKEN` where absent. |
 | `layers.<name>.store.session_token.secret` | string | The secret's name. |
-| `layers.<name>.store.table` | string | The table, with the string partition key `directory` and the string sort key `name`; `herald` where absent. |
+| `layers.<name>.store.table` | string | The table, with the string partition key `pk` and the string sort key `sk`; `herald` where absent. |
 
 ### `layers.<name>.store` of kind `git-branch`
 
@@ -3757,17 +3757,17 @@ A container image's tags on any registry serving the OCI Distribution API.
 
 ### `sources.<name>` of kind `feed`
 
-An RSS or Atom feed's entries.
+An RSS, Atom or JSON Feed feed's entries.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
-| `sources.<name>` | table | An RSS or Atom feed's entries. |
+| `sources.<name>` | table | An RSS, Atom or JSON Feed feed's entries. |
 | `sources.<name>.backfill` | integer | How many of the newest entries the first poll announces; none where absent (ADR-0003). |
 | `sources.<name>.kind` | string |  |
 | `sources.<name>.page` | integer | How many of the newest entries one poll reads; 30 where absent. |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB" where absent, and at most four times that. |
 | `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
-| `sources.<name>.url` | string | The feed's URL, RSS 2.0 or Atom 1.0. |
+| `sources.<name>.url` | string | The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1. |
 
 ### `sources.<name>` of kind `herald`
 
@@ -4068,7 +4068,7 @@ An AWS DynamoDB table.
 | `store.secret_access_key.secret` | string | The secret's name. |
 | `store.session_token` | table | The secret holding a session token, sent where it is set; `AWS_SESSION_TOKEN` where absent. |
 | `store.session_token.secret` | string | The secret's name. |
-| `store.table` | string | The table, with the string partition key `directory` and the string sort key `name`; `herald` where absent. |
+| `store.table` | string | The table, with the string partition key `pk` and the string sort key `sk`; `herald` where absent. |
 
 ### `store` of kind `git-branch`
 

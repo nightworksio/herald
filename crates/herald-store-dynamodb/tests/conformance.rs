@@ -11,10 +11,12 @@ mod conformance {
     use std::collections::BTreeMap;
     use std::sync::Mutex;
 
-    use herald_ports::{Http, HttpError, Request, Response, Secret, StoreError};
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
+    use herald_ports::{Http, HttpError, RecordOptions, Request, Response, Secret, StoreError};
     use herald_records::{RecordBackend, Wrote};
     use herald_store_dynamodb::StoreOptions;
-    use herald_store_dynamodb::{Credentials, Dynamodb, DynamodbRecords, DynamodbStore};
+    use herald_store_dynamodb::{Credentials, Dynamodb, DynamodbStore};
     use herald_testing::{FakeClock, FakeSecrets, store_conformance};
     use serde_json::{Value, json};
 
@@ -48,30 +50,25 @@ mod conformance {
         )
     }
 
-    fn key(body: &Value, at: &str) -> (String, String) {
-        let s = |attribute: &str| {
-            body.pointer(&format!("/{at}/{attribute}/S"))
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned()
-        };
-        (s("directory"), s("name"))
+    fn text<'a>(body: &'a Value, pointer: &str) -> &'a str {
+        body.pointer(pointer)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
     }
 
-    fn holds(condition: &str, body: &Value, current: Option<&Value>) -> bool {
-        let held = |attribute: &str, kind: &str| {
-            current.and_then(|item| item.pointer(&format!("/{attribute}/{kind}")))
-        };
-        let asked = |value: &str, kind: &str| {
-            body.pointer(&format!("/ExpressionAttributeValues/{value}/{kind}"))
-        };
-        match condition {
-            "attribute_not_exists(#n)" => current.is_none(),
-            "#e = :e AND #v = :v" => {
-                current.is_some()
-                    && held("epoch", "S") == asked(":e", "S")
-                    && held("version", "N") == asked(":v", "N")
-            }
+    fn key(body: &Value, at: &str) -> (String, String) {
+        (
+            text(body, &format!("/{at}/pk/S")).to_owned(),
+            text(body, &format!("/{at}/sk/S")).to_owned(),
+        )
+    }
+
+    fn holds(body: &Value, current: Option<&Value>) -> bool {
+        match text(body, "/ConditionExpression") {
+            "attribute_not_exists(#pk)" => current.is_none(),
+            "#stamp = :stamp" => current.is_some_and(|item| {
+                text(item, "/stamp/S") == text(body, "/ExpressionAttributeValues/:stamp/S")
+            }),
             _ => false,
         }
     }
@@ -91,47 +88,37 @@ mod conformance {
                     None => reply(200, &json!({})),
                 },
                 "Query" => {
-                    let directory = body
-                        .pointer("/ExpressionAttributeValues/:d/S")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
-                    let after = body
-                        .pointer("/ExclusiveStartKey/name/S")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
-                    let names: Vec<&String> = self
+                    assert_eq!(
+                        text(body, "/KeyConditionExpression"),
+                        "#pk = :pk AND begins_with(#sk, :sk)"
+                    );
+                    let partition = text(body, "/ExpressionAttributeValues/:pk/S");
+                    let under = text(body, "/ExpressionAttributeValues/:sk/S");
+                    let after = text(body, "/ExclusiveStartKey/sk/S");
+                    let found: Vec<&Value> = self
                         .items
-                        .keys()
-                        .filter(|(d, name)| d == directory && name.as_str() > after)
-                        .map(|(_, name)| name)
-                        .collect();
-                    let page: Vec<Value> = names
                         .iter()
-                        .take(PAGE)
-                        .map(|name| {
-                            let item = self.items.get(&(directory.to_owned(), (*name).clone()));
-                            json!({ "name": item.and_then(|item| item.get("name")) })
+                        .filter(|((pk, sk), _)| {
+                            pk == partition && sk.starts_with(under) && sk.as_str() > after
                         })
+                        .map(|(_, item)| item)
                         .collect();
-                    let mut answer = json!({ "Items": page });
-                    if names.len() > PAGE
+                    let mut answer =
+                        json!({ "Items": found.iter().take(PAGE).collect::<Vec<_>>() });
+                    if found.len() > PAGE
                         && let (Some(last), Some(object)) =
-                            (names.get(PAGE - 1), answer.as_object_mut())
+                            (found.get(PAGE - 1), answer.as_object_mut())
                     {
                         object.insert(
                             "LastEvaluatedKey".to_owned(),
-                            json!({ "directory": { "S": directory }, "name": { "S": last } }),
+                            json!({ "pk": last.get("pk"), "sk": last.get("sk") }),
                         );
                     }
                     reply(200, &answer)
                 }
                 "PutItem" => {
                     let at = key(body, "Item");
-                    let condition = body
-                        .get("ConditionExpression")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
-                    if !holds(condition, body, self.items.get(&at)) {
+                    if !holds(body, self.items.get(&at)) {
                         return failed("ConditionalCheckFailedException");
                     }
                     self.items
@@ -140,11 +127,7 @@ mod conformance {
                 }
                 "DeleteItem" => {
                     let at = key(body, "Key");
-                    let condition = body
-                        .get("ConditionExpression")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
-                    if !holds(condition, body, self.items.get(&at)) {
+                    if !holds(body, self.items.get(&at)) {
                         return failed("ConditionalCheckFailedException");
                     }
                     self.items.remove(&at);
@@ -161,7 +144,7 @@ mod conformance {
                 request
                     .headers
                     .iter()
-                    .find(|(header, _)| header == name)
+                    .find(|(header, _)| header.eq_ignore_ascii_case(name))
                     .map(|(_, value)| value.expose())
                     .unwrap_or_default()
             };
@@ -197,8 +180,14 @@ mod conformance {
         FakeClock::at("2026-11-05T23:00:00Z".parse().unwrap())
     }
 
+    fn kept<H: Http>(http: H, nonce: &str) -> DynamodbStore<H, FakeClock> {
+        table()
+            .store(http, clock(), nonce.to_owned(), RecordOptions::default())
+            .unwrap()
+    }
+
     fn store(model: &Table) -> DynamodbStore<&Table, FakeClock> {
-        table().store(model, clock(), "seed".to_owned())
+        kept(model, "run")
     }
 
     #[test]
@@ -252,10 +241,10 @@ mod conformance {
     }
 
     #[test]
-    fn a_directory_is_listed_page_by_page_and_removing_what_is_gone_counts() {
+    fn a_record_is_an_item_in_lunarlight_s_layout_listed_page_by_page() {
         let model = Table::default();
         let kept = store(&model);
-        let records: &DynamodbRecords<&Table, FakeClock> = kept.records();
+        let records = kept.records();
         for name in ["a", "b", "c", "d", "e"] {
             assert_eq!(
                 pollster::block_on(records.write(&format!("ledger/{name}.json"), b"{}", None)),
@@ -267,16 +256,22 @@ mod conformance {
             .unwrap()
             .unwrap();
         assert_eq!(
+            model
+                .model
+                .lock()
+                .unwrap()
+                .items
+                .get(&("herald/".to_owned(), "/ledger/a.json/".to_owned())),
+            Some(&json!({
+                "pk": { "S": "herald/" },
+                "sk": { "S": "/ledger/a.json/" },
+                "value": { "B": STANDARD.encode(b"{}") },
+                "stamp": { "S": read.token },
+            }))
+        );
+        assert_eq!(
             pollster::block_on(records.write("ledger/a.json", b"[]", Some("0"))),
             Ok(Wrote::Conflict)
-        );
-        assert_eq!(
-            pollster::block_on(records.remove("ledger/a.json", "0")),
-            Ok(Wrote::Conflict)
-        );
-        assert_eq!(
-            pollster::block_on(records.remove("ledger/a.json", &read.token)),
-            Ok(Wrote::Written)
         );
         assert_eq!(
             pollster::block_on(records.remove("ledger/a.json", &read.token)),
@@ -291,41 +286,39 @@ mod conformance {
             .unwrap();
         assert_ne!(remade.token, read.token);
         assert_eq!(
-            pollster::block_on(records.remove("ledger/a.json", &read.token)),
-            Ok(Wrote::Conflict)
-        );
-        assert_eq!(
             pollster::block_on(records.write("ledger/a.json", b"[1]", Some(&remade.token))),
             Ok(Wrote::Written)
         );
-        let updated = pollster::block_on(records.read("ledger/a.json"))
-            .unwrap()
-            .unwrap();
-        let epoch = remade.token.strip_suffix(".1").unwrap();
-        assert_eq!(updated.token, format!("{epoch}.2"));
         assert_eq!(
             pollster::block_on(records.write("ledger/a.json", b"[2]", Some(&remade.token))),
             Ok(Wrote::Conflict)
         );
         assert_eq!(
-            pollster::block_on(records.write("ledger/a.json", b"[]", Some(&read.token))),
-            Ok(Wrote::Conflict)
-        );
-        assert_eq!(
-            pollster::block_on(records.write("top", b"{}", None)),
+            pollster::block_on(records.write("ledger/f.json", &[0xff], None)),
             Ok(Wrote::Written)
-        );
-        assert!(pollster::block_on(records.read("top")).unwrap().is_some());
-        assert_eq!(
-            pollster::block_on(records.write("ledger/b.json", &[0xff], None)),
-            Err(StoreError::Corrupt {
-                reason: "a record is not UTF-8 text".to_owned()
-            })
         );
     }
 
     #[test]
-    fn a_missing_table_a_refusal_and_a_corrupt_item_are_each_said() {
+    fn each_versionstamp_is_the_run_s_nonce_and_a_count_no_two_stores_of_the_run_repeat() {
+        let model = Table::default();
+        let stamp = |nonce: &str, at: &str| {
+            let records = kept(&model, nonce);
+            let records = records.records();
+            pollster::block_on(records.write(at, b"{}", None)).unwrap();
+            pollster::block_on(records.read(at)).unwrap().unwrap().token
+        };
+        let first = stamp("run-a", "ledger/a.json");
+        let again = stamp("run-a", "ledger/b.json");
+        let other = stamp("run-b", "ledger/c.json");
+        assert!(first.starts_with("run-a-"), "{first}");
+        assert!(again.starts_with("run-a-"), "{again}");
+        assert_ne!(first, again);
+        assert!(other.starts_with("run-b-"), "{other}");
+    }
+
+    #[test]
+    fn a_missing_table_a_refusal_and_a_foreign_item_are_each_said() {
         let model = Table::default();
         let kept = store(&model);
         let records = kept.records();
@@ -337,7 +330,7 @@ mod conformance {
         assert_eq!(
             pollster::block_on(records.read("ledger/a.json")),
             Err(StoreError::Unavailable {
-                reason: "the table herald does not exist in eu-west-1; make it with the string partition key directory and the string sort key name".to_owned()
+                reason: "the key-value store could not be reached: DynamoDB answered 400 ResourceNotFoundException".to_owned()
             })
         );
         model.model.lock().unwrap().fail =
@@ -345,46 +338,20 @@ mod conformance {
         assert_eq!(
             pollster::block_on(records.write("ledger/a.json", b"{}", None)),
             Err(StoreError::Unavailable {
-                reason: "DynamoDB refused it: no".to_owned()
+                reason: "the key-value store could not be reached: DynamoDB answered 500 InternalServerError".to_owned()
             })
         );
-        model.model.lock().unwrap().fail = Some((
-            "DeleteItem".to_owned(),
-            400,
-            "AccessDeniedException".to_owned(),
-        ));
-        assert!(pollster::block_on(records.remove("ledger/a.json", "e.1")).is_err());
         model.model.lock().unwrap().fail = None;
         model.model.lock().unwrap().items.insert(
-            ("ledger".to_owned(), "x.json".to_owned()),
-            json!({ "name": { "S": "x.json" } }),
+            ("herald/".to_owned(), "/ledger/x.json/".to_owned()),
+            json!({ "pk": { "S": "herald/" }, "sk": { "S": "/ledger/x.json/" } }),
         );
         assert_eq!(
             pollster::block_on(records.read("ledger/x.json")),
-            Err(StoreError::Corrupt {
-                reason: "a record's item is not a body, an epoch and a version".to_owned()
+            Err(StoreError::Unavailable {
+                reason: "the key-value store could not be reached: the table holds an item that is not this store's".to_owned()
             })
         );
-        model.model.lock().unwrap().items.insert(
-            ("ledger".to_owned(), "y.json".to_owned()),
-            json!({ "name": { "N": "1" } }),
-        );
-        assert_eq!(
-            pollster::block_on(records.list("ledger")),
-            Err(StoreError::Corrupt {
-                reason: "a record's name is not text".to_owned()
-            })
-        );
-        for unparsed in ["1", "e.x"] {
-            assert_eq!(
-                pollster::block_on(records.write("ledger/z.json", b"{}", Some(unparsed))),
-                Ok(Wrote::Conflict)
-            );
-            assert_eq!(
-                pollster::block_on(records.remove("ledger/z.json", unparsed)),
-                Ok(Wrote::Conflict)
-            );
-        }
     }
 
     #[derive(Debug)]
@@ -396,32 +363,51 @@ mod conformance {
         }
     }
 
-    #[derive(Debug)]
-    struct Blank;
-
-    impl Http for Blank {
-        async fn send(&self, _: Request) -> Result<Response, HttpError> {
-            Ok(Response {
-                status: 503,
-                headers: Vec::new(),
-                body: Vec::new(),
-            })
-        }
-    }
-
     #[test]
-    fn a_table_that_cannot_be_reached_or_answers_nothing_is_unavailable() {
-        let unreachable = table().store(Unreachable, clock(), "seed".to_owned());
+    fn a_table_that_cannot_be_reached_is_unavailable() {
+        let unreachable = kept(Unreachable, "seed");
         assert!(matches!(
             pollster::block_on(unreachable.records().read("ledger/a.json")),
             Err(StoreError::Unavailable { .. })
         ));
-        let blank = table().store(Blank, clock(), "seed".to_owned());
-        assert_eq!(
-            pollster::block_on(blank.records().list("ledger")),
-            Err(StoreError::Unavailable {
-                reason: "DynamoDB refused it: DynamoDB answered 503".to_owned()
-            })
+    }
+
+    #[test]
+    fn a_credential_or_a_region_lunarlight_cannot_sign_with_is_refused_before_the_store_is_made() {
+        let expiring = Dynamodb::new(
+            "herald",
+            "eu-west-1",
+            Some("http://localhost:8000/"),
+            Credentials {
+                access_key_id: Secret::new("AWS_ACCESS_KEY_ID", "AKID"),
+                secret_access_key: Secret::new("AWS_SECRET_ACCESS_KEY", "secret"),
+                session_token: Some(Secret::expiring(
+                    "AWS_SESSION_TOKEN",
+                    "t",
+                    "2026-11-05T23:00:00Z".parse().unwrap(),
+                )),
+            },
+        );
+        let model = Table::default();
+        assert!(
+            expiring
+                .store(&model, clock(), "seed".to_owned(), RecordOptions::default())
+                .is_err()
+        );
+        let unsigned = Dynamodb::new(
+            "herald",
+            "eu west",
+            Some("http://localhost:8000/"),
+            Credentials {
+                access_key_id: Secret::new("AWS_ACCESS_KEY_ID", "AKID"),
+                secret_access_key: Secret::new("AWS_SECRET_ACCESS_KEY", "secret"),
+                session_token: None,
+            },
+        );
+        assert!(
+            unsigned
+                .store(&model, clock(), "seed".to_owned(), RecordOptions::default())
+                .is_err()
         );
     }
 
@@ -450,6 +436,21 @@ mod conformance {
             pollster::block_on(Dynamodb::reached(&given, &FakeSecrets::default())).err(),
             Some(
                 "AWS_ACCESS_KEY_ID is not set; the dynamodb store signs its requests with it"
+                    .to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn a_region_set_that_no_request_can_be_signed_for_is_refused() {
+        let secrets = FakeSecrets::default()
+            .with("AWS_ACCESS_KEY_ID", "AKID")
+            .with("AWS_SECRET_ACCESS_KEY", "secret")
+            .with("AWS_REGION", "eu west");
+        assert_eq!(
+            pollster::block_on(Dynamodb::reached(&StoreOptions::default(), &secrets)).err(),
+            Some(
+                "AWS_REGION is set, but it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\""
                     .to_owned()
             )
         );

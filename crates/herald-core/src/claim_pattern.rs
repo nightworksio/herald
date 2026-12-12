@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::pattern::Pattern;
+use lunarlight_glob::{Glob, Options};
 
 /// What stands for other characters in a pattern.
 const WILDCARDS: [char; 2] = ['*', '?'];
@@ -14,6 +14,9 @@ const WILDCARDS: [char; 2] = ['*', '?'];
 pub struct ClaimPattern(String);
 
 impl ClaimPattern {
+    /// The most bytes a pattern is written in.
+    pub const MOST: usize = lunarlight_glob::MOST_BYTES;
+
     /// The pattern `text` writes.
     #[must_use]
     pub fn new(text: impl Into<String>) -> Self {
@@ -43,16 +46,11 @@ impl ClaimPattern {
             .is_some_and(|owner| !owner.is_empty() && !owner.contains(WILDCARDS))
     }
 
-    /// Whether the whole of `claim` matches it.
+    /// Whether the whole of `claim` matches it; a pattern of more than
+    /// [`Self::MOST`] bytes matches nothing.
     #[must_use]
     pub fn matches(&self, claim: &str) -> bool {
-        let wanted: Vec<&str> = self.0.split('/').collect();
-        let parts: Vec<&str> = claim.split('/').collect();
-        wanted.len() == parts.len()
-            && wanted
-                .iter()
-                .zip(&parts)
-                .all(|(wanted, part)| Pattern::new(*wanted).matches(part))
+        Glob::with(&self.0, Options::new().deep(false)).is_ok_and(|glob| glob.matches(claim))
     }
 }
 

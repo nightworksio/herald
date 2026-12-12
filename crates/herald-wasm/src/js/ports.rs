@@ -1,17 +1,20 @@
 use std::future::Future;
 
 use herald_compose::{Reaching, received};
+use herald_lunarlight::Herald;
 use herald_ports::{
-    Changed, Clock, Http, HttpError, Infer, InferError, Inference, Kv, KvError, Pair, Request,
-    Response, Secret, SecretError, Secrets, Sql, SqlError, Stamped, Statement, Value, Versionstamp,
+    Changed, Clock, Http, HttpError, Infer, InferError, Inference, Request, Response, Secret,
+    SecretError, Secrets, Sql, SqlError, Statement, Value,
 };
 use jiff::Timestamp;
 use js_sys::{Array, BigInt, Uint8Array};
+use lunarlight_store_d1::D1;
+use lunarlight_store_deno_kv::DenoKv;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
 
-use super::bindings::{AiObject, HostObject, KvObject, SqlObject};
-use super::{bytes, member, object, pairs, resolved, settled, strings, strings_of};
+use super::bindings::{AiObject, HostObject, SqlObject};
+use super::{bytes, member, object, pairs, resolved, settled};
 use crate::numbers::{count, integer, number};
 
 /// `Http` through the host's `fetch`, reaching what one base may.
@@ -60,7 +63,10 @@ impl Http for JsHttp {
                 .and_then(|status| u16::try_from(status).ok())
                 .ok_or_else(|| HttpError::unreachable("the host answered with no status"))?;
             if member(&answered, "larger").is_truthy() {
-                return Err(HttpError::Larger { most: request.most });
+                return Err(HttpError::Larger {
+                    most: request.most,
+                    status,
+                });
             }
             let response = Response {
                 status,
@@ -203,75 +209,40 @@ impl Sql for JsSql {
     }
 }
 
-/// A key-value store the host offers.
-pub(crate) struct JsKv(pub(crate) SendWrapper<KvObject>);
-
-fn stamp(value: &JsValue) -> Option<Versionstamp> {
-    value.as_string().map(Versionstamp)
+/// A database the host offers: a D1 binding through Lunarlight's D1 store,
+/// any other through its own `transaction(statements)`.
+pub(crate) enum JsDatabase {
+    /// A database offering `transaction(statements)`.
+    Host(JsSql),
+    /// A D1 binding, offering `prepare` and `batch`.
+    D1(Herald<D1>),
 }
 
-impl Kv for JsKv {
-    fn get(&self, key: &[String]) -> impl Future<Output = Result<Option<Stamped>, KvError>> + Send {
-        let kv = self.0.clone();
-        let key = strings(key);
-        SendWrapper::new(async move {
-            let found = settled(kv.get(&key)).await.map_err(KvError::unavailable)?;
-            Ok(
-                stamp(&member(&found, "versionstamp")).map(|versionstamp| Stamped {
-                    value: bytes(&member(&found, "value")),
-                    versionstamp,
-                }),
-            )
-        })
+impl JsDatabase {
+    /// The database `opened`, as the host handed it for `d1`, a D1 binding
+    /// where it is one.
+    pub(crate) fn opened(opened: JsValue, d1: bool) -> Self {
+        if d1 {
+            Self::D1(Herald(D1::new(opened)))
+        } else {
+            Self::Host(JsSql(SendWrapper::new(opened.unchecked_into())))
+        }
     }
+}
 
-    fn set_if(
-        &self,
-        key: &[String],
-        value: Vec<u8>,
-        expected: Option<Versionstamp>,
-    ) -> impl Future<Output = Result<Option<Versionstamp>, KvError>> + Send {
-        let kv = self.0.clone();
-        let key = strings(key);
-        SendWrapper::new(async move {
-            let expected = expected.map_or(JsValue::NULL, |stamp| JsValue::from_str(&stamp.0));
-            let value = Uint8Array::from(value.as_slice());
-            let set = settled(kv.set_if(&key, &value, &expected))
-                .await
-                .map_err(KvError::unavailable)?;
-            Ok(stamp(&set))
-        })
+impl Sql for JsDatabase {
+    async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Changed>, SqlError> {
+        match self {
+            Self::Host(sql) => sql.transaction(statements).await,
+            Self::D1(d1) => d1.transaction(statements).await,
+        }
     }
+}
 
-    fn delete_if(
-        &self,
-        key: &[String],
-        expected: Versionstamp,
-    ) -> impl Future<Output = Result<bool, KvError>> + Send {
-        let kv = self.0.clone();
-        let key = strings(key);
-        SendWrapper::new(async move {
-            let deleted = settled(kv.delete_if(&key, &expected.0))
-                .await
-                .map_err(KvError::unavailable)?;
-            Ok(deleted.as_bool() == Some(true))
-        })
-    }
+/// A Deno KV store the host offers, kept by Lunarlight's Deno KV store.
+pub(crate) type DenoStore = Herald<DenoKv>;
 
-    fn list(&self, prefix: &[String]) -> impl Future<Output = Result<Vec<Pair>, KvError>> + Send {
-        let kv = self.0.clone();
-        let prefix = strings(prefix);
-        SendWrapper::new(async move {
-            let listed = settled(kv.list(&prefix))
-                .await
-                .map_err(KvError::unavailable)?;
-            Ok(Array::from(&listed)
-                .iter()
-                .map(|pair| Pair {
-                    key: strings_of(&member(&pair, "key")),
-                    value: bytes(&member(&pair, "value")),
-                })
-                .collect())
-        })
-    }
+/// The Deno KV store `opened`, as the host handed it.
+pub(crate) fn deno_store(opened: JsValue) -> DenoStore {
+    Herald(DenoKv::new(opened))
 }

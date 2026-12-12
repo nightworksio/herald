@@ -15393,7 +15393,7 @@
           ]
         },
         {
-          "description": "An RSS or Atom feed's entries.",
+          "description": "An RSS, Atom or JSON Feed feed's entries.",
           "type": "object",
           "properties": {
             "backfill": {
@@ -15424,7 +15424,7 @@
               "minimum": 1
             },
             "url": {
-              "description": "The feed's URL, RSS 2.0 or Atom 1.0.",
+              "description": "The feed's URL, RSS 2.0, Atom 1.0 or JSON Feed 1.1.",
               "type": [
                 "string",
                 "object"
@@ -16320,7 +16320,7 @@
               "$ref": "#/$defs/SecretRef"
             },
             "table": {
-              "description": "The table, with the string partition key `directory` and the string\nsort key `name`; `herald` where absent.",
+              "description": "The table, with the string partition key `pk` and the string sort key\n`sk`; `herald` where absent.",
               "type": [
                 "string",
                 "object"

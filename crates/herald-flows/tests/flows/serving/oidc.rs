@@ -16,7 +16,11 @@ pub(crate) const ISSUER: &str = "https://issuer.example";
 pub(crate) const DISCOVERED: &str = "GET https://issuer.example/.well-known/openid-configuration";
 pub(crate) const KEYS: &str = "GET https://issuer.example/keys";
 pub(crate) const AUDIENCE: &str = "https://herald.example";
-const MODULUS: [u8; 4] = [0xc1, 2, 3, 4];
+const MODULUS: [u8; 256] = {
+    let mut modulus = [3; 256];
+    modulus[0] = 0xc1;
+    modulus
+};
 const EXPONENT: [u8; 3] = [1, 0, 1];
 const DEPLOYED: &[u8] = br#"{"id": "7", "project": "herald", "title": "Deployed"}"#;
 const EVENTS: &str = "/api/projects/herald/events";
@@ -54,6 +58,7 @@ pub(crate) fn run(id: &str) -> Value {
         "exp": now + 300,
         "iat": now - 10,
         "jti": format!("run-{}", RUNS.fetch_add(1, Ordering::Relaxed)),
+        "sub": "repo:org/ci:ref:refs/heads/main",
         "repository": "org/plugin",
         "repository_id": id,
     })

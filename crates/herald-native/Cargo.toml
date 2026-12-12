@@ -13,17 +13,19 @@ publish.workspace = true
 futures-util = { workspace = true, features = ["sink"] }
 herald-core.workspace = true
 herald-compose.workspace = true
+herald-lunarlight.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
+lunarlight-secret.workspace = true
+lunarlight-store.workspace = true
+lunarlight-store-postgres.workspace = true
+lunarlight-store-sqlite.workspace = true
 ring.workspace = true
 reqwest.workspace = true
-rusqlite.workspace = true
 rustls.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
 tokio-rustls.workspace = true
-tokio-postgres.workspace = true
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "__rustls-tls"] }
-tokio-postgres-rustls.workspace = true
 url.workspace = true
 webpki-roots.workspace = true
 
@@ -34,6 +36,7 @@ herald-records.workspace = true
 herald-testing.workspace = true
 pollster.workspace = true
 rcgen.workspace = true
+rusqlite.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "test-util", "time"] }

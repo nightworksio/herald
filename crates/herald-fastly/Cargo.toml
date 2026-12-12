@@ -17,8 +17,10 @@ herald-flows.workspace = true
 herald-config.workspace = true
 herald-crypto.workspace = true
 herald-environment.workspace = true
+herald-lunarlight.workspace = true
 herald-ports.workspace = true
 jiff.workspace = true
+lunarlight-store-fastly-kv.workspace = true
 pollster.workspace = true
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dev-dependencies]

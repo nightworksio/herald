@@ -512,7 +512,7 @@ It calls:
 
 Its requests carry:
 
-- an `Accept` header naming Atom, RSS and XML, and herald's `User-Agent`
+- an `Accept` header naming Atom, RSS, JSON Feed, XML and JSON, and herald's `User-Agent`
 - `If-None-Match` and `If-Modified-Since` from the feed's last answer
 
 ### `herald`

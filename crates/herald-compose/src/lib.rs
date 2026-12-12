@@ -5,6 +5,8 @@
 //! wasm module, the WASI component and Fastly Compute each give it their
 //! ports.
 
+pub use herald_lunarlight as lunarlight;
+
 mod answer;
 mod capped;
 mod composed;

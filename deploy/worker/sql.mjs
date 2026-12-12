@@ -1,15 +1,3 @@
-export function d1(db) {
-  return {
-    async transaction(statements) {
-      const results = await db.batch(statements.map((statement) => db.prepare(statement.sql).bind(...statement.params)));
-      return results.map((result) => ({
-        rows: (result.results ?? []).map((row) => Object.values(row)),
-        changed: result.meta?.changes ?? 0,
-      }));
-    },
-  };
-}
-
 export function transacted(storage, statements) {
   const sql = storage.sql;
   const total = () => sql.exec("SELECT total_changes() AS total").one().total;

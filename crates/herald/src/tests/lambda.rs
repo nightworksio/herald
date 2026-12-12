@@ -548,3 +548,123 @@ fn the_root_is_herald_s_page_and_the_mark_is_handed_back_as_base64() {
         .unwrap();
     assert_eq!(body, herald_pages::MARK_PNG);
 }
+
+#[test]
+fn what_no_request_can_be_signed_with_is_said_and_nothing_is_signed() {
+    let health = json!({
+        "version": "2.0",
+        "requestContext": { "http": { "method": "GET" } },
+        "rawPath": "/healthz",
+        "rawQueryString": "",
+        "headers": {},
+        "isBase64Encoded": false,
+    });
+    let region = "AWS_REGION is set, but it is no AWS region; write it with ASCII letters, digits and `-` alone, such as \"eu-west-1\"";
+    let endpoint = "AWS_ENDPOINT_URL_LAMBDA or AWS_ENDPOINT_URL names an endpoint for lambda, but it is not an http:// or https:// URL with a host; give the endpoint's base URL, such as \"http://localhost:8000\"";
+    for ((name, value), told) in [
+        (("AWS_REGION", Some("eu west")), region),
+        (
+            ("AWS_ENDPOINT_URL_LAMBDA", Some("localhost:8000")),
+            endpoint,
+        ),
+        (("AWS_ACCESS_KEY_ID", None), "AWS_ACCESS_KEY_ID is not set"),
+        (
+            ("AWS_SECRET_ACCESS_KEY", None),
+            "AWS_SECRET_ACCESS_KEY is not set",
+        ),
+    ] {
+        let world = World::default();
+        invoked(&world, vec![health.clone()]);
+        let mut unsigned = function(CONFIG, true);
+        match value {
+            Some(value) => unsigned.vars.insert(name.to_owned(), value.to_owned()),
+            None => unsigned.vars.remove(name),
+        };
+        let run = herald(&unsigned, &world, &LAMBDA);
+        assert!(
+            run.out.starts_with(&format!(
+                "{told}, so the work a request leaves is done before the next request is taken rather than handed to the function again"
+            )),
+            "{}",
+            run.out
+        );
+        assert_eq!(given(&world)[0].1["statusCode"], json!(200));
+    }
+}
+
+#[test]
+fn a_secrets_manager_no_request_can_be_signed_for_stops_the_function_saying_why() {
+    for ((name, value), told) in [
+        (
+            ("AWS_REGION", "eu west"),
+            "HERALD_SECRETS_ARN names a secret, and AWS_REGION is set, but it is no AWS region",
+        ),
+        (
+            ("AWS_ENDPOINT_URL_SECRETS_MANAGER", "localhost:8000"),
+            "HERALD_SECRETS_ARN names a secret, and AWS_ENDPOINT_URL_SECRETS_MANAGER or AWS_ENDPOINT_URL names an endpoint for secretsmanager, but it is not an http:// or https:// URL with a host",
+        ),
+    ] {
+        let world = World::default();
+        invoked(&world, vec![webhook()]);
+        let mut unsigned = managed(&hooked(), true);
+        unsigned.vars.insert(name.to_owned(), value.to_owned());
+        let run = herald(&unsigned, &world, &LAMBDA);
+        assert_eq!(run.code, STOPPED);
+        assert!(
+            format!("{}{}", run.out, run.err).contains(told),
+            "{}{}",
+            run.out,
+            run.err
+        );
+        assert_eq!(world.state.lock().unwrap().asked_for, Vec::new());
+    }
+}
+
+#[test]
+fn a_role_whose_key_id_or_token_no_header_can_carry_signs_nothing_and_sends_nothing() {
+    let world = World::default();
+    discord(
+        &world,
+        &[(
+            "/channels/1566200000000000100/messages",
+            200,
+            r#"{"id":"1"}"#,
+        )],
+    );
+    invoked(&world, vec![webhook()]);
+    let mut handing = function(&hooked(), true);
+    handing
+        .vars
+        .insert("AWS_ACCESS_KEY_ID".to_owned(), "AKID\u{e9}".to_owned());
+    let run = herald(&handing, &world, &LAMBDA);
+    assert!(
+        run.out.contains(
+            "the work could not be handed on: the secret AWS_ACCESS_KEY_ID holds a character no header can carry, so no request is signed with it; it is done now"
+        ),
+        "{}",
+        run.out
+    );
+    assert!(
+        run.out.contains("releases: announced (post)"),
+        "{}",
+        run.out
+    );
+    assert!(world.state.lock().unwrap().invocations.is_empty());
+    let world = World::default();
+    invoked(&world, vec![webhook()]);
+    let mut reading = managed(&hooked(), true);
+    reading
+        .vars
+        .insert("AWS_SESSION_TOKEN".to_owned(), "session\u{e9}".to_owned());
+    let run = herald(&reading, &world, &LAMBDA);
+    assert_eq!(run.code, STOPPED);
+    assert!(
+        format!("{}{}", run.out, run.err).contains(&format!(
+            "the secret {ARN} could not be read: the secret AWS_SESSION_TOKEN holds a character no header can carry, so no request is signed with it"
+        )),
+        "{}{}",
+        run.out,
+        run.err
+    );
+    assert_eq!(world.state.lock().unwrap().asked_for, Vec::new());
+}

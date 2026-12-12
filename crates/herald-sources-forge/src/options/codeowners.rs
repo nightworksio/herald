@@ -46,15 +46,11 @@ impl Forge {
     #[must_use]
     pub const fn codeowners(self) -> &'static [&'static str] {
         match self {
-            Self::GitHub => &[".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"],
-            Self::GitLab => &["CODEOWNERS", "docs/CODEOWNERS", ".gitlab/CODEOWNERS"],
-            Self::Forgejo => &[
-                "CODEOWNERS",
-                "docs/CODEOWNERS",
-                ".gitea/CODEOWNERS",
-                ".forgejo/CODEOWNERS",
-            ],
+            Self::GitHub => lunarlight_codeowners::Forge::GitHub,
+            Self::GitLab => lunarlight_codeowners::Forge::GitLab,
+            Self::Forgejo => lunarlight_codeowners::Forge::Forgejo,
         }
+        .places()
     }
 
     /// The branch the forge itself reads a pull request's CODEOWNERS file

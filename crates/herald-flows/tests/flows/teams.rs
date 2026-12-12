@@ -46,7 +46,7 @@ struct Pair {
 
 fn pair(seed: u8) -> Pair {
     Pair {
-        modulus: [0xc1, seed, 3, 4].to_vec(),
+        modulus: [[0xc1, seed].as_slice(), &[3; 254]].concat(),
         exponent: [1, 0, 1].to_vec(),
     }
 }
@@ -453,6 +453,31 @@ fn a_token_that_does_not_hold_is_refused_before_the_body_is_read() {
         &[("authorization", &lower)],
         &activity("message", "9", SERVICE),
     ));
+}
+
+#[test]
+fn a_token_naming_a_critical_member_or_a_short_key_is_refused() {
+    let short = Pair {
+        modulus: [0xc1, 1, 3, 3].to_vec(),
+        exponent: [1, 0, 1].to_vec(),
+    };
+    let unvouched = |why: &str| (401, format!("the request's bearer token {why}"));
+    let bot = Bot::new(publishing(&short, &pair(2)));
+    let weak = token(&header("k1"), &claims(at()), &short);
+    assert_eq!(
+        refused(&bot.post(&weak, b"{}"), &weak),
+        unvouched("names a key no signature is checked with")
+    );
+    let teams = pair(1);
+    let bot = Bot::new(publishing(&teams, &pair(2)));
+    let mut critical = header("k1");
+    critical["crit"] = json!(["exp"]);
+    let signed = token(&critical, &claims(at()), &teams);
+    assert_eq!(
+        refused(&bot.post(&signed, b"{}"), &signed),
+        unvouched("cannot be read")
+    );
+    assert_eq!(bot.made(), 0);
 }
 
 #[test]

@@ -12,6 +12,13 @@ publish.workspace = true
 [dependencies]
 base64.workspace = true
 jiff.workspace = true
+lunarlight-clock.workspace = true
+lunarlight-crypto.workspace = true
+lunarlight-glob.workspace = true
+lunarlight-http.workspace = true
+lunarlight-token.workspace = true
+lunarlight-version.workspace = true
+lunarlight-webhook = { workspace = true, features = ["id-token"] }
 minijinja.workspace = true
 pulldown-cmark.workspace = true
 regex.workspace = true
@@ -28,6 +35,7 @@ default = ["tzdb"]
 tzdb = ["jiff/tzdb-bundle-always"]
 
 [dev-dependencies]
+lunarlight-secret.workspace = true
 proptest.workspace = true
 
 [lints]

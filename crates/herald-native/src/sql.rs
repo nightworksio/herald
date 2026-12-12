@@ -2,6 +2,9 @@ use herald_ports::{Changed, Sql, SqlError, Statement};
 
 use crate::{NativePostgres, NativeSqlite};
 
+/// Why a column herald does not read is refused.
+pub(crate) const UNREAD_COLUMN: &str = "a column holds neither an integer nor text";
+
 /// A database the native binary keeps records in.
 #[derive(Debug)]
 pub enum NativeSql {

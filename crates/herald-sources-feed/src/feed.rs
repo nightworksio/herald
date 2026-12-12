@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt::Write;
 
 use herald_core::status;
 use herald_core::{Address, Cursor, Draft, ENTRY_LINK, Event, Kind, Polled, digest};
@@ -8,101 +7,26 @@ use herald_wire::{SourceError, answered};
 use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
-use quick_xml::Reader;
-use quick_xml::events::{BytesStart, Event as Xml};
+use lunarlight_feed::{Entry, Limits, Markup, Options, Text};
 
-use crate::entity::{decoded, resolved};
-use crate::html::{markdown, plain};
+use crate::html::{plain, within};
 use crate::options::FeedOptions;
 
 /// What a feed is called in an error.
 const WHAT: &str = "the feed";
 /// What herald asks a feed's server for.
-const ACCEPT: &str =
-    "application/atom+xml, application/rss+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.1";
+const ACCEPT: &str = "application/atom+xml, application/rss+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, application/json;q=0.9, */*;q=0.1";
 
-/// One RSS 2.0 or Atom 1.0 feed, whose entries are asked for.
+/// One RSS 2.0, Atom 1.0 or JSON Feed 1.1 feed, whose entries are asked
+/// for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Feed {
     url: String,
     reading: herald_wire::Reading,
 }
 
-/// Which format a feed is in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Format {
-    /// RSS 2.0, whose items are in its channel.
-    Rss,
-    /// RSS 1.0, whose items are beside its channel.
-    Rdf,
-    /// Atom 1.0.
-    Atom,
-}
-
-impl Format {
-    /// How deep an item or entry is.
-    const fn item(self) -> usize {
-        match self {
-            Self::Rss => 3,
-            Self::Rdf | Self::Atom => 2,
-        }
-    }
-
-    /// How deep the feed's own title is.
-    const fn title(self) -> usize {
-        match self {
-            Self::Rss | Self::Rdf => 3,
-            Self::Atom => 2,
-        }
-    }
-}
-
-/// What an entry says, as it is read.
-#[derive(Debug, Default)]
-struct Entry {
-    id: Option<String>,
-    link: Option<String>,
-    title: Option<String>,
-    content: Option<String>,
-    summary: Option<String>,
-    published: Option<Timestamp>,
-    updated: Option<Timestamp>,
-}
-
-/// The field of an entry that text is read into.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Field {
-    Id,
-    Link,
-    Title { html: bool },
-    Content { html: bool },
-    Summary { html: bool },
-    Published,
-    Updated,
-}
-
-/// What text read inside an element goes into.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Target {
-    /// The feed's own title.
-    FeedTitle,
-    /// A field of the entry being read.
-    Entry(Field),
-}
-
-/// A feed, part-way through being read.
-struct Reading {
-    format: Format,
-    depth: usize,
-    feed_title: String,
-    entries: Vec<Entry>,
-    entry: Option<Entry>,
-    target: Option<(Target, usize, String)>,
-}
-
-/// A time as a feed writes it: RFC 3339, as Atom does, RFC 2822, as RSS
-/// does, or a date or a time with no offset, as some RSS 1.0 feeds do,
-/// which is read as UTC.
+/// The time a server's `Date` header names: RFC 3339, RFC 2822, or a
+/// date or a time with no offset, which is read as UTC.
 fn when(text: &str) -> Option<Timestamp> {
     let text = text.trim();
     let civil = || {
@@ -121,19 +45,6 @@ fn when(text: &str) -> Option<Timestamp> {
         .or_else(civil)
 }
 
-fn attribute(element: &BytesStart<'_>, wanted: &str) -> Option<String> {
-    element
-        .attributes()
-        .flatten()
-        .find(|attribute| attribute.key.local_name().as_ref() == wanted)
-        .map(|attribute| decoded(&attribute.value).into_owned())
-}
-
-/// Whether an Atom text construct of `element` holds HTML, and not text.
-fn html(element: &BytesStart<'_>) -> bool {
-    attribute(element, "type").is_some_and(|kind| kind == "html" || kind == "xhtml")
-}
-
 fn unreadable(reason: impl std::fmt::Display) -> SourceError {
     SourceError::Unreadable {
         what: WHAT,
@@ -141,213 +52,50 @@ fn unreadable(reason: impl std::fmt::Display) -> SourceError {
     }
 }
 
-fn neither() -> SourceError {
-    unreadable("it is neither RSS nor Atom")
+/// The feed's title and its entries, as `bytes` write them in RSS, Atom
+/// or JSON Feed, read within `parse` bytes.
+fn read(bytes: &[u8], parse: usize) -> Result<(String, Vec<Entry>), SourceError> {
+    let options = Options::new()
+        .limits(Limits::default().bytes(parse))
+        .entries(usize::MAX);
+    let feed = lunarlight_feed::read(bytes, &options).map_err(|error| match error.reason() {
+        lunarlight_feed::Kind::NotAFeed => unreadable("it is neither RSS, Atom nor JSON Feed"),
+        lunarlight_feed::Kind::TooLarge { .. } => SourceError::TooLarge {
+            what: WHAT,
+            limit: parse,
+        },
+        lunarlight_feed::Kind::Encoding => unreadable("it is not written in UTF-8"),
+        lunarlight_feed::Kind::TooDeep { limit } => {
+            unreadable(format!("it nests more than {limit} deep"))
+        }
+        lunarlight_feed::Kind::Json(_) => {
+            unreadable(format!("its JSON cannot be read at line {}", error.line()))
+        }
+        _ => unreadable(format!("its XML cannot be read at line {}", error.line())),
+    })?;
+    let title = feed.title().map(titled).unwrap_or_default();
+    Ok((title, feed.into_entries()))
 }
 
-/// The format the root element of `reader` names.
-fn root(reader: &mut Reader<&[u8]>) -> Result<Format, SourceError> {
-    loop {
-        match reader.read_event().map_err(unreadable)? {
-            Xml::Start(element) => {
-                return match element.local_name().as_ref() {
-                    "rss" => Ok(Format::Rss),
-                    "RDF" => Ok(Format::Rdf),
-                    "feed" => Ok(Format::Atom),
-                    _ => Err(neither()),
-                };
-            }
-            Xml::Eof => return Err(neither()),
-            Xml::End(_)
-            | Xml::Empty(_)
-            | Xml::Text(_)
-            | Xml::CData(_)
-            | Xml::Comment(_)
-            | Xml::Decl(_)
-            | Xml::PI(_)
-            | Xml::DocType(_)
-            | Xml::GeneralRef(_) => {}
-        }
-    }
-}
-
-impl Reading {
-    /// The text being read, if any.
-    fn held(&mut self) -> Option<&mut String> {
-        self.target.as_mut().map(|(_, _, held)| held)
-    }
-
-    /// What text inside `element`, an entry's child, goes into, reading an
-    /// XHTML content whole from `reader`.
-    fn chosen(
-        &mut self,
-        reader: &mut Reader<&[u8]>,
-        element: &BytesStart<'_>,
-    ) -> Result<Option<Field>, SourceError> {
-        let local = element.local_name();
-        let qualified = element.name();
-        let rss = matches!(self.format, Format::Rss | Format::Rdf);
-        let field = match (rss, local.as_ref()) {
-            (true, "title") => Some(Field::Title { html: false }),
-            (true, "guid") | (false, "id") => Some(Field::Id),
-            (true, "link") => Some(Field::Link),
-            (true, "description") => Some(Field::Summary { html: true }),
-            (true, "encoded") if qualified.as_ref() == "content:encoded" => {
-                Some(Field::Content { html: true })
-            }
-            (true, "pubDate" | "date") | (false, "published") => Some(Field::Published),
-            (false, "title") => Some(Field::Title {
-                html: html(element),
-            }),
-            (false, "updated") => Some(Field::Updated),
-            (false, "summary") => Some(Field::Summary {
-                html: html(element),
-            }),
-            (false, "content") if attribute(element, "type").as_deref() == Some("xhtml") => {
-                let end = element.to_end().into_owned();
-                let inner = reader.read_text(end.name()).map_err(unreadable)?;
-                self.depth -= 1;
-                if let Some(entry) = self.entry.as_mut() {
-                    entry.content = Some(inner.xml10_content().into_owned());
-                }
-                None
-            }
-            (false, "content") => Some(Field::Content {
-                html: html(element),
-            }),
-            (false, "link") => {
-                let alternate = attribute(element, "rel").is_none_or(|rel| rel == "alternate");
-                if let (true, Some(entry)) = (alternate, self.entry.as_mut())
-                    && entry.link.is_none()
-                {
-                    entry.link = attribute(element, "href");
-                }
-                None
-            }
-            _ => None,
-        };
-        Ok(field)
-    }
-
-    fn start(
-        &mut self,
-        reader: &mut Reader<&[u8]>,
-        element: &BytesStart<'_>,
-    ) -> Result<(), SourceError> {
-        self.depth += 1;
-        let item = match self.format {
-            Format::Rss | Format::Rdf => element.local_name().as_ref() == "item",
-            Format::Atom => element.local_name().as_ref() == "entry",
-        };
-        if item && self.depth == self.format.item() {
-            self.entry = Some(Entry {
-                id: attribute(element, "about"),
-                ..Entry::default()
-            });
-            return Ok(());
-        }
-        if self.target.is_some() {
-            return Ok(());
-        }
-        let target = if self.entry.is_some() {
-            if self.depth == self.format.item() + 1 {
-                self.chosen(reader, element)?.map(Target::Entry)
-            } else {
-                None
-            }
-        } else {
-            (self.depth == self.format.title() && element.local_name().as_ref() == "title")
-                .then_some(Target::FeedTitle)
-        };
-        self.target = target.map(|target| (target, self.depth, String::new()));
-        Ok(())
-    }
-
-    fn end(&mut self) {
-        if let Some((target, _, text)) = self.target.take_if(|(_, at, _)| *at == self.depth) {
-            let text = text.trim().to_owned();
-            match target {
-                Target::FeedTitle => self.feed_title = plain(&text),
-                Target::Entry(field) => {
-                    if let Some(entry) = self.entry.as_mut() {
-                        entry.read(field, text);
-                    }
-                }
-            }
-        }
-        if self.depth == self.format.item() {
-            self.entries.extend(self.entry.take());
-        }
-        self.depth = self.depth.saturating_sub(1);
+/// The HTML `text` is written in: itself where it is markup, and escaped
+/// where it is plain text.
+fn html(text: &Text) -> String {
+    match text.markup() {
+        Markup::Plain => escaped_text(text.as_str()),
+        _ => text.as_str().to_owned(),
     }
 }
 
-impl Entry {
-    fn read(&mut self, field: Field, text: String) {
-        match field {
-            Field::Id => self.id = Some(text),
-            Field::Link => self.link = Some(text),
-            Field::Title { html } => {
-                self.title = Some(if html {
-                    plain(&text)
-                } else {
-                    text.split_whitespace().collect::<Vec<_>>().join(" ")
-                });
-            }
-            Field::Content { html } => {
-                self.content = Some(if html { text } else { escaped_text(&text) });
-            }
-            Field::Summary { html } => {
-                self.summary = Some(if html { text } else { escaped_text(&text) });
-            }
-            Field::Published => self.published = when(&text),
-            Field::Updated => self.updated = when(&text),
-        }
+/// The title `text` names: plain text on one line.
+fn titled(text: &Text) -> String {
+    match text.markup() {
+        Markup::Plain => text
+            .as_str()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" "),
+        _ => plain(text.as_str()),
     }
-}
-
-/// The feed's title and its entries, as `bytes` write them.
-fn read(bytes: &[u8]) -> Result<(String, Vec<Entry>), SourceError> {
-    let mut reader = Reader::from_reader(bytes);
-    reader.config_mut().expand_empty_elements = true;
-    let mut reading = Reading {
-        format: root(&mut reader)?,
-        depth: 1,
-        feed_title: String::new(),
-        entries: Vec::new(),
-        entry: None,
-        target: None,
-    };
-    loop {
-        match reader.read_event().map_err(unreadable)? {
-            Xml::Start(element) => reading.start(&mut reader, &element)?,
-            Xml::End(_) => reading.end(),
-            Xml::Text(text) => {
-                if let Some(held) = reading.held() {
-                    held.push_str(&text.xml10_content());
-                }
-            }
-            Xml::CData(text) => {
-                if let Some(held) = reading.held() {
-                    held.push_str(&text.xml10_content());
-                }
-            }
-            Xml::GeneralRef(reference) => {
-                if let Some(held) = reading.held() {
-                    let name = reference.xml10_content();
-                    match resolved(&name) {
-                        Some(character) => held.push_str(&character),
-                        None => {
-                            let _ = write!(held, "&{name};");
-                        }
-                    }
-                }
-            }
-            Xml::Eof => break,
-            Xml::Empty(_) | Xml::Comment(_) | Xml::Decl(_) | Xml::PI(_) | Xml::DocType(_) => {}
-        }
-    }
-    Ok((reading.feed_title, reading.entries))
 }
 
 /// Plain text as HTML that shows it as it is.
@@ -404,17 +152,11 @@ impl Feed {
     ///
     /// # Errors
     ///
-    /// When the server did not answer with RSS or Atom, or an entry makes
-    /// no event.
+    /// When the server did not answer with RSS, Atom or JSON Feed, or an
+    /// entry makes no event.
     pub fn entries(&self, response: &Response) -> Result<Polled, SourceError> {
         answered(WHAT, response)?;
-        if response.body.len() > self.reading.parse {
-            return Err(SourceError::TooLarge {
-                what: WHAT,
-                limit: self.reading.parse,
-            });
-        }
-        let (feed_title, entries) = read(&response.body)?;
+        let (feed_title, entries) = read(&response.body, self.reading.parse)?;
         let answered_at = response.header("date").and_then(when);
         let project = if feed_title.is_empty() {
             untitled(&self.url)
@@ -422,7 +164,7 @@ impl Feed {
             feed_title
         };
         let mut events = entries
-            .into_iter()
+            .iter()
             .filter_map(|entry| self.event(&project, entry, answered_at).transpose())
             .collect::<Result<Vec<Event>, SourceError>>()?;
         events.sort_by_key(|event| std::cmp::Reverse(event.occurred()));
@@ -438,24 +180,30 @@ impl Feed {
     fn event(
         &self,
         project: &str,
-        entry: Entry,
+        entry: &Entry,
         answered_at: Option<Timestamp>,
     ) -> Result<Option<Event>, SourceError> {
-        let own = entry.published.or(entry.updated);
+        let own = entry.time();
         let Some(occurred) = own.or(answered_at) else {
             return Ok(None);
         };
-        let link = entry.link.filter(|link| herald_core::web_url(link));
-        let title = entry.title.unwrap_or_default();
+        let link = entry
+            .written_link()
+            .filter(|link| herald_core::web_url(link))
+            .map(ToOwned::to_owned);
+        let title = entry.title().map(titled).unwrap_or_default();
         let named = entry
-            .id
+            .id()
             .filter(|id| !id.is_empty())
+            .map(ToOwned::to_owned)
             .or_else(|| link.clone())
             .unwrap_or_else(|| {
                 let date = own.map(|own| own.to_string()).unwrap_or_default();
                 digest(&format!("{title}\n{date}"))
             });
-        let body = entry.content.or(entry.summary).map(|html| markdown(&html));
+        let body = entry
+            .body()
+            .map(|text| within(&html(text), self.reading.parse));
         let title = if title.is_empty() {
             link.clone().unwrap_or_else(|| project.to_owned())
         } else {
