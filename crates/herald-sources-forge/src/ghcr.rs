@@ -292,13 +292,7 @@ impl SourceConfig for GhcrSource {
 
     fn remembers(&self, _peers: usize) -> Option<Remembers> {
         let options = &self.options;
-        let bound = if self.fitted.is_some() {
-            Bound::Fitted
-        } else if options.remembered.is_some() {
-            Bound::Named
-        } else {
-            Bound::Default
-        };
+        let bound = Bound::of(self.fitted.is_some(), options.remembered.is_some());
         Some(Remembers {
             identities: options.reading().remembered,
             each: options.registry().len() + 1 + Remembers::PATH + 1 + Remembers::NAME,

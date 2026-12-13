@@ -187,13 +187,10 @@ impl SourceConfig for OciSource {
             .map_or(Remembers::PATH, |repository| {
                 self.options.repository_of(repository).len()
             });
-        let bound = if self.fitted {
-            Bound::Fitted
-        } else if self.options.most_tags.is_some() || self.options.remembered.is_some() {
-            Bound::Named
-        } else {
-            Bound::Default
-        };
+        let bound = Bound::of(
+            self.fitted,
+            self.options.most_tags.is_some() || self.options.remembered.is_some(),
+        );
         Some(Remembers {
             identities: self.options.reading().remembered,
             each: self.options.registry_name().len() + 1 + repository + 1 + Remembers::NAME,

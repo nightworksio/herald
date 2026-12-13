@@ -888,3 +888,11 @@ fn a_pull_reaches_its_feed_s_origin_alone_and_checks_nothing_of_its_own() {
     assert_eq!(plain.peering(), None);
     assert!(plain.joined("https://peer.example").is_none());
 }
+
+#[test]
+fn a_bound_is_the_store_s_where_it_fitted_else_the_options_where_they_name_one() {
+    assert_eq!(Bound::of(true, true), Bound::Fitted);
+    assert_eq!(Bound::of(true, false), Bound::Fitted);
+    assert_eq!(Bound::of(false, true), Bound::Named);
+    assert_eq!(Bound::of(false, false), Bound::Default);
+}

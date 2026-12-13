@@ -23,7 +23,7 @@ pub struct Remembers {
     pub every: bool,
 }
 
-/// What chose how many identities a cursor remembering every one holds.
+/// What chose how many identities a source's cursor holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bound {
     /// The source's options, which a store keeping smaller records refuses.
@@ -32,6 +32,22 @@ pub enum Bound {
     Default,
     /// The store, as the most its records hold.
     Fitted,
+}
+
+impl Bound {
+    /// What chose the bound: the store where it `fitted` the cursor, else
+    /// the source's options where they `named` one, else the kind's
+    /// default.
+    #[must_use]
+    pub const fn of(fitted: bool, named: bool) -> Self {
+        if fitted {
+            Self::Fitted
+        } else if named {
+            Self::Named
+        } else {
+            Self::Default
+        }
+    }
 }
 
 impl Remembers {

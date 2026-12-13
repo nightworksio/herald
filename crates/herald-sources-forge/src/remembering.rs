@@ -46,13 +46,7 @@ impl ForgeSource {
     /// listings that tell an item by its identity alone, and at least the
     /// newest [`Reading::REMEMBERED`].
     pub(crate) fn remembering(&self) -> Remembers {
-        let bound = if self.fitted.is_some() {
-            Bound::Fitted
-        } else if self.options.remembered.is_some() {
-            Bound::Named
-        } else {
-            Bound::Default
-        };
+        let bound = Bound::of(self.fitted.is_some(), self.options.remembered.is_some());
         Remembers {
             identities: self.options.reading(self.forge).remembered,
             each: each(self.forge, &self.options),

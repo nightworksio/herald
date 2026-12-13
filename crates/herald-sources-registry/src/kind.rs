@@ -118,13 +118,7 @@ impl SourceConfig for RegistrySource {
 
     fn remembers(&self, _peers: usize) -> Option<Remembers> {
         let options = &self.options;
-        let bound = if self.fitted.is_some() {
-            Bound::Fitted
-        } else if options.remembered.is_some() {
-            Bound::Named
-        } else {
-            Bound::Default
-        };
+        let bound = Bound::of(self.fitted.is_some(), options.remembered.is_some());
         (self.registry == Registry::DockerHub).then(|| Remembers {
             identities: options.reading(self.registry).remembered,
             each: docker_hub::REGISTRY.len() + 1 + Remembers::PATH + 1 + Remembers::NAME,
