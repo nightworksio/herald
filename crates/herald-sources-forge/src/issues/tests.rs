@@ -367,6 +367,31 @@ fn a_poll_reads_each_forge_s_newest_issues_under_their_validators() {
     );
 }
 
+#[test]
+fn a_forgejo_poll_with_a_mark_asks_for_the_issues_changed_at_or_after_it_alone() {
+    let mark: Timestamp = "2026-11-18T09:00:00Z".parse().unwrap();
+    let cursor = Cursor {
+        reached: BTreeMap::from([(KEPT.to_owned(), mark)]),
+        ..listed_as(&["4:open"])
+    };
+    let opened_long_ago = issue(
+        4,
+        "closed",
+        &json!({ "created_at": "2020-01-01T00:00:00Z" }),
+    );
+    let forgejo = ScriptedHttp::new(vec![answer(200, &json!([opened_long_ago]), None)]);
+    let (_, found) = polled(Forge::Forgejo, &forgejo, Some(&cursor)).unwrap();
+    assert!(forgejo.asked()[0].0.ends_with(
+        "/issues?state=all&type=issues&sort=recentupdate&limit=30&since=2026-11-18T09:00:00Z"
+    ));
+    let identities: Vec<&str> = found
+        .events
+        .iter()
+        .map(|event| event.identity().as_str())
+        .collect();
+    assert_eq!(identities, ["github.com/7/issue/4/closed/1794999600"]);
+}
+
 /// A cursor keeping `states` of the issues it listed.
 fn listed_as(states: &[&str]) -> Cursor {
     Cursor {

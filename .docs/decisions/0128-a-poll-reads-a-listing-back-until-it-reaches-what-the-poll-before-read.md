@@ -40,7 +40,11 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    the mark itself may be one the poll before did not read, as a forge
    dates items to the second, so a page holding one is read past; the
    identities the cursor has seen keep an item read twice from being
-   announced twice. The next page is the
+   announced twice. A Forgejo source's issue listing asks, by `since`,
+   only for the issues changed at or after the mark: Gitea lists a
+   repository's issues newest opened first whatever `sort` asks, so an
+   issue opened long ago and changed since would be listed past a page
+   that reads as reached. The next page is the
    one the forge names: in its `Link` header, the target of the first
    link whose `rel` lists `next`, GitLab's GraphQL `pageInfo`,
    crates.io's `meta.next_page` or Docker Hub's `next`. A `Link` header

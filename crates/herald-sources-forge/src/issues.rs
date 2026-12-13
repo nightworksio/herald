@@ -326,7 +326,10 @@ impl Asking<'_> {
         let path = match self.origin.forge() {
             Forge::GitHub => github::listing_path(page),
             Forge::GitLab => gitlab::listing_path(page, self.choice.confidential),
-            Forge::Forgejo => github::forgejo_listing_path(page),
+            Forge::Forgejo => github::forgejo_listing_path(
+                page,
+                cursor.and_then(|cursor| cursor.reached.get(KEPT).copied()),
+            ),
         };
         let what = LISTED.on(self.origin.forge());
         let listing = crate::listing::Asked::asked(

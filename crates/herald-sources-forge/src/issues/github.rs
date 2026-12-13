@@ -134,7 +134,13 @@ pub(super) fn listing_path(page: usize) -> String {
 }
 
 /// The path, under a repository, of the newest `page` issues on Forgejo,
-/// the most recently updated first.
-pub(super) fn forgejo_listing_path(page: usize) -> String {
-    format!("/issues?state=all&type=issues&sort=recentupdate&limit={page}")
+/// the most recently updated first, and only those updated at or after
+/// `since` where it is given: Gitea lists a repository's issues newest
+/// opened first, whatever `sort` asks, so an issue opened long ago and
+/// changed since is listed past the issues opened after it.
+pub(super) fn forgejo_listing_path(page: usize, since: Option<Timestamp>) -> String {
+    let since = since
+        .map(|since| format!("&since={since}"))
+        .unwrap_or_default();
+    format!("/issues?state=all&type=issues&sort=recentupdate&limit={page}{since}")
 }
