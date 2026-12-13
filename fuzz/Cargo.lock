@@ -850,6 +850,8 @@ dependencies = [
  "jiff",
  "lunarlight-crypto",
  "lunarlight-http",
+ "lunarlight-oci",
+ "lunarlight-version",
  "serde",
  "serde_json",
  "yaml-rust2",
@@ -1207,6 +1209,8 @@ source = "git+https://github.com/nightworksio/lunarlight?rev=5a56fba77e47eb2e928
 dependencies = [
  "lunarlight-lines",
  "lunarlight-units",
+ "serde",
+ "serde_json",
  "zeroize",
 ]
 
@@ -1245,6 +1249,24 @@ dependencies = [
  "lunarlight-secret",
  "sha2",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-oci"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=5a56fba77e47eb2e9285c56f85db1475d6c645c9#5a56fba77e47eb2e9285c56f85db1475d6c645c9"
+dependencies = [
+ "base16ct",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-secret",
+ "lunarlight-version",
+ "serde",
+ "serde_json",
+ "url",
 ]
 
 [[package]]

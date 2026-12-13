@@ -23,11 +23,11 @@ pub const CONFIG: &str = "an image's config";
 pub const TOKEN: &str = "the registry's token";
 
 /// The most of a token service's answer read: a token and little else.
-pub const TOKEN_ANSWER: usize = 65_536;
+pub const TOKEN_ANSWER: usize = lunarlight_oci::MOST_TOKEN;
 
 /// The manifests a registry is asked for: OCI's and Docker's, an index of
 /// platforms or one image.
-pub const MANIFESTS: &str = "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json";
+pub const MANIFESTS: &str = lunarlight_oci::media::ACCEPT;
 
 /// The annotation that says when an image was created.
 const CREATED: &str = "org.opencontainers.image.created";
@@ -194,12 +194,7 @@ pub fn catalog(limit: usize, body: &[u8]) -> Result<Vec<String>, SourceError> {
 /// Whether `tag` is written as a registry gives a tag.
 #[must_use]
 pub fn names_tag(tag: &str) -> bool {
-    let mut bytes = tag.bytes();
-    bytes
-        .next()
-        .is_some_and(|first| first.is_ascii_alphanumeric() || first == b'_')
-        && tag.len() <= TAG_LENGTH
-        && bytes.all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'-'))
+    lunarlight_version::Tag::read(tag, &lunarlight_version::Limits::default()).is_ok()
 }
 
 /// Whether `digest` is written as a content digest: an algorithm, ':' and
