@@ -93,6 +93,13 @@ test("a Postgres statement past its timeout is cancelled", { skip: !url }, async
   assert.deepEqual(answer, { rows: [[1]], changed: 0 });
 });
 
+test("a Postgres answer not heard within its bound gives the connection up", { skip: !url }, async () => {
+  const db = await postgres({ url, ...within, answer: 200 }, pg);
+  await assert.rejects(db.transaction([said("SELECT pg_sleep(2)")]), /Query read timeout/);
+  const [answer] = await db.transaction([said("SELECT 1")]);
+  assert.deepEqual(answer, { rows: [[1]], changed: 0 });
+});
+
 test("a Postgres connection the database closed is made again", { skip: !url }, async (t) => {
   t.mock.method(console, "error", () => {});
   const db = await postgres({ url, ...within }, pg);

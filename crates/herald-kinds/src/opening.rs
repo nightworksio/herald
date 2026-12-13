@@ -136,6 +136,9 @@ pub enum SqlAt<'a> {
         connect: SignedDuration,
         /// How long one statement may run before the database cancels it.
         statement: SignedDuration,
+        /// How long any answer of the database is waited for before the
+        /// connection is given up as closed with nothing said.
+        answer: SignedDuration,
     },
     /// A Cloudflare D1 database, by the Worker's binding to it.
     D1(&'a str),

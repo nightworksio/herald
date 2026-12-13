@@ -69,6 +69,7 @@ impl StoreConfig for StoreOptions {
                 url: &url,
                 connect: self.connect_timeout(),
                 statement: self.statement_timeout(),
+                answer: self.answer_timeout(),
             };
             let opened = |error| unopened(PostgresKind::NAME, error);
             let sql = opening.sql(at).await.map_err(opened)?;
@@ -98,6 +99,7 @@ mod tests {
             url: secret("URL"),
             connect_timeout: None,
             statement_timeout: None,
+            answer_timeout: None,
             key: Some(secret("K")),
         };
         assert_eq!(options.kind(), "postgres");

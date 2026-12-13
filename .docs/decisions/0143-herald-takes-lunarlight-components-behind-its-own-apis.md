@@ -143,7 +143,7 @@ crate.
    | `herald-sources-feed`: `markdown`, an entry's HTML | `lunarlight-markdown` with `html`: `html::markdown` within `Limits` |
    | `herald-core`: `IdToken::{asking, askable}` | `lunarlight-http`: `percent::encode` keeping `Kept::UNRESERVED`, `Base::endpoint` with `Plain::Loopback`, as `lunarlight-ci`'s `Asking::github` writes its request |
    | `herald-native`: `NativeSqlite` | `lunarlight-store-sqlite`: `Sqlite`; `lunarlight-store`: `Said` |
-   | `herald-native`: `NativePostgres` | `lunarlight-store-postgres`: `Postgres`, `Options`; `lunarlight-store`: `Said`, `Said::hint`, `StoreError::closed`, `FailedKind::Unaddressed` |
+   | `herald-native`: `NativePostgres` | `lunarlight-store-postgres`: `Postgres`, `Options` (`answer`, `Columns::IntegersAndText`); `lunarlight-store`: `Said`, `Said::hint`, `StoreError::closing`, `Closing`, `FailedKind::Unaddressed` |
    | `herald-fastly`: its KV Store | `lunarlight-store-fastly-kv`: `FastlyKv::generations_overwrite_protection_unproven` laid out with `Names::Joined('/')`, `Stamps::Generation` and herald's tombstone; `Fastly` |
    | `herald-wasm`: its Deno KV store | `lunarlight-store-deno-kv`: `DenoKv` |
    | `herald-wasm`: a D1 database | `lunarlight-store-d1`: `D1` |
@@ -281,10 +281,16 @@ crate.
      and herald words its errors from what was said: the database's
      message, the driver's error with its causes, and why a connection
      closed as the driver writes the database's error, its severity,
-     detail and hint. A column of a type herald does not read is refused
-     by the store, as herald's column refusal. Where a connection closed
-     with nothing said and could not be made again, herald says only why
-     it could not. An address the store cannot read is told by the store
+     detail and hint. Only `int4`, `int8`, `text` and `varchar` columns
+     are read, as herald's own code read them; a column of another type is
+     refused as its rows are read, so its transaction keeps nothing, and
+     herald says it as its column refusal. A database that says nothing
+     past the store's `answer_timeout`, 5m where absent, is given up on
+     and its connection made again for the next transaction, where
+     herald's own code waited until the operating system gave up on the
+     socket; where it cannot be made again, herald says that the database
+     said nothing for that long, from the store's silent closing (listed
+     on 2026-12-13 for the owner). An address the store cannot read is told by the store
      as unaddressed, which herald says as the secret that is not a
      Postgres connection URL, as before, without reading the address
      itself. The TLS is Lunarlight's native client, on AWS-LC's provider

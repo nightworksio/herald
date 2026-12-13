@@ -20,6 +20,10 @@ pub const CONNECT_TIMEOUT: SignedDuration = SignedDuration::from_secs(10);
 /// How long one statement may run where the options name no time.
 pub const STATEMENT_TIMEOUT: SignedDuration = SignedDuration::from_secs(30);
 
+/// How long any answer of the database is waited for where the options
+/// name no time.
+pub const ANSWER_TIMEOUT: SignedDuration = SignedDuration::from_mins(5);
+
 /// The postgres store's options in `herald.toml` (ADR-0006).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -33,6 +37,11 @@ pub struct StoreOptions {
     /// How long one statement may run before the database cancels it; 30s
     /// where absent.
     pub statement_timeout: Option<Duration>,
+    /// How long herald waits for any answer of the database before it
+    /// gives the connection up as closed with nothing said, and makes it
+    /// again for the next transaction; 5m where absent. herald's own client
+    /// and Node.js's wait so; Spin's host is not given it.
+    pub answer_timeout: Option<Duration>,
     /// The secret holding a key to seal every record with, such as
     /// `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt
     /// (ADR-0005); records are not sealed where absent.
@@ -52,6 +61,13 @@ impl StoreOptions {
     pub fn statement_timeout(&self) -> SignedDuration {
         self.statement_timeout
             .map_or(STATEMENT_TIMEOUT, |Duration(timeout)| timeout)
+    }
+
+    /// How long any answer of the database is waited for.
+    #[must_use]
+    pub fn answer_timeout(&self) -> SignedDuration {
+        self.answer_timeout
+            .map_or(ANSWER_TIMEOUT, |Duration(timeout)| timeout)
     }
 }
 
@@ -144,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn the_timeouts_are_the_ones_named_or_else_ten_and_thirty_seconds() {
+    fn the_timeouts_are_the_ones_named_or_else_ten_and_thirty_seconds_and_five_minutes() {
         let url = SecretRef {
             secret: "HERALD_POSTGRES_URL".to_owned(),
         };
@@ -153,16 +169,20 @@ mod tests {
             url: url.clone(),
             connect_timeout: None,
             statement_timeout: None,
+            answer_timeout: None,
         };
         assert_eq!(unnamed.connect_timeout(), CONNECT_TIMEOUT);
         assert_eq!(unnamed.statement_timeout(), STATEMENT_TIMEOUT);
+        assert_eq!(unnamed.answer_timeout(), ANSWER_TIMEOUT);
         let named = StoreOptions {
             key: None,
             url,
             connect_timeout: Some(Duration(SignedDuration::from_secs(3))),
             statement_timeout: Some(Duration(SignedDuration::from_secs(4))),
+            answer_timeout: Some(Duration(SignedDuration::from_mins(1))),
         };
         assert_eq!(named.connect_timeout(), SignedDuration::from_secs(3));
         assert_eq!(named.statement_timeout(), SignedDuration::from_secs(4));
+        assert_eq!(named.answer_timeout(), SignedDuration::from_mins(1));
     }
 }

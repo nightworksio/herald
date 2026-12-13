@@ -1676,6 +1676,7 @@ A Postgres database.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `layers.<name>.store.answer_timeout` | [Duration](#duration) | How long herald waits for any answer of the database before it gives the connection up as closed with nothing said, and makes it again for the next transaction; 5m where absent. herald's own client and Node.js's wait so; Spin's host is not given it. |
 | `layers.<name>.store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `layers.<name>.store.connect_timeout` | [Duration](#duration) | How long making a connection may take; 10s where absent. |
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
@@ -3874,6 +3875,7 @@ A Postgres database.
 
 | Setting | Type | What it sets |
 |---------|------|--------------|
+| `store.answer_timeout` | [Duration](#duration) | How long herald waits for any answer of the database before it gives the connection up as closed with nothing said, and makes it again for the next transaction; 5m where absent. herald's own client and Node.js's wait so; Spin's host is not given it. |
 | `store.attempts` | [Attempts](#attempts) | How many times a write that lost a race to an unrelated write, or that met an unreachable store and was read back as not made, is tried. |
 | `store.connect_timeout` | [Duration](#duration) | How long making a connection may take; 10s where absent. |
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |

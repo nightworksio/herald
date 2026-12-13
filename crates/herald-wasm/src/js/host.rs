@@ -53,11 +53,13 @@ pub(super) fn sql_at(at: SqlAt<'_>) -> JsValue {
             url,
             connect,
             statement,
+            answer,
         } => object(&[
             ("kind", "postgres".into()),
             ("url", url.expose().into()),
             ("connect", waited(connect)),
             ("statement", waited(statement)),
+            ("answer", waited(answer)),
         ]),
         SqlAt::D1(binding) => object(&[("kind", "d1".into()), ("binding", binding.into())]),
         SqlAt::DurableObject {

@@ -13,6 +13,7 @@ const URL: &str = "HERALD_TEST_POSTGRES";
 const TIMEOUTS: Timeouts = Timeouts {
     connect: SignedDuration::from_secs(10),
     statement: SignedDuration::from_secs(30),
+    answer: SignedDuration::from_mins(5),
 };
 
 fn url() -> Option<String> {
@@ -463,5 +464,26 @@ async fn a_statement_that_runs_past_its_timeout_is_cancelled() {
         panic!("a statement past its timeout is cancelled");
     };
     assert!(reason.contains("statement timeout"), "{reason}");
+    assert!(ran(&sql, "SELECT 1").await.is_ok());
+}
+
+#[tokio::test]
+async fn a_database_that_says_nothing_past_the_answer_bound_is_given_up_on_and_made_again() {
+    let Some(url) = url() else {
+        return;
+    };
+    let timeouts = Timeouts {
+        answer: SignedDuration::from_millis(300),
+        ..TIMEOUTS
+    };
+    let sql = NativePostgres::connect(&Secret::new(URL, url), timeouts)
+        .await
+        .unwrap();
+    assert_eq!(
+        ran(&sql, "SELECT pg_sleep(2)::text").await,
+        Err(SqlError::Unavailable {
+            reason: "the database did not answer within 300 ms".to_owned()
+        })
+    );
     assert!(ran(&sql, "SELECT 1").await.is_ok());
 }

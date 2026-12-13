@@ -54,6 +54,7 @@ fn a_postgres_store_reads_its_connection_url_from_a_secret_it_names() {
             },
             connect_timeout: None,
             statement_timeout: None,
+            answer_timeout: None,
         })
     );
     let Some(defaults) = named.store.of::<herald_store_postgres::StoreOptions>() else {
@@ -84,6 +85,31 @@ fn a_postgres_store_reads_its_connection_url_from_a_secret_it_names() {
         config("").unwrap_err(),
         "herald.toml:2:1 store: missing field `url`; give it, such as url = { secret = \"NAME\" }"
     );
+}
+
+#[test]
+fn a_postgres_store_waits_five_minutes_for_an_answer_or_as_long_as_it_names_and_no_timeout_is_zero()
+{
+    let url = "url = { secret = \"HERALD_POSTGRES_URL\" }\n";
+    let answer = |options: &str| {
+        kind("postgres", &format!("{url}{options}")).map(|config| {
+            config
+                .store
+                .of::<herald_store_postgres::StoreOptions>()
+                .map(herald_store_postgres::StoreOptions::answer_timeout)
+        })
+    };
+    assert_eq!(answer(""), Ok(Some(herald_store_postgres::ANSWER_TIMEOUT)));
+    assert_eq!(
+        answer("answer_timeout = \"90s\"\n"),
+        Ok(Some(jiff::SignedDuration::from_secs(90)))
+    );
+    for key in ["answer_timeout", "statement_timeout", "connect_timeout"] {
+        for zero in ["0s", "0ms", "0m"] {
+            let refused = answer(&format!("{key} = \"{zero}\"\n")).unwrap_err();
+            assert!(refused.contains(key), "{key} = {zero}: {refused}");
+        }
+    }
 }
 
 fn kind(kind: &str, options: &str) -> Result<herald_config::Config, String> {

@@ -112,6 +112,7 @@ fn a_database_is_asked_for_with_its_waits_in_milliseconds() {
         url: &url,
         connect: jiff::SignedDuration::from_secs(10),
         statement: jiff::SignedDuration::from_mins(2),
+        answer: jiff::SignedDuration::from_mins(5),
     });
     assert_eq!(
         member(&postgres, "kind").as_string().as_deref(),
@@ -119,6 +120,7 @@ fn a_database_is_asked_for_with_its_waits_in_milliseconds() {
     );
     assert_eq!(member(&postgres, "connect").as_f64(), Some(10_000.0));
     assert_eq!(member(&postgres, "statement").as_f64(), Some(120_000.0));
+    assert_eq!(member(&postgres, "answer").as_f64(), Some(300_000.0));
     let endless = sql_at(SqlAt::Sqlite {
         file,
         busy: jiff::SignedDuration::MAX,

@@ -182,6 +182,7 @@ impl Host for WasiHost {
                 url,
                 connect,
                 statement,
+                ..
             } => Ok(Database::Postgres(herald_ports::Secret::new(
                 url.name(),
                 herald_store_postgres::within(url.expose(), connect, statement),

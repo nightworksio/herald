@@ -1,10 +1,11 @@
 use std::error::Error as _;
 use std::future::Future;
 
+use herald_core::Duration;
 use herald_lunarlight::statement_to_lunarlight;
 use herald_ports::{Changed, Secret, Sql, SqlError, Statement};
 use jiff::SignedDuration;
-use lunarlight_store::{FailedKind, Said, Sql as _, StoreError};
+use lunarlight_store::{Closing, FailedKind, Said, Sql as _, StoreError};
 use lunarlight_store_postgres::{Columns, Options, Postgres};
 
 use crate::http::chain;
@@ -30,13 +31,18 @@ impl std::fmt::Debug for NativePostgres {
     }
 }
 
-/// How long making a connection and running one statement may take.
+/// How long making a connection, running one statement and waiting for any
+/// answer may take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Timeouts {
     /// Making a connection.
     pub connect: SignedDuration,
     /// One statement, after which the database cancels it.
     pub statement: SignedDuration,
+    /// Any answer of the database, after which the connection is given up
+    /// as closed with nothing said, and made again before the next
+    /// transaction.
+    pub answer: SignedDuration,
 }
 
 /// Why a connection closed, as herald says it: the database's error as the
@@ -70,26 +76,39 @@ fn told(error: &StoreError) -> String {
     }
 }
 
+/// How long the database said nothing before its connection was given up,
+/// as herald writes a length of time.
+fn silent(waited: std::time::Duration) -> String {
+    let waited = SignedDuration::try_from(waited).unwrap_or(SignedDuration::MAX);
+    format!(
+        "the database said nothing for {}",
+        Duration(waited).written()
+    )
+}
+
 /// `error` as herald's: a column herald does not read where the store would
 /// not read one, a connection made again in vain with why the one before
-/// closed, and what was said otherwise.
+/// closed, what the database said or for how long it said nothing, and what
+/// was said otherwise.
 fn worded(error: &StoreError) -> SqlError {
     if error.said().and_then(Said::column).is_some() {
         return SqlError::unavailable(UNREAD_COLUMN);
     }
     let told = told(error);
-    match error.closed() {
-        Some(closed) => SqlError::unavailable(format_args!(
-            "the connection closed ({}) and could not be made again: {told}",
-            closing(closed)
-        )),
-        None => SqlError::unavailable(told),
-    }
+    let closed = match error.closing() {
+        Some(Closing::Said(said)) => closing(said),
+        Some(Closing::Silent { waited }) => silent(*waited),
+        _ => return SqlError::unavailable(told),
+    };
+    SqlError::unavailable(format_args!(
+        "the connection closed ({closed}) and could not be made again: {told}"
+    ))
 }
 
 impl NativePostgres {
     /// The database the connection URL in `url` names, reached over TLS
-    /// unless the URL sets `sslmode=disable`, within `timeouts`.
+    /// unless the URL sets `sslmode=disable`, within `timeouts`, reading
+    /// columns as [`NativePostgres`] says.
     ///
     /// # Errors
     ///
@@ -98,6 +117,7 @@ impl NativePostgres {
         let options = Options {
             connect: timeouts.connect.unsigned_abs(),
             statement: timeouts.statement.unsigned_abs(),
+            answer: Some(timeouts.answer.unsigned_abs()),
             columns: Columns::IntegersAndText,
             ..Options::default()
         };
@@ -177,6 +197,7 @@ mod tests {
         let timeouts = Timeouts {
             connect: SignedDuration::from_secs(1),
             statement: SignedDuration::from_secs(1),
+            answer: SignedDuration::from_secs(2),
         };
         let unread = NativePostgres::connect(
             &Secret::new("DATABASE_URL", "postgres://herald:pw@db:notaport/herald"),
@@ -187,6 +208,31 @@ mod tests {
             unread.err(),
             Some(SqlError::unavailable(
                 "the secret DATABASE_URL is not a Postgres connection URL"
+            ))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_database_that_never_answers_is_given_up_on_at_the_connect_timeout() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let timeouts = Timeouts {
+            connect: SignedDuration::from_millis(300),
+            statement: SignedDuration::from_secs(1),
+            answer: SignedDuration::from_secs(2),
+        };
+        let unanswered = NativePostgres::connect(
+            &Secret::new(
+                "DATABASE_URL",
+                format!("postgres://herald@127.0.0.1:{port}/herald?sslmode=disable"),
+            ),
+            timeouts,
+        )
+        .await;
+        assert_eq!(
+            unanswered.err(),
+            Some(SqlError::unavailable(
+                "the database did not answer within 300 ms"
             ))
         );
     }
@@ -223,6 +269,32 @@ mod tests {
             worded(&refused),
             SqlError::unavailable(
                 "the connection closed (connection closed) and could not be made again: role \"x\" is not permitted to log in"
+            )
+        );
+    }
+
+    #[test]
+    fn a_connection_given_up_on_as_silent_says_for_how_long_the_database_said_nothing() {
+        let unmade = |closing: Closing| {
+            worded(
+                &StoreError::unavailable("the database did not answer within 10000 ms")
+                    .with_closed(closing),
+            )
+        };
+        assert_eq!(
+            unmade(Closing::Silent {
+                waited: std::time::Duration::from_secs(300)
+            }),
+            SqlError::unavailable(
+                "the connection closed (the database said nothing for 5m) and could not be made again: the database did not answer within 10000 ms"
+            )
+        );
+        assert_eq!(
+            unmade(Closing::Silent {
+                waited: std::time::Duration::from_millis(1500)
+            }),
+            SqlError::unavailable(
+                "the connection closed (the database said nothing for 1500ms) and could not be made again: the database did not answer within 10000 ms"
             )
         );
     }
