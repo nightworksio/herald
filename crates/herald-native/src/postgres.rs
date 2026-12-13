@@ -221,7 +221,7 @@ mod tests {
             )
             .err(),
             Some(SqlError::unavailable(
-                "the answer timeout of 2147483648ms is refused: a timeout is more than no time and at most 2147483647 ms, the longest Postgres holds"
+                "the answer timeout of 2147483648ms is refused: a timeout is more than no time and at most 2147483647 ms"
             ))
         );
         assert!(timed("connect", SignedDuration::ZERO).is_err());
