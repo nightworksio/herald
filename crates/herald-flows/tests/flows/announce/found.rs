@@ -1,4 +1,4 @@
-use herald_config::Uses;
+use herald_config::{Config, Uses};
 use herald_core::{Event, Identity, Key, RouteId, SourceName};
 use herald_flows::{Outcome, Ports, announce, prepare};
 use herald_ports::Ledger;
@@ -14,9 +14,18 @@ fn later(days: i32) -> Timestamp {
 }
 
 fn announced_at(store: &Failing, script: &Script, event: &Event, days: i32) -> Outcome {
-    let config = config("");
+    announced_under(&config(""), store, script, event, days)
+}
+
+fn announced_under(
+    config: &Config,
+    store: &Failing,
+    script: &Script,
+    event: &Event,
+    days: i32,
+) -> Outcome {
     let prepared =
-        pollster::block_on(prepare(&config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
+        pollster::block_on(prepare(config, &secrets(), &FakeSigner, Uses::Polls)).unwrap();
     let connected = prepared.connect(|_| Ok::<_, ()>(script.clone())).unwrap();
     let clock = FakeClock::at(later(days));
     let ports = Ports {
@@ -28,7 +37,7 @@ fn announced_at(store: &Failing, script: &Script, event: &Event, days: i32) -> O
         budget: herald_flows::Budget::UNBOUNDED,
     };
     let mut announced = pollster::block_on(announce(
-        &config,
+        config,
         &connected,
         &ports,
         &SourceName::new("gate"),
@@ -98,4 +107,44 @@ fn an_announced_item_of_a_fixed_time_is_never_marked_found_and_expires_with_its_
         pollster::block_on(store.expire_entries(later(120).checked_sub(DAY * 90).unwrap()))
             .unwrap();
     assert_eq!(expired.len(), 1);
+}
+
+#[test]
+fn a_ledger_kept_for_ever_marks_nothing_found_again() {
+    let store = healthy();
+    let script = Script::answering(&[POSTED, CROSSPOSTED, THREADED, PINNED, WHO, NO_PINS]);
+    let tag = event("v1");
+    let forever = loaded(&written("").replace(
+        "kind = \"sqlite\"",
+        "kind = \"sqlite\"\nkeep_ledger = \"forever\"",
+    ));
+    assert_eq!(
+        announced_under(&forever, &store, &script, &tag, 0),
+        Outcome::Sent { steps: all() }
+    );
+    assert_eq!(
+        announced_under(&forever, &store, &script, &tag, 400),
+        Outcome::AlreadyAnnounced
+    );
+    assert_eq!(found(&store, "v1"), None);
+}
+
+#[test]
+fn a_find_the_store_cannot_write_stops_the_route() {
+    let store = healthy();
+    let script = Script::answering(&[POSTED, CROSSPOSTED, THREADED, PINNED, WHO, NO_PINS]);
+    let tag = event("v1");
+    assert_eq!(
+        announced_at(&store, &script, &tag, 0),
+        Outcome::Sent { steps: all() }
+    );
+    let refusing = Failing {
+        fault: Fault::Releases,
+        ..store
+    };
+    assert!(matches!(
+        announced_at(&refusing, &script, &tag, 46),
+        Outcome::Stopped { .. }
+    ));
+    assert_eq!(found(&refusing, "v1"), None);
 }

@@ -718,6 +718,12 @@ fn a_docker_hub_cursor_is_fitted_to_a_small_store_and_another_registry_s_is_left
     assert_eq!(remembers.each, "docker.io".len() + 1 + 255 + 1 + 133);
     assert_eq!(remembers.besides, &[] as &[&str]);
     assert!(hub.fitted(48_000, 0).is_none());
+    let remembering = DockerHubKind::checked(RegistryOptions {
+        remembered: std::num::NonZeroUsize::new(500),
+        ..named("library/caddy", None)
+    })
+    .unwrap();
+    assert!(remembering.fitted(1_000_000, 0).is_none());
     let unnamed = DockerHubKind::checked(named("library/caddy", None)).unwrap();
     assert_eq!(unnamed.remembers(0).unwrap().besides, ["pages", "page"]);
     let fitted = unnamed.fitted(48_000, 0).unwrap();

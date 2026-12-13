@@ -102,7 +102,9 @@ impl Graphed<'_> {
         let (owner, name) = self.path.split_once('/').unwrap_or((self.path, ""));
         let mut names: Vec<String> = Vec::new();
         let mut after: Option<String> = None;
-        for page in 1..=self.pages.max(1) {
+        let last = self.pages.max(1);
+        let mut page = 1;
+        loop {
             let body = json!({
                 "query": QUERY,
                 "variables": {
@@ -147,16 +149,14 @@ impl Graphed<'_> {
                 .end_cursor
                 .filter(|_| refs.page_info.has_next_page);
             match next {
+                Some(_) if read && !reached && page == last => return Ok((names, true)),
                 Some(next) if read && !reached => {
-                    if page == self.pages.max(1) {
-                        return Ok((names, true));
-                    }
                     after = Some(next);
+                    page += 1;
                 }
                 _ => return Ok((names, false)),
             }
         }
-        Ok((names, false))
     }
 }
 

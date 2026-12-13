@@ -34,7 +34,8 @@ mod conformance {
     /// [`NOW`].
     const RECENT: &str = "2026-11-01T11:59:00Z";
 
-    /// What another run does to the lock once this run has read it.
+    /// What another run does to the lock once this run has read it to
+    /// judge it, past the look a refused create of it takes.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum OnRead {
         Replaced,
@@ -56,6 +57,7 @@ mod conformance {
         lock_refusals: usize,
         stolen: bool,
         on_read: Option<OnRead>,
+        lock_reads: usize,
         on_write: Option<OnWrite>,
         full: Option<u16>,
     }
@@ -141,6 +143,9 @@ mod conformance {
                 None => answer(404, &Value::Null, dated),
             };
             if name == LOCK {
+                self.lock_reads += 1;
+            }
+            if name == LOCK && self.lock_reads == 2 {
                 match self.on_read.take() {
                     Some(OnRead::Replaced) => {
                         self.variables.insert(

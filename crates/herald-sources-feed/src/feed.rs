@@ -513,13 +513,11 @@ impl Feed {
         };
         let before = Identity::new(format!("{}#{named}", reached.url).trim());
         let fixed = entry.published().is_some();
+        let what = WHAT;
         Event::normalise(draft)
             .map(|event| if fixed { event.at_fixed_time() } else { event })
             .map(|event| Some((event, before)))
-            .map_err(|problem| SourceError::Invalid {
-                what: WHAT,
-                problem,
-            })
+            .map_err(|problem| SourceError::Invalid { what, problem })
     }
 }
 

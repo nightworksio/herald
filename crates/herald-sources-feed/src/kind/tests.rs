@@ -200,3 +200,27 @@ fn the_doctor_notes_a_written_url_carrying_a_credential() {
     }
     assert_eq!(secret_options().notes(), Vec::<&str>::new());
 }
+
+#[test]
+fn the_online_doctor_notes_a_secret_feed_whose_query_holds_a_credential_and_leaves_guard_path_unset()
+ {
+    let url = herald_ports::Secret::new(
+        "PRIVATE_FEED",
+        "https://forge.example/o/r.atom?token=hunter2hunter2",
+    );
+    let herald_kinds::Polling::One(poll) =
+        secret_options().poller(Some(herald_kinds::Credential::Named(url)), false)
+    else {
+        panic!("a source of one is polled as one");
+    };
+    let http = ScriptedHttp::new(Vec::new());
+    let probed = pollster::block_on(poll.probed(&http));
+    assert_eq!(
+        probed
+            .iter()
+            .map(|probed| (probed.key, probed.note))
+            .collect::<Vec<_>>(),
+        [("guard_path", true)]
+    );
+    assert!(http.requests().is_empty());
+}
