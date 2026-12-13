@@ -102,12 +102,15 @@ impl Signalled<'_> {
 }
 
 /// What the tags answer of a poll found: the events of tags read in full,
-/// the identities of those only remembered, and whether their listing was
+/// the identities of those only remembered, those listed that the cursor
+/// had seen, kept seen as tags are told by name alone, and whether their
+/// listing was
 /// read back to the most pages a poll reads before it reached a tag seen
 /// (ADR-0128).
 struct Tagged {
     events: Vec<Event>,
     passed: Vec<Identity>,
+    listed: Vec<Identity>,
     cut: bool,
 }
 
@@ -299,13 +302,16 @@ impl Releases {
         let mut tagged = Tagged {
             events: Vec::new(),
             passed: Vec::new(),
+            listed: Vec::new(),
             cut: read.cut,
         };
         for entry in listed {
             let identity = crate::wire::identity(&host, repository.id, entry.name());
-            let known =
-                released.iter().any(|event| event.identity() == &identity) || seen(entry.name());
-            if known {
+            if released.iter().any(|event| event.identity() == &identity) {
+                continue;
+            }
+            if seen(entry.name()) {
+                tagged.listed.push(identity);
                 continue;
             }
             if cursor.is_none() && tagged.events.len() >= self.backfill {
@@ -574,6 +580,7 @@ impl Releases {
                     .await?;
                 polled.events.extend(tagged.events);
                 polled.passed = tagged.passed;
+                polled.listed.extend(tagged.listed);
                 polled.cut |= tagged.cut;
                 validators
             } else {

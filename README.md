@@ -317,13 +317,14 @@ releases, versions or entries the first poll announces, and the first poll of a 
 `page` (30), how many of the newest releases, versions or entries one page
 a poll reads asks for; `pages` (4, at most 16), how many pages of a listing a later poll
 reads back until a page holds what the poll before read, a poll stopped there named by
-`herald status` and `herald doctor` ([ADR-0128](.docs/decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)); `remembered` (500, at least `page`), how many its cursor remembers;
+`herald status` and `herald doctor` ([ADR-0128](.docs/decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md)); `remembered`, how many its cursor remembers: 500, or where more, every identity one poll may list of items a listing tells by their identity alone (tags, image tags, runs, check suites, statuses, deployments, milestones and GitLab's releases), and at least `page` and that many. An item whose time its forge fixes (a GitHub or Forgejo release, a pull request, an issue, an alert, a package or registry version other than an image tag, a dated feed entry) is never announced once older than the newest of its signal the source's first poll of it found, or than `keep_ledger`; a store whose records are too small for the cursor lowers `pages`, then `most_packages`, then `page` where the source names none, and `herald doctor` names the value ([ADR-0128](.docs/decisions/0128-a-poll-reads-a-listing-back-until-it-reaches-what-the-poll-before-read.md));
 and `parse` ("4MiB", "16MiB" on Packagist and "32MiB" on npm, and at most four times that), the most of an answer it parses. A `github`, `gitlab` or `forgejo` repository source's `missing = "wait"` reads its repository or project answered 404 as nothing yet, never a failed poll, and `herald doctor --online` names it ([ADR-0129](.docs/decisions/0129-a-source-may-wait-for-the-repository-it-names.md)).
 
 Housekeeping also forgets what the store keeps past `[store]`'s
 `keep_deliveries` (each webhook delivery's id, "7d", and at least "3d"),
 `keep_ledger` (each ledger entry and its deliveries to followers' inboxes,
-"90d" after a run last claimed it) and `keep_notes` (each Note herald's
+"90d" after a run last claimed it or marked it found again, which a poll does
+at most once each half of it for an item a listing tells by its identity alone) and `keep_notes` (each Note herald's
 actors published, "forever"). `keep_ledger` and `keep_notes` also take
 `"forever"`; `keep_activity` ("14d") forgets each day of the activity record [`herald status`](.docs/status.md) reads.
 

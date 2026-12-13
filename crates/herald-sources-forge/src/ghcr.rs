@@ -12,8 +12,8 @@ use herald_core::{
     Visibility, path_of_names, prerelease_version, status, versioned, web_url,
 };
 use herald_kinds::{
-    Call, Credential, Expand, Expanded, Fault, Host, Job, Permit, Poll, Polling, SourceConfig,
-    SourceKind, Unlisted, Unpolled, When,
+    Bound, Call, Credential, Expand, Expanded, Fault, Host, Job, Permit, Poll, Polling, Remembers,
+    Source, SourceConfig, SourceKind, Unlisted, Unpolled, When,
 };
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, Method, Request, Response, SecretText};
 use herald_wire::{PARSE_LIMIT, Reading, SourceError};
@@ -91,8 +91,9 @@ pub struct GhcrOptions {
     /// source (ADR-0128).
     #[schemars(with = "Option<NonZeroUsize>")]
     pub pages: Option<NonZeroUsize>,
-    /// How many identities each image's cursor remembers; 500 where
-    /// absent, and at least `page`.
+    /// How many identities each image's cursor remembers: where absent,
+    /// 500, or every tag one poll may list, `pages` times `page`, where that
+    /// is more; and at least `page` and that many (ADR-0128).
     #[schemars(with = "Option<NonZeroUsize>")]
     pub remembered: Option<NonZeroUsize>,
     /// The most of an answer parsed; "4MiB" where absent, and at most four
@@ -194,10 +195,13 @@ impl GhcrOptions {
         self.most_packages.unwrap_or(MOST_PACKAGES)
     }
 
-    /// How a poll of an image reads.
+    /// How a poll of an image reads, its cursor remembering every tag one
+    /// poll may list, as a tag is told by its identity alone (ADR-0128).
     #[must_use]
     pub fn reading(&self) -> Reading {
-        Reading::of(self.page, self.remembered, self.parse, PARSE_LIMIT).paging(self.pages)
+        let reading =
+            Reading::of(self.page, self.remembered, self.parse, PARSE_LIMIT).paging(self.pages);
+        reading.listing(reading.reach(1, 0), self.remembered)
     }
 }
 
@@ -255,7 +259,10 @@ impl SourceKind for GhcrKind {
 
     fn checked(file: GhcrOptions) -> Result<GhcrSource, Fault> {
         file.check()
-            .map(|()| GhcrSource { options: file })
+            .map(|()| GhcrSource {
+                options: file,
+                fitted: None,
+            })
             .map_err(Fault::here)
     }
 }
@@ -265,6 +272,9 @@ impl SourceKind for GhcrKind {
 pub struct GhcrSource {
     /// The options its table reads into.
     pub options: GhcrOptions,
+    /// The keys of its table the store lowered for its cursor to fit its
+    /// records, once fitted (ADR-0042).
+    pub fitted: Option<&'static [&'static str]>,
 }
 
 impl SourceConfig for GhcrSource {
@@ -278,6 +288,57 @@ impl SourceConfig for GhcrSource {
 
     fn kinds(&self) -> Vec<Kind> {
         vec![Kind::PACKAGE_VERSION]
+    }
+
+    fn remembers(&self, _peers: usize) -> Option<Remembers> {
+        let options = &self.options;
+        let bound = if self.fitted.is_some() {
+            Bound::Fitted
+        } else if options.remembered.is_some() {
+            Bound::Named
+        } else {
+            Bound::Default
+        };
+        Some(Remembers {
+            identities: options.reading().remembered,
+            each: options.registry().len() + 1 + Remembers::PATH + 1 + Remembers::NAME,
+            key: "remembered",
+            bound,
+            per: 1,
+            beside: 0,
+            besides: self.fitted.unwrap_or(herald_wire::lowered([
+                options.pages.is_none(),
+                options.page.is_none(),
+            ])),
+            every: false,
+        })
+    }
+
+    fn fitted(&self, most: usize, peers: usize) -> Option<Source> {
+        let options = &self.options;
+        if options.remembered.is_some() {
+            return None;
+        }
+        let (reading, lowered) = options.reading().fitted(
+            self.remembers(peers)?.fitting(most),
+            (options.pages.is_none(), options.page.is_none()),
+            (1, 0),
+        )?;
+        let options = GhcrOptions {
+            pages: NonZeroUsize::new(reading.pages)
+                .filter(|_| lowered[0])
+                .or(options.pages),
+            page: NonZeroUsize::new(reading.page)
+                .filter(|_| lowered[1])
+                .or(options.page),
+            remembered: NonZeroUsize::new(reading.remembered),
+            ..options.clone()
+        };
+        options.check().ok()?;
+        Some(Source::new(Self {
+            options,
+            fitted: Some(herald_wire::lowered(lowered)),
+        }))
     }
 
     fn backfill(&self) -> usize {

@@ -14,6 +14,7 @@ fn alerting(forge: Forge, repository: &str, webhook: bool) -> ForgeSource {
             ..options(repository)
         },
         names: None,
+        fitted: None,
     }
 }
 

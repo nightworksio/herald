@@ -699,14 +699,14 @@ What each store that keeps records holds. A store with a `key` seals every recor
 
 ### ledger
 
-- `Entry`: key, records, lease, wanted, claimed, revision, group, withdrawn, source, replacing, strays
+- `Entry`: key, records, lease, wanted, claimed, found, revision, group, withdrawn, source, replacing, strays
 
 Kept by every store that keeps records.
-Kept for: `store.keep_ledger`, "90d" after a run last claimed it.
+Kept for: `store.keep_ledger`, "90d" after a run last claimed it or marked it found again.
 
 ### cursors
 
-- `Cursor`: seen, etag, last_modified, project, signals, tagged, notes, packages, listings, ids, newest, ahead, sequence, log, proved, projects, advised, pending, verdicts, polled, reached, unpublished
+- `Cursor`: seen, etag, last_modified, project, signals, tagged, notes, packages, listings, ids, newest, ahead, sequence, log, proved, projects, advised, pending, verdicts, polled, reached, unpublished, began, signals_began
 - `Membership`: repository, discovered, left, cursor, collides, hooked
 - `Listing`: owner, pages, first, listed, fingerprint, file, events, stale
 - `Standings`: sources, failed, since, cut

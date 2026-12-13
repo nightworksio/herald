@@ -790,6 +790,7 @@ fn a_cursor_remembering_every_identity_takes_each_one_s_bytes_beside_the_rest() 
         per: 1,
         beside: 0,
         besides: &[],
+        every: true,
     };
     assert_eq!(remembers.bytes(), 1000 + Remembers::REST);
     assert!(remembers.fits(1000 + Remembers::REST));

@@ -156,6 +156,11 @@ pub struct Entry {
     /// When a run last claimed it, which housekeeping expires it by.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub claimed: Option<Timestamp>,
+    /// When a poll last found its event again, already announced, where
+    /// its time is not fixed: housekeeping expires it by the later of this
+    /// and `claimed` (ADR-0128).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub found: Option<Timestamp>,
     /// What the steps it wants bring the post to show, where the run that
     /// last claimed it said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -193,6 +198,7 @@ impl Entry {
             lease: None,
             wanted: None,
             claimed: None,
+            found: None,
             revision: None,
             group: None,
             withdrawn: None,
@@ -319,11 +325,20 @@ impl Entry {
         }
     }
 
-    /// Whether housekeeping forgets it when it keeps entries no run claimed
-    /// since `before`: one no run ever claimed is kept.
+    /// Whether housekeeping forgets it when it keeps entries no run claimed,
+    /// and no poll found again, since `before`: one no run ever claimed is
+    /// kept.
     #[must_use]
     pub fn expired(&self, before: Timestamp) -> bool {
-        self.claimed.is_some_and(|claimed| claimed < before)
+        self.claimed
+            .is_some_and(|claimed| claimed.max(self.found.unwrap_or(claimed)) < before)
+    }
+
+    /// The entry, its event found again by a poll at `at`.
+    #[must_use]
+    pub fn found_at(mut self, at: Timestamp) -> Self {
+        self.found = Some(at);
+        self
     }
 
     fn held(mut self, run: &str, until: Timestamp) -> Self {

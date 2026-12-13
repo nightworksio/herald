@@ -95,6 +95,16 @@ pub struct Cursor {
     /// source waits for the package's first version (ADR-0122).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unpublished: Option<Timestamp>,
+    /// The newest fixed time the first poll that found an event at one
+    /// found, of the events that carry no signal: an event of a fixed time
+    /// before it is one that poll had read or passed, and is never
+    /// announced (ADR-0128).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub began: Option<Timestamp>,
+    /// The same, by signal, each from the first poll that found an event of
+    /// it at a fixed time (ADR-0128).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub signals_began: BTreeMap<Signal, Timestamp>,
 }
 
 /// When the proof of the newest envelope a source took of one identity from
@@ -162,6 +172,11 @@ pub struct Polled {
     /// full, newest first, which announce nothing and are remembered as
     /// seen.
     pub unread: Vec<Identity>,
+    /// The identities a listing told by identity alone listed that the
+    /// cursor had seen, such as a forge's tags or an image's tags: kept
+    /// seen ahead of every event whose time is fixed, so a burst of those
+    /// never pushes one out (ADR-0128).
+    pub listed: Vec<Identity>,
     /// The validators the server returned for each further listing a
     /// signal reads, by the listing's name.
     pub listings: BTreeMap<String, Validators>,
@@ -236,28 +251,34 @@ impl Proof {
 
 impl Cursor {
     /// The cursor after `polled`, a poll's answer, with the validators the
-    /// server returned. It remembers the newest `remembered` identities
-    /// only, enough to cover any one poll.
+    /// server returned. It remembers `remembered` identities: first those
+    /// it tells by identity alone, the events found whose time is not
+    /// fixed, those passed, unread and listed, then the events found whose
+    /// time is fixed, then those it saw before (ADR-0128). It begins to
+    /// tell its source's events, and each signal's, by their fixed time
+    /// once it finds one.
     #[must_use]
     pub fn advanced(&self, polled: &Polled, remembered: usize) -> Self {
         let found = &polled.events;
-        let mut seen: Vec<Identity> = found.iter().map(|event| event.identity().clone()).collect();
-        seen.extend(
-            polled
-                .passed
+        let identities = |fixed: bool| {
+            found
                 .iter()
-                .chain(&polled.unread)
-                .filter(|identity| !seen_in(found, identity))
-                .cloned(),
-        );
-        let newest = seen.clone();
-        seen.extend(
-            self.seen
-                .iter()
-                .filter(|identity| !newest.contains(identity))
-                .cloned(),
-        );
-        seen.retain(|identity| !polled.withdrawn.contains(identity));
+                .filter(move |event| event.fixed_time() == fixed)
+                .map(Event::identity)
+        };
+        let mut kept: BTreeSet<&Identity> = BTreeSet::new();
+        let mut seen: Vec<Identity> = Vec::new();
+        for identity in identities(false)
+            .chain(&polled.passed)
+            .chain(&polled.unread)
+            .chain(&polled.listed)
+            .chain(identities(true))
+            .chain(&self.seen)
+        {
+            if kept.insert(identity) && !polled.withdrawn.contains(identity) {
+                seen.push(identity.clone());
+            }
+        }
         seen.truncate(remembered);
         let released = |identity: &Identity| {
             found.iter().any(|event| {
@@ -311,7 +332,41 @@ impl Cursor {
             polled: polled.asked.clone(),
             reached: polled.reached.clone(),
             unpublished: polled.unpublished,
+            began: self.began.or_else(|| newest_fixed(found, None)),
+            signals_began: self.signals_began_after(found),
         }
+    }
+
+    /// When each signal began to be told by time, `found` arming each that
+    /// was not yet.
+    fn signals_began_after(&self, found: &[Event]) -> BTreeMap<Signal, Timestamp> {
+        let mut began = self.signals_began.clone();
+        for signal in found.iter().filter_map(Event::signal) {
+            if let std::collections::btree_map::Entry::Vacant(vacant) = began.entry(signal)
+                && let Some(newest) = newest_fixed(found, Some(signal))
+            {
+                vacant.insert(newest);
+            }
+        }
+        began
+    }
+
+    /// Whether `event` is told as old by its fixed time alone: before the
+    /// newest fixed time of its signal, or of its source where it carries
+    /// none, a poll had found when the cursor began to tell by time, or
+    /// before `oldest`, past which the ledger may have forgotten it
+    /// (ADR-0128).
+    #[must_use]
+    pub fn told_old(&self, event: &Event, oldest: Option<Timestamp>) -> bool {
+        let began = match event.signal() {
+            Some(signal) => self.signals_began.get(&signal).copied(),
+            None => self.began,
+        };
+        event.fixed_time()
+            && [began, oldest]
+                .into_iter()
+                .flatten()
+                .any(|bound| event.occurred() < bound)
     }
 
     /// The cursor after `polled`, what a peer pushed rather than what a
@@ -508,8 +563,14 @@ fn noted(event: &Event) -> String {
     ))
 }
 
-fn seen_in(found: &[Event], identity: &Identity) -> bool {
-    found.iter().any(|event| event.identity() == identity)
+/// The newest time of the events of `found` whose time is fixed and that
+/// carry `signal`, where any do.
+fn newest_fixed(found: &[Event], signal: Option<Signal>) -> Option<Timestamp> {
+    found
+        .iter()
+        .filter(|event| event.fixed_time() && event.signal() == signal)
+        .map(Event::occurred)
+        .max()
 }
 
 /// The events of a poll to announce, `found` newest first: those `cursor`
@@ -525,6 +586,19 @@ pub fn fresh(
     found: Vec<Event>,
     (backfill, begun): (usize, &BTreeSet<Signal>),
 ) -> Vec<Event> {
+    fresh_since(cursor, found, (backfill, begun), None)
+}
+
+/// [`fresh`], where no event the cursor tells as old by its fixed time is
+/// announced, before when it began to tell by time or before `oldest`
+/// (ADR-0128).
+#[must_use]
+pub fn fresh_since(
+    cursor: Option<&Cursor>,
+    found: Vec<Event>,
+    (backfill, begun): (usize, &BTreeSet<Signal>),
+    oldest: Option<Timestamp>,
+) -> Vec<Event> {
     let Some(cursor) = cursor else {
         return found.into_iter().take(backfill).collect();
     };
@@ -537,7 +611,7 @@ pub fn fresh(
                 left -= usize::from(taken);
                 taken.then_some(event)
             } else if cursor.unseen(&event) {
-                Some(event)
+                (!cursor.told_old(&event, oldest)).then_some(event)
             } else if cursor.edited(&event) {
                 Some(event.marked_edited())
             } else {

@@ -52,7 +52,7 @@ fn a_source_reads_its_page_remembers_its_count_and_parses_its_most() {
     else {
         panic!("no forge source");
     };
-    let reading = forged.options.reading();
+    let reading = forged.options.reading(forged.forge);
     assert_eq!(
         (reading.page, reading.remembered, reading.parse),
         (50, 1000, 8 << 20)

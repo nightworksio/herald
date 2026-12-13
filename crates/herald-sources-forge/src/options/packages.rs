@@ -238,4 +238,14 @@ impl SourceOptions {
     pub(crate) fn most_packages(&self) -> NonZeroUsize {
         self.most_packages.unwrap_or(MOST_PACKAGES)
     }
+
+    /// Whether some repository it takes may announce an image's tags, which
+    /// a listing tells by their identity alone.
+    pub(crate) fn may_take_images(&self) -> bool {
+        self.may_take(Signal::Package)
+            && self
+                .package_types
+                .as_ref()
+                .is_none_or(|types| types.iter().any(|kind| kind == CONTAINER))
+    }
 }

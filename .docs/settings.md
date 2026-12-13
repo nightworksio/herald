@@ -1644,7 +1644,7 @@ A SQLite file, on a volume or a persistent disk.
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -1682,7 +1682,7 @@ A Postgres database.
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -1721,7 +1721,7 @@ Cloudflare D1, through the Worker's binding.
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -1760,7 +1760,7 @@ The storage of herald's Cloudflare Durable Object, through the Worker's binding.
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -1799,7 +1799,7 @@ Deno KV, on Deno Deploy or wherever a database is opened.
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -1836,7 +1836,7 @@ A Fastly KV Store, on Fastly Compute.
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -1877,7 +1877,7 @@ An AWS DynamoDB table.
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `layers.<name>.store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -1920,7 +1920,7 @@ One file per record on a `herald-state` branch.
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `layers.<name>.store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the repository could otherwise forge records herald trusts (ADR-0005). |
@@ -1960,7 +1960,7 @@ One file per record on a `herald-state` branch of a Forgejo repository.
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `layers.<name>.store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the repository could otherwise forge records herald trusts (ADR-0005). |
@@ -2000,7 +2000,7 @@ Numbered versions of each record on a `herald-state` branch of a GitLab project.
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `layers.<name>.store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the project could otherwise forge records herald trusts (ADR-0005). |
@@ -2047,7 +2047,7 @@ Generations of the GitHub Actions cache.
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `layers.<name>.store.keeps` | array of [RecordKind](#recordkind) | What it keeps besides the ledger, cursors, schedules and deliveries: any of "subscriptions", "pins", "notes", "latest" and "keys". Each is rewritten with every other record on every write, and counts against the cache's quota; none where absent. |
@@ -2087,7 +2087,7 @@ The repository's variables.
 | `layers.<name>.store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `layers.<name>.store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `layers.<name>.store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `layers.<name>.store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `layers.<name>.store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `layers.<name>.store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `layers.<name>.store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the repository could otherwise forge records herald trusts (ADR-0005). |
@@ -3115,7 +3115,7 @@ A GitHub repository's releases, tags and packages.
 | `sources.<name>.pulls.drafts` | boolean | Whether a draft's opening is announced; false where absent, so a draft is announced once it is ready for review. |
 | `sources.<name>.pulls.labels` | array of string | The labels, as globs as `include` writes them, any one of which a pull request announced carries; every pull request where empty. |
 | `sources.<name>.registry` | string | The host of the container registry an image is named on, as in `registry.example:5000`: where absent, ghcr.io beside GitHub's API, `containers.<host>` beside a GitHub Enterprise Server's or a GHE.com tenant's, each image's own on GitLab, and the instance's on Forgejo. |
-| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
+| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first: where absent, 500, or every identity one poll may list of tags, image tags, runs, check suites, statuses, deployments, milestones and GitLab's releases, which a listing tells by their identity alone, where that is more; and at least `page` and that many. A store whose records are too small lowers `pages`, then `most_packages`, then `page`, where the source names none (ADR-0128). |
 | `sources.<name>.repositories` | table | What the source makes of the repositories each glob names, as `include` writes them; where several name one repository, the narrowest that sets a key gives it. |
 | `sources.<name>.repositories.<name>.areas` | [Zones](#zones) | Their areas, as the source's `areas` writes them, in place of the source's; the source's where absent (ADR-0071, ADR-0073). |
 | `sources.<name>.repositories.<name>.codeowners` | array of string | Where their CODEOWNERS file is looked for, as the source's `codeowners` writes it; the source's where absent (ADR-0073). |
@@ -3286,7 +3286,7 @@ A GitLab project's releases, tags and packages.
 | `sources.<name>.pulls.drafts` | boolean | Whether a draft's opening is announced; false where absent, so a draft is announced once it is ready for review. |
 | `sources.<name>.pulls.labels` | array of string | The labels, as globs as `include` writes them, any one of which a pull request announced carries; every pull request where empty. |
 | `sources.<name>.registry` | string | The host of the container registry an image is named on, as in `registry.example:5000`: where absent, ghcr.io beside GitHub's API, `containers.<host>` beside a GitHub Enterprise Server's or a GHE.com tenant's, each image's own on GitLab, and the instance's on Forgejo. |
-| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
+| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first: where absent, 500, or every identity one poll may list of tags, image tags, runs, check suites, statuses, deployments, milestones and GitLab's releases, which a listing tells by their identity alone, where that is more; and at least `page` and that many. A store whose records are too small lowers `pages`, then `most_packages`, then `page`, where the source names none (ADR-0128). |
 | `sources.<name>.repositories` | table | What the source makes of the repositories each glob names, as `include` writes them; where several name one repository, the narrowest that sets a key gives it. |
 | `sources.<name>.repositories.<name>.areas` | [Zones](#zones) | Their areas, as the source's `areas` writes them, in place of the source's; the source's where absent (ADR-0071, ADR-0073). |
 | `sources.<name>.repositories.<name>.codeowners` | array of string | Where their CODEOWNERS file is looked for, as the source's `codeowners` writes it; the source's where absent (ADR-0073). |
@@ -3457,7 +3457,7 @@ A Forgejo or Gitea repository's releases, tags and packages.
 | `sources.<name>.pulls.drafts` | boolean | Whether a draft's opening is announced; false where absent, so a draft is announced once it is ready for review. |
 | `sources.<name>.pulls.labels` | array of string | The labels, as globs as `include` writes them, any one of which a pull request announced carries; every pull request where empty. |
 | `sources.<name>.registry` | string | The host of the container registry an image is named on, as in `registry.example:5000`: where absent, ghcr.io beside GitHub's API, `containers.<host>` beside a GitHub Enterprise Server's or a GHE.com tenant's, each image's own on GitLab, and the instance's on Forgejo. |
-| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
+| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first: where absent, 500, or every identity one poll may list of tags, image tags, runs, check suites, statuses, deployments, milestones and GitLab's releases, which a listing tells by their identity alone, where that is more; and at least `page` and that many. A store whose records are too small lowers `pages`, then `most_packages`, then `page`, where the source names none (ADR-0128). |
 | `sources.<name>.repositories` | table | What the source makes of the repositories each glob names, as `include` writes them; where several name one repository, the narrowest that sets a key gives it. |
 | `sources.<name>.repositories.<name>.areas` | [Zones](#zones) | Their areas, as the source's `areas` writes them, in place of the source's; the source's where absent (ADR-0071, ADR-0073). |
 | `sources.<name>.repositories.<name>.codeowners` | array of string | Where their CODEOWNERS file is looked for, as the source's `codeowners` writes it; the source's where absent (ADR-0073). |
@@ -3538,7 +3538,7 @@ A GitHub owner's container images, each announced as the project of the reposito
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB" where absent, and at most four times that. |
 | `sources.<name>.project` | string | The project an image linked to a repository is announced as: a template over the repository's `repository.*`, as an owner source renders it, and the image's name as `image`; the repository's name where absent. An image linked to none is announced as its own name. |
 | `sources.<name>.registry` | string | The registry's host the images are named on, in their identities; ghcr.io beside api.github.com, and `containers.<host>` beside a GitHub Enterprise Server or a GHE.com tenant, where absent. |
-| `sources.<name>.remembered` | integer | How many identities each image's cursor remembers; 500 where absent, and at least `page`. |
+| `sources.<name>.remembered` | integer | How many identities each image's cursor remembers: where absent, 500, or every tag one poll may list, `pages` times `page`, where that is more; and at least `page` and that many (ADR-0128). |
 | `sources.<name>.token` | table | A token that may read the owner's packages, which GitHub asks for even for public images. |
 | `sources.<name>.token.secret` | string | The secret's name. |
 | `sources.<name>.visibility` | array of [RepositoryVisibility](#repositoryvisibility) | The visibilities of the images taken; `["public"]` where absent. |
@@ -3568,7 +3568,7 @@ A package's versions on Packagist.
 | `sources.<name>.page` | integer | How many of the newest versions one page a poll reads asks for; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of crates.io's or Docker Hub's versions one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll reads one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm and PyPI, where absent, and at most four times that. |
-| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
+| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first: where absent, 500, or on Docker Hub every tag one poll may list, `pages` times `page`, where that is more; and at least `page` and that many (ADR-0128). |
 | `sources.<name>.scope` | string | The npm scope whose packages the source takes, each polled on its own, such as `@acme`; exclusive with `package`. |
 | `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; a Docker Hub personal access token, exchanged with `username` for a bearer token; or a private Python index's, sent as HTTP Basic with `username`. crates.io takes none. |
 | `sources.<name>.token.secret` | string | The secret's name. |
@@ -3604,7 +3604,7 @@ A crate's versions on crates.io.
 | `sources.<name>.page` | integer | How many of the newest versions one page a poll reads asks for; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of crates.io's or Docker Hub's versions one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll reads one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm and PyPI, where absent, and at most four times that. |
-| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
+| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first: where absent, 500, or on Docker Hub every tag one poll may list, `pages` times `page`, where that is more; and at least `page` and that many (ADR-0128). |
 | `sources.<name>.scope` | string | The npm scope whose packages the source takes, each polled on its own, such as `@acme`; exclusive with `package`. |
 | `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; a Docker Hub personal access token, exchanged with `username` for a bearer token; or a private Python index's, sent as HTTP Basic with `username`. crates.io takes none. |
 | `sources.<name>.token.secret` | string | The secret's name. |
@@ -3640,7 +3640,7 @@ A package's versions on the npm registry.
 | `sources.<name>.page` | integer | How many of the newest versions one page a poll reads asks for; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of crates.io's or Docker Hub's versions one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll reads one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm and PyPI, where absent, and at most four times that. |
-| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
+| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first: where absent, 500, or on Docker Hub every tag one poll may list, `pages` times `page`, where that is more; and at least `page` and that many (ADR-0128). |
 | `sources.<name>.scope` | string | The npm scope whose packages the source takes, each polled on its own, such as `@acme`; exclusive with `package`. |
 | `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; a Docker Hub personal access token, exchanged with `username` for a bearer token; or a private Python index's, sent as HTTP Basic with `username`. crates.io takes none. |
 | `sources.<name>.token.secret` | string | The secret's name. |
@@ -3676,7 +3676,7 @@ A repository's tags on Docker Hub.
 | `sources.<name>.page` | integer | How many of the newest versions one page a poll reads asks for; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of crates.io's or Docker Hub's versions one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll reads one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm and PyPI, where absent, and at most four times that. |
-| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
+| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first: where absent, 500, or on Docker Hub every tag one poll may list, `pages` times `page`, where that is more; and at least `page` and that many (ADR-0128). |
 | `sources.<name>.scope` | string | The npm scope whose packages the source takes, each polled on its own, such as `@acme`; exclusive with `package`. |
 | `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; a Docker Hub personal access token, exchanged with `username` for a bearer token; or a private Python index's, sent as HTTP Basic with `username`. crates.io takes none. |
 | `sources.<name>.token.secret` | string | The secret's name. |
@@ -3712,7 +3712,7 @@ A project's versions on PyPI, or on any Python index serving the Simple API.
 | `sources.<name>.page` | integer | How many of the newest versions one page a poll reads asks for; 30 where absent. |
 | `sources.<name>.pages` | integer | The most pages of crates.io's or Docker Hub's versions one poll reads, a page after the first read only where the one before holds nothing the poll before had read; 4 where absent, and at most 16. A first poll reads one. A poll that stops there before it reaches what the poll before had read says so, and `herald status` and `herald doctor` name the source (ADR-0128). |
 | `sources.<name>.parse` | [Size](#size) | The most of an answer parsed; "4MiB", "16MiB" on Packagist and "32MiB" on npm and PyPI, where absent, and at most four times that. |
-| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first; 500 where absent, and at least `page`. |
+| `sources.<name>.remembered` | integer | How many identities the cursor remembers, newest first: where absent, 500, or on Docker Hub every tag one poll may list, `pages` times `page`, where that is more; and at least `page` and that many (ADR-0128). |
 | `sources.<name>.scope` | string | The npm scope whose packages the source takes, each polled on its own, such as `@acme`; exclusive with `package`. |
 | `sources.<name>.token` | table | A token for a private package: npm's, sent as a bearer token; Private Packagist's Composer token, sent as HTTP Basic with the user `token`; a Docker Hub personal access token, exchanged with `username` for a bearer token; or a private Python index's, sent as HTTP Basic with `username`. crates.io takes none. |
 | `sources.<name>.token.secret` | string | The secret's name. |
@@ -3847,7 +3847,7 @@ A SQLite file, on a volume or a persistent disk.
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -3881,7 +3881,7 @@ A Postgres database.
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -3916,7 +3916,7 @@ Cloudflare D1, through the Worker's binding.
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -3951,7 +3951,7 @@ The storage of herald's Cloudflare Durable Object, through the Worker's binding.
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -3986,7 +3986,7 @@ Deno KV, on Deno Deploy or wherever a database is opened.
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -4019,7 +4019,7 @@ A Fastly KV Store, on Fastly Compute.
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -4059,7 +4059,7 @@ An AWS DynamoDB table.
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `store.key` | table | The secret holding a key to seal every record with, such as `HERALD_STORE_KEY`, so a record herald did not seal reads as corrupt (ADR-0005); records are not sealed where absent. |
@@ -4098,7 +4098,7 @@ One file per record on a `herald-state` branch.
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the repository could otherwise forge records herald trusts (ADR-0005). |
@@ -4134,7 +4134,7 @@ One file per record on a `herald-state` branch of a Forgejo repository.
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the repository could otherwise forge records herald trusts (ADR-0005). |
@@ -4170,7 +4170,7 @@ Numbered versions of each record on a `herald-state` branch of a GitLab project.
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the project could otherwise forge records herald trusts (ADR-0005). |
@@ -4212,7 +4212,7 @@ Generations of the GitHub Actions cache.
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `store.keeps` | array of [RecordKind](#recordkind) | What it keeps besides the ledger, cursors, schedules and deliveries: any of "subscriptions", "pins", "notes", "latest" and "keys". Each is rewritten with every other record on every write, and counts against the cache's quota; none where absent. |
@@ -4248,7 +4248,7 @@ The repository's variables.
 | `store.keep_activity` | [Duration](#duration) | How long a day of what herald did is kept (ADR-0099); "14d" where absent, at most "365d". |
 | `store.keep_decisions` | [Keep](#keep) | How long what a model answered a task is kept, and reused while the pull request it decided of is unchanged; "30d" where absent. |
 | `store.keep_deliveries` | [Duration](#duration) | How long a webhook delivery's id is kept after it was admitted, so a replay of it is refused (ADR-0013); "7d" where absent, and at least "3d", longer than any sender goes on retrying a delivery. |
-| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it; "90d" where absent. |
+| `store.keep_ledger` | [Keep](#keep) | How long a ledger entry, and where each of its deliveries to a follower's inbox stands, is kept after a run last claimed it or marked it found again: a poll that finds an item a listing tells by its identity alone marks its entry found at most once each half of it; "90d" where absent. |
 | `store.keep_notes` | [Keep](#keep) | How long a Note herald's ActivityPub actors published is kept, and served by its id; "forever" where absent. |
 | `store.keep_pulls` | [Keep](#keep) | How long a pull request kept mode keeps is kept after it closed; "30d" where absent (ADR-0061). |
 | `store.key` | table | The secret holding the key every record is sealed with, such as `HERALD_STORE_KEY`: whoever can write the repository could otherwise forge records herald trusts (ADR-0005). |

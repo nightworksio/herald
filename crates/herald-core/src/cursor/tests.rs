@@ -166,6 +166,7 @@ fn an_advanced_cursor_keeps_the_newest_first_once_each_with_the_new_validators()
             watched: 0,
             packages: BTreeMap::from([("container/herald".to_owned(), tags.clone())]),
             unread: vec![Identity::new("u"), Identity::new("c")],
+            listed: Vec::new(),
             listings: BTreeMap::from([("status".to_owned(), tags.clone())]),
             ids: BTreeMap::from([("milestone".to_owned(), vec!["4".to_owned()])]),
             newest: None,
@@ -217,6 +218,8 @@ fn an_advanced_cursor_keeps_the_newest_first_once_each_with_the_new_validators()
             polled: BTreeSet::from([Signal::Tag]),
             reached: BTreeMap::from([("status".to_owned(), REACHED)]),
             unpublished: None,
+            began: None,
+            signals_began: BTreeMap::new(),
         }
     );
     assert_eq!(advanced.validators(Signal::Tag), Some(&tags));
@@ -915,3 +918,5 @@ fn a_cursor_keeps_how_far_each_listing_its_last_poll_read_reached_and_a_delivery
             .contains("reached")
     );
 }
+
+mod began;

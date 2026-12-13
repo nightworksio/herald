@@ -9,6 +9,7 @@ fn viewer(forge: Forge, api: Option<&str>, web: Option<&str>) -> Arc<dyn Viewer>
         forge,
         options: options(api),
         names: None,
+        fitted: None,
     };
     source
         .viewer(&Viewing {
@@ -71,6 +72,7 @@ fn a_viewer_is_signed_in_only_through_github_or_gitlab_with_a_client_id() {
             forge,
             options: SourceOptions::default(),
             names: None,
+            fitted: None,
         }
         .viewer(&Viewing {
             client_id,

@@ -6,7 +6,7 @@ use herald_config::Config;
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter::once;
 
-use herald_core::{Cursor, Event, Identity, Polled, Signal, SourceName, fresh};
+use herald_core::{Cursor, Event, Identity, Polled, Signal, SourceName, fresh_since};
 use herald_kinds::{Expand, Poll, Polling, Pull, Unpolled};
 use herald_ports::{
     Clock, Cursors, DynVerifier, Http, Signer, Store, StoreError, Versioned, Waiting, Written,
@@ -248,12 +248,14 @@ pub(crate) fn halted(unpolled: Unpolled) -> Stop {
 }
 
 /// The events of `found` to announce: with no cursor every one from
-/// `since` on where it is given, and otherwise as [`fresh`] says, the
-/// signals of `begun` asked for the first time.
+/// `since` on where it is given, and otherwise as [`fresh_since`] says,
+/// the signals of `begun` asked for the first time, none whose fixed time
+/// is before `oldest`, past which the ledger may have forgotten it
+/// (ADR-0128).
 fn unseen(
     cursor: Option<&Cursor>,
     found: &[Event],
-    since: Option<Timestamp>,
+    (since, oldest): (Option<Timestamp>, Option<Timestamp>),
     (backfill, begun): (usize, &BTreeSet<Signal>),
 ) -> Vec<Event> {
     match (cursor, since) {
@@ -262,8 +264,18 @@ fn unseen(
             .filter(|event| event.occurred() >= since)
             .cloned()
             .collect(),
-        _ => fresh(cursor, found.to_vec(), (backfill, begun)),
+        _ => fresh_since(cursor, found.to_vec(), (backfill, begun), oldest),
     }
+}
+
+/// The oldest time an event of a fixed time a poll at `now` announces
+/// has: as old as the ledger keeps what it announced, where it forgets
+/// it at all (ADR-0128).
+fn oldest(config: &Config, now: Timestamp) -> Option<Timestamp> {
+    config
+        .retention
+        .ledger
+        .map(|kept| now.checked_sub(kept).unwrap_or(Timestamp::MIN))
 }
 
 /// What `polled`, `poll`'s answer since `cursor`, holds that it has not
@@ -318,7 +330,12 @@ pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer, H: Http>(
     let Some(releases) = polled else {
         return Ok(None);
     };
-    let fresh_events = unseen(cursor, &releases.events, since, (backfill, &releases.begun));
+    let fresh_events = unseen(
+        cursor,
+        &releases.events,
+        (since, oldest(config, ports.clock.now())),
+        (backfill, &releases.begun),
+    );
     let mut announced = Vec::new();
     let mut later = Later::new();
     let mut settled = true;

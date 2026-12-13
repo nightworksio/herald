@@ -23,13 +23,6 @@ use image::Image;
 /// The kind's name, as a source's `kind` in `herald.toml` writes it.
 const KIND: &str = "oci";
 
-/// The most bytes an identity's tag and the record's quoting of it take.
-const TAG_BYTES: usize = 128 + 5;
-
-/// The most bytes a repository's name takes in an identity, where the
-/// catalog names it.
-const REPOSITORY_BYTES: usize = 255;
-
 /// A registry serving the OCI Distribution API, as a kind of source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OciKind {}
@@ -191,7 +184,7 @@ impl SourceConfig for OciSource {
             .options
             .repository
             .as_ref()
-            .map_or(REPOSITORY_BYTES, |repository| {
+            .map_or(Remembers::PATH, |repository| {
                 self.options.repository_of(repository).len()
             });
         let bound = if self.fitted {
@@ -203,12 +196,13 @@ impl SourceConfig for OciSource {
         };
         Some(Remembers {
             identities: self.options.reading().remembered,
-            each: self.options.registry_name().len() + 1 + repository + 1 + TAG_BYTES,
+            each: self.options.registry_name().len() + 1 + repository + 1 + Remembers::NAME,
             key: self.options.remembering_key(),
             bound,
             per: 1,
             beside: 0,
             besides: &[],
+            every: true,
         })
     }
 

@@ -344,7 +344,7 @@ impl Owned {
     }
 
     fn reading(&self) -> Reading {
-        self.options.reading()
+        self.options.reading(self.forge)
     }
 
     /// The project `repository` is announced as where a template names it,

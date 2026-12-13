@@ -38,6 +38,7 @@ mod paging;
 mod polled;
 mod pulls;
 mod queue;
+mod remembering;
 mod rerunner;
 mod roles;
 mod runs;

@@ -150,8 +150,13 @@ pub struct SourceOptions {
     /// `herald status` and `herald doctor` name the source (ADR-0128).
     #[schemars(with = "Option<NonZeroUsize>")]
     pub pages: Option<NonZeroUsize>,
-    /// How many identities the cursor remembers, newest first; 500 where
-    /// absent, and at least `page`.
+    /// How many identities the cursor remembers, newest first: where
+    /// absent, 500, or every identity one poll may list of tags, image tags,
+    /// runs, check suites, statuses, deployments, milestones and GitLab's
+    /// releases, which a listing tells by their identity alone, where that
+    /// is more; and at least `page` and that many. A store whose records
+    /// are too small lowers `pages`, then `most_packages`, then `page`,
+    /// where the source names none (ADR-0128).
     #[schemars(with = "Option<NonZeroUsize>")]
     pub remembered: Option<NonZeroUsize>,
     /// The most of an answer parsed; "4MiB" where absent, and at most four
@@ -574,7 +579,7 @@ impl SourceOptions {
             Some(api) if !web_url(api) => Err(format!(
                 "\"{api}\" is not a web address; give the API's base URL, such as https://forge.example/api/v1"
             )),
-            _ => self.reading().check(PARSE_LIMIT),
+            _ => self.reading(forge).check(PARSE_LIMIT),
         }
     }
 
@@ -593,10 +598,54 @@ impl SourceOptions {
         }
     }
 
-    /// How a poll of the source reads.
+    /// How a poll of the source reads, its cursor remembering every
+    /// identity a poll may record of the signals whose listings tell an
+    /// item by its identity alone (ADR-0128).
     #[must_use]
-    pub fn reading(&self) -> Reading {
-        Reading::of(self.page, self.remembered, self.parse, PARSE_LIMIT).paging(self.pages)
+    pub fn reading(&self, forge: Forge) -> Reading {
+        let reading =
+            Reading::of(self.page, self.remembered, self.parse, PARSE_LIMIT).paging(self.pages);
+        let listed = reading.reach(self.identified_listings(forge), self.identified_beside());
+        reading.listing(listed, self.remembered)
+    }
+
+    /// How many listings a poll on `forge` reads back page by page whose
+    /// items it tells by their identity alone: GitLab's releases, which
+    /// their author dates, tags, deployments, and each listing of runs.
+    pub(crate) fn identified_listings(&self, forge: Forge) -> usize {
+        let runs = self.run_choice();
+        [
+            forge == Forge::GitLab && self.may_take(Signal::Release),
+            self.may_take(Signal::Tag),
+            self.may_take(Signal::Deployment),
+        ]
+        .into_iter()
+        .filter(|taken| *taken)
+        .count()
+        .saturating_add(if self.may_take(Signal::Run) {
+            usize::from(runs.reads(RunFrom::Actions)).saturating_add(
+                crate::runs::CHECKS_LISTINGS * usize::from(runs.reads(RunFrom::Checks)),
+            )
+        } else {
+            0
+        })
+    }
+
+    /// How many identities a poll records beside its listings read back:
+    /// each package entry one listing reads where it may read an image's
+    /// tags, and each milestone.
+    pub(crate) fn identified_beside(&self) -> usize {
+        let packages = if self.may_take_images() {
+            self.most_packages().get()
+        } else {
+            0
+        };
+        let milestones = if self.may_take(Signal::Milestone) {
+            self.milestone_choice().most
+        } else {
+            0
+        };
+        packages.saturating_add(milestones)
     }
 }
 

@@ -155,6 +155,10 @@ fn a_first_poll_remembers_what_it_finds_and_a_later_one_announces_only_what_is_n
                 "release".to_owned(),
                 "2026-10-31T12:00:00Z".parse().unwrap()
             )]),
+            signals_began: BTreeMap::from([(
+                Signal::Release,
+                "2026-10-31T12:00:00Z".parse().unwrap()
+            )]),
             ..Cursor::default()
         })
     );
@@ -498,6 +502,7 @@ fn a_registry_is_polled_as_a_forge_is_with_one_request() {
                 backfill: 1,
                 ..RegistryOptions::default()
             },
+            fitted: None,
         }),
     );
     let versions = serde_json::json!({ "versions": [
@@ -546,6 +551,7 @@ fn a_registry_source_that_waits_marks_a_missing_package_and_announces_its_first_
                 unpublished: Some(herald_sources_registry::Unpublished::Wait),
                 ..RegistryOptions::default()
             },
+            fitted: None,
         }),
     );
     let missing = Script::answering(&[(VERSIONS, 404, "{}")]);
@@ -596,6 +602,7 @@ fn a_docker_hub_token_is_exchanged_before_each_poll_and_a_refused_exchange_stops
                 backfill: 1,
                 ..RegistryOptions::default()
             },
+            fitted: None,
         }),
     );
     let secrets = secrets().with("HERALD_DOCKER_HUB_TOKEN", "dckr_pat_1");
@@ -717,6 +724,7 @@ fn a_poll_near_its_host_s_time_limit_asks_no_source_and_keeps_its_cursor() {
     assert_eq!(cursor(&store), None);
 }
 
+mod announced;
 mod deadline;
 mod issues;
 mod origin;

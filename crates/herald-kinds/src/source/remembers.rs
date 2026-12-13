@@ -1,6 +1,7 @@
-//! How much a cursor remembering every identity its source lists holds.
+//! How much a source's cursor holds, which a store fits its records to.
 
-/// How much a cursor holds that remembers every identity its source lists.
+/// How much a source's cursor holds: every identity its source lists, or
+/// the newest few beside every one a poll lists by identity alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Remembers {
     /// The most identities it remembers.
@@ -17,6 +18,9 @@ pub struct Remembers {
     pub beside: usize,
     /// The other keys of the source's table that bound `beside`.
     pub besides: &'static [&'static str],
+    /// Whether it remembers every identity its source lists, which a store
+    /// that keeps no cursor cannot hold.
+    pub every: bool,
 }
 
 /// What chose how many identities a cursor remembering every one holds.
@@ -72,4 +76,13 @@ impl Remembers {
     /// The most bytes a cursor holds beside its identities: its validators,
     /// project and marks, and the record's own key and seal.
     pub const REST: usize = 4096;
+
+    /// The most bytes a tag or another item's name takes in an identity,
+    /// with what quotes and separates it in a record: 128 characters, the
+    /// most an OCI tag holds (ADR-0042).
+    pub const NAME: usize = 128 + 5;
+
+    /// The most bytes an image's or a repository's path takes in an
+    /// identity where its source does not name it (ADR-0042).
+    pub const PATH: usize = 255;
 }

@@ -702,3 +702,37 @@ fn a_package_answered_as_not_found_fails_the_poll_with_its_status() {
         "{read:?}"
     );
 }
+
+#[test]
+fn a_docker_hub_cursor_is_fitted_to_a_small_store_and_another_registry_s_is_left() {
+    let hub = DockerHubKind::checked(RegistryOptions {
+        pages: std::num::NonZeroUsize::new(16),
+        page: std::num::NonZeroUsize::new(100),
+        ..named("library/caddy", None)
+    })
+    .unwrap();
+    let remembers = hub.remembers(0).unwrap();
+    assert_eq!(remembers.identities, 1600);
+    assert_eq!(remembers.each, "docker.io".len() + 1 + 255 + 1 + 133);
+    assert_eq!(remembers.besides, &[] as &[&str]);
+    assert!(hub.fitted(48_000, 0).is_none());
+    let unnamed = DockerHubKind::checked(named("library/caddy", None)).unwrap();
+    assert_eq!(unnamed.remembers(0).unwrap().besides, ["pages", "page"]);
+    let fitted = unnamed.fitted(48_000, 0).unwrap();
+    let fitted = fitted.of::<RegistrySource>().unwrap();
+    let fitting = (48_000 - 4096) / ("docker.io".len() + 1 + 255 + 1 + 133);
+    assert_eq!(
+        fitted.options.remembered,
+        std::num::NonZeroUsize::new(fitting)
+    );
+    assert_eq!(fitted.fitted, Some(&["pages"][..]));
+    assert_eq!(fitted.options.pages, std::num::NonZeroUsize::new(1));
+    assert_eq!(
+        fitted.remembers(0).map(|remembers| remembers.bound),
+        Some(herald_kinds::Bound::Fitted)
+    );
+    assert_eq!(
+        CratesIoKind::checked(options(None)).unwrap().remembers(0),
+        None
+    );
+}
