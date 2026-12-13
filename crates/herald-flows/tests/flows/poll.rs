@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use herald_config::{Config, Source, Uses};
 use herald_core::{Cursor, Identity, Signal, SourceName};
@@ -151,6 +151,10 @@ fn a_first_poll_remembers_what_it_finds_and_a_later_one_announces_only_what_is_n
             etag: Some("W/\"2\"".to_owned()),
             project: Some("php-mutation-gate".to_owned()),
             polled: BTreeSet::from([Signal::Release]),
+            reached: BTreeMap::from([(
+                "release".to_owned(),
+                "2026-10-31T12:00:00Z".parse().unwrap()
+            )]),
             ..Cursor::default()
         })
     );

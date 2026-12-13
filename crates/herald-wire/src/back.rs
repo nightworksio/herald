@@ -19,19 +19,38 @@ pub struct Stamp {
     pub within: &'static [&'static str],
     /// The field of each item that holds its time.
     pub field: &'static str,
+    /// The field that holds it where `field` holds none.
+    pub or: Option<&'static str>,
 }
 
 impl Stamp {
     /// Each item listed as an array, by its `field`.
     #[must_use]
     pub const fn listed(field: &'static str) -> Self {
-        Self { within: &[], field }
+        Self {
+            within: &[],
+            field,
+            or: None,
+        }
     }
 
     /// Each item listed under the keys of `within`, by its `field`.
     #[must_use]
     pub const fn under(within: &'static [&'static str], field: &'static str) -> Self {
-        Self { within, field }
+        Self {
+            within,
+            field,
+            or: None,
+        }
+    }
+
+    /// The same, an item whose `field` holds no time dated by its `or`.
+    #[must_use]
+    pub const fn or(self, or: &'static str) -> Self {
+        Self {
+            or: Some(or),
+            ..self
+        }
     }
 
     /// When each item `body` lists was made or last changed, where it says,
@@ -45,14 +64,17 @@ impl Stamp {
             .within
             .iter()
             .try_fold(&page, |held, key| held.get(*key))?;
+        let time = |item: &Value, field: &str| {
+            item.get(field)
+                .and_then(Value::as_str)
+                .and_then(|text| text.parse::<Timestamp>().ok())
+        };
         Some(
             items
                 .as_array()?
                 .iter()
                 .map(|item| {
-                    item.get(self.field)
-                        .and_then(Value::as_str)
-                        .and_then(|text| text.parse::<Timestamp>().ok())
+                    time(item, self.field).or_else(|| self.or.and_then(|or| time(item, or)))
                 })
                 .collect(),
         )

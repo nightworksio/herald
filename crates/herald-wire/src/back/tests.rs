@@ -286,6 +286,23 @@ fn each_next_page_is_named_from_the_url_its_page_was_asked_at() {
 }
 
 #[test]
+fn an_item_whose_field_holds_no_time_is_dated_by_the_field_it_falls_back_on() {
+    let body = json!([
+        { "published_at": "2026-01-04T00:00:00Z", "created_at": "2026-01-01T00:00:00Z" },
+        { "published_at": null, "created_at": "2026-01-05T00:00:00Z" },
+        { "created_at": "not a time" }
+    ])
+    .to_string()
+    .into_bytes();
+    let published = Stamp::listed("published_at");
+    let held = Held::dated((published.or("created_at"), PARSE), &body).unwrap();
+    assert_eq!(held.items(), 3);
+    assert_eq!(held.newest(), Some(at("2026-01-05T00:00:00Z")));
+    let alone = Held::dated((published, PARSE), &body).unwrap();
+    assert_eq!(alone.newest(), Some(at("2026-01-04T00:00:00Z")));
+}
+
+#[test]
 fn a_listing_held_to_what_changed_since_the_mark_is_read_whole_and_a_first_poll_reads_one_page() {
     let since = Some(at("2026-01-02T00:00:00Z"));
     let whole = |pages| Reach {

@@ -183,8 +183,11 @@ impl Releases {
 
     /// The releases listing whose first page is `first`, the answer to the
     /// page asked for at its URL, read back as far as `cursor` says, each
-    /// release dated by when it was made, or on GitLab released, as each
-    /// forge orders them (ADR-0128).
+    /// release dated by when it was published, or else made, as GitHub and
+    /// Forgejo date one, or on GitLab released (ADR-0128): GitHub dates a
+    /// release made of an older commit by that commit, so one published
+    /// since the poll before but made before it would read as one it had
+    /// read.
     async fn releases_back(
         &self,
         http: &Erased<'_, dyn DynHttp + '_>,
@@ -195,10 +198,10 @@ impl Releases {
         let token = self.token.as_ref();
         let since = reached(cursor, RELEASES);
         let parse = self.origin.reading().parse;
-        let stamp = Stamp::listed(match forge {
-            Forge::GitLab => "released_at",
-            Forge::GitHub | Forge::Forgejo => "created_at",
-        });
+        let stamp = match forge {
+            Forge::GitLab => Stamp::listed("released_at"),
+            Forge::GitHub | Forge::Forgejo => Stamp::listed("published_at").or("created_at"),
+        };
         let path = self.origin.releases_path();
         let numbered = |number: usize| self.origin.get(&format!("{path}&page={number}"), token);
         let held = |page: &Response| Held::dated((stamp, parse), &page.body);

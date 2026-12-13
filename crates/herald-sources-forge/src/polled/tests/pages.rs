@@ -295,3 +295,44 @@ fn tags_read_back_to_their_most_pages_cut_the_poll() {
     assert_eq!(http.asked().len(), 2);
     assert!(found.cut);
 }
+
+#[test]
+fn a_release_of_an_older_commit_published_after_the_mark_is_read_back_and_announced() {
+    let older = |tag: &str, published: &str| {
+        let mut listed = release(tag, published);
+        listed["created_at"] = json!("2026-10-01T00:00:00Z");
+        listed
+    };
+    let second = format!("{RELEASES}&page=2");
+    let third = format!("{RELEASES}&page=3");
+    let http = ScriptedHttp::new(vec![
+        linked(&json!([older("v4", NEWEST)]), &second),
+        linked(&json!([older("v3", NEWEST)]), &third),
+        answer(200, &json!([created("v2", READ)]), None),
+        repository(Forge::GitHub),
+    ]);
+    let cursor = Cursor {
+        reached: BTreeMap::from([("release".to_owned(), SINCE.parse().unwrap())]),
+        ..Cursor::default()
+    };
+    let found = polled(&paging(4), &http, Some(&cursor)).unwrap().unwrap();
+    assert_eq!(
+        asked(&http),
+        [
+            RELEASES.to_owned(),
+            second,
+            third,
+            "https://forge.example/api/repos/o/r".to_owned()
+        ]
+    );
+    assert_eq!(
+        identities(&found),
+        [
+            ("forge.example/7/v4", Some(Signal::Release)),
+            ("forge.example/7/v3", Some(Signal::Release)),
+            ("forge.example/7/v2", Some(Signal::Release)),
+        ]
+    );
+    assert_eq!(found.reached["release"].to_string(), NEWEST);
+    assert!(!found.cut);
+}

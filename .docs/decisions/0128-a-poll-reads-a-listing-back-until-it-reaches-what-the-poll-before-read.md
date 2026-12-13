@@ -1,6 +1,6 @@
 # ADR-0128: A poll reads a listing back until it reaches what the poll before read
 
-**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06, and its weighing of a page and decision 5's validators on 2026-12-13
+**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06, and its weighing of a page, decision 5's validators and decision 1's release times on 2026-12-13
 **Date:** 2026-12-06
 
 ## Context
@@ -30,7 +30,10 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    listing's name, when the newest item it held at the last poll was
    made or last changed. Runs, check suites, statuses, pipelines, pull
    requests and issues are dated by when they last changed, GitLab's
-   vulnerabilities by when they were detected, and releases, package
+   vulnerabilities by when they were detected, releases by when they were
+   published (GitHub's and Forgejo's `published_at`, or `created_at`
+   where a release names none, and GitLab's `released_at`), as GitHub
+   dates a release made of an older commit by that commit, and package
    versions and registry versions by when they were made or pushed. A listing read whole replaces its mark; one answered unchanged
    keeps it.
 2. **After the first page, a poll reads the next page while the last it
