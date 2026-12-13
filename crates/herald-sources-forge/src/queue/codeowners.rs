@@ -89,7 +89,7 @@ pub(crate) async fn found(
         return Ok(Some(Found {
             path: path.clone(),
             file: Codeowners::within(dialect, &answer.body, codeowning.bounds()),
-            etag: answer.header("etag").map(ToOwned::to_owned),
+            etag: herald_wire::validators(&answer).etag,
         }));
     }
     Ok(None)

@@ -8,7 +8,7 @@ use jiff::Timestamp;
 
 use crate::forge::validators;
 use crate::limited::checked;
-use crate::paging::{Back, Further, Held, Stamp, UPDATED_AT, back};
+use crate::paging::{Back, Before, Further, Held, Stamp, UPDATED_AT, back};
 use crate::runs::Found;
 use crate::{Forge, Origin, Token};
 
@@ -58,13 +58,12 @@ impl Asked {
         let since = cursor.and_then(|cursor| cursor.reached.get(key).copied());
         let parse = origin.reading().parse;
         let numbered = |number: usize| origin.get(&format!("{path}&page={number}"), token);
-        let held =
-            |page: &Response| Held::dated((Stamp::listed(UPDATED_AT), parse), &page.body, since);
+        let held = |page: &Response| Held::dated((Stamp::listed(UPDATED_AT), parse), &page.body);
         let further = Further::of(origin, token, what);
         let read = back(
             http,
             further,
-            ((first, url), since.is_some()),
+            ((first, url), Before::Dated(since)),
             &numbered,
             &held,
         )

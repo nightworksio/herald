@@ -150,6 +150,27 @@ pub fn answered(what: &'static str, response: &Response) -> Result<(), SourceErr
     }
 }
 
+/// The validators `response` answered with, each where a request can carry
+/// it back, as Lunarlight's [`lunarlight_http::Validators::of`] takes them:
+/// an `ETag` past ASCII, which no client sends, is not kept.
+#[must_use]
+pub fn validators(response: &Response) -> herald_core::Validators {
+    let answer = lunarlight_http::Response {
+        status: response.status,
+        headers: lunarlight_http::Headers::received(response.headers.clone()),
+        body: None,
+    };
+    held(&lunarlight_http::Validators::of(&answer))
+}
+
+/// `validators` as herald keeps them.
+fn held(validators: &lunarlight_http::Validators) -> herald_core::Validators {
+    herald_core::Validators {
+        etag: validators.etag().map(ToOwned::to_owned),
+        last_modified: validators.last_modified().map(ToOwned::to_owned),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,6 +182,29 @@ mod tests {
             headers: Vec::new(),
             body: Vec::new(),
         }
+    }
+
+    #[test]
+    fn an_answer_s_validators_are_kept_where_a_request_can_carry_them_back() {
+        let answered = |etag: &str| Response {
+            headers: vec![
+                ("ETag".to_owned(), etag.to_owned()),
+                (
+                    "Last-Modified".to_owned(),
+                    "Wed, 18 Nov 2026 08:00:00 GMT".to_owned(),
+                ),
+            ],
+            ..answer(200)
+        };
+        assert_eq!(
+            validators(&answered("\"v1\"")),
+            herald_core::Validators {
+                etag: Some("\"v1\"".to_owned()),
+                last_modified: Some("Wed, 18 Nov 2026 08:00:00 GMT".to_owned()),
+            }
+        );
+        assert_eq!(validators(&answered("\"r\u{e9}sum\u{e9}\"")).etag, None);
+        assert_eq!(validators(&answer(304)), herald_core::Validators::default());
     }
 
     #[test]

@@ -520,11 +520,11 @@ impl Package {
             })
             .map(|(_, found)| self.event(api.versions, found))
             .collect::<Result<Vec<Event>, SourceError>>()?;
-        let first = read.first();
+        let kept = herald_wire::validators(read.first());
         Ok(Polled {
             events,
-            etag: first.header("etag").map(ToOwned::to_owned),
-            last_modified: first.header("last-modified").map(ToOwned::to_owned),
+            etag: kept.etag,
+            last_modified: kept.last_modified,
             reached: newest
                 .map(|newest| BTreeMap::from([(Signal::Package.name().to_owned(), newest)]))
                 .unwrap_or_default(),

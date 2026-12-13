@@ -173,7 +173,7 @@ async fn page(
         Forge::GitHub | Forge::GitLab => asking.github(&answer.body),
     }
     .map_err(Unpolled::unreadable)?;
-    Ok(Some((events, answer.header("etag").map(ToOwned::to_owned))))
+    Ok(Some((events, herald_wire::validators(&answer).etag)))
 }
 
 /// The members whose releases, or tags where a member may announce them,

@@ -16,7 +16,7 @@ use crate::Forge;
 use crate::forge::{OWNER, validators, whole};
 use crate::options::GITHUB_PACKAGE_TYPES;
 use crate::owner::{named, next};
-use crate::paging::{Further, Held, Stamp, back};
+use crate::paging::{Before, Further, Held, Stamp, back};
 
 /// What a request names a package.
 const PACKAGE_NAME: &str = "package name";
@@ -426,14 +426,13 @@ impl Asking<'_> {
                         .rooted(&format!("{path}&page={number}"), self.token),
                 )
             };
-            let weighed = |page: &Response| {
-                Held::dated((Stamp::listed(CREATED_AT), parse), &page.body, since)
-            };
+            let weighed =
+                |page: &Response| Held::dated((Stamp::listed(CREATED_AT), parse), &page.body);
             let further = Further::of(self.origin, self.token, what);
             let pages = back(
                 http,
                 further,
-                ((answer, url), since.is_some()),
+                ((answer, url), Before::Dated(since)),
                 &numbered,
                 &weighed,
             )

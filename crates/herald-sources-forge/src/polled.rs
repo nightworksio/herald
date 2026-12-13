@@ -15,7 +15,7 @@ use crate::kind::{originated, projected};
 use crate::milestones;
 use crate::options::{AlertChoice, IssueChoice, MilestoneChoice, PullChoice, RunChoice};
 use crate::packages::{Asking, PackageList, Packaging, merged, packaged_of};
-use crate::paging::{Back, Further, Held, Stamp, back, once};
+use crate::paging::{Back, Before, Further, Held, Stamp, back, once};
 use crate::pulls;
 use crate::runs;
 use crate::tags::{Listed, Pointed};
@@ -201,9 +201,16 @@ impl Releases {
         });
         let path = self.origin.releases_path();
         let numbered = |number: usize| self.origin.get(&format!("{path}&page={number}"), token);
-        let held = |page: &Response| Held::dated((stamp, parse), &page.body, since);
+        let held = |page: &Response| Held::dated((stamp, parse), &page.body);
         let further = Further::of(&self.origin, token, forge.api().releases);
-        back(http, further, (first, since.is_some()), &numbered, &held).await
+        back(
+            http,
+            further,
+            (first, Before::Dated(since)),
+            &numbered,
+            &held,
+        )
+        .await
     }
 
     /// The releases of `repository` the pages `read` list, newest first,
@@ -268,15 +275,16 @@ impl Releases {
         let numbered = |number: usize| self.origin.get(&format!("{path}&page={number}"), token);
         let held = |page: &Response| {
             let listed = forge.tags(page, parse).ok()?;
-            Some(Held {
-                items: listed.len(),
-                reached: listed.iter().any(|entry| seen(entry.name())),
-                newest: None,
-            })
+            Some(Held::named(
+                listed.iter().map(|entry| entry.name().to_owned()),
+            ))
         };
-        let read_before = cursor.is_some_and(|cursor| cursor.validators(Signal::Tag).is_some());
+        let before = Before::Named {
+            read: cursor.is_some_and(|cursor| cursor.validators(Signal::Tag).is_some()),
+            seen: &seen,
+        };
         let further = Further::of(&self.origin, token, forge.api().tags);
-        let read = back(http, further, (answer, read_before), &numbered, &held).await?;
+        let read = back(http, further, (answer, before), &numbered, &held).await?;
         let mut listed: Vec<Listed> = Vec::new();
         for page in read.pages() {
             for entry in forge.tags(page, parse).map_err(Unpolled::unread)? {

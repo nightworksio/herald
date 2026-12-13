@@ -169,10 +169,11 @@ impl Feed {
             .collect::<Result<Vec<Event>, SourceError>>()?;
         events.sort_by_key(|event| std::cmp::Reverse(event.occurred()));
         events.truncate(self.reading.page);
+        let kept = herald_wire::validators(response);
         Ok(Polled {
             events,
-            etag: response.header("etag").map(ToOwned::to_owned),
-            last_modified: response.header("last-modified").map(ToOwned::to_owned),
+            etag: kept.etag,
+            last_modified: kept.last_modified,
             ..Polled::default()
         })
     }

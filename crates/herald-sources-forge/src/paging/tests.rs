@@ -55,11 +55,11 @@ fn read(
     let erased = Erased(http as &dyn DynHttp);
     let further = Further::of(origin, None, "runs");
     let numbered = |number: usize| origin.get(&format!("/items?per_page=2&page={number}"), None);
-    let held = |page: &Response| Held::dated((STAMP, origin.reading().parse), &page.body, since);
+    let held = |page: &Response| Held::dated((STAMP, origin.reading().parse), &page.body);
     pollster::block_on(back(
         &erased,
         further,
-        ((first, FIRST.to_owned()), since.is_some()),
+        ((first, FIRST.to_owned()), Before::Dated(since)),
         &numbered,
         &held,
     ))
@@ -181,8 +181,8 @@ fn a_link_is_read_against_the_page_it_is_on_and_one_no_client_sends_is_not_follo
     let numbered = |number: usize| enterprise.get(&format!("/items?page={number}"), None);
     let beside = listed(200, &[], Some("</web/o/r/items?page=2>; rel=\"next\""));
     let page = (&beside, "https://forge.example/api/v3/repos/o/r/items");
-    let next =
-        Further::of(&enterprise, None, "runs").next((page, &Held::default()), (2, &numbered));
+    let next = Further::of(&enterprise, None, "runs")
+        .next((page, &Held::named(Vec::<String>::new())), (2, &numbered));
     assert!(matches!(next, Ok(Next::Unasked)), "{next:?}");
 }
 

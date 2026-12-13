@@ -13,7 +13,7 @@ use super::{
 use crate::Forge;
 use crate::forge::{Checked, Repository, validators, whole};
 use crate::owner::next;
-use crate::paging::{Further, Held, Stamp, back};
+use crate::paging::{Before, Further, Held, Stamp, back};
 
 /// The key of a project's listing of packages among the validators a
 /// cursor keeps by package.
@@ -102,14 +102,13 @@ impl Asking<'_> {
                 let numbered = |number: usize| {
                     Ok::<_, Unpolled>(checked.get(&format!("{listing}&page={number}"), self.token))
                 };
-                let weighed = |page: &Response| {
-                    Held::dated((Stamp::listed(CREATED_AT), parse), &page.body, since)
-                };
+                let weighed =
+                    |page: &Response| Held::dated((Stamp::listed(CREATED_AT), parse), &page.body);
                 let further = Further::of(self.origin, self.token, api.packages);
                 let pages = back(
                     http,
                     further,
-                    ((answer, url), since.is_some()),
+                    ((answer, url), Before::Dated(since)),
                     &numbered,
                     &weighed,
                 )

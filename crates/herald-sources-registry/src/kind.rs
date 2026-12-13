@@ -5,7 +5,7 @@ use herald_kinds::{
     Credential, Fault, Host, Permit, Poll, Polling, Probed, SourceConfig, SourceKind, Unpolled,
 };
 use herald_ports::{Boxed, DynHttp, Erased, Http as _, HttpError, Response, Secret};
-use herald_wire::back::{Back, Held, Next, Page, Reach, read};
+use herald_wire::back::{Back, Before, Held, Next, Page, Reach, read};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::namespace::Namespaced;
@@ -222,14 +222,14 @@ impl Poll for Versions {
             let reading = package.reading();
             let stamp = package.stamp();
             let reach = Reach {
-                back: since.is_some() && stamp.is_some(),
+                before: Before::Dated(since),
                 pages: reading.pages,
             };
             let next = |(page, _): Page<'_>, _: &Held, _: usize| -> Result<Next, Unpolled> {
                 Ok(package.next(page, bearer.as_ref()))
             };
             let held = |page: &Response| {
-                stamp.and_then(|stamp| Held::dated((stamp, reading.parse), &page.body, since))
+                stamp.and_then(|stamp| Held::dated((stamp, reading.parse), &page.body))
             };
             let answered = |sent: Result<Response, HttpError>| sent.map_err(Unpolled::unreachable);
             let first = ((answer, url), reach);

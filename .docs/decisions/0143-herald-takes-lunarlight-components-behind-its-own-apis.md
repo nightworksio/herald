@@ -152,6 +152,8 @@ crate.
    | `herald-store-dynamodb`: `Dynamodb::store`, its table | `lunarlight-store-dynamodb`: `DynamoDb::with_nonce`, `Table`, `Credentials` |
    | `herald-ports`: `Request::unsendable`, `Request::conditional`, whether a header carries a value | `lunarlight-http`: `Headers::unwritable` |
    | `herald-wire`: `link::links`, `link::next`, `link::next_page`, the reading of a `Link` header | `lunarlight-http`: `Link::parse_as_written`, `WrittenLink`, `Response::next_page_as_written` |
+   | `herald-wire`: `back::read`, whether a listing's read back reads the page after the one it read, where it is cut and when its newest item was made or changed | `lunarlight-http`: `ReadBack::new` and `ReadBack::whole` over a `Cursor` of the listing's mark with no ids seen, `Stamped`, `After` |
+   | The validators every source keeps of an answer: `herald-sources-forge`'s `validators`, and the `ETag` and `Last-Modified` its listings, its owners', its CODEOWNERS file, `herald-sources-registry` and `herald-sources-feed` keep | `lunarlight-http`: `Validators::of`, read through `herald_wire::validators` |
 
    Where a facade answers otherwise than the code it replaced, the owner
    decides, and the answer is listed here:
@@ -332,6 +334,14 @@ crate.
      `page_token` herald may send on. Each reader of a next page, and
      herald-wire's read back, takes the URL each page was asked for at, so
      their tests pass one. Owner-decided on 2026-12-12.
+   - herald-wire: a listing's read back is weighed by Lunarlight's
+     `ReadBack`, given a cursor of the listing's mark and no ids, so an
+     item is weighed by its time alone and one at the mark reads on, as
+     herald's own code read it; herald tells what it announced by its own
+     identities. A forge's tags are read back by name as herald's own
+     code read them, as how they are read is the owner's to decide. An
+     answer's `ETag` past ASCII is not kept, where herald's own code kept
+     it and asked without it. Listed on 2026-12-13 for the owner.
    - herald-compose: a request herald may repeat is sent again by
      Lunarlight's `Retrying`, each sending herald's own, so it crosses the
      bridges to Lunarlight and back. A header Lunarlight's clients cannot

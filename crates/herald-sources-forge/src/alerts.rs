@@ -18,7 +18,7 @@ use jiff::Timestamp;
 use crate::forge::{Repository, validators};
 use crate::options::{AlertAction, AlertChoice, Severity, Tool};
 use crate::paging::{
-    Back, Before, Further, Held, Next, Page, Reach, Stamp, UPDATED_AT, back, once, read_back,
+    Back, Before, Further, Held, Kept, Next, Page, Reach, Stamp, UPDATED_AT, back, once, read_back,
 };
 use crate::runs::Found;
 use crate::{Forge, Origin, Token};
@@ -325,15 +325,18 @@ impl Asking<'_> {
                             .get(&format!("{path}&page={number}"), self.token)
                     };
                     let held = |page: &Response| {
-                        Held::dated(
-                            (Stamp::listed(UPDATED_AT), reading.parse),
-                            &page.body,
-                            since,
-                        )
+                        Held::dated((Stamp::listed(UPDATED_AT), reading.parse), &page.body)
                     };
                     let further = Further::of(self.origin, self.token, listed.what());
                     let first = (answer, url);
-                    back(http, further, (first, since.is_some()), &numbered, &held).await?
+                    back(
+                        http,
+                        further,
+                        (first, Before::Dated(since)),
+                        &numbered,
+                        &held,
+                    )
+                    .await?
                 }
                 Listed::GitLab => self.gitlab_back(http, (answer, url), since).await?,
             };
@@ -363,9 +366,9 @@ impl Asking<'_> {
                 None => Next::Ended,
             })
         };
-        let held = |page: &Response| Held::dated((gitlab::STAMP, reading.parse), &page.body, since);
+        let held = |page: &Response| Held::dated((gitlab::STAMP, reading.parse), &page.body);
         let reach = Reach {
-            back: since.is_some(),
+            before: Before::Dated(since),
             pages: reading.pages,
         };
         read_back(
@@ -419,7 +422,7 @@ impl Asking<'_> {
 
 /// Each listing a poll of alerts asked: what it lists, the validators it
 /// was asked under and how far it reached when last read, and its pages.
-pub(crate) struct Asked(Vec<(Listed, Before, Back)>);
+pub(crate) struct Asked(Vec<(Listed, Kept, Back)>);
 
 impl Asked {
     /// Whether some listing changed since it was last read.

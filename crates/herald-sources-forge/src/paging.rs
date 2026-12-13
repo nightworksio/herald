@@ -4,7 +4,7 @@
 use herald_core::{Event, Validators};
 use herald_kinds::Unpolled;
 use herald_ports::{DynHttp, Erased, Http as _, HttpError, Method, Request, Response, SecretText};
-pub(crate) use herald_wire::back::{Back, Held, Next, Page, Reach, Stamp};
+pub(crate) use herald_wire::back::{Back, Before, Held, Next, Page, Reach, Stamp};
 use herald_wire::{Reading, answered};
 use serde::de::DeserializeOwned;
 
@@ -14,7 +14,7 @@ use crate::{Forge, Origin, Token};
 
 /// What a listing was last asked under: its validators, and when the
 /// newest item it listed was made or last changed.
-pub(crate) type Before = (Option<Validators>, Option<jiff::Timestamp>);
+pub(crate) type Kept = (Option<Validators>, Option<jiff::Timestamp>);
 
 /// The answers a forge refuses a listing with: no token, a token without
 /// the permission, or nothing there as the token sees.
@@ -130,7 +130,7 @@ impl<'a> Further<'a> {
                 Request::new(Method::Get, SecretText::plain(url)).at_most(self.reading.parse);
             return Ok(Next::Asked(authorized(self.forge, request, self.token)));
         }
-        if page.header(herald_wire::link::LINK).is_none() && held.items >= self.reading.page {
+        if page.header(herald_wire::link::LINK).is_none() && held.items() >= self.reading.page {
             return numbered(number).map(Next::Asked);
         }
         Ok(Next::Ended)
@@ -149,7 +149,7 @@ impl<'a> Further<'a> {
 pub(crate) async fn read_back(
     http: &Erased<'_, dyn DynHttp + '_>,
     (forge, what): (Forge, &str),
-    (first, reach): ((Response, String), Reach),
+    (first, reach): ((Response, String), Reach<'_>),
     next: &(dyn Fn(Page<'_>, &Held, usize) -> Result<Next, Unpolled> + Sync),
     held: &(dyn Fn(&Response) -> Option<Held> + Sync),
 ) -> Result<Back, Unpolled> {
@@ -161,10 +161,10 @@ pub(crate) async fn read_back(
 }
 
 /// The pages of a REST listing a poll reads, as [`read_back`] reads them,
-/// `first` the answer to the page asked for at its URL and `back` false on
-/// a source's first poll of it: each next page the one `further` names
-/// after the last, `numbered` asking for one by its number where the forge
-/// names no link.
+/// `first` the answer to the page asked for at its URL, after a poll that
+/// left what `before` says: each next page the one `further` names after
+/// the last, `numbered` asking for one by its number where the forge names
+/// no link.
 ///
 /// # Errors
 ///
@@ -173,7 +173,7 @@ pub(crate) async fn read_back(
 pub(crate) async fn back(
     http: &Erased<'_, dyn DynHttp + '_>,
     further: Further<'_>,
-    (first, back): ((Response, String), bool),
+    (first, before): ((Response, String), Before<'_>),
     numbered: &(dyn Fn(usize) -> Result<Request, Unpolled> + Sync),
     held: &(dyn Fn(&Response) -> Option<Held> + Sync),
 ) -> Result<Back, Unpolled> {
@@ -181,7 +181,7 @@ pub(crate) async fn back(
         further.next((page, weighed), (number, numbered))
     };
     let reach = Reach {
-        back,
+        before,
         pages: further.reading.pages,
     };
     read_back(

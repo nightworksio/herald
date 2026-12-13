@@ -39,12 +39,24 @@ const BY_NUMBER: &Naming = &|_, _, number| Ok(Next::Asked(numbered(number)));
 
 fn read_through(
     http: &ScriptedHttp,
-    (first, reach): (Response, Reach),
+    (first, pages): (Response, usize),
     since: Option<Timestamp>,
     next: &Naming,
 ) -> Result<Back, String> {
+    let reach = Reach {
+        before: Before::Dated(since),
+        pages,
+    };
+    read_reaching(http, (first, reach), next)
+}
+
+fn read_reaching(
+    http: &ScriptedHttp,
+    (first, reach): (Response, Reach<'_>),
+    next: &Naming,
+) -> Result<Back, String> {
     let erased = Erased(http as &dyn DynHttp);
-    let held = move |page: &Response| Held::dated((STAMP, PARSE), &page.body, since);
+    let held = |page: &Response| Held::dated((STAMP, PARSE), &page.body);
     let answered = |sent: Result<Response, HttpError>| sent.map_err(|error| error.to_string());
     pollster::block_on(read(
         &erased,
@@ -55,32 +67,24 @@ fn read_through(
     ))
 }
 
-const BACK: Reach = Reach {
-    back: true,
-    pages: 4,
-};
+const BACK: usize = 4;
 
 #[test]
 fn a_page_dates_its_items_and_holds_one_read_where_an_item_is_older_than_the_marker() {
-    let body = page(200, &["2026-01-03T00:00:00Z", "2026-01-01T00:00:00Z"]).body;
-    assert_eq!(
-        Held::dated((STAMP, PARSE), &body, Some(at("2026-01-02T00:00:00Z"))),
-        Some(Held {
-            items: 2,
-            reached: true,
-            newest: Some(at("2026-01-03T00:00:00Z")),
-        })
-    );
+    let first = || page(200, &["2026-01-03T00:00:00Z", "2026-01-01T00:00:00Z"]);
+    let held = Held::dated((STAMP, PARSE), &first().body).unwrap();
+    assert_eq!(held.items(), 2);
+    assert_eq!(held.newest(), Some(at("2026-01-03T00:00:00Z")));
+    let read_on = |since: Option<&str>| {
+        let http = ScriptedHttp::new(vec![page(200, &[])]);
+        let read = read_through(&http, (first(), 2), since.map(at), BY_NUMBER).unwrap();
+        read.pages().count() == 2
+    };
+    assert!(!read_on(Some("2026-01-02T00:00:00Z")));
     for since in ["2026-01-01T00:00:00Z", "2025-12-31T00:00:00Z"] {
-        assert_eq!(
-            Held::dated((STAMP, PARSE), &body, Some(at(since))).map(|held| held.reached),
-            Some(false)
-        );
+        assert!(read_on(Some(since)), "{since}");
     }
-    assert_eq!(
-        Held::dated((STAMP, PARSE), &body, None).map(|held| held.reached),
-        Some(false)
-    );
+    assert!(!read_on(None));
 }
 
 #[test]
@@ -92,24 +96,11 @@ fn a_page_wrapping_its_items_is_dated_under_its_keys_and_an_item_without_a_time_
     ] } })
     .to_string()
     .into_bytes();
+    let held = Held::dated((Stamp::under(&["data", "runs"], "created"), PARSE), &body).unwrap();
+    assert_eq!(held.items(), 3);
+    assert_eq!(held.newest(), Some(at("2026-01-02T00:00:00Z")));
     assert_eq!(
-        Held::dated(
-            (Stamp::under(&["data", "runs"], "created"), PARSE),
-            &body,
-            Some(at("2026-01-01T00:00:00Z"))
-        ),
-        Some(Held {
-            items: 3,
-            reached: false,
-            newest: Some(at("2026-01-02T00:00:00Z")),
-        })
-    );
-    assert_eq!(
-        Held::dated(
-            (Stamp::under(&["data", "jobs"], "created"), PARSE),
-            &body,
-            None
-        ),
+        Held::dated((Stamp::under(&["data", "jobs"], "created"), PARSE), &body),
         None
     );
 }
@@ -117,10 +108,10 @@ fn a_page_wrapping_its_items_is_dated_under_its_keys_and_an_item_without_a_time_
 #[test]
 fn a_page_that_is_no_listing_or_runs_past_what_is_parsed_is_not_weighed() {
     let listed = page(200, &["2026-01-01T00:00:00Z"]).body;
-    assert_eq!(Held::dated((STAMP, listed.len() - 1), &listed, None), None);
-    assert!(Held::dated((STAMP, listed.len()), &listed, None).is_some());
-    assert_eq!(Held::dated((STAMP, PARSE), b"not json", None), None);
-    assert_eq!(Held::dated((STAMP, PARSE), br#"{"a":1}"#, None), None);
+    assert_eq!(Held::dated((STAMP, listed.len() - 1), &listed), None);
+    assert!(Held::dated((STAMP, listed.len()), &listed).is_some());
+    assert_eq!(Held::dated((STAMP, PARSE), b"not json"), None);
+    assert_eq!(Held::dated((STAMP, PARSE), br#"{"a":1}"#), None);
 }
 
 #[test]
@@ -136,13 +127,7 @@ fn a_listing_changed_unless_its_first_page_answers_that_nothing_did() {
 #[test]
 fn a_first_poll_reads_the_first_page_alone_and_dates_it() {
     let http = ScriptedHttp::new(Vec::new());
-    let first = (
-        page(200, &["2026-01-03T00:00:00Z"]),
-        Reach {
-            back: false,
-            pages: 4,
-        },
-    );
+    let first = (page(200, &["2026-01-03T00:00:00Z"]), 4);
     let read = read_through(&http, first, None, BY_NUMBER).unwrap();
     assert_eq!(read.pages().count(), 1);
     assert_eq!(read.newest, Some(at("2026-01-03T00:00:00Z")));
@@ -182,13 +167,9 @@ fn a_poll_reads_back_until_a_page_holds_what_the_poll_before_had_read() {
 fn a_poll_reading_back_stops_at_its_most_pages_and_is_cut() {
     let http = ScriptedHttp::new(vec![page(200, &["2026-01-04T00:00:00Z"])]);
     let first = page(200, &["2026-01-05T00:00:00Z"]);
-    let reach = Reach {
-        back: true,
-        pages: 2,
-    };
     let read = read_through(
         &http,
-        (first, reach),
+        (first, 2),
         Some(at("2026-01-01T00:00:00Z")),
         BY_NUMBER,
     )
@@ -292,11 +273,7 @@ fn each_next_page_is_named_from_the_url_its_page_was_asked_at() {
         Ok(Next::Asked(numbered(number)))
     };
     let first = page(200, &["2026-01-05T00:00:00Z"]);
-    let reach = Reach {
-        back: true,
-        pages: 2,
-    };
-    let read = read_through(&http, (first, reach), since, &naming).unwrap();
+    let read = read_through(&http, (first, 2), since, &naming).unwrap();
     assert_eq!(read.later().len(), 1);
     assert!(read.cut);
     assert_eq!(
@@ -305,5 +282,102 @@ fn each_next_page_is_named_from_the_url_its_page_was_asked_at() {
             FIRST.to_owned(),
             "https://api.example/items?page=2".to_owned()
         ]
+    );
+}
+
+#[test]
+fn a_listing_held_to_what_changed_since_the_mark_is_read_whole_and_a_first_poll_reads_one_page() {
+    let since = Some(at("2026-01-02T00:00:00Z"));
+    let whole = |pages| Reach {
+        before: Before::Whole(since),
+        pages,
+    };
+    let http = ScriptedHttp::new(vec![
+        page(200, &["2026-01-01T00:00:00Z"]),
+        page(200, &["2026-01-03T00:00:00Z"]),
+    ]);
+    let ending = |_: Page<'_>, _: &Held, number: usize| -> Result<Next, String> {
+        Ok(if number <= 3 {
+            Next::Asked(numbered(number))
+        } else {
+            Next::Ended
+        })
+    };
+    let first = page(200, &["2026-01-04T00:00:00Z"]);
+    let read = read_reaching(&http, (first, whole(4)), &ending).unwrap();
+    assert_eq!(read.pages().count(), 3);
+    assert_eq!(read.newest, Some(at("2026-01-04T00:00:00Z")));
+    assert!(!read.cut);
+    let http = ScriptedHttp::new(vec![page(200, &["2026-01-03T00:00:00Z"])]);
+    let first = page(200, &["2026-01-01T00:00:00Z"]);
+    let read = read_reaching(&http, (first, whole(2)), BY_NUMBER).unwrap();
+    assert_eq!(read.pages().count(), 2);
+    assert!(read.cut);
+    let http = ScriptedHttp::new(Vec::new());
+    let first_poll = Reach {
+        before: Before::Whole(None),
+        pages: 4,
+    };
+    let first = page(200, &["2026-01-04T00:00:00Z"]);
+    let read = read_reaching(&http, (first, first_poll), BY_NUMBER).unwrap();
+    assert_eq!(read.pages().count(), 1);
+    assert_eq!(read.newest, Some(at("2026-01-04T00:00:00Z")));
+    assert!(!read.cut);
+}
+
+#[test]
+fn a_listing_by_name_is_read_back_where_it_was_read_before_to_a_page_holding_a_name_seen() {
+    let names = |names: &[&str]| Response {
+        status: 200,
+        headers: Vec::new(),
+        body: json!(
+            names
+                .iter()
+                .map(|name| json!({ "name": name }))
+                .collect::<Vec<_>>()
+        )
+        .to_string()
+        .into_bytes(),
+    };
+    let seen = |name: &str| name == "v1";
+    let held = |page: &Response| {
+        let listed: Vec<Value> = serde_json::from_slice(&page.body).ok()?;
+        Some(Held::named(listed.iter().filter_map(|item| {
+            item.get("name")
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned)
+        })))
+    };
+    let read = |http: &ScriptedHttp, (read, pages): (bool, usize)| {
+        let reach = Reach {
+            before: Before::Named { read, seen: &seen },
+            pages,
+        };
+        let answered = |sent: Result<Response, HttpError>| sent.map_err(|error| error.to_string());
+        pollster::block_on(super::read(
+            &Erased(http as &dyn DynHttp),
+            ((names(&["v4", "v3"]), FIRST.to_owned()), reach),
+            BY_NUMBER,
+            &held,
+            &answered,
+        ))
+        .unwrap()
+    };
+    let http = ScriptedHttp::new(vec![names(&["v2", "v1"]), names(&["v0"])]);
+    let back = read(&http, (true, 4));
+    assert_eq!(back.pages().count(), 2);
+    assert_eq!(back.newest, None);
+    assert!(!back.cut);
+    let http = ScriptedHttp::new(vec![names(&["v2"])]);
+    let back = read(&http, (true, 2));
+    assert_eq!(back.pages().count(), 2);
+    assert!(back.cut);
+    let http = ScriptedHttp::new(Vec::new());
+    let back = read(&http, (false, 4));
+    assert_eq!(back.pages().count(), 1);
+    assert!(!back.cut);
+    assert_eq!(
+        format!("{:?}", held(&names(&["v4", "v3"])).unwrap()),
+        "Held { items: 2 }"
     );
 }

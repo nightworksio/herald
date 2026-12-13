@@ -1,6 +1,6 @@
 # ADR-0128: A poll reads a listing back until it reaches what the poll before read
 
-**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06
+**Status:** Accepted; extends [ADR-0003](0003-every-source-becomes-one-neutral-event.md), whose `page` is one page of a listing a poll reads, [ADR-0035](0035-a-source-announces-the-versions-of-its-repositories-packages.md), whose round also keeps each version published since the poll before, and [ADR-0125](0125-a-read-that-may-pass-is-sent-again-in-the-run-and-a-source-fails-the-run-only-after-its-polls-fail-in-a-row.md), whose standings record a poll cut short; decision 2's `Link` reading amended in place on 2026-12-06, and its weighing of a page and decision 5's validators on 2026-12-13
 **Date:** 2026-12-06
 
 ## Context
@@ -40,7 +40,9 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    the mark itself may be one the poll before did not read, as a forge
    dates items to the second, so a page holding one is read past; the
    identities the cursor has seen keep an item read twice from being
-   announced twice. A Forgejo source's issue listing asks, by `since`,
+   announced twice. Each page is weighed by Lunarlight's poll
+   `ReadBack`, given the listing's mark and no ids, as Lunarlight's
+   forge weighs a listing. A Forgejo source's issue listing asks, by `since`,
    only for the issues changed at or after the mark: Gitea lists a
    repository's issues newest opened first whatever `sort` asks, so an
    issue opened long ago and changed since would be listed past a page
@@ -73,8 +75,9 @@ requests. GitHub and GitLab list at most 100 items a page, Forgejo 50.
    and a cursor kept before this decision. Tags read back only where the
    cursor keeps the validators of the tag listing.
 5. **The first page alone is asked conditionally**, with the cursor's
-   `ETag` and `Last-Modified`; an answer that nothing changed ends the
-   poll of the listing, its mark kept.
+   `ETag` and `Last-Modified`, each kept only where a request can carry
+   it back, as Lunarlight's `Validators::of` keeps them; an answer that
+   nothing changed ends the poll of the listing, its mark kept.
 6. **A next page is asked only under the forge's API**: a `Link` or
    `next` naming another host or path is not followed.
 7. **What every page lists is read as the first page is**, each item
