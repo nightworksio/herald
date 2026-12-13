@@ -33,6 +33,24 @@ fn a_new_source_announces_only_its_backfill() {
 }
 
 #[test]
+fn a_poll_that_finds_nothing_keeps_every_identity_seen_so_none_is_announced_again() {
+    let found = vec![event("b"), event("a")];
+    let cursor = Cursor::default().advanced(
+        &Polled {
+            events: found.clone(),
+            ..Polled::default()
+        },
+        500,
+    );
+    let emptied = cursor.advanced(&Polled::default(), 500);
+    assert_eq!(emptied.seen, cursor.seen);
+    assert_eq!(
+        identities(&fresh(Some(&emptied), found, (0, &BTreeSet::new()))),
+        Vec::<&str>::new()
+    );
+}
+
+#[test]
 fn an_advanced_cursor_takes_the_newest_mark_its_poll_gives_and_else_keeps_its_own() {
     let then = Timestamp::constant(1_700_000_000, 0);
     let later = Timestamp::constant(1_800_000_000, 0);
