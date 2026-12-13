@@ -886,8 +886,8 @@ mod feeds {
     fn the_doctor_notes_a_query_credential_beside_a_path_guarded_whole_by_default() {
         let lab = "https://gitlab.com/g/r.atom?feed_token=feedtoken-feedtoken-feedtoken";
         let note = guarding(lab, None).path_note().unwrap();
-        assert!(note.starts_with("the URL the secret PRIVATE_FEED holds carries a credential in its query, and guard_path is not set"), "{note}");
-        assert!(!note.contains("glft"), "{note}");
+        assert!(note.starts_with("the URL the secret PRIVATE_FEED holds carries a credential in its query, and guard_path is not set"));
+        assert!(!note.contains("feedtoken-"));
         assert_eq!(guarding(lab, Some(true)).path_note(), None);
         assert_eq!(guarding(lab, Some(false)).path_note(), None);
         assert_eq!(
