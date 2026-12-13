@@ -184,6 +184,7 @@ fn an_advanced_cursor_keeps_the_newest_first_once_each_with_the_new_validators()
             reached: BTreeMap::from([("status".to_owned(), REACHED)]),
             cut: true,
             unpublished: None,
+            renamed: BTreeMap::new(),
         },
         500,
     );
@@ -917,6 +918,33 @@ fn a_cursor_keeps_how_far_each_listing_its_last_poll_read_reached_and_a_delivery
             .unwrap()
             .contains("reached")
     );
+}
+
+#[test]
+fn a_cursor_renaming_holds_each_identity_under_its_new_name_once_in_its_place() {
+    let id = |text: &str| Identity::new(text);
+    let cursor = Cursor {
+        seen: vec![id("old/2"), id("kept"), id("old/1"), id("new/1")],
+        tagged: vec![id("old/1")],
+        notes: BTreeMap::from([(id("old/2"), "n".to_owned())]),
+        projects: BTreeMap::from([(id("old/1"), "p".to_owned())]),
+        etag: Some("\"e\"".to_owned()),
+        ..Cursor::default()
+    };
+    let renamed = BTreeMap::from([(id("old/1"), id("new/1")), (id("old/2"), id("new/2"))]);
+    let renaming = cursor.renaming(&renamed);
+    assert_eq!(renaming.seen, [id("new/2"), id("kept"), id("new/1")]);
+    assert_eq!(renaming.tagged, [id("new/1")]);
+    assert_eq!(
+        renaming.notes,
+        BTreeMap::from([(id("new/2"), "n".to_owned())])
+    );
+    assert_eq!(
+        renaming.projects,
+        BTreeMap::from([(id("new/1"), "p".to_owned())])
+    );
+    assert_eq!(renaming.etag, cursor.etag);
+    assert_eq!(cursor.renaming(&BTreeMap::new()), cursor);
 }
 
 mod began;

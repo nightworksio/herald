@@ -231,6 +231,11 @@ pub struct Polled {
     /// a cursor's own mark is dropped once a poll finds the package
     /// (ADR-0122).
     pub unpublished: Option<Timestamp>,
+    /// Each identity the cursor holds that its source now names by
+    /// another, by the one it holds: the cursor is read under the new
+    /// identities before the poll's events are weighed, so an event it
+    /// had seen is not announced again.
+    pub renamed: BTreeMap<Identity, Identity>,
 }
 
 impl Polled {
@@ -550,6 +555,35 @@ impl Cursor {
     #[must_use]
     pub fn validators(&self, signal: Signal) -> Option<&Validators> {
         self.signals.get(&signal)
+    }
+
+    /// The cursor with each identity `renamed` names, by the identity it
+    /// held, held under its new one instead, in its place: what it has
+    /// seen, seen as a tag, watches the notes of, and took the project of.
+    /// An identity held under both is held once.
+    #[must_use]
+    pub fn renaming(&self, renamed: &BTreeMap<Identity, Identity>) -> Self {
+        let named = |identity: &Identity| renamed.get(identity).unwrap_or(identity).clone();
+        let once = |identities: &[Identity]| {
+            let mut kept = BTreeSet::new();
+            identities
+                .iter()
+                .map(named)
+                .filter(|identity| kept.insert(identity.clone()))
+                .collect::<Vec<_>>()
+        };
+        let keyed = |held: &BTreeMap<Identity, String>| {
+            held.iter()
+                .map(|(identity, value)| (named(identity), value.clone()))
+                .collect()
+        };
+        Self {
+            seen: once(&self.seen),
+            tagged: once(&self.tagged),
+            notes: keyed(&self.notes),
+            projects: keyed(&self.projects),
+            ..self.clone()
+        }
     }
 }
 

@@ -314,7 +314,8 @@ async fn found<S: Store, C: Clock, G: Signer, H: Http>(
 }
 
 /// What `polled`, a poll's answer since `cursor`, holds that it has not
-/// seen, each event announced as `source`'s under `holder` within `within`,
+/// seen, `cursor` read first under each identity `polled` renames, each
+/// event announced as `source`'s under `holder` within `within`,
 /// with the cursor to remember, holding `remembered` identities, where
 /// every route has its events; nothing where it says nothing changed. What
 /// each project last announced is kept once for every event, before the
@@ -330,6 +331,10 @@ pub(crate) async fn announced_found<S: Store, C: Clock, G: Signer, H: Http>(
     let Some(releases) = polled else {
         return Ok(None);
     };
+    let renamed = cursor
+        .filter(|_| !releases.renamed.is_empty())
+        .map(|cursor| cursor.renaming(&releases.renamed));
+    let cursor = renamed.as_ref().or(cursor);
     let fresh_events = unseen(
         cursor,
         &releases.events,

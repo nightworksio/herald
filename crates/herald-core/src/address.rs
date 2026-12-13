@@ -76,6 +76,28 @@ impl Address {
         self.0.path()
     }
 
+    /// Each name and value of its query, decoded, in order.
+    #[must_use]
+    pub fn query_pairs(&self) -> Vec<(String, String)> {
+        self.0
+            .query_pairs()
+            .map(|(name, value)| (name.into_owned(), value.into_owned()))
+            .collect()
+    }
+
+    /// The user and password it names before its host, as written, where
+    /// it names either.
+    #[must_use]
+    pub fn user(&self) -> Option<String> {
+        self.names_a_user().then(|| {
+            format!(
+                "{}:{}",
+                self.0.username(),
+                self.0.password().unwrap_or_default()
+            )
+        })
+    }
+
     /// It as WHATWG writes it.
     #[must_use]
     pub fn written(&self) -> &str {
@@ -189,6 +211,31 @@ mod tests {
         ] {
             assert!(!web_url(url), "{url}");
         }
+    }
+
+    #[test]
+    fn an_address_names_its_query_decoded_and_its_user_as_written() {
+        let named =
+            Address::parse("https://me:pw@feed.example/a.atom?token=a%20b&x&token=c").unwrap();
+        assert_eq!(
+            named.query_pairs(),
+            [
+                ("token".to_owned(), "a b".to_owned()),
+                ("x".to_owned(), String::new()),
+                ("token".to_owned(), "c".to_owned()),
+            ]
+        );
+        assert_eq!(named.user().as_deref(), Some("me:pw"));
+        assert_eq!(
+            Address::parse("https://me@feed.example/")
+                .unwrap()
+                .user()
+                .as_deref(),
+            Some("me:")
+        );
+        let bare = Address::parse("https://feed.example/a.atom").unwrap();
+        assert_eq!(bare.query_pairs(), []);
+        assert_eq!(bare.user(), None);
     }
 
     #[test]
